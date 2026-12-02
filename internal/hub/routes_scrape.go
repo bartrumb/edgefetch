@@ -159,7 +159,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	} else if req.MaxAge > 0 {
 		maxAgeMs = req.MaxAge
 	}
-	if maxAgeMs > 0 {
+	if respectRobots && maxAgeMs > 0 {
 		ifNoneMatch := ""
 		if hdr != nil {
 			ifNoneMatch = strings.TrimSpace(hdr.Get("If-None-Match"))
@@ -175,7 +175,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 
 	var revalPayload map[string]any
 	var revalETag string
-	if req.MaxAgeMs != nil && *req.MaxAgeMs == 0 {
+	if respectRobots && req.MaxAgeMs != nil && *req.MaxAgeMs == 0 {
 		revalPayload, revalETag = h.peekScrapeCacheForRevalidation(ctx, u, ownerID)
 	}
 
@@ -191,7 +191,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		kind = classify.KindRender
 	}
 
-	if kind == classify.KindScrape && revalETag == "" {
+	if respectRobots && kind == classify.KindScrape && revalETag == "" {
 		if twinOut, twinVia, twinOK := h.tryPreFetchTwin(ctx, u, req, hdr, ownerID); twinOK {
 			if span != nil {
 				span.SetAttribute("edgefetch.adapter_id", fmt.Sprint(twinOut["extractorId"]))
@@ -237,6 +237,10 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		return map[string]any{"ok": false, "error": "empty_reply"}, via, statusOut
 	}
 	res := reply.Results[0]
+	if bypassHost := crawl.RobotsBypassHostFromTrace(res.Trace); bypassHost != "" && span != nil {
+		span.SetAttribute("edgefetch.robots.bypassed", true)
+		span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+	}
 	if res.Status == http.StatusNotModified && revalPayload != nil {
 		cp := cloneMap(revalPayload)
 		delete(cp, "_originEtag")
@@ -256,11 +260,15 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		if span != nil {
 			span.SetAttribute("crawler.outcome", "content_signal_disallowed")
 		}
-		return map[string]any{
+		csOut := map[string]any{
 			"ok": false, "url": u, "status": http.StatusUnavailableForLegalReasons,
 			"outcome": "content_signal_disallowed", "blockedReason": "content-signal",
 			"blocked": map[string]any{"reason": "content-signal", "retryable": false},
-		}, via, statusOut
+		}
+		if len(res.Trace) > 0 {
+			csOut["trace"] = res.Trace
+		}
+		return csOut, via, statusOut
 	}
 
 	if res.Status == http.StatusPaymentRequired || res.Outcome == "payment_required" {
@@ -277,13 +285,20 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 				blockedObj["price"] = parsed.Price
 			}
 		}
-		return map[string]any{
+		payOut := map[string]any{
 			"ok": false, "url": u, "status": http.StatusPaymentRequired,
 			"outcome": "payment_required", "blockedReason": "payment_required", "blocked": blockedObj,
-		}, via, statusOut
+		}
+		if len(res.Trace) > 0 {
+			payOut["trace"] = res.Trace
+		}
+		return payOut, via, statusOut
 	}
 
 	out, finalVia := h.buildExtractedScrapeOutput(ctx, u, res, rawBody, via, onlyMain, req, hdr, ownerID)
+	if len(res.Trace) > 0 {
+		out["trace"] = res.Trace
+	}
 	if h.deps.RecordHostTelemetry != nil {
 		h.deps.RecordHostTelemetry(ctx, HostTelemetryEvent{
 			Host: hostOfURL(u), URL: u, Status: res.Status, Outcome: string(res.Outcome),
@@ -295,6 +310,9 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	if res.Outcome != classify.OutcomeOK && out["renderedVia"] == nil {
 		errBody, errStatus := originErrorResponse(u, res, rawBody, time.Now())
 		errBody["via"] = finalVia
+		if len(res.Trace) > 0 {
+			errBody["trace"] = res.Trace
+		}
 		statusOut = errStatus
 		errMsg = firstNonEmpty(fmt.Sprint(errBody["outcome"]), res.Problem)
 		if span != nil {

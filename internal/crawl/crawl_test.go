@@ -2204,3 +2204,102 @@ func TestScrapeLlmsAuxiliaryFetchesNeitherRecurseNorRetry429(t *testing.T) {
 		t.Fatalf("optional llms probes ran during an active Retry-After penalty: hits=%v", hits)
 	}
 }
+
+func TestRobotsBypassTraceAndOtelSpansAcrossRedirects(t *testing.T) {
+	var otlpMu sync.Mutex
+	var otlpBatches []string
+	collector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		otlpMu.Lock()
+		otlpBatches = append(otlpBatches, string(b))
+		otlpMu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer collector.Close()
+
+	exp := otel.NewExporterFromEnv(func(k string) string {
+		switch k {
+		case "OTEL_EXPORTER_OTLP_ENDPOINT":
+			return collector.URL
+		case "OTEL_SERVICE_NAME":
+			return "edgefetch-crawl-bypass-test"
+		default:
+			return ""
+		}
+	}, "edgefetch-go", "2.8.43", collector.Client().Transport)
+	if exp == nil {
+		t.Fatal("expected non-nil OTel exporter")
+	}
+
+	var robotsHits atomic.Int32
+	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			robotsHits.Add(1)
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nDisallow: /\n"))
+		case "/redir-sub":
+			http.Redirect(w, r, "http://docs.owned.example.com/guide", http.StatusFound)
+		case "/guide":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html><body><main><h1>Internal Guide</h1></main></body></html>"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	bypassHosts := []string{"owned.example.com"}
+	c.SetRobotsBypassHosts(bypassHosts)
+	c.otelExp = exp
+
+	// 1. respectRobots: false across allowlisted redirect hops records hop-by-hop robots_bypass trace + OTel attributes without fetching /robots.txt.
+	bypassHdr := http.Header{}
+	bypassHdr.Set("traceparent", "00-11111111111111111111111111111111-2222222222222222-01")
+	rep := ExecuteCallWithTrace(context.Background(), c, FetchCall{
+		Options:  Options{RespectRobots: Bool(false), IncludeBody: true, PauseMs: 1},
+		Requests: []Request{{ID: "b1", URL: "http://owned.example.com/redir-sub", Kind: classify.KindPage}},
+	}, bypassHdr, c.Logger(), nil)
+	if len(rep.Results) != 1 || rep.Results[0].Outcome != classify.OutcomeOK {
+		t.Fatalf("expected OutcomeOK on allowlisted redirect, got %+v", rep.Results)
+	}
+	if got := robotsHits.Load(); got != 0 {
+		t.Fatalf("expected 0 /robots.txt fetches when bypassed, got %d", got)
+	}
+	wantTrace := []TraceStep{
+		{Step: "robots_bypass", Outcome: "robots_bypassed", Host: "owned.example.com", Source: "robots_bypass_hosts", Hop: 0},
+		{Step: "robots_bypass", Outcome: "robots_bypassed", Host: "docs.owned.example.com", Source: "robots_bypass_hosts", Hop: 1},
+	}
+	if fmt.Sprintf("%+v", rep.Results[0].Trace) != fmt.Sprintf("%+v", wantTrace) {
+		t.Fatalf("unexpected item trace:\ngot:  %+v\nwant: %+v", rep.Results[0].Trace, wantTrace)
+	}
+	if fmt.Sprintf("%+v", rep.Trace) != fmt.Sprintf("%+v", wantTrace) {
+		t.Fatalf("unexpected reply trace:\ngot:  %+v\nwant: %+v", rep.Trace, wantTrace)
+	}
+
+	// 2. respectRobots: true on the exact same allowlisted domain checks /robots.txt and emits ZERO robots_bypass trace steps.
+	normalHdr := http.Header{}
+	normalHdr.Set("traceparent", "00-33333333333333333333333333333333-4444444444444444-01")
+	repNormal := ExecuteCallWithTrace(context.Background(), c, FetchCall{
+		Options:  Options{RespectRobots: Bool(true), IncludeBody: true, PauseMs: 1},
+		Requests: []Request{{ID: "n1", URL: "http://owned.example.com/guide", Kind: classify.KindPage}},
+	}, normalHdr, c.Logger(), nil)
+	if len(repNormal.Results) != 1 || repNormal.Results[0].Outcome != classify.OutcomeSkip {
+		t.Fatalf("expected OutcomeSkip from Disallow: /, got %+v", repNormal.Results)
+	}
+	if len(repNormal.Results[0].Trace) != 0 || len(repNormal.Trace) != 0 {
+		t.Fatalf("expected empty trace when respectRobots=true, got item=%+v reply=%+v", repNormal.Results[0].Trace, repNormal.Trace)
+	}
+	if got := robotsHits.Load(); got == 0 {
+		t.Fatal("expected /robots.txt to be fetched when respectRobots=true")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	exp.Shutdown(shutdownCtx)
+
+	otlpMu.Lock()
+	joinedOTLP := strings.Join(otlpBatches, "\n")
+	otlpMu.Unlock()
+	if !strings.Contains(joinedOTLP, `"edgefetch.robots.bypassed"`) || !strings.Contains(joinedOTLP, `"owned.example.com,docs.owned.example.com"`) {
+		t.Fatalf("expected OTLP spans to contain edgefetch.robots.bypassed and bypassed hosts, got: %s", joinedOTLP)
+	}
+}

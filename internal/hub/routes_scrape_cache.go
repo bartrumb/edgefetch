@@ -192,18 +192,27 @@ func (h *RouteHandler) applyScrapePagingAndCache(ctx context.Context, out map[st
 	if okVal, _ := out["ok"].(bool); okVal {
 		etag := `"` + sha256HexStr(workMD)[:24] + `"`
 		out["_etag"] = etag
-		cachedCopy := cloneMap(out)
-		delete(cachedCopy, "_etag")
-		if originETag != "" {
-			cachedCopy["_originEtag"] = originETag
+		respectRobots := true
+		if req.RespectRobots != nil {
+			respectRobots = *req.RespectRobots
+		} else if req.Robots != nil {
+			respectRobots = *req.Robots
 		}
-		entry := ScrapeCacheEntry{URL: u, OwnerID: ownerID, Visibility: firstNonEmpty(req.Visibility, "public"), ETag: etag, Payload: cachedCopy, StoredAtMs: time.Now().UnixMilli()}
-		if h.deps.StoreScrapeCache != nil {
-			_ = h.deps.StoreScrapeCache(ctx, entry)
-		} else {
-			h.mem.mu.Lock()
-			h.mem.scrapeCache[ownerID+"|"+u] = entry
-			h.mem.mu.Unlock()
+		if respectRobots {
+			cachedCopy := cloneMap(out)
+			delete(cachedCopy, "_etag")
+			delete(cachedCopy, "trace")
+			if originETag != "" {
+				cachedCopy["_originEtag"] = originETag
+			}
+			entry := ScrapeCacheEntry{URL: u, OwnerID: ownerID, Visibility: firstNonEmpty(req.Visibility, "public"), ETag: etag, Payload: cachedCopy, StoredAtMs: time.Now().UnixMilli()}
+			if h.deps.StoreScrapeCache != nil {
+				_ = h.deps.StoreScrapeCache(ctx, entry)
+			} else {
+				h.mem.mu.Lock()
+				h.mem.scrapeCache[ownerID+"|"+u] = entry
+				h.mem.mu.Unlock()
+			}
 		}
 	}
 }

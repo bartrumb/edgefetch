@@ -7,8 +7,14 @@ import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { parseExactRetryAfterMs, routeFetchWithFailover, type AgentDispatchResult } from './agent-hub';
 import { getActiveCallerAuthContext } from './oauth';
-import { cloudflareOverflowFetch, isSafePublicHostname, validatePublicHttpsTargetUrl } from './overflow';
-import { getActiveRequestTracer, sanitizeUrlForSpan, type RequestTracer, type TraceContext } from './otel';
+import {
+  cloudflareOverflowFetch,
+  isSafePublicHostname,
+  validateCallRobotsPolicy,
+  validatePublicHttpsTargetUrl,
+} from './overflow';
+import { getActiveRequestTracer, sanitizeUrlForSpan, setActiveSpanAttribute, type RequestTracer, type TraceContext } from './otel';
+import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import { getRegistrableDomain, hasPrivateSharedHostingSuffix, isPublicOrPrivateSuffix } from './psl';
 import {
   asciiLower,
@@ -355,6 +361,8 @@ export interface MapRequestPayload {
   excludePaths?: unknown;
   regexOnFullURL?: unknown;
   fastEdgeMap?: unknown;
+  respectRobots?: unknown;
+  robots?: unknown;
   target?: unknown;
   site?: unknown;
 }
@@ -493,6 +501,26 @@ export async function executeMapCall(params: {
   const target: 'auto' | 'agent' | 'container' =
     payload.target === 'agent' || payload.target === 'container' ? payload.target : 'auto';
   const site = typeof payload.site === 'string' && payload.site.trim() ? payload.site.trim() : undefined;
+  const callerRespectRobots =
+    typeof payload.respectRobots === 'boolean'
+      ? payload.respectRobots
+      : typeof payload.robots === 'boolean'
+        ? payload.robots
+        : true;
+  const mapTrace: Array<Record<string, unknown>> = [];
+  const seenMapTraceKeys = new Set<string>();
+  const appendMapTrace = (rawTrace: unknown): void => {
+    if (!Array.isArray(rawTrace)) return;
+    for (const item of rawTrace) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const st = item as Record<string, unknown>;
+      const key = `${String(st.step ?? '')}|${String(st.outcome ?? '')}|${String(st.host ?? '')}|${String(st.source ?? '')}|${String(st.hop ?? 0)}`;
+      if (!seenMapTraceKeys.has(key)) {
+        seenMapTraceKeys.add(key);
+        mapTrace.push(st);
+      }
+    }
+  };
 
   const trimmedSubpath = rootUrl.pathname.replace(/\/+$/, '');
   const subpathSegments = trimmedSubpath.split('/').filter(Boolean);
@@ -550,7 +578,7 @@ export async function executeMapCall(params: {
 
   const seedPayloadJson = JSON.stringify({
     maxSeconds: fastEdgeMap ? 10 : 30,
-    options: { includeBody: true, respectRobots: true, pauseMs: 250, pauseJitterMs: 0 },
+    options: { includeBody: true, respectRobots: callerRespectRobots, pauseMs: 250, pauseJitterMs: 0 },
     requests: seedRequests,
   });
   const callSeed = (seedTarget: 'auto' | 'agent' | 'container') =>
@@ -564,10 +592,22 @@ export async function executeMapCall(params: {
     );
   let seedRes = await (activeTracer ? activeTracer.run(() => callSeed(target)) : callSeed(target));
   if (seedRes.status !== 200) {
-    return { status: seedRes.status, via: seedRes.via, body: { ok: false, error: 'map_fetch_failed' } };
+    let errBody: Record<string, unknown> = { ok: false, error: 'map_fetch_failed' };
+    try {
+      const parsedErr = JSON.parse(seedRes.bodyText) as Record<string, unknown>;
+      if (parsedErr && typeof parsedErr === 'object' && !Array.isArray(parsedErr) && typeof parsedErr.error === 'string') {
+        errBody = { ok: false, ...parsedErr };
+      }
+    } catch {
+      // keep default map_fetch_failed
+    }
+    return { status: seedRes.status, via: seedRes.via, body: errBody };
   }
 
-  let parsed = JSON.parse(seedRes.bodyText) as { results?: Array<Record<string, unknown>> };
+  let parsed = JSON.parse(seedRes.bodyText) as {
+    results?: Array<Record<string, unknown>>;
+    trace?: unknown;
+  };
   if (
     target === 'auto' &&
     seedRequests.length > 0 &&
@@ -577,11 +617,13 @@ export async function executeMapCall(params: {
     const retryRes = await (activeTracer ? activeTracer.run(() => callSeed('container')) : callSeed('container')).catch(() => null);
     if (retryRes && retryRes.status === 200) {
       seedRes = retryRes;
-      parsed = JSON.parse(retryRes.bodyText) as { results?: Array<Record<string, unknown>> };
+      parsed = JSON.parse(retryRes.bodyText) as { results?: Array<Record<string, unknown>>; trace?: unknown };
     }
   }
+  appendMapTrace(parsed.trace);
   const byId = new Map<string, Record<string, unknown>>();
   for (const r of parsed.results ?? []) {
+    appendMapTrace(r.trace);
     if (typeof r.id === 'string') byId.set(r.id, r);
   }
   // Remember definitive probe misses, and report cached ones exactly as a live 404 would be (plus `cached: true`).
@@ -1121,7 +1163,7 @@ export async function executeMapCall(params: {
           target,
           JSON.stringify({
             maxSeconds: 25,
-            options: { includeBody: true, respectRobots: true, pauseMs: 200, pauseJitterMs: 0 },
+            options: { includeBody: true, respectRobots: callerRespectRobots, pauseMs: 200, pauseJitterMs: 0 },
             requests: toFetchSitemaps.map((u, idx) => ({
               id: `csm-${idx}`,
               url: u,
@@ -1136,9 +1178,14 @@ export async function executeMapCall(params: {
         );
       const subRes = await (activeTracer ? activeTracer.run(callSub) : callSub());
       if (subRes.status === 200) {
-        const subParsed = JSON.parse(subRes.bodyText) as { results?: Array<Record<string, unknown>> };
+        const subParsed = JSON.parse(subRes.bodyText) as {
+          results?: Array<Record<string, unknown>>;
+          trace?: unknown;
+        };
+        appendMapTrace(subParsed.trace);
         const wikiCollectedChildLocs: string[] = [];
         for (const sr of subParsed.results ?? []) {
+          appendMapTrace(sr.trace);
           const srUrl = typeof sr.url === 'string' ? sr.url : '';
           let found = 0;
           if (sr.outcome === 'ok' && typeof sr.body === 'string' && srUrl) {
@@ -1393,6 +1440,11 @@ export async function executeMapCall(params: {
     };
   }
 
+  const mapBypassHosts = extractRobotsBypassHostsFromTrace(mapTrace);
+  if (mapBypassHosts.length > 0) {
+    setActiveSpanAttribute('edgefetch.robots.bypassed', true, activeTracer ?? undefined);
+    setActiveSpanAttribute('edgefetch.robots.bypass_host', mapBypassHosts.join(','), activeTracer ?? undefined);
+  }
   const sliced = items.slice(0, limit);
   return {
     status: 200,
@@ -1404,6 +1456,7 @@ export async function executeMapCall(params: {
       links: sliced.map((x) => x.url),
       entries: sliced,
       sources: sourcesReport,
+      ...(mapTrace.length > 0 ? { trace: mapTrace } : {}),
     },
   };
 }
@@ -1553,6 +1606,8 @@ export async function deliverSignedWebhook(params: {
 export interface CrawlJobOptions {
   userId?: string;
   visibility?: ArtifactVisibility;
+  respectRobots?: boolean;
+  trace?: Array<Record<string, unknown>>;
   limit: number;
   maxDepth: number;
   allowSubdomains: boolean;
@@ -1819,12 +1874,13 @@ export async function createCrawlJob(params: {
   metaDb?: D1Database;
   selfHost?: string;
   userId?: string;
+  robotsBypassAllowlist?: ReadonlyArray<string>;
   now?: number;
 }): Promise<
   | { ok: true; crawlId: string; rootUrl: string; options: CrawlJobOptions }
   | { ok: false; status: number; error: string; message: string }
 > {
-  const { payload, metaDb, selfHost, now = Date.now() } = params;
+  const { payload, metaDb, selfHost, robotsBypassAllowlist, now = Date.now() } = params;
   const activeAuth = getActiveCallerAuthContext();
   const effectiveUserId = sanitizeStorageUserId(params.userId ?? activeAuth?.userId ?? 'owner');
   const isMemberCaller = activeAuth?.role === 'member' || (effectiveUserId !== 'owner' && activeAuth?.role !== 'owner');
@@ -1840,6 +1896,16 @@ export async function createCrawlJob(params: {
   const urlCheck = validatePublicHttpsUrl(payload.url, selfHost);
   if (!urlCheck.ok) {
     return { ok: false, status: 400, error: 'invalid_url', message: urlCheck.message };
+  }
+  const callerRespectRobots = !(payload.respectRobots === false || payload.robots === false);
+  if (!callerRespectRobots) {
+    const robCheck = validateCallRobotsPolicy(
+      JSON.stringify({ options: { respectRobots: false }, requests: [{ url: urlCheck.url.toString() }] }),
+      [...(robotsBypassAllowlist ?? [])],
+    );
+    if (!robCheck.ok) {
+      return { ok: false, status: 400, error: 'robots_required', message: robCheck.message };
+    }
   }
   const incCheck = validateCrawlPathPatterns(payload.includePaths, 'includePaths');
   if (!incCheck.ok) {
@@ -1918,6 +1984,7 @@ export async function createCrawlJob(params: {
   const options: CrawlJobOptions = {
     userId: effectiveUserId,
     visibility: isPrivateCrawl ? 'private' : 'public',
+    ...(callerRespectRobots ? {} : { respectRobots: false }),
     limit: typeof payload.limit === 'number' && Number.isFinite(payload.limit) ? Math.min(200, Math.max(1, Math.floor(payload.limit))) : 25,
     maxDepth: Math.min(8, Math.max(0, Math.floor(rawMaxDepth))),
     allowSubdomains: Boolean(payload.allowSubdomains),
@@ -1979,10 +2046,37 @@ export async function executeCrawlJob(params: {
   waitUntilBounded?: boolean;
   maxRuntimeMs?: number;
   tracer?: RequestTracer | TraceContext;
-}): Promise<{ status: 'completed' | 'cancelled' | 'failed'; fetchedCount: number; failedCount: number; discoveredCount: number }> {
+}): Promise<{
+  status: 'completed' | 'cancelled' | 'failed';
+  fetchedCount: number;
+  failedCount: number;
+  discoveredCount: number;
+  trace?: Array<Record<string, unknown>>;
+}> {
   const activeTracer = getActiveRequestTracer(params.tracer);
-  const runCrawl = async (): Promise<{ status: 'completed' | 'cancelled' | 'failed'; fetchedCount: number; failedCount: number; discoveredCount: number }> => {
+  const runCrawl = async (): Promise<{
+    status: 'completed' | 'cancelled' | 'failed';
+    fetchedCount: number;
+    failedCount: number;
+    discoveredCount: number;
+    trace?: Array<Record<string, unknown>>;
+  }> => {
   const { crawlId, rootUrl, options, env, executeHubFetch, selfHost } = params;
+  const callerRespectRobots = options.respectRobots !== false;
+  const crawlTrace: Array<Record<string, unknown>> = [];
+  const seenCrawlTraceKeys = new Set<string>();
+  const appendCrawlTrace = (rawTrace: unknown): void => {
+    if (!Array.isArray(rawTrace)) return;
+    for (const item of rawTrace) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const st = item as Record<string, unknown>;
+      const key = `${String(st.step ?? '')}|${String(st.outcome ?? '')}|${String(st.host ?? '')}|${String(st.source ?? '')}|${String(st.hop ?? 0)}`;
+      if (!seenCrawlTraceKeys.has(key)) {
+        seenCrawlTraceKeys.add(key);
+        crawlTrace.push(st);
+      }
+    }
+  };
   const envFetch = env as { SAFE_PUBLIC_FETCH?: typeof fetch; SAFE_FETCH?: typeof fetch };
   const webhookFetchFn = params.webhookFetchFn ?? envFetch.SAFE_PUBLIC_FETCH ?? envFetch.SAFE_FETCH;
   const metaDb = env.META!;
@@ -2047,12 +2141,14 @@ export async function executeCrawlJob(params: {
         sitemap: options.sitemap,
         ignoreQueryParameters: options.ignoreQueryParameters,
         deduplicateSimilarURLs: options.deduplicateSimilarURLs,
+        ...(callerRespectRobots ? {} : { respectRobots: false }),
       },
       executeHubFetch,
       selfHost,
       source: `crawl-sitemap:${crawlId}`,
       ...(activeTracer ? { tracer: activeTracer } : {}),
     }).catch(() => null);
+    appendCrawlTrace(mapSeed?.body?.trace);
     const seedLinks = Array.isArray(mapSeed?.body?.links) ? (mapSeed!.body.links as string[]) : [];
     for (const sl of seedLinks) {
       try {
@@ -2088,7 +2184,7 @@ export async function executeCrawlJob(params: {
 
       // Multi-user crawl isolation: when `effectiveUserId !== 'owner'`, NEVER trigger shared R2 raw artifact uploads,
       // shared R2 `r2DerivedKey` writes, or shared `META` `artifacts`/`pages`/`documents` ingest rows!
-      const retention: ArtifactRetention | 'off' | undefined = isPrivateCrawl
+      const retention: ArtifactRetention | 'off' | undefined = isPrivateCrawl || !callerRespectRobots
         ? 'off'
         : env.ARTIFACTS
           ? 'stored'
@@ -2097,7 +2193,7 @@ export async function executeCrawlJob(params: {
       const effectivePauseMs = options.delayMs !== undefined ? options.delayMs : 800;
       const call = {
         maxSeconds: remainingRuntimeSec,
-        options: { includeBody: true, respectRobots: true, discoverLlms: false, pauseMs: effectivePauseMs, pauseJitterMs: 200 },
+        options: { includeBody: true, respectRobots: callerRespectRobots, discoverLlms: false, pauseMs: effectivePauseMs, pauseJitterMs: 200 },
         requests: wave.map((u, idx) => ({
           id: `c-${depth}-${idx}`,
           url: u,
@@ -2127,8 +2223,13 @@ export async function executeCrawlJob(params: {
       }
 
       const rootSubpathPrefix = rootParsed.pathname.replace(/\/+$/, '');
-      const parsed = JSON.parse(fetchOut.bodyText) as { results?: Array<Record<string, unknown>> };
+      const parsed = JSON.parse(fetchOut.bodyText) as {
+        results?: Array<Record<string, unknown>>;
+        trace?: unknown;
+      };
+      appendCrawlTrace(parsed.trace);
       for (const item of parsed.results ?? []) {
+        appendCrawlTrace(item.trace);
         const itemUrl = typeof item.url === 'string' ? item.url : '';
         if (item.outcome === 'ok') {
           fetchedCount++;
@@ -2380,15 +2481,39 @@ export async function executeCrawlJob(params: {
       return { status: 'cancelled', fetchedCount, failedCount, discoveredCount: visited.size };
     }
 
+    const crawlBypassHosts = extractRobotsBypassHostsFromTrace(crawlTrace);
+    if (crawlBypassHosts.length > 0) {
+      setActiveSpanAttribute('edgefetch.robots.bypassed', true, activeTracer ?? undefined);
+      setActiveSpanAttribute('edgefetch.robots.bypass_host', crawlBypassHosts.join(','), activeTracer ?? undefined);
+    }
+
     const doneNow = Date.now();
-    await metaDb
-      .prepare(
-        `UPDATE crawls
-         SET status = 'completed', discovered_count = ?, fetched_count = ?, failed_count = ?, updated_at = ?, finished_at = ?
-         WHERE id = ? AND status != 'cancelled'`,
-      )
-      .bind(visited.size, fetchedCount, failedCount, doneNow, doneNow, crawlId)
-      .run();
+    if (crawlTrace.length > 0) {
+      const storedCompletedOptions = {
+        ...options,
+        ...(options.webhook
+          ? { webhook: { ...options.webhook, ...(options.webhook.secret ? { secret: undefined, hasSecret: true } : {}) } }
+          : {}),
+        trace: crawlTrace,
+      };
+      await metaDb
+        .prepare(
+          `UPDATE crawls
+           SET status = 'completed', options_json = ?, discovered_count = ?, fetched_count = ?, failed_count = ?, updated_at = ?, finished_at = ?
+           WHERE id = ? AND status != 'cancelled'`,
+        )
+        .bind(JSON.stringify(storedCompletedOptions), visited.size, fetchedCount, failedCount, doneNow, doneNow, crawlId)
+        .run();
+    } else {
+      await metaDb
+        .prepare(
+          `UPDATE crawls
+           SET status = 'completed', discovered_count = ?, fetched_count = ?, failed_count = ?, updated_at = ?, finished_at = ?
+           WHERE id = ? AND status != 'cancelled'`,
+        )
+        .bind(visited.size, fetchedCount, failedCount, doneNow, doneNow, crawlId)
+        .run();
+    }
 
     if (options.webhook) {
       await deliverSignedWebhook({
@@ -2409,7 +2534,13 @@ export async function executeCrawlJob(params: {
       });
     }
 
-    return { status: 'completed', fetchedCount, failedCount, discoveredCount: visited.size };
+    return {
+      status: 'completed',
+      fetchedCount,
+      failedCount,
+      discoveredCount: visited.size,
+      ...(crawlTrace.length > 0 ? { trace: crawlTrace } : {}),
+    };
   } catch (e) {
     const failNow = Date.now();
     await metaDb
@@ -2834,6 +2965,7 @@ export async function getCrawlJobStatus(params: {
       limit: safeLimit,
       hasMore: hasMoreRows,
       nextOffset: hasMoreRows ? safeOffset + data.length : null,
+      ...(Array.isArray(parsedOpts.trace) && parsedOpts.trace.length > 0 ? { trace: parsedOpts.trace } : {}),
       data,
     },
   };

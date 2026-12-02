@@ -508,6 +508,7 @@ export function buildCrawlChildSpans(params: {
         rendered?: boolean;
         blockedTrackers?: unknown;
         waf?: { vendor?: unknown };
+        trace?: unknown;
         timing?: {
           dnsMs?: unknown;
           connectMs?: unknown;
@@ -531,6 +532,22 @@ export function buildCrawlChildSpans(params: {
       const connectMs = Number(r.timing?.connectMs);
       const tlsMs = Number(r.timing?.tlsMs);
       const ttfbMs = Number(r.timing?.ttfbMs);
+      const rBypassHosts: string[] = [];
+      if (Array.isArray(r.trace)) {
+        const seenBypass = new Set<string>();
+        for (const st of r.trace) {
+          if (st && typeof st === 'object') {
+            const stObj = st as { step?: unknown; host?: unknown };
+            if (stObj.step === 'robots_bypass' && typeof stObj.host === 'string' && stObj.host.trim()) {
+              const bh = stObj.host.trim().toLowerCase();
+              if (!seenBypass.has(bh)) {
+                seenBypass.add(bh);
+                rBypassHosts.push(bh);
+              }
+            }
+          }
+        }
+      }
       out.push({
         traceId: params.traceId,
         spanId: randomHex(8),
@@ -555,6 +572,12 @@ export function buildCrawlChildSpans(params: {
             ? { 'browser.blocked_trackers': Math.max(0, Math.floor(r.blockedTrackers)) }
             : {}),
           ...(typeof r.waf?.vendor === 'string' && r.waf.vendor ? { 'edgefetch.waf.vendor': r.waf.vendor } : {}),
+          ...(rBypassHosts.length > 0
+            ? {
+                'edgefetch.robots.bypassed': true,
+                'edgefetch.robots.bypass_host': rBypassHosts.join(','),
+              }
+            : {}),
           'net.dns_ms': Number.isFinite(dnsMs) ? Math.max(0, Math.floor(dnsMs)) : 0,
           'net.connect_ms': Number.isFinite(connectMs) ? Math.max(0, Math.floor(connectMs)) : 0,
           'net.tls_ms': Number.isFinite(tlsMs) ? Math.max(0, Math.floor(tlsMs)) : 0,

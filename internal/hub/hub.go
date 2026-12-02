@@ -1238,6 +1238,22 @@ func (s *Server) DispatchOrFallback(
 	}
 	dispCtx, dispSpan, dispTC := otel.StartChildSpan(ctx, s.cfg.OtelExporter, "edgefetch.dispatch", 3, dispAttrs)
 	defer func() {
+		if err == nil && status >= 200 && status < 400 {
+			s.ensureBypassTraceOnReply(call, &reply)
+			if bypassHost := crawl.BatchRobotsBypassHostFromResults(reply.Results); bypassHost != "" {
+				dispSpan.SetAttribute("edgefetch.robots.bypassed", true)
+				dispSpan.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+				if !call.Options.RobotsEnabled() && s.store != nil {
+					s.store.AppendEvent(map[string]any{
+						"level":    "warn",
+						"category": "crawl",
+						"event":    "robots_bypass_used",
+						"summary":  "Owner-allowlisted robots.txt bypass used for " + strings.ReplaceAll(bypassHost, ",", ", "),
+						"details":  map[string]any{"hosts": bypassHost, "via": via},
+					})
+				}
+			}
+		}
 		dispSpan.SetAttribute("crawler.via", via)
 		dispSpan.SetAttribute("http.response.status_code", status)
 		errMsg := ""
@@ -1659,17 +1675,6 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 	if code, msg, ok := crawl.ValidateCallWithBypassHosts(s.cfg.FallbackCrawler, call, callAllow, effBypass); !ok {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": code, "message": msg})
 		return
-	}
-	if !call.Options.RobotsEnabled() {
-		if bypassed := s.authorizedJobBypassHosts(call.Requests); len(bypassed) > 0 && s.store != nil {
-			s.store.AppendEvent(map[string]any{
-				"level":    "warn",
-				"category": "crawl",
-				"event":    "robots_bypass_used",
-				"summary":  "Owner-allowlisted robots.txt bypass used for " + strings.Join(bypassed, ", "),
-				"details":  map[string]any{"hosts": strings.Join(bypassed, ","), "source": "fetch"},
-			})
-		}
 	}
 
 	reply, via, status, err := s.DispatchOrFallback(r.Context(), call, target, site, r.Header)

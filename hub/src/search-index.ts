@@ -86,6 +86,7 @@ import {
   type RequestTracer,
   type TraceContext,
 } from './otel';
+import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import { sha256HexString } from './ingest';
 import {
   cleanPdfMarkdown,
@@ -1241,6 +1242,8 @@ export interface ExtractRequestPayload {
   allowPageKeyTwins?: unknown;
   apiKeys?: unknown;
   ephemeral?: boolean;
+  respectRobots?: unknown;
+  robots?: unknown;
   target?: unknown;
   site?: unknown;
 }
@@ -1382,6 +1385,12 @@ export async function executeExtractCall(params: {
     return buildDetectOnlyErrorResponse(firstHit, isPrivateExtract);
   }
   const allowPageKeyTwins = resolveAllowPageKeyTwins(payload, env);
+  const callerRespectRobots =
+    typeof payload.respectRobots === 'boolean'
+      ? payload.respectRobots
+      : typeof payload.robots === 'boolean'
+        ? payload.robots
+        : true;
 
   const query = typeof payload.query === 'string' ? payload.query.trim() : '';
   const jsonFilterStr = typeof payload.jsonFilter === 'string' ? payload.jsonFilter.trim() : '';
@@ -1578,6 +1587,7 @@ export async function executeExtractCall(params: {
       blocked?: BlockedSuggestion | Record<string, unknown>;
       truncated?: boolean;
       fetchCompletedAt?: number;
+      trace?: Array<Record<string, unknown>>;
     }
   >();
 
@@ -1643,6 +1653,7 @@ export async function executeExtractCall(params: {
       }).catch(() => undefined);
     }
     if (
+      callerRespectRobots &&
       isPrivateExtract &&
       urlMaxAgeMs > 0 &&
       !payload.noCache &&
@@ -1710,6 +1721,7 @@ export async function executeExtractCall(params: {
         continue;
       }
     } else if (
+      callerRespectRobots &&
       !isPrivateExtract &&
       urlMaxAgeMs > 0 &&
       !payload.noCache &&
@@ -1788,6 +1800,7 @@ export async function executeExtractCall(params: {
     toFetch.push({ idx: i, url: u });
   }
 
+  const traceByUrl = new Map<string, Array<Record<string, unknown>>>();
   let via = isPrivateExtract ? 'cache:private-r2' : 'cache:r2-d1';
   if (toFetch.length === 0 && activeTracer) {
     setActiveSpanAttribute('edgefetch.via', via, activeTracer);
@@ -1808,7 +1821,7 @@ export async function executeExtractCall(params: {
       return false;
     });
     const retentionMode: ArtifactRetention | 'off' | undefined =
-      isEphemeral || isPrivateExtract
+      isEphemeral || isPrivateExtract || !callerRespectRobots
         ? 'off'
         : env.ARTIFACTS && env.META && blockTrackersOpt !== false && !hasShortCacheTtlCap
           ? 'stored'
@@ -1836,7 +1849,7 @@ export async function executeExtractCall(params: {
       const isJsonLdOnlyItem = detectOnlyJsonLdByUrl.has(item.url);
       const itemPolicy = resolveAdapterPolicyForUrl(item.url);
       // P1 & P2: Route Ashby, Workday CXS (`GET` & `POST`), Greenhouse, and Lever URLs directly to their structured APIs!
-      const ats = !isJsonLdOnlyItem ? resolveAtsPreFetchSpec(item.url) : null;
+      const ats = callerRespectRobots && !isJsonLdOnlyItem ? resolveAtsPreFetchSpec(item.url) : null;
       if (ats) {
         atsByIdx.set(item.idx, ats);
         return {
@@ -1851,7 +1864,7 @@ export async function executeExtractCall(params: {
         };
       }
       const twinCandidate =
-        !isJsonLdOnlyItem && !keySkippedHtmlFallbackUrls.has(item.url)
+        callerRespectRobots && !isJsonLdOnlyItem && !keySkippedHtmlFallbackUrls.has(item.url)
           ? resolveSiteExtractorTwin(item.url, { allowPageKeyTwins })
           : null;
       const twin =
@@ -1887,7 +1900,10 @@ export async function executeExtractCall(params: {
           });
         }
       }
-      const companionMd = !isJsonLdOnlyItem && effectiveRenderMode !== 'always' ? lookupCompanionMdUrl(item.url, now) : undefined;
+      const companionMd =
+        callerRespectRobots && !isJsonLdOnlyItem && effectiveRenderMode !== 'always'
+          ? lookupCompanionMdUrl(item.url, now)
+          : undefined;
       if (companionMd) {
         companionByIdx.set(item.idx, companionMd);
         return {
@@ -1991,7 +2007,7 @@ export async function executeExtractCall(params: {
       maxSeconds: budgetSecs(isEphemeral ? 35 : 110),
       options: {
         includeBody: true,
-        respectRobots: true,
+        respectRobots: callerRespectRobots,
         maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
         discoverLlms: false,
         concurrency: 4,
@@ -2224,7 +2240,7 @@ export async function executeExtractCall(params: {
         maxSeconds: budgetSecs(isEphemeral ? 25 : 95),
         options: {
           includeBody: true,
-          respectRobots: true,
+          respectRobots: callerRespectRobots,
           maxInlineBodyBytes: MAX_WASM_INPUT_BYTES,
           discoverLlms: false,
           concurrency: 4,
@@ -2283,6 +2299,9 @@ export async function executeExtractCall(params: {
       }
       let itemFetchCompletedAt = retryUrls.has(item.url) ? retryFetchCompletedAt : mainFetchCompletedAt;
       let r = resMap.get(`ext-${item.idx + 1}`);
+      if (Array.isArray(r?.trace) && r.trace.length > 0) {
+        traceByUrl.set(item.url, r.trace as Array<Record<string, unknown>>);
+      }
       if (!r || r.outcome !== 'ok') {
         const rawProb = typeof r?.problem === 'string' && r.problem ? r.problem : String(r?.outcome ?? 'error');
         const prob = scrubResolverIpFromError(rawProb);
@@ -3165,8 +3184,22 @@ export async function executeExtractCall(params: {
     : [];
   const results: Array<Record<string, unknown>> = [];
   const failedResults: Array<Record<string, unknown>> = [];
+  const batchExtractTrace: Array<Record<string, unknown>> = [];
+  const seenBatchTraceKeys = new Set<string>();
+  const appendBatchExtractTrace = (traceItems: Array<Record<string, unknown>> | undefined): void => {
+    if (!traceItems) return;
+    for (const st of traceItems) {
+      const key = `${String(st.step ?? '')}|${String(st.outcome ?? '')}|${String(st.host ?? '')}|${String(st.source ?? '')}|${String(st.hop ?? 0)}`;
+      if (!seenBatchTraceKeys.has(key)) {
+        seenBatchTraceKeys.add(key);
+        batchExtractTrace.push(st);
+      }
+    }
+  };
   for (const u of normalizedUrls) {
     const entry = byUrl.get(u);
+    const itemTrace = entry?.trace ?? traceByUrl.get(u);
+    appendBatchExtractTrace(itemTrace);
     if (!entry || entry.failedReason !== undefined) {
       const entryAny = entry as Record<string, unknown> | undefined;
       failedResults.push({
@@ -3177,6 +3210,7 @@ export async function executeExtractCall(params: {
         ...(typeof entryAny?.errorMessage === 'string' ? { message: entryAny.errorMessage } : {}),
         ...(entry?.waf ? { waf: entry.waf } : {}),
         ...(entry?.blocked ? { blocked: entry.blocked } : {}),
+        ...(itemTrace ? { trace: itemTrace } : {}),
       });
       continue;
     }
@@ -3186,6 +3220,7 @@ export async function executeExtractCall(params: {
       ? sanitizeAndRedactExtractMarkdown(entry.markdown, effectiveBase, redactPii)
       : '';
     if (
+      callerRespectRobots &&
       isPrivateExtract &&
       !entry.cached &&
       !Boolean(payload.noCache) &&
@@ -3277,6 +3312,7 @@ export async function executeExtractCall(params: {
         ...(entry.renderedVia ? { renderedVia: entry.renderedVia } : {}),
         ...(entry.jobPosting ? { jobPosting: entry.jobPosting } : {}),
         ...(entry.recordCount !== undefined ? { recordCount: entry.recordCount, totalRecords: entry.totalRecords } : {}),
+        ...(itemTrace ? { trace: itemTrace } : {}),
         matchedQueryTerms: 0,
         noRelevantMatch: true,
         score: 0,
@@ -3326,10 +3362,17 @@ export async function executeExtractCall(params: {
       ...(entry.renderedVia ? { renderedVia: entry.renderedVia } : {}),
       ...(entry.jobPosting ? { jobPosting: entry.jobPosting } : {}),
       ...(entry.recordCount !== undefined ? { recordCount: entry.recordCount, totalRecords: entry.totalRecords } : {}),
+      ...(itemTrace ? { trace: itemTrace } : {}),
       ...(query ? { matchedQueryTerms, score: selectedChunks[0]?.score ?? 0 } : {}),
       ...(safeRawContent !== undefined ? { rawContent: safeRawContent } : {}),
       chunks: selectedChunks,
     });
+  }
+
+  const extractBypassHosts = extractRobotsBypassHostsFromTrace(batchExtractTrace);
+  if (extractBypassHosts.length > 0) {
+    setActiveSpanAttribute('edgefetch.robots.bypassed', true, activeTracer ?? undefined);
+    setActiveSpanAttribute('edgefetch.robots.bypass_host', extractBypassHosts.join(','), activeTracer ?? undefined);
   }
 
   return {
@@ -3341,6 +3384,7 @@ export async function executeExtractCall(params: {
       ...(query ? { query } : {}),
       ...(jsonFilterStr ? { jsonFilter: jsonFilterStr } : {}),
       ...(collectionId ? { collectionId } : {}),
+      ...(batchExtractTrace.length > 0 ? { trace: batchExtractTrace } : {}),
       results,
       failedResults,
     },

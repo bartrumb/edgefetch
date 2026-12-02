@@ -250,28 +250,81 @@ func encodePunycode(runes []rune) (string, bool) {
 	return "xn--" + out.String(), true
 }
 
+func isDisallowedCompatibilityIDNARune(r rune) bool {
+	if r == 0x00AA || r == 0x00B2 || r == 0x00B3 || r == 0x00B5 || r == 0x00B9 || r == 0x00BA {
+		return true
+	}
+	if r == 0x0130 || r == 0x0149 || r == 0x017F || r == 0x037A {
+		return true
+	}
+	if (r >= 0x1D2C && r <= 0x1D6A) || r == 0x1D78 || (r >= 0x1D9B && r <= 0x1DBF) {
+		return true
+	}
+	if (r >= 0x2070 && r <= 0x209F) || (r >= 0x2100 && r <= 0x218F) || (r >= 0x2460 && r <= 0x24FF) {
+		return true
+	}
+	if (r >= 0x2C7C && r <= 0x2C7D) || (r >= 0x3200 && r <= 0x33FF) || (r >= 0xA770 && r <= 0xA770) || (r >= 0xA7F8 && r <= 0xA7F9) {
+		return true
+	}
+	if (r >= 0xF900 && r <= 0xFDFF) || (r >= 0xFE30 && r <= 0xFE6F) || (r >= 0xFE70 && r <= 0xFFEF) {
+		return true
+	}
+	if (r >= 0x1D400 && r <= 0x1D7FF) || (r >= 0x1F100 && r <= 0x1F2FF) || (r >= 0x2F800 && r <= 0x2FA1F) {
+		return true
+	}
+	return false
+}
+
 func isValidIDNARune(r rune) bool {
 	if r < 0x80 {
 		return (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-'
 	}
-	if r == 0xFFFD || isMCPSmugglingRune(r) {
+	if r == 0xFFFD || !utf8.ValidRune(r) || isMCPSmugglingRune(r) || isDisallowedCompatibilityIDNARune(r) {
 		return false
 	}
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
 }
 
-func verifyPunycodeBody(encoded string) bool {
-	if encoded == "" {
-		return false
+func normalizeIDNADots(raw string) string {
+	hasDotVariant := false
+	for i := 0; i < len(raw); i++ {
+		if raw[i] >= 0xE3 {
+			hasDotVariant = true
+			break
+		}
+	}
+	if !hasDotVariant {
+		return raw
+	}
+	var b strings.Builder
+	b.Grow(len(raw))
+	for _, r := range raw {
+		switch r {
+		case 0x3002, 0xFF0E, 0xFF61:
+			b.WriteByte('.')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func decodePunycodeBody(encoded string) ([]rune, bool) {
+	if encoded == "" || len(encoded) > 59 {
+		return nil, false
 	}
 	sep := strings.LastIndexByte(encoded, '-')
-	var out []rune
+	if sep == len(encoded)-1 {
+		// Trailing '-' with zero non-ASCII bootstring deltas is never a valid A-label.
+		return nil, false
+	}
+	out := make([]rune, 0, len(encoded)+4)
 	idx := 0
 	if sep >= 0 {
 		for i := 0; i < sep; i++ {
 			b := encoded[i]
 			if !((b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '-') {
-				return false
+				return nil, false
 			}
 			out = append(out, rune(b))
 		}
@@ -280,20 +333,24 @@ func verifyPunycodeBody(encoded string) bool {
 	n := punyInitialN
 	i := 0
 	bias := punyInitialBias
+	decodedNonASCII := 0
 	for idx < len(encoded) {
+		if len(out) >= MaxRobotsBypassHostLen {
+			return nil, false
+		}
 		oldi := i
 		w := 1
 		for k := punyBase; ; k += punyBase {
 			if idx >= len(encoded) {
-				return false
+				return nil, false
 			}
 			digit, ok := punyDecodeDigit(encoded[idx])
 			idx++
 			if !ok {
-				return false
+				return nil, false
 			}
 			if digit > (math.MaxInt32-i)/w {
-				return false
+				return nil, false
 			}
 			i += digit * w
 			t := k - bias
@@ -306,30 +363,82 @@ func verifyPunycodeBody(encoded string) bool {
 				break
 			}
 			if w > math.MaxInt32/(punyBase-t) {
-				return false
+				return nil, false
 			}
 			w *= punyBase - t
 		}
 		outLen := len(out) + 1
 		bias = punyAdaptBias(i-oldi, outLen, oldi == 0)
 		if i/outLen > math.MaxInt32-n {
-			return false
+			return nil, false
 		}
 		n += i / outLen
 		i %= outLen
-		if n < 0x80 || n > unicode.MaxRune || !isValidIDNARune(rune(n)) {
-			return false
+		if n < 0x80 || n > unicode.MaxRune || !utf8.ValidRune(rune(n)) {
+			return nil, false
 		}
+		decodedNonASCII++
 		out = append(out, 0)
 		copy(out[i+1:], out[i:])
 		out[i] = rune(n)
 		i++
 	}
-	return len(out) > 0 && out[0] != '-' && out[len(out)-1] != '-'
+	if decodedNonASCII == 0 || len(out) == 0 {
+		return nil, false
+	}
+	return out, true
+}
+
+func canonicalizePureASCIILabel(lower string) (string, bool) {
+	if lower == "" || len(lower) > 63 || lower[0] == '-' || lower[len(lower)-1] == '-' {
+		return "", false
+	}
+	for i := 0; i < len(lower); i++ {
+		c := lower[i]
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+			return "", false
+		}
+	}
+	if len(lower) >= 4 && lower[2] == '-' && lower[3] == '-' {
+		return "", false
+	}
+	return lower, true
+}
+
+func canonicalizeValidatedUnicodeRunes(runes []rune) (string, bool) {
+	if len(runes) == 0 || runes[0] == '-' || runes[len(runes)-1] == '-' || unicode.IsMark(runes[0]) {
+		return "", false
+	}
+	hasNonASCII := false
+	for _, r := range runes {
+		if !isValidIDNARune(r) {
+			return "", false
+		}
+		if r >= 0x80 {
+			hasNonASCII = true
+		}
+	}
+	if !hasNonASCII {
+		var sb strings.Builder
+		sb.Grow(len(runes))
+		for _, r := range runes {
+			sb.WriteByte(byte(r))
+		}
+		return canonicalizePureASCIILabel(sb.String())
+	}
+	// UTS #46 §4.1 V2: U-labels must not contain "--" in the 3rd and 4th character positions.
+	if len(runes) >= 4 && runes[2] == '-' && runes[3] == '-' {
+		return "", false
+	}
+	ascii, ok := encodePunycode(runes)
+	if !ok || len(ascii) <= 4 || len(ascii) > 63 {
+		return "", false
+	}
+	return ascii, true
 }
 
 func canonicalizeDNSLabel(rawLabel string) (string, bool) {
-	if rawLabel == "" {
+	if rawLabel == "" || len(rawLabel) > MaxRobotsBypassHostLen || !utf8.ValidString(rawLabel) {
 		return "", false
 	}
 	hasNonASCII := false
@@ -351,37 +460,50 @@ func canonicalizeDNSLabel(rawLabel string) (string, bool) {
 			}
 		}
 		if strings.HasPrefix(lower, "xn--") {
-			if !verifyPunycodeBody(lower[4:]) {
+			decoded, ok := decodePunycodeBody(lower[4:])
+			if !ok {
 				return "", false
 			}
-		} else if len(lower) >= 4 && lower[2] == '-' && lower[3] == '-' {
-			return "", false
+			// Require exact RFC 3492 bootstring bijection and pre-lowercased U-label runes (RFC 5891 / UTS #46).
+			reEnc, ok := encodePunycode(decoded)
+			if !ok || reEnc != lower {
+				return "", false
+			}
+			for _, r := range decoded {
+				if isDisallowedCompatibilityIDNARune(r) || isMCPSmugglingRune(r) || unicode.ToLower(r) != r {
+					return "", false
+				}
+			}
+			return canonicalizeValidatedUnicodeRunes(decoded)
 		}
-		return lower, true
+		return canonicalizePureASCIILabel(lower)
 	}
 
 	runes := make([]rune, 0, len(rawLabel))
 	for _, r := range rawLabel {
+		if isDisallowedCompatibilityIDNARune(r) || isMCPSmugglingRune(r) {
+			return "", false
+		}
 		lr := unicode.ToLower(r)
 		if !isValidIDNARune(lr) {
 			return "", false
 		}
 		runes = append(runes, lr)
 	}
-	if len(runes) == 0 || runes[0] == '-' || runes[len(runes)-1] == '-' {
-		return "", false
-	}
-	if len(runes) >= 4 && runes[0] == 'x' && runes[1] == 'n' && runes[2] == '-' && runes[3] == '-' {
-		return "", false
-	}
-	ascii, ok := encodePunycode(runes)
-	if !ok || len(ascii) == 0 || len(ascii) > 63 {
-		return "", false
-	}
-	return ascii, true
+	return canonicalizeValidatedUnicodeRunes(runes)
+}
+
+// CanonicalizeHostnameLabels canonicalizes a dot-separated DNS hostname (including IDNA fullwidth dot separators and
+// RFC 3492 Punycode labels) to lowercase ASCII without performing public-suffix or allowlist policy checks.
+func CanonicalizeHostnameLabels(raw string) (string, bool) {
+	return canonicalizeHostnameLabels(raw)
 }
 
 func canonicalizeHostnameLabels(raw string) (string, bool) {
+	if raw == "" || len(raw) > MaxRobotsBypassHostLen*4 || !utf8.ValidString(raw) || hasWhitespaceOrControl(raw) {
+		return "", false
+	}
+	raw = normalizeIDNADots(raw)
 	if raw == "" || strings.HasPrefix(raw, ".") || strings.HasSuffix(raw, ".") {
 		return "", false
 	}
@@ -399,6 +521,15 @@ func canonicalizeHostnameLabels(raw string) (string, bool) {
 		return "", false
 	}
 	return joined, true
+}
+
+// CanonicalizeRobotsBypassHost validates and canonicalizes a single external public domain name for robots_bypass_hosts.
+func CanonicalizeRobotsBypassHost(raw string) (string, error) {
+	canon, hErr := ValidateAdminRobotsBypassHost(raw, false)
+	if hErr != nil {
+		return "", fmt.Errorf("%s: %s", hErr.Error, hErr.Message)
+	}
+	return canon, nil
 }
 
 // ValidateAdminRobotsBypassHost validates and canonicalizes a single Admin Console robots_bypass_hosts entry.
@@ -425,13 +556,15 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
+	normalizedRaw := normalizeIDNADots(raw)
+
 	// Check bracketed IPv6, bare IPv6, IPv4, and port suffixes before DNS label checks.
 	// External public domain names ONLY: ALL IP literals (private, loopback, link-local, ULA, Supervisor, CGNAT, or public)
 	// are unconditionally rejected regardless of allowPrivate.
 	_ = allowPrivate
-	if strings.HasPrefix(raw, "[") {
-		if strings.HasSuffix(raw, "]") {
-			inner := raw[1 : len(raw)-1]
+	if strings.HasPrefix(normalizedRaw, "[") {
+		if strings.HasSuffix(normalizedRaw, "]") {
+			inner := normalizedRaw[1 : len(normalizedRaw)-1]
 			if _, err := netip.ParseAddr(inner); err == nil {
 				return "", &RobotsBypassError{
 					Status:  400,
@@ -440,7 +573,7 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 				}
 			}
 		}
-		if strings.Contains(raw, "]:") {
+		if strings.Contains(normalizedRaw, "]:") {
 			return "", &RobotsBypassError{
 				Status:  400,
 				Error:   "port_not_allowed",
@@ -454,7 +587,7 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
-	if _, err := netip.ParseAddr(raw); err == nil {
+	if _, err := netip.ParseAddr(normalizedRaw); err == nil {
 		return "", &RobotsBypassError{
 			Status:  400,
 			Error:   "ip_literal_not_allowed",
@@ -462,7 +595,7 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
-	if strings.ContainsRune(raw, ':') {
+	if strings.ContainsRune(normalizedRaw, ':') {
 		return "", &RobotsBypassError{
 			Status:  400,
 			Error:   "port_not_allowed",
@@ -470,7 +603,7 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
-	if ipKind := classifyIPLiteralHost(raw); ipKind != "" {
+	if ipKind := classifyIPLiteralHost(normalizedRaw); ipKind != "" {
 		return "", &RobotsBypassError{
 			Status:  400,
 			Error:   "ip_literal_not_allowed",
@@ -478,7 +611,7 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
-	canon, ok := canonicalizeHostnameLabels(raw)
+	canon, ok := canonicalizeHostnameLabels(normalizedRaw)
 	if !ok {
 		return "", &RobotsBypassError{
 			Status:  400,
@@ -582,15 +715,21 @@ func ValidateAdminRobotsBypassHosts(rawHosts []string, allowPrivate bool) ([]str
 
 func normalizeLenientHostEntry(raw string) string {
 	h := strings.TrimSpace(raw)
-	if h == "" || h == "[]" || h == "*" || strings.EqualFold(h, "none") {
+	if h == "" || len(h) > MaxRobotsBypassHostLen*4 || !utf8.ValidString(h) || h == "[]" || h == "*" || strings.EqualFold(h, "none") {
+		return ""
+	}
+	if strings.ContainsRune(h, '@') {
 		return ""
 	}
 	if strings.Contains(h, "://") {
-		if u, err := url.Parse(h); err == nil {
-			h = u.Hostname()
+		u, err := url.Parse(h)
+		if err != nil || u.User != nil {
+			return ""
 		}
+		h = u.Hostname()
 	}
-	h = strings.TrimPrefix(strings.ToLower(h), "*.")
+	h = normalizeIDNADots(h)
+	h = strings.TrimPrefix(h, "*.")
 	h = strings.Trim(h, ".")
 	if h == "" {
 		return ""
@@ -723,28 +862,34 @@ func BuildRobotsBypassView(rawEnvHosts []string, rec StoredRobotsBypassRecord) R
 
 func extractCanonicalTargetHost(hostOrURL string) string {
 	trimmed := strings.TrimSpace(hostOrURL)
-	if trimmed == "" {
+	if trimmed == "" || !utf8.ValidString(trimmed) {
 		return ""
 	}
 	rawHost := trimmed
 	if strings.Contains(trimmed, "://") {
 		u, err := url.Parse(trimmed)
-		if err != nil {
+		if err != nil || u.User != nil {
 			return ""
 		}
 		rawHost = u.Hostname()
+	} else if strings.ContainsAny(trimmed, `@/\?#`) {
+		return ""
 	}
-	rawHost = strings.TrimRight(strings.Trim(rawHost, "[]"), ".")
+	rawHost = strings.TrimRight(normalizeIDNADots(strings.Trim(rawHost, "[]")), ".")
 	if rawHost == "" {
 		return ""
 	}
-	if addr, err := netip.ParseAddr(rawHost); err == nil {
-		return addr.Unmap().String()
+	if _, err := netip.ParseAddr(rawHost); err == nil {
+		return ""
 	}
-	if canon, ok := canonicalizeHostnameLabels(rawHost); ok {
-		return canon
+	if classifyIPLiteralHost(rawHost) != "" {
+		return ""
 	}
-	return strings.ToLower(rawHost)
+	canon, ok := canonicalizeHostnameLabels(rawHost)
+	if !ok {
+		return ""
+	}
+	return canon
 }
 
 // IsRobotsBypassHostAllowed reports whether hostOrURL matches an entry in allowlist (exact or subdomain) and is not a
@@ -813,8 +958,18 @@ func CheckCallRobotsBypassPolicy(rawCallBody string, allowlist []string) RobotsB
 				Message: fmt.Sprintf("request %d: disabling robots.txt is not permitted on interact sessions", i),
 			}
 		}
+		if !strings.Contains(req.URL, "://") {
+			continue
+		}
 		host := extractCanonicalTargetHost(req.URL)
-		if host == "" || !strings.Contains(req.URL, "://") {
+		if host == "" {
+			if u, uErr := url.Parse(strings.TrimSpace(req.URL)); uErr == nil && u.User == nil && u.Hostname() != "" {
+				return RobotsBypassCallDecision{
+					OK:      false,
+					Error:   "robots_required",
+					Message: fmt.Sprintf("request %d: disabling robots.txt is not permitted for host '%s'", i, strings.ToLower(u.Hostname())),
+				}
+			}
 			continue
 		}
 		if extract.ResolveAdapterPolicyForURL("https://" + host + "/").StrictRobots {

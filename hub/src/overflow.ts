@@ -16,6 +16,7 @@ import { signOutboundBotHeaders } from './bot-auth';
 import { filterSafeResponseHeaders } from './framework-detect';
 import { getActiveRequestTracer } from './otel';
 import { isPublicOrPrivateSuffix } from './psl';
+import { extractRobotsBypassHostsFromTrace, type RobotsBypassTraceStep } from './robots-bypass';
 import { classifyWafAndChallenge } from './waf';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -962,6 +963,19 @@ function normalizeTextDecoderLabel(rawLabel: string): string {
   return lower;
 }
 
+const WIN1252_C1_MAP: Readonly<Record<number, string>> = {
+  0x80: '\u20ac', 0x82: '\u201a', 0x83: '\u0192', 0x84: '\u201e', 0x85: '\u2026', 0x86: '\u2020', 0x87: '\u2021',
+  0x88: '\u02c6', 0x89: '\u2030', 0x8a: '\u0160', 0x8b: '\u2039', 0x8c: '\u0152', 0x8e: '\u017d', 0x91: '\u2018',
+  0x92: '\u2019', 0x93: '\u201c', 0x94: '\u201d', 0x95: '\u2022', 0x96: '\u2013', 0x97: '\u2014', 0x98: '\u02dc',
+  0x99: '\u2122', 0x9a: '\u0161', 0x9b: '\u203a', 0x9c: '\u0153', 0x9e: '\u017e', 0x9f: '\u0178',
+};
+
+function fixSmallIcuWindows1252(s: string): string {
+  return /[\u0080-\u009f]/.test(s)
+    ? s.replace(/[\u0080-\u009f]/g, (ch) => WIN1252_C1_MAP[ch.charCodeAt(0)] ?? ch)
+    : s;
+}
+
 export function decodeNonUtf8TextBytes(bytes: Uint8Array, contentType?: unknown): string | null {
   if (!isTextualWireContentType(contentType) || hasBinaryControlBytes(bytes)) {
     return null;
@@ -986,10 +1000,11 @@ export function decodeNonUtf8TextBytes(bytes: Uint8Array, contentType?: unknown)
   }
   const normalized = normalizeTextDecoderLabel(label);
   try {
-    return new TextDecoder(normalized, { fatal: false }).decode(bytes);
+    const out = new TextDecoder(normalized, { fatal: false }).decode(bytes);
+    return normalized === 'windows-1252' ? fixSmallIcuWindows1252(out) : out;
   } catch {
     try {
-      return new TextDecoder('windows-1252', { fatal: false }).decode(bytes);
+      return fixSmallIcuWindows1252(new TextDecoder('windows-1252', { fatal: false }).decode(bytes));
     } catch {
       return null;
     }
@@ -1537,6 +1552,8 @@ export async function cloudflareOverflowFetch(
       continue;
     }
 
+    const reqStartIdx = results.length;
+    const reqTrace: RobotsBypassTraceStep[] = [];
     let curUrlStr = r.url ?? '';
     let finished = false;
     let transientRetried = false;
@@ -1651,6 +1668,14 @@ export async function cloudflareOverflowFetch(
           finished = true;
           break;
         }
+      } else {
+        reqTrace.push({
+          step: 'robots_bypass',
+          outcome: 'robots_bypassed',
+          host,
+          source: 'robots_bypass_hosts',
+          hop,
+        });
       }
 
       // A plain GET for `/robots.txt` that this call already fetched for its own robots check is answered from that
@@ -2103,11 +2128,32 @@ export async function cloudflareOverflowFetch(
     if (!finished) {
       results.push({ id: r.id, url: r.url, kind: r.kind, status: 0, outcome: 'error', problem: 'redirect loop' });
     }
+    if (reqTrace.length > 0 && results.length > reqStartIdx) {
+      results[reqStartIdx] = { ...results[reqStartIdx]!, trace: reqTrace };
+    }
+  }
+
+  const batchTrace: RobotsBypassTraceStep[] = [];
+  for (const item of results) {
+    if (Array.isArray(item.trace)) {
+      for (const st of item.trace as RobotsBypassTraceStep[]) {
+        batchTrace.push(st);
+      }
+    }
+  }
+  const bypassedHosts = extractRobotsBypassHostsFromTrace(batchTrace);
+  if (bypassedHosts.length > 0) {
+    const activeTracer = getActiveRequestTracer();
+    if (activeTracer) {
+      activeTracer.setAttribute('edgefetch.robots.bypassed', true);
+      activeTracer.setAttribute('edgefetch.robots.bypass_host', bypassedHosts.join(','));
+    }
   }
 
   return Response.json({
     results,
     summary: recomputeSummary(results),
     durationMs: Date.now() - started,
+    ...(batchTrace.length > 0 ? { trace: batchTrace } : {}),
   });
 }

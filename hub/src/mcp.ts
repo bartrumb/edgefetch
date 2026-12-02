@@ -19,7 +19,8 @@ import { evaluateToolAccess, filterToolDefinitions, type AccessCallerContext, ty
 import { authorizeMcpRequest, getActiveCallerAuthContext, isTrustedMcpBrowserOrigin, type OAuthStore } from './oauth';
 import { formatFenceSafeUntrustedMcpEnvelope, sanitizeConnectorStructuredValue } from './mcp-federation';
 import { parseAllowedMcpTools, resolveCallerUserId } from './mcp-vault';
-import { getActiveRequestTracer, type RequestTracer } from './otel';
+import { getActiveRequestTracer, setActiveSpanAttribute, type RequestTracer } from './otel';
+import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import {
   DNS_NOT_FOUND_MESSAGE,
   isDnsNotFoundError,
@@ -1919,11 +1920,21 @@ async function handleToolCallInner(
             ? [args.url.trim()]
             : []
           : Array.isArray(args.urls)
-            ? args.urls.map((u) => (typeof u === 'string' ? u.trim() : '')).filter(Boolean)
+            ? args.urls
+                .map((u) => {
+                  if (typeof u === 'string') return u.trim();
+                  if (u && typeof u === 'object' && !Array.isArray(u) && typeof (u as { url?: unknown }).url === 'string') {
+                    return ((u as { url: string }).url).trim();
+                  }
+                  return '';
+                })
+                .filter(Boolean)
             : [];
+      const expectedLen = name === 'fetch_url' ? 1 : Array.isArray(args.urls) ? args.urls.length : 0;
       const bypassAllowlist = deps.getRobotsBypassAllowlist ? await deps.getRobotsBypassAllowlist() : [];
       if (
-        candidateUrls.length === 0 ||
+        expectedLen === 0 ||
+        candidateUrls.length !== expectedLen ||
         bypassAllowlist.length === 0 ||
         !candidateUrls.every((u) => isHostInAllowlist(u, bypassAllowlist))
       ) {
@@ -2266,6 +2277,20 @@ async function handleToolCallInner(
         ...(res.stageTimingsMs ? { stageTimingsMs: res.stageTimingsMs } : {}),
         ...truncatedObj,
       };
+      const mcpBypassHosts = extractRobotsBypassHostsFromTrace(
+        truncatedObj.trace ??
+          (Array.isArray(truncatedObj.results)
+            ? truncatedObj.results.flatMap((it) =>
+                it && typeof it === 'object' && Array.isArray((it as { trace?: unknown }).trace)
+                  ? ((it as { trace: unknown[] }).trace)
+                  : [],
+              )
+            : undefined),
+      );
+      if (mcpBypassHosts.length > 0) {
+        setActiveSpanAttribute('edgefetch.robots.bypassed', true);
+        setActiveSpanAttribute('edgefetch.robots.bypass_host', mcpBypassHosts.join(','));
+      }
     } catch {
       formatted = {
         via: res.via,
@@ -2376,6 +2401,11 @@ async function handleToolCallInner(
     const scrapeArgs =
       args.maxChars === undefined ? { ...args, defaultMaxChars: DEFAULT_MCP_SCRAPE_MAX_CHARS } : args;
     const res = await deps.executeScrape({ args: scrapeArgs, principal, userId });
+    const scrapeBypassHosts = extractRobotsBypassHostsFromTrace((res.body as { trace?: unknown } | undefined)?.trace);
+    if (scrapeBypassHosts.length > 0) {
+      setActiveSpanAttribute('edgefetch.robots.bypassed', true);
+      setActiveSpanAttribute('edgefetch.robots.bypass_host', scrapeBypassHosts.join(','));
+    }
     return {
       content: [{ type: 'text', text: JSON.stringify(compactMcpScreenshotBody(res.body), null, 2) }],
       ...(res.status !== 200 ? { isError: true } : {}),
@@ -2402,10 +2432,28 @@ async function handleToolCallInner(
         isError: true,
       };
     }
+    if (args.respectRobots === false || args.robots === false) {
+      const rawUrls = Array.isArray(args.urls) ? args.urls : [];
+      const candidateUrls = rawUrls.map((u) => (typeof u === 'string' ? u.trim() : '')).filter(Boolean);
+      const bypassAllowlist = deps.getRobotsBypassAllowlist ? await deps.getRobotsBypassAllowlist() : [];
+      if (
+        rawUrls.length === 0 ||
+        candidateUrls.length !== rawUrls.length ||
+        bypassAllowlist.length === 0 ||
+        !candidateUrls.every((u) => isHostInAllowlist(u, bypassAllowlist))
+      ) {
+        return { content: [{ type: 'text', text: 'Disabling robots.txt via MCP is not permitted.' }], isError: true };
+      }
+    }
     if (!deps.executeExtract) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'extract_not_configured' }) }], isError: true };
     }
     const res = await deps.executeExtract({ args, principal, userId });
+    const extractBypassHosts = extractRobotsBypassHostsFromTrace((res.body as { trace?: unknown } | undefined)?.trace);
+    if (extractBypassHosts.length > 0) {
+      setActiveSpanAttribute('edgefetch.robots.bypassed', true);
+      setActiveSpanAttribute('edgefetch.robots.bypass_host', extractBypassHosts.join(','));
+    }
     return {
       content: [{ type: 'text', text: JSON.stringify(res.body, null, 2) }],
       ...(res.status !== 200 ? { isError: true } : {}),
@@ -2489,10 +2537,22 @@ async function handleToolCallInner(
         isError: true,
       };
     }
+    if (args.respectRobots === false || args.robots === false) {
+      const targetUrl = typeof args.url === 'string' ? args.url.trim() : '';
+      const bypassAllowlist = deps.getRobotsBypassAllowlist ? await deps.getRobotsBypassAllowlist() : [];
+      if (!targetUrl || bypassAllowlist.length === 0 || !isHostInAllowlist(targetUrl, bypassAllowlist)) {
+        return { content: [{ type: 'text', text: 'Disabling robots.txt via MCP is not permitted.' }], isError: true };
+      }
+    }
     if (!deps.executeMap) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'map_not_configured' }) }], isError: true };
     }
     const res = await deps.executeMap({ args, principal, userId });
+    const mapBypassHosts = extractRobotsBypassHostsFromTrace((res.body as { trace?: unknown } | undefined)?.trace);
+    if (mapBypassHosts.length > 0) {
+      setActiveSpanAttribute('edgefetch.robots.bypassed', true);
+      setActiveSpanAttribute('edgefetch.robots.bypass_host', mapBypassHosts.join(','));
+    }
     return {
       content: [{ type: 'text', text: JSON.stringify(res.body, null, 2) }],
       ...(res.status !== 200 ? { isError: true } : {}),
@@ -2518,10 +2578,25 @@ async function handleToolCallInner(
         isError: true,
       };
     }
+    if (
+      (typeof args.crawlId !== 'string' || !args.crawlId.trim()) &&
+      (args.respectRobots === false || args.robots === false)
+    ) {
+      const targetUrl = typeof args.url === 'string' ? args.url.trim() : '';
+      const bypassAllowlist = deps.getRobotsBypassAllowlist ? await deps.getRobotsBypassAllowlist() : [];
+      if (!targetUrl || bypassAllowlist.length === 0 || !isHostInAllowlist(targetUrl, bypassAllowlist)) {
+        return { content: [{ type: 'text', text: 'Disabling robots.txt via MCP is not permitted.' }], isError: true };
+      }
+    }
     if (!deps.executeCrawl) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'crawl_not_configured' }) }], isError: true };
     }
     const res = await deps.executeCrawl({ args, principal, userId });
+    const crawlBypassHosts = extractRobotsBypassHostsFromTrace((res.body as { trace?: unknown } | undefined)?.trace);
+    if (crawlBypassHosts.length > 0) {
+      setActiveSpanAttribute('edgefetch.robots.bypassed', true);
+      setActiveSpanAttribute('edgefetch.robots.bypass_host', crawlBypassHosts.join(','));
+    }
     return {
       content: [{ type: 'text', text: JSON.stringify(res.body, null, 2) }],
       ...(res.status >= 400 ? { isError: true } : {}),

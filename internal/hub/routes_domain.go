@@ -12,6 +12,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -423,11 +424,30 @@ func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[strin
 		statusOut = http.StatusBadRequest
 		return map[string]any{"ok": false, "error": "invalid_urls"}, statusOut
 	}
+	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
+	if !respectRobots {
+		allowlist := h.effectiveRobotsBypassHosts()
+		for i, u := range urls {
+			if !IsRobotBypassedHost(u, allowlist) {
+				statusOut = http.StatusBadRequest
+				host := hostOfURL(u)
+				msg := fmt.Sprintf("request %d: disabling robots.txt is not permitted for host %q", i, host)
+				if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
+					msg = fmt.Sprintf("request %d: disabling robots.txt is not permitted for strict-robots host %q", i, host)
+				}
+				return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, statusOut
+			}
+		}
+	}
 	id := "batch_" + randomHex(10)
 	now := time.Now().UnixMilli()
 	var data, errs []map[string]any
+	var batchTrace []crawl.TraceStep
 	for _, u := range urls {
-		scOut, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: u, MaxChars: intField(payload["maxChars"], 0, 0, 1<<20), skipRouteSpan: true}, hdr, ownerID)
+		scOut, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: u, MaxChars: intField(payload["maxChars"], 0, 0, 1<<20), RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true}, hdr, ownerID)
+		if scTrace, ok := scOut["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
+			batchTrace = append(batchTrace, scTrace...)
+		}
 		delete(scOut, "_etag")
 		if okVal, _ := scOut["ok"].(bool); st == http.StatusOK && okVal {
 			data = append(data, scOut)
@@ -435,8 +455,18 @@ func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[strin
 			errs = append(errs, map[string]any{"url": u, "status": st, "error": firstNonEmpty(strField(scOut["problem"]), strField(scOut["error"]))})
 		}
 	}
+	if len(batchTrace) > 0 {
+		if bypassHost := crawl.RobotsBypassHostFromTrace(batchTrace); bypassHost != "" {
+			span.SetAttribute("edgefetch.robots.bypassed", true)
+			span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+		}
+	}
 	h.putJob(ctx, AsyncJobRecord{Kind: "batch", ID: id, OwnerID: ownerID, Status: "completed", Total: len(urls), Completed: len(data), Data: data, Errors: errs, CreatedAtMs: now, UpdatedAtMs: time.Now().UnixMilli()})
-	return map[string]any{"ok": true, "id": id, "status": "completed", "total": len(urls), "completed": len(data), "url": origin + "/v1/batch/scrape/" + id, "data": data, "errors": errs}, http.StatusOK
+	out := map[string]any{"ok": true, "id": id, "status": "completed", "total": len(urls), "completed": len(data), "url": origin + "/v1/batch/scrape/" + id, "data": data, "errors": errs}
+	if len(batchTrace) > 0 {
+		out["trace"] = batchTrace
+	}
+	return out, http.StatusOK
 }
 
 func (h *RouteHandler) HandleBatchScrapeByID(w http.ResponseWriter, r *http.Request, id string) {
@@ -487,6 +517,16 @@ func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any,
 		statusOut = http.StatusBadRequest
 		return map[string]any{"ok": false, "error": "invalid_url"}, statusOut
 	}
+	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
+	if !respectRobots && !IsRobotBypassedHost(rootU.String(), h.effectiveRobotsBypassHosts()) {
+		statusOut = http.StatusBadRequest
+		host := hostOfURL(rootU.String())
+		msg := fmt.Sprintf("request 0: disabling robots.txt is not permitted for host %q", host)
+		if host != "" && extract.ResolveAdapterPolicyForURL("https://"+host+"/").StrictRobots {
+			msg = fmt.Sprintf("request 0: disabling robots.txt is not permitted for strict-robots host %q", host)
+		}
+		return map[string]any{"ok": false, "error": "robots_required", "message": msg, "via": "hub"}, statusOut
+	}
 	limit := intField(payload["limit"], 10, 1, 50)
 	maxDepth := intField(payload["maxDepth"], 2, 0, 5)
 	colID := strField(payload["collectionId"])
@@ -498,11 +538,15 @@ func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any,
 	queue := []qItem{{u: rootU.String(), depth: 0}}
 	visited := map[string]bool{rootU.String(): true}
 	var pages, errs []map[string]any
+	var crawlTrace []crawl.TraceStep
 
 	for len(queue) > 0 && len(pages) < limit {
 		cur := queue[0]
 		queue = queue[1:]
-		scOut, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: cur.u, Formats: []any{"markdown", "links"}, skipRouteSpan: true}, hdr, ownerID)
+		scOut, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: cur.u, Formats: []any{"markdown", "links"}, RespectRobots: crawl.Bool(respectRobots), skipRouteSpan: true}, hdr, ownerID)
+		if scTrace, ok := scOut["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
+			crawlTrace = append(crawlTrace, scTrace...)
+		}
 		delete(scOut, "_etag")
 		if okVal, _ := scOut["ok"].(bool); st != http.StatusOK || !okVal {
 			errs = append(errs, map[string]any{"url": cur.u, "status": st, "error": firstNonEmpty(strField(scOut["problem"]), strField(scOut["error"]))})
@@ -531,7 +575,15 @@ func (h *RouteHandler) ExecuteCrawl(ctx context.Context, payload map[string]any,
 	}
 	id := "crawl_" + randomHex(10)
 	h.putJob(ctx, AsyncJobRecord{Kind: "crawl", ID: id, OwnerID: ownerID, Status: "completed", Total: len(pages), Completed: len(pages), CollectionID: colID, Data: pages, Errors: errs, CreatedAtMs: time.Now().UnixMilli(), UpdatedAtMs: time.Now().UnixMilli()})
-	return map[string]any{"ok": true, "id": id, "crawlId": id, "status": "completed", "total": len(pages), "completed": len(pages), "collectionId": colID, "url": origin + "/v1/crawl/" + id, "data": pages}, http.StatusOK
+	out := map[string]any{"ok": true, "id": id, "crawlId": id, "status": "completed", "total": len(pages), "completed": len(pages), "collectionId": colID, "url": origin + "/v1/crawl/" + id, "data": pages}
+	if len(crawlTrace) > 0 {
+		out["trace"] = crawlTrace
+		if bypassHost := crawl.RobotsBypassHostFromTrace(crawlTrace); bypassHost != "" {
+			span.SetAttribute("edgefetch.robots.bypassed", true)
+			span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
+		}
+	}
+	return out, http.StatusOK
 }
 
 func (h *RouteHandler) HandleCrawlByID(w http.ResponseWriter, r *http.Request, id string) {

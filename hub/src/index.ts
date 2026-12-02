@@ -44,7 +44,11 @@ import {
   type HubSettingsStore,
 } from './dev-telemetry';
 import { checkHubUpdateStatus, HUB_VERSION } from './update-check';
-import { getEffectiveRobotsBypassHosts } from './robots-bypass';
+import {
+  extractRobotsBypassHostsFromTrace,
+  getEffectiveRobotsBypassHosts,
+  type RobotsBypassTraceStep,
+} from './robots-bypass';
 import {
   buildTrackerListWsFrames,
   getTrackerListAdminStatus,
@@ -207,7 +211,7 @@ import {
   setActiveSpanAttribute,
   type OtelEnvConfig,
 } from './otel';
-import { cloudflareOverflowFetch, parseHostAllowlist, validateCallRobotsPolicy } from './overflow';
+import { cloudflareOverflowFetch, isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from './overflow';
 import { MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 import { readBodyTextCapped, safeDecodeURIComponent } from './safe-input';
 import {
@@ -1790,15 +1794,6 @@ export default {
           const activeParent = getActiveRequestTracer();
           const localTracer = activeParent ?? RequestTracer.fromRequest(request);
           const pendingEvents: HubEventInput[] = [];
-          if (robotsCheck.bypassedHosts.length > 0) {
-            pendingEvents.push({
-              level: 'warn',
-              category: 'crawl',
-              event: 'robots_bypass_used',
-              summary: `Owner-allowlisted robots.txt bypass used for ${robotsCheck.bypassedHosts.join(', ')}`,
-              details: { hosts: robotsCheck.bypassedHosts.join(','), source },
-            });
-          }
 
           const dispatchResult = await localTracer.run(() =>
             localTracer.withSpan(
@@ -1926,6 +1921,83 @@ export default {
                     rawBase64RequestIds.size > 0 ? rawBase64RequestIds : undefined,
                   );
                   hydrateR2Ms = Date.now() - hydStart;
+                }
+
+                const recordedBypassHostsSet = new Set<string>(robotsCheck.bypassedHosts);
+                if (res.status === 200 && (robotsCheck.bypassedHosts.length > 0 || bodyText.includes('"robots_bypass"'))) {
+                  try {
+                    const parsedReply = JSON.parse(bodyText) as {
+                      results?: Array<Record<string, unknown>>;
+                      trace?: unknown;
+                      [k: string]: unknown;
+                    };
+                    if (Array.isArray(parsedReply.results)) {
+                      let mutatedTrace = false;
+                      const aggregatedTrace: RobotsBypassTraceStep[] = [];
+                      for (const item of parsedReply.results) {
+                        if (!item || typeof item !== 'object') continue;
+                        if (!Array.isArray(item.trace) && robotsCheck.bypassedHosts.length > 0 && item.outcome !== 'not_tried') {
+                          const rawItemUrl = typeof item.url === 'string' ? item.url : '';
+                          if (rawItemUrl && isHostInAllowlist(rawItemUrl, bypassAllowlist)) {
+                            let canonItemHost = '';
+                            try {
+                              canonItemHost = new URL(rawItemUrl).hostname.toLowerCase().replace(/\.+$/, '');
+                            } catch {
+                              canonItemHost = '';
+                            }
+                            if (canonItemHost) {
+                              item.trace = [
+                                {
+                                  step: 'robots_bypass',
+                                  outcome: 'robots_bypassed',
+                                  host: canonItemHost,
+                                  source: 'robots_bypass_hosts',
+                                  hop: 0,
+                                },
+                              ];
+                              mutatedTrace = true;
+                            }
+                          }
+                        }
+                        if (Array.isArray(item.trace)) {
+                          for (const st of item.trace) {
+                            if (st && typeof st === 'object') {
+                              aggregatedTrace.push(st as RobotsBypassTraceStep);
+                            }
+                          }
+                          for (const h of extractRobotsBypassHostsFromTrace(item.trace)) {
+                            recordedBypassHostsSet.add(h);
+                          }
+                        }
+                      }
+                      if (aggregatedTrace.length > 0 && !Array.isArray(parsedReply.trace)) {
+                        parsedReply.trace = aggregatedTrace;
+                        mutatedTrace = true;
+                      }
+                      if (mutatedTrace) {
+                        bodyText = JSON.stringify(parsedReply);
+                      }
+                    }
+                  } catch {
+                    // Preserve bodyText if non-JSON
+                  }
+                }
+                const allBypassedHosts = [...recordedBypassHostsSet];
+                if (allBypassedHosts.length > 0) {
+                  pendingEvents.push({
+                    level: 'warn',
+                    category: 'crawl',
+                    event: 'robots_bypass_used',
+                    summary: `Owner-allowlisted robots.txt bypass used for ${allBypassedHosts.join(', ')}`,
+                    details: { hosts: allBypassedHosts.join(','), source },
+                  });
+                  const bypassHostAttr = allBypassedHosts.join(',');
+                  span.setAttribute('edgefetch.robots.bypassed', true);
+                  span.setAttribute('edgefetch.robots.bypass_host', bypassHostAttr);
+                  dispatchSpan.setAttribute('edgefetch.robots.bypassed', true);
+                  dispatchSpan.setAttribute('edgefetch.robots.bypass_host', bypassHostAttr);
+                  activeParent?.setAttribute('edgefetch.robots.bypassed', true);
+                  activeParent?.setAttribute('edgefetch.robots.bypass_host', bypassHostAttr);
                 }
 
                 // P12 & S4: Move R2 manifest write + Cloudflare Workflows `INGEST.create(...)` + activity-log RPC off the
@@ -2788,6 +2860,7 @@ export default {
               metaDb: env.META,
               selfHost: url.hostname,
               userId: effectiveUserId,
+              robotsBypassAllowlist: await resolveEffectiveBypassAllowlist(),
             });
             if (!created.ok) {
               return { status: created.status, body: { ok: false, error: created.error, message: created.message } };
@@ -5018,6 +5091,7 @@ export default {
             metaDb: env.META,
             selfHost: url.hostname,
             userId: auth.userId,
+            robotsBypassAllowlist: await resolveEffectiveBypassAllowlist(),
           });
           if (!created.ok) {
             return Response.json(
@@ -5034,6 +5108,7 @@ export default {
             );
           }
           let startedViaWorkflow = false;
+          let syncCrawlTrace: Array<Record<string, unknown>> | undefined;
           if (payload.sync !== true && env.CRAWL) {
             try {
               await env.CRAWL.create({
@@ -5062,7 +5137,8 @@ export default {
               selfHost: url.hostname,
             });
             if (payload.sync === true) {
-              await jobPromise;
+              const syncOut = await jobPromise;
+              syncCrawlTrace = syncOut.trace;
             } else if (trackedCtx?.waitUntil) {
               trackedCtx.waitUntil(jobPromise);
             } else {
@@ -5077,6 +5153,7 @@ export default {
               status: payload.sync === true ? 'completed' : 'queued',
               collectionId: displayCollectionId ?? created.options.collectionId,
               url: `${url.origin}/v1/crawl/${created.crawlId}`,
+              ...(syncCrawlTrace && syncCrawlTrace.length > 0 ? { trace: syncCrawlTrace } : {}),
             },
             { status: payload.sync === true ? 200 : 202, headers: crawlHdrs },
           );

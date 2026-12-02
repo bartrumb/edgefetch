@@ -136,6 +136,7 @@ import {
   validatePublicHttpsTargetUrl,
 } from './overflow';
 import { getActiveRequestTracer, sanitizeUrlForSpan, setActiveSpanAttribute, type RequestTracer, type TraceContext } from './otel';
+import { extractRobotsBypassHostsFromTrace } from './robots-bypass';
 import {
   capExtractedTitleLength,
   chunkMarkdownForSearch,
@@ -3868,7 +3869,15 @@ export async function executeScrapeCall(params: {
     Boolean(jsonSchemaSpec) ||
     Boolean(attributesSpec);
 
+  const callerRespectRobots =
+    typeof payload.respectRobots === 'boolean'
+      ? payload.respectRobots
+      : typeof payload.robots === 'boolean'
+        ? payload.robots
+        : true;
+
   const baseOptionsCacheEligible =
+    callerRespectRobots &&
     preferOriginMarkdown &&
     !hasCallerHeaders &&
     !stringFormats.has('html') &&
@@ -3951,7 +3960,14 @@ export async function executeScrapeCall(params: {
   };
 
   let prevMarkdownForChanges: string | null = null;
-  if (stringFormats.has('changes') && !hasCallerHeaders && !hasCallerCookies && env.ARTIFACTS && (isPrivateScrape || env.META)) {
+  if (
+    callerRespectRobots &&
+    stringFormats.has('changes') &&
+    !hasCallerHeaders &&
+    !hasCallerCookies &&
+    env.ARTIFACTS &&
+    (isPrivateScrape || env.META)
+  ) {
     const prevHit = isPrivateScrape
       ? await lookupPrivateCachedScrape({
           bucket: env.ARTIFACTS,
@@ -4273,7 +4289,7 @@ export async function executeScrapeCall(params: {
   const collectionId = isPrivateScrape ? undefined : scopedUserCollectionId;
   const hasShortCacheTtlCap = Boolean(effectiveMaxCacheTtlMs && effectiveMaxCacheTtlMs <= 86_400_000);
   const retentionMode: ArtifactRetention | 'off' | undefined =
-    payload.ephemeral === true || isPrivateScrape
+    payload.ephemeral === true || isPrivateScrape || !callerRespectRobots
       ? 'off'
       : env.ARTIFACTS && env.META && blockTrackersOpt !== false && !hasShortCacheTtlCap
         ? 'stored'
@@ -4304,6 +4320,7 @@ export async function executeScrapeCall(params: {
     !detectOnlyJsonLdOnly &&
     (hasHtmlSiteAdapterForHost(normalizedUrl) || resolveSiteExtractorTwin(normalizedUrl, { allowPageKeyTwins }) !== null);
   const d1RevalCandidate =
+    callerRespectRobots &&
     !urlClaimedByAdapter &&
     !isPrivateScrape &&
     !hasShortCacheTtlCap &&
@@ -4327,6 +4344,7 @@ export async function executeScrapeCall(params: {
         })
       : null;
   const optRevalCandidate =
+    callerRespectRobots &&
     !d1RevalCandidate &&
     parsedWikiArticle !== null &&
     canUseOptionsR2Cache &&
@@ -4350,12 +4368,6 @@ export async function executeScrapeCall(params: {
 
   const rawBase64Explicit = stringFormats.has('rawBase64');
   const rawBase64Requested = rawBase64Explicit || pdfParserOpts.skipPdfParsing;
-  const callerRespectRobots =
-    typeof payload.respectRobots === 'boolean'
-      ? payload.respectRobots
-      : typeof payload.robots === 'boolean'
-        ? payload.robots
-        : true;
   const fetchCall = {
     maxSeconds: Math.max(30, Math.ceil(timeoutMsOpt / 1_000) + 15),
     options: {
@@ -6222,6 +6234,16 @@ export async function executeScrapeCall(params: {
     }
   }
   let postFetchNow = params.now ?? Date.now();
+  const getItemTrace = (it: Record<string, unknown> | undefined): Array<Record<string, unknown>> | undefined =>
+    Array.isArray(it?.trace) && it.trace.length > 0 ? (it.trace as Array<Record<string, unknown>>) : undefined;
+  const recordItemBypassOnSpan = (it: Record<string, unknown> | undefined): void => {
+    const bypassHosts = extractRobotsBypassHostsFromTrace(it?.trace);
+    if (bypassHosts.length > 0) {
+      setActiveSpanAttribute('edgefetch.robots.bypassed', true, activeTracer ?? undefined);
+      setActiveSpanAttribute('edgefetch.robots.bypass_host', bypassHosts.join(','), activeTracer ?? undefined);
+    }
+  };
+  recordItemBypassOnSpan(item);
 
   const isPdfResponse =
     typeof item.pdfEngine === 'string' ||
@@ -6428,6 +6450,7 @@ export async function executeScrapeCall(params: {
     }
 
     const scrubbedProblem = scrubResolverIpFromError(problemText);
+    const errItemTrace = getItemTrace(item);
     if (!isPaymentRequiredErr && !errWaf && isDnsNotFoundError(item.outcome, scrubbedProblem)) {
       setActiveSpanAttribute('edgefetch.outcome', 'dns_not_found', activeTracer ?? undefined);
       return {
@@ -6442,6 +6465,7 @@ export async function executeScrapeCall(params: {
           status: 502,
           message: DNS_NOT_FOUND_MESSAGE,
           problem: scrubbedProblem || DNS_NOT_FOUND_MESSAGE,
+          ...(errItemTrace ? { trace: errItemTrace } : {}),
         },
       };
     }
@@ -6459,6 +6483,7 @@ export async function executeScrapeCall(params: {
           status: item.status ?? 403,
           message: SSRF_BLOCKED_INFO.message,
           blocked: { ...SSRF_BLOCKED_INFO },
+          ...(errItemTrace ? { trace: errItemTrace } : {}),
         },
       };
     }
@@ -6543,6 +6568,7 @@ export async function executeScrapeCall(params: {
         ...(errWaf ? { waf: errWaf } : {}),
         ...(robotsHint ? { hint: robotsHint } : {}),
         ...(blockedInfo ? { blocked: blockedInfo } : {}),
+        ...(errItemTrace ? { trace: errItemTrace } : {}),
       },
     };
   }
@@ -6735,6 +6761,7 @@ export async function executeScrapeCall(params: {
       }
     }
     const overFinalUrl = resolveValidatedFinalUrl(curItem.finalUrl, normalizedUrl, selfHost);
+    const overItemTrace = getItemTrace(curItem);
     const overTitle =
       typeof curItem.title === 'string' && curItem.title.trim()
         ? sanitizeScrapedMetadataField(redactPii ? redactPiiText(curItem.title) : curItem.title, 512)
@@ -6785,6 +6812,7 @@ export async function executeScrapeCall(params: {
           ...(overArt?.blobSha256 ? { artifactId: overArt.blobSha256 } : {}),
           ...(stringFormats.has('markdown') ? { markdown: cutSanitized.markdown } : {}),
           ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(cutSanitized.markdown) } : {}),
+          ...(overItemTrace ? { trace: overItemTrace } : {}),
           metadata: {
             ...(overTitle ? { title: overTitle } : {}),
             ...(overCt ? { contentType: overCt } : {}),
@@ -6811,6 +6839,7 @@ export async function executeScrapeCall(params: {
         ...(overArt?.blobSha256 ? { artifactId: overArt.blobSha256 } : {}),
         ...(stringFormats.has('markdown') ? { markdown: '' } : {}),
         ...(stringFormats.has('text') ? { text: '' } : {}),
+        ...(overItemTrace ? { trace: overItemTrace } : {}),
         warnings: [
           'Document too large for edge processing (> 4 MiB WASM input budget); raw artifact stored without truncated sanitization.',
         ],
@@ -6893,6 +6922,7 @@ export async function executeScrapeCall(params: {
           rawBodyStr = '';
           fetchResUsed = nodeRes;
           item = nodeItem;
+          recordItemBypassOnSpan(item);
           postFetchNow = params.now ?? Date.now();
           finalUrl = resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost);
           if (nodeOffloadMissingFormats.length > 0) {
@@ -6981,6 +7011,8 @@ export async function executeScrapeCall(params: {
               rawBodyStr = '';
               fetchResUsed = busyOffloadRes;
               item = busyItem;
+              recordItemBypassOnSpan(item);
+              const busyTrace = getItemTrace(busyItem);
               finalUrl = resolveValidatedFinalUrl(item.finalUrl, normalizedUrl, selfHost);
               try {
                 // The busy shortcut must apply the same guards as the main pipeline before returning node
@@ -7002,6 +7034,7 @@ export async function executeScrapeCall(params: {
                       status: busyStatus,
                       problem: busyWaf.summary,
                       waf: busyWaf,
+                      ...(busyTrace ? { trace: busyTrace } : {}),
                     },
                   };
                 }
@@ -7019,6 +7052,7 @@ export async function executeScrapeCall(params: {
                         error: 'SCRAPE_PROMPT_INJECTION_DETECTED',
                         message: `Prompt injection guard blocked page content (${piBusy.triggers.join(', ')})`,
                         triggers: piBusy.triggers,
+                        ...(busyTrace ? { trace: busyTrace } : {}),
                       },
                     };
                   }
@@ -7064,6 +7098,7 @@ export async function executeScrapeCall(params: {
                     ...(nodeArt?.blobSha256 ? { artifactId: nodeArt.blobSha256 } : {}),
                     ...(stringFormats.has('markdown') ? { markdown: safeNodeMd.markdown } : {}),
                     ...(stringFormats.has('text') ? { text: sanitizeScrapedTextOut(safeNodeMd.markdown) } : {}),
+                    ...(busyTrace ? { trace: busyTrace } : {}),
                     metadata: {
                       ...(nodeTitle ? { title: nodeTitle } : {}),
                       ...(typeof busyItem.contentType === 'string' ? { contentType: busyItem.contentType } : {}),
@@ -8156,6 +8191,7 @@ export async function executeScrapeCall(params: {
           if (countTextWords(autoExtracted.markdown) > countTextWords(extracted?.markdown ?? '') || hasAutoCapturedJson) {
             fetchResUsed = autoBrowserRes;
             item = sanitizeNodeSuppliedUrls({ ...autoItem, contentType: 'text/html; charset=utf-8' }, autoFinalUrl);
+            recordItemBypassOnSpan(item);
             postFetchNow = autoBrowserFetchNow;
             rawBodyStr = autoHtml;
             finalUrl = autoFinalUrl;
@@ -9518,6 +9554,7 @@ export async function executeScrapeCall(params: {
         })
       : undefined;
 
+  const finalItemTrace = getItemTrace(item);
   const out: Record<string, unknown> = {
     ok: true,
     cached: false,
@@ -9531,6 +9568,7 @@ export async function executeScrapeCall(params: {
     ...(redirectAnalysis.redirected ? redirectAnalysis : {}),
     status: item.status ?? 200,
     via: viaOut,
+    ...(finalItemTrace ? { trace: finalItemTrace } : {}),
     ...(item.extractedOnNode === true ? { extractedOnNode: true } : {}),
     ...(extractorIdOut ? { extractorId: extractorIdOut } : {}),
     ...(hasDetectedOut && detectedWithAdapter ? { detected: detectedWithAdapter } : {}),

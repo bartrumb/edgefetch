@@ -28,6 +28,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
@@ -187,6 +188,51 @@ type ArtifactRef struct {
 	Retention     string `json:"retention"`
 }
 
+// TraceStep records an explicit per-request execution or policy step in Result.Trace (for example,
+// step: "robots_bypass" when an owner-allowlisted host skipped /robots.txt under respectRobots: false).
+type TraceStep struct {
+	Step    string `json:"step"`
+	Outcome string `json:"outcome,omitempty"`
+	Host    string `json:"host,omitempty"`
+	Source  string `json:"source,omitempty"`
+	Hop     int    `json:"hop"`
+}
+
+// RobotsBypassHostFromTrace returns unique canonical hostnames recorded in steps with step == "robots_bypass"
+// (comma-joined in hop order), or "" when no robots.txt bypass occurred.
+func RobotsBypassHostFromTrace(steps []TraceStep) string {
+	if len(steps) == 0 {
+		return ""
+	}
+	var hosts []string
+	seen := make(map[string]bool, len(steps))
+	for _, st := range steps {
+		if st.Step == "robots_bypass" && st.Host != "" && !seen[st.Host] {
+			seen[st.Host] = true
+			hosts = append(hosts, st.Host)
+		}
+	}
+	return strings.Join(hosts, ",")
+}
+
+// BatchRobotsBypassHostFromResults returns unique canonical hostnames recorded across all Result.Trace slices in results.
+func BatchRobotsBypassHostFromResults(results []Result) string {
+	if len(results) == 0 {
+		return ""
+	}
+	var hosts []string
+	seen := make(map[string]bool, len(results))
+	for _, r := range results {
+		for _, st := range r.Trace {
+			if st.Step == "robots_bypass" && st.Host != "" && !seen[st.Host] {
+				seen[st.Host] = true
+				hosts = append(hosts, st.Host)
+			}
+		}
+	}
+	return strings.Join(hosts, ",")
+}
+
 // Result reports the outcome, headers of interest, phase timings, and optional body or R2 artifact of one `Request`.
 type Result struct {
 	ID                 string             `json:"id"`
@@ -250,7 +296,8 @@ type Result struct {
 	SHA256                string                         `json:"sha256,omitempty"`
 	BodyBase64            string                         `json:"bodyBase64,omitempty"`
 	// BodyBase64Omitted is set when BodyBase64 was dropped because it did not fit the batch MaxTotalBytes budget.
-	BodyBase64Omitted bool `json:"bodyBase64Omitted,omitempty"`
+	BodyBase64Omitted bool        `json:"bodyBase64Omitted,omitempty"`
+	Trace             []TraceStep `json:"trace,omitempty"`
 
 	traceSpanID   string
 	traceStart    time.Time
@@ -625,13 +672,24 @@ func (c *Crawler) AllowsRobotsBypass(host string) bool {
 	return c.AllowsRobotsBypassWithHosts(host, nil)
 }
 
+func canonicalBypassHost(raw string) string {
+	h := politeness.CanonicalHost(raw)
+	if h == "" {
+		return ""
+	}
+	if canon, ok := mcpfed.CanonicalizeHostnameLabels(h); ok {
+		return canon
+	}
+	return h
+}
+
 // AllowsRobotsBypassWithHosts reports whether `host` matches either `c`'s configured `robots_bypass_hosts` or `extra`
 // (such as Hub-authorized per-job bypass hosts), while never bypassing `strict_robots` adapter hosts.
 func (c *Crawler) AllowsRobotsBypassWithHosts(host string, extra []string) bool {
 	if c == nil && len(extra) == 0 {
 		return false
 	}
-	h := politeness.CanonicalHost(host)
+	h := canonicalBypassHost(host)
 	if h == "" {
 		return false
 	}
@@ -988,6 +1046,7 @@ func (c *Crawler) runRequestWithRedirects(
 			}
 			return notTried(origReq, "crawl cancelled"), true
 		}
+		var traceSteps []TraceStep
 		if c.shouldCheckRobots(ctx, curHost, opts) {
 			effUA := ResolveEffectiveUserAgent(origReq.UserAgentProfile, curHost, c.userAgent)
 			robRes := c.checkRobotsDetailed(ctx, hs, origReq.URL, effUA)
@@ -1022,6 +1081,14 @@ func (c *Crawler) runRequestWithRedirects(
 					return notTried(origReq, "crawl cancelled"), true
 				}
 			}
+		} else {
+			traceSteps = append(traceSteps, TraceStep{
+				Step:    "robots_bypass",
+				Outcome: "robots_bypassed",
+				Host:    canonicalBypassHost(curHost),
+				Source:  "robots_bypass_hosts",
+				Hop:     0,
+			})
 		}
 		nextFloor := minPause
 		if maxJitter > 0 {
@@ -1031,6 +1098,9 @@ func (c *Crawler) runRequestWithRedirects(
 		hs.Release()
 
 		res := c.runBrowserStep(ctx, origReq, opts, started)
+		if len(traceSteps) > 0 {
+			res.Trace = traceSteps
+		}
 		c.logResult(ctx, log, origReq, res)
 		return res, false
 	}
@@ -1038,6 +1108,13 @@ func (c *Crawler) runRequestWithRedirects(
 	prevHost := ""
 	totalAttempts := 0
 	anyBotSigned := false
+	var traceSteps []TraceStep
+	withTrace := func(r Result) Result {
+		if len(traceSteps) > 0 {
+			r.Trace = traceSteps
+		}
+		return r
+	}
 	// visitedHops holds every URL requested in this redirect chain. The crawler sends no cookies between hops, so a
 	// Location that points back at one of them repeats forever: stop at once instead of spending the full hop budget.
 	visitedHops := map[string]bool{curURLStr: true}
@@ -1045,7 +1122,7 @@ func (c *Crawler) runRequestWithRedirects(
 	for hop := 0; hop <= MaxRedirects; hop++ {
 		parsedCur, err := url.Parse(curURLStr)
 		if err != nil {
-			return Result{ID: origReq.ID, URL: origReq.URL, Kind: origReq.Kind, Outcome: classify.OutcomeError, Problem: RedactEmbeddedURLs(err.Error())}, false
+			return withTrace(Result{ID: origReq.ID, URL: origReq.URL, Kind: origReq.Kind, Outcome: classify.OutcomeError, Problem: RedactEmbeddedURLs(err.Error())}), false
 		}
 		if c.allow != nil {
 			if err := c.allow(parsedCur); err != nil {
@@ -1057,7 +1134,7 @@ func (c *Crawler) runRequestWithRedirects(
 					blockedReason = "scheme_downgrade"
 					problem = "HTTPS-to-HTTP redirect downgrade is not permitted"
 				}
-				res := Result{
+				res := withTrace(Result{
 					ID:            origReq.ID,
 					URL:           origReq.URL,
 					Kind:          origReq.Kind,
@@ -1066,7 +1143,7 @@ func (c *Crawler) runRequestWithRedirects(
 					Problem:       problem,
 					Attempts:      totalAttempts,
 					DurationMs:    c.Now().Sub(started).Milliseconds(),
-				}
+				})
 				c.logResult(ctx, log, origReq, res)
 				return res, false
 			}
@@ -1076,19 +1153,19 @@ func (c *Crawler) runRequestWithRedirects(
 		hs := c.hostStateFor(curHost)
 		if err := hs.Acquire(ctx); err != nil {
 			if remMs := hs.CoolingDownRetryAfterMs(c.Now()); remMs > 0 {
-				return rateLimitedCooldownResult(origReq, remMs), true
+				return withTrace(rateLimitedCooldownResult(origReq, remMs)), true
 			}
-			return notTried(origReq, "crawl cancelled"), true
+			return withTrace(notTried(origReq, "crawl cancelled")), true
 		}
 
 		if why := hs.CheckCircuit(c.Now(), curHost); why != "" {
 			hs.Release()
-			return Result{ID: origReq.ID, URL: origReq.URL, Kind: origReq.Kind, Outcome: classify.OutcomeError, Problem: why}, false
+			return withTrace(Result{ID: origReq.ID, URL: origReq.URL, Kind: origReq.Kind, Outcome: classify.OutcomeError, Problem: why}), false
 		}
 
 		// A plain GET for /robots.txt that this crawler already fetched for its own robots check is answered from that
 		// cached response: no request goes to the origin, so no pacing slot is spent on it.
-		if hop == 0 {
+		if hop == 0 && opts.RobotsEnabled() {
 			if res, ok := robotsCacheHit(origReq, parsedCur, hs.CachedRobots(c.Now()), opts, c.Now().Sub(started)); ok {
 				hs.Release()
 				c.logResult(ctx, log, origReq, res)
@@ -1124,9 +1201,9 @@ func (c *Crawler) runRequestWithRedirects(
 			if err := c.Sleep(ctx, waitDur); err != nil {
 				hs.Release()
 				if remMs := hs.CoolingDownRetryAfterMs(c.Now()); remMs > 0 {
-					return rateLimitedCooldownResult(origReq, remMs), true
+					return withTrace(rateLimitedCooldownResult(origReq, remMs)), true
 				}
-				return notTried(origReq, "crawl cancelled"), true
+				return withTrace(notTried(origReq, "crawl cancelled")), true
 			}
 		}
 		prevHost = curHost
@@ -1134,9 +1211,9 @@ func (c *Crawler) runRequestWithRedirects(
 		if err := c.waitGlobalGap(ctx, gap); err != nil {
 			hs.Release()
 			if remMs := hs.CoolingDownRetryAfterMs(c.Now()); remMs > 0 {
-				return rateLimitedCooldownResult(origReq, remMs), true
+				return withTrace(rateLimitedCooldownResult(origReq, remMs)), true
 			}
-			return notTried(origReq, "crawl cancelled"), true
+			return withTrace(notTried(origReq, "crawl cancelled")), true
 		}
 
 		var robotsElapsedMs int64
@@ -1160,7 +1237,7 @@ func (c *Crawler) runRequestWithRedirects(
 				case origReq.Kind == classify.KindPage || origReq.Kind == classify.KindText:
 					outcome = classify.OutcomeSkip
 				}
-				res := Result{
+				res := withTrace(Result{
 					ID:            origReq.ID,
 					URL:           origReq.URL,
 					Kind:          origReq.Kind,
@@ -1170,7 +1247,7 @@ func (c *Crawler) runRequestWithRedirects(
 					Attempts:      totalAttempts,
 					DurationMs:    c.Now().Sub(started).Milliseconds(),
 					Timing:        Timing{RobotsMs: robotsElapsedMs},
-				}
+				})
 				c.logResult(ctx, log, origReq, res)
 				return res, false
 			}
@@ -1178,11 +1255,19 @@ func (c *Crawler) runRequestWithRedirects(
 				if err := c.waitGlobalGap(ctx, gap); err != nil {
 					hs.Release()
 					if remMs := hs.CoolingDownRetryAfterMs(c.Now()); remMs > 0 {
-						return rateLimitedCooldownResult(origReq, remMs), true
+						return withTrace(rateLimitedCooldownResult(origReq, remMs)), true
 					}
-					return notTried(origReq, "crawl cancelled"), true
+					return withTrace(notTried(origReq, "crawl cancelled")), true
 				}
 			}
+		} else {
+			traceSteps = append(traceSteps, TraceStep{
+				Step:    "robots_bypass",
+				Outcome: "robots_bypassed",
+				Host:    canonicalBypassHost(curHost),
+				Source:  "robots_bypass_hosts",
+				Hop:     hop,
+			})
 		}
 
 		hopReq := origReq
@@ -1236,6 +1321,7 @@ func (c *Crawler) runRequestWithRedirects(
 				res.Problem = fmt.Sprintf("more than %d redirects", MaxRedirects)
 				res.Body = ""
 				res.DurationMs = c.Now().Sub(started).Milliseconds()
+				res = withTrace(res)
 				c.logResult(ctx, log, origReq, res)
 				return res, false
 			}
@@ -1245,6 +1331,7 @@ func (c *Crawler) runRequestWithRedirects(
 				res.Problem = "invalid redirect Location: " + lErr.Error()
 				res.Body = ""
 				res.DurationMs = c.Now().Sub(started).Milliseconds()
+				res = withTrace(res)
 				c.logResult(ctx, log, origReq, res)
 				return res, false
 			}
@@ -1254,6 +1341,7 @@ func (c *Crawler) runRequestWithRedirects(
 				res.Problem = "redirect loop: " + RedactEmbeddedURLs(nextURLStr) + " was already requested in this chain"
 				res.Body = ""
 				res.DurationMs = c.Now().Sub(started).Milliseconds()
+				res = withTrace(res)
 				c.logResult(ctx, log, origReq, res)
 				return res, false
 			}
@@ -1288,6 +1376,7 @@ func (c *Crawler) runRequestWithRedirects(
 				if res.botAuthSigned {
 					renderedRes.botAuthSigned = true
 				}
+				renderedRes = withTrace(renderedRes)
 				c.logResult(ctx, log, origReq, renderedRes)
 				return renderedRes, false
 			}
@@ -1295,11 +1384,12 @@ func (c *Crawler) runRequestWithRedirects(
 
 		c.enrichResult(ctx, origReq, opts, rawBody, &res)
 		res.DurationMs = c.Now().Sub(started).Milliseconds()
+		res = withTrace(res)
 		c.logResult(ctx, log, origReq, res)
 		return res, false
 	}
 
-	return Result{ID: origReq.ID, URL: origReq.URL, Kind: origReq.Kind, Outcome: classify.OutcomeError, Problem: "redirect loop"}, false
+	return withTrace(Result{ID: origReq.ID, URL: origReq.URL, Kind: origReq.Kind, Outcome: classify.OutcomeError, Problem: "redirect loop"}), false
 }
 
 func notTried(r Request, why string) Result {

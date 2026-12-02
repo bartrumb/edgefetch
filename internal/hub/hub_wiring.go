@@ -573,6 +573,9 @@ func (s *Server) authorizedJobBypassHosts(reqs []crawl.Request) []string {
 	seen := make(map[string]bool, len(reqs))
 	for _, rq := range reqs {
 		h := hostOfURL(rq.URL)
+		if ch, ok := mcpfed.CanonicalizeHostnameLabels(h); ok {
+			h = ch
+		}
 		if h == "" || seen[h] {
 			continue
 		}
@@ -582,6 +585,45 @@ func (s *Server) authorizedJobBypassHosts(reqs []crawl.Request) []string {
 		}
 	}
 	return out
+}
+
+func (s *Server) ensureBypassTraceOnReply(call crawl.FetchCall, rep *crawl.FetchReply) {
+	if rep == nil {
+		return
+	}
+	if !call.Options.RobotsEnabled() {
+		effBypass := s.effectiveRobotsBypassHosts()
+		for i := range rep.Results {
+			if len(rep.Results[i].Trace) > 0 || rep.Results[i].Outcome == classify.OutcomeNotTried {
+				continue
+			}
+			var reqURL string
+			if i < len(call.Requests) {
+				reqURL = call.Requests[i].URL
+			} else {
+				reqURL = rep.Results[i].URL
+			}
+			if !IsRobotBypassedHost(reqURL, effBypass) {
+				continue
+			}
+			canonHost := hostOfURL(reqURL)
+			if ch, ok := mcpfed.CanonicalizeHostnameLabels(canonHost); ok {
+				canonHost = ch
+			}
+			if canonHost != "" {
+				rep.Results[i].Trace = []crawl.TraceStep{{
+					Step:    "robots_bypass",
+					Outcome: "robots_bypassed",
+					Host:    canonHost,
+					Source:  "robots_bypass_hosts",
+					Hop:     0,
+				}}
+			}
+		}
+	}
+	if len(rep.Trace) == 0 {
+		rep.Trace = crawl.CollectBatchTrace(rep.Results)
+	}
 }
 
 func (s *Server) executeAdminFetch(ctx context.Context, req hubauth.AdminFetchRequest) (int, string, []byte, error) {
@@ -604,17 +646,6 @@ func (s *Server) executeAdminFetch(ctx context.Context, req hubauth.AdminFetchRe
 	if code, msg, ok := crawl.ValidateCallWithBypassHosts(s.cfg.FallbackCrawler, call, s.allow, effBypass); !ok {
 		b, _ := json.Marshal(map[string]string{"error": code, "message": msg})
 		return http.StatusBadRequest, "hub", b, nil
-	}
-	if !req.RespectRobots && s.store != nil {
-		if bypassed := s.authorizedJobBypassHosts(call.Requests); len(bypassed) > 0 {
-			s.store.AppendEvent(map[string]any{
-				"level":    "warn",
-				"category": "crawl",
-				"event":    "robots_bypass_used",
-				"summary":  "Owner-allowlisted robots.txt bypass used for " + strings.Join(bypassed, ", "),
-				"details":  map[string]any{"hosts": strings.Join(bypassed, ","), "source": "admin"},
-			})
-		}
 	}
 	rep, via, st, err := s.DispatchOrFallback(ctx, call, req.Target, req.Site, nil)
 	if err != nil {

@@ -1,54 +1,64 @@
 # RFC: Signed, Versioned Adapter Packs (`PACKS-RFC`)
 
-- **Status:** Draft — **Awaiting User Approval (Phase 3 Preview — Do Not Implement Yet)**
+- **Status:** Reviewed — **Approved for DARK Implementation Only (Remote Packs Disabled Everywhere; No Publish Workflow or Signing Key Created Until Explicit User Sign-Off & >= 70% Pure-Data Share)**
 - **Scope:** Decoupling pure-data declarative adapter updates (`compiled.json`) from Go binary and Cloudflare Worker WASM releases.
-- **Prerequisites:** Completion of Phase 1 (explicit formatter declarations & unified layout) and Phase 2 (`dsl: 2` migration, >= 70% pure-data route share).
+- **Related RFCs:** [`LAYOUT-RFC.md`](./LAYOUT-RFC.md), [`DSL-V2-RFC.md`](./DSL-V2-RFC.md), [`PHASE-4-RFC.md`](./PHASE-4-RFC.md) (Canary Validation & Drift Repair).
 
 ---
 
-## 1. Motivation & Goal
+## 1. Sequencing & Dark-Launch Contract
 
-Today, `internal/extract/manifests/compiled.json` is embedded at compile time into both:
-1. Native Go binaries (`cmd/edgefetch` worker nodes, standalone Go Hub, HAOS add-on) via `//go:embed manifests/compiled.json`, and
-2. The Cloudflare Hub Worker bundle (`hub/src/edgefetch-core.wasm` + `hub/src/generated/compiled.json`).
-
-Fixing a single broken CSS selector or JSON dot-path in a pure-data YAML manifest currently requires cutting a signed Go release, rebuilding multi-arch container images and `edgefetch-core.wasm`, and redeploying both the Hub and remote worker fleet.
-
-Once Phase 2 converts >= 70% of routes to pure data (`dsl: 1` / `dsl: 2`), **Signed Adapter Packs** allow EdgeFetch Hubs and worker nodes to load verified pure-data manifest updates from object storage (Cloudflare R2 or an operator mirror) within minutes — **without rebuilding Go, recompiling WASM, or introducing any executable code into packs**, while falling back cleanly to the compiled-in `compiled.json` whenever remote storage is unreachable or incompatible.
+1. **Merge DARK Only:**
+   - Phase 3 merges **strictly dark**: the Go and WebCrypto/WASM pack loader, cryptographic verifier, narrowing-only validator, template prompt-injection scanner, match-capture checker, shared verification test vectors, and `packSeq` observability (`/health`, `openapi.json`, and scrape `trace`) ship in code, while **remote pack fetching is disabled everywhere by default — including on the Cloudflare Hub** (`EDGEFETCH_ENABLE_REMOTE_PACKS` unset/`false` everywhere).
+   - **No publish GitHub Actions workflow** is created and **no production signing key** is generated during dark merge.
+   - Enabling remote packs waits for: (a) a meaningful pure-data route share (`>= 70%` from Phase 2.3), and (b) explicit maintainer sign-off.
 
 ---
 
-## 2. Non-Negotiable Security & Architecture Invariants
+## 2. Non-Negotiable Security & Policy Invariants
 
 1. **Data Only — Zero Executable Code:** A pack contains strictly JSON data conforming to `DeclarativeAdapterManifest` (`compiled.json`) plus signed envelope metadata. Packs never carry JavaScript, Lua, WASM, arbitrary regexes, or unvetted cross-domain URLs.
-2. **Full Compiler-Equivalent Runtime Validation Before Activation:** Even with a valid cryptographic signature, every recipient runs `ValidateDeclarativeManifests` (strict ASCII keys, `DisallowUnknownFields`, PSL wildcard checks, `APPROVED_WILDCARD_DOMAIN_PATTERNS`, `APPROVED_CROSS_DOMAIN_TWIN_HOSTS`, and linear-time regex validation) before swapping the active registry pointer.
-3. **Zero `crypto/*` Imports Inside `cmd/edgefetch-wasm`:** Per `hub/scripts/build-wasm.mjs` (`assertZeroStdlibCryptoDeps`), Go 1.26+ stdlib `crypto/*` pulls in `crypto/internal/fips140/drbg` (~32 MiB static BSS), which would breach the **12 MiB WASM startup memory budget**. Therefore:
-   - **Cloudflare Hub Worker** verifies Ed25519 signatures and SHA-256 digests in **WebCrypto (`crypto.subtle.verify('Ed25519', ...)`)** in thin Worker glue before passing verified JSON bytes into WASM.
-   - **Native Go (`cmd/edgefetch` Hub & worker nodes)** verifies the identical Ed25519 signature and SHA-256 digest in Go (`crypto/ed25519`, already linked via `internal/botauth` outside WASM).
-4. **Fail-Open to Built-In Embedded Pack:** Every binary and WASM module continues to embed a baseline `compiled.json`. Any network error, signature mismatch, unsupported `minEngineVersion`, missing Go formatter reference, or validation error logs a structured warning and keeps the current (or embedded) pack active with zero downtime.
+2. **Narrow-Only Policy Fields (`VerifyPackDoesNotWidenBaseline`):**
+   - Relative to the binary's embedded `compiled.json` baseline, a remote pack may **only make security, auth, and politeness fields stricter**; loosening any of them requires an engine release and is **rejected at pack load time** (`rejected_widens_baseline`):
+     1. `min_interval_ms`: `pack.min_interval_ms >= baseline.min_interval_ms` (cannot decrease);
+     2. `max_concurrent`: when `baseline.max_concurrent > 0`, `pack.max_concurrent` must be `> 0 && <= baseline.max_concurrent` (cannot increase or unset);
+     3. `strict_robots`: `false -> true` is allowed; `true -> false` is **rejected**;
+     4. `auth_mode`: monotonic strictness ordering — `detect-only` cannot transition to any other mode; `key` may only stay `key` or tighten to `detect-only`; `html` may only stay `html` or tighten to `key` / `detect-only`; `pub` / `""` may tighten to `html`, `key`, or `detect-only` (never loosen to `page-key`); `page-key` may stay `page-key` or tighten to `pub`, `html`, `key`, or `detect-only`;
+     5. `requires_page_key_opt_in`: `false -> true` is allowed; `true -> false` is **rejected**;
+     6. **No new hosts skipping `robots.txt` or SSRF:** `APPROVED_CROSS_DOMAIN_TWIN_HOSTS` and `APPROVED_WILDCARD_DOMAIN_PATTERNS` remain frozen in compiled Go code, and packs cannot alter `robots_bypass_hosts` or SSRF dial-time IP checks.
+3. **Prompt-Injection Guard on Manifest & DSL Templates:**
+   - At pack validation time (`ValidatePackTemplates`), every template string across `dsl: 1` and `dsl: 2` (`titleTemplate`, `titleFallbackTemplate`, `subtitleTemplate`, `bullets[].template`, `sections[].heading`, `emit` templates, `lookup` values, `replaceLiteral` replacements) is scanned:
+     1. **Literal-text byte caps:** Each non-variable literal segment is capped at `<= 256` bytes and total literal template bytes per manifest are capped at `<= 2,048` bytes (preventing prose/payload stuffing inside YAML templates).
+     2. **Instruction-pattern & smuggling rejection:** Rejects invisible Unicode tag/bidi smuggling characters (`U+E0000..U+E007F`, `U+202A..U+202E`, `U+2066..U+2069`) and instruction-like prompt-injection phrases (e.g., `"ignore previous instructions"`, `"disregard all prior"`, `"system prompt"`, `"you are now"`, `"<tool_call>"`, `"IMPORTANT: call tool"`).
+     3. **Defense-in-depth:** Stage 3 Markdown, metadata, and link sanitization (`SanitizeScrapedMeta`, `escapeDangerousRawHTMLOutsideFences`, unsafe URL scheme stripping) **still runs unconditionally** on every emitted document.
+4. **Match-Capture Guard (`VerifyPackMatchCaptureDiff`):**
+   - Any pack that changes **which adapter ID matches an existing host** (evaluated across all baseline domains and `exampleUrls`) is flagged by `adapterpack build` / `VerifyPackMatchCaptureDiff` and **rejected** unless those exact `(host, oldAdapterId, newAdapterId)` transitions are explicitly acknowledged in reviewed pack metadata (`approvedHostMatchChanges`).
+5. **Zero `crypto/*` Imports Inside `cmd/edgefetch-wasm`:**
+   - Per `hub/scripts/build-wasm.mjs` (`assertZeroStdlibCryptoDeps`), `cmd/edgefetch-wasm` and `internal/extract` remain 100% free of `crypto/*`.
+   - Cloudflare Worker verifies Ed25519 + SHA-256 in **WebCrypto (`crypto.subtle`)** before passing verified JSON bytes into WASM (where Go still runs `ValidateDeclarativeManifests`, `VerifyPackDoesNotWidenBaseline`, `ValidatePackTemplates`, and `VerifyPackMatchCaptureDiff`).
+   - Native Go (`cmd/edgefetch` & `cmd/adapterpack`) verifies Ed25519 + SHA-256 in `internal/packverify` (`crypto/ed25519`, never imported by `cmd/edgefetch-wasm`).
 
 ---
 
-## 3. Pack Format & Envelope Specification
+## 3. Pack Envelope, Canonical Preimage & Shared Test Vectors
 
-Each published pack consists of two immutable objects in R2 (plus an atomic pointer manifest `packs/v1/latest.json`):
-
-- `packs/v1/pack-<packSeq>-<sha256[:12]>.json.gz` — canonical deterministic `compiled.json` compressed with gzip (bounded to `<= 8 MiB` uncompressed).
-- `packs/v1/pack-<packSeq>-<sha256[:12]>.sig.json` — detached signed envelope (`<= 16 KiB`):
+Each pack consists of `pack-<packSeq>-<sha256[:12]>.json.gz` (`<= 8 MiB` uncompressed) and `pack-<packSeq>-<sha256[:12]>.sig.json` (`<= 16 KiB`):
 
 ```json
 {
   "schemaVersion": 1,
-  "packVersion": "2026.12.01.1",
+  "packVersion": "2026.12.02.1",
   "packSeq": 1042,
-  "issuedAt": "2026-12-01T20:00:00Z",
-  "expiresAt": "2027-03-01T20:00:00Z",
-  "minEngineVersion": "2.9.0",
+  "gitTag": "pack-v2026.12.02.1",
+  "issuedAt": "2026-12-02T06:00:00Z",
+  "expiresAt": "2027-03-02T06:00:00Z",
+  "minEngineVersion": "2.8.44",
   "maxDslVersion": 2,
   "requiredFormatters": [
     "engines/shopify_html",
     "shared/congress-gov-json"
   ],
+  "approvedHostMatchChanges": [],
   "payloadSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "payloadBytes": 1482910,
   "signatures": [
@@ -62,69 +72,69 @@ Each published pack consists of two immutable objects in R2 (plus an atomic poin
 ```
 
 ### Canonical Signing Input
-To avoid JSON canonicalization ambiguity across Go and TypeScript, the Ed25519 signature is computed over a fixed length-prefixed ASCII preimage with domain separation:
-
 ```text
 edgefetch-adapter-pack-v1\n
 packSeq:<uint64>\n
 packVersion:<ascii>\n
+gitTag:<ascii>\n
 issuedAt:<rfc3339>\n
 expiresAt:<rfc3339>\n
 minEngineVersion:<semver>\n
 maxDslVersion:<uint32>\n
 requiredFormattersSha256:<hex>\n
+approvedHostMatchChangesSha256:<hex>\n
 payloadBytes:<uint64>\n
 payloadSha256:<hex>\n
 ```
 
----
-
-## 4. Threat Model & Mitigations
-
-| Threat | Attack Vector | Mitigation |
-|---|---|---|
-| **Compromised R2 bucket or CDN MITM** | Attacker overwrites `latest.json` or `.json.gz` in R2 to redirect `twin.fetchUrl` (`SSRF` / credential exfiltration) or poison extraction. |1. Ed25519 signature verification against pinned public keys baked into the signed Go/Worker binary.<br>2. Full `ValidateDeclarativeManifests` (same-registrable-domain `H7` check, frozen `APPROVED_CROSS_DOMAIN_TWIN_HOSTS`, `APPROVED_WILDCARD_DOMAIN_PATTERNS`) still runs locally even after signature check — a compromised signing key **still** cannot introduce SSRF or arbitrary cross-domain fetches! |
-| **Rollback / Downgrade Attack** | Attacker serves an older validly signed pack that re-exposes a fixed adapter bug. |1. Every engine release bakes in `embeddedPackSeq` (`packSeq` of its embedded `compiled.json`); any remote pack with `packSeq <= embeddedPackSeq` is ignored.<br>2. Nodes/Hubs persist `highestSeenPackSeq` (in D1/DO storage on Cloudflare Hub; `/data/hub` or memory on nodes) and reject `packSeq < highestSeenPackSeq` unless an explicit signed rollback token (`allowRollbackFromSeq`) is present. |
-| **Freeze Attack (Stale Pack Served Indefinitely)** | Attacker blocks updates by replaying an old `latest.json`. | `expiresAt` (90-day TTL) is part of the signed preimage. Expired remote packs are rejected, emitting an `adapter_pack_expired` metric/span while continuing to serve the last valid pack (or embedded baseline if newer). |
-| **Decompression Bomb / Memory Exhaustion** | Oversized `.json.gz` exhausts Worker 128 MiB memory or WASM linear memory. | Streaming gunzip bounded strictly by `io.LimitReader` / `DecompressionStream` byte counter (`maxUncompressedBytes = 8 MiB`, matching `payloadBytes`), verified against `payloadSha256` **before** JSON parsing or WASM transfer. |
-| **Signing Key Compromise** | CI pack-signing private key leaks. | Two-tier key design (below): pinned public key ring (`map[kid]ed25519.PublicKey`) with `deprecatedKids` / `revokedKids` in engine releases, plus operator config `EDGEFETCH_DISABLE_REMOTE_PACKS=1` emergency kill-switch that forces immediate fallback to embedded `compiled.json`. |
+### Shared Cross-Language Verification Test Vectors
+A single committed JSON fixture file (`internal/packverify/testdata/pack_vectors.json`, read directly by both Go `internal/packverify` tests and Cloudflare Hub WebCrypto `hub/test/adapter-packs.test.ts`) exercises identical byte-for-byte test cases across both verifiers:
+1. `valid` — valid Ed25519 signature, valid SHA-256, `packSeq > embeddedPackSeq`, pure-data narrowing-compliant payload;
+2. `tampered` — 1-byte payload modification after signing -> rejected;
+3. `expired` — `expiresAt` in the past for a newly fetched candidate pack -> rejected (`rejected_expired`);
+4. `wrong_kid` — signed with an unknown or revoked `kid` -> rejected (`rejected_unknown_kid`);
+5. `oversized` — gzip stream exceeding `8 MiB` uncompressed cap -> aborted at streaming byte cap (`rejected_oversized`);
+6. `rollback` — `packSeq <= highestSeenPackSeq` -> rejected (`rejected_rollback`).
 
 ---
 
-## 5. Signing-Key Handling & Rotation
+## 4. Canary Promotion Pipeline (Linked to [`PHASE-4-RFC.md`](./PHASE-4-RFC.md))
 
-1. **Key Separation:**
-   - **Pack Signing Key (`Ed25519`, online CI release workflow only):** Stored exclusively in a protected GitHub Actions environment (`adapter-packs`, requiring maintainer approval) — never on developer workstations, never in Cloudflare Worker secrets, and never on Hub/worker nodes.
-   - **Verifier Public Key Ring (baked into code):** A small constant table of `{kid, pubKeyHex, notBeforeSeq}` compiled into `internal/extract/pack_keys.go` (pure byte literals — zero `crypto/*` imports) and mirrored in `hub/src/pack-keys.ts`.
-2. **Zero-Downtime Key Rotation:**
-   - Step 1: Add new public key `ef-pack-2027-q1` to the verifier key ring in an engine release while dual-signing packs with both `ef-pack-2026-q4` and `ef-pack-2027-q1` (`signatures[]` array).
-   - Step 2: Once `minEngineVersion` advances past the dual-key engine version, retire the old signing secret from GitHub Actions.
-3. **Self-Hosted / Air-Gapped Operators:**
-   - Default: trusts official EdgeFetch pack public keys, or disables remote pack polling cleanly when `EDGEFETCH_PACK_URL` is unset.
-   - Custom key override: self-hosted Go Hubs may pass `EDGEFETCH_PACK_PUBLIC_KEY` only via explicit root-locked startup env/flag (never via runtime HTTP API).
+Once enabled in the future, packs never promote directly to all fleets:
+1. **Stage 1 — Build & Protected-Tag Signing:** Triggered **only** from a signed tag on protected `main` (`pack-v*`) inside a protected GitHub `adapter-packs` environment requiring explicit human maintainer approval (only public keys live in the repo).
+2. **Stage 2 — Owner Canary Hub Activation (`packs/v1/canary.json`):** The owner canary hub loads `canary.json` first and runs:
+   - All `454+` recorded adapter fixtures (`0` regressions), plus
+   - The [`PHASE-4-RFC.md`](./PHASE-4-RFC.md) live canary sample & `expect:` contract checks across categories.
+3. **Stage 3 — Production Promotion (`packs/v1/latest.json`):** Only after the owner canary hub reports `canary_passed` for that exact `(packSeq, payloadSha256)` does promotion atomically update `packs/v1/latest.json`.
 
 ---
 
-## 6. Engine / Pack Compatibility Contract & Rollback
+## 5. Expiry Semantics & Observability (`/health`, `openapi.json`, Scrape `trace`)
 
-A pack load is **all-or-nothing** (per-pack atomic registry swap, never partial per-adapter merging) so cross-manifest domain-collision invariants (`M2`/`H7`) always hold across the complete active set:
-
-1. **Engine Version Gate (`minEngineVersion`):**
-   - If `semver(engine.Version) < semver(pack.minEngineVersion)`, the engine skips the pack cleanly (`status = "skipped_engine_too_old"`) and keeps its current registry.
-2. **DSL Version Gate (`maxDslVersion`):**
-   - If `pack.maxDslVersion > engine.SupportedDSLVersion`, the engine skips the pack before parsing.
-3. **Go Formatter Symbol Gate (`requiredFormatters`):**
-   - Every Go-backed adapter in the pack lists its `uses:` formatter IDs in `requiredFormatters`. Before parsing the 1.5 MB payload, the engine verifies `∀ id ∈ pack.requiredFormatters: staticFormatterTable.Has(id)`. If a pack references a newly added Go formatter not compiled into this binary, the engine skips the pack cleanly and stays on the prior compatible pack!
-   - **Publishing implication:** Adding/editing *pure-data* (`dsl: 1` / `dsl: 2`) adapters bumps `packSeq` ONLY (keeping `minEngineVersion` unchanged so existing production fleets pick it up immediately). Adding a *new Go formatter* bumps `minEngineVersion` to the engine release that ships that Go function, while publishing a back-compatible pack on the previous `minEngineVersion` track if needed.
-4. **Hub -> Worker Node Coordination:**
-   - On Cloudflare Hub + Go worker fleets, pre-fetch `twin` resolution and post-fetch `ExtractHTML` run on the Hub/WASM or worker node depending on route. The Hub advertises its active `packSeq` + signed R2 URL on the `/agent/ws` hello handshake so worker nodes converge to the **exact same `packSeq`** (or fall back safely per the compatibility contract).
-5. **Instant Rollback:**
-   - To roll back a bad pure-data adapter change without waiting for an engine deploy, CI publishes a **new forward `packSeq` (`packSeq = prev + 1`)** built from the reverted git commit. Monotonic `packSeq` advances forward, so every Hub and worker node adopts the rollback on its next poll (or immediate admin `POST /admin/packs/refresh` trigger) without weakening anti-downgrade protection.
+1. **Two-State Expiry Rule (Zero Cliff Outages, Zero Stale Activations):**
+   - **Already-active pack expires (`now >= activePack.expiresAt`):** The Hub/worker **continues serving** the active pack (avoiding a sudden fleet-wide extraction behaviour cliff) while emitting a structured warning log, OTel alert event `adapter_pack_expired`, and `packExpired: true` health indicator so the operator refreshes or cuts a new pack.
+   - **New candidate pack is already expired (`now >= candidatePack.expiresAt`):** The candidate pack is **never activated** (`status = "rejected_expired"`), preventing freeze/replay attacks from installing an expired pack.
+2. **First-Class `packSeq` Surface:**
+   - **`GET /health`:** Both Go Hub and Cloudflare Hub expose `packSeq` (`0` when running embedded `compiled.json`, or the active `uint64` `packSeq`).
+   - **`docs/openapi.json`:** Documents `packSeq` on `HealthResponse` and scrape `trace` objects (kept in lockstep with `edgefetch-python` via `check_openapi_sync.py`).
+   - **Every Scrape `trace`:** Every `/fetch`, `/v1/scrape`, `/v1/extract`, `/v1/crawl`, and `/v1/map` trace carries `packSeq` so any extraction result can be tied back to the exact adapter pack version that produced it.
 
 ---
 
-## 7. Open Decisions for User Approval (Before Any Phase 3 Work)
+## 6. Key Rotation & Key-Compromise Runbook
 
-1. **Default Fetch Policy on Self-Hosted Nodes:** Should self-hosted `edgefetch` binaries keep remote pack polling **opt-in** (`EDGEFETCH_PACK_URL` unset by default, using embedded `compiled.json`), while the managed Cloudflare Hub enables R2 pack loading from its own `ARTIFACTS` R2 bucket? (**Recommended: Yes — zero surprise outbound calls for self-hosted users.**)
-2. **Poll Cadence & Propagation:** On Cloudflare Hub, load verified pack from R2 (`packs/v1/latest.json`) cached in Worker isolate memory with a 5-minute TTL + instant admin refresh endpoint? (**Recommended: 5-minute TTL + admin refresh.**)
-3. **Key Management:** Use GitHub Actions environment secret (`Ed25519`) with dual-signature overlap for rotation, or Sigstore keyless OIDC cosign bundles? (**Recommended: Raw Ed25519 with pinned `kid` key ring — 64-byte signatures, zero X.509/Fulcio ASN.1 parsing surface in Worker/Go, native WebCrypto `Ed25519` support.**)
+### 6.1 Planned Key Rotation (Dual-Signature Overlap)
+1. Add new `kid` (`ef-pack-2027-q1`, `notBeforeSeq: N`) to `internal/extract/pack_keys.go` and `hub/src/pack-keys.ts` in an engine release.
+2. Dual-sign packs with `[ef-pack-2026-q4, ef-pack-2027-q1]` until `minEngineVersion` advances to the release containing `ef-pack-2027-q1`.
+3. Retire `ef-pack-2026-q4` (`deprecatedAfterSeq`) and remove the old secret from the protected `adapter-packs` environment.
+
+### 6.2 Emergency Key-Compromise Runbook
+If the `adapter-packs` signing key is ever suspected of compromise:
+1. **Immediate Containment (< 2 minutes, zero code build):**
+   - Set `EDGEFETCH_ENABLE_REMOTE_PACKS=false` / `EDGEFETCH_DISABLE_REMOTE_PACKS=1` on Cloudflare Hub (`wrangler secret` / vars) and any opted-in Go Hubs, forcing immediate atomic fallback to embedded `compiled.json`.
+   - Delete or lock the secret in the GitHub `adapter-packs` protected environment and remove `packs/v1/latest.json` + `packs/v1/canary.json` from R2.
+2. **Blast-Radius Bound (Automatic Even Before Step 1):**
+   - Because `ValidateDeclarativeManifests`, `VerifyPackDoesNotWidenBaseline`, `ValidatePackTemplates`, and `VerifyPackMatchCaptureDiff` execute locally on every Hub/worker *after* signature verification, a compromised signing key **still could not** execute code, introduce SSRF, bypass `robots.txt`, loosen `strict_robots`/`auth_mode`/`min_interval_ms`, hijack existing hosts silently, or inject prompt-injection instructions into templates.
+3. **Key Revocation & Recovery Release:**
+   - Mark the compromised `kid` `revoked: true` in `internal/extract/pack_keys.go` and `hub/src/pack-keys.ts`.
+   - Generate a fresh Ed25519 keypair, commit only its public key (`kid` with `notBeforeSeq = highestKnownSeq + 100`), cut a signed engine release, and audit all `pack-*` objects in R2 against git tags on protected `main`.

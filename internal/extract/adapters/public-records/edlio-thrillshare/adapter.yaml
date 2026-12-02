@@ -25,3 +25,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/edlio_thrillshare_html
+    justification: Linear <script>/<style>/<svg> stripper + balanced multi-class card scanner required to meet <25ms latency budget on 1.5 MiB district HTML.

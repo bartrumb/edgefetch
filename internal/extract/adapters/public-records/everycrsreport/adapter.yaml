@@ -1,19 +1,19 @@
 # yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
 # Shared Go + TypeScript Declarative Site Adapter: EveryCRSReport (#291)
 id: everycrsreport
-name: "EveryCRSReport Archive"
+name: EveryCRSReport Archive
 category: public-records
-description: "Extracts Congressional Research Service reports from EveryCRSReport JSON metadata, /reports/{id}.html JSON twins, and bounded /reports.csv index."
+description: Extracts Congressional Research Service reports from EveryCRSReport JSON metadata, /reports/{id}.html JSON twins, and bounded /reports.csv index.
 domains:
   - www.everycrsreport.com
   - everycrsreport.com
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://www.everycrsreport.com/reports/IN11532.json"
-  - "https://www.everycrsreport.com/reports/IN11532.html"
-  - "https://www.everycrsreport.com/reports.csv"
-
+  - https://www.everycrsreport.com/reports/IN11532.json
+  - https://www.everycrsreport.com/reports/IN11532.html
+  - https://www.everycrsreport.com/reports.csv
+dsl: 2
 routes:
   - match:
       exactSegments: true
@@ -30,8 +30,86 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/everycrs_json
-
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ hasDoc ] }
+      source: { kind: json }
+      vars:
+        number: { paths: [ number ], sliceMax: 64, trim: true }
+        reportType: { paths: [ type ], sliceMax: 120, trim: true }
+        source: { paths: [ source ], sliceMax: 180, trim: true }
+        activeStr: { paths: [ active ], sliceMax: 16, trim: true }
+        verCount: { paths: [ versions ], format: array_len }
+        hasVer:
+          coalesceVars: [ verCount ]
+          steps:
+            - { op: when, when: { op: notEquals, value: "0" } }
+        hasDoc: { coalesceVars: [ number, hasVer ] }
+        latestTitle: { paths: [ versions.0.title ], sliceMax: 280, trim: true }
+        latestDate: { paths: [ versions.0.date ], sliceMax: 48, trim: true }
+        latestSummary: { paths: [ versions.0.summary ], sliceMax: 1600, trim: true }
+        descSummary:
+          coalesceVars: [ latestSummary ]
+          steps:
+            - { op: truncate, maxChars: 500 }
+        latestSourceLink:
+          paths: [ versions.0.sourceLink ]
+          steps:
+            - { op: resolveUrl }
+        officialLinkMd:
+          template: "[{latestSourceLink}]({latestSourceLink})"
+          whenVars: [ latestSourceLink ]
+          safeMarkdownTpl: true
+          markdownFormatted: true
+      emit:
+        titleTemplate: "{latestTitle}"
+        titleWhenVar: latestTitle
+        titleFallbackTemplate: CRS Report {number}
+        descriptionVar: descSummary
+        publishedTimeVar: latestDate
+        bullets:
+          - { label: Report Number, template: "`{number}`", whenVar: number }
+          - { label: Type, template: "{reportType}", whenVar: reportType }
+          - { label: Latest Version, template: "{latestDate}", whenVar: latestDate }
+          - { label: Active, template: "{activeStr}", whenVar: activeStr }
+          - { label: Source, template: "{source}", whenVar: source }
+          - { label: Official Link, template: "{officialLinkMd}", whenVar: officialLinkMd }
+        sections:
+          - { heading: Summary, textVar: latestSummary, whenVar: latestSummary }
+          - heading: Versions
+            arrayPath: versions
+            limit: 25
+            keepEmptyRecordFields: true
+            collectLinkVars: [ fmtUrl0, fmtUrl1, fmtUrl2, fmtUrl3, vSource ]
+            itemVars:
+              vTitle: { paths: [ title ], sliceMax: 280, trim: true }
+              vDate: { paths: [ date ], sliceMax: 48, trim: true }
+              vSource:
+                paths: [ sourceLink ]
+                steps:
+                  - { op: resolveUrl }
+              formats: { paths: [ formats ], subField: format, join: ", " }
+              fmtUrl0:
+                paths: [ formats.0.url ]
+                steps:
+                  - { op: resolveUrl }
+              fmtUrl1:
+                paths: [ formats.1.url ]
+                steps:
+                  - { op: resolveUrl }
+              fmtUrl2:
+                paths: [ formats.2.url ]
+                steps:
+                  - { op: resolveUrl }
+              fmtUrl3:
+                paths: [ formats.3.url ]
+                steps:
+                  - { op: resolveUrl }
+            columns:
+              - { header: Date, template: "{vDate}" }
+              - { header: Title, template: "{vTitle}" }
+              - { header: Formats, template: "{formats}" }
+            recordFields: { number: "{number}", date: "{vDate}", title: "{vTitle}", formats: "{formats}" }
+        pagination: { totalFromCollection: true }
   - match:
       exactSegments: true
       pathSuffix: .html
@@ -43,12 +121,90 @@ routes:
           minLen: 2
           maxLen: 32
     twin:
-      fetchUrl: "https://{host}/reports/{reportId}.json"
+      fetchUrl: https://{host}/reports/{reportId}.json
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/everycrs_json
-
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ hasDoc ] }
+      source: { kind: json }
+      vars:
+        number: { paths: [ number ], sliceMax: 64, trim: true }
+        reportType: { paths: [ type ], sliceMax: 120, trim: true }
+        source: { paths: [ source ], sliceMax: 180, trim: true }
+        activeStr: { paths: [ active ], sliceMax: 16, trim: true }
+        verCount: { paths: [ versions ], format: array_len }
+        hasVer:
+          coalesceVars: [ verCount ]
+          steps:
+            - { op: when, when: { op: notEquals, value: "0" } }
+        hasDoc: { coalesceVars: [ number, hasVer ] }
+        latestTitle: { paths: [ versions.0.title ], sliceMax: 280, trim: true }
+        latestDate: { paths: [ versions.0.date ], sliceMax: 48, trim: true }
+        latestSummary: { paths: [ versions.0.summary ], sliceMax: 1600, trim: true }
+        descSummary:
+          coalesceVars: [ latestSummary ]
+          steps:
+            - { op: truncate, maxChars: 500 }
+        latestSourceLink:
+          paths: [ versions.0.sourceLink ]
+          steps:
+            - { op: resolveUrl }
+        officialLinkMd:
+          template: "[{latestSourceLink}]({latestSourceLink})"
+          whenVars: [ latestSourceLink ]
+          safeMarkdownTpl: true
+          markdownFormatted: true
+      emit:
+        titleTemplate: "{latestTitle}"
+        titleWhenVar: latestTitle
+        titleFallbackTemplate: CRS Report {number}
+        descriptionVar: descSummary
+        publishedTimeVar: latestDate
+        bullets:
+          - { label: Report Number, template: "`{number}`", whenVar: number }
+          - { label: Type, template: "{reportType}", whenVar: reportType }
+          - { label: Latest Version, template: "{latestDate}", whenVar: latestDate }
+          - { label: Active, template: "{activeStr}", whenVar: activeStr }
+          - { label: Source, template: "{source}", whenVar: source }
+          - { label: Official Link, template: "{officialLinkMd}", whenVar: officialLinkMd }
+        sections:
+          - { heading: Summary, textVar: latestSummary, whenVar: latestSummary }
+          - heading: Versions
+            arrayPath: versions
+            limit: 25
+            keepEmptyRecordFields: true
+            collectLinkVars: [ fmtUrl0, fmtUrl1, fmtUrl2, fmtUrl3, vSource ]
+            itemVars:
+              vTitle: { paths: [ title ], sliceMax: 280, trim: true }
+              vDate: { paths: [ date ], sliceMax: 48, trim: true }
+              vSource:
+                paths: [ sourceLink ]
+                steps:
+                  - { op: resolveUrl }
+              formats: { paths: [ formats ], subField: format, join: ", " }
+              fmtUrl0:
+                paths: [ formats.0.url ]
+                steps:
+                  - { op: resolveUrl }
+              fmtUrl1:
+                paths: [ formats.1.url ]
+                steps:
+                  - { op: resolveUrl }
+              fmtUrl2:
+                paths: [ formats.2.url ]
+                steps:
+                  - { op: resolveUrl }
+              fmtUrl3:
+                paths: [ formats.3.url ]
+                steps:
+                  - { op: resolveUrl }
+            columns:
+              - { header: Date, template: "{vDate}" }
+              - { header: Title, template: "{vTitle}" }
+              - { header: Formats, template: "{formats}" }
+            recordFields: { number: "{number}", date: "{vDate}", title: "{vTitle}", formats: "{formats}" }
+        pagination: { totalFromCollection: true }
   - match:
       exactSegments: true
       pathEquals:
@@ -61,9 +217,11 @@ routes:
         Range: bytes=0-524287
       maxBytes: 1048576
     uses: legacy/everycrs_csv
+    justification: "Streams Range-bounded /reports.csv tolerating truncated EOF rows while emitting Returned=25, Truncated=true with nil Total."
 
 htmlRoutes:
   - id: everycrsreport
     match:
       exactSegments: false
     uses: legacy/everycrs_html
+    justification: Twin-primary adapter (default.json tests EveryCRSReport JSON/CSV twin); HTML report fallback lacks dedicated HTML fixture.

@@ -19,10 +19,10 @@ U.S. Census Bureau Data API (/data/{year}/... keyed JSON matrix) and /data.json 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `census#twin-0` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L467-L704)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `census#twin-1` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L467-L704)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `census#twin-2` | hosts: `api.census.gov`, equals: `/data.json` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L467-L704)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `census` | hosts: `data.census.gov, census.gov, www.census.gov` | `legacy/census_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1556-L1617)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `census#twin-0` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L397-L634)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON. |
+| `twin` | `census#twin-1` | hosts: `api.census.gov`, prefix: `/data/` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L397-L634)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON. |
+| `twin` | `census#twin-2` | hosts: `api.census.gov`, equals: `/data.json` | `legacy/census_json` ([wave2cEconFormatCensusJSON](../../../wave2c_econ.go#L397-L634)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON. |
+| `html` | `census` | hosts: `data.census.gov, census.gov, www.census.gov` | `legacy/census_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1239-L1300)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Census API twin); shares compact wave2cEconExtractSpaGuardedHTML fallback helper. |
 
 ## Fixtures & Testing
 

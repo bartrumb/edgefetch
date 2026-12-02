@@ -290,6 +290,27 @@ func parsePriceNumberAndCurrency(raw any) (float64, string, bool) {
 	}
 	inferredCur := ""
 	switch {
+	case strings.HasPrefix(s, "CA$"):
+		inferredCur = "CAD"
+		s = strings.TrimSpace(s[3:])
+	case strings.HasPrefix(s, "NZ$"):
+		inferredCur = "NZD"
+		s = strings.TrimSpace(s[3:])
+	case strings.HasPrefix(s, "HK$"):
+		inferredCur = "HKD"
+		s = strings.TrimSpace(s[3:])
+	case strings.HasPrefix(s, "MX$"):
+		inferredCur = "MXN"
+		s = strings.TrimSpace(s[3:])
+	case strings.HasPrefix(s, "A$"):
+		inferredCur = "AUD"
+		s = strings.TrimSpace(s[2:])
+	case strings.HasPrefix(s, "S$"):
+		inferredCur = "SGD"
+		s = strings.TrimSpace(s[2:])
+	case strings.HasPrefix(s, "R$"):
+		inferredCur = "BRL"
+		s = strings.TrimSpace(s[2:])
 	case strings.HasPrefix(s, "$"):
 		inferredCur = "USD"
 		s = strings.TrimSpace(s[1:])
@@ -302,6 +323,12 @@ func parsePriceNumberAndCurrency(raw any) (float64, string, bool) {
 	case strings.HasPrefix(s, "¥"):
 		inferredCur = "JPY"
 		s = strings.TrimSpace(s[len("¥"):])
+	case strings.HasPrefix(s, "₩"):
+		inferredCur = "KRW"
+		s = strings.TrimSpace(s[len("₩"):])
+	case strings.HasPrefix(s, "₹"):
+		inferredCur = "INR"
+		s = strings.TrimSpace(s[len("₹"):])
 	case len(s) > 4 && isThreeUpperASCII(s[:3]) && s[3] == ' ':
 		inferredCur = s[:3]
 		s = strings.TrimSpace(s[4:])
@@ -1022,8 +1049,22 @@ func ApplyFilter(items []map[string]any, flt *FilterSpec, params map[string]stri
 
 // ApplyDedupeBy deduplicates and merges items by `KeyPaths` (`#7`, `maxItems <= 2000`).
 func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
-	if dd == nil || len(dd.KeyPaths) == 0 || len(items) == 0 {
+	if len(items) == 0 {
 		return items
+	}
+	capLen := minInt(len(items), MaxCollectionItems)
+	if dd == nil || len(dd.KeyPaths) == 0 {
+		out := make([]map[string]any, capLen)
+		copy(out, items[:capLen])
+		return out
+	}
+	sep := dd.MergeSep
+	if sep == "" {
+		sep = "; "
+	}
+	mLim := dd.MergeLimit
+	if mLim <= 0 {
+		mLim = 4
 	}
 	type mergedEntry struct {
 		item  map[string]any
@@ -1031,9 +1072,16 @@ func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 		seen  map[string]bool
 		flag  bool
 	}
-	capLen := minInt(len(items), MaxCollectionItems)
 	var order []string
 	byKey := make(map[string]*mergedEntry)
+
+	addMergedPiece := func(ent *mergedEntry, piece string) {
+		p := strings.TrimSpace(piece)
+		if p != "" && !ent.seen[p] {
+			ent.seen[p] = true
+			ent.texts = append(ent.texts, p)
+		}
+	}
 
 	for _, it := range items[:capLen] {
 		key := ""
@@ -1045,6 +1093,12 @@ func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 		}
 		if key == "" {
 			continue
+		}
+		var priorMerged []string
+		if dd.MergeTargetField != "" {
+			if existing := strings.TrimSpace(ScalarToString(it[dd.MergeTargetField])); existing != "" {
+				priorMerged = strings.Split(existing, sep)
+			}
 		}
 		locPiece := ""
 		for _, mp := range dd.MergeTextPaths {
@@ -1065,7 +1119,13 @@ func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 			}
 		}
 		boolHit := false
+		if dd.OrBoolTargetField != "" && IsTruthy(it[dd.OrBoolTargetField]) {
+			boolHit = true
+		}
 		for _, bp := range dd.OrBoolPaths {
+			if boolHit {
+				break
+			}
 			bv := GetByDotPath(it, bp)
 			if s, isS := bv.(string); isS {
 				if strings.Contains(strings.ToLower(s), "remote") {
@@ -1078,10 +1138,10 @@ func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 			}
 		}
 		if ex, okE := byKey[key]; okE {
-			if locPiece != "" && !ex.seen[locPiece] {
-				ex.seen[locPiece] = true
-				ex.texts = append(ex.texts, locPiece)
+			for _, pm := range priorMerged {
+				addMergedPiece(ex, pm)
 			}
+			addMergedPiece(ex, locPiece)
 			if boolHit {
 				ex.flag = true
 			}
@@ -1091,23 +1151,15 @@ func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 				clone[k] = v
 			}
 			ent := &mergedEntry{item: clone, seen: make(map[string]bool), flag: boolHit}
-			if locPiece != "" {
-				ent.seen[locPiece] = true
-				ent.texts = append(ent.texts, locPiece)
+			for _, pm := range priorMerged {
+				addMergedPiece(ent, pm)
 			}
+			addMergedPiece(ent, locPiece)
 			byKey[key] = ent
 			order = append(order, key)
 		}
 	}
 
-	sep := dd.MergeSep
-	if sep == "" {
-		sep = "; "
-	}
-	mLim := dd.MergeLimit
-	if mLim <= 0 {
-		mLim = 4
-	}
 	out := make([]map[string]any, 0, len(order))
 	for _, k := range order {
 		ent := byKey[k]
@@ -1128,12 +1180,15 @@ func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 
 // ApplySort stably sorts up to `MaxCollectionItems` (`2,000`) items in O(n log n) (`#19`).
 func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
-	if len(keys) == 0 || len(items) <= 1 {
+	if len(items) == 0 {
 		return items
 	}
 	capLen := minInt(len(items), MaxCollectionItems)
 	sorted := make([]map[string]any, capLen)
 	copy(sorted, items[:capLen])
+	if len(keys) == 0 || capLen <= 1 {
+		return sorted
+	}
 
 	// Precompute parsed dates if any sort key uses `type: "date"` so comparator stays O(1)!
 	type precomputedDateMap map[int]int64
@@ -1174,9 +1229,14 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 					return !ba && bb
 				}
 			case "num":
-				na, _ := ValueToFloat(va)
-				nb, _ := ValueToFloat(vb)
-				if na != nb {
+				na, oka := ValueToFloat(va)
+				nb, okb := ValueToFloat(vb)
+				if oka != okb {
+					// Valid finite numbers always precede missing/NaN/Inf values regardless of asc/desc,
+					// preserving strict weak ordering and stability among invalid items.
+					return oka
+				}
+				if oka && na != nb {
 					if desc {
 						return na > nb
 					}

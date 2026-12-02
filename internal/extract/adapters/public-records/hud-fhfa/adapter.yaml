@@ -31,6 +31,7 @@ routes:
       maxBytes: 4194304
       auth_mode: key
     uses: legacy/hud_user_json
+    justification: "Requires HUD User Bearer API token for FMR/IL datasets; route has no committed twin fixture."
 
   - match:
       hosts:
@@ -45,6 +46,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/fhfa_hpi_json
+    justification: "Formats FHFA HPI JSON series with numeric index fields; route lacks a committed twin fixture."
 
   - match:
       hosts:
@@ -59,6 +61,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/fhfa_hpi_csv
+    justification: "Streams FHFA HPI CSV datasets with typed numeric index values alongside unfixtured HUD User / FHFA JSON sibling routes."
 
 htmlRoutes:
   - id: hud-fhfa
@@ -70,3 +73,4 @@ htmlRoutes:
         - www.huduser.gov
       exactSegments: false
     uses: legacy/hud_fhfa_html
+    justification: Twin-primary adapter (default.json tests HUD/FHFA dataset twin); HTML download-table fallback lacks dedicated HTML fixture.

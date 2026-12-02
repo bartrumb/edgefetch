@@ -18,9 +18,9 @@ USPTO Trademark Status & Document Retrieval (TSDR) API JSON adapter with keyless
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `uspto-tsdr#twin-0` | hosts: `tsdrapi.uspto.gov`, prefix: `/ts/cd/` | `legacy/uspto_tsdr_json` ([wave2cIpFormatTsdrJSON](../../../wave2c_ip_archives.go#L753-L893)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `uspto-tsdr#twin-1` | hosts: `tsdr.uspto.gov`, `/statusview/{caseNum}` | `legacy/uspto_tsdr_json` ([wave2cIpFormatTsdrJSON](../../../wave2c_ip_archives.go#L753-L893)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `uspto-tsdr` | hosts: `tsdr.uspto.gov` | `legacy/uspto_tsdr_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2481-L2590)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `uspto-tsdr#twin-0` | hosts: `tsdrapi.uspto.gov`, prefix: `/ts/cd/` | `legacy/uspto_tsdr_json` ([wave2cIpFormatTsdrJSON](../../../wave2c_ip_archives.go#L741-L881)) | Migrate me: `needs-primitive:date-format` — Requires USPTO ODP API key across case/status TSDR endpoints; secondary route lacks a committed twin fixture. |
+| `twin` | `uspto-tsdr#twin-1` | hosts: `tsdr.uspto.gov`, `/statusview/{caseNum}` | `legacy/uspto_tsdr_json` ([wave2cIpFormatTsdrJSON](../../../wave2c_ip_archives.go#L741-L881)) | Migrate me: `needs-primitive:date-format` — Requires USPTO ODP API key across case/status TSDR endpoints; secondary route lacks a committed twin fixture. |
+| `html` | `uspto-tsdr` | hosts: `tsdr.uspto.gov` | `legacy/uspto_tsdr_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2291-L2400)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests USPTO TSDR XML/JSON twin); HTML status fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

@@ -18,7 +18,7 @@ Strictly read-only GET HTML extractor for Accela Citizen Access permit and licen
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `accela-citizen-access` | `*` | `legacy/accela_html` ([wave3GovExtractAccelaHTML](../../../wave3_gov.go#L1582-L1682)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `accela-citizen-access` | `*` | `legacy/accela_html` ([wave3GovExtractAccelaHTML](../../../wave3_gov.go#L1582-L1682)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

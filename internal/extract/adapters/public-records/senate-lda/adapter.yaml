@@ -35,6 +35,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/senate_lda_json
+    justification: "Handles list/detail Senate LDA filings with nested lobbying_activities; live lda.senate.gov robots.txt returned HTTP 503."
 
   - match:
       hosts:
@@ -48,6 +49,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/senate_lda_json
+    justification: "Handles list/detail Senate LDA filings with nested lobbying_activities; live lda.senate.gov robots.txt returned HTTP 503."
 
 htmlRoutes:
   - id: senate-lda
@@ -57,3 +59,4 @@ htmlRoutes:
         - lda.senate.gov
       exactSegments: false
     uses: legacy/senate_lda_html
+    justification: Twin-primary adapter (default.json tests Senate LDA REST API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper.

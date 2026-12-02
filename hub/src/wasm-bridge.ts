@@ -13,6 +13,7 @@ interface CoreReactorExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
   _initialize: () => void;
   ef_in_ptr: (size: number) => number;
+  ef_pack_in_ptr: (size: number) => number;
   ef_out_ptr: () => number;
   ef_out_len: () => number;
   ef_call: (inLen: number) => number;
@@ -39,6 +40,7 @@ const EMPTY_BYTES = new Uint8Array(0);
 //     workload plateaued at 93.5 MiB, which is why the ceiling was 96 MiB before this cut. At 64 MiB the worst
 //     old+new instance overlap during an eviction is ~64 + 7.25 MiB, far below the 128 MiB isolate limit.
 export const MAX_WASM_INPUT_BYTES = 4 * 1024 * 1024;
+export const MAX_WASM_PACK_INPUT_BYTES = 8 * 1024 * 1024;
 export const MAX_ISOLATE_IN_FLIGHT_BYTES = 12 * 1024 * 1024;
 export const WASM_EVICT_IN_BYTES = 8 * 1024 * 1024;
 export const WASM_EVICT_IO_BYTES = WASM_EVICT_IN_BYTES;
@@ -314,6 +316,13 @@ function createMinimalWasiImports(getMemory: () => WebAssembly.Memory): WebAssem
   };
 }
 
+let onReactorInitHook: (() => void) | null = null;
+let inReactorInitHook = false;
+
+export function setWasmReactorInitHook(fn: (() => void) | null): void {
+  onReactorInitHook = fn;
+}
+
 function getReactor(): CoreReactorExports {
   if (cachedReactor) return cachedReactor;
   let instanceRef: WebAssembly.Instance | null = null;
@@ -324,6 +333,14 @@ function getReactor(): CoreReactorExports {
   cachedReactor = exports;
   cachedReactorInitMemBytes = exports.memory.buffer.byteLength;
   reactorGeneration++;
+  if (onReactorInitHook && !inReactorInitHook) {
+    inReactorInitHook = true;
+    try {
+      onReactorInitHook();
+    } finally {
+      inReactorInitHook = false;
+    }
+  }
   return exports;
 }
 
@@ -576,6 +593,58 @@ export function callCoreWasmRaw<T = Record<string, unknown>>(op: string, meta: u
     }
   } finally {
     maybeEvictOversizedReactor(reactor, usedTotalLen, outLen);
+  }
+  const parsed = JSON.parse(jsonText) as T & { error?: string };
+  if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string' && !('ok' in parsed)) {
+    throw new Error(parsed.error);
+  }
+  return parsed;
+}
+
+/**
+ * Loads a cryptographically verified adapter pack JSON payload (`<= 8 MiB`) into WASM via `ef_pack_in_ptr` + `ef_call_raw`.
+ * Never relaxes `MAX_WASM_INPUT_BYTES` (`4 MiB`) for untrusted scrape documents.
+ */
+export function callCoreWasmPackLoad<T = Record<string, unknown>>(meta: unknown, verifiedPackJsonBytes: Uint8Array): T {
+  noteWasmCallForTests('load_adapter_pack');
+  if (verifiedPackJsonBytes.byteLength > MAX_WASM_PACK_INPUT_BYTES) {
+    throw new WasmInputBudgetExceededError(verifiedPackJsonBytes.byteLength, MAX_WASM_PACK_INPUT_BYTES);
+  }
+  let reactor = getReactor();
+  const metaBytes = utf8Encoder.encode(JSON.stringify({ op: 'load_adapter_pack', meta }));
+  const allocLen = metaBytes.byteLength + verifiedPackJsonBytes.byteLength;
+  const run = (r: CoreReactorExports): number => {
+    const ptr = r.ef_pack_in_ptr(allocLen) >>> 0;
+    if (ptr === 0 && allocLen > 0) {
+      throw new Error(`WASM adapter pack input buffer allocation failed (${allocLen} bytes)`);
+    }
+    const mem = new Uint8Array(r.memory.buffer);
+    mem.set(metaBytes, ptr);
+    if (verifiedPackJsonBytes.byteLength > 0) {
+      mem.set(verifiedPackJsonBytes, ptr + metaBytes.byteLength);
+    }
+    return r.ef_call_raw(metaBytes.byteLength, allocLen) >>> 0;
+  };
+  let outLen = 0;
+  let jsonText = '{}';
+  try {
+    try {
+      outLen = run(reactor);
+    } catch (err) {
+      if (isWasmInputBudgetExceededError(err)) throw err;
+      resetWasmReactor();
+      reactor = getReactor();
+      outLen = run(reactor);
+      void err;
+    }
+    const outPtr = reactor.ef_out_ptr() >>> 0;
+    if (outLen > 0) {
+      jsonText = utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, outPtr, outLen));
+    }
+  } finally {
+    // Do not evict `cachedReactor` via `WASM_EVICT_IN_BYTES` right after loading the pack into it;
+    // Go's `releaseOversizedWasmInBuf()` already shrinks `wasmInBuf` back to 64 KiB after `ef_call_raw`.
+    maybeEvictOversizedReactor(reactor, 0, outLen, true);
   }
   const parsed = JSON.parse(jsonText) as T & { error?: string };
   if (parsed && typeof parsed === 'object' && typeof parsed.error === 'string' && !('ok' in parsed)) {

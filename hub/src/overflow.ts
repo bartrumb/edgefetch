@@ -15,6 +15,7 @@ import { parseExactRetryAfterMs, recomputeSummary, type CrawlResultItem } from '
 import { signOutboundBotHeaders } from './bot-auth';
 import { filterSafeResponseHeaders } from './framework-detect';
 import { getActiveRequestTracer } from './otel';
+import { appendAdapterPackTrace, getActiveAdapterPackSeq } from './pack-verify';
 import { isPublicOrPrivateSuffix } from './psl';
 import { extractRobotsBypassHostsFromTrace, type RobotsBypassTraceStep } from './robots-bypass';
 import { classifyWafAndChallenge } from './waf';
@@ -2133,24 +2134,39 @@ export async function cloudflareOverflowFetch(
     }
   }
 
-  const batchTrace: RobotsBypassTraceStep[] = [];
+  const activePackSeq = getActiveAdapterPackSeq();
+  if (activePackSeq > 0) {
+    for (let i = 0; i < results.length; i++) {
+      results[i] = {
+        ...results[i]!,
+        trace: appendAdapterPackTrace(results[i]!.trace, activePackSeq),
+      };
+    }
+  }
+
+  let batchTrace: Array<Record<string, unknown>> = [];
   for (const item of results) {
     if (Array.isArray(item.trace)) {
-      for (const st of item.trace as RobotsBypassTraceStep[]) {
+      for (const st of item.trace as Array<Record<string, unknown>>) {
         batchTrace.push(st);
       }
     }
   }
+  if (activePackSeq > 0) {
+    batchTrace = appendAdapterPackTrace(batchTrace, activePackSeq);
+  }
+  const activeTracer = getActiveRequestTracer();
+  if (activeTracer) {
+    activeTracer.setAttribute('edgefetch.pack_seq', activePackSeq);
+  }
   const bypassedHosts = extractRobotsBypassHostsFromTrace(batchTrace);
-  if (bypassedHosts.length > 0) {
-    const activeTracer = getActiveRequestTracer();
-    if (activeTracer) {
-      activeTracer.setAttribute('edgefetch.robots.bypassed', true);
-      activeTracer.setAttribute('edgefetch.robots.bypass_host', bypassedHosts.join(','));
-    }
+  if (bypassedHosts.length > 0 && activeTracer) {
+    activeTracer.setAttribute('edgefetch.robots.bypassed', true);
+    activeTracer.setAttribute('edgefetch.robots.bypass_host', bypassedHosts.join(','));
   }
 
   return Response.json({
+    packSeq: activePackSeq,
     results,
     summary: recomputeSummary(results),
     durationMs: Date.now() - started,

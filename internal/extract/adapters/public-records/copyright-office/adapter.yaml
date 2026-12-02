@@ -3,7 +3,7 @@
 id: copyright-office
 name: U.S. Copyright Office Public Records
 category: public-records
-description: "U.S. Copyright Office Public Records System (publicrecords.copyright.gov) keyless JSON API adapter with HTML fallback."
+description: U.S. Copyright Office Public Records System (publicrecords.copyright.gov) keyless JSON API adapter with HTML fallback.
 domains:
   - publicrecords.copyright.gov
   - api.publicrecords.copyright.gov
@@ -11,9 +11,9 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=TX0009000001&page_number=1&records_per_page=5"
-  - "https://publicrecords.copyright.gov/detailed-record/voyager_32941460"
-
+  - https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=TX0009000001&page_number=1&records_per_page=5
+  - https://publicrecords.copyright.gov/detailed-record/voyager_32941460
+dsl: 2
 routes:
   - match:
       hosts:
@@ -25,8 +25,152 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: pub
-    uses: legacy/copyright_office_json
-
+    dslV2:
+      guard: { rejectJsonError: true }
+      source: { kind: json }
+      vars:
+        hcStr: { paths: [ metadata.hit_count ], trim: true }
+        hcOk:
+          coalesceVars: [ hcStr ]
+          default: ok
+          steps:
+            - { op: when, when: { op: notEquals, value: "0" } }
+        dataCount: { paths: [ data ], format: array_len }
+        firstTitle:
+          paths:
+            - data.0.hit.title_concatenated
+            - data.0.hit.primary_titles_list.0.title_primary_title_title_proper
+            - data.0.title_concatenated
+            - data.0.primary_titles_list.0.title_primary_title_title_proper
+          sliceMax: 240
+          trim: true
+        firstAuthor:
+          paths:
+            - data.0.hit.author_statement_list.0.author_full_name
+            - data.0.author_statement_list.0.author_full_name
+            - data.0.hit.claimants_list.0.claimant_full_name
+            - data.0.claimants_list.0.claimant_full_name
+          sliceMax: 140
+          trim: true
+        firstRegDate:
+          paths:
+            - data.0.hit.registration_date
+            - data.0.hit.representative_date
+            - data.0.registration_date
+            - data.0.representative_date
+          steps:
+            - { op: formatDate, date: { output: isoDate } }
+        singleTitle:
+          coalesceVars: [ firstTitle ]
+          steps:
+            - { op: when, when: { var: dataCount, op: equals, value: "1" } }
+        singleAuthor:
+          coalesceVars: [ firstAuthor ]
+          steps:
+            - { op: when, when: { var: dataCount, op: equals, value: "1" } }
+        singleRegDate:
+          coalesceVars: [ firstRegDate ]
+          steps:
+            - { op: when, when: { var: dataCount, op: equals, value: "1" } }
+      emit:
+        titleTemplate: "{singleTitle}"
+        titleWhenVar: singleTitle
+        titleFallbackTemplate: U.S. Copyright Office Public Records
+        authorVar: singleAuthor
+        publishedTimeVar: singleRegDate
+        bullets:
+          - { label: Returned, template: "{_returned} of {_total} records" }
+        sections:
+          - heading: Copyright Records
+            arrayPath: data
+            limit: 25
+            failIfEmptyRows: true
+            requireItemVar: hasRow
+            collectLinkVars: [ url ]
+            itemVars:
+              pubRecId: { paths: [ hit.public_records_id, public_records_id ], sliceMax: 80, trim: true }
+              regNum:
+                paths:
+                  - hit.copyright_number_for_display
+                  - hit.registration_number
+                  - hit.recordation_number
+                  - copyright_number_for_display
+                  - registration_number
+                  - recordation_number
+                sliceMax: 32
+                upper: true
+                steps:
+                  - { op: replaceLiteral, from: " ", to: "" }
+              numCol: { coalesceVars: [ regNum, pubRecId ] }
+              title:
+                paths:
+                  - hit.title_concatenated
+                  - hit.primary_titles_list.0.title_primary_title_title_proper
+                  - title_concatenated
+                  - primary_titles_list.0.title_primary_title_title_proper
+                sliceMax: 240
+                trim: true
+              workType:
+                paths:
+                  - hit.type_of_work_to_english
+                  - hit.type_of_record
+                  - hit.record_schema_type
+                  - type_of_work_to_english
+                  - type_of_record
+                  - record_schema_type
+                sliceMax: 80
+                trim: true
+              regClass: { paths: [ hit.registration_class, registration_class ], sliceMax: 24, trim: true }
+              regDate:
+                paths: [ hit.registration_date, hit.representative_date, registration_date, representative_date ]
+                steps:
+                  - { op: formatDate, date: { output: isoDate } }
+              pubDate:
+                paths: [ hit.first_published_date, first_published_date ]
+                steps:
+                  - { op: formatDate, date: { output: isoDate } }
+              claimant:
+                paths: [ hit.claimants_list.0.claimant_full_name, claimants_list.0.claimant_full_name ]
+                sliceMax: 140
+                trim: true
+              author:
+                paths: [ hit.author_statement_list.0.author_full_name, author_statement_list.0.author_full_name ]
+                sliceMax: 140
+                trim: true
+              partyCol: { coalesceVars: [ claimant, author ] }
+              isbn:
+                paths: [ hit.isbn_list.0.isbn, isbn_list.0.isbn ]
+                sliceMax: 32
+                upper: true
+                steps:
+                  - { op: replaceLiteral, from: "-", to: "" }
+                  - { op: replaceLiteral, from: " ", to: "" }
+              url: { template: "https://publicrecords.copyright.gov/detailed-record/{pubRecId}", whenVars: [ pubRecId ] }
+              hasRowRaw: { coalesceVars: [ pubRecId, regNum, title ] }
+              hasRow:
+                coalesceVars: [ hasRowRaw ]
+                steps:
+                  - { op: when, when: { var: hcOk, op: truthy } }
+            columns:
+              - { header: Number, template: "{numCol}" }
+              - { header: Title, template: "{title}" }
+              - { header: Type, template: "{workType}" }
+              - { header: Reg Date, template: "{regDate}" }
+              - { header: Claimant / Author, template: "{partyCol}" }
+            recordFields:
+              source: copyright-office
+              publicRecordsId: "{pubRecId}"
+              url: "{url}"
+              registrationNumber: "{regNum}"
+              title: "{title}"
+              workType: "{workType}"
+              registrationClass: "{regClass}"
+              registrationDate: "{regDate}"
+              firstPublishedDate: "{pubDate}"
+              claimant: "{claimant}"
+              author: "{author}"
+              isbn: "{isbn}"
+        pagination: { totalFromCollection: true, totalPath: metadata.hit_count, cursorMode: offset }
   - match:
       hosts:
         - publicrecords.copyright.gov
@@ -38,12 +182,157 @@ routes:
           minLen: 3
           maxLen: 80
     twin:
-      fetchUrl: "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query={recordId}&page_number=1&records_per_page=5"
+      fetchUrl: https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query={recordId}&page_number=1&records_per_page=5
       kind: json
       accept: application/json
       maxBytes: 2097152
       auth_mode: pub
-    uses: legacy/copyright_office_json
+    dslV2:
+      guard: { rejectJsonError: true }
+      source: { kind: json }
+      vars:
+        hcStr: { paths: [ metadata.hit_count ], trim: true }
+        hcOk:
+          coalesceVars: [ hcStr ]
+          default: ok
+          steps:
+            - { op: when, when: { op: notEquals, value: "0" } }
+        dataCount: { paths: [ data ], format: array_len }
+        firstTitle:
+          paths:
+            - data.0.hit.title_concatenated
+            - data.0.hit.primary_titles_list.0.title_primary_title_title_proper
+            - data.0.title_concatenated
+            - data.0.primary_titles_list.0.title_primary_title_title_proper
+          sliceMax: 240
+          trim: true
+        firstAuthor:
+          paths:
+            - data.0.hit.author_statement_list.0.author_full_name
+            - data.0.author_statement_list.0.author_full_name
+            - data.0.hit.claimants_list.0.claimant_full_name
+            - data.0.claimants_list.0.claimant_full_name
+          sliceMax: 140
+          trim: true
+        firstRegDate:
+          paths:
+            - data.0.hit.registration_date
+            - data.0.hit.representative_date
+            - data.0.registration_date
+            - data.0.representative_date
+          steps:
+            - { op: formatDate, date: { output: isoDate } }
+        singleTitle:
+          coalesceVars: [ firstTitle ]
+          steps:
+            - { op: when, when: { var: dataCount, op: equals, value: "1" } }
+        singleAuthor:
+          coalesceVars: [ firstAuthor ]
+          steps:
+            - { op: when, when: { var: dataCount, op: equals, value: "1" } }
+        singleRegDate:
+          coalesceVars: [ firstRegDate ]
+          steps:
+            - { op: when, when: { var: dataCount, op: equals, value: "1" } }
+      emit:
+        titleTemplate: "{singleTitle}"
+        titleWhenVar: singleTitle
+        titleFallbackTemplate: U.S. Copyright Office Public Records
+        authorVar: singleAuthor
+        publishedTimeVar: singleRegDate
+        bullets:
+          - { label: Returned, template: "{_returned} of {_total} records" }
+        sections:
+          - heading: Copyright Records
+            arrayPath: data
+            limit: 25
+            failIfEmptyRows: true
+            requireItemVar: hasRow
+            collectLinkVars: [ url ]
+            itemVars:
+              pubRecId: { paths: [ hit.public_records_id, public_records_id ], sliceMax: 80, trim: true }
+              regNum:
+                paths:
+                  - hit.copyright_number_for_display
+                  - hit.registration_number
+                  - hit.recordation_number
+                  - copyright_number_for_display
+                  - registration_number
+                  - recordation_number
+                sliceMax: 32
+                upper: true
+                steps:
+                  - { op: replaceLiteral, from: " ", to: "" }
+              numCol: { coalesceVars: [ regNum, pubRecId ] }
+              title:
+                paths:
+                  - hit.title_concatenated
+                  - hit.primary_titles_list.0.title_primary_title_title_proper
+                  - title_concatenated
+                  - primary_titles_list.0.title_primary_title_title_proper
+                sliceMax: 240
+                trim: true
+              workType:
+                paths:
+                  - hit.type_of_work_to_english
+                  - hit.type_of_record
+                  - hit.record_schema_type
+                  - type_of_work_to_english
+                  - type_of_record
+                  - record_schema_type
+                sliceMax: 80
+                trim: true
+              regClass: { paths: [ hit.registration_class, registration_class ], sliceMax: 24, trim: true }
+              regDate:
+                paths: [ hit.registration_date, hit.representative_date, registration_date, representative_date ]
+                steps:
+                  - { op: formatDate, date: { output: isoDate } }
+              pubDate:
+                paths: [ hit.first_published_date, first_published_date ]
+                steps:
+                  - { op: formatDate, date: { output: isoDate } }
+              claimant:
+                paths: [ hit.claimants_list.0.claimant_full_name, claimants_list.0.claimant_full_name ]
+                sliceMax: 140
+                trim: true
+              author:
+                paths: [ hit.author_statement_list.0.author_full_name, author_statement_list.0.author_full_name ]
+                sliceMax: 140
+                trim: true
+              partyCol: { coalesceVars: [ claimant, author ] }
+              isbn:
+                paths: [ hit.isbn_list.0.isbn, isbn_list.0.isbn ]
+                sliceMax: 32
+                upper: true
+                steps:
+                  - { op: replaceLiteral, from: "-", to: "" }
+                  - { op: replaceLiteral, from: " ", to: "" }
+              url: { template: "https://publicrecords.copyright.gov/detailed-record/{pubRecId}", whenVars: [ pubRecId ] }
+              hasRowRaw: { coalesceVars: [ pubRecId, regNum, title ] }
+              hasRow:
+                coalesceVars: [ hasRowRaw ]
+                steps:
+                  - { op: when, when: { var: hcOk, op: truthy } }
+            columns:
+              - { header: Number, template: "{numCol}" }
+              - { header: Title, template: "{title}" }
+              - { header: Type, template: "{workType}" }
+              - { header: Reg Date, template: "{regDate}" }
+              - { header: Claimant / Author, template: "{partyCol}" }
+            recordFields:
+              source: copyright-office
+              publicRecordsId: "{pubRecId}"
+              url: "{url}"
+              registrationNumber: "{regNum}"
+              title: "{title}"
+              workType: "{workType}"
+              registrationClass: "{regClass}"
+              registrationDate: "{regDate}"
+              firstPublishedDate: "{pubDate}"
+              claimant: "{claimant}"
+              author: "{author}"
+              isbn: "{isbn}"
+        pagination: { totalFromCollection: true, totalPath: metadata.hit_count, cursorMode: offset }
 
 htmlRoutes:
   - id: copyright-office
@@ -53,3 +342,4 @@ htmlRoutes:
         - cocatalog.loc.gov
       exactSegments: false
     uses: legacy/copyright_office_html
+    justification: Twin-primary adapter (default.json tests Copyright Office API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper.

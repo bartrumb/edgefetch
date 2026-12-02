@@ -3,16 +3,16 @@
 id: ustr-301
 name: USTR Section 301 Trade Actions
 category: public-records
-description: "Extracts U.S. Trade Representative Section 301 investigation actions, tariff lists, exclusion notices, and RSS feeds from ustr.gov."
+description: Extracts U.S. Trade Representative Section 301 investigation actions, tariff lists, exclusion notices, and RSS feeds from ustr.gov.
 domains:
   - ustr.gov
   - www.ustr.gov
 auth_mode: pub
 exampleUrls:
-  - "https://ustr.gov/issue-areas/enforcement/section-301-investigations/tariff-actions"
-  - "https://ustr.gov/issue-areas/enforcement/section-301-investigations/section-301-china/investigation"
-  - "https://ustr.gov/rss.xml"
-
+  - https://ustr.gov/issue-areas/enforcement/section-301-investigations/tariff-actions
+  - https://ustr.gov/issue-areas/enforcement/section-301-investigations/section-301-china/investigation
+  - https://ustr.gov/rss.xml
+dsl: 2
 routes:
   - match:
       hosts:
@@ -24,7 +24,67 @@ routes:
       kind: text
       accept: application/rss+xml
       maxBytes: 2097152
-    uses: legacy/ustr_301_rss_xml
+    dslV2:
+      source:
+        kind: xml
+        xml:
+          requireAnyTags: [ rss, feed, item, entry ]
+          itemTags: [ item, entry ]
+          maxItems: 60
+          fields:
+            title: { tags: [ title ], sliceMax: 240 }
+            link: { tags: [ link, link@href ] }
+            date: { tags: [ pubDate, updated, dc:date ], sliceMax: 48 }
+            desc: { tags: [ description, summary ] }
+      vars:
+        chTitle: { paths: [ channelTitle ], sliceMax: 200, default: United States Trade Representative }
+        itemCount: { paths: [ items ], format: array_len }
+      emit:
+        titleTemplate: "{chTitle} ({itemCount} items)"
+        sections:
+          - heading: Feed Items
+            arrayPath: items
+            limit: 30
+            failIfEmptyRows: true
+            requireItemVar: title
+            collectLinkVars: [ url ]
+            itemVars:
+              title: { paths: [ title ], sliceMax: 240, trim: true }
+              url:
+                paths: [ link ]
+                steps:
+                  - { op: resolveUrl }
+              rawDate: { paths: [ date ], sliceMax: 48, trim: true }
+              isoShort:
+                paths: [ date ]
+                sliceMax: 48
+                trim: true
+                steps:
+                  - op: formatDate
+                    date:
+                      inputLayouts: [ 2006-01-02, 2006-01-02T15:04:05Z07:00, 2006-01-02T15:04:05Z, 01/02/2006, 1/2/2006 ]
+                      output: isoDate
+                      onInvalid: keep
+              pubDate:
+                coalesceVars: [ rawDate ]
+                steps:
+                  - { op: when, when: { op: contains, value: "," }, then: "{rawDate}", else: "{isoShort}" }
+              desc:
+                paths: [ desc ]
+                steps:
+                  - { op: stripTags }
+                  - { op: truncate, maxChars: 240 }
+            columns:
+              - { header: Date, template: "{pubDate}" }
+              - { header: Title, template: "{title}" }
+              - { header: Summary, template: "{desc}" }
+            recordFields:
+              source: ustr-301
+              title: "{title}"
+              url: "{url}"
+              publishedAt: "{pubDate}"
+              description: "{desc}"
+        pagination: { totalFromCollection: true, cursorMode: offset }
 
 htmlRoutes:
   - id: ustr-301
@@ -34,3 +94,4 @@ htmlRoutes:
         - www.ustr.gov
       exactSegments: false
     uses: legacy/ustr_301_html
+    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."

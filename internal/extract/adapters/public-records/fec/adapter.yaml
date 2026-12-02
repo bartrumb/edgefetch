@@ -33,6 +33,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/fec_json
+    justification: "Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures."
 
   - match:
       hosts:
@@ -53,6 +54,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/fec_json
+    justification: "Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures."
 
   - match:
       hosts:
@@ -65,6 +67,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/fec_json
+    justification: "Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures."
 
 htmlRoutes:
   - id: fec
@@ -74,3 +77,4 @@ htmlRoutes:
         - fec.gov
       exactSegments: false
     uses: legacy/fec_html
+    justification: Twin-primary adapter (default.json tests OpenFEC API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper.

@@ -20,7 +20,7 @@ Universal extractor for CourseLeaf catalog pages (catalog.<university>.edu/cours
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `courseleaf` | `*` | `legacy/courseleaf_courses_html` ([round2RunCourseLeaf](../../../round2_platforms_html.go#L229-L334)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `courseleaf` | `*` | `legacy/courseleaf_courses_html` ([round2RunCourseLeaf](../../../round2_platforms_html.go#L229-L334)) | Migrate me: `needs-primitive:html-select-all` — Parses classic .courseblocktitle period-delimited code/title/hours fallback and span.text .label prefix stripping into details[]. |
 
 ## Fixtures & Testing
 

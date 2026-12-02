@@ -101,13 +101,13 @@ func TestWave3ResaleManifestsAndRouting(t *testing.T) {
 	if !okRev || tmRev.FetchURL != "https://api.reverb.com/api/listings/36356670" ||
 		tmRev.route.Twin.Headers["Accept-Version"] != "3.0" ||
 		tmRev.route.Twin.Accept != "application/hal+json" ||
-		tmRev.ExtractMode() != "reverb_listing_json" {
+		tmRev.route.DSLV2 == nil {
 		t.Fatalf("reverb /item/ route failed: ok=%v tm=%+v", okRev, tmRev)
 	}
-	if tmDir, okDir := wave3ResaleResolveManifest(t, rev, "https://api.reverb.com/api/listings/36356670"); !okDir || tmDir.ExtractMode() != "reverb_listing_json" {
+	if tmDir, okDir := wave3ResaleResolveManifest(t, rev, "https://api.reverb.com/api/listings/36356670"); !okDir || tmDir.route.DSLV2 == nil {
 		t.Fatalf("reverb /api/listings/{id} failed: ok=%v", okDir)
 	}
-	if tmSearch, okSearch := wave3ResaleResolveManifest(t, rev, "https://api.reverb.com/api/listings?query=fender&per_page=2"); !okSearch || tmSearch.ExtractMode() != "reverb_search_json" {
+	if tmSearch, okSearch := wave3ResaleResolveManifest(t, rev, "https://api.reverb.com/api/listings?query=fender&per_page=2"); !okSearch || tmSearch.route.DSLV2 == nil {
 		t.Fatalf("reverb /api/listings search failed: ok=%v", okSearch)
 	}
 

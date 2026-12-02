@@ -24,6 +24,7 @@ Extracts digital product pricing, ratings, creator info, and descriptions from G
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/sellfy-store.json`](./fixtures/sellfy-store.json)
 
 ```bash
 npm --prefix hub run adapter:test -- creator-digital-stores

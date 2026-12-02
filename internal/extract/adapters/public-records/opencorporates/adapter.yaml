@@ -36,6 +36,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/opencorporates_json
+    justification: "Requires OpenCorporates API token across company/search endpoints; secondary search route lacks a committed twin fixture."
 
   - match:
       hosts:
@@ -48,6 +49,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/opencorporates_json
+    justification: "Requires OpenCorporates API token across company/search endpoints; secondary search route lacks a committed twin fixture."
 
 htmlRoutes:
   - id: opencorporates
@@ -58,3 +60,4 @@ htmlRoutes:
       pathPrefix: /companies/
       exactSegments: false
     uses: legacy/opencorporates_html
+    justification: Twin-primary adapter (default.json tests OpenCorporates API twin); HTML company fallback lacks dedicated HTML fixture.

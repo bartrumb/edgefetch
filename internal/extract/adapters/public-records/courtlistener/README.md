@@ -19,10 +19,10 @@ Official CourtListener REST API v4 adapter for opinions, clusters, RECAP dockets
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `courtlistener#twin-0` | prefix: `/api/rest/v4/` | `legacy/courtlistener_v4_json` ([wave2cLawFormatCourtListenerJSON](../../../wave2c_law.go#L1116-L1141)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `courtlistener#twin-1` | `/opinion/{clusterId}` | `legacy/courtlistener_v4_json` ([wave2cLawFormatCourtListenerJSON](../../../wave2c_law.go#L1116-L1141)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `courtlistener#twin-2` | `/docket/{docketId}` | `legacy/courtlistener_v4_json` ([wave2cLawFormatCourtListenerJSON](../../../wave2c_law.go#L1116-L1141)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `courtlistener` | `*` | `legacy/courtlistener_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L3386-L3458)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `courtlistener#twin-0` | prefix: `/api/rest/v4/` | `legacy/courtlistener_v4_json` ([wave2cLawFormatCourtListenerJSON](../../../wave2c_law.go#L1116-L1141)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires CourtListener API token across 3 v4 endpoints (opinions, dockets, search) and strips inline HTML opinion excerpts. |
+| `twin` | `courtlistener#twin-1` | `/opinion/{clusterId}` | `legacy/courtlistener_v4_json` ([wave2cLawFormatCourtListenerJSON](../../../wave2c_law.go#L1116-L1141)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires CourtListener API token across 3 v4 endpoints (opinions, dockets, search) and strips inline HTML opinion excerpts. |
+| `twin` | `courtlistener#twin-2` | `/docket/{docketId}` | `legacy/courtlistener_v4_json` ([wave2cLawFormatCourtListenerJSON](../../../wave2c_law.go#L1116-L1141)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires CourtListener API token across 3 v4 endpoints (opinions, dockets, search) and strips inline HTML opinion excerpts. |
+| `html` | `courtlistener` | `*` | `legacy/courtlistener_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L3386-L3458)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests CourtListener REST v4 twin); HTML opinion fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

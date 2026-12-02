@@ -19,3 +19,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/schema_faq_howto_html
+    justification: Resolves Schema.org FAQPage/HowTo @graph @id cross-references and vertical yield scoring in wave3_schema.go.

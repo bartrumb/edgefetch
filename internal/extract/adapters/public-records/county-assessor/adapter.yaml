@@ -23,3 +23,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/county_assessor_html
+    justification: 3-platform parcel dispatcher (Vision VGSI IDs, Tyler iasWorld .DataletHeader* colon split, qPublic KV synonym & price/date normalizer).

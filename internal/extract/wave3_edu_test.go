@@ -2,6 +2,7 @@ package extract
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -151,24 +152,42 @@ func TestWave3EduJSONAndTextModes(t *testing.T) {
 		t.Fatalf("coursedog_json must reject Unauthenticated error")
 	}
 
-	// 3. canvas_course_json
-	cvJSON := `{"id":9001,"name":"Linear Algebra","course_code":"MATH 240","workflow_state":"available","term":{"name":"Fall 2026"},"syllabus_body":"<p>Vector spaces, eigenvalues, and SVD.</p>"}`
-	cvDoc, ok := FormatWave3EduJSONDoc("canvas_course_json", []byte(cvJSON), nil, "https://ocw.instructure.com/api/v1/courses/9001")
-	if !ok || cvDoc == nil || !strings.Contains(cvDoc.Markdown, "MATH 240") || !strings.Contains(cvDoc.Markdown, "Vector spaces") {
-		t.Fatalf("canvas_course_json positive failed: ok=%v doc=%+v", ok, cvDoc)
+	// 3. canvas-public-courses (dsl: 2)
+	cvRaw, errCV := os.ReadFile(resolveManifestPath("canvas-public-courses"))
+	if errCV != nil {
+		t.Fatalf("read canvas-public-courses manifest: %v", errCV)
 	}
-	if _, okErr := FormatWave3EduJSONDoc("canvas_course_json", []byte(`{"errors":[{"message":"user authorization required"}],"status":"unauthorized"}`), nil, "https://canvas.harvard.edu/api/v1/courses/1"); okErr {
-		t.Fatalf("canvas_course_json must reject unauthorized errors")
+	cvMan, errCVP := ParseDeclarativeYAMLManifest(cvRaw)
+	if errCVP != nil {
+		t.Fatalf("parse canvas-public-courses manifest: %v", errCVP)
+	}
+	cvURL := "https://ocw.instructure.com/api/v1/courses/9001"
+	cvJSON := `{"id":9001,"name":"Linear Algebra","course_code":"MATH 240","workflow_state":"available","term":{"name":"Fall 2026"},"syllabus_body":"<p>Vector spaces, eigenvalues, and SVD.</p>"}`
+	cvDoc, ok := FormatTwinOnManifest(cvMan, cvURL, cvJSON, cvURL)
+	if !ok || cvDoc == nil || !strings.Contains(cvDoc.Markdown, "MATH 240") || !strings.Contains(cvDoc.Markdown, "Vector spaces") {
+		t.Fatalf("canvas-public-courses dsl:2 positive failed: ok=%v doc=%+v", ok, cvDoc)
+	}
+	cvErrURL := "https://canvas.harvard.edu/api/v1/courses/1"
+	if _, okErr := FormatTwinOnManifest(cvMan, cvErrURL, `{"errors":[{"message":"user authorization required"}],"status":"unauthorized"}`, cvErrURL); okErr {
+		t.Fatalf("canvas-public-courses dsl:2 must reject unauthorized errors")
 	}
 
-	// 4. edx_course_json
-	edxJSON := `{"id":"course-v1:HarvardX+CS50+X","name":"CS50's Introduction to Computer Science","number":"CS50","org":"HarvardX","effort":"10-20 hours per week","pacing":"self","start":"2026-01-01T00:00:00Z","short_description":"An introduction to computer science and the art of programming."}`
-	edxDoc, ok := FormatWave3EduJSONDoc("edx_course_json", []byte(edxJSON), nil, "https://courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X/")
-	if !ok || edxDoc == nil || !strings.Contains(edxDoc.Markdown, "HarvardX") || !strings.Contains(edxDoc.Markdown, "CS50") {
-		t.Fatalf("edx_course_json positive failed: ok=%v doc=%+v", ok, edxDoc)
+	// 4. edx-coursera (dsl: 2) + JSON-marshal wrapper smoke check on coursedog_json
+	edxRaw, errEdx := os.ReadFile(resolveManifestPath("edx-coursera"))
+	if errEdx != nil {
+		t.Fatalf("read edx-coursera manifest: %v", errEdx)
 	}
-	// JSON-marshal wrapper smoke check
-	if encoded, okEnc := FormatWave3EduJSONMode("edx_course_json", []byte(edxJSON), nil, "https://courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X/"); !okEnc || !json.Valid([]byte(encoded)) {
+	edxMan, errEdxP := ParseDeclarativeYAMLManifest(edxRaw)
+	if errEdxP != nil {
+		t.Fatalf("parse edx-coursera manifest: %v", errEdxP)
+	}
+	edxURL := "https://courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X/"
+	edxJSON := `{"id":"course-v1:HarvardX+CS50+X","name":"CS50's Introduction to Computer Science","number":"CS50","org":"HarvardX","effort":"10-20 hours per week","pacing":"self","start":"2026-01-01T00:00:00Z","short_description":"An introduction to computer science and the art of programming."}`
+	edxDoc, ok := FormatTwinOnManifest(edxMan, edxURL, edxJSON, edxURL)
+	if !ok || edxDoc == nil || !strings.Contains(edxDoc.Markdown, "HarvardX") || !strings.Contains(edxDoc.Markdown, "CS50") {
+		t.Fatalf("edx-coursera dsl:2 positive failed: ok=%v doc=%+v", ok, edxDoc)
+	}
+	if encoded, okEnc := FormatWave3EduJSONMode("coursedog_json", []byte(cdJSON), nil, "https://app.coursedog.com/api/v1/cm/umn/courses/search"); !okEnc || !json.Valid([]byte(encoded)) {
 		t.Fatalf("FormatWave3EduJSONMode failed: ok=%v", okEnc)
 	}
 }

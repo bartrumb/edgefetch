@@ -38,6 +38,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/cpsc_ebike_incidents_json
+    justification: "Discovers arbitrary Socrata NEISS/incident schema columns dynamically; secondary /d/{viewId} route lacks a committed fixture."
 
   # Bounded SaferProducts REST lookup by ProductDescription (disjoint from cpsc-recalls RecallNumber)
   - match:
@@ -63,6 +64,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/cpsc_ebike_incidents_json
+    justification: "Discovers arbitrary Socrata NEISS/incident schema columns dynamically; secondary /d/{viewId} route lacks a committed fixture."
 
 htmlRoutes:
   - id: cpsc-ebike-incidents
@@ -76,3 +78,4 @@ htmlRoutes:
             - /PublicSearch/
         - pathPrefix: /PublicSearch/
     uses: legacy/cpsc_ebike_incidents_html
+    justification: Twin-primary adapter (default.json tests SaferProducts REST JSON twin); PublicSearch HTML fallback lacks dedicated HTML fixture.

@@ -21,3 +21,4 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/fueleconomy_json
+    justification: "Emits typed numeric MPG, cylinder, displacement, and fuel-cost fields (comb08, city08, highway08) in wave2cHTFormatFuelEconomyJSON."

@@ -34,6 +34,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/state_legislatures_json
+    justification: "Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures."
 
   # Open States web bill URL -> same-registrable-domain v3 API twin
   - match:
@@ -63,6 +64,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/state_legislatures_json
+    justification: "Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures."
 
   # Direct LegiScan API (?op=...)
   - match:
@@ -81,6 +83,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/state_legislatures_json
+    justification: "Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures."
 
 htmlRoutes:
   - id: state-legislatures
@@ -92,3 +95,4 @@ htmlRoutes:
         - www.legiscan.com
       exactSegments: false
     uses: legacy/state_legislatures_html
+    justification: Twin-primary adapter (default.json tests OpenStates/LegiScan API twin); multi-state HTML bill fallback lacks dedicated HTML fixture.

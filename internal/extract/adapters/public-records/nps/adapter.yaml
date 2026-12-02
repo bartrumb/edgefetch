@@ -25,6 +25,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/nps_json
+    justification: "Requires api.nps.gov API key across parks/alerts/campgrounds endpoints; secondary route lacks a committed twin fixture."
 
   - match:
       hosts:
@@ -64,6 +65,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/nps_json
+    justification: "Requires api.nps.gov API key across parks/alerts/campgrounds endpoints; secondary route lacks a committed twin fixture."
 
 htmlRoutes:
   - id: nps
@@ -73,3 +75,4 @@ htmlRoutes:
         - nps.gov
       exactSegments: false
     uses: legacy/nps_html
+    justification: Twin-primary adapter (default.json tests NPS API twin); HTML park page fallback lacks dedicated HTML fixture.

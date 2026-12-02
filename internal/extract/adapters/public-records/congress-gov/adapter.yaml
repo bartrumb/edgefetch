@@ -27,6 +27,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/congress_gov_json
+    justification: "Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures."
 
   # HTML bill URL twins -> api.congress.gov/v3/bill/{congress}/{billType}/{billNumber}?format=json
   - match:
@@ -53,6 +54,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/congress_gov_json
+    justification: "Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures."
 
   - match:
       hosts:
@@ -78,6 +80,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/congress_gov_json
+    justification: "Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures."
 
   - match:
       hosts:
@@ -103,6 +106,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/congress_gov_json
+    justification: "Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures."
 
   - match:
       hosts:
@@ -128,6 +132,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/congress_gov_json
+    justification: "Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures."
 
   - match:
       hosts:
@@ -153,6 +158,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/congress_gov_json
+    justification: "Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures."
 
   - match:
       hosts:
@@ -178,6 +184,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/congress_gov_json
+    justification: "Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures."
 
   - match:
       hosts:
@@ -203,6 +210,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/congress_gov_json
+    justification: "Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures."
 
   - match:
       hosts:
@@ -228,6 +236,7 @@ routes:
       auth_mode: key
       maxBytes: 4194304
     uses: legacy/congress_gov_json
+    justification: "Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures."
 
 htmlRoutes:
   - id: congress-gov
@@ -237,3 +246,4 @@ htmlRoutes:
         - www.congress.gov
       exactSegments: false
     uses: legacy/congress_gov_html
+    justification: Twin-primary adapter (default.json tests Congress.gov API twin); HTML fallback lacks dedicated HTML fixture.

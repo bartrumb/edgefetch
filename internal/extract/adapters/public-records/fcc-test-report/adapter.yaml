@@ -23,6 +23,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/fcc_test_report_json
+    justification: "No public keyless FCC OET JSON twin fixture available; parses multi-table exhibit metadata in wave3GTINFormatFCCTestReportJSON."
 
 htmlRoutes:
   - id: fcc-test-report
@@ -32,3 +33,4 @@ htmlRoutes:
       pathPrefix: /oetcf/eas/
       exactSegments: false
     uses: legacy/fcc_test_report_html
+    justification: Requires ReplaceLinks=true and wave3GTINIsFCCExhibitLink filtering on OET exhibit attachments plus dynamic KV table rows.

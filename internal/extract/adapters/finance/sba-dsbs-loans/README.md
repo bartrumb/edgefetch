@@ -19,8 +19,8 @@ Extracts data.sba.gov DKAN 7(a)/504 loan datasets and dataset pages while reject
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `sba-dsbs-loans#twin-0` | hosts: `data.sba.gov`, prefix: `/api/1/metastore/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `sba-dsbs-loans#twin-1` | hosts: `data.sba.gov`, prefix: `/api/1/datastore/query/` | `legacy/sba_dkan_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L2463-L2633)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Inspects runtime DKAN datastore schema/row keys dynamically across arbitrary 7(a)/504 loan query result columns. |
-| `html` | `sba-dsbs-loans` | `*` | `legacy/sba_dsbs_loans_html` ([wave3K2ExtractSBADSBSHTML](../../../wave3_regulators_health.go#L2659-L2681)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts data.sba.gov dataset HTML pages while rejecting unhydrated React <div id="root"> SPA shells on search.certifications.sba.gov. |
+| `twin` | `sba-dsbs-loans#twin-1` | hosts: `data.sba.gov`, prefix: `/api/1/datastore/query/` | `legacy/sba_dkan_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L2094-L2264)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Inspects runtime DKAN datastore schema/row keys dynamically across arbitrary 7(a)/504 loan query result columns. |
+| `html` | `sba-dsbs-loans` | `*` | `legacy/sba_dsbs_loans_html` ([wave3K2ExtractSBADSBSHTML](../../../wave3_regulators_health.go#L2290-L2312)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts data.sba.gov dataset HTML pages while rejecting unhydrated React <div id="root"> SPA shells on search.certifications.sba.gov. |
 
 ## Fixtures & Testing
 

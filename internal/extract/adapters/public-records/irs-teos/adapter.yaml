@@ -24,6 +24,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/irs_teos_json
+    justification: "Formats EIN XX-XXXXXXX tax IDs and IRS TEOS search/detail JSON; live apps.irs.gov endpoint returns HTTP 403 on route 0."
 
   - match:
       hosts:
@@ -44,6 +45,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/irs_teos_json
+    justification: "Formats EIN XX-XXXXXXX tax IDs and IRS TEOS search/detail JSON; live apps.irs.gov endpoint returns HTTP 403 on route 0."
 
 htmlRoutes:
   - id: irs-teos
@@ -53,3 +55,4 @@ htmlRoutes:
       pathPrefix: /app/eos/
       exactSegments: false
     uses: legacy/irs_teos_html
+    justification: Twin-primary adapter (default.json tests IRS TEOS XML/JSON twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper.

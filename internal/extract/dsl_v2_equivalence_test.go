@@ -1010,9 +1010,9 @@ func sampleValueForVarSpec(varName string, vs DeclarativeVarSpec, params map[str
 	case "object_keys":
 		return map[string]any{"alpha": 1, "beta": 2}
 	case "epoch_sec_date":
-		return 1706745600
+		return int64(1706745600)
 	case "epoch_ms_date":
-		return 1706745600000
+		return int64(1706745600000)
 	case "bytes_human":
 		return 2097152
 	case "inverted_abstract":

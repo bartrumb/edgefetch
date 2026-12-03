@@ -3,6 +3,7 @@
 id: bugzilla
 name: Bugzilla Issue Tracker
 category: developer
+dsl: 2
 description: "Universal Bugzilla extractor supporting direct /rest/bug/ JSON endpoints and robots-compliant /show_bug.cgi SSR HTML extraction without rewriting /show_bug.cgi to /rest/."
 domains:
   - bugzilla.kernel.org
@@ -19,7 +20,17 @@ routes:
   - match:
       anyOf:
         - pathPrefix: /rest/bug/
+          exactSegments: false
+          pathSegments:
+            - param: reqPath
+              charset: safe_subpath
+              greedy: true
         - pathPrefix: /bugzilla/rest/bug/
+          exactSegments: false
+          pathSegments:
+            - param: reqPath
+              charset: safe_subpath
+              greedy: true
       excludeSegmentSuffixes:
         - .html
         - .htm
@@ -28,7 +39,76 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/bugzilla_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ id, summary ] }
+      source: { kind: json }
+      vars:
+        selfUrl:
+          whenVars: [ reqPath ]
+          template: "{origin}/{reqPath}"
+        id:
+          paths: [ "bugs.0.id" ]
+          trim: true
+        summary:
+          paths: [ "bugs.0.summary" ]
+          trim: true
+        status:
+          paths: [ "bugs.0.status" ]
+          trim: true
+        resolution:
+          paths: [ "bugs.0.resolution" ]
+          trim: true
+        statusWithRes:
+          template: "{status} ({resolution})"
+          whenVars: [ status, resolution ]
+        statusDisplay:
+          coalesceVars: [ statusWithRes, status ]
+        product:
+          paths: [ "bugs.0.product" ]
+          trim: true
+        component:
+          paths: [ "bugs.0.component" ]
+          trim: true
+        severity:
+          paths: [ "bugs.0.severity" ]
+          trim: true
+        priority:
+          paths: [ "bugs.0.priority" ]
+          trim: true
+        creator:
+          paths: [ "bugs.0.creator" ]
+          trim: true
+        assigned:
+          paths: [ "bugs.0.assigned_to" ]
+          trim: true
+        created:
+          paths: [ "bugs.0.creation_time" ]
+          steps: [ { op: formatDate, date: { output: isoDate } } ]
+        updated:
+          paths: [ "bugs.0.last_change_time" ]
+          steps: [ { op: formatDate, date: { output: isoDate } } ]
+      emit:
+        titleTemplate: "Bug {id}: {summary}"
+        authorVar: creator
+        publishedTimeVar: updated
+        bullets:
+          - { label: Bug ID, template: "`{id}`" }
+          - { label: Status, template: "{statusDisplay}", whenVar: statusDisplay }
+          - { label: Product, template: "{product}", whenVar: product }
+          - { label: Component, template: "{component}", whenVar: component }
+          - { label: Severity, template: "{severity}", whenVar: severity }
+          - { label: Priority, template: "{priority}", whenVar: priority }
+          - { label: Reporter, template: "{creator}", whenVar: creator }
+          - { label: Assignee, template: "{assigned}", whenVar: assigned }
+          - { label: Created, template: "{created}", whenVar: created }
+          - { label: Last Modified, template: "{updated}", whenVar: updated }
+        linksVars: [ selfUrl ]
+        recordFields:
+          id: "{id}"
+          summary: "{summary}"
+          status: "{status}"
+          product: "{product}"
+          component: "{component}"
 
 htmlRoutes:
   - id: bugzilla
@@ -42,3 +122,4 @@ htmlRoutes:
               param: bugId
               charset: pkg
     uses: legacy/bugzilla_html
+    justification: "Renders 0-indexed ### Comment N prose subsections across Bugzilla comment threads."

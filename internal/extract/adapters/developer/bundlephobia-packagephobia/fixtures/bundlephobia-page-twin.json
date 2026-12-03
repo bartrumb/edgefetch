@@ -1,0 +1,11 @@
+{
+  "adapterId": "bundlephobia-packagephobia",
+  "mode": "twin",
+  "inputUrl": "https://bundlephobia.com/package/lodash@4.17.21",
+  "expectedFetchUrl": "https://bundlephobia.com/api/size?package=lodash%404.17.21",
+  "mockPayload": "{\"name\":\"lodash\",\"version\":\"4.17.21\",\"size\":71032,\"gzip\":25788,\"assets\":[{\"gzip\":25788,\"name\":\"main\",\"size\":71032,\"type\":\"js\"}],\"dependencyCount\":0,\"description\":\"Lodash modular utilities.\",\"hasJSModule\":false,\"hasJSNext\":false,\"hasSideEffects\":true,\"isModuleType\":false,\"repository\":\"https://github.com/lodash/lodash.git\",\"scoped\":false}",
+  "expectTitleIncludes": "lodash@4.17.21 Bundle Size (Bundlephobia",
+  "expectMarkdownIncludes": [
+    "# lodash@4.17.21 Bundle Size (Bundlephobia)"
+  ]
+}

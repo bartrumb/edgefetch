@@ -26,7 +26,56 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/pubdev_json
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard: { rejectJsonError: true, requireVars: [ name, latestVer ] }
+      vars:
+        name:
+          paths: [ name ]
+          sliceMax: 160
+        latestVer:
+          paths: [ latest.version ]
+          sliceMax: 64
+        desc:
+          paths: [ latest.pubspec.description ]
+          sliceMax: 800
+        metaDesc:
+          paths: [ latest.pubspec.description ]
+          sliceMax: 300
+        homepage:
+          paths: [ latest.pubspec.homepage ]
+          requireHttps: true
+          sliceMax: 400
+        repoUrl:
+          paths: [ latest.pubspec.repository ]
+          requireHttps: true
+          sliceMax: 400
+        pubAt:
+          paths: [ latest.published ]
+          sliceMax: 64
+        pkgUrl:
+          template: "https://pub.dev/packages/{name}"
+      emit:
+        titleTemplate: "{name} {latestVer} (Dart pub.dev)"
+        descriptionVar: metaDesc
+        publishedTimeVar: pubAt
+        bullets:
+          - { label: Install, template: "`dart pub add {name}`" }
+          - { label: Latest Stable, template: "`{latestVer}`" }
+          - { label: Published, template: "{pubAt}", whenVar: pubAt }
+          - { label: Homepage, template: "{homepage}", whenVar: homepage }
+          - { label: Repository, template: "{repoUrl}", whenVar: repoUrl }
+        sections:
+          - { textVar: desc }
+        linksVars: [ pkgUrl, homepage, repoUrl ]
+        recordFields:
+          source: "lang-registry-pack"
+          ecosystem: "pub.dev"
+          name: "{name}"
+          version: "{latestVer}"
+          url: "{pkgUrl}"
+          publishedAt: "{pubAt}"
 
   - match:
       hosts:
@@ -43,7 +92,56 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/pubdev_json
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard: { rejectJsonError: true, requireVars: [ name, latestVer ] }
+      vars:
+        name:
+          paths: [ name ]
+          sliceMax: 160
+        latestVer:
+          paths: [ latest.version ]
+          sliceMax: 64
+        desc:
+          paths: [ latest.pubspec.description ]
+          sliceMax: 800
+        metaDesc:
+          paths: [ latest.pubspec.description ]
+          sliceMax: 300
+        homepage:
+          paths: [ latest.pubspec.homepage ]
+          requireHttps: true
+          sliceMax: 400
+        repoUrl:
+          paths: [ latest.pubspec.repository ]
+          requireHttps: true
+          sliceMax: 400
+        pubAt:
+          paths: [ latest.published ]
+          sliceMax: 64
+        pkgUrl:
+          template: "https://pub.dev/packages/{name}"
+      emit:
+        titleTemplate: "{name} {latestVer} (Dart pub.dev)"
+        descriptionVar: metaDesc
+        publishedTimeVar: pubAt
+        bullets:
+          - { label: Install, template: "`dart pub add {name}`" }
+          - { label: Latest Stable, template: "`{latestVer}`" }
+          - { label: Published, template: "{pubAt}", whenVar: pubAt }
+          - { label: Homepage, template: "{homepage}", whenVar: homepage }
+          - { label: Repository, template: "{repoUrl}", whenVar: repoUrl }
+        sections:
+          - { textVar: desc }
+        linksVars: [ pkgUrl, homepage, repoUrl ]
+        recordFields:
+          source: "lang-registry-pack"
+          ecosystem: "pub.dev"
+          name: "{name}"
+          version: "{latestVer}"
+          url: "{pkgUrl}"
+          publishedAt: "{pubAt}"
 
   - match:
       hosts:
@@ -55,6 +153,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/anaconda_json
+    justification: "Selects newest non-prerelease semver across scalar versions[] when latest_version is an rc/beta prerelease."
 
   - match:
       hosts:
@@ -86,6 +185,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/anaconda_json
+    justification: "Selects newest non-prerelease semver across scalar versions[] when latest_version is an rc/beta prerelease."
 
 htmlRoutes:
   - id: lang-registry-pack
@@ -95,6 +195,7 @@ htmlRoutes:
       pathPrefix: /web/packages/
       exactSegments: false
     uses: legacy/cran_html
+    justification: "Collects full-page CRAN DOI/ORCID/GitHub hyperlinks alongside summary table metadata."
 
   - id: lang-registry-pack
     match:
@@ -103,3 +204,4 @@ htmlRoutes:
       pathPrefix: /pods/
       exactSegments: false
     uses: legacy/cocoapods_html
+    justification: "Parses CocoaPods <h1><span>version</span></h1> subheading structure and collects full-page podspec/GitHub hyperlinks."

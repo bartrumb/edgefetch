@@ -56,7 +56,6 @@ func wave2dJobsDecodeHTMLResult(t *testing.T, raw string) *DeclarativePostFetchR
 
 func TestWave2dJobsDispatchModePredicates(t *testing.T) {
 	jsonModes := []string{
-		"usajobs_json",
 		"paycom_json",
 		"adp_wfn_json",
 		"eightfold_job_json",
@@ -259,21 +258,32 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 }
 
 func TestWave2dJobsJSONFormattersAnd25Cap(t *testing.T) {
-	// 1. USAJOBS 30 items -> capped at 25
+	// 1. USAJOBS 30 items -> capped at 25 (pure-data DSL v2 twin manifest)
 	var usaItems []string
 	for i := 1; i <= 30; i++ {
 		usaItems = append(usaItems, fmt.Sprintf(`{"MatchedObjectId":"%d","MatchedObjectDescriptor":{"PositionTitle":"Software Engineer %d","OrganizationName":"NIST","PositionLocationDisplay":"Gaithersburg, MD","PositionURI":"https://www.usajobs.gov/job/%d","ApplicationCloseDate":"2026-12-31T23:59:59"}}`, 7000+i, i, 7000+i))
 	}
 	usaPayload := `{"SearchResult":{"SearchResultCount":30,"SearchResultCountAll":30,"SearchResultItems":[` + strings.Join(usaItems, ",") + `]}}`
-	rawUSA, okUSA := FormatWave2dJobsJSONMode("usajobs_json", []byte(usaPayload), nil, "https://data.usajobs.gov/api/search?Keyword=software")
-	if !okUSA {
-		t.Fatalf("usajobs_json failed")
+	usaRawManifest, err := os.ReadFile(resolveManifestPath("usajobs"))
+	if err != nil {
+		t.Fatalf("read usajobs.yaml: %v", err)
 	}
-	docUSA := wave2dJobsDecodeFormattedDoc(t, rawUSA)
+	usaManifest, err := ParseDeclarativeYAMLManifest(usaRawManifest)
+	if err != nil {
+		t.Fatalf("parse usajobs.yaml: %v", err)
+	}
+	usaTwin, okUSA := wave2dJobsTestResolveManifest(t, usaManifest, "https://data.usajobs.gov/api/search?Keyword=software")
+	if !okUSA || usaTwin.route.DSLV2 == nil {
+		t.Fatalf("expected usajobs DSL v2 twin, got ok=%v twin=%+v", okUSA, usaTwin)
+	}
+	docUSA, okFmt := usaTwin.Format(usaPayload)
+	if !okFmt || docUSA == nil {
+		t.Fatalf("usajobs DSL v2 format failed")
+	}
 	if len(docUSA.Records) != 25 || docUSA.Total == nil || *docUSA.Total != 30 || docUSA.Truncated == nil || !*docUSA.Truncated || docUSA.NextCursor != "25" {
 		t.Fatalf("usajobs_json cap mismatch: len=%d total=%v trunc=%v cursor=%q", len(docUSA.Records), docUSA.Total, docUSA.Truncated, docUSA.NextCursor)
 	}
-	if _, errOK := FormatWave2dJobsJSONMode("usajobs_json", []byte(`{"status":401,"title":"Unauthorized"}`), nil, "https://data.usajobs.gov/api/search"); errOK {
+	if _, errOK := usaTwin.Format(`{"status":401,"title":"Unauthorized"}`); errOK {
 		t.Fatalf("expected USAJOBS 401 problem+json to be rejected")
 	}
 
@@ -432,9 +442,9 @@ func TestWave2dJobsFixtures(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && m.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s FetchURL=%q, want %q", slug, m.FetchURL, fx.ExpectedFetchURL)
 			}
-			doc, okDoc := FormatWave2dJobsJSONDoc(m.ExtractMode(), []byte(fx.MockPayload), m.params, fx.InputURL)
+			doc, okDoc := m.Format(fx.MockPayload)
 			if !okDoc || doc == nil {
-				t.Fatalf("%s FormatWave2dJobsJSONDoc failed", slug)
+				t.Fatalf("%s twin Format failed", slug)
 			}
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(doc.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s title %q missing %q", slug, doc.Title, fx.ExpectTitleIncludes)
@@ -451,7 +461,7 @@ func TestWave2dJobsFixtures(t *testing.T) {
 					}
 					continue
 				}
-				if _, okNeg := FormatWave2dJobsJSONDoc(m.ExtractMode(), []byte(nc.Payload), m.params, fx.InputURL); okNeg {
+				if _, okNeg := m.Format(nc.Payload); okNeg {
 					t.Fatalf("%s:%s negative JSON case returned active output", slug, nc.Name)
 				}
 			}

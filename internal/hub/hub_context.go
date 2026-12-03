@@ -47,6 +47,14 @@ func (p AuthPrincipal) HasScope(want string) bool {
 	return false
 }
 
+// IsTrueOwner reports whether the caller is the Hub operator (excluding shared MCP_TOKEN and delegated OAuth grants).
+func (p AuthPrincipal) IsTrueOwner() bool {
+	if !p.Authenticated {
+		return p.IsOwner
+	}
+	return p.IsOwner && (p.Kind == "owner" || p.Kind == "admin_cookie" || p.Kind == "loopback" || p.Kind == "")
+}
+
 // EffectiveOwnerID returns the tenant namespace key (`"owner"` for single-tenant owner/loopback callers, or `UserID`).
 func (p AuthPrincipal) EffectiveOwnerID() string {
 	if p.IsOwner || p.UserID == "" {

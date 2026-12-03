@@ -18,7 +18,7 @@ Extracts FOX fork and shock specifications, service intervals, 4-char Tune ID co
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `fox-ridefox` | `*` | `legacy/fox_ridefox_html` ([wave3CycExtractFoxRidefoxHTML](../../../wave3_cycling_components.go#L826-L919)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `fox-ridefox` | `*` | `legacy/fox_ridefox_html` ([wave3CycExtractFoxRidefoxHTML](../../../wave3_cycling_components.go#L826-L919)) | Migrate me: `needs-primitive:html-table-kv` — Emits nested specs map[string]string in records from Fox tuning guide specification tables. |
 
 ## Fixtures & Testing
 

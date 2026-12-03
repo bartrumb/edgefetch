@@ -17,4 +17,99 @@ htmlRoutes:
       hosts:
         - docs.rs
       exactSegments: false
-    uses: legacy/docs_rs_html
+      reservedFirstSegment:
+        - releases
+      pathSegments:
+        - param: reqPath
+          charset: safe_subpath
+          greedy: true
+          optional: true
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      variants:
+        - when: { probeContains: [ 'name="generator" content="rustdoc"', "rustdoc-main" ] }
+          extract:
+            source: { kind: html }
+            guard:
+              rejectNegativeShell: true
+              genericTitles: [ "docs.rs" ]
+              requireVars: [ title, safePath, hasContent ]
+            vars:
+              safePath:
+                template: "/{reqPath}"
+                steps:
+                  - { op: replaceLiteral, from: "/^", to: "/~" }
+                  - { op: when, when: { op: contains, value: "/~" }, then: "", else: "/{reqPath}" }
+              title: { cssText: [ h1 ], metaKeys: [ og:title, title ], sliceMax: 280 }
+              desc:
+                cssText: [ ".crate-description" ]
+                metaKeys: [ description, og:description ]
+                sliceMax: 800
+              metaDesc:
+                template: "{desc}"
+                sliceMax: 300
+              body:
+                cssText: [ ".docblock", "section#main-content", main ]
+                sliceMax: 6000
+              hasContent:
+                coalesceVars: [ desc, body ]
+              pageUrl:
+                whenVars: [ reqPath ]
+                template: "https://docs.rs/{reqPath}"
+                default: "https://docs.rs"
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: metaDesc
+              bullets:
+                - { label: Format, template: "rustdoc" }
+                - { label: URL, template: "{pageUrl}" }
+              sections:
+                - { textVar: desc }
+                - { textVar: body }
+              recordFields:
+                source: "docs-rs"
+                title: "{title}"
+                url: "{pageUrl}"
+      fallback:
+        source: { kind: html }
+        guard:
+          rejectNegativeShell: true
+          genericTitles: [ "docs.rs" ]
+          requireVars: [ title, safePath, hasContent ]
+        vars:
+          safePath:
+            template: "/{reqPath}"
+            steps:
+              - { op: replaceLiteral, from: "/^", to: "/~" }
+              - { op: when, when: { op: contains, value: "/~" }, then: "", else: "/{reqPath}" }
+          title: { cssText: [ h1 ], metaKeys: [ og:title, title ], sliceMax: 280 }
+          desc:
+            cssText: [ ".crate-description" ]
+            metaKeys: [ description, og:description ]
+            sliceMax: 800
+          metaDesc:
+            template: "{desc}"
+            sliceMax: 300
+          body:
+            cssText: [ ".package-details", ".crate-details", main, ".pure-g" ]
+            sliceMax: 6000
+          hasContent:
+            coalesceVars: [ desc, body ]
+          pageUrl:
+            whenVars: [ reqPath ]
+            template: "https://docs.rs/{reqPath}"
+            default: "https://docs.rs"
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: metaDesc
+          bullets:
+            - { label: Format, template: "docs.rs crate overview" }
+            - { label: URL, template: "{pageUrl}" }
+          sections:
+            - { textVar: desc }
+            - { textVar: body }
+          recordFields:
+            source: "docs-rs"
+            title: "{title}"
+            url: "{pageUrl}"

@@ -17,3 +17,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/salesforce_knowledge_html
+    justification: "Extracts hydrated Salesforce Experience Cloud / Aura KB articles while distinguishing header /s/login links from login walls."

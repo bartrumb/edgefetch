@@ -30,7 +30,97 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/flathub_json
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard: { rejectJsonError: true, requireVars: [ name ] }
+      vars:
+        appId:
+          paths: [ id ]
+          sliceMax: 160
+        name:
+          paths: [ name, id ]
+          sliceMax: 160
+        summary:
+          paths: [ summary ]
+          sliceMax: 400
+        rawDesc:
+          paths: [ description ]
+          steps: [ { op: htmlToMd }, { op: truncate, maxChars: 2000, ellipsis: "" } ]
+        descDedup:
+          template: "{rawDesc}"
+          excludeEquals: ""
+        devName:
+          paths: [ developer_name ]
+          sliceMax: 160
+        license:
+          paths: [ project_license ]
+          sliceMax: 160
+        cats:
+          paths: [ categories ]
+          join: ", "
+          limit: 8
+        version:
+          paths: [ releases ]
+          preferWhere:
+            path: type
+            equals: stable
+          subField: version
+          limit: 1
+          sliceMax: 64
+        verSuffix:
+          whenVars: [ version ]
+          template: " {version}"
+        relTs:
+          paths: [ releases ]
+          preferWhere:
+            path: type
+            equals: stable
+          subField: timestamp
+          limit: 1
+          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+        relDate:
+          paths: [ releases ]
+          preferWhere:
+            path: type
+            equals: stable
+          subField: date
+          limit: 1
+          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+        pubDate:
+          coalesceVars: [ relTs, relDate ]
+        homeUrl:
+          paths: [ urls.homepage ]
+          requireHttps: true
+          sliceMax: 400
+        metaDesc:
+          coalesceVars: [ summary, rawDesc ]
+          sliceMax: 300
+      emit:
+        titleTemplate: "{name}{verSuffix} (Flathub)"
+        descriptionVar: metaDesc
+        authorVar: devName
+        publishedTimeVar: pubDate
+        bullets:
+          - { label: App ID, template: "`{appId}`", whenVar: appId }
+          - { label: Install, template: "`flatpak install flathub {appId}`", whenVar: appId }
+          - { label: Latest Stable, template: "`{version}`", whenVar: version }
+          - { label: Released, template: "{pubDate}", whenVar: pubDate }
+          - { label: Developer, template: "{devName}", whenVar: devName }
+          - { label: License, template: "{license}", whenVar: license }
+          - { label: Categories, template: "{cats}", whenVar: cats }
+          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
+        sections:
+          - { textVar: summary }
+          - { textVar: rawDesc }
+        linksVars: [ homeUrl ]
+        recordFields:
+          source: "os-package-pack"
+          ecosystem: "flathub"
+          id: "{appId}"
+          name: "{name}"
+          version: "{version}"
+          publishedAt: "{pubDate}"
 
   - match:
       hosts:
@@ -47,7 +137,94 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/flathub_json
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard: { rejectJsonError: true, requireVars: [ name ] }
+      vars:
+        appId:
+          paths: [ id ]
+          sliceMax: 160
+        name:
+          paths: [ name, id ]
+          sliceMax: 160
+        summary:
+          paths: [ summary ]
+          sliceMax: 400
+        rawDesc:
+          paths: [ description ]
+          steps: [ { op: htmlToMd }, { op: truncate, maxChars: 2000, ellipsis: "" } ]
+        devName:
+          paths: [ developer_name ]
+          sliceMax: 160
+        license:
+          paths: [ project_license ]
+          sliceMax: 160
+        cats:
+          paths: [ categories ]
+          join: ", "
+          limit: 8
+        version:
+          paths: [ releases ]
+          preferWhere:
+            path: type
+            equals: stable
+          subField: version
+          limit: 1
+          sliceMax: 64
+        verSuffix:
+          whenVars: [ version ]
+          template: " {version}"
+        relTs:
+          paths: [ releases ]
+          preferWhere:
+            path: type
+            equals: stable
+          subField: timestamp
+          limit: 1
+          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+        relDate:
+          paths: [ releases ]
+          preferWhere:
+            path: type
+            equals: stable
+          subField: date
+          limit: 1
+          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+        pubDate:
+          coalesceVars: [ relTs, relDate ]
+        homeUrl:
+          paths: [ urls.homepage ]
+          requireHttps: true
+          sliceMax: 400
+        metaDesc:
+          coalesceVars: [ summary, rawDesc ]
+          sliceMax: 300
+      emit:
+        titleTemplate: "{name}{verSuffix} (Flathub)"
+        descriptionVar: metaDesc
+        authorVar: devName
+        publishedTimeVar: pubDate
+        bullets:
+          - { label: App ID, template: "`{appId}`", whenVar: appId }
+          - { label: Install, template: "`flatpak install flathub {appId}`", whenVar: appId }
+          - { label: Latest Stable, template: "`{version}`", whenVar: version }
+          - { label: Released, template: "{pubDate}", whenVar: pubDate }
+          - { label: Developer, template: "{devName}", whenVar: devName }
+          - { label: License, template: "{license}", whenVar: license }
+          - { label: Categories, template: "{cats}", whenVar: cats }
+          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
+        sections:
+          - { textVar: summary }
+          - { textVar: rawDesc }
+        linksVars: [ homeUrl ]
+        recordFields:
+          source: "os-package-pack"
+          ecosystem: "flathub"
+          id: "{appId}"
+          name: "{name}"
+          version: "{version}"
+          publishedAt: "{pubDate}"
 
   - match:
       hosts:
@@ -61,6 +238,7 @@ routes:
         Snap-Device-Series: "16"
       maxBytes: 2097152
     uses: legacy/snapcraft_json
+    justification: "Disallowed by api.snapcraft.io/robots.txt for /v2/snaps/info/* so no live fixture can be recorded for routes[2]; kept on Go legacy formatter per fixture gate."
 
   - match:
       hosts:
@@ -92,6 +270,7 @@ routes:
         Snap-Device-Series: "16"
       maxBytes: 2097152
     uses: legacy/snapcraft_json
+    justification: "Shares snapcraft_json formatter with unfixtured api.snapcraft.io route; kept on Go legacy formatter to avoid YAML bloat without Go deletion."
 
   - match:
       hosts:
@@ -103,6 +282,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/aur_json
+    justification: "Emits typed integer votes and string-array licenses/depends fields with 1-vs-N card/table layout switch."
 
   - match:
       hosts:
@@ -120,6 +300,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/aur_json
+    justification: "Emits typed integer votes and string-array licenses/depends fields with 1-vs-N card/table layout switch."
 
   - match:
       hosts:
@@ -131,6 +312,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/winget_json
+    justification: "Selects newest non-preview semver across scalar Versions[] array."
 
   - match:
       hosts:
@@ -152,6 +334,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/winget_json
+    justification: "Selects newest non-preview semver across scalar Versions[] array."
 
   - match:
       hosts:
@@ -163,6 +346,7 @@ routes:
       accept: application/atom+xml
       maxBytes: 2097152
     uses: legacy/chocolatey_xml
+    justification: "Preserves exact OData Atom fractional-second timestamps and lowercased package IDs across IsLatestVersion semver ordering."
 
 htmlRoutes:
   - id: os-package-pack
@@ -189,6 +373,7 @@ htmlRoutes:
           minLen: 1
           maxLen: 80
     uses: legacy/snapcraft_html
+    justification: "Normalizes Snapcraft Install-on-Linux headings and collects full-page publisher/store hyperlinks."
 
   - id: os-package-pack
     match:
@@ -197,3 +382,4 @@ htmlRoutes:
       pathPrefix: /packages/
       exactSegments: false
     uses: legacy/chocolatey_html
+    justification: "Parses Chocolatey multi-span package/version h1 headings and collects full-page package hyperlinks."

@@ -181,9 +181,7 @@ func callObjectFunction(ctx context.Context, cdp *cdpConn, sessionID, objectID, 
 }
 
 // hitTestFn reports whether the topmost element at viewport point (x, y) is this element (or a descendant / label).
-// Elements inside child frames are reported as "frame" because their realm cannot see root-frame coordinates.
 const hitTestFn = `function(x, y) {
-	if (window.top !== window) return "frame";
 	const root = this.getRootNode ? this.getRootNode() : document;
 	const doc = (root && typeof root.elementFromPoint === "function") ? root : document;
 	const hit = doc.elementFromPoint(x, y);
@@ -228,8 +226,8 @@ func iframeContentBoxInMainViewport(ctx context.Context, cdp *cdpConn, parentSID
 }
 
 // elementClickPoint scrolls the element into view and returns the centre of its first visible content quad in
-// main-frame viewport coordinates, clipped to the viewport.
-func elementClickPoint(ctx context.Context, cdp *cdpConn, sess *retainedSession, target resolvedActionTarget) (x, y float64, ok bool) {
+// main-frame viewport coordinates (plus the child iframe's main-viewport origin when targeting an OOPIF), clipped to the viewport.
+func elementClickPoint(ctx context.Context, cdp *cdpConn, sess *retainedSession, target resolvedActionTarget) (x, y, frameX, frameY float64, ok bool) {
 	targetSID := target.cdpSessionID
 	if targetSID == "" {
 		targetSID = sess.cdpSessionID
@@ -247,13 +245,13 @@ func elementClickPoint(ctx context.Context, cdp *cdpConn, sess *retainedSession,
 	if target.iframeBackendNodeID > 0 && targetSID != sess.cdpSessionID {
 		ix, iy, iw, ih, iOK := iframeContentBoxInMainViewport(ctx, cdp, sess.cdpSessionID, target.iframeBackendNodeID)
 		if !iOK {
-			return 0, 0, false
+			return 0, 0, 0, 0, false
 		}
 		_ = cdp.call(ctx, targetSID, "DOM.scrollIntoViewIfNeeded", map[string]any{"objectId": target.objectID}, nil)
 		rawRect, rErr := callObjectFunction(ctx, cdp, targetSID, target.objectID, localRectFn)
 		arr, okArr := rawRect.([]any)
 		if rErr != nil || !okArr || len(arr) < 4 {
-			return 0, 0, false
+			return 0, 0, 0, 0, false
 		}
 		numAt := func(idx int) float64 {
 			if f, ok := arr[idx].(float64); ok {
@@ -263,31 +261,31 @@ func elementClickPoint(ctx context.Context, cdp *cdpConn, sess *retainedSession,
 		}
 		lx, ly, lw, lh := numAt(0), numAt(1), numAt(2), numAt(3)
 		if lw < 1 || lh < 1 {
-			return 0, 0, false
+			return 0, 0, 0, 0, false
 		}
 		cl0, ct0 := math.Max(lx, 0), math.Max(ly, 0)
 		cl1, ct1 := math.Min(lx+lw, iw), math.Min(ly+lh, ih)
 		if cl1-cl0 < 1 || ct1-ct0 < 1 {
-			return 0, 0, false
+			return 0, 0, 0, 0, false
 		}
 		l := math.Max(ix+cl0, 0)
 		t := math.Max(iy+ct0, 0)
 		r := math.Min(ix+cl1, vpW)
 		b := math.Min(iy+ct1, vpH)
 		if r-l < 1 || b-t < 1 {
-			return 0, 0, false
+			return 0, 0, 0, 0, false
 		}
-		return (l + r) / 2, (t + b) / 2, true
+		return (l + r) / 2, (t + b) / 2, ix, iy, true
 	}
 
 	if err := cdp.call(ctx, targetSID, "DOM.scrollIntoViewIfNeeded", map[string]any{"objectId": target.objectID}, nil); err != nil {
-		return 0, 0, false
+		return 0, 0, 0, 0, false
 	}
 	var qr struct {
 		Quads [][]float64 `json:"quads"`
 	}
 	if err := cdp.call(ctx, targetSID, "DOM.getContentQuads", map[string]any{"objectId": target.objectID}, &qr); err != nil {
-		return 0, 0, false
+		return 0, 0, 0, 0, false
 	}
 	for _, q := range qr.Quads {
 		if len(q) != 8 {
@@ -314,16 +312,16 @@ func elementClickPoint(ctx context.Context, cdp *cdpConn, sess *retainedSession,
 		if cx < l || cx > r || cy < t || cy > b {
 			cx, cy = (l+r)/2, (t+b)/2
 		}
-		return cx, cy, true
+		return cx, cy, 0, 0, true
 	}
-	return 0, 0, false
+	return 0, 0, 0, 0, false
 }
 
 // trustedMouseAt moves the pointer over the element and, when click is true, presses/releases the left button there.
 // Input.dispatchMouseEvent always targets the root page session (sess.cdpSessionID), which Chromium routes into any
 // cross-origin OOPIF at (x, y) as a genuine trusted event.
 func trustedMouseAt(ctx context.Context, cdp *cdpConn, sess *retainedSession, target resolvedActionTarget, click bool) (bool, error) {
-	x, y, ok := elementClickPoint(ctx, cdp, sess, target)
+	x, y, frameX, frameY, ok := elementClickPoint(ctx, cdp, sess, target)
 	if !ok {
 		return false, ctx.Err()
 	}
@@ -331,9 +329,33 @@ func trustedMouseAt(ctx context.Context, cdp *cdpConn, sess *retainedSession, ta
 	if evalSID == "" {
 		evalSID = sess.cdpSessionID
 	}
-	hit, err := callObjectFunction(ctx, cdp, evalSID, target.objectID, hitTestFn, x, y)
-	if err != nil || (hit != "hit" && hit != "frame") {
-		return false, ctx.Err()
+	if target.iframeBackendNodeID > 0 && evalSID != sess.cdpSessionID {
+		// Verify the iframe itself is NOT occluded in the root document (prevents clickjacking via parent overlay),
+		// AND verify the target element is topmost at frame-local coordinates (x - frameX, y - frameY).
+		var iframeResolved struct {
+			Object struct {
+				ObjectID string `json:"objectId"`
+			} `json:"object"`
+		}
+		if err := cdp.call(ctx, sess.cdpSessionID, "DOM.resolveNode", map[string]any{
+			"backendNodeId": target.iframeBackendNodeID,
+			"objectGroup":   actionObjectGroup,
+		}, &iframeResolved); err != nil || iframeResolved.Object.ObjectID == "" {
+			return false, ctx.Err()
+		}
+		iframeHit, ihErr := callObjectFunction(ctx, cdp, sess.cdpSessionID, iframeResolved.Object.ObjectID, hitTestFn, x, y)
+		if ihErr != nil || iframeHit != "hit" {
+			return false, ctx.Err()
+		}
+		childHit, chErr := callObjectFunction(ctx, cdp, evalSID, target.objectID, hitTestFn, x-frameX, y-frameY)
+		if chErr != nil || childHit != "hit" {
+			return false, ctx.Err()
+		}
+	} else {
+		hit, err := callObjectFunction(ctx, cdp, evalSID, target.objectID, hitTestFn, x, y)
+		if err != nil || hit != "hit" {
+			return false, ctx.Err()
+		}
 	}
 	sid := sess.cdpSessionID
 	if err := cdp.call(ctx, sid, "Input.dispatchMouseEvent", map[string]any{"type": "mouseMoved", "x": x, "y": y, "button": "none"}, nil); err != nil {

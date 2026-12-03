@@ -18,6 +18,7 @@ exampleUrls:
 htmlRoutes:
   - id: state-workforce-boards
     uses: legacy/state_workforce_boards_html
+    justification: "Merges StateJobsNY table, dl, and p.row (.leftCol/.rightCol) key-value pairs with dynamic Duties/Qualifications sections, Rule 5 title-suffix stripping, and microdata/JSON-LD."
     match:
       excludeHosts:
         - governmentjobs.com

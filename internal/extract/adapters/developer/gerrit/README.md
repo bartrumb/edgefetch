@@ -20,7 +20,7 @@ Universal Gerrit Code Review JSON extractor for /changes/ and /r/changes/ endpoi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gerrit` | prefix: `/changes/` \| prefix: `/r/changes/` \| prefix: `/gerrit/changes/` | `legacy/gerrit_json` ([wave3DevFormatGerritText](../../../wave3_dev_infra.go#L1201-L1364)) | Migrate me: `needs-primitive:parse-json-in-string` |
+| `twin` | `gerrit` | prefix: `/changes/` \| prefix: `/r/changes/` \| prefix: `/gerrit/changes/` | `legacy/gerrit_json` ([wave3DevFormatGerritText](../../../wave3_dev_infra.go#L860-L1023)) | Migrate me: `needs-primitive:parse-json-in-string` — Strips Gerrit )]}' XSSI prefix across both change-list arrays and change-detail objects while preserving universal-host canonical URLs. |
 
 ## Fixtures & Testing
 

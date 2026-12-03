@@ -185,12 +185,12 @@ func TestWave3JobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 		t.Fatalf("bullhorn twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #228 taleo-full: searchjobs POST twin (requiring portal) + FTL HTML
+	// #228 taleo-full: searchjobs POST twin (requiring portal, pure-data DSL v2) + FTL HTML
 	tal := parsed["taleo-full"]
 	if !tal.UniversalEngine {
 		t.Fatalf("taleo-full must set universalEngine: true")
 	}
-	if tm, ok := wave3JobsTestResolveManifest(t, tal, "https://chicago.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233"); !ok || tm.Method != "POST" || tm.ExtractMode() != "taleo_searchjobs_json" {
+	if tm, ok := wave3JobsTestResolveManifest(t, tal, "https://chicago.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233"); !ok || tm.Method != "POST" || tm.route.DSLV2 == nil {
 		t.Fatalf("taleo POST searchjobs twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 	if mode, ok := wave3JobsTestMatchHTMLRoute(t, tal, "https://chicago.taleo.net/careersection/100/jobsearch.ftl"); !ok || mode != "taleo_full_html" {
@@ -255,13 +255,25 @@ func TestWave3JobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 		t.Fatalf("bullhorn_joborder_json must reject empty data array")
 	}
 
-	// #228 Taleo searchjobs JSON (via FormatRound2JSONDoc) + jobdetail.ftl HTML
-	talSearch := `{"requisitionList":[{"jobId":"40128","contestNo":"2026-0041","column":["Municipal Budget Analyst","[\"Chicago, IL\"]","2026-11-18"]}],"pagingData":{"totalCount":1}}`
-	if doc, ok := FormatRound2JSONDoc("taleo_searchjobs_json", []byte(talSearch), map[string]string{"section": "100"}, "https://chicago.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233"); !ok || doc == nil || !strings.Contains(doc.Markdown, "Municipal Budget Analyst") {
-		t.Fatalf("taleo_searchjobs_json failed: ok=%v doc=%+v", ok, doc)
+	// #228 Taleo searchjobs JSON (via pure-data DSL v2 twin manifest) + jobdetail.ftl HTML
+	talRawManifest, err := os.ReadFile(resolveManifestPath("taleo-full"))
+	if err != nil {
+		t.Fatalf("reading taleo-full.yaml: %v", err)
 	}
-	if _, ok := FormatRound2JSONDoc("taleo_searchjobs_json", []byte(`{"requisitionList":[]}`), nil, "https://chicago.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233"); ok {
-		t.Fatalf("taleo_searchjobs_json must reject empty requisitionList")
+	talManifest, err := ParseDeclarativeYAMLManifest(talRawManifest)
+	if err != nil {
+		t.Fatalf("parsing taleo-full.yaml: %v", err)
+	}
+	talTwin, okTalTwin := wave3JobsTestResolveManifest(t, talManifest, "https://chicago.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233&section=100")
+	if !okTalTwin || talTwin.route.DSLV2 == nil {
+		t.Fatalf("expected taleo-full DSL v2 twin, got ok=%v twin=%+v", okTalTwin, talTwin)
+	}
+	talSearch := `{"requisitionList":[{"jobId":"40128","contestNo":"2026-0041","column":["Municipal Budget Analyst","[\"Chicago, IL\"]","2026-11-18"]}],"pagingData":{"totalCount":1}}`
+	if doc, ok := talTwin.Format(talSearch); !ok || doc == nil || !strings.Contains(doc.Markdown, "Municipal Budget Analyst") || !strings.Contains(doc.Markdown, "jobdetail.ftl?job=2026-0041&lang=en") {
+		t.Fatalf("taleo-full DSL v2 searchjobs failed: ok=%v doc=%+v", ok, doc)
+	}
+	if _, ok := talTwin.Format(`{"requisitionList":[]}`); ok {
+		t.Fatalf("taleo-full DSL v2 must reject empty requisitionList")
 	}
 	talDetailHTML := `<!doctype html><html><head><title>Job Description - Municipal Budget Analyst</title></head><body><h1 class="titlepage">Municipal Budget Analyst</h1><div class="mastercontentpanel3"><p>Prepare and monitor multi-year municipal capital budgets across city departments.</p></div></body></html>`
 	if raw, ok := RunWave3JobsPublicHTMLMode("taleo_full_html", talDetailHTML, "https://chicago.taleo.net/careersection/100/jobdetail.ftl?job=40128"); !ok || !strings.Contains(raw, "Municipal Budget Analyst") {

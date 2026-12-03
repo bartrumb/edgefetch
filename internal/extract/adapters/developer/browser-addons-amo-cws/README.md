@@ -18,12 +18,13 @@ Extracts browser extension metadata, versions, permissions, and user ratings fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `browser-addons-amo-cws#twin-0` | hosts: `addons.mozilla.org`, prefix: `/api/v5/addons/addon/` | `legacy/amo_addon_json` ([wave3DevFormatAMOAddonJSON](../../../wave3_dev_infra.go#L2102-L2200)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `browser-addons-amo-cws#twin-1` | hosts: `addons.mozilla.org`, `/firefox/addon/{slug}` | `legacy/amo_addon_json` ([wave3DevFormatAMOAddonJSON](../../../wave3_dev_infra.go#L2102-L2200)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `browser-addons-amo-cws` | hosts: `chromewebstore.google.com`, prefix: `/detail/` | `legacy/chrome_web_store_html` ([wave3DevExtractCWSHTML](../../../wave3_dev_infra.go#L2254-L2312)) | Migrate me: `needs-primitive:string-split-join` |
+| `twin` | `browser-addons-amo-cws#twin-0` | hosts: `addons.mozilla.org`, prefix: `/api/v5/addons/addon/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `browser-addons-amo-cws#twin-1` | hosts: `addons.mozilla.org`, `/firefox/addon/{slug}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `browser-addons-amo-cws` | hosts: `chromewebstore.google.com`, prefix: `/detail/` | `legacy/chrome_web_store_html` ([wave3DevExtractCWSHTML](../../../wave3_dev_infra.go#L1462-L1520)) | Migrate me: `needs-primitive:string-split-join` — Scans 1.63 MiB Chrome Web Store HTML past byte 262144 for AF_initDataCallback, late <h1>/<meta>, and noise-filtered version/user counts under 75ms. |
 
 ## Fixtures & Testing
 
+- [`fixtures/amo-page-twin.json`](./fixtures/amo-page-twin.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

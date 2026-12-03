@@ -17,3 +17,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/freshdesk_portal_html
+    justification: "Handles both Freshdesk KB articles (stripping hidden .plans-table) and 25-capped folder indexes with portal-wrapper soft-404 guards."

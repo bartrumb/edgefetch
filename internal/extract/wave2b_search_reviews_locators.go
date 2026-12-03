@@ -132,7 +132,6 @@ func runWave2bHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 		return runWave2bCommunityHTMLMode(mode, ctx, extractorID)
 	case "status_page_pack_html",
 		"changelog_roadmap_html",
-		"headless_cms_html",
 		"hubspot_cms_html":
 		return runWave2bStatusChangelogCMSHTMLMode(mode, ctx, extractorID)
 	default:

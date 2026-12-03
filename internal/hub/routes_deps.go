@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/catalog"
@@ -39,13 +40,14 @@ type ScrapeCacheEntry struct {
 }
 
 type ArtifactSliceRequest struct {
-	ArtifactID string `json:"artifactId"`
-	OwnerID    string `json:"ownerId,omitempty"`
-	Visibility string `json:"visibility,omitempty"`
-	Retention  string `json:"retention,omitempty"`
-	Format     string `json:"format,omitempty"`
-	Offset     int    `json:"offset"`
-	Limit      int    `json:"limit"`
+	ArtifactID    string `json:"artifactId"`
+	OwnerID       string `json:"ownerId,omitempty"`
+	Visibility    string `json:"visibility,omitempty"`
+	CallerIsOwner bool   `json:"-"`
+	Retention     string `json:"retention,omitempty"`
+	Format        string `json:"format,omitempty"`
+	Offset        int    `json:"offset"`
+	Limit         int    `json:"limit"`
 }
 
 type ArtifactSlicePage struct {
@@ -197,10 +199,16 @@ type interactSessionEntry struct {
 	expiresAt        time.Time
 }
 
+type memoryArtifactEntry struct {
+	content    string
+	ownerID    string
+	visibility string
+}
+
 type MemoryRouteStore struct {
 	mu               sync.RWMutex
 	scrapeCache      map[string]ScrapeCacheEntry
-	artifacts        map[string]string
+	artifacts        map[string]memoryArtifactEntry
 	jobs             map[string]AsyncJobRecord
 	collections      map[string][]CollectionDocInput
 	interactSessions map[string]interactSessionEntry
@@ -209,7 +217,7 @@ type MemoryRouteStore struct {
 func NewMemoryRouteStore() *MemoryRouteStore {
 	return &MemoryRouteStore{
 		scrapeCache:      make(map[string]ScrapeCacheEntry),
-		artifacts:        make(map[string]string),
+		artifacts:        make(map[string]memoryArtifactEntry),
 		jobs:             make(map[string]AsyncJobRecord),
 		collections:      make(map[string][]CollectionDocInput),
 		interactSessions: make(map[string]interactSessionEntry),
@@ -392,8 +400,13 @@ func (h *RouteHandler) persistArtifact(ctx context.Context, md, ownerID, visibil
 		}
 	}
 	id := sha256HexStr(md)
+	vis := strings.ToLower(strings.TrimSpace(visibility))
+	if vis == "" {
+		vis = "public"
+	}
+	owner := firstNonEmpty(strings.TrimSpace(ownerID), "owner")
 	h.mem.mu.Lock()
-	h.mem.artifacts[id] = md
+	h.mem.artifacts[id] = memoryArtifactEntry{content: md, ownerID: owner, visibility: vis}
 	h.mem.mu.Unlock()
 	return id
 }
@@ -405,28 +418,53 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	}
 	cleanID := strings.ToLower(strings.TrimSpace(req.ArtifactID))
 	h.mem.mu.RLock()
-	md, ok := h.mem.artifacts[cleanID]
+	ent, ok := h.mem.artifacts[cleanID]
 	if !ok && strings.HasPrefix(cleanID, "md:") {
-		md, ok = h.mem.artifacts[cleanID[3:]]
+		ent, ok = h.mem.artifacts[cleanID[3:]]
 	}
 	h.mem.mu.RUnlock()
 	if !ok {
 		return nil, http.StatusNotFound, "artifact_not_found"
 	}
+	reqOwner := firstNonEmpty(strings.TrimSpace(req.OwnerID), "owner")
+	if !req.CallerIsOwner {
+		if ent.visibility == "private" && ent.ownerID != reqOwner {
+			return nil, http.StatusNotFound, "artifact_not_found"
+		}
+		if req.Visibility == "private" && ent.ownerID != reqOwner {
+			return nil, http.StatusNotFound, "artifact_not_found"
+		}
+	}
+	md := ent.content
 	off := max(0, min(req.Offset, len(md)))
+	for off > 0 && off < len(md) && !utf8.RuneStart(md[off]) {
+		off--
+	}
 	lim := req.Limit
 	if lim <= 0 {
 		lim = 32768
 	}
-	end := off + lim
+	rem := len(md) - off
 	truncated := false
-	var next *int
-	if end < len(md) {
-		truncated = true
-		n := end
-		next = &n
+	var end int
+	if lim < rem {
+		end = off + lim
+		origEnd := end
+		for end > off && !utf8.RuneStart(md[end]) {
+			end--
+		}
+		if end == off && origEnd < len(md) {
+			_, rSz := utf8.DecodeRuneInString(md[off:])
+			end = min(len(md), off+max(1, rSz))
+		}
+		truncated = end < len(md)
 	} else {
 		end = len(md)
+	}
+	var next *int
+	if truncated {
+		n := end
+		next = &n
 	}
 	s := md[off:end]
 	return &ArtifactSlicePage{ArtifactID: req.ArtifactID, Content: s, Format: firstNonEmpty(req.Format, "markdown"), TotalChars: len(md), ReturnedChars: len(s), Offset: off, Truncated: truncated, NextOffset: next}, http.StatusOK, ""
@@ -493,16 +531,17 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 	offset, _ := strconv.Atoi(strings.TrimSpace(q.Get("offset")))
 	limit, _ := strconv.Atoi(strings.TrimSpace(firstNonEmpty(q.Get("maxChars"), q.Get("limit"))))
 	vis := "public"
-	if !p.IsOwner && p.EffectiveOwnerID() != "owner" {
+	if !p.IsTrueOwner() && p.EffectiveOwnerID() != "owner" {
 		vis = "private"
 	}
 	pg, st, errCode := h.readArtifact(r.Context(), ArtifactSliceRequest{
-		ArtifactID: strings.TrimSpace(artifactID),
-		OwnerID:    p.EffectiveOwnerID(),
-		Visibility: vis,
-		Format:     strings.TrimSpace(q.Get("format")),
-		Offset:     offset,
-		Limit:      limit,
+		ArtifactID:    strings.TrimSpace(artifactID),
+		OwnerID:       p.EffectiveOwnerID(),
+		Visibility:    vis,
+		CallerIsOwner: p.IsTrueOwner(),
+		Format:        strings.TrimSpace(q.Get("format")),
+		Offset:        offset,
+		Limit:         limit,
 	})
 	statusOut = st
 	if st != http.StatusOK || pg == nil {

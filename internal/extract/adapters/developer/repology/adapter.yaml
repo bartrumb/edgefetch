@@ -22,6 +22,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/repology_json
+    justification: "Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation."
 
   - match:
       hosts:
@@ -39,6 +40,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/repology_json
+    justification: "Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation."
 
 htmlRoutes:
   - id: repology
@@ -47,3 +49,4 @@ htmlRoutes:
         - repology.org
       exactSegments: false
     uses: legacy/repology_html
+    justification: "Disallowed by repology.org/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate."

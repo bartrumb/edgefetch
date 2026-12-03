@@ -18,7 +18,7 @@ Extracts hospital and clinical job postings from HealthcareSource (*.healthcares
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `healthcare-careers` | `*` | `legacy/healthcare_careers_html` ([wave3JobsExtractHealthcareCareersHTML](../../../wave3_jobs_public.go#L2403-L2522)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `healthcare-careers` | `*` | `legacy/healthcare_careers_html` ([wave3JobsExtractHealthcareCareersHTML](../../../wave3_jobs_public.go#L2403-L2522)) | Migrate me: `needs-primitive:hydration-balanced-json` — Enforces anti-hijack Paradox/Olivia exclusion on universalEngine routes alongside HealthcareSource Application Error guards, JobPosting JSON-LD normalization, and DOM fallbacks. |
 
 ## Fixtures & Testing
 

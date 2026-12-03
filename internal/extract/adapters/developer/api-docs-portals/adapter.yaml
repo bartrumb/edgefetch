@@ -33,9 +33,11 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/openapi_postman_json
+    justification: "Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6."
 
 htmlRoutes:
   - id: api-docs-portals
     match:
       exactSegments: false
     uses: legacy/api_docs_portal_html
+    justification: "Universal-host Redocly/Postman/Stoplight portal detection with relative OpenAPI spec URL resolution."

@@ -26,9 +26,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/statuspage_v2
+    justification: "Merges active-first and resolved incidents into a single table with dynamic 25-row shared cap across incidents and components."
 
 htmlRoutes:
   - id: atlassian-statuspage
     match:
       exactSegments: false
     uses: legacy/statuspage_html
+    justification: "Extracts Atlassian Statuspage component/incident DOM rows with 25-record truncation metadata and soft-404 guards."

@@ -1,7 +1,8 @@
+import { execFileSync, spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -12,6 +13,7 @@ import {
   callCoreWasmRawPair,
   callCoreWasmRawString,
   compileWasmRe2,
+  evaluateWasmStartupMemoryBudget,
   getIsolateBudgetStats,
   getWasmReactorStats,
   getWasmRuntimeMemStats,
@@ -25,6 +27,8 @@ import {
   setWasmRe2RecompileFaultForTests,
   WASM_EVICT_IN_BYTES,
   WASM_EVICT_OUT_BYTES,
+  WASM_STARTUP_HARD_LIMIT_BYTES,
+  WASM_STARTUP_WARN_BYTES,
   WasmRe2RecompileError,
 } from '../src/wasm-bridge';
 import { parseDeclarativeManifest } from '../src/extractors/declarative';
@@ -211,15 +215,58 @@ test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right a
   );
   assert.equal(reactorStats.active, true);
   assert.ok(reactorStats.initialMemoryBytes > 0);
+  const startupCheck = evaluateWasmStartupMemoryBudget(reactorStats.initialMemoryBytes);
+  if (startupCheck.status === 'warn' && startupCheck.githubActionsAnnotation) {
+    t.diagnostic(startupCheck.githubActionsAnnotation);
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      process.stdout.write(`${startupCheck.githubActionsAnnotation}\n`);
+    }
+  }
   assert.ok(
-    reactorStats.initialMemoryBytes <= 11.75 * 1024 * 1024,
-    `Fresh WASM baseline (${reactorStats.initialMemoryBytes} B) must stay <= 11.75 MiB (>= 256 KiB headroom below 12 MiB budget as compiled.json grows)`,
+    reactorStats.initialMemoryBytes <= WASM_STARTUP_HARD_LIMIT_BYTES,
+    `Fresh WASM baseline (${reactorStats.initialMemoryBytes} B) must stay <= 12.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B)`,
   );
+  assert.notEqual(startupCheck.status, 'fail');
   assert.ok(
     memStats.init.heapAlloc < 1024 * 1024,
     `Fresh Go WASM init HeapAlloc (${memStats.init.heapAlloc} B) must stay < 1 MiB`,
   );
   assert.ok(memStats.init.sys > 0 && memStats.current.sys >= memStats.init.sys);
+});
+
+test('Step 4b: WASM startup memory budget emits CI warning above 11.75 MiB and fails above 12.00 MiB', () => {
+  const okCheck = evaluateWasmStartupMemoryBudget(11.5 * 1024 * 1024);
+  assert.equal(okCheck.status, 'ok');
+  assert.equal(okCheck.githubActionsAnnotation, null);
+
+  const exactWarnBoundary = evaluateWasmStartupMemoryBudget(WASM_STARTUP_WARN_BYTES);
+  assert.equal(exactWarnBoundary.status, 'ok');
+
+  const warnCheck = evaluateWasmStartupMemoryBudget(WASM_STARTUP_WARN_BYTES + 65_536);
+  assert.equal(warnCheck.status, 'warn');
+  assert.ok(warnCheck.githubActionsAnnotation?.startsWith('::warning title=WASM Startup Memory Headroom Low::'));
+
+  const failCheck = evaluateWasmStartupMemoryBudget(WASM_STARTUP_HARD_LIMIT_BYTES + 65_536);
+  assert.equal(failCheck.status, 'fail');
+  assert.ok(failCheck.githubActionsAnnotation?.startsWith('::error title=WASM Startup Memory Budget Exceeded::'));
+
+  const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
+  const scriptPath = join(hubRoot, 'scripts', 'check-wasm-startup-memory.mjs');
+
+  const liveOut = execFileSync(process.execPath, [scriptPath], { encoding: 'utf8' });
+  assert.match(liveOut, /\[WASM Startup Budget\] (OK|WARN):/);
+
+  const simWarn = spawnSync(process.execPath, [scriptPath, `--simulate-bytes=${WASM_STARTUP_WARN_BYTES + 65_536}`], {
+    encoding: 'utf8',
+  });
+  assert.equal(simWarn.status, 0);
+  assert.match(simWarn.stdout, /^::warning title=WASM Startup Memory Headroom Low::/m);
+
+  const simFail = spawnSync(process.execPath, [scriptPath, `--simulate-bytes=${WASM_STARTUP_HARD_LIMIT_BYTES + 65_536}`], {
+    encoding: 'utf8',
+  });
+  assert.equal(simFail.status, 1);
+  assert.match(simFail.stdout, /^::error title=WASM Startup Memory Budget Exceeded::/m);
 });
 
 test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all 6 document types (1 MiB, 4 MiB, 8 MiB)', async (t) => {

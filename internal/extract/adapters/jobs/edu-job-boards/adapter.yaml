@@ -73,6 +73,7 @@ routes:
 htmlRoutes:
   - id: edu-job-boards
     uses: legacy/edu_job_boards_html
+    justification: "Rejects Incapsula WAF iframes and unhydrated EdJoin Underscore (<%- item.) CSR templates while normalizing academic JobPosting JSON-LD and multi-board DOM cards."
     match:
       hosts:
         - jobs.chronicle.com

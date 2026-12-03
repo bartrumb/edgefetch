@@ -93,9 +93,11 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/staffing_ats_json
+    justification: "Recursively extracts job arrays across Crelate, Ceipal, and JobDiva JSON envelopes with case-insensitive field lookup and synthesized total/returned counts."
 
 htmlRoutes:
   - id: staffing-ats-pack
     uses: legacy/staffing_ats_pack_html
+    justification: "Enforces Crelate/JobDiva/Ceipal universalEngine prefilters, Organization Portal Disabled rejection, recursive __NEXT_DATA__ scanning, and JobPosting JSON-LD normalization."
     match:
       exactSegments: false

@@ -18,9 +18,9 @@ Extracts same-origin HubSpot HubDB table rows (/_hcms/api/hubdb/v3/... and /hs/a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `hubspot-cms#twin-0` | `/_hcms/api/hubdb/v3/tables/{tableId}/rows` | `legacy/hubspot_hubdb_json` ([formatHubSpotHubDBJSON](../../../wave2b_status_changelog_cms.go#L1726-L1837)) | Migrate me: `needs-primitive:kv-object-table` |
-| `twin` | `hubspot-cms#twin-1` | `/hs/api/hubdb/v2/tables/{tableId}/rows` | `legacy/hubspot_hubdb_json` ([formatHubSpotHubDBJSON](../../../wave2b_status_changelog_cms.go#L1726-L1837)) | Migrate me: `needs-primitive:kv-object-table` |
-| `html` | `hubspot-cms` | `*` | `legacy/hubspot_cms_html` ([runHubSpotCMSHTML](../../../wave2b_status_changelog_cms.go#L1839-L1933)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `hubspot-cms#twin-0` | `/_hcms/api/hubdb/v3/tables/{tableId}/rows` | `legacy/hubspot_hubdb_json` ([formatHubSpotHubDBJSON](../../../wave2b_status_changelog_cms.go#L1628-L1739)) | Migrate me: `needs-primitive:kv-object-table` — Builds compact nested values map[string]any per HubDB row (up to 8 dynamic columns) and shares formatter with platform_twins.go. |
+| `twin` | `hubspot-cms#twin-1` | `/hs/api/hubdb/v2/tables/{tableId}/rows` | `legacy/hubspot_hubdb_json` ([formatHubSpotHubDBJSON](../../../wave2b_status_changelog_cms.go#L1628-L1739)) | Migrate me: `needs-primitive:kv-object-table` — Builds compact nested values map[string]any per HubDB row (up to 8 dynamic columns) and shares formatter with platform_twins.go. |
+| `html` | `hubspot-cms` | `*` | `legacy/hubspot_cms_html` ([runHubSpotCMSHTML](../../../wave2b_status_changelog_cms.go#L1741-L1835)) | Migrate me: `needs-primitive:date-format` — Scans 512 KiB HTML probe for late hs_cos_wrapper/hsVars markers and rejects hsVars page_id:0 soft-404 shells. |
 
 ## Fixtures & Testing
 

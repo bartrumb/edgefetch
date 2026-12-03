@@ -19,6 +19,7 @@ exampleUrls:
 htmlRoutes:
   - id: tech-job-boards-jsonld
     uses: legacy/tech_job_boards_jsonld_html
+    justification: "Decodes HTML-entity-encoded script[type='application/ld&#x2B;json'] @graph JobPosting blocks on BuiltIn while rejecting Cloudflare Turnstile and empty Next.js shells."
     match:
       hosts:
         - builtin.com

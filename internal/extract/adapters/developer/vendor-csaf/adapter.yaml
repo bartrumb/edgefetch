@@ -28,6 +28,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/vendor_csaf_json
+    justification: "Emits typed integer rolieFeeds count on CSAF provider-metadata.json alongside CSAF 2.0 advisory vulnerability tables."
 
   - match:
       anyOf:
@@ -43,3 +44,4 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/vendor_csaf_json
+    justification: "Emits typed integer rolieFeeds count on CSAF provider-metadata.json alongside CSAF 2.0 advisory vulnerability tables."

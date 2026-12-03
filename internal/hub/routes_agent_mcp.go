@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
@@ -62,9 +63,34 @@ func (h *RouteHandler) HandleAgent(w http.ResponseWriter, r *http.Request) {
 }
 
 type agentInteractState struct {
-	sessionID string
-	url       string
-	expiresAt time.Time
+	mu               sync.Mutex
+	sessionID        string
+	url              string
+	expiresAt        time.Time
+	seedURLs         []string
+	strictConstrain  bool
+	allowedArtifacts map[string]bool
+}
+
+func normalizeAgentArtifactKey(id string) string {
+	clean := strings.ToLower(strings.TrimSpace(id))
+	return strings.TrimPrefix(clean, "md:")
+}
+
+func sliceAnyField(v any) []any {
+	if arr, ok := v.([]any); ok {
+		return arr
+	}
+	if v == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil
+	}
+	var out []any
+	_ = json.Unmarshal(b, &out)
+	return out
 }
 
 func (h *RouteHandler) closeAgentInteractSession(ctx context.Context, sid string, hdr http.Header, ownerID string) {
@@ -113,11 +139,18 @@ func (h *RouteHandler) ExecuteAgent(
 		onSSE("agent.started", map[string]any{"id": agentID, "status": "processing"})
 	}
 
-	interactState := &agentInteractState{}
+	strictConstrain := boolField(payload["strictConstrainToURLs"]) || boolField(payload["strictConstrainToUrls"])
+	interactState := &agentInteractState{
+		seedURLs:         rawSeeds,
+		strictConstrain:  strictConstrain,
+		allowedArtifacts: make(map[string]bool),
+	}
 	defer func() {
-		if interactState.sessionID != "" {
-			sid := interactState.sessionID
-			interactState.sessionID = ""
+		interactState.mu.Lock()
+		sid := interactState.sessionID
+		interactState.sessionID = ""
+		interactState.mu.Unlock()
+		if sid != "" {
 			h.closeAgentInteractSession(ctx, sid, hdr, ownerID)
 		}
 	}()
@@ -140,7 +173,7 @@ func (h *RouteHandler) ExecuteAgent(
 	zdr := boolField(payload["zeroDataRetention"])
 	rec, err := agentloop.RunAgentLoop(ctx, agentloop.RunAgentLoopInput{
 		AgentID: agentID, UserID: ownerID, ThreadID: strField(payload["threadId"]),
-		Prompt: prompt, SeedURLs: rawSeeds, StrictConstrainToURLs: boolField(payload["strictConstrainToUrls"]),
+		Prompt: prompt, SeedURLs: rawSeeds, StrictConstrainToURLs: strictConstrain,
 		Effort: agentloop.AgentEffort(strField(payload["effort"])), MaxSteps: intField(payload["maxSteps"], 0, 0, 20),
 		MaxPages: intField(payload["maxPages"], 0, 0, 30), ZeroDataRetention: zdr,
 		HasSearchCollection: true, Schema: schema, LLMConfig: llmOut.Config,
@@ -194,10 +227,17 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			artID = firstNonEmpty(strField(sc["markdownArtifactId"]), strField(sc["artifactId"]))
 			if artID == "" && md != "" {
 				vis := "public"
-				if !p.IsOwner && ownerID != "owner" {
+				if !p.IsTrueOwner() && ownerID != "owner" {
 					vis = "private"
 				}
 				artID = h.persistArtifact(ctx, md, ownerID, vis)
+			}
+			if artID != "" && interactState != nil {
+				interactState.mu.Lock()
+				if interactState.allowedArtifacts != nil {
+					interactState.allowedArtifacts[normalizeAgentArtifactKey(artID)] = true
+				}
+				interactState.mu.Unlock()
 			}
 		}
 		return agentloop.AgentToolExecutionOutput{
@@ -210,17 +250,26 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: `{"ok":false,"error":"zdr_active"}`}
 		}
 		artID := firstNonEmpty(strField(args["artifactId"]), strField(args["blobSha256"]))
+		if interactState != nil && interactState.strictConstrain {
+			interactState.mu.Lock()
+			allowed := interactState.allowedArtifacts[normalizeAgentArtifactKey(artID)]
+			interactState.mu.Unlock()
+			if !allowed {
+				return agentloop.AgentToolExecutionOutput{OK: false, SummaryForLLM: `{"ok":false,"status":403,"error":"artifact_out_of_scope"}`}
+			}
+		}
 		vis := strField(args["visibility"])
-		if vis == "" && !p.IsOwner && ownerID != "owner" {
+		if vis == "" && !p.IsTrueOwner() && ownerID != "owner" {
 			vis = "private"
 		}
 		pg, st, code := h.readArtifact(ctx, ArtifactSliceRequest{
-			ArtifactID: artID,
-			OwnerID:    ownerID,
-			Visibility: vis,
-			Format:     strField(args["format"]),
-			Offset:     intField(args["offset"], 0, 0, 1<<30),
-			Limit:      intField(args["limit"], 32768, 1, 262144),
+			ArtifactID:    artID,
+			OwnerID:       ownerID,
+			Visibility:    vis,
+			CallerIsOwner: p.IsTrueOwner(),
+			Format:        strField(args["format"]),
+			Offset:        intField(args["offset"], 0, 0, 1<<30),
+			Limit:         intField(args["limit"], 32768, 1, 262144),
 		})
 		if st != http.StatusOK || pg == nil {
 			b, _ := json.Marshal(map[string]any{"ok": false, "status": st, "error": firstNonEmpty(code, "artifact_not_found")})
@@ -234,7 +283,17 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			Evidence:           []agentloop.AgentEvidenceItem{{URL: "artifact://" + pg.ArtifactID, Markdown: pg.Content}},
 		}
 	case "interact_browser":
+		if interactState != nil {
+			interactState.mu.Lock()
+			defer interactState.mu.Unlock()
+		}
 		rawURL := strings.TrimSpace(strField(args["url"]))
+		if rawURL != "" && interactState != nil && !agentloop.IsURLAllowedByConstraint(rawURL, interactState.seedURLs, interactState.strictConstrain) {
+			return agentloop.AgentToolExecutionOutput{
+				OK:            false,
+				SummaryForLLM: `{"ok":false,"error":"url_out_of_scope","message":"Target URL is outside strictConstrainToUrls seed scope."}`,
+			}
+		}
 		now := time.Now()
 		hasActive := interactState != nil && interactState.sessionID != "" && now.Before(interactState.expiresAt)
 		if !hasActive && interactState != nil && interactState.sessionID != "" {
@@ -257,7 +316,7 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 			}
 		}
 		intPayload := map[string]any{
-			"actions":     args["actions"],
+			"actions":     agentloop.FilterSafeAgentBrowserActions(sliceAnyField(args["actions"])),
 			"keepSession": true,
 		}
 		if sendURL != "" {
@@ -269,6 +328,21 @@ func (h *RouteHandler) executeAgentTool(ctx context.Context, inv agentloop.Agent
 		iOut, via, st := h.ExecuteInteract(ctx, intPayload, hdr, ownerID)
 		okCall := st == http.StatusOK && iOut["ok"] == true
 		finalURL := firstNonEmpty(strField(iOut["finalUrl"]), effectiveURL)
+		if interactState != nil && finalURL != "" && !agentloop.IsURLAllowedByConstraint(finalURL, interactState.seedURLs, interactState.strictConstrain) {
+			if sid := strField(iOut["sessionId"]); sid != "" {
+				h.closeAgentInteractSession(ctx, sid, hdr, ownerID)
+			}
+			if interactState.sessionID != "" {
+				h.closeAgentInteractSession(ctx, interactState.sessionID, hdr, ownerID)
+				interactState.sessionID = ""
+				interactState.url = ""
+			}
+			return agentloop.AgentToolExecutionOutput{
+				OK:            false,
+				ConsumedPage:  true,
+				SummaryForLLM: `{"ok":false,"error":"url_out_of_scope","message":"Browser navigation left strictConstrainToUrls seed scope."}`,
+			}
+		}
 		if interactState != nil {
 			if sid := strField(iOut["sessionId"]); sid != "" {
 				if interactState.sessionID != "" && interactState.sessionID != sid {

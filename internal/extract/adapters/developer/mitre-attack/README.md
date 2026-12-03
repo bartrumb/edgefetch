@@ -20,12 +20,13 @@ Range-bounded linear STIX 2.1 bundle prefix scanner on GitHub raw attack-stix-da
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `mitre-attack#twin-0` | hosts: `raw.githubusercontent.com`, equals: `/mitre-attack/attack-stix-data/master/index.json` | `legacy/mitre_attack_index_json` ([wave3SecFormatMitreAttackIndexJSON](../../../wave3_security_intel.go#L1021-L1088)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `mitre-attack#twin-1` | hosts: `raw.githubusercontent.com`, prefix: `/mitre-attack/attack-stix-data/` | `legacy/mitre_attack_stix_bundle` ([wave3SecFormatMitreAttackSTIXBundle](../../../wave3_security_intel.go#L1221-L1470)) | `needs-code:complex-graph-or-state-machine` |
-| `html` | `mitre-attack` | hosts: `attack.mitre.org, www.attack.mitre.org` | `legacy/mitre_attack_html` ([wave3SecExtractMitreAttackHTML](../../../wave3_security_intel.go#L1472-L1524)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `mitre-attack#twin-0` | hosts: `raw.githubusercontent.com`, equals: `/mitre-attack/attack-stix-data/master/index.json` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `mitre-attack#twin-1` | hosts: `raw.githubusercontent.com`, prefix: `/mitre-attack/attack-stix-data/` | `legacy/mitre_attack_stix_bundle` ([wave3SecFormatMitreAttackSTIXBundle](../../../wave3_security_intel.go#L1149-L1398)) | `needs-code:complex-graph-or-state-machine` — Streams Range-truncated STIX 2.1 bundle prefix under 25ms and emits platforms: []string records. |
+| `html` | `mitre-attack` | hosts: `attack.mitre.org, www.attack.mitre.org` | `legacy/mitre_attack_html` ([wave3SecExtractMitreAttackHTML](../../../wave3_security_intel.go#L1400-L1452)) | Migrate me: `needs-primitive:html-select-all` — Appends pre-computed currentMD procedure/sub-technique tables with IncludeImages=false and full-page link collection. |
 
 ## Fixtures & Testing
 
+- [`fixtures/attack-index.json`](./fixtures/attack-index.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

@@ -4615,7 +4615,7 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		"small_search_html", "stamped_loox_junip_html", "stockist_html", "storemapper_html",
 		"storerocket_html", "yext_locator_html", "yotpo_html":
 		return runCompanionNoOpHTML()
-	case "khoros_html", "statuspage_html", "arc_xp_html", "townnews_blox_html":
+	case "statuspage_html", "arc_xp_html", "townnews_blox_html":
 		out = runWave2aHTMLMode(hr.Mode, ctx, extractorID)
 	case "bike_index_html", "specialized_html", "outdoor_retail_specs_html",
 		"trailforks_mtb_html", "ebike_state_laws_html", "cpsc_ebike_battery_html",
@@ -4623,7 +4623,7 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 		"kb_platform_pack_html", "servicenow_kb_html", "salesforce_knowledge_html",
 		"confluence_public_html", "notion_public_site_html",
 		"vanilla_forums_html", "classic_forum_pack_html", "modern_community_pack_html",
-		"status_page_pack_html", "changelog_roadmap_html", "headless_cms_html", "hubspot_cms_html":
+		"status_page_pack_html", "changelog_roadmap_html", "hubspot_cms_html":
 		out = runWave2bHTMLMode(hr.Mode, ctx, extractorID)
 	case "embedded_json":
 		out = runEmbeddedJSONRouteDeclHTML(hr, ctx, params, extractorID)

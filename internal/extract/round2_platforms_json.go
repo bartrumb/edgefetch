@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"encoding/json"
 	"net/url"
 	"sort"
 	"strings"
@@ -427,102 +426,6 @@ func round2FormatODSRecords(parsed any, payload []byte, host string, params map[
 	total, _ := jsonValueToFloat(obj["total_count"])
 	cols := extractOrderedObjectKeys(payload, []string{"results", "0"})
 	return round2RowsDoc("Opendatasoft", host, params["datasetId"], results, cols, nil, int(total))
-}
-
-// ── #228 Oracle Taleo career section REST search ──────────────────────────────────────────────
-
-func round2FormatTaleo(parsed any, host string, params map[string]string) *DeclarativeFormattedDoc {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil
-	}
-	reqs, ok := obj["requisitionList"].([]any)
-	if !ok {
-		return nil
-	}
-	if unavailable, _ := obj["careerSectionUnAvailable"].(bool); unavailable {
-		return nil
-	}
-	if len(reqs) == 0 {
-		return nil
-	}
-	total := len(reqs)
-	if paging, ok := obj["pagingData"].(map[string]any); ok {
-		if n, ok := jsonValueToFloat(paging["totalCount"]); ok && int(n) > total {
-			total = int(n)
-		}
-	}
-	section := params["section"]
-	org := strings.SplitN(host, ".", 2)[0]
-	var recs []map[string]any
-	var links []string
-	var sb strings.Builder
-	title := "Taleo jobs — " + org
-	sb.WriteString("# " + round2Inline(title) + "\n\n")
-	round2Bullet(&sb, "Career Section", "`"+host+"`")
-	round2Bullet(&sb, "Open Requisitions", round2Countf("%d total (showing %d)", total, min(len(reqs), round2MaxRecords)))
-	sb.WriteString("\n")
-	round2TableHeader(&sb, []string{"Title", "Location", "Posted", "Job ID"})
-	for _, el := range reqs {
-		m, ok := el.(map[string]any)
-		if !ok || len(recs) >= round2MaxRecords {
-			continue
-		}
-		col, _ := m["column"].([]any)
-		if len(col) == 0 {
-			continue
-		}
-		jobTitle := round2Plain(col[0], 200)
-		if jobTitle == "" {
-			continue
-		}
-		loc := ""
-		if len(col) > 1 {
-			raw := jsonScalarToString(col[1])
-			var locs []string
-			if json.Unmarshal([]byte(raw), &locs) == nil {
-				clean := make([]string, 0, len(locs))
-				for _, l := range locs {
-					if s := SanitizeSchemaPlainField(l, 120); s != "" {
-						clean = append(clean, s)
-					}
-				}
-				loc = strings.Join(clean, "; ")
-			} else {
-				loc = SanitizeSchemaPlainField(raw, 200)
-			}
-		}
-		posted := ""
-		if len(col) > 2 {
-			posted = round2Plain(col[2], 40)
-		}
-		contest := round2Plain(m["contestNo"], 40)
-		jobID := round2Plain(m["jobId"], 40)
-		rec := map[string]any{"title": jobTitle, "jobId": jobID, "contestNo": contest}
-		if loc != "" {
-			rec["location"] = loc
-		}
-		if posted != "" {
-			rec["postedDate"] = posted
-		}
-		cell := round2Cell(jobTitle)
-		if section != "" && contest != "" {
-			href := "https://" + host + "/careersection/" + url.PathEscape(section) + "/jobdetail.ftl?job=" + url.QueryEscape(contest) + "&lang=en"
-			rec["url"] = href
-			links = append(links, href)
-			cell = round2Link(jobTitle, href)
-		}
-		round2TableRow(&sb, []string{cell, round2Cell(loc), round2Cell(posted), "`" + contest + "`"})
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 && len(reqs) > 0 {
-		return nil
-	}
-	if len(recs) == 0 {
-		sb.WriteString("\nNo open requisitions matched this search.\n")
-	}
-	return &DeclarativeFormattedDoc{Title: title, Markdown: sb.String(), Links: links, Records: recs,
-		Total: round2Total(total), Returned: round2Total(len(recs)), Truncated: wave2dDevBoolPtr(total > len(recs))}
 }
 
 // ── #262 Shopify Storefront API (tokenless) ───────────────────────────────────────────────────

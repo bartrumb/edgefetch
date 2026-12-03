@@ -17,7 +17,7 @@ Extracts bounded Fluid Topics SSR HTML documentation from docs.sram.com, strippi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `sram-docs` | `*` | `legacy/sram_docs_html` ([runSramDocsExtractorDeclHTML](../../../m3_html_modes.go#L1790-L1917)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `sram-docs` | `*` | `legacy/sram_docs_html` ([runSramDocsExtractorDeclHTML](../../../m3_html_modes.go#L1790-L1917)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts SRAM Fluid Topics hydrated documentation views and embedded manual metadata. |
 
 ## Fixtures & Testing
 

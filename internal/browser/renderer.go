@@ -54,12 +54,18 @@ const (
 	maxScreenshotHeight        = 16384
 	maxScreenshotArea          = 16_777_216 // 4096 * 4096 device pixels ceiling for full-page & viewport captures
 
+	// MaxInteractActions bounds the number of browser actions executed in a single Task / /v1/interact turn.
+	MaxInteractActions = 50
 	// MaxActionScreenshots bounds the number of per-action screenshots retained in a single Task/Interact response.
 	MaxActionScreenshots = 16
 	// MaxSingleActionScreenshotChars bounds a single base64-encoded action screenshot (4 MiB chars, ~3 MiB raw image).
 	MaxSingleActionScreenshotChars = 4 << 20
 	// MaxTotalActionScreenshotsChars bounds cumulative base64-encoded action screenshots across a single Task/Interact response (8 MiB chars).
 	MaxTotalActionScreenshotsChars = 8 << 20
+	// MaxActionScrapes bounds the number of mid-sequence `{ "type": "scrape" }` DOM snapshots per Task.
+	MaxActionScrapes = 8
+	// MaxTotalActionScrapesBytes bounds cumulative HTML bytes across `actionScrapes` per Task (8 MiB).
+	MaxTotalActionScrapesBytes = 8 << 20
 )
 
 // CapActionScreenshots filters and bounds base64 action screenshots to at most MaxActionScreenshots items,
@@ -84,6 +90,31 @@ func CapActionScreenshots(shots []string) []string {
 		totalChars += len(s)
 	}
 	return out
+}
+
+func canAppendActionScreenshot(dst *[]string) bool {
+	if dst == nil || len(*dst) >= MaxActionScreenshots {
+		return false
+	}
+	totalChars := 0
+	for _, existing := range *dst {
+		totalChars += len(existing)
+	}
+	return totalChars < MaxTotalActionScreenshotsChars
+}
+
+func appendBoundedActionScrape(dst *[]ActionScrapeSnapshot, snap ActionScrapeSnapshot) {
+	if dst == nil || len(*dst) >= MaxActionScrapes || len(snap.HTML) > MaxTotalActionScrapesBytes {
+		return
+	}
+	totalBytes := 0
+	for _, existing := range *dst {
+		totalBytes += len(existing.HTML) + len(existing.URL)
+	}
+	if totalBytes+len(snap.HTML)+len(snap.URL) > MaxTotalActionScrapesBytes {
+		return
+	}
+	*dst = append(*dst, snap)
 }
 
 func appendBoundedActionScreenshot(dst *[]string, shot string) {
@@ -214,6 +245,7 @@ type fetchHeaderEntry struct {
 
 type retainedSession struct {
 	mu                          sync.Mutex
+	closed                      bool // guarded by Renderer.mu
 	id                          string
 	browserContextID            string
 	targetID                    string
@@ -2257,6 +2289,7 @@ func (r *Renderer) CloseSession(ctx context.Context, sessionID string) bool {
 	r.mu.Lock()
 	sess, ok := r.sessions[sessionID]
 	if ok {
+		sess.closed = true
 		delete(r.sessions, sessionID)
 	}
 	cdp := r.cdp
@@ -2284,6 +2317,9 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 	if task.CloseSession && task.URL == "" && len(task.Actions) == 0 {
 		_ = r.CloseSession(ctx, task.SessionID)
 		return Output{SessionID: task.SessionID, Status: http.StatusOK}, nil
+	}
+	if len(task.Actions) > MaxInteractActions {
+		return Output{}, fmt.Errorf("interact actions count %d exceeds maximum of %d", len(task.Actions), MaxInteractActions)
 	}
 	if !r.Available() {
 		return Output{}, ErrBrowserUnavailable
@@ -2629,6 +2665,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 		if cleanupOnExit {
 			sess.stopFetch()
 			r.mu.Lock()
+			sess.closed = true
 			delete(r.sessions, sess.id)
 			r.mu.Unlock()
 			cctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -2637,7 +2674,11 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 			cancel()
 		} else {
 			r.mu.Lock()
-			if len(r.sessions) >= maxActiveSessions {
+			if sess.closed {
+				r.mu.Unlock()
+				return
+			}
+			if _, alreadyPresent := r.sessions[sess.id]; !alreadyPresent && len(r.sessions) >= maxActiveSessions {
 				r.evictOldestSessionLocked(cdp)
 			}
 			sess.lastUsed = time.Now()
@@ -3672,7 +3713,7 @@ func (r *Renderer) runActionStep(
 			return ActionResult{}, oErr
 		}
 		observeLines, observeTotal = lines, total
-		if act.Screenshot && actionScreenshots != nil {
+		if act.Screenshot && actionScreenshots != nil && canAppendActionScreenshot(actionScreenshots) {
 			rawJPEG, sErr := captureBoundedScreenshot(ctx, cdp, sess, false, 80)
 			if sErr != nil {
 				return ActionResult{}, fmt.Errorf("capture observe screenshot: %w", sErr)
@@ -3879,11 +3920,14 @@ func (r *Renderer) runActionStep(
 		}
 
 	case "screenshot":
+		if actionScreenshots == nil || !canAppendActionScreenshot(actionScreenshots) {
+			break
+		}
 		shotData, err := captureBoundedScreenshot(ctx, cdp, sess, act.FullPage, 0)
 		if err != nil {
 			return ActionResult{}, fmt.Errorf("capture screenshot: %w", err)
 		}
-		if shotData != "" && actionScreenshots != nil {
+		if shotData != "" {
 			appendBoundedActionScreenshot(actionScreenshots, shotData)
 		}
 
@@ -3893,7 +3937,7 @@ func (r *Renderer) runActionStep(
 			return ActionResult{}, err
 		}
 		if actionScrapes != nil {
-			*actionScrapes = append(*actionScrapes, ActionScrapeSnapshot{URL: snapURL, HTML: snapHTML})
+			appendBoundedActionScrape(actionScrapes, ActionScrapeSnapshot{URL: snapURL, HTML: snapHTML})
 		}
 
 	case "executejavascript":
@@ -5394,11 +5438,26 @@ func (r *Renderer) idleReaperLoop(target *cdpConn) {
 				return
 			}
 			now := time.Now()
+			var expired []*retainedSession
 			for id, s := range r.sessions {
 				if now.Sub(s.lastUsed) > sessionIdleTTL {
+					s.closed = true
 					s.stopFetch()
+					expired = append(expired, s)
 					delete(r.sessions, id)
 				}
+			}
+			r.mu.Unlock()
+			for _, s := range expired {
+				cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				_ = target.call(cctx, "", "Target.closeTarget", map[string]any{"targetId": s.targetID}, nil)
+				_ = target.call(cctx, "", "Target.disposeBrowserContext", map[string]any{"browserContextId": s.browserContextID}, nil)
+				cancel()
+			}
+			r.mu.Lock()
+			if r.closed || r.cdp != target {
+				r.mu.Unlock()
+				return
 			}
 			if r.activeRuns == 0 && len(r.sessions) == 0 && (r.taintedByHeaders || now.Sub(r.lastUsedAt) >= browserIdleTTL) {
 				if r.log != nil {
@@ -5419,6 +5478,7 @@ func (r *Renderer) reapExpiredSessions(ctx context.Context, cdp *cdpConn) {
 	r.mu.Lock()
 	for id, s := range r.sessions {
 		if now.Sub(s.lastUsed) > sessionIdleTTL {
+			s.closed = true
 			expired = append(expired, s)
 			delete(r.sessions, id)
 		}
@@ -5441,6 +5501,7 @@ func (r *Renderer) evictOldestSessionLocked(cdp *cdpConn) {
 		}
 	}
 	if oldest != nil {
+		oldest.closed = true
 		oldest.stopFetch()
 		delete(r.sessions, oldest.id)
 		go func(s *retainedSession) {

@@ -20,14 +20,15 @@ Extracts open-source project metadata, categories, licenses, and release details
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `sourceforge-launchpad#twin-0` | hosts: `sourceforge.net`, prefix: `/rest/p/` | `legacy/sourceforge_json` ([wave3DevFormatSourceForgeJSON](../../../wave3_dev_infra.go#L980-L1071)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `sourceforge-launchpad#twin-1` | hosts: `sourceforge.net`, `/projects/{proj}` | `legacy/sourceforge_json` ([wave3DevFormatSourceForgeJSON](../../../wave3_dev_infra.go#L980-L1071)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `sourceforge-launchpad#twin-2` | hosts: `api.launchpad.net`, prefix: `/1.0/` | `legacy/launchpad_json` ([wave3DevFormatLaunchpadJSON](../../../wave3_dev_infra.go#L1073-L1144)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `sourceforge-launchpad` | hosts: `sourceforge.net, launchpad.net` | `legacy/sourceforge_launchpad_html` ([wave3DevExtractSourceForgeLaunchpadHTML](../../../wave3_dev_infra.go#L1146-L1187)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `sourceforge-launchpad#twin-0` | hosts: `sourceforge.net`, prefix: `/rest/p/` | `legacy/sourceforge_json` ([wave3DevFormatSourceForgeJSON](../../../wave3_dev_infra.go#L712-L803)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Disallowed by sourceforge.net/robots.txt for /rest/p/* so no live fixture can be recorded for routes[0]; kept on Go legacy formatter per fixture gate. |
+| `twin` | `sourceforge-launchpad#twin-1` | hosts: `sourceforge.net`, `/projects/{proj}` | `legacy/sourceforge_json` ([wave3DevFormatSourceForgeJSON](../../../wave3_dev_infra.go#L712-L803)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shares sourceforge_json formatter with unfixtured /rest/p/ direct route; kept on Go legacy formatter to avoid YAML duplication without Go deletion. |
+| `twin` | `sourceforge-launchpad#twin-2` | hosts: `api.launchpad.net`, prefix: `/1.0/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `sourceforge-launchpad` | hosts: `sourceforge.net, launchpad.net` | `legacy/sourceforge_launchpad_html` ([wave3DevExtractSourceForgeLaunchpadHTML](../../../wave3_dev_infra.go#L805-L846)) | Migrate me: `needs-primitive:negative-shell-guard` — Blocked by Content-Signal ai-input=no on launchpad.net/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/launchpad-api.json`](./fixtures/launchpad-api.json)
 
 ```bash
 npm --prefix hub run adapter:test -- sourceforge-launchpad

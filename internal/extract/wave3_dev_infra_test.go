@@ -114,7 +114,7 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 
 	// #330 bugzilla: must NOT rewrite /show_bug.cgi -> /rest/bug/
 	bz := byID["bugzilla"]
-	if tm, ok := wave3DevResolveManifest(t, bz, "https://bugzilla.kernel.org/rest/bug/218000"); !ok || tm.ExtractMode() != "bugzilla_json" {
+	if tm, ok := wave3DevResolveManifest(t, bz, "https://bugzilla.kernel.org/rest/bug/218000"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("bugzilla /rest/bug/ route failed: ok=%v", ok)
 	}
 	if tm, ok := wave3DevResolveManifest(t, bz, "https://bugzilla.mozilla.org/show_bug.cgi?id=1800000"); ok || tm != nil {
@@ -147,7 +147,7 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 	if tm, ok := wave3DevResolveManifest(t, forge, "https://forge.puppet.com/modules/puppetlabs/stdlib"); ok || tm != nil {
 		t.Fatalf("forge.puppet.com must fall through to htmlRoutes (forgeapi.puppet.com robots disallow): %+v", tm)
 	}
-	if tm, ok := wave3DevResolveManifest(t, forge, "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/"); !ok || tm.ExtractMode() != "ansible_galaxy_json" {
+	if tm, ok := wave3DevResolveManifest(t, forge, "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("galaxy.ansible.com route failed: ok=%v", ok)
 	}
 
@@ -192,9 +192,9 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 	registerWave3DevInfraHTMLModes()
 	RegisterWave3DevInfraHTMLModes()
 	for _, hm := range []string{
-		"bitbucket_html", "sourceforge_launchpad_html", "bugzilla_html", "jira_public_html",
-		"wordpress_plugin_html", "vscode_marketplace_html", "chrome_web_store_html", "artifact_hub_html",
-		"puppet_forge_html", "apis_guru_html", "endoflife_html", "caniuse_html", "bundle_packagephobia_html",
+		"bitbucket_html", "sourceforge_launchpad_html", "bugzilla_html",
+		"vscode_marketplace_html", "chrome_web_store_html", "artifact_hub_html",
+		"puppet_forge_html", "apis_guru_html", "bundle_packagephobia_html",
 	} {
 		if getExternalHTMLModeLazy(hm) == nil {
 			t.Fatalf("RegisterExternalHTMLModeLazy missing %q", hm)
@@ -215,13 +215,17 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("gerrit_json must reject HTML shell")
 	}
 
-	// #330 bugzilla_json
-	bzRaw, ok := FormatWave3DevInfraJSONMode("bugzilla_json", []byte(`{"faults":[],"bugs":[{"id":218000,"summary":"shotdown","status":"RESOLVED","resolution":"FIXED","product":"ACPI","component":"BIOS","creation_time":"2023-10-10T10:00:00Z","last_change_time":"2023-10-12T12:00:00Z"}]}`), nil, "https://bugzilla.kernel.org/rest/bug/218000")
-	if !ok || !strings.Contains(bzRaw, "218000") {
-		t.Fatalf("bugzilla_json failed: ok=%v raw=%s", ok, bzRaw)
+	// #330 bugzilla (dslV2)
+	bzMatch, okBzM := ResolveDeclarativeTwin("https://bugzilla.kernel.org/rest/bug/218000")
+	if !okBzM || bzMatch == nil {
+		t.Fatalf("expected bugzilla twin match")
 	}
-	if _, negOK := FormatWave3DevInfraJSONMode("bugzilla_json", []byte(`{"code":101,"error":true,"message":"Bug #150000 does not exist."}`), nil, "https://bugs.documentfoundation.org/rest/bug/150000"); negOK {
-		t.Fatalf("bugzilla_json must reject error=true")
+	bzDoc, ok := bzMatch.Format(`{"faults":[],"bugs":[{"id":218000,"summary":"shotdown","status":"RESOLVED","resolution":"FIXED","product":"ACPI","component":"BIOS","creation_time":"2023-10-10T10:00:00Z","last_change_time":"2023-10-12T12:00:00Z"}]}`)
+	if !ok || bzDoc == nil || !strings.Contains(bzDoc.Markdown, "218000") {
+		t.Fatalf("bugzilla dslV2 failed: ok=%v doc=%+v", ok, bzDoc)
+	}
+	if _, negOK := bzMatch.Format(`{"code":101,"error":true,"message":"Bug #150000 does not exist."}`); negOK {
+		t.Fatalf("bugzilla dslV2 must reject error=true")
 	}
 
 	// #332 wordpress_plugin_json
@@ -230,10 +234,14 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("wordpress_plugin_json failed")
 	}
 
-	// #336 ansible_galaxy_json & puppet_forge_json
-	ansRaw, ok := FormatWave3DevInfraJSONMode("ansible_galaxy_json", []byte(`{"namespace":"community","name":"general","deprecated":false,"highest_version":{"version":"10.1.0"},"download_count":123456,"updated_at":"2026-11-10T00:00:00Z"}`), nil, "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/")
-	if !ok || !strings.Contains(ansRaw, "community.general") || !strings.Contains(ansRaw, "10.1.0") {
-		t.Fatalf("ansible_galaxy_json failed: %s", ansRaw)
+	// #336 ansible-puppet-forge galaxy (dslV2)
+	ansMatch, okAnsM := ResolveDeclarativeTwin("https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/")
+	if !okAnsM || ansMatch == nil {
+		t.Fatalf("expected ansible galaxy twin match")
+	}
+	ansDoc, ok := ansMatch.Format(`{"namespace":"community","name":"general","deprecated":false,"highest_version":{"version":"10.1.0"},"download_count":123456,"updated_at":"2026-11-10T00:00:00Z"}`)
+	if !ok || ansDoc == nil || !strings.Contains(ansDoc.Markdown, "community.general") || !strings.Contains(ansDoc.Markdown, "10.1.0") {
+		t.Fatalf("ansible galaxy dslV2 failed: %+v", ansDoc)
 	}
 
 	// #337 apis_guru_json (metrics + provider) & apis_guru_list_bounded (2 MiB partial JSON)
@@ -289,10 +297,14 @@ func TestWave3DevInfraJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("apis_guru_list_bounded must still reject complete error JSON objects")
 	}
 
-	// #338 endoflife_json (legacy array + v1)
-	eolLegacy, okEOL := FormatWave3DevInfraJSONMode("endoflife_json", []byte(`[{"cycle":"3.13","releaseDate":"2024-10-07","eol":"2029-10-31","latest":"3.13.1","lts":false}]`), nil, "https://endoflife.date/api/python.json")
-	if !okEOL || !strings.Contains(eolLegacy, "2029-10-31") {
-		t.Fatalf("endoflife_json legacy array failed")
+	// #338 endoflife-date (dslV2 legacy array + v1)
+	eolMatch, okEolM := ResolveDeclarativeTwin("https://endoflife.date/api/python.json")
+	if !okEolM || eolMatch == nil {
+		t.Fatalf("expected endoflife-date twin match")
+	}
+	eolLegacy, okEOL := eolMatch.Format(`[{"cycle":"3.13","releaseDate":"2024-10-07","eol":"2029-10-31","latest":"3.13.1","lts":false}]`)
+	if !okEOL || eolLegacy == nil || !strings.Contains(eolLegacy.Markdown, "2029-10-31") {
+		t.Fatalf("endoflife-date dslV2 legacy array failed")
 	}
 
 	// #339 web_compat_json (MDN BCD, caniuse JSON, web-features)
@@ -378,19 +390,19 @@ func TestWave3DevInfraHTMLAndCWSScan(t *testing.T) {
 		t.Fatalf("Vercel Security Checkpoint must be rejected, got: %+v", vRes)
 	}
 
-	// #339 caniuse_html
+	// #339 web-compat-data caniuse (dslV2)
 	ciuHTML := `<!doctype html><html><head><title>CSS Grid Layout | Can I use...</title></head><body><main><h1>CSS Grid Layout</h1><p class="feature-description">Method of using a grid concept to lay out content.</p><ul class="support-list"><li>Chrome 57+</li><li>Firefox 52+</li></ul></main></body></html>`
-	ciuRes, okCIU := RunWave3DevInfraHTMLMode("caniuse_html", ciuHTML, "https://caniuse.com/css-grid")
-	if !okCIU || !strings.Contains(ciuRes, "CSS Grid Layout") {
-		t.Fatalf("caniuse_html failed: ok=%v res=%s", okCIU, ciuRes)
+	ciuRes, okCIU := ApplyDeclarativeHTMLExtractor(ciuHTML, "https://caniuse.com/css-grid", "", nil)
+	if !okCIU || ciuRes == nil || !strings.Contains(ciuRes.Markdown, "CSS Grid Layout") {
+		t.Fatalf("caniuse dslV2 failed: ok=%v res=%+v", okCIU, ciuRes)
 	}
 
-	// Adversarial >100KB HTML latency check (<50ms across all 13 HTML modes)
+	// Adversarial >100KB HTML latency check (<50ms across remaining HTML modes)
 	adv := `<!doctype html><html><head><title>Home</title></head><body>` + strings.Repeat("<div><span>noise</span></div>", 4500) + `</body></html>`
 	for _, hm := range []string{
-		"bitbucket_html", "sourceforge_launchpad_html", "bugzilla_html", "jira_public_html",
-		"wordpress_plugin_html", "vscode_marketplace_html", "chrome_web_store_html", "artifact_hub_html",
-		"puppet_forge_html", "apis_guru_html", "endoflife_html", "caniuse_html", "bundle_packagephobia_html",
+		"bitbucket_html", "sourceforge_launchpad_html", "bugzilla_html",
+		"vscode_marketplace_html", "chrome_web_store_html", "artifact_hub_html",
+		"puppet_forge_html", "apis_guru_html", "bundle_packagephobia_html",
 	} {
 		t0 := time.Now()
 		_ = Wave3DevInfraRunHTML(hm, adv, "https://example.org/", "")
@@ -466,13 +478,7 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: expected fetchUrl %q, got %q", id, fx.ExpectedFetchURL, tm.FetchURL)
 			}
-			var doc *DeclarativeFormattedDoc
-			var docOK bool
-			if tm.RouteExtractTextMode() != "" {
-				doc, docOK = FormatWave3DevInfraTextDoc(tm.RouteExtractTextMode(), fx.MockPayload, tm.params, fx.InputURL)
-			} else {
-				doc, docOK = FormatWave3DevInfraJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
-			}
+			doc, docOK := tm.Format(fx.MockPayload)
 			if !docOK || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 				t.Fatalf("%s: golden twin format failed", id)
 			}
@@ -488,8 +494,8 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 			if len(man.HTMLRoutes) == 0 {
 				t.Fatalf("%s: missing htmlRoutes", id)
 			}
-			res := Wave3DevInfraRunHTML(man.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL, id)
-			if res == nil || strings.TrimSpace(res.Markdown) == "" {
+			res, htmlOK := ApplyDeclarativeHTMLExtractor(fx.MockPayload, fx.InputURL, "", nil)
+			if !htmlOK || res == nil || strings.TrimSpace(res.Markdown) == "" {
 				t.Fatalf("%s: golden html extraction failed", id)
 			}
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
@@ -512,21 +518,13 @@ func TestWave3DevInfraFixturesGoldenAndNegative(t *testing.T) {
 				ncURL = nc.FinalURL
 			}
 			if tm, ok := wave3DevResolveManifest(t, man, ncURL); ok && tm != nil {
-				var negDoc *DeclarativeFormattedDoc
-				var negOK bool
-				if tm.RouteExtractTextMode() != "" {
-					negDoc, negOK = formatWave3DevInfraText(tm.RouteExtractTextMode(), nc.Payload, tm.params, ncURL)
-				} else {
-					negDoc, negOK = formatWave3DevInfraJSON(tm.ExtractMode(), []byte(nc.Payload), tm.params, ncURL)
-				}
+				negDoc, negOK := tm.Format(nc.Payload)
 				if negOK && negDoc != nil && strings.TrimSpace(negDoc.Markdown) != "" {
 					t.Fatalf("%s:%s twin negative case unexpectedly succeeded: %+v", id, nc.Name, negDoc)
 				}
 			}
-			for _, hr := range man.HTMLRoutes {
-				if negRes := Wave3DevInfraRunHTML(hr.EffectiveMode(), nc.Payload, ncURL, id); negRes != nil {
-					t.Fatalf("%s:%s html negative case unexpectedly succeeded: %+v", id, nc.Name, negRes)
-				}
+			if negRes, negHTMLOK := ApplyDeclarativeHTMLExtractor(nc.Payload, ncURL, "", nil); negHTMLOK && negRes != nil && negRes.ExtractorID == id {
+				t.Fatalf("%s:%s html negative case unexpectedly succeeded: %+v", id, nc.Name, negRes)
 			}
 		}
 	}

@@ -1,0 +1,11 @@
+{
+  "adapterId": "bugzilla",
+  "mode": "twin",
+  "inputUrl": "https://bugzilla.kernel.org/rest/bug/218000",
+  "expectedFetchUrl": "https://bugzilla.kernel.org/rest/bug/218000",
+  "mockPayload": "{\"faults\":[],\"bugs\":[{\"cf_regression\":\"No\",\"is_creator_accessible\":true,\"target_milestone\":\"---\",\"keywords\":[],\"creation_time\":\"2023-10-12T00:00:28Z\",\"op_sys\":\"Linux\",\"cf_subsystem\":\"\",\"status\":\"RESOLVED\",\"summary\":\"shotdown\",\"groups\":[],\"resolution\":\"INVALID\",\"whiteboard\":\"\",\"cc_detail\":[],\"creator\":\"yejwrrc\",\"flags\":[],\"depends_on\":[],\"platform\":\"All\",\"cc\":[],\"see_also\":[],\"severity\":\"normal\",\"product\":\"ACPI\",\"cf_bisect_commit\":\"\",\"dupe_of\":null,\"version\":\"2.5\",\"is_open\":false,\"assigned_to\":\"acpi_bios\",\"assigned_to_detail\":{\"name\":\"acpi_bios\",\"real_name\":\"\",\"id\":2698},\"alias\":[],\"id\":218000,\"qa_contact\":\"\",\"blocks\":[],\"component\":\"BIOS\",\"is_confirmed\":true,\"url\":\"\",\"is_cc_accessible\":true,\"deadline\":null,\"creator_detail\":{\"id\":226417,\"name\":\"yejwrrc\",\"real_name\":\"Manuel Moreno\"},\"classification\":\"Unclassified\",\"cf_kernel_version\":\"\",\"last_change_time\":\"2023-10-12T02:24:13Z\",\"priority\":\"P3\"}]}",
+  "expectTitleIncludes": "Bug 218000: shotdown",
+  "expectMarkdownIncludes": [
+    "# Bug 218000: shotdown"
+  ]
+}

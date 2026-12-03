@@ -6,10 +6,12 @@
   "description": "Cloudflare Hibernating WebSocket Durable Object coordinator, /admin Control Center, and Self-Hosted OAuth 2.1 /mcp server for EdgeFetch.",
   "scripts": {
     "adapter:compile": "node scripts/compile-manifests.mjs && node scripts/compile-search-providers.mjs",
-    "adapter:check": "node scripts/compile-manifests.mjs --check && node scripts/compile-search-providers.mjs --check",
+    "adapter:check": "node scripts/compile-manifests.mjs --check && node scripts/compile-search-providers.mjs --check && node scripts/fixture-secret-redactor.mjs --check",
+    "adapter:check-secrets": "node scripts/fixture-secret-redactor.mjs --check",
     "psl:update": "node scripts/update-psl.mjs",
     "psl:check": "node scripts/update-psl.mjs --check",
     "wasm:build": "node scripts/build-wasm.mjs",
+    "wasm:check-budget": "node scripts/check-wasm-startup-memory.mjs",
     "type-check": "node scripts/compile-manifests.mjs && node scripts/compile-search-providers.mjs && node scripts/build-wasm.mjs && tsc --noEmit -p tsconfig.json",
     "test": "node scripts/run-tests.mjs",
     "test:coverage": "node scripts/run-tests.mjs --coverage --include-sdk",

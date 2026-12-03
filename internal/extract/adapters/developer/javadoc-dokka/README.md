@@ -20,8 +20,8 @@ Universal extractor for Javadoc and Kotlin Dokka HTML API pages as well as eleme
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `javadoc-dokka` | `*` \| `*` | `legacy/javadoc_element_list_text` ([wave2dDevFormatJavadocElementListText](../../../wave2d_dev.go#L1215-L1297)) | Migrate me: `already-expressible` |
-| `html` | `javadoc-dokka` | `*` | `legacy/javadoc_dokka_html` ([wave2dDevRunJavadocDokkaHTML](../../../wave2d_dev.go#L1299-L1385)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `javadoc-dokka` | `*` \| `*` | `legacy/javadoc_element_list_text` ([wave2dDevFormatJavadocElementListText](../../../wave2d_dev.go#L1046-L1128)) | Migrate me: `already-expressible` — Stateful module:/$dokka.format: line-by-line manifest parser with dynamic origin hostname heading. |
+| `html` | `javadoc-dokka` | `/{reqPath...}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

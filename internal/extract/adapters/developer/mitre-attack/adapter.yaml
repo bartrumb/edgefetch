@@ -3,6 +3,7 @@
 id: mitre-attack
 name: MITRE ATT&CK STIX & Knowledge Base
 category: developer
+dsl: 2
 description: "Range-bounded linear STIX 2.1 bundle prefix scanner on GitHub raw attack-stix-data plus static HTML extractor for attack.mitre.org techniques, tactics, groups, and software."
 domains:
   - attack.mitre.org
@@ -27,7 +28,48 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/mitre_attack_index_json
+    dslV2:
+      guard: { rejectJsonError: true }
+      source: { kind: json }
+      vars:
+        title: { paths: [ name ], trim: true, default: "MITRE ATT&CK STIX Collections Index" }
+      emit:
+        titleTemplate: "{title}"
+        sections:
+          - arrayPath: collections
+            limit: 25
+            failIfEmptyRows: true
+            itemVars:
+              id:
+                paths: [ id ]
+                trim: true
+              name:
+                paths: [ name ]
+                trim: true
+              colLabel:
+                coalesceVars: [ name, id ]
+              latestVer:
+                paths: [ "versions.0.version" ]
+                trim: true
+              latestMod:
+                paths: [ "versions.0.modified" ]
+                steps: [ { op: formatDate, date: { output: isoDate } } ]
+              latestUrl:
+                paths: [ "versions.0.url" ]
+                requireHttps: true
+            requireItemVar: colLabel
+            columns:
+              - { header: Collection, template: "{colLabel}" }
+              - { header: Latest Version, template: "{latestVer}" }
+              - { header: Modified, template: "{latestMod}" }
+              - { header: STIX URL, template: "{latestUrl}" }
+            collectLinkVars: [ latestUrl ]
+            recordFields:
+              id: "{id}"
+              name: "{name}"
+              latestVersion: "{latestVer}"
+              modified: "{latestMod}"
+              url: "{latestUrl}"
 
   - match:
       hosts:
@@ -43,6 +85,7 @@ routes:
         Range: bytes=0-524287
       maxBytes: 1048576
     uses: legacy/mitre_attack_stix_bundle
+    justification: "Streams Range-truncated STIX 2.1 bundle prefix under 25ms and emits platforms: []string records."
 
 htmlRoutes:
   - id: mitre-attack
@@ -52,3 +95,4 @@ htmlRoutes:
         - www.attack.mitre.org
       exactSegments: false
     uses: legacy/mitre_attack_html
+    justification: "Appends pre-computed currentMD procedure/sub-technique tables with IncludeImages=false and full-page link collection."

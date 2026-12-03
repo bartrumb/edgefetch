@@ -3,6 +3,7 @@
 id: jira-public
 name: Jira Public Issue Tracker
 category: developer
+dsl: 2
 description: "Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ JSON endpoints and robots-compliant /browse/ SSR HTML extraction."
 domains:
   - jira.mariadb.org
@@ -28,6 +29,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/jira_public_json
+    justification: "Walks recursive Jira v3 Atlassian Document Format (ADF) trees and preserves universal-host issue URLs."
 
 htmlRoutes:
   - id: jira-public
@@ -35,4 +37,62 @@ htmlRoutes:
       anyOf:
         - pathPrefix: /browse/
         - pathPrefix: /jira/browse/
-    uses: legacy/jira_public_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        extraNotFoundSubstrings: [ "issue does not exist", "you can't view this issue", "id=\"login-form\"", "log in to jira" ]
+        requireVars: [ rawTitle, hasContent ]
+      source: { kind: html }
+      vars:
+        summary:
+          cssText: [ "#summary-val", "h1" ]
+          trim: true
+        docTitle:
+          cssText: [ "title" ]
+          metaKeys: [ "og:title" ]
+          trim: true
+        rawTitle:
+          coalesceVars: [ summary, docTitle ]
+        issueKey:
+          cssText: [ "#key-val" ]
+          trim: true
+        titleWithKey:
+          template: "[{issueKey}] {summary}"
+          whenVars: [ issueKey, summary ]
+        title: { coalesceVars: [ titleWithKey, rawTitle ] }
+        typeVal:
+          cssText: [ "#type-val" ]
+          trim: true
+        statusVal:
+          cssText: [ "#status-val" ]
+          trim: true
+        priorityVal:
+          cssText: [ "#priority-val" ]
+          trim: true
+        resVal:
+          cssText: [ "#resolution-val" ]
+          trim: true
+        descDom:
+          cssHtmlToMd: [ "#description-val, .user-content-block" ]
+        descMetaFallback:
+          metaKeys: [ "description", "og:description" ]
+          trim: true
+        descMd:
+          coalesceVars: [ descDom, descMetaFallback ]
+        descMeta:
+          template: "{descMd}"
+          steps: [ { op: truncate, maxChars: 260 } ]
+        hasContent:
+          coalesceVars: [ issueKey, typeVal, statusVal, priorityVal, resVal, descMd ]
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        bullets:
+          - { label: Issue Key, template: "`{issueKey}`", whenVar: issueKey }
+          - { label: Type, template: "{typeVal}", whenVar: typeVal }
+          - { label: Status, template: "{statusVal}", whenVar: statusVal }
+          - { label: Priority, template: "{priorityVal}", whenVar: priorityVal }
+          - { label: Resolution, template: "{resVal}", whenVar: resVal }
+        sections:
+          - { heading: Description, textVar: descMd, whenVar: descMd }

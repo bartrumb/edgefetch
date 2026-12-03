@@ -52,6 +52,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/headless_cms_doc
+    justification: "Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation."
 
   - match:
       hosts:
@@ -74,6 +75,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/headless_cms_doc
+    justification: "Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation."
 
   - match:
       hosts:
@@ -98,6 +100,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/headless_cms_doc
+    justification: "Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation."
 
   - match:
       hostSubdomain:
@@ -128,6 +131,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/headless_cms_doc
+    justification: "Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation."
 
   - match:
       hostSubdomain:
@@ -152,6 +156,7 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/headless_cms_doc
+    justification: "Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation."
 
   - match:
       exactSegments: true
@@ -203,9 +208,65 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/headless_cms_doc
+    justification: "Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation."
 
 htmlRoutes:
   - id: headless-cms-delivery
     match:
       exactSegments: false
-    uses: legacy/headless_cms_html
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      source: { kind: html, html: { jsonLdTypes: [ techarticle, article, blogposting, webpage ] } }
+      guard: { rejectNegativeShell: true, requireVars: [ cmsAllowed, title, body ] }
+      vars:
+        hostCheck:
+          template: "{host}"
+          steps:
+            - { op: replaceLiteral, from: "www.sanity.io", to: "__CMS__" }
+            - { op: replaceLiteral, from: ".sanity.io", to: "__CMS__" }
+            - { op: replaceLiteral, from: "www.storyblok.com", to: "__CMS__" }
+            - { op: replaceLiteral, from: ".storyblok.com", to: "__CMS__" }
+            - { op: replaceLiteral, from: "prismic.io", to: "__CMS__" }
+            - { op: replaceLiteral, from: ".prismic.io", to: "__CMS__" }
+            - { op: replaceLiteral, from: "www.builder.io", to: "__CMS__" }
+            - { op: replaceLiteral, from: "strapi.io", to: "__CMS__" }
+            - { op: when, when: { op: contains, value: "__CMS__" }, then: "ok", else: "" }
+        cmsAllowed:
+          coalesceVars: [ hostCheck ]
+        domH1:
+          cssText: [ "main h1", "article h1", h1 ]
+          sliceMax: 280
+        ldTitle:
+          jsonLdPaths: [ headline, name ]
+          sliceMax: 280
+        ogTitle:
+          metaKeys: [ og:title, title ]
+          sliceMax: 280
+        title: { coalesceVars: [ domH1, ldTitle, ogTitle ] }
+        ldDesc:
+          jsonLdPaths: [ description ]
+          sliceMax: 400
+        ldAuthor:
+          jsonLdPaths: [ "author.name", "author.0.name", author ]
+          sliceMax: 120
+        ldDate:
+          jsonLdPaths: [ dateModified, datePublished ]
+          steps: [ { op: formatDate, date: { output: isoDateTime } } ]
+        domBody:
+          cssHtmlToMd: [ article, main ]
+        ldBody:
+          jsonLdPaths: [ articleBody ]
+          steps: [ { op: htmlToMd } ]
+        body:
+          coalesceVars: [ domBody, ldBody, ldDesc ]
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: ldDesc
+        authorVar: ldAuthor
+        publishedTimeVar: ldDate
+        bullets:
+          - { label: Author, template: "{ldAuthor}", whenVar: ldAuthor }
+          - { label: Published, template: "{ldDate}", whenVar: ldDate }
+        bodyVar: body
+        preserveBodyLinksFromVar: domBody

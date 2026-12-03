@@ -16,3 +16,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/shopware_magento_html
+    justification: "Universal Shopware 6 and Magento 2 storefront HTML engine with x-magento-init parsing."

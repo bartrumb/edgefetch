@@ -19,15 +19,16 @@ Public Steam Store appdetails, appreviews (with HTML homepage redirect rejection
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `steam-store#twin-0` | hosts: `store.steampowered.com`, equals: `/api/appdetails` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2742-L2960)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `steam-store#twin-1` | hosts: `store.steampowered.com`, `/app/{appId}` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2742-L2960)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `steam-store#twin-2` | hosts: `store.steampowered.com`, `/appreviews/{appId}` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2742-L2960)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `steam-store#twin-3` | hosts: `api.steampowered.com`, prefix: `/ISteamNews/GetNewsForApp/` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2742-L2960)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `steam-store` | hosts: `store.steampowered.com` | `legacy/steam_store_html` ([wave3MediaExtractSteamStoreHTML](../../../wave3_media_lyrics.go#L2962-L3010)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `steam-store#twin-0` | hosts: `store.steampowered.com`, equals: `/api/appdetails` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2617-L2835)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
+| `twin` | `steam-store#twin-1` | hosts: `store.steampowered.com`, `/app/{appId}` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2617-L2835)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
+| `twin` | `steam-store#twin-2` | hosts: `store.steampowered.com`, `/appreviews/{appId}` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2617-L2835)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
+| `twin` | `steam-store#twin-3` | hosts: `api.steampowered.com`, prefix: `/ISteamNews/GetNewsForApp/` | `legacy/steam_store_json` ([wave3MediaFormatSteamStoreJSON](../../../wave3_media_lyrics.go#L2617-L2835)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
+| `html` | `steam-store` | hosts: `store.steampowered.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html.json`](./fixtures/html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- steam-store

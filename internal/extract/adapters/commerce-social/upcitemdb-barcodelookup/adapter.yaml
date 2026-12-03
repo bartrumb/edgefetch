@@ -44,6 +44,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/upcitemdb_json
+    justification: "Shared formatter across trial and paid keyed (/prod/v1/lookup) UPCitemdb routes; route[1] lacks keyless live fixture and validates mod-10 GTINs."
 
   - match:
       hosts:
@@ -70,6 +71,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/upcitemdb_json
+    justification: "Shared formatter across trial and paid keyed (/prod/v1/lookup) UPCitemdb routes; route[1] lacks keyless live fixture and validates mod-10 GTINs."
 
   - match:
       hosts:
@@ -96,6 +98,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/barcodelookup_json
+    justification: "Keyed API (BARCODELOOKUP_API_KEY) without committed live fixture; validates strict mod-10 GTIN check digits."
 
 htmlRoutes:
   - id: upcitemdb-barcodelookup
@@ -107,3 +110,4 @@ htmlRoutes:
         - barcodelookup.com
       exactSegments: false
     uses: legacy/upcitemdb_barcodelookup_html
+    justification: "Key-gated barcode lookup HTML fallback requiring strict GS1 GTIN check-digit validation."

@@ -18,7 +18,7 @@ Extracts apartment floor plans, square footage, and lease pricing from RentCafe,
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `multifamily-portals` | `*` | `legacy/multifamily_portals_html` ([wave3PRIRExtractMultifamilyHTML](../../../wave3_prop_rest_ir.go#L726-L865)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `multifamily-portals` | `*` | `legacy/multifamily_portals_html` ([wave3PRIRExtractMultifamilyHTML](../../../wave3_prop_rest_ir.go#L363-L502)) | Migrate me: `needs-primitive:html-select-all` — Combines RentCafe, Entrata, and RealPage floorplan DOM cards with ApartmentComplex JSON-LD. |
 
 ## Fixtures & Testing
 

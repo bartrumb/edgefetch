@@ -18,8 +18,8 @@ Opt-in page-key adapter for PowerReviews Read API reviews; defaults OFF and fall
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `powerreviews` | hosts: `readservices-b2c.powerreviews.com`, `/m/{merchantId}/l/{locale}/product/{pageId}/reviews` | `legacy/powerreviews_reviews` ([formatPowerReviewsJSON](../../../wave2a_extractors.go#L614-L688)) | Migrate me: `needs-primitive:slug-case-format` |
-| `html` | `powerreviews` | `*` | `legacy/powerreviews_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
+| `twin` | `powerreviews` | hosts: `readservices-b2c.powerreviews.com`, `/m/{merchantId}/l/{locale}/product/{pageId}/reviews` | `legacy/powerreviews_reviews` ([formatPowerReviewsJSON](../../../wave2a_extractors.go#L614-L688)) | Migrate me: `needs-primitive:slug-case-format` — Shared Go review-widget formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
+| `html` | `powerreviews` | `*` | `legacy/powerreviews_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing
 

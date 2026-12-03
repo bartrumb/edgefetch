@@ -19,7 +19,7 @@ Real song lyrics, artist, album, and annotation/meaning HTML extractor across Ge
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `genius-lyrics` | hosts: `genius.com, www.genius.com, www.azlyrics.com, azlyrics.com, www.musixmatch.com, musixmatch.com, songmeanings.com, www.songmeanings.com` | `legacy/genius_lyrics_html` ([wave3MediaExtractGeniusLyricsHTML](../../../wave3_media_lyrics.go#L3390-L3722)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `genius-lyrics` | hosts: `genius.com, www.genius.com, www.azlyrics.com, azlyrics.com, www.musixmatch.com, musixmatch.com, songmeanings.com, www.songmeanings.com` | `legacy/genius_lyrics_html` ([wave3MediaExtractGeniusLyricsHTML](../../../wave3_media_lyrics.go#L3215-L3547)) | Migrate me: `needs-primitive:hydration-balanced-json` — Four-engine lyrics parser (Genius JSON.parse state, AZLyrics HTML comments, Musixmatch, SongMeanings). |
 
 ## Fixtures & Testing
 

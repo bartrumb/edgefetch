@@ -26,6 +26,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/steam_store_json
+    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
 
   - match:
       hosts:
@@ -43,6 +44,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/steam_store_json
+    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
 
   - match:
       hosts:
@@ -62,6 +64,7 @@ routes:
         json: "1"
       maxBytes: 2097152
     uses: legacy/steam_store_json
+    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
 
   - match:
       hosts:
@@ -74,11 +77,42 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/steam_store_json
+    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
 
 htmlRoutes:
   - id: steam-store
     match:
-      hosts:
-        - store.steampowered.com
+      hosts: [store.steampowered.com]
       exactSegments: false
-    uses: legacy/steam_store_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [welcome to steam, steam, login, sign in]
+        requireVars: [title]
+        requireBulletsOrVars: [desc]
+      source:
+        kind: html
+      vars:
+        appName: { cssText: ["#appHubAppName", ".apphub_AppName"], sliceMax: 240 }
+        h1Title: { cssText: [h1], sliceMax: 240 }
+        metaTitle: { metaKeys: ["og:title", title], sliceMax: 240 }
+        title: { coalesceVars: [appName, h1Title, metaTitle] }
+        snippetDesc: { cssText: [".game_description_snippet"], sliceMax: 1200 }
+        metaDesc: { metaKeys: [description, "og:description"], sliceMax: 1200 }
+        desc: { coalesceVars: [snippetDesc, metaDesc] }
+        descShort: { coalesceVars: [desc], sliceMax: 260 }
+        price: { cssText: [".game_purchase_price", ".discount_final_price"], sliceMax: 48 }
+        relDate: { cssText: [".release_date .date"], sliceMax: 48 }
+      emit:
+        titleTemplate: "{title}"
+        publishedTimeVar: relDate
+        descriptionVar: descShort
+        bullets:
+          - { label: Price, template: "{price}", whenVar: price }
+          - { label: Release Date, template: "{relDate}", whenVar: relDate }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+        recordFields:
+          title: "{title}"
+          price: "{price}"

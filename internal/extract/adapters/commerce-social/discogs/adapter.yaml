@@ -32,6 +32,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/discogs_json
+    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
   - match:
       hosts:
@@ -52,6 +53,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/discogs_json
+    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
   - match:
       hosts:
@@ -72,6 +74,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/discogs_json
+    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
   - match:
       hosts:
@@ -92,6 +95,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/discogs_json
+    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
   - match:
       hosts:
@@ -112,6 +116,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/discogs_json
+    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
 htmlRoutes:
   - id: discogs
@@ -121,3 +126,4 @@ htmlRoutes:
         - discogs.com
       exactSegments: false
     uses: legacy/discogs_html
+    justification: "Twin-first Discogs adapter; live HTML pages return HTTP 403 Cloudflare WAF challenge."

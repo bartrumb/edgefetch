@@ -32,10 +32,12 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/mlb_statsapi_json
+    justification: "Multi-endpoint MLB StatsAPI dispatcher flattening nested dates[].games[] and records[].teamRecords[] while propagating parent date/division."
 
 htmlRoutes:
   - id: mlb-statsapi
     uses: legacy/mlb_statsapi_html
+    justification: "Twin-first MLB adapter delegating HTML article fallback to Go Readability engine without HTML fixture."
     match:
       hosts:
         - mlb.com

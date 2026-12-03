@@ -19,10 +19,10 @@ Extracts Misskey notes via POST /api/notes/show JSON and Kbin/Mbin threads via A
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fediverse-pack#twin-0` | `/notes/{noteId}` | `legacy/fediverse_pack_json` ([wave3CommFormatFediversePackJSON](../../../wave3_community.go#L2060-L2187)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `fediverse-pack#twin-1` | `/api/notes/show` | `legacy/fediverse_pack_json` ([wave3CommFormatFediversePackJSON](../../../wave3_community.go#L2060-L2187)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `fediverse-pack#twin-2` | `/m/{mag}/t/{threadId}` | `legacy/fediverse_pack_json` ([wave3CommFormatFediversePackJSON](../../../wave3_community.go#L2060-L2187)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `fediverse-pack` | `*` | `legacy/fediverse_pack_html` ([wave3CommExtractFediversePackHTML](../../../wave3_community.go#L2189-L2246)) | Migrate me: `needs-primitive:array-dedupe-merge` |
+| `twin` | `fediverse-pack#twin-0` | `/notes/{noteId}` | `legacy/fediverse_pack_json` ([wave3CommFormatFediversePackJSON](../../../wave3_community.go#L1849-L1976)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]. |
+| `twin` | `fediverse-pack#twin-1` | `/api/notes/show` | `legacy/fediverse_pack_json` ([wave3CommFormatFediversePackJSON](../../../wave3_community.go#L1849-L1976)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]. |
+| `twin` | `fediverse-pack#twin-2` | `/m/{mag}/t/{threadId}` | `legacy/fediverse_pack_json` ([wave3CommFormatFediversePackJSON](../../../wave3_community.go#L1849-L1976)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]. |
+| `html` | `fediverse-pack` | `*` | `legacy/fediverse_pack_html` ([wave3CommExtractFediversePackHTML](../../../wave3_community.go#L1978-L2035)) | Migrate me: `needs-primitive:html-table-kv` — Multi-engine Mbin/Kbin/Pleroma/Akkoma SSR thread parser with Anubis PoW guard; twin-first. |
 
 ## Fixtures & Testing
 

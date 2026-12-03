@@ -18,7 +18,7 @@ Detects Squarespace Commerce storefronts structurally and formats ?format=json-p
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `squarespace-commerce` | `*` | `legacy/squarespace_html` ([ExtractSquarespaceCommerceHTML](../../../../catalog/squarespace.go#L533-L666)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `squarespace-commerce` | `*` | `legacy/squarespace_html` ([ExtractSquarespaceCommerceHTML](../../../../catalog/squarespace.go#L533-L666)) | Migrate me: `needs-primitive:html-select-all` — Universal Squarespace Commerce HTML engine parsing Static.SQUARESPACE_CONTEXT product state. |
 
 ## Fixtures & Testing
 

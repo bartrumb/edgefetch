@@ -18,7 +18,7 @@ Strictly read-only extractor for Klaviyo onsite company/form IDs, signup offer m
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `klaviyo-attentive-forms` | `*` | `legacy/klaviyo_attentive_forms_html` ([wave3StoreExtractKlaviyoAttentiveHTML](../../../wave3_store_addons.go#L1869-L2026)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `klaviyo-attentive-forms` | `*` | `legacy/klaviyo_attentive_forms_html` ([wave3StoreExtractKlaviyoAttentiveHTML](../../../wave3_store_addons.go#L1869-L2026)) | Migrate me: `needs-primitive:hydration-balanced-json` — Detects embedded Klaviyo company/form IDs and Attentive SMS signup units across script/DOM attributes. |
 
 ## Fixtures & Testing
 

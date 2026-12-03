@@ -22,7 +22,7 @@ Extracts ISO 5775 validated ETRTO sizes, imperial/French tire sizes, TPI, compou
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bicycle-tire-specs` | `*` | `legacy/bicycle_tire_specs_html` ([wave3CycExtractBicycleTireSpecsHTML](../../../wave3_cycling_components.go#L1630-L1773)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `bicycle-tire-specs` | `*` | `legacy/bicycle_tire_specs_html` ([wave3CycExtractBicycleTireSpecsHTML](../../../wave3_cycling_components.go#L1630-L1773)) | Migrate me: `needs-primitive:html-table-kv` — Extracts ETRTO ISO sizing, TPI, compound, tubeless, and PSI/bar pressure tables across tire OEMs. |
 
 ## Fixtures & Testing
 

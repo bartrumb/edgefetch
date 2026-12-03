@@ -29,6 +29,7 @@ routes:
       accept: application/json
       auth_mode: key
     uses: legacy/nyt_api_json
+    justification: "Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]."
 
   - match:
       hosts:
@@ -50,6 +51,7 @@ routes:
       accept: application/json
       auth_mode: key
     uses: legacy/nyt_api_json
+    justification: "Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]."
 
   - match:
       hosts:
@@ -78,6 +80,7 @@ routes:
       accept: application/json
       auth_mode: key
     uses: legacy/nyt_api_json
+    justification: "Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]."
 
 htmlRoutes:
   - id: nyt-api
@@ -87,3 +90,4 @@ htmlRoutes:
         - nytimes.com
       exactSegments: false
     uses: legacy/nyt_html
+    justification: "Key-gated NYT adapter delegating HTML article fallback to Go Readability engine."

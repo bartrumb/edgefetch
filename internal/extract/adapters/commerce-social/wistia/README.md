@@ -19,13 +19,14 @@ Extracts Wistia /embed/medias/{mediaId}.json twins and Wistia video HTML while r
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `wistia#twin-0` | hosts: `fast.wistia.com, fast.wistia.net`, `/embed/medias/{mediaId}` | `legacy/wistia_media_json` ([wave2dFormatWistiaMediaJSON](../../../wave2d_media_video.go#L1404-L1511)) | Migrate me: `needs-primitive:unit-bytes-duration` |
-| `twin` | `wistia#twin-1` | hosts: `fast.wistia.com, fast.wistia.net`, `/embed/iframe/{mediaId}` | `legacy/wistia_media_json` ([wave2dFormatWistiaMediaJSON](../../../wave2d_media_video.go#L1404-L1511)) | Migrate me: `needs-primitive:unit-bytes-duration` |
-| `html` | `wistia` | `*` | `legacy/wistia_html` ([wave2dRunWistiaHTML](../../../wave2d_media_video.go#L2863-L2871)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `wistia#twin-0` | hosts: `fast.wistia.com, fast.wistia.net`, `/embed/medias/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `wistia#twin-1` | hosts: `fast.wistia.com, fast.wistia.net`, `/embed/iframe/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `wistia` | `*` | `legacy/wistia_html` ([wave2dRunWistiaHTML](../../../wave2d_media_video.go#L2213-L2221)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Twin-first Wistia adapter sharing Go video JSON-LD/Readability helper without HTML fixture. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/route-0.json`](./fixtures/route-0.json)
 
 ```bash
 npm --prefix hub run adapter:test -- wistia

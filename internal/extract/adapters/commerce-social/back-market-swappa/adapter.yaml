@@ -25,4 +25,65 @@ htmlRoutes:
         - pathPrefix: /buy/
         - pathPrefix: /listing/
         - pathPrefix: /listings/
-    uses: legacy/back_market_swappa_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [swappa, back market]
+        extraNotFoundSubstrings: [product not found, sorry, you have been blocked]
+        requireVars: [name]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [Product, ProductGroup]
+          tables:
+            specs:
+              css: table
+              mode: kv
+              maxRows: 16
+      vars:
+        name: { jsonLdPaths: [name], sliceMax: 240 }
+        brand: { jsonLdPaths: [brand.name, brand], sliceMax: 120 }
+        sku: { jsonLdPaths: [sku], sliceMax: 80 }
+        desc: { jsonLdPaths: [description], metaKeys: [description, og:description], sliceMax: 1600 }
+        metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
+        lowRaw: { jsonLdPaths: [offers.lowPrice, offers.0.lowPrice] }
+        highRaw: { jsonLdPaths: [offers.highPrice, offers.0.highPrice] }
+        lowPrice: { whenVars: [lowRaw], template: "{lowRaw}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+        highPrice: { whenVars: [highRaw], template: "{highRaw}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+        singleRaw: { jsonLdPaths: [offers.price, offers.0.price] }
+        price: { whenVars: [singleRaw], template: "{singleRaw}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+        currency: { jsonLdPaths: [offers.priceCurrency, offers.0.priceCurrency], default: USD }
+        priceRange: { whenVars: [lowPrice, highPrice], template: "{lowPrice} - {highPrice} {currency}" }
+        priceSingle: { whenVars: [price], template: "{price} {currency}" }
+        offerCount: { jsonLdPaths: [offers.offerCount, offers.0.offerCount] }
+        ratingVal: { jsonLdPaths: [aggregateRating.ratingValue] }
+        reviewCount: { jsonLdPaths: [aggregateRating.reviewCount, aggregateRating.ratingCount] }
+        ratingDisp: { whenVars: [ratingVal, reviewCount], template: "{ratingVal} ({reviewCount} reviews)", fallbackVar: ratingVal }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: metaDesc
+        authorVar: brand
+        bullets:
+          - { label: Brand, template: "{brand}", whenVar: brand }
+          - { label: Price Range, template: "{priceRange}", whenVar: priceRange }
+          - { label: Price, template: "{priceSingle}", whenVar: priceSingle, unlessVar: priceRange }
+          - { label: Offer Count, template: "{offerCount}", whenVar: offerCount }
+          - { label: Rating, template: "{ratingDisp}", whenVar: ratingDisp }
+          - { label: SKU, template: "{sku}", whenVar: sku }
+        sections:
+          - heading: Specifications
+            kvTable:
+              path: specs
+              keyHeader: Spec
+              valueHeader: Value
+              includeRest: true
+          - { heading: Description, textVar: desc, whenVar: desc }
+        recordFields:
+          brand: "{brand}"
+          currency: "{currency}"
+          highPrice: "{highPrice}"
+          lowPrice: "{lowPrice}"
+          offerCount: "{offerCount}"
+          price: "{price}"
+          title: "{name}"

@@ -18,3 +18,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/specialized_html
+    justification: "Extracts Specialized rider-care geometry matrices, part numbers, and Turbo e-bike specs."

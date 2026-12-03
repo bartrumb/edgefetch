@@ -33,6 +33,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ncaa_espn_json
+    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
   - match:
       hosts:
         - site.web.api.espn.com
@@ -43,6 +44,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ncaa_espn_json
+    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
   - match:
       hosts:
         - site.api.espn.com
@@ -53,6 +55,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ncaa_espn_json
+    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
   - match:
       hosts:
         - data.ncaa.com
@@ -63,6 +66,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ncaa_espn_json
+    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
 htmlRoutes:
   - id: ncaa-espn
     match:
@@ -72,3 +76,4 @@ htmlRoutes:
         - ncaa.com
         - www.ncaa.com
     uses: legacy/ncaa_espn_html
+    justification: "Twin-first NCAA/ESPN scoreboard and boxscore parser with multi-sport hydration state."

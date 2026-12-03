@@ -28,3 +28,4 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/yelp_fusion_json
+    justification: "Emits typed boolean isClosed, float64 rating, and int reviewCount in records[] plus formatted multi-line street address."

@@ -19,7 +19,7 @@ Extracts help-center articles, topic indexes, and Q&A content from Gorgias (__NE
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `gorgias-reamaze` | `*` | `legacy/gorgias_reamaze_html` ([wave3StoreExtractGorgiasReamazeHTML](../../../wave3_store_addons.go#L1590-L1865)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `gorgias-reamaze` | `*` | `legacy/gorgias_reamaze_html` ([wave3StoreExtractGorgiasReamazeHTML](../../../wave3_store_addons.go#L1590-L1865)) | Migrate me: `needs-primitive:hydration-balanced-json` — Multi-widget helpdesk/chat detector across Gorgias, Re:amaze, Tidio, and Crisp storefront scripts. |
 
 ## Fixtures & Testing
 

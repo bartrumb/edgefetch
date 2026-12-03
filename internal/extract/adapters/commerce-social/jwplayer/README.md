@@ -18,14 +18,16 @@ Extracts JW Player CDN v2 media/playlist JSON twins, /previews/{mediaId} redirec
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `jwplayer#twin-0` | hosts: `cdn.jwplayer.com`, `/v2/{kind}/{mediaId}` | `legacy/jwplayer_json` ([wave2dFormatJWPlayerJSON](../../../wave2d_media_video.go#L1637-L1746)) | Migrate me: `needs-primitive:array-filter` |
-| `twin` | `jwplayer#twin-1` | hosts: `cdn.jwplayer.com`, `/previews/{mediaId}` | `legacy/jwplayer_json` ([wave2dFormatJWPlayerJSON](../../../wave2d_media_video.go#L1637-L1746)) | Migrate me: `needs-primitive:array-filter` |
-| `twin` | `jwplayer#twin-2` | hosts: `content.jwplatform.com`, `/feeds/{mediaFile}` | `legacy/jwplayer_json` ([wave2dFormatJWPlayerJSON](../../../wave2d_media_video.go#L1637-L1746)) | Migrate me: `needs-primitive:array-filter` |
-| `html` | `jwplayer` | `*` | `legacy/jwplayer_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L2765-L2861)) | Migrate me: `needs-primitive:date-format` |
+| `twin` | `jwplayer#twin-0` | hosts: `cdn.jwplayer.com`, `/v2/{kind}/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `jwplayer#twin-1` | hosts: `cdn.jwplayer.com`, `/previews/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `jwplayer#twin-2` | hosts: `content.jwplatform.com`, `/feeds/{mediaFile}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `jwplayer` | `*` | `legacy/jwplayer_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L2115-L2211)) | Migrate me: `needs-primitive:date-format` — Thin 2-line wrapper around shared Go wave2dRunVideoHTML extractor; twin-first without HTML fixture. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/route-0.json`](./fixtures/route-0.json)
+- [`fixtures/route-2.json`](./fixtures/route-2.json)
 
 ```bash
 npm --prefix hub run adapter:test -- jwplayer

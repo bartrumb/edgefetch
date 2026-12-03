@@ -48,7 +48,7 @@ func TestWave2dRetailDispatchPredicates(t *testing.T) {
 		t.Fatalf("IsWave2dRetailJSONMode(unknown_json) = true, want false")
 	}
 
-	for _, m := range []string{"google_shopping_feed_xml", "product_feed_discovery_xml"} {
+	for _, m := range []string{"google_shopping_feed_xml"} {
 		if !IsWave2dRetailTextMode(m) {
 			t.Fatalf("IsWave2dRetailTextMode(%q) = false, want true", m)
 		}
@@ -304,20 +304,28 @@ func TestWave2dRetailFeedXMLFormatters(t *testing.T) {
 		t.Fatalf("google_shopping_feed_xml must reject job feeds with <g:employer>")
 	}
 
-	// #144 Product Feed Discovery: Atom, RSS, and Sitemap
+	// #144 Product Feed Discovery dsl:2: Atom, RSS, and Sitemap
+	pfdRaw, errPFD := os.ReadFile(resolveManifestPath("product-feed-discovery"))
+	if errPFD != nil {
+		t.Fatalf("read product-feed-discovery.yaml: %v", errPFD)
+	}
+	pfdManifest, errPFDM := ParseDeclarativeYAMLManifest(pfdRaw)
+	if errPFDM != nil {
+		t.Fatalf("parse product-feed-discovery.yaml: %v", errPFDM)
+	}
 	atom := `<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Storefront Atom Feed</title><entry><id>PFD-1</id><title>Titanium Thru-Axle</title><link rel="alternate" href="https://store.example.com/products/thru-axle"/><updated>2026-11-28T00:00:00Z</updated></entry></feed>`
-	if r, o := FormatWave2dRetailTextMode("product_feed_discovery_xml", atom, nil, "https://store.example.com/products.atom"); !o || !strings.Contains(r, "Titanium Thru-Axle") {
-		t.Fatalf("product_feed_discovery_xml Atom failed: ok=%v raw=%s", o, r)
+	if d, o := FormatTwinOnManifest(pfdManifest, "https://store.example.com/products.atom", atom, "https://store.example.com/products.atom"); !o || d == nil || !strings.Contains(d.Markdown, "Titanium Thru-Axle") {
+		t.Fatalf("product-feed-discovery dsl:2 Atom failed: ok=%v doc=%+v", o, d)
 	}
 	sitemap := `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><url><loc>https://www.gymshark.com/products/crest-hoodie</loc><lastmod>2026-11-27T10:00:00Z</lastmod><image:image><image:title>Crest Hoodie</image:title></image:image></url></urlset>`
-	if r, o := FormatWave2dRetailTextMode("product_feed_discovery_xml", sitemap, nil, "https://www.gymshark.com/sitemap_products_1.xml"); !o || !strings.Contains(r, "Crest Hoodie") {
-		t.Fatalf("product_feed_discovery_xml Sitemap failed: ok=%v raw=%s", o, r)
+	if d, o := FormatTwinOnManifest(pfdManifest, "https://www.gymshark.com/sitemap_products_1.xml", sitemap, "https://www.gymshark.com/sitemap_products_1.xml"); !o || d == nil || !strings.Contains(d.Markdown, "Crest Hoodie") {
+		t.Fatalf("product-feed-discovery dsl:2 Sitemap failed: ok=%v doc=%+v", o, d)
 	}
 	// Reject empty XML and HTML 404
-	if _, o := FormatWave2dRetailTextMode("product_feed_discovery_xml", `<rss><channel></channel></rss>`, nil, "https://store.example.com/feed/"); o {
+	if _, o := FormatTwinOnManifest(pfdManifest, "https://store.example.com/feed/", `<rss><channel></channel></rss>`, "https://store.example.com/feed/"); o {
 		t.Fatalf("must reject empty RSS feed")
 	}
-	if _, o := FormatWave2dRetailTextMode("product_feed_discovery_xml", `<!doctype html><html><head><title>404 Not Found</title></head><body>Not Found</body></html>`, nil, "https://store.example.com/feed/"); o {
+	if _, o := FormatTwinOnManifest(pfdManifest, "https://store.example.com/feed/", `<!doctype html><html><head><title>404 Not Found</title></head><body>Not Found</body></html>`, "https://store.example.com/feed/"); o {
 		t.Fatalf("must reject HTML error page")
 	}
 }
@@ -372,10 +380,18 @@ func TestWave2dRetailHTMLExtractorsAndFitment(t *testing.T) {
 		t.Fatalf("hardware_farm_specs_html Apollo failed: ok=%v raw=%s", o, r)
 	}
 
-	// #144 Product Feed Discovery must reject SAP RMK job feeds containing <g:employer> / <g:job_title>
+	// #144 Product Feed Discovery dsl:2 must reject SAP RMK job feeds containing <g:employer> / <g:job_title>
+	pfdRaw, errPFD := os.ReadFile(resolveManifestPath("product-feed-discovery"))
+	if errPFD != nil {
+		t.Fatalf("read product-feed-discovery.yaml: %v", errPFD)
+	}
+	pfdManifest, errPFDM := ParseDeclarativeYAMLManifest(pfdRaw)
+	if errPFDM != nil {
+		t.Fatalf("parse product-feed-discovery.yaml: %v", errPFDM)
+	}
 	sapRmkFeed := `<?xml version="1.0"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>Careers</title><item><title>Engineer</title><link>https://jobs.example.com/1</link><g:employer>Acme</g:employer><g:job_title>Staff Engineer</g:job_title></item></channel></rss>`
-	if _, ok := FormatWave2dRetailJSONMode("product_feed_discovery_xml", []byte(sapRmkFeed), nil, "https://www.gymshark.com/feed/"); ok {
-		t.Fatalf("product_feed_discovery_xml must reject SAP RMK job feeds with g:employer / g:job_title")
+	if _, ok := FormatTwinOnManifest(pfdManifest, "https://www.gymshark.com/feed/", sapRmkFeed, "https://www.gymshark.com/feed/"); ok {
+		t.Fatalf("product-feed-discovery dsl:2 must reject SAP RMK job feeds with g:employer / g:job_title")
 	}
 
 	// #136 / #167 Entity-encoded ld&#x2B;json & ld&#43;json must match IsJSONLDScriptAttr & ExtractDetectOnlyProductJSONLD

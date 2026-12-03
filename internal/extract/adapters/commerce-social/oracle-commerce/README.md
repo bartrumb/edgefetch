@@ -19,10 +19,10 @@ Extracts Oracle Commerce Cloud /ccstore/v1 and /ccstoreui/v1 product and search 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `oracle-commerce#twin-0` | `/ccstore/v1/products/{productId}` | `legacy/oracle_commerce_product` ([FormatOracleCommerceProductJSON](../../../../catalog/wave2a_commerce.go#L749-L1026)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `oracle-commerce#twin-1` | `/ccstoreui/v1/products/{productId}` | `legacy/oracle_commerce_product` ([FormatOracleCommerceProductJSON](../../../../catalog/wave2a_commerce.go#L749-L1026)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `oracle-commerce#twin-2` | equals: `/ccstore/v1/search` | `legacy/oracle_commerce_product` ([FormatOracleCommerceProductJSON](../../../../catalog/wave2a_commerce.go#L749-L1026)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `oracle-commerce` | `*` | `legacy/oracle_commerce_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` |
+| `twin` | `oracle-commerce#twin-0` | `/ccstore/v1/products/{productId}` | `legacy/oracle_commerce_product` ([FormatOracleCommerceProductJSON](../../../../catalog/wave2a_commerce.go#L749-L1026)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures). |
+| `twin` | `oracle-commerce#twin-1` | `/ccstoreui/v1/products/{productId}` | `legacy/oracle_commerce_product` ([FormatOracleCommerceProductJSON](../../../../catalog/wave2a_commerce.go#L749-L1026)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures). |
+| `twin` | `oracle-commerce#twin-2` | equals: `/ccstore/v1/search` | `legacy/oracle_commerce_product` ([FormatOracleCommerceProductJSON](../../../../catalog/wave2a_commerce.go#L749-L1026)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures). |
+| `html` | `oracle-commerce` | `*` | `legacy/oracle_commerce_html` ([extractGenericCommerceProductHTML](../../../../catalog/wave2a_commerce.go#L1536-L1751)) | Migrate me: `needs-primitive:currency-format` — Universal Oracle Commerce ATG/OCC HTML engine parsing clientConfiguration and product JSON-LD. |
 
 ## Fixtures & Testing
 

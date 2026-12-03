@@ -73,9 +73,6 @@ var wave3MediaNegShellOpts = waveNegativeShellOpts{
 		"please enter your birth date to continue",
 	},
 	CustomCheck: func(mode, rawHTML, probeLower, _, title string, _ bool) bool {
-		if mode == "steam_store_html" && strings.EqualFold(strings.TrimSpace(title), "Welcome to Steam") {
-			return true
-		}
 		if mode == "genius_lyrics_html" && strings.EqualFold(strings.TrimSpace(title), "Genius") {
 			if !strings.Contains(probeLower, "data-lyrics-container") && !strings.Contains(probeLower, "__preloaded_state__") &&
 				indexFoldASCIIExtract(rawHTML, "data-lyrics-container") < 0 && indexFoldASCIIExtract(rawHTML, "__preloaded_state__") < 0 {
@@ -173,13 +170,11 @@ func registerWave3MediaLyricsHTMLModes() {
 	for _, mode := range []string{
 		"tmdb_html",
 		"imdb_datasets_html",
-		"tvmaze_html",
 		"musicbrainz_html",
 		"discogs_html",
 		"podcast_index_html",
 		"spotify_html",
 		"setlist_lastfm_html",
-		"steam_store_html",
 		"igdb_html",
 		"bandcamp_html",
 		"genius_lyrics_html",
@@ -191,18 +186,16 @@ func registerWave3MediaLyricsHTMLModes() {
 	}
 }
 
-// IsWave3MediaLyricsHTMLMode reports whether mode is one of the 12 Category R HTML modes (#375-#386).
+// IsWave3MediaLyricsHTMLMode reports whether mode is one of the Category R HTML modes (#375-#386).
 func IsWave3MediaLyricsHTMLMode(mode string) bool {
 	switch mode {
 	case "tmdb_html",
 		"imdb_datasets_html",
-		"tvmaze_html",
 		"musicbrainz_html",
 		"discogs_html",
 		"podcast_index_html",
 		"spotify_html",
 		"setlist_lastfm_html",
-		"steam_store_html",
 		"igdb_html",
 		"bandcamp_html",
 		"genius_lyrics_html":
@@ -222,7 +215,6 @@ func IsWave3MediaLyricsJSONMode(mode string) bool {
 		"discogs_json",
 		"podcast_index_json",
 		"spotify_api_json",
-		"spotify_oembed_json",
 		"setlist_fm_json",
 		"lastfm_json",
 		"steam_store_json",
@@ -244,7 +236,7 @@ func wave3MediaDefaultExtractorID(mode string) string {
 		return "tmdb"
 	case "imdb_datasets_html", "imdb_datasets_tsv":
 		return "imdb-datasets"
-	case "tvmaze_html", "tvmaze_json":
+	case "tvmaze_json":
 		return "tvmaze"
 	case "musicbrainz_html", "musicbrainz_json", "coverart_archive_json":
 		return "musicbrainz-coverart"
@@ -252,11 +244,11 @@ func wave3MediaDefaultExtractorID(mode string) string {
 		return "discogs"
 	case "podcast_index_html", "podcast_index_json":
 		return "podcast-index"
-	case "spotify_html", "spotify_api_json", "spotify_oembed_json":
+	case "spotify_html", "spotify_api_json":
 		return "spotify-web-api"
 	case "setlist_lastfm_html", "setlist_fm_json", "lastfm_json":
 		return "setlist-lastfm"
-	case "steam_store_html", "steam_store_json":
+	case "steam_store_json":
 		return "steam-store"
 	case "igdb_html", "igdb_json":
 		return "igdb"
@@ -304,8 +296,6 @@ func Wave3MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 		res = wave3MediaExtractTMDBHTML(rawHTML, baseURL, extractorID)
 	case "imdb_datasets_html":
 		res = wave3MediaExtractIMDbDatasetsHTML(rawHTML, baseURL, extractorID)
-	case "tvmaze_html":
-		res = wave3MediaExtractTVmazeHTML(rawHTML, baseURL, extractorID)
 	case "musicbrainz_html":
 		res = wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID)
 	case "discogs_html":
@@ -316,8 +306,6 @@ func Wave3MediaLyricsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 		res = wave3MediaExtractSpotifyHTML(rawHTML, baseURL, extractorID)
 	case "setlist_lastfm_html":
 		res = wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID)
-	case "steam_store_html":
-		res = wave3MediaExtractSteamStoreHTML(rawHTML, baseURL, extractorID)
 	case "bandcamp_html":
 		res = wave3MediaExtractBandcampHTML(rawHTML, baseURL, extractorID)
 	case "genius_lyrics_html":
@@ -380,8 +368,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave3MediaFormatPodcastIndexJSON(parsed, origURL)
 	case "spotify_api_json":
 		doc, handled = wave3MediaFormatSpotifyAPIJSON(parsed, origURL)
-	case "spotify_oembed_json":
-		doc, handled = wave3MediaFormatSpotifyOEmbedJSON(parsed, origURL)
 	case "setlist_fm_json":
 		doc, handled = wave3MediaFormatSetlistFmJSON(parsed, origURL)
 	case "lastfm_json":
@@ -452,11 +438,6 @@ func wave3MediaMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 			strings.Contains(probeLower, "imdb") ||
 			strings.Contains(probeLower, "datasets.imdbws.com") ||
 			strings.Contains(probeLower, "__next_data__")
-	case "tvmaze_html":
-		return strings.Contains(urlLower, "tvmaze.com") ||
-			strings.Contains(probeLower, "tvmaze") ||
-			strings.Contains(probeLower, "general-info-panel") ||
-			strings.Contains(probeLower, "application/ld+json")
 	case "musicbrainz_html":
 		return strings.Contains(urlLower, "musicbrainz.org") ||
 			strings.Contains(probeLower, "musicbrainz") ||
@@ -487,11 +468,6 @@ func wave3MediaMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 			strings.Contains(probeLower, "songpart") ||
 			strings.Contains(probeLower, "last.fm") ||
 			strings.Contains(probeLower, "music:")
-	case "steam_store_html":
-		return strings.Contains(urlLower, "store.steampowered.com") ||
-			strings.Contains(probeLower, "apphubappname") ||
-			strings.Contains(probeLower, "game_description_snippet") ||
-			strings.Contains(probeLower, "steampowered")
 	case "igdb_html":
 		return strings.Contains(urlLower, "igdb.com") ||
 			strings.Contains(probeLower, "igdb") ||
@@ -1223,7 +1199,7 @@ func wave3MediaExtractIMDbDatasetsHTML(rawHTML, baseURL, extractorID string) *De
 	}
 }
 
-// ── #377 TVmaze (`tvmaze_json`, `tvmaze_html`) ───────────────────────────────────────────────────
+// ── #377 TVmaze (`tvmaze_json`) ──────────────────────────────────────────────────────────────────
 
 func wave3MediaFormatTVmazeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if arr, isArr := parsed.([]any); isArr {
@@ -1421,62 +1397,6 @@ func wave3MediaFormatTVmazeJSON(parsed any, origURL string) (*DeclarativeFormatt
 		Links:         links,
 		Records:       []map[string]any{rec},
 	}, true
-}
-
-func wave3MediaExtractTVmazeHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)
-	var tvObj map[string]any
-	for _, obj := range ldObjs {
-		if waveCommonHasJSONLDType(obj, "TVSeries", "TVEpisode", "Person") {
-			tvObj = obj
-			break
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
-	if tvObj != nil {
-		if n := wave3MediaPlain(tvObj["name"], 240); n != "" {
-			title = n
-		}
-	}
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	var bullets []string
-	if tvObj != nil {
-		if d := wave3MediaPlain(tvObj["description"], 1600); d != "" {
-			desc = d
-		}
-		if dp := wave3MediaPlain(tvObj["datePublished"], 32); dp != "" {
-			bullets = append(bullets, "- **Published**: "+escapeDeclMarkdownBrackets(dp))
-		}
-	}
-	if doc != nil {
-		if sum := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#general-info-panel p, .show-summary")), 1600); sum != "" && desc == "" {
-			desc = sum
-		}
-		if info := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#general-info-panel")), 600); info != "" && len(bullets) == 0 {
-			bullets = append(bullets, "- **Info**: "+escapeDeclMarkdownBrackets(info))
-		}
-	}
-	if len(bullets) == 0 && desc == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, "## Summary\n\n"+escapeDeclPlainTextPreservingNewlines(desc))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(desc, 260),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Records:     []map[string]any{{"title": title}},
-	}
 }
 
 // ── #378 MusicBrainz & Cover Art Archive ─────────────────────────────────────────────────────────
@@ -2179,7 +2099,7 @@ func wave3MediaFormatPodcastIndexJSON(parsed any, origURL string) (*DeclarativeF
 	return nil, false
 }
 
-// ── #381 Spotify (`spotify_api_json`, `spotify_oembed_json`, `spotify_html`) ─────────────────────
+// ── #381 Spotify (`spotify_api_json`, `spotify_html`) ───────────────────────────────────────────
 
 func wave3MediaFormatSpotifyAPIJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
@@ -2285,51 +2205,6 @@ func wave3MediaFormatSpotifyAPIJSON(parsed any, origURL string) (*DeclarativeFor
 		Markdown:      strings.Join(blocks, "\n\n"),
 		Links:         links,
 		Records:       []map[string]any{rec},
-	}, true
-}
-
-func wave3MediaFormatSpotifyOEmbedJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-	title := wave3MediaPlain(obj["title"], 240)
-	if title == "" {
-		return nil, false
-	}
-	provider := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["provider_name"], 64), "Spotify")
-	oType := wave3MediaPlain(obj["type"], 32)
-	iframeURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(obj["iframe_url"]), origURL)
-	thumbURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(obj["thumbnail_url"]), origURL)
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3MediaAddLink(&links, seen, iframeURL, origURL)
-	wave3MediaAddLink(&links, seen, thumbURL, origURL)
-
-	var bullets []string
-	bullets = append(bullets, "- **Provider**: "+escapeDeclMarkdownBrackets(provider))
-	if oType != "" {
-		bullets = append(bullets, "- **Type**: "+escapeDeclMarkdownBrackets(oType))
-	}
-	if iframeURL != "" {
-		bullets = append(bullets, "- **Embed URL**: "+iframeURL)
-	}
-	if thumbURL != "" {
-		bullets = append(bullets, "- **Thumbnail**: "+thumbURL)
-	}
-	rec := map[string]any{
-		"title":    title,
-		"provider": provider,
-	}
-	if iframeURL != "" {
-		rec["embedUrl"] = iframeURL
-	}
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n"),
-		Links:    links,
-		Records:  []map[string]any{rec},
 	}, true
 }
 
@@ -2737,7 +2612,7 @@ func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID 
 	}
 }
 
-// ── #383 Steam Store (`steam_store_json`, `steam_store_html`) ────────────────────────────────────
+// ── #383 Steam Store (`steam_store_json`) ────────────────────────────────────────────────────────
 
 func wave3MediaFormatSteamStoreJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
@@ -2957,56 +2832,6 @@ func wave3MediaFormatSteamStoreJSON(parsed any, origURL string) (*DeclarativeFor
 	}
 
 	return nil, false
-}
-
-func wave3MediaExtractSteamStoreHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	title := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#appHubAppName, .apphub_AppName")), 240)
-	if title == "" {
-		title = waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
-	}
-	if title == "" {
-		return nil
-	}
-	desc := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".game_description_snippet")), 1200)
-	if desc == "" {
-		desc = waveCommonExtractMetaDesc(rawHTML)
-	}
-	price := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".game_purchase_price, .discount_final_price")), 48)
-	relDate := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(".release_date .date")), 48)
-
-	var bullets []string
-	if price != "" {
-		bullets = append(bullets, "- **Price**: "+escapeDeclMarkdownBrackets(price))
-	}
-	if relDate != "" {
-		bullets = append(bullets, "- **Release Date**: "+escapeDeclMarkdownBrackets(relDate))
-	}
-	if len(bullets) == 0 && desc == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+escapeDeclPlainTextPreservingNewlines(desc))
-	}
-	rec := map[string]any{"title": title}
-	if price != "" {
-		rec["price"] = price
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		PublishedTime: relDate,
-		Description:   sliceRunesMax(desc, 260),
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Records:       []map[string]any{rec},
-	}
 }
 
 // ── #384 IGDB (`igdb_json`, `igdb_html`) ─────────────────────────────────────────────────────────

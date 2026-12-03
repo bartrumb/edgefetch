@@ -19,9 +19,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/arc_xp_ans
+    justification: "Shared Go companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (0 Go LOC removable; no live fixture)."
 
 htmlRoutes:
   - id: arc-xp
     match:
       exactSegments: false
     uses: legacy/arc_xp_html
+    justification: "Unescapes Fusion.globalContent ANS story elements into full Markdown prose and bylines."

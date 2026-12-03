@@ -18,9 +18,65 @@ htmlRoutes:
   - id: bicycle-blue-book
     match:
       anyOf:
-        - pathEquals:
-            - /value-guide
+        - pathEquals: [/value-guide]
         - pathPrefix: /value-guide/
         - pathPrefix: /marketplace/
         - pathPrefix: /listing/
-    uses: legacy/bicycle_blue_book_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [bicycle blue book]
+        requireVars: [title, hasValOrModels]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [ItemList]
+      vars:
+        title: { cssText: [h1, title], stripRegexSuffix: "\\s*[-|]\\s*Bicycle Blue Book.*$", sliceMax: 220 }
+        desc: { metaKeys: [description, og:description], sliceMax: 1200 }
+        metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
+        msrpRaw: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)Original MSRP\\s*\\$([0-9,]+)", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
+        msrp: { whenVars: [msrpRaw], template: "${msrpRaw}" }
+        usedLo: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)(?:Previous )?used estimate\\s*\\$([0-9,]+)\\s*-\\s*\\$[0-9,]+", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
+        usedHi: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)(?:Previous )?used estimate\\s*\\$[0-9,]+\\s*-\\s*\\$([0-9,]+)", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
+        usedRange: { whenVars: [usedLo, usedHi], template: "${usedLo} - ${usedHi}" }
+        tradeInRaw: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)Trade-in Value\\s*\\$([0-9,]+)", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
+        tradeIn: { whenVars: [tradeInRaw], template: "${tradeInRaw}" }
+        trendRaw: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)12-month projected trend\\s*([+-]?\\s*[0-9.]+)\\s*%", group: 1 }, steps: [{ op: replaceLiteral, from: " ", to: "" }] }
+        trend: { whenVars: [trendRaw], template: "{trendRaw}%" }
+        hasModel: { jsonLdPaths: [itemListElement.0.name, itemListElement.0.item.name] }
+        hasValOrModels: { coalesceVars: [msrp, usedRange, tradeIn, trend, hasModel] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: metaDesc
+        bullets:
+          - { label: Original MSRP, template: "{msrp}", whenVar: msrp }
+          - { label: Used Estimate Range, template: "{usedRange}", whenVar: usedRange }
+          - { label: Trade-In Value, template: "{tradeIn}", whenVar: tradeIn }
+          - { label: 12-Month Projected Trend, template: "{trend}", whenVar: trend }
+        sections:
+          - heading: Models
+            arrayPath: "$jsonLd.itemListElement"
+            limit: 25
+            itemVars:
+              mTitle: { paths: [item.name, name], sliceMax: 180 }
+              mUrl: { paths: [item.url, url], steps: [{ op: resolveUrl }], requireHttps: true }
+              mPrice: { paths: [item.offers.price] }
+              mCond: { paths: [item.offers.itemCondition], steps: [{ op: trimPrefix, prefix: "https://schema.org/" }] }
+            requireItemVar: mTitle
+            collectLinkVars: [mUrl]
+            columns:
+              - { header: Model, template: "{mTitle}" }
+              - { header: Price, template: "{mPrice}" }
+              - { header: Condition, template: "{mCond}" }
+            recordFields:
+              title: "{mTitle}"
+              url: "{mUrl}"
+          - { heading: Overview, textVar: desc, whenVar: desc }
+        recordFields:
+          msrp: "{msrp}"
+          projectedTrend12Mo: "{trend}"
+          title: "{title}"
+          tradeInValue: "{tradeIn}"
+          usedEstimateRange: "{usedRange}"

@@ -37,6 +37,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/shopify_catalog_page
+    justification: "Shared multi-platform internal/catalog Shopify pagination and variant normalization engine."
 
   - match:
       hosts:
@@ -54,6 +55,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/shopify_product
+    justification: "Shared multi-platform internal/catalog Shopify product JSON normalization and variant matrix engine."
 
   - match:
       hosts:
@@ -70,6 +72,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/shopify_product_js
+    justification: "Shared multi-platform internal/catalog Shopify .js cents-price and variant matrix normalization engine."
 
 htmlRoutes:
   - id: used-bikes-shopify
@@ -78,3 +81,4 @@ htmlRoutes:
         - pathPrefix: /products/
         - pathPrefix: /collections/
     uses: legacy/used_bikes_shopify_html
+    justification: "Validates GTIN check digits and merges Upway Hydrogen/TPC <dl> and 2-col <table> bike specs."

@@ -141,8 +141,6 @@ func TestWave3CyclingOEMsModesAndExtractors(t *testing.T) {
 	RegisterWave3CyclingOEMsHTMLModes()
 
 	expectedHTMLModes := []string{
-		"cargo_ebike_oems_html",
-		"us_ebike_oems_html",
 		"qbp_frame_brands_html",
 		"mtb_geometry_brands_html",
 		"geometrygeeks_99spokes_html",
@@ -262,8 +260,8 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 	}
 
 	modeForID := map[string]string{
-		"cargo-ebike-oems":       "cargo_ebike_oems_html",
-		"us-ebike-oems":          "us_ebike_oems_html",
+		"cargo-ebike-oems":       "dsl_v2",
+		"us-ebike-oems":          "dsl_v2",
 		"qbp-frame-brands":       "qbp_frame_brands_html",
 		"mtb-geometry-brands":    "mtb_geometry_brands_html",
 		"geometrygeeks-99spokes": "geometrygeeks_99spokes_html",
@@ -271,6 +269,29 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 		"ul-product-iq":          "ul_product_iq_html",
 		"e-bike-state-laws":      "e_bike_state_laws_html",
 		"cpsc-ebike-incidents":   "cpsc_ebike_incidents_json",
+	}
+
+	loadO2Manifest := func(slug string) *DeclarativeAdapterManifest {
+		t.Helper()
+		rawM, errM := os.ReadFile(resolveManifestPath(slug))
+		if errM != nil {
+			t.Fatalf("read %s.yaml: %v", slug, errM)
+		}
+		m, errP := ParseDeclarativeYAMLManifest(rawM)
+		if errP != nil {
+			t.Fatalf("parse %s.yaml: %v", slug, errP)
+		}
+		return m
+	}
+	runO2HTML := func(id, mode, payload, rawURL string) *DeclarativePostFetchResult {
+		if mode == "dsl_v2" {
+			res, ok := ExtractHTMLOnManifest(loadO2Manifest(id), payload, rawURL, "", nil)
+			if !ok {
+				return nil
+			}
+			return res
+		}
+		return Wave3CyclingOEMsRunHTML(mode, payload, rawURL, id)
 	}
 
 	for id, mode := range modeForID {
@@ -287,6 +308,11 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 		}
 		if len(fx.NegativeCases) < 4 {
 			t.Fatalf("%s.json must have >= 4 negativeCases, got %d", id, len(fx.NegativeCases))
+		}
+
+		var preloadedM *DeclarativeAdapterManifest
+		if mode == "dsl_v2" {
+			preloadedM = loadO2Manifest(id)
 		}
 
 		start := time.Now()
@@ -320,7 +346,12 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 				}
 			}
 		} else {
-			res := Wave3CyclingOEMsRunHTML(mode, fx.MockPayload, fx.InputURL, id)
+			var res *DeclarativePostFetchResult
+			if mode == "dsl_v2" {
+				res, _ = ExtractHTMLOnManifest(preloadedM, fx.MockPayload, fx.InputURL, "", nil)
+			} else {
+				res = runO2HTML(id, mode, fx.MockPayload, fx.InputURL)
+			}
 			if res == nil {
 				t.Fatalf("%s golden HTML mode returned nil", id)
 			}
@@ -340,7 +371,13 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 				if ncURL == "" {
 					ncURL = fx.InputURL
 				}
-				if negRes := Wave3CyclingOEMsRunHTML(mode, nc.Payload, ncURL, id); negRes != nil {
+				var negRes *DeclarativePostFetchResult
+				if mode == "dsl_v2" {
+					negRes, _ = ExtractHTMLOnManifest(preloadedM, nc.Payload, ncURL, "", nil)
+				} else {
+					negRes = runO2HTML(id, mode, nc.Payload, ncURL)
+				}
+				if negRes != nil {
 					t.Fatalf("%s negativeCase %q must return nil, got: %+v", id, nc.Name, negRes)
 				}
 			}
@@ -362,8 +399,8 @@ func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *te
 		mode string
 		url  string
 	}{
-		{"cargo-ebike-oems", "cargo_ebike_oems_html", "https://www.ternbicycles.com/en/bikes/473/gsd"},
-		{"us-ebike-oems", "us_ebike_oems_html", "https://www.gazellebikes.com/en-us/models/gazelle-arroyo"},
+		{"cargo-ebike-oems", "dsl_v2", "https://www.ternbicycles.com/en/bikes/473/gsd"},
+		{"us-ebike-oems", "dsl_v2", "https://www.gazellebikes.com/en-us/models/gazelle-arroyo"},
 		{"qbp-frame-brands", "qbp_frame_brands_html", "https://www.salsacycles.com/products/fargo"},
 		{"mtb-geometry-brands", "mtb_geometry_brands_html", "https://www.ibiscycles.com/bikes/ripmo"},
 		{"geometrygeeks-99spokes", "geometrygeeks_99spokes_html", "https://geometrygeeks.bike/bike/test/"},
@@ -374,8 +411,24 @@ func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *te
 	}
 
 	for _, mc := range modeCases {
+		var m *DeclarativeAdapterManifest
+		if mc.mode == "dsl_v2" {
+			rawM, errM := os.ReadFile(resolveManifestPath(mc.id))
+			if errM != nil {
+				t.Fatalf("read %s.yaml: %v", mc.id, errM)
+			}
+			var errP error
+			m, errP = ParseDeclarativeYAMLManifest(rawM)
+			if errP != nil {
+				t.Fatalf("parse %s.yaml: %v", mc.id, errP)
+			}
+		}
 		start := time.Now()
-		_ = Wave3CyclingOEMsRunHTML(mc.mode, adversarialHTML, mc.url, mc.id)
+		if mc.mode == "dsl_v2" {
+			_, _ = ExtractHTMLOnManifest(m, adversarialHTML, mc.url, "", nil)
+		} else {
+			_ = Wave3CyclingOEMsRunHTML(mc.mode, adversarialHTML, mc.url, mc.id)
+		}
 		elapsed := time.Since(start)
 		t.Logf("h1+unclosed-div-100k %s: %v", mc.id, elapsed)
 		if elapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
@@ -419,12 +472,26 @@ func TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm(t *te
 
 func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 	registerWave3CyclingOEMsHTMLModes()
+	loadM := func(slug string) *DeclarativeAdapterManifest {
+		t.Helper()
+		raw, err := os.ReadFile(resolveManifestPath(slug))
+		if err != nil {
+			t.Fatalf("read %s.yaml: %v", slug, err)
+		}
+		m, err := ParseDeclarativeYAMLManifest(raw)
+		if err != nil {
+			t.Fatalf("parse %s.yaml: %v", slug, err)
+		}
+		return m
+	}
+	cargoManifest := loadM("cargo-ebike-oems")
+	usEbikeManifest := loadM("us-ebike-oems")
 
 	// 1. cargo-ebike-oems (r-m.de): concise product page with Brand+Price bullets & YouTube iframe MUST include body prose (>= 50 words, active)
 	rmHTML := `<!doctype html><html><head><title>Nevo5 | Riese &amp; Müller</title><meta name="description" content="Comfort step-through cargo and touring e-bike."><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Nevo5 GT touring","brand":{"@type":"Brand","name":"Riese & Müller"},"offers":{"@type":"Offer","price":"5499","priceCurrency":"EUR"}}</script></head><body><main><h1>Nevo5 GT touring</h1><p>The Nevo5 GT touring combines an upright riding position with integrated battery capacity and rugged cargo racks for daily commuting and weekend tours across mixed terrain. Its rigid frame geometry provides stable handling even when loaded with groceries, child seats, or pannier bags.</p><iframe src="https://www.youtube.com/embed/demo"></iframe></main></body></html>`
-	rmRes := Wave3CyclingOEMsRunHTML("cargo_ebike_oems_html", rmHTML, "https://www.r-m.de/en-en/bikes/nevo5/", "cargo-ebike-oems")
-	if rmRes == nil || !strings.Contains(rmRes.Markdown, "upright riding position") || len(strings.Fields(rmRes.Markdown)) < 50 {
-		t.Fatalf("r-m.de cargo_ebike_oems_html must include body prose (>=50 words), got: %+v", rmRes)
+	rmRes, okRM := ExtractHTMLOnManifest(cargoManifest, rmHTML, "https://www.r-m.de/en-en/bikes/nevo5/", "", nil)
+	if !okRM || rmRes == nil || !strings.Contains(rmRes.Markdown, "upright riding position") || len(strings.Fields(rmRes.Markdown)) < 50 {
+		t.Fatalf("r-m.de cargo-ebike-oems dsl_v2 must include body prose (>=50 words), got: %+v", rmRes)
 	}
 	csRM := classify.ClassifyContentStateFull(classify.ContentStateInput{
 		Status:   200,
@@ -465,9 +532,9 @@ func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 	// 4. us-ebike-oems (bennobikes.com): 1.7MB HTML bloated with <script>/<style>/<svg> MUST extract under 25ms
 	bennoBloated := `<!doctype html><html><head><title>Boost E 10D | Benno Bikes</title><script type="application/ld+json">{"@type":"Product","name":"Benno Boost E 10D","brand":{"@type":"Brand","name":"Benno Bikes"},"offers":{"@type":"Offer","price":"4299","priceCurrency":"USD"}}</script><style>` + strings.Repeat(".benno{margin:0;}", 25000) + `</style></head><body><svg>` + strings.Repeat(`<rect width="10" height="10"/>`, 25000) + `</svg><script>` + strings.Repeat(`var x="shop_payload";`, 25000) + `</script><main><h1>Benno Boost E 10D</h1><p>Class 1 e-bike powered by Bosch Performance Line 85 Nm motor and 500 Wh battery for versatile utility riding.</p></main></body></html>`
 	t1 := time.Now()
-	bRes := Wave3CyclingOEMsRunHTML("us_ebike_oems_html", bennoBloated, "https://www.bennobikes.com/e-bikes/boost/", "us-ebike-oems")
+	bRes, okB := ExtractHTMLOnManifest(usEbikeManifest, bennoBloated, "https://www.bennobikes.com/e-bikes/boost/", "", nil)
 	bElapsed := time.Since(t1)
-	if bRes == nil || !strings.Contains(bRes.Markdown, "500 Wh") || !strings.Contains(bRes.Markdown, "85 Nm") {
+	if !okB || bRes == nil || !strings.Contains(bRes.Markdown, "500 Wh") || !strings.Contains(bRes.Markdown, "85 Nm") {
 		t.Fatalf("bennobikes bloated HTML extraction failed: %+v", bRes)
 	}
 	if bElapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
@@ -483,9 +550,9 @@ func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 		`<main><h1>The Nevo5. Everyday pioneer.</h1><p>Bosch Performance Line CX 85 Nm motor, 800 Wh battery, max payload 160 kg for daily cargo and touring.</p>` +
 		rmHeavyBody + `</main></body></html>`
 	t2 := time.Now()
-	rmHeavyRes := Wave3CyclingOEMsRunHTML("cargo_ebike_oems_html", rmBloated, "https://www.r-m.de/en-en/bikes/nevo5/", "cargo-ebike-oems")
+	rmHeavyRes, okRMH := ExtractHTMLOnManifest(cargoManifest, rmBloated, "https://www.r-m.de/en-en/bikes/nevo5/", "", nil)
 	rmElapsed := time.Since(t2)
-	if rmHeavyRes == nil || rmHeavyRes.Title != "The Nevo5. Everyday pioneer." || strings.Contains(rmHeavyRes.Title, "cutting edge") {
+	if !okRMH || rmHeavyRes == nil || rmHeavyRes.Title != "The Nevo5. Everyday pioneer." || strings.Contains(rmHeavyRes.Title, "cutting edge") {
 		t.Fatalf("r-m.de bloated HTML must prefer <main> <h1> over pre-<main> banner <h1>, got: %+v", rmHeavyRes)
 	}
 	if !strings.Contains(rmHeavyRes.Markdown, "800 Wh") || !strings.Contains(rmHeavyRes.Markdown, "85 Nm") {

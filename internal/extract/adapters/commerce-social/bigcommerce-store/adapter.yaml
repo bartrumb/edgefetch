@@ -25,9 +25,11 @@ routes:
       accept: application/xml
       maxBytes: 4194304
     uses: legacy/bigcommerce_sitemap
+    justification: "Multi-platform BigCommerce XML sitemap discovery engine in bigcommerce.go (and lacks twin fixture)."
 
 htmlRoutes:
   - id: bigcommerce-store
     match:
       exactSegments: false
     uses: legacy/bigcommerce_html
+    justification: "Universal BigCommerce Stencil HTML engine with BCData hydration and variant pricing."

@@ -29,9 +29,11 @@ routes:
       kind: text
       accept: application/rss+xml
     uses: legacy/newswire_rss_xml
+    justification: "Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml and npr_pbs_rss_xml routes (0 Go LOC removable)."
 
 htmlRoutes:
   - id: newswire-pack
     match:
       exactSegments: false
     uses: legacy/newswire_html
+    justification: "Delegates PR Newswire, Business Wire, and GlobeNewswire release bodies to Go Readability engine."

@@ -41,9 +41,11 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/constructor_io
+    justification: "Shared Go search-companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
 
 htmlRoutes:
   - id: constructor-io
     match:
       exactSegments: false
     uses: legacy/constructor_io_html
+    justification: "Companion no-op HTML route yielding universalEngine pages to primary storefront extractors."

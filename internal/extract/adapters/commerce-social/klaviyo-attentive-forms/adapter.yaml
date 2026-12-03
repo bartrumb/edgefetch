@@ -19,3 +19,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/klaviyo_attentive_forms_html
+    justification: "Detects embedded Klaviyo company/form IDs and Attentive SMS signup units across script/DOM attributes."

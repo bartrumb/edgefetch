@@ -26,6 +26,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/stamped_loox_junip_reviews
+    justification: "Multi-provider review widget formatter missing tenant-keyed live fixtures on Junip/Loox routes[1..2] and parses embedded HTML."
 
   - match:
       anyOf:
@@ -50,6 +51,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/stamped_loox_junip_reviews
+    justification: "Multi-provider review widget formatter missing tenant-keyed live fixtures on Junip/Loox routes[1..2] and parses embedded HTML."
 
   - match:
       hosts:
@@ -71,9 +73,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/stamped_loox_junip_reviews
+    justification: "Multi-provider review widget formatter missing tenant-keyed live fixtures on Junip/Loox routes[1..2] and parses embedded HTML."
 
 htmlRoutes:
   - id: stamped-loox-junip
     match:
       exactSegments: false
     uses: legacy/stamped_loox_junip_html
+    justification: "Companion no-op HTML route yielding universalEngine pages to primary storefront extractors."

@@ -19,7 +19,62 @@ htmlRoutes:
   - id: pinkbike-buysell
     match:
       anyOf:
-        - pathEquals:
-            - /buysell
+        - pathEquals: [/buysell]
         - pathPrefix: /buysell/
-    uses: legacy/pinkbike_buysell_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [pinkbike, pinkbike buysell]
+        extraNotFoundSubstrings: [listing not found, sorry, you have been blocked]
+        requireVars: [name]
+        requireBulletsOrVars: [desc]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [Product, ProductGroup]
+          dlKv:
+            specs:
+              css: dl
+              normalizeKeys: true
+      vars:
+        name: { jsonLdPaths: [name], cssText: [h1, title], stripRegexSuffix: "\\s*[-|]\\s*Pinkbike.*$", sliceMax: 220 }
+        desc: { jsonLdPaths: [description], metaKeys: [description, og:description], cssText: [.buysell-description, "#buysell-description"], sliceMax: 1600 }
+        metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
+        rawPrice: { jsonLdPaths: [offers.price, offers.0.price] }
+        price:
+          whenVars: [rawPrice]
+          template: "{rawPrice}"
+          steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }]
+        currency: { jsonLdPaths: [offers.priceCurrency, offers.0.priceCurrency], default: USD }
+        priceDisp: { whenVars: [price], template: "{price} {currency}" }
+        rawCond: { jsonLdPaths: [offers.itemCondition, offers.0.itemCondition] }
+        condition:
+          whenVars: [rawCond]
+          template: "{rawCond}"
+          steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }]
+        seller: { jsonLdPaths: [offers.seller.name, offers.0.seller.name] }
+        frameSize: { paths: ["specs.frame size"], sliceMax: 120 }
+        wheelSize: { paths: ["specs.wheel size"], sliceMax: 120 }
+        location: { paths: [specs.location], sliceMax: 120 }
+        dlCond: { paths: [specs.condition], sliceMax: 120 }
+        category: { paths: [specs.category], sliceMax: 120 }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: metaDesc
+        bullets:
+          - { label: Price, template: "{priceDisp}", whenVar: priceDisp }
+          - { label: Condition, template: "{condition}", whenVar: condition }
+          - { label: Seller, template: "{seller}", whenVar: seller }
+          - { label: Frame Size, template: "{frameSize}", whenVar: frameSize }
+          - { label: Wheel Size, template: "{wheelSize}", whenVar: wheelSize }
+          - { label: Location, template: "{location}", whenVar: location }
+          - { label: Condition, template: "{dlCond}", whenVar: dlCond }
+          - { label: Category, template: "{category}", whenVar: category }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+        recordFields:
+          condition: "{condition}"
+          currency: "{currency}"
+          price: "{price}"
+          title: "{name}"

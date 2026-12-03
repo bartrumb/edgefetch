@@ -33,4 +33,158 @@ htmlRoutes:
         - pathPrefix: /products/
         - pathPrefix: /listings/
         - pathPrefix: /shop/
-    uses: legacy/peer_resale_fashion_html
+    mode: dsl_v2
+    dslV2:
+      variants:
+        - when:
+            cssExists: ".tile"
+          extract:
+            guard:
+              rejectNegativeShell: true
+              genericTitles: [poshmark, mercari, depop, grailed]
+              extraNotFoundSubstrings: [item not found, forbidden]
+              requireVars: [title]
+            source:
+              kind: html
+              html:
+                selectAll:
+                  tiles:
+                    css: ".tile"
+                    maxItems: 25
+                    fields:
+                      title: { cssText: [".tile__title", "a[href*='/listing/']"] }
+                      price: { cssText: [".p--t--1", ".fw--bold", ".price"] }
+                      href: { cssAttr: { selector: "a[href]", attr: href } }
+            vars:
+              title: { cssText: [h1, title], stripRegexSuffix: "\\s*[-|]\\s*(Poshmark|Mercari|Depop|Grailed).*$", default: Peer Resale Fashion Listings, sliceMax: 220 }
+            emit:
+              titleTemplate: "{title}"
+              sections:
+                - arrayPath: tiles
+                  limit: 25
+                  failIfEmptyRows: true
+                  itemVars:
+                    tTitle: { paths: [title], sliceMax: 200 }
+                    tPrice: { paths: [price], sliceMax: 48 }
+                    tUrl: { paths: [href], steps: [{ op: resolveUrl }], requireHttps: true }
+                  requireItemVar: tTitle
+                  collectLinkVars: [tUrl]
+                  columns:
+                    - { header: Item, template: "{tTitle}" }
+                    - { header: Price, template: "{tPrice}" }
+                    - { header: Condition, template: "-" }
+                  recordFields:
+                    price: "{tPrice}"
+                    title: "{tTitle}"
+                    url: "{tUrl}"
+        - when:
+            jsonLdType: ItemList
+          extract:
+            guard:
+              rejectNegativeShell: true
+              genericTitles: [poshmark, mercari, depop, grailed]
+              extraNotFoundSubstrings: [item not found, forbidden]
+              requireVars: [title]
+            source:
+              kind: html
+              html:
+                jsonLdTypes: [ItemList]
+            vars:
+              title: { cssText: [h1, title], stripRegexSuffix: "\\s*[-|]\\s*(Poshmark|Mercari|Depop|Grailed).*$", default: Peer Resale Fashion Listings, sliceMax: 220 }
+            emit:
+              titleTemplate: "{title}"
+              sections:
+                - arrayPath: "$jsonLd.itemListElement"
+                  limit: 25
+                  failIfEmptyRows: true
+                  itemVars:
+                    iDirectTitle: { paths: [item.name, name], sliceMax: 200 }
+                    iUrl: { paths: [item.url, url], steps: [{ op: resolveUrl }], requireHttps: true }
+                    iSlugTitle:
+                      paths: [item.url, url]
+                      steps:
+                        - { op: split, sep: "/", index: -1 }
+                        - { op: when, when: { op: contains, value: "-" } }
+                        - { op: slugToTitle }
+                      sliceMax: 200
+                    iTitle: { coalesceVars: [iDirectTitle, iSlugTitle] }
+                    iPriceRaw: { paths: [item.offers.price] }
+                    iCur: { paths: [item.offers.priceCurrency], default: USD }
+                    iPrice: { whenVars: [iPriceRaw], template: "{iPriceRaw}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+                    iPriceCell: { whenVars: [iPrice], template: "{iPrice} {iCur}" }
+                    iCond: { paths: [item.offers.itemCondition], steps: [{ op: trimPrefix, prefix: "https://schema.org/" }] }
+                  requireItemVar: iTitle
+                  collectLinkVars: [iUrl]
+                  columns:
+                    - { header: Item, template: "{iTitle}" }
+                    - { header: Price, template: "{iPriceCell}" }
+                    - { header: Condition, template: "{iCond}" }
+                  recordFields:
+                    currency: "{iCur}"
+                    price: "{iPrice}"
+                    title: "{iTitle}"
+                    url: "{iUrl}"
+      fallback:
+        guard:
+          rejectNegativeShell: true
+          genericTitles: [poshmark, mercari, depop, grailed]
+          extraNotFoundSubstrings: [item not found, forbidden, sorry, you have been blocked]
+          requireVars: [name, price]
+        source:
+          kind: html
+          html:
+            jsonLdTypes: [Product, ProductGroup]
+            embeddedBalancedKey: listing
+        vars:
+          ldName: { jsonLdPaths: [name], sliceMax: 240 }
+          embName: { embeddedPaths: [title, name], sliceMax: 220 }
+          domName: { cssText: [h1, title], stripRegexSuffix: "\\s*[-|]\\s*(Poshmark|Mercari|Depop|Grailed).*$", sliceMax: 220 }
+          name: { coalesceVars: [ldName, embName, domName] }
+          ldBrand: { jsonLdPaths: [brand.name, brand], sliceMax: 120 }
+          embBrand: { embeddedPaths: [brand.name, brand], sliceMax: 100 }
+          brand: { coalesceVars: [ldBrand, embBrand] }
+          size: { embeddedPaths: [size], sliceMax: 64 }
+          ldPriceRaw: { jsonLdPaths: [offers.price, offers.lowPrice, offers.0.price] }
+          embPriceRaw: { embeddedPaths: [price_amount.val, price] }
+          rawPrice: { coalesceVars: [ldPriceRaw, embPriceRaw] }
+          price: { whenVars: [rawPrice], template: "{rawPrice}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+          ldCur: { jsonLdPaths: [offers.priceCurrency, offers.0.priceCurrency] }
+          embCur: { embeddedPaths: [price_amount.currency_code, currency] }
+          currency: { coalesceVars: [ldCur, embCur], default: USD }
+          priceDisp: { whenVars: [price], template: "{price} {currency}" }
+          ldCond: { jsonLdPaths: [offers.itemCondition, offers.0.itemCondition] }
+          embCond: { embeddedPaths: [condition] }
+          rawCond: { coalesceVars: [ldCond, embCond] }
+          condition:
+            whenVars: [rawCond]
+            template: "{rawCond}"
+            steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }]
+          ldSeller: { jsonLdPaths: [offers.seller.name, offers.0.seller.name] }
+          embSeller: { embeddedPaths: [creator_username] }
+          seller: { coalesceVars: [ldSeller, embSeller] }
+          sku: { jsonLdPaths: [sku], sliceMax: 80 }
+          ldDesc: { jsonLdPaths: [description], sliceMax: 1600 }
+          embDesc: { embeddedPaths: [description], sliceMax: 1600 }
+          metaDescRaw: { metaKeys: [description, og:description], sliceMax: 1600 }
+          desc: { coalesceVars: [ldDesc, embDesc, metaDescRaw] }
+          metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
+        emit:
+          titleTemplate: "{name}"
+          descriptionVar: metaDesc
+          authorVar: seller
+          bullets:
+            - { label: Brand, template: "{brand}", whenVar: brand }
+            - { label: Size, template: "{size}", whenVar: size }
+            - { label: Price, template: "{priceDisp}", whenVar: priceDisp }
+            - { label: Condition, template: "{condition}", whenVar: condition }
+            - { label: Seller, template: "{seller}", whenVar: seller }
+            - { label: SKU, template: "{sku}", whenVar: sku }
+          sections:
+            - { heading: Description, textVar: desc, whenVar: desc }
+          recordFields:
+            brand: "{brand}"
+            condition: "{condition}"
+            currency: "{currency}"
+            price: "{price}"
+            size: "{size}"
+            title: "{name}"

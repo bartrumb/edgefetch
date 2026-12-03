@@ -18,7 +18,7 @@ Extracts structured Product JSON-LD and technical specification tables for Neweg
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `electronics-retail-specs` | `*` | `legacy/electronics_retail_specs_html` ([wave2dRetailRunElectronicsSpecsHTML](../../../wave2d_retail.go#L2153-L2175)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `electronics-retail-specs` | `*` | `legacy/electronics_retail_specs_html` ([wave2dRetailRunElectronicsSpecsHTML](../../../wave2d_retail.go#L1871-L1893)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Newegg/Micro Center/B&H spec matrices with typed MPN/UPC check-digit validation. |
 
 ## Fixtures & Testing
 

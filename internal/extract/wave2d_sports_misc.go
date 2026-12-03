@@ -126,7 +126,6 @@ var (
 		KeepOnEmptyMD:             true,
 	}
 	wave2dSportsRxYear4        = newLazyRegexp(`^(18\d{2}|19\d{2}|20\d{2}|2100)$`)
-	wave2dSportsRxStravaTitle  = newLazyRegexp(`(?i)\s*\|\s*Strava(?:\s+[\w\s]+Segment(?:\s+in\s+.*)?)?$`)
 	wave2dSportsRxGoogleSuffix = newLazyRegexp(`(?i)\s*[-\x{2013}|]\s*Google\s+(?:Docs|Sheets|Drive|Slides)$`)
 	wave2dSportsRxIframeSrc    = newLazyRegexp(`(?i)<iframe\b[^>]*\bsrc\s*=\s*["'](https://[^"']+)["']`)
 )
@@ -231,13 +230,11 @@ func IsWave2dSportsMiscHTMLMode(mode string) bool {
 	switch mode {
 	case "mlb_statsapi_html",
 		"nhl_api_html",
-		"strava_segments_html",
 		"slideshare_html",
 		"speakerdeck_html",
 		"public_share_html",
 		"typeform_html",
-		"jotform_html",
-		"booking_html":
+		"jotform_html":
 		return true
 	default:
 		return false
@@ -274,8 +271,6 @@ func Wave2dSportsMiscRunHTML(mode string, rawHTML string, baseURL string, extrac
 		res = wave2dSportsExtractGenericNewsSportsHTML(rawHTML, trimmedBase, extractorID, "MLB")
 	case "nhl_api_html":
 		res = wave2dSportsExtractGenericNewsSportsHTML(rawHTML, trimmedBase, extractorID, "NHL")
-	case "strava_segments_html":
-		res = wave2dSportsExtractStravaHTML(rawHTML, trimmedBase, extractorID)
 	case "slideshare_html":
 		res = wave2dSportsExtractSlideShareHTML(rawHTML, trimmedBase, extractorID)
 	case "speakerdeck_html":
@@ -286,8 +281,6 @@ func Wave2dSportsMiscRunHTML(mode string, rawHTML string, baseURL string, extrac
 		res = wave2dSportsExtractTypeformHTML(rawHTML, trimmedBase, extractorID)
 	case "jotform_html":
 		res = wave2dSportsExtractJotformHTML(rawHTML, trimmedBase, extractorID)
-	case "booking_html":
-		res = wave2dSportsExtractBookingHTML(rawHTML, trimmedBase, extractorID)
 	}
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
@@ -314,16 +307,12 @@ func wave2dSportsDefaultExtractorID(mode string) string {
 		return "mlb-statsapi"
 	case "nhl_api_html":
 		return "nhl-api"
-	case "strava_segments_html":
-		return "strava-segments"
 	case "slideshare_html", "speakerdeck_html":
 		return "slide-decks"
 	case "public_share_html":
 		return "public-share-links"
 	case "typeform_html", "jotform_html":
 		return "public-forms"
-	case "booking_html":
-		return "public-booking"
 	default:
 		return ""
 	}
@@ -1497,129 +1486,6 @@ func wave2dSportsFormatStravaJSON(parsed any, origURL string) (*DeclarativeForma
 	}, true
 }
 
-func wave2dSportsExtractStravaHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
-
-	nextData := waveCommonExtractNextDataObj(rawHTML)
-	var seg map[string]any
-	if nextData != nil {
-		if props := wave2dSportsMap(nextData["props"]); props != nil {
-			if pp := wave2dSportsMap(props["pageProps"]); pp != nil {
-				seg = wave2dSportsMap(pp["segment"])
-			}
-		}
-	}
-
-	name := ""
-	actType := ""
-	location := ""
-	segID := ""
-	distStr := ""
-	avgGrade := ""
-	elevGain := ""
-
-	if seg != nil {
-		segID = wave2dSportsPlain(seg["id"], 32)
-		if meta := wave2dSportsMap(seg["metadata"]); meta != nil {
-			name = wave2dSportsPlain(meta["name"], 200)
-			actType = wave2dSportsPlain(meta["activityType"], 40)
-		}
-		if name == "" {
-			name = wave2dSportsPlain(seg["name"], 200)
-		}
-		if sl := wave2dSportsMap(seg["startLocation"]); sl != nil {
-			location = wave2dSportsPlain(sl["displayLocation"], 180)
-		}
-		if d, ok := wave2dSportsFloatFromAny(seg["distance"]); ok && d > 0 {
-			distStr = fmt.Sprintf("%.2f km (%.0f m)", d/1000.0, d)
-		}
-		if g, ok := wave2dSportsFloatFromAny(wave2dSportsFirstNonEmpty(wave2dSportsPlain(seg["averageGrade"], 16), wave2dSportsPlain(seg["avgGrade"], 16))); ok {
-			avgGrade = fmt.Sprintf("%.1f%%", g)
-		}
-		if eg, ok := wave2dSportsFloatFromAny(seg["elevationGain"]); ok && eg >= 0 {
-			elevGain = fmt.Sprintf("%.1f m", eg)
-		}
-	}
-
-	if name == "" && metaTitle != "" {
-		cleaned := strings.TrimSpace(wave2dSportsRxStravaTitle.ReplaceAllString(metaTitle, ""))
-		if cleaned != "" && !wave2dSportsIsGenericTitle(cleaned) {
-			name = cleaned
-		}
-	}
-	if name == "" && doc != nil {
-		h1 := strings.TrimSpace(SanitizeSchemaPlainField(doc.Text("h1"), 200))
-		if h1 != "" && !wave2dSportsIsGenericTitle(h1) {
-			name = h1
-		}
-	}
-	if name == "" {
-		return nil
-	}
-
-	var bullets []string
-	if actType != "" {
-		bullets = append(bullets, "- **Activity Type**: "+escapeDeclMarkdownBrackets(actType))
-	}
-	if location != "" {
-		bullets = append(bullets, "- **Location**: "+escapeDeclMarkdownBrackets(location))
-	}
-	if distStr != "" {
-		bullets = append(bullets, "- **Distance**: "+distStr)
-	}
-	if avgGrade != "" {
-		bullets = append(bullets, "- **Average Grade**: "+avgGrade)
-	}
-	if elevGain != "" {
-		bullets = append(bullets, "- **Elevation Gain**: "+elevGain)
-	}
-	if metaDesc != "" && len(bullets) == 0 {
-		bullets = append(bullets, "- **Summary**: "+escapeDeclMarkdownBrackets(metaDesc))
-	}
-
-	rec := map[string]any{
-		"source": "strava-segments",
-		"name":   name,
-	}
-	if segID != "" {
-		rec["id"] = segID
-	}
-	if actType != "" {
-		rec["activityType"] = actType
-	}
-	if location != "" {
-		rec["location"] = location
-	}
-	if distStr != "" {
-		rec["distance"] = distStr
-	}
-	if avgGrade != "" {
-		rec["averageGrade"] = avgGrade
-	}
-
-	md := "# " + escapeDeclMarkdownBrackets(name)
-	if len(bullets) > 0 {
-		md += "\n\n" + strings.Join(bullets, "\n")
-	}
-	canonURL := wave2dSportsValidHTTPS(baseURL)
-	var links []string
-	if canonURL != "" {
-		links = []string{canonURL}
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       name,
-		Description: wave2dSportsFirstNonEmpty(location, metaDesc),
-		Markdown:    md,
-		Links:       links,
-		Records:     []map[string]any{rec},
-		Total:       wave2dSportsIntPtr(1),
-		Returned:    wave2dSportsIntPtr(1),
-		Truncated:   wave2dSportsBoolPtr(false),
-	}
-}
-
 // ── #197 Slide Decks (SlideShare & SpeakerDeck) ─────────────────────────────────────────────────
 
 func wave2dSportsFormatSpeakerDeckOEmbedJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -2589,73 +2455,6 @@ func wave2dSportsFormatCalendlyJSON(parsed any, params map[string]string, origUR
 		doc.NextCursor = strconv.Itoa(len(recs))
 	}
 	return doc, true
-}
-
-func wave2dSportsExtractBookingHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
-	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
-
-	h1 := ""
-	if doc != nil {
-		h1 = strings.TrimSpace(SanitizeSchemaPlainField(doc.Text("h1"), 200))
-	}
-	title := wave2dSportsFirstNonEmpty(metaTitle, h1, SanitizeSchemaPlainField(doc.Text("title"), 200))
-	if title == "" || wave2dSportsIsGenericTitle(title) {
-		return nil
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	if doc != nil {
-		for _, el := range doc.Select(".select-item, .appointment-type-name, [data-testid=\"event-type\"]", 40) {
-			if len(recs) >= wave2dSportsMaxRecords {
-				break
-			}
-			txt := strings.TrimSpace(SanitizeSchemaPlainField(el.Text(), 180))
-			if txt == "" {
-				continue
-			}
-			recs = append(recs, map[string]any{
-				"source": "public-booking",
-				"name":   txt,
-			})
-			rows = append(rows, []string{txt})
-		}
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	if metaDesc != "" {
-		blocks = append(blocks, metaDesc)
-	}
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Available Booking Types\n\n"+formatDeclarativeGFMTable([]string{"Service"}, rows))
-	} else if metaDesc == "" {
-		return nil
-	}
-	if len(recs) == 0 {
-		recs = []map[string]any{
-			{
-				"source": "public-booking",
-				"title":  title,
-			},
-		}
-	}
-	var links []string
-	if u := wave2dSportsValidHTTPS(baseURL); u != "" {
-		links = []string{u}
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: metaDesc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     recs,
-		Total:       wave2dSportsIntPtr(len(recs)),
-		Returned:    wave2dSportsIntPtr(len(recs)),
-		Truncated:   wave2dSportsBoolPtr(false),
-	}
 }
 
 // ── Shared News/Sports HTML Fallback (#193 MLB, #194 NHL) ───────────────────────────────────────

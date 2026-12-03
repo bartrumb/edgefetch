@@ -33,6 +33,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/vanilla_forums
+    justification: "Multi-route Vanilla API v2 formatter missing routes[1..2] fixtures and emitting typed numeric commentsCount in records[]."
 
   - match:
       exactSegments: true
@@ -45,6 +46,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/vanilla_forums
+    justification: "Multi-route Vanilla API v2 formatter missing routes[1..2] fixtures and emitting typed numeric commentsCount in records[]."
 
   - match:
       exactSegments: true
@@ -61,9 +63,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/vanilla_forums
+    justification: "Multi-route Vanilla API v2 formatter missing routes[1..2] fixtures and emitting typed numeric commentsCount in records[]."
 
 htmlRoutes:
   - id: vanilla-forums
     match:
       exactSegments: false
     uses: legacy/vanilla_forums_html
+    justification: "Universal Vanilla Forums discussion HTML engine with comment tree and author metadata parsing."

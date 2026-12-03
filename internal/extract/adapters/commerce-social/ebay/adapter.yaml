@@ -42,6 +42,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ebay_json
+    justification: "Keyed OAuth Browse API (EBAY_ACCESS_TOKEN) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON."
 
   - match:
       hosts:
@@ -53,3 +54,4 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ebay_json
+    justification: "Keyed OAuth Browse API (EBAY_ACCESS_TOKEN) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON."

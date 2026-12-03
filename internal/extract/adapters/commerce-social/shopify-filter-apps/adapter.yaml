@@ -32,9 +32,11 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/shopify_filter_apps_json
+    justification: "Multi-vendor Boost/Fast Simon/Globo filter formatter emitting compact |---|---| table separators, facet summaries, and nil truncated pointer."
 
 htmlRoutes:
   - id: shopify-filter-apps
     match:
       exactSegments: false
     uses: legacy/shopify_filter_apps_html
+    justification: "Companion no-op HTML route yielding universalEngine pages to primary storefront extractors."

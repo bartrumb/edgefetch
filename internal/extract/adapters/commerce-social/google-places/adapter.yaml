@@ -39,6 +39,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/google_places_json
+    justification: "Keyed Google Places API (GOOGLE_PLACES_API_KEY) missing live fixture on route[0]."
 
   - match:
       hosts:
@@ -53,3 +54,4 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/google_places_json
+    justification: "Keyed Google Places API (GOOGLE_PLACES_API_KEY) missing live fixture on route[0]."

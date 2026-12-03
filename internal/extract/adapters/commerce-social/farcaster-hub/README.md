@@ -20,10 +20,10 @@ Extracts Farcaster casts, user data, and fname transfers from Neynar Hub HTTP AP
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `farcaster-hub#twin-0` | hosts: `hub-api.neynar.com`, prefix: `/v1/` | `legacy/farcaster_hub_json` ([wave3SocialFormatFarcasterJSON](../../../wave3_social_creator.go#L1520-L1672)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `farcaster-hub#twin-1` | hosts: `fnames.farcaster.xyz`, prefix: `/transfers` | `legacy/farcaster_hub_json` ([wave3SocialFormatFarcasterJSON](../../../wave3_social_creator.go#L1520-L1672)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `farcaster-hub#twin-2` | equals: `/v1/castsByFid, /v1/castById, /v1/userDataByFid` | `legacy/farcaster_hub_json` ([wave3SocialFormatFarcasterJSON](../../../wave3_social_creator.go#L1520-L1672)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `farcaster-hub` | hosts: `farcaster.xyz` | `legacy/farcaster_html` ([wave3SocialExtractFarcasterHTML](../../../wave3_social_creator.go#L1674-L1710)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `farcaster-hub#twin-0` | hosts: `hub-api.neynar.com`, prefix: `/v1/` | `legacy/farcaster_hub_json` ([wave3SocialFormatFarcasterJSON](../../../wave3_social_creator.go#L1323-L1475)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Neynar Hub API (NEYNAR_API_KEY) missing live fixtures on routes[0,2]. |
+| `twin` | `farcaster-hub#twin-1` | hosts: `fnames.farcaster.xyz`, prefix: `/transfers` | `legacy/farcaster_hub_json` ([wave3SocialFormatFarcasterJSON](../../../wave3_social_creator.go#L1323-L1475)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Neynar Hub API (NEYNAR_API_KEY) missing live fixtures on routes[0,2]. |
+| `twin` | `farcaster-hub#twin-2` | equals: `/v1/castsByFid, /v1/castById, /v1/userDataByFid` | `legacy/farcaster_hub_json` ([wave3SocialFormatFarcasterJSON](../../../wave3_social_creator.go#L1323-L1475)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Neynar Hub API (NEYNAR_API_KEY) missing live fixtures on routes[0,2]. |
+| `html` | `farcaster-hub` | hosts: `farcaster.xyz` | `legacy/farcaster_html` ([wave3SocialExtractFarcasterHTML](../../../wave3_social_creator.go#L1477-L1513)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Farcaster Hub adapter lacking a recorded HTML fixture for standalone HTML migration. |
 
 ## Fixtures & Testing
 

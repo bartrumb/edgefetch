@@ -19,9 +19,9 @@ Extracts public Google Sheets via same-origin /gviz/tq?tqx=out:csv (avoiding 307
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `public-share-links#twin-0` | `/spreadsheets/d/{sheetId}` \| `/spreadsheets/d/{sheetId}/{view}` | `legacy/public_share_csv` ([wave2dSportsFormatPublicShareCSV](../../../wave2d_sports_misc.go#L1934-L2038)) | Migrate me: `needs-primitive:csv-tsv-table` |
-| `twin` | `public-share-links#twin-1` | hosts: `docs.google.com`, `/spreadsheets/d/{sheetId}/gviz/tq`, query: `tqx` | `legacy/public_share_csv` ([wave2dSportsFormatPublicShareCSV](../../../wave2d_sports_misc.go#L1934-L2038)) | Migrate me: `needs-primitive:csv-tsv-table` |
-| `html` | `public-share-links` | hosts: `docs.google.com, dropbox.com, www.dropbox.com, box.com, app.box.com, onedrive.live.com, 1drv.ms` | `legacy/public_share_html` ([wave2dSportsExtractPublicShareHTML](../../../wave2d_sports_misc.go#L2071-L2180)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `public-share-links#twin-0` | `/spreadsheets/d/{sheetId}` \| `/spreadsheets/d/{sheetId}/{view}` | `legacy/public_share_csv` ([wave2dSportsFormatPublicShareCSV](../../../wave2d_sports_misc.go#L1800-L1904)) | Migrate me: `needs-primitive:csv-tsv-table` — Parses arbitrary dynamic user CSV column headers for Google Sheets/Dropbox exports and lacks route[1] Dropbox fixture. |
+| `twin` | `public-share-links#twin-1` | hosts: `docs.google.com`, `/spreadsheets/d/{sheetId}/gviz/tq`, query: `tqx` | `legacy/public_share_csv` ([wave2dSportsFormatPublicShareCSV](../../../wave2d_sports_misc.go#L1800-L1904)) | Migrate me: `needs-primitive:csv-tsv-table` — Parses arbitrary dynamic user CSV column headers for Google Sheets/Dropbox exports and lacks route[1] Dropbox fixture. |
+| `html` | `public-share-links` | hosts: `docs.google.com, dropbox.com, www.dropbox.com, box.com, app.box.com, onedrive.live.com, 1drv.ms` | `legacy/public_share_html` ([wave2dSportsExtractPublicShareHTML](../../../wave2d_sports_misc.go#L1937-L2046)) | Migrate me: `needs-primitive:html-table-kv` — Delegates Notion/Dropbox Paper/Coda/HackMD shared document rendering to Go Readability engine. |
 
 ## Fixtures & Testing
 

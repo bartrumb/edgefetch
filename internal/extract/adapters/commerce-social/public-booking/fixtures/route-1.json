@@ -1,0 +1,11 @@
+{
+  "adapterId": "public-booking",
+  "mode": "twin",
+  "inputUrl": "https://calendly.com/api/booking/profiles/demo/event_types",
+  "expectedFetchUrl": "https://calendly.com/api/booking/profiles/demo/event_types",
+  "mockPayload": "[{\"color\":\"#8247f5\",\"description\":null,\"name\":\"Ubot Demonstration\",\"slug\":\"ubot-demonstration\",\"uuid\":\"418f4dd6-8d9a-418d-b707-316bd1ddce41\"}]",
+  "expectTitleIncludes": "Calendly Event Types",
+  "expectMarkdownIncludes": [
+    "# Calendly Event Types"
+  ]
+}

@@ -17,7 +17,7 @@ Extracts Product JSON-LD, specification tables, and Apollo SimpleProduct metadat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `hardware-farm-specs` | `*` | `legacy/hardware_farm_specs_html` ([wave2dRetailRunHardwareFarmSpecsHTML](../../../wave2d_retail.go#L2594-L2630)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `hardware-farm-specs` | `*` | `legacy/hardware_farm_specs_html` ([wave2dRetailRunHardwareFarmSpecsHTML](../../../wave2d_retail.go#L2312-L2348)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Tractor Supply, Grainger, and McMaster-Carr industrial/ag specification tables and SKUs. |
 
 ## Fixtures & Testing
 

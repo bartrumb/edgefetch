@@ -33,3 +33,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/bicycle_tire_specs_html
+    justification: "Extracts ETRTO ISO sizing, TPI, compound, tubeless, and PSI/bar pressure tables across tire OEMs."

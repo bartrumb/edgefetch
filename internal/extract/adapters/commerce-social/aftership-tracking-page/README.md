@@ -18,7 +18,7 @@ Extracts hydrated AfterShip tracking portals and shipment checkpoints while enfo
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `aftership-tracking-page` | `*` | `legacy/aftership_tracking_html` ([wave3StoreExtractAfterShipHTML](../../../wave3_store_addons.go#L1281-L1440)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `aftership-tracking-page` | `*` | `legacy/aftership_tracking_html` ([wave3StoreExtractAfterShipHTML](../../../wave3_store_addons.go#L1281-L1440)) | Migrate me: `needs-primitive:hydration-balanced-json` — Multi-carrier checkpoint parser across AfterShip __NEXT_DATA__, window state, and DOM timelines. |
 
 ## Fixtures & Testing
 

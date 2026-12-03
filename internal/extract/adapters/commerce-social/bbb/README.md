@@ -5,7 +5,7 @@ Extracts BBB business profile metadata, accreditation status, rating, contact de
 
 - **ID:** `bbb`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `bbb.org`, `www.bbb.org`
 
@@ -17,7 +17,7 @@ Extracts BBB business profile metadata, accreditation status, rating, contact de
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bbb` | `*` | `legacy/bbb_html` ([wave2dLocalRunBBBHTML](../../../wave2d_local.go#L2426-L2556)) | Migrate me: `needs-primitive:date-format` |
+| `html` | `bbb` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

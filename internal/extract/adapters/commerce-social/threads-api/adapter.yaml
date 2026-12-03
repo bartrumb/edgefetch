@@ -29,6 +29,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/threads_api_json
+    justification: "Preserves multi-line post/biography newlines in record fields and exact R7 title/record sanitization required by unit tests."
 
 htmlRoutes:
   - id: threads-api
@@ -40,3 +41,4 @@ htmlRoutes:
         - threads.com
       exactSegments: false
     uses: legacy/threads_html
+    justification: "Key-gated Threads API adapter lacking a recorded HTML fixture for standalone HTML migration."

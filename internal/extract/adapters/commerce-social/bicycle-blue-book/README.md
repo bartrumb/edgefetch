@@ -5,7 +5,7 @@ Extracts Bicycle Blue Book original MSRP, private-party used estimate range, tra
 
 - **ID:** `bicycle-blue-book`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `bicyclebluebook.com`, `www.bicyclebluebook.com`
 
@@ -18,7 +18,7 @@ Extracts Bicycle Blue Book original MSRP, private-party used estimate range, tra
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bicycle-blue-book` | equals: `/value-guide` \| prefix: `/value-guide/` \| prefix: `/marketplace/` \| prefix: `/listing/` | `legacy/bicycle_blue_book_html` ([wave3ResaleExtractBicycleBlueBookHTML](../../../wave3_resale.go#L1428-L1524)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `bicycle-blue-book` | equals: `/value-guide` \| prefix: `/value-guide/` \| prefix: `/marketplace/` \| prefix: `/listing/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

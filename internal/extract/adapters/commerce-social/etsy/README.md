@@ -18,8 +18,8 @@ Extracts Etsy listing title, converted price, SKU, quantity, state, and shop sea
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `etsy#twin-0` | hosts: `etsy.com, www.etsy.com`, `/listing/{listingId}` | `legacy/etsy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L382-L557)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `etsy#twin-1` | hosts: `openapi.etsy.com`, prefix: `/v3/application/listings` | `legacy/etsy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L382-L557)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `etsy#twin-0` | hosts: `etsy.com, www.etsy.com`, `/listing/{listingId}` | `legacy/etsy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed API v3 (ETSY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
+| `twin` | `etsy#twin-1` | hosts: `openapi.etsy.com`, prefix: `/v3/application/listings` | `legacy/etsy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed API v3 (ETSY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
 
 ## Fixtures & Testing
 

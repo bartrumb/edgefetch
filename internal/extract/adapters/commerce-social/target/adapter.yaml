@@ -22,3 +22,4 @@ htmlRoutes:
         - target.com
         - www.target.com
     uses: legacy/target_html
+    justification: "Decodes escaped __TGT_DATA__ JSON strings with typed numeric pricing and TCIN/UPC check-digit validation."

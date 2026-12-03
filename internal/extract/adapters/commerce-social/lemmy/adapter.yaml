@@ -33,6 +33,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/lemmy_json
+    justification: "Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer."
   - match:
       excludeHosts:
         - offerup.com
@@ -49,6 +50,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/lemmy_json
+    justification: "Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer."
   - match:
       excludeHosts:
         - offerup.com
@@ -64,6 +66,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/lemmy_json
+    justification: "Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer."
   - match:
       excludeHosts:
         - offerup.com
@@ -81,6 +84,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/lemmy_json
+    justification: "Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer."
   - match:
       excludeHosts:
         - offerup.com
@@ -108,9 +112,11 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/lemmy_json
+    justification: "Multi-endpoint Lemmy v3 formatter preserving multi-paragraph newlines inside comment record content fields collapsed by DSL v2 Stage 3 sanitizer."
 
 htmlRoutes:
   - id: lemmy
     match:
       exactSegments: false
     uses: legacy/lemmy_html
+    justification: "Twin-first Lemmy ActivityPub adapter; probed HTML post URLs returned HTTP 500 upstream."

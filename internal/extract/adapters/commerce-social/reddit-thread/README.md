@@ -17,7 +17,7 @@ Extracts shreddit-post prose, subreddit/author/score metadata, and nested shredd
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `reddit-thread` | `*` | `legacy/reddit_shreddit` ([runRedditShredditExtractorDeclHTML](../../../declarative_html.go#L1801-L1880)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `reddit-thread` | `*` | `legacy/reddit_shreddit` ([runRedditShredditExtractorDeclHTML](../../../declarative_html.go#L1801-L1880)) | Migrate me: `needs-primitive:html-select-all` — Universal Reddit shreddit-post/shreddit-comment custom-element thread tree HTML parser. |
 
 ## Fixtures & Testing
 

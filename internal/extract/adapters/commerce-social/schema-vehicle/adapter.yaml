@@ -17,3 +17,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/schema_vehicle_html
+    justification: "Universal Schema.org Vehicle/Car walker validating 17-char VINs and powertrain specifications."

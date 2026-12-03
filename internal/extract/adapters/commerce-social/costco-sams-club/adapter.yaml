@@ -29,3 +29,4 @@ htmlRoutes:
         - samsclub.com
         - www.samsclub.com
     uses: legacy/costco_sams_club_html
+    justification: "Emits typed numeric/GTIN fields with strict GS1 check-digit validation across Costco and Sams Club."

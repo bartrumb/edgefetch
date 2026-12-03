@@ -146,7 +146,7 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 	// #381 spotify-web-api: /oembed is pub, /v1/ is key, open.spotify.com/track/ uses htmlRoutes
 	sp := byID["spotify-web-api"]
 	tmSpOembed, okSpOembed := wave3MediaResolveManifest(t, sp, "https://open.spotify.com/oembed?url=https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk")
-	if !okSpOembed || tmSpOembed.AuthMode != "pub" || tmSpOembed.ExtractMode() != "spotify_oembed_json" {
+	if !okSpOembed || tmSpOembed.AuthMode != "pub" || tmSpOembed.route.DSLV2 == nil {
 		t.Fatalf("spotify oembed route failed: ok=%v tm=%+v", okSpOembed, tmSpOembed)
 	}
 	tmSpAPI, okSpAPI := wave3MediaResolveManifest(t, sp, "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk")
@@ -183,13 +183,11 @@ func TestWave3MediaJSONTextAndHTMLModes(t *testing.T) {
 	expectedHTMLModes := []string{
 		"tmdb_html",
 		"imdb_datasets_html",
-		"tvmaze_html",
 		"musicbrainz_html",
 		"discogs_html",
 		"podcast_index_html",
 		"spotify_html",
 		"setlist_lastfm_html",
-		"steam_store_html",
 		"igdb_html",
 		"bandcamp_html",
 		"genius_lyrics_html",
@@ -409,9 +407,14 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
 			htmlMode := m.HTMLRoutes[0].EffectiveMode()
-			res := Wave3MediaLyricsRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
+			var res *DeclarativePostFetchResult
+			if htmlMode == "dsl_v2" {
+				res, _ = ExtractHTMLOnManifest(m, fx.MockPayload, fx.InputURL, "", nil)
+			} else {
+				res = Wave3MediaLyricsRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
+			}
 			if res == nil {
-				t.Fatalf("%s: Wave3MediaLyricsRunHTML(%s) returned nil on golden payload", id, htmlMode)
+				t.Fatalf("%s: HTML extraction (%s) returned nil on golden payload", id, htmlMode)
 			}
 			gotTitle, gotMD = res.Title, res.Markdown
 		}
@@ -436,7 +439,14 @@ func TestWave3MediaLyricsFixturesGoldenAndNegativeShells(t *testing.T) {
 				negURL = nc.InputURL
 			}
 			if len(m.HTMLRoutes) > 0 {
-				if res := Wave3MediaLyricsRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, negURL, id); res != nil {
+				htmlMode := m.HTMLRoutes[0].EffectiveMode()
+				var res *DeclarativePostFetchResult
+				if htmlMode == "dsl_v2" {
+					res, _ = ExtractHTMLOnManifest(m, nc.Payload, negURL, "", nil)
+				} else {
+					res = Wave3MediaLyricsRunHTML(htmlMode, nc.Payload, negURL, id)
+				}
+				if res != nil {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}

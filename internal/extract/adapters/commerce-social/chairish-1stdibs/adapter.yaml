@@ -26,4 +26,77 @@ htmlRoutes:
         - pathPrefix: /jewelry/
         - pathPrefix: /fashion/
         - pathPrefix: /creators/
-    uses: legacy/chairish_1stdibs_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [chairish, 1stdibs]
+        extraNotFoundSubstrings: [sorry, you have been blocked]
+        requireVars: [name]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [Product, ProductGroup]
+          dlKv:
+            dlSpecs:
+              css: dl
+              normalizeKeys: true
+      vars:
+        name: { jsonLdPaths: [name], sliceMax: 240 }
+        brand: { jsonLdPaths: [brand.name, brand, creator.name, creator], sliceMax: 120 }
+        sku: { jsonLdPaths: [sku], sliceMax: 80 }
+        material: { jsonLdPaths: [material], sliceMax: 120 }
+        desc: { jsonLdPaths: [description], metaKeys: [description, og:description], sliceMax: 1800 }
+        metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
+        rawPrice: { jsonLdPaths: [offers.0.price, offers.price] }
+        price: { whenVars: [rawPrice], template: "{rawPrice}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+        currency: { jsonLdPaths: [offers.0.priceCurrency, offers.priceCurrency], default: USD }
+        priceDisp: { whenVars: [price], template: "{price} {currency}" }
+        ldCond: { jsonLdPaths: [offers.0.itemCondition, offers.itemCondition] }
+        dlCond: { paths: [dlSpecs.condition] }
+        rawCond: { coalesceVars: [ldCond, dlCond] }
+        condition:
+          whenVars: [rawCond]
+          template: "{rawCond}"
+          steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }]
+        dimensions:
+          paths: [dlSpecs.dimensions, dlSpecs.size, dlSpecs.measurements]
+          cssText: [.dimensions, "[data-testid='dimensions']", "[data-tn='pdp-dimensions']"]
+          sliceMax: 180
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: metaDesc
+        authorVar: brand
+        bullets:
+          - { label: "Creator / Brand", template: "{brand}", whenVar: brand }
+          - { label: Primary Price, template: "{priceDisp}", whenVar: priceDisp }
+          - { label: Condition, template: "{condition}", whenVar: condition }
+          - { label: Dimensions, template: "{dimensions}", whenVar: dimensions }
+          - { label: Material, template: "{material}", whenVar: material }
+          - { label: SKU, template: "{sku}", whenVar: sku }
+        sections:
+          - heading: Multi-Currency Offers
+            arrayPath: "$jsonLd.offers"
+            minItems: 2
+            limit: 10
+            itemVars:
+              oCur: { paths: [priceCurrency] }
+              oPriceRaw: { paths: [price] }
+              oPrice: { whenVars: [oPriceRaw], template: "{oPriceRaw}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+              oAvail: { paths: [availability], steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }] }
+              oCond: { paths: [itemCondition], steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }] }
+            requireItemVar: oPrice
+            columns:
+              - { header: Currency, template: "{oCur}" }
+              - { header: Price, template: "{oPrice}" }
+              - { header: Availability, template: "{oAvail}" }
+              - { header: Condition, template: "{oCond}" }
+          - { heading: Description, textVar: desc, whenVar: desc }
+        recordFields:
+          brand: "{brand}"
+          condition: "{condition}"
+          currency: "{currency}"
+          dimensions: "{dimensions}"
+          price: "{price}"
+          sku: "{sku}"
+          title: "{name}"

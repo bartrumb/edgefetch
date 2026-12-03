@@ -26,6 +26,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/newsletter_ghost_json
+    justification: "Page-keyed Ghost Content API (?key=) without committed live fixture on route[0]."
 
   - match:
       hosts:
@@ -36,6 +37,7 @@ routes:
       kind: text
       accept: application/rss+xml
     uses: legacy/newsletter_rss_xml
+    justification: "Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures."
 
   - match:
       hosts:
@@ -52,6 +54,7 @@ routes:
       kind: text
       accept: application/rss+xml
     uses: legacy/newsletter_rss_xml
+    justification: "Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures."
 
   - match:
       hosts:
@@ -64,6 +67,7 @@ routes:
       kind: text
       accept: application/rss+xml
     uses: legacy/newsletter_rss_xml
+    justification: "Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures."
 
   - match:
       hostSubdomain:
@@ -77,6 +81,7 @@ routes:
       kind: text
       accept: application/rss+xml
     uses: legacy/newsletter_rss_xml
+    justification: "Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures."
 
   - match:
       hostSubdomain:
@@ -92,9 +97,11 @@ routes:
       kind: text
       accept: application/rss+xml
     uses: legacy/newsletter_rss_xml
+    justification: "Shares wave2dFormatFeedXML across 5 routes where wildcard *.ghost.io route[5] and routes[1..2,4] lack committed fixtures."
 
 htmlRoutes:
   - id: newsletter-archives
     match:
       exactSegments: false
     uses: legacy/newsletter_archives_html
+    justification: "Delegates Ghost/Beehiiv/Buttondown/Kit archive post bodies to Go Readability engine."

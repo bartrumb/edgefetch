@@ -25,3 +25,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/auto_parts_fitment_html
+    justification: "Parses RockAuto/OEM part number tables, interchange matrices, and vehicle fitment compatibility."

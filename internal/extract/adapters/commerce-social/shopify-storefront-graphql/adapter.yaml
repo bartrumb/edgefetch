@@ -39,3 +39,4 @@ routes:
       requestBody: '{"query":"query EdgeFetchProduct { shop { name } product(handle: \"{handle}\") { id handle title vendor productType description onlineStoreUrl availableForSale priceRange { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } } options { name optionValues { name } } variants(first: 100) { nodes { id title sku availableForSale price { amount currencyCode } compareAtPrice { amount currencyCode } } } collections(first: 20) { nodes { handle title } } } }"}'
       maxBytes: 2097152
     uses: legacy/shopify_storefront_graphql_json
+    justification: "Shared Go Storefront GraphQL formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."

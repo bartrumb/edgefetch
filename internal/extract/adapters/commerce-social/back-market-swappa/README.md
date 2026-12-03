@@ -5,7 +5,7 @@ Extracts refurbished electronics Product/AggregateOffer JSON-LD and specificatio
 
 - **ID:** `back-market-swappa`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `backmarket.com`, `www.backmarket.com`, `swappa.com`, `www.swappa.com`
 
@@ -18,7 +18,7 @@ Extracts refurbished electronics Product/AggregateOffer JSON-LD and specificatio
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `back-market-swappa` | prefix: `/en-us/p/` \| prefix: `/p/` \| prefix: `/buy/` \| prefix: `/listing/` \| prefix: `/listings/` | `legacy/back_market_swappa_html` ([wave3ResaleExtractBackMarketSwappaHTML](../../../wave3_resale.go#L1528-L1667)) | `needs-code:cryptographic-or-checksum` |
+| `html` | `back-market-swappa` | prefix: `/en-us/p/` \| prefix: `/p/` \| prefix: `/buy/` \| prefix: `/listing/` \| prefix: `/listings/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

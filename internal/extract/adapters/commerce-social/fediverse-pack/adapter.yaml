@@ -32,6 +32,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/fediverse_pack_json
+    justification: "Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]."
   - match:
       exactSegments: true
       pathSegments:
@@ -46,6 +47,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/fediverse_pack_json
+    justification: "Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]."
   - match:
       exactSegments: false
       pathSegments:
@@ -65,9 +67,11 @@ routes:
       accept: application/activity+json
       maxBytes: 1048576
     uses: legacy/fediverse_pack_json
+    justification: "Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]."
 
 htmlRoutes:
   - id: fediverse-pack
     match:
       exactSegments: false
     uses: legacy/fediverse_pack_html
+    justification: "Multi-engine Mbin/Kbin/Pleroma/Akkoma SSR thread parser with Anubis PoW guard; twin-first."

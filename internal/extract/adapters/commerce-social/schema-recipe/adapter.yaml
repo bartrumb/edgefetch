@@ -19,3 +19,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/schema_recipe_html
+    justification: "Universal Schema.org Recipe walker normalizing ISO-8601 durations, HowToStep arrays, and nutrition."

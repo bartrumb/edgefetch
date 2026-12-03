@@ -20,3 +20,4 @@ htmlRoutes:
     match:
       pathContainsSegment: threads
     uses: legacy/xenforo_html
+    justification: "Universal XenForo thread HTML engine with quote-block stripping and post pagination."

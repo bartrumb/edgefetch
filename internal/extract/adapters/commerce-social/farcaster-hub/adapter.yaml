@@ -28,6 +28,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/farcaster_hub_json
+    justification: "Keyed Neynar Hub API (NEYNAR_API_KEY) missing live fixtures on routes[0,2]."
 
   - match:
       hosts:
@@ -40,6 +41,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/farcaster_hub_json
+    justification: "Keyed Neynar Hub API (NEYNAR_API_KEY) missing live fixtures on routes[0,2]."
 
   - match:
       excludeHosts:
@@ -58,6 +60,7 @@ routes:
       auth_mode: pub
       maxBytes: 2097152
     uses: legacy/farcaster_hub_json
+    justification: "Keyed Neynar Hub API (NEYNAR_API_KEY) missing live fixtures on routes[0,2]."
 
 htmlRoutes:
   - id: farcaster-hub
@@ -66,3 +69,4 @@ htmlRoutes:
         - farcaster.xyz
       exactSegments: false
     uses: legacy/farcaster_html
+    justification: "Key-gated Farcaster Hub adapter lacking a recorded HTML fixture for standalone HTML migration."

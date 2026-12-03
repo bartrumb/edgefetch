@@ -35,6 +35,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/bestbuy_json
+    justification: "Keyed API (BESTBUY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON with ebay/etsy/walmart."
 
   - match:
       hosts:
@@ -46,3 +47,4 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/bestbuy_json
+    justification: "Keyed API (BESTBUY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON with ebay/etsy/walmart."

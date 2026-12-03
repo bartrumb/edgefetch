@@ -18,8 +18,8 @@ Extracts eBay item pricing, condition, MPN, strict GTIN, and search summaries vi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ebay#twin-0` | `/itm/{itemId}` \| `/itm/{slug}/{itemId}` | `legacy/ebay_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L382-L557)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `ebay#twin-1` | hosts: `api.ebay.com`, prefix: `/buy/browse/v1/` | `legacy/ebay_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L382-L557)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `ebay#twin-0` | `/itm/{itemId}` \| `/itm/{slug}/{itemId}` | `legacy/ebay_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth Browse API (EBAY_ACCESS_TOKEN) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
+| `twin` | `ebay#twin-1` | hosts: `api.ebay.com`, prefix: `/buy/browse/v1/` | `legacy/ebay_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth Browse API (EBAY_ACCESS_TOKEN) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
 
 ## Fixtures & Testing
 

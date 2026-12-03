@@ -19,7 +19,7 @@ Extracts restaurant menus, sections, items, prices, and FoodEstablishment metada
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bentobox` | `*` | `legacy/bentobox_html` ([wave3PRIRExtractBentoBoxHTML](../../../wave3_prop_rest_ir.go#L1177-L1338)) | Migrate me: `needs-primitive:html-select-all` |
+| `html` | `bentobox` | `*` | `legacy/bentobox_html` ([wave3PRIRExtractBentoBoxHTML](../../../wave3_prop_rest_ir.go#L687-L845)) | Migrate me: `needs-primitive:html-select-all` — Iterates nested .menu-item rows inside each .menu-section container to preserve multi-item restaurant menu categories plus FoodEstablishment JSON-LD fallback. |
 
 ## Fixtures & Testing
 

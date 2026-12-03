@@ -28,6 +28,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/tmdb_json
+    justification: "Keyed TMDB v3 API (TMDB_API_KEY) missing live fixture on route[0]."
 
   - match:
       hosts:
@@ -54,6 +55,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/tmdb_json
+    justification: "Keyed TMDB v3 API (TMDB_API_KEY) missing live fixture on route[0]."
 
 htmlRoutes:
   - id: tmdb
@@ -63,3 +65,4 @@ htmlRoutes:
         - themoviedb.org
       exactSegments: false
     uses: legacy/tmdb_html
+    justification: "Key-gated TMDB adapter lacking a recorded HTML fixture for standalone HTML migration."

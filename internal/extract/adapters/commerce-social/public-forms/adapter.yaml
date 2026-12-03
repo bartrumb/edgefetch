@@ -46,6 +46,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/typeform_json
+    justification: "Shared Go Typeform form-definition formatter called directly by typeform_html (0 Go LOC removable) and lacks routes[1..2] fixtures."
 
   - match:
       hosts:
@@ -64,6 +65,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/typeform_json
+    justification: "Shared Go Typeform form-definition formatter called directly by typeform_html (0 Go LOC removable) and lacks routes[1..2] fixtures."
 
   - match:
       hosts:
@@ -81,10 +83,12 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/typeform_json
+    justification: "Shared Go Typeform form-definition formatter called directly by typeform_html (0 Go LOC removable) and lacks routes[1..2] fixtures."
 
 htmlRoutes:
   - id: public-forms
     uses: legacy/typeform_html
+    justification: "Extracts Typeform window.rendererData question schemas and field types; twin-first without HTML fixture."
     match:
       anyOf:
         - hostSubdomain:
@@ -104,6 +108,7 @@ htmlRoutes:
 
   - id: public-forms
     uses: legacy/jotform_html
+    justification: "Extracts JotForm form fields and labels from inline JS/DOM; twin-first without HTML fixture."
     match:
       anyOf:
         - hosts:

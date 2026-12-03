@@ -58,7 +58,6 @@ func wave2UpgradedMatchesLoginHeading(s string) bool {
 func registerBuiltinHTMLModesWave2UpgradedExtractors() {
 	for _, mode := range []string{
 		"costco_sams_club_html",
-		"dining_reservations_html",
 		"target_html",
 		"ncaa_espn_html",
 		"pacer_case_locator_html",
@@ -75,7 +74,6 @@ func registerBuiltinHTMLModesWave2UpgradedExtractors() {
 func IsWave2UpgradedHTMLMode(mode string) bool {
 	switch mode {
 	case "costco_sams_club_html",
-		"dining_reservations_html",
 		"target_html",
 		"ncaa_espn_html",
 		"pacer_case_locator_html",
@@ -162,8 +160,6 @@ func wave2UpgradedDefaultExtractorID(mode string) string {
 	switch mode {
 	case "costco_sams_club_html":
 		return "costco-sams-club"
-	case "dining_reservations_html":
-		return "dining-reservations"
 	case "target_html":
 		return "target"
 	case "ncaa_espn_html":
@@ -197,8 +193,6 @@ func wave2UpgradedRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *D
 	switch mode {
 	case "costco_sams_club_html":
 		return wave2UpgradedExtractCostcoSamsClubHTML(rawHTML, baseURL, extractorID)
-	case "dining_reservations_html":
-		return wave2UpgradedExtractDiningReservationsHTML(rawHTML, baseURL, extractorID)
 	case "target_html":
 		return wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID)
 	case "ncaa_espn_html":
@@ -697,152 +691,6 @@ func wave2UpgradedExtractCostcoSamsClubHTML(rawHTML, baseURL, extractorID string
 	}
 	if ratingVal != "" {
 		rec["rating"] = ratingVal
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       name,
-		Description: desc,
-		Markdown:    strings.TrimSpace(md.String()),
-		Records:     []map[string]any{rec},
-	}
-}
-
-// ── 2. Dining Reservations (`dining_reservations_html`) ──────────────────────────────────────────
-
-func wave2UpgradedExtractDiningReservationsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lowerProbe := asciiLowerExtractString(truncateUTF8SafeFullDocGo(rawHTML, 32768))
-	// Reject Resy unhydrated Angular SPA shell (`ng-app="resyApp"` with `{{metadata.` placeholders and no JSON-LD)
-	if (strings.Contains(lowerProbe, `ng-app="resyapp"`) || strings.Contains(lowerProbe, "{{metadata.")) &&
-		!hasJSONLDScriptToken(rawHTML) {
-		return nil
-	}
-
-	var venueObj map[string]any
-	for _, obj := range extractJSONLDObjectsDeclHTML(rawHTML, 30) {
-		if wave2UpgradedHasType(obj, "Restaurant", "FoodEstablishment", "LocalBusiness", "Bakery", "BarOrPub", "CafeOrCoffeeShop") {
-			venueObj = obj
-			break
-		}
-	}
-
-	h1 := waveCommonExtractH1(rawHTML)
-	metaDesc := wave2UpgradedFirstNonEmpty(waveCommonExtractMetaBounded(rawHTML, "description"), waveCommonExtractMetaBounded(rawHTML, "og:description"))
-	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
-
-	var name, cuisine, priceRange, phone, addr, ratingVal, reviewCount, acceptsRes, menuURL, desc string
-	if venueObj != nil {
-		name = waveCommonCleanText(wave2UpgradedStringVal(venueObj["name"]))
-		desc = waveCommonCleanText(wave2UpgradedStringVal(venueObj["description"]))
-		cuisine = wave2UpgradedExtractNameField(venueObj["servesCuisine"])
-		priceRange = waveCommonCleanText(wave2UpgradedStringVal(venueObj["priceRange"]))
-		phone = waveCommonCleanText(wave2UpgradedStringVal(venueObj["telephone"]))
-		acceptsRes = wave2UpgradedStringVal(venueObj["acceptsReservations"])
-		menuURL = wave2UpgradedStringVal(venueObj["hasMenu"])
-		if aMap, ok := venueObj["address"].(map[string]any); ok {
-			var parts []string
-			for _, k := range []string{"streetAddress", "addressLocality", "addressRegion", "postalCode"} {
-				if p := waveCommonCleanText(wave2UpgradedStringVal(aMap[k])); p != "" {
-					parts = append(parts, p)
-				}
-			}
-			addr = strings.Join(parts, ", ")
-		} else if aStr := waveCommonCleanText(wave2UpgradedStringVal(venueObj["address"])); aStr != "" {
-			addr = aStr
-		}
-		if ar, ok := venueObj["aggregateRating"].(map[string]any); ok {
-			if rf, okF := wave2UpgradedFloatVal(ar["ratingValue"]); okF && rf > 0 {
-				ratingVal = strconv.FormatFloat(rf, 'f', 2, 64)
-			}
-			if rc, okC := wave2UpgradedFloatVal(ar["reviewCount"]); okC && rc > 0 {
-				reviewCount = strconv.FormatInt(int64(rc), 10)
-			}
-		}
-	}
-
-	name = wave2UpgradedFirstNonEmpty(name, h1, ogTitle)
-	desc = wave2UpgradedFirstNonEmpty(desc, metaDesc)
-	if name == "" || waveCommonIsNegativeTitle(name, &wave2UpgradedNegShellOpts.Title) || waveCommonIsGenericTitle(name, &wave2UpgradedNegShellOpts.Title) || strings.Contains(name, "{{") {
-		return nil
-	}
-	if venueObj == nil {
-		// Without Restaurant JSON-LD, require both non-placeholder H1 and substantive description
-		if h1 == "" || len(desc) < 20 || strings.Contains(desc, "{{") {
-			return nil
-		}
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(name)
-	md.WriteString("\n\n")
-	if cuisine != "" {
-		md.WriteString("- **Cuisine**: ")
-		md.WriteString(cuisine)
-		md.WriteByte('\n')
-	}
-	if priceRange != "" {
-		md.WriteString("- **Price Range**: ")
-		md.WriteString(priceRange)
-		md.WriteByte('\n')
-	}
-	if addr != "" {
-		md.WriteString("- **Address**: ")
-		md.WriteString(addr)
-		md.WriteByte('\n')
-	}
-	if phone != "" {
-		md.WriteString("- **Phone**: ")
-		md.WriteString(phone)
-		md.WriteByte('\n')
-	}
-	if ratingVal != "" {
-		md.WriteString("- **Rating**: ")
-		md.WriteString(ratingVal)
-		if reviewCount != "" {
-			md.WriteString(" (")
-			md.WriteString(reviewCount)
-			md.WriteString(" reviews)")
-		}
-		md.WriteByte('\n')
-	}
-	if acceptsRes != "" {
-		md.WriteString("- **Accepts Reservations**: ")
-		md.WriteString(acceptsRes)
-		md.WriteByte('\n')
-	}
-	if strings.HasPrefix(menuURL, "https://") {
-		md.WriteString("- **Menu**: ")
-		md.WriteString(menuURL)
-		md.WriteByte('\n')
-	}
-	if desc != "" {
-		md.WriteString("\n## Overview\n\n")
-		md.WriteString(desc)
-		md.WriteByte('\n')
-	}
-
-	rec := map[string]any{
-		"name": name,
-		"url":  baseURL,
-	}
-	if cuisine != "" {
-		rec["cuisine"] = cuisine
-	}
-	if priceRange != "" {
-		rec["priceRange"] = priceRange
-	}
-	if addr != "" {
-		rec["address"] = addr
-	}
-	if phone != "" {
-		rec["telephone"] = phone
-	}
-	if ratingVal != "" {
-		rec["rating"] = ratingVal
-	}
-	if acceptsRes != "" {
-		rec["acceptsReservations"] = acceptsRes
 	}
 
 	return &DeclarativePostFetchResult{

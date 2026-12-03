@@ -34,3 +34,4 @@ htmlRoutes:
         - www.songmeanings.com
       exactSegments: false
     uses: legacy/genius_lyrics_html
+    justification: "Four-engine lyrics parser (Genius JSON.parse state, AZLyrics HTML comments, Musixmatch, SongMeanings)."

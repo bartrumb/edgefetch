@@ -14,6 +14,7 @@ exampleUrls:
   - "https://www.gymshark.com/sitemap_products_1.xml"
   - "https://henryrose.com/sitemap_products_1.xml?from=1645692747866&to=15498254843994"
   - "https://janji.com/sitemap_products_1.xml?from=310052787&to=15293477683563"
+dsl: 2
 
 routes:
   - match:
@@ -71,4 +72,140 @@ routes:
       kind: text
       accept: application/atom+xml
       maxBytes: 4194304
-    uses: legacy/product_feed_discovery_xml
+    dslV2:
+      variants:
+        - when: { probeContains: [ "<g:employer", "<g:job_title" ] }
+          extract:
+            source: { kind: json }
+            emit: { titleTemplate: "" }
+        - when: { probeContains: [ "<urlset" ] }
+          extract:
+            guard: { rejectNegativeShell: true }
+            source:
+              kind: xml
+              xml:
+                requireAnyTags: [ urlset ]
+                itemTags: [ url ]
+                maxItems: 250
+                fields:
+                  loc: { tags: [ loc ] }
+                  imgTitle: { tags: [ "image:title" ], sliceMax: 200 }
+                  imgLoc: { tags: [ "image:loc" ] }
+                  lastmod: { tags: [ lastmod ] }
+            emit:
+              titleTemplate: "{host} Product Sitemap"
+              titleWhenVar: host
+              titleFallbackTemplate: "Product Sitemap Feed"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total} sitemap product URLs" }
+              sections:
+                - arrayPath: items
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: locUrl
+                  collectLinkVars: [ requestUrl, locUrl ]
+                  itemVars:
+                    locUrl: { paths: [ loc ], steps: [ { op: resolveUrl } ] }
+                    imgTitle: { paths: [ imgTitle ], sliceMax: 200, trim: true }
+                    slugTitle: { paths: [ loc ], steps: [ { op: trimSuffix, suffix: "/" }, { op: split, sep: "/", index: -1 } ], sliceMax: 140, trim: true }
+                    title: { coalesceVars: [ imgTitle, slugTitle, locUrl ] }
+                    imgUrl: { paths: [ imgLoc ], steps: [ { op: resolveUrl } ] }
+                    lastmodNorm: { paths: [ lastmod ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+                  columns:
+                    - { header: Product, template: "{title}" }
+                    - { header: URL, template: "{locUrl}" }
+                    - { header: Last Modified, template: "{lastmodNorm}" }
+                  recordFields: { source: product-feed-discovery, format: sitemap, title: "{title}", url: "{locUrl}", lastmod: "{lastmodNorm}", image: "{imgUrl}" }
+              pagination: { totalFromCollection: true, cursorMode: offset }
+        - when: { probeContains: [ "<feed" ] }
+          extract:
+            guard: { rejectNegativeShell: true }
+            source:
+              kind: xml
+              xml:
+                requireAnyTags: [ feed ]
+                itemTags: [ entry ]
+                maxItems: 250
+                fields:
+                  id: { tags: [ id ], sliceMax: 120 }
+                  title: { tags: [ title ], sliceMax: 200 }
+                  rawLink: { tags: [ "link[rel=alternate]@href", "link@href", link ] }
+                  updated: { tags: [ updated, published ] }
+                  rawPrice: { tags: [ "s:price", "g:price" ] }
+                  sku: { tags: [ "s:sku" ], sliceMax: 80 }
+                  summary: { tags: [ summary, content ], sliceMax: 300 }
+            vars:
+              feedTitle: { paths: [ channelTitle ], default: "Storefront Atom Product Feed" }
+            emit:
+              titleTemplate: "{feedTitle}"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total} feed entries" }
+              sections:
+                - arrayPath: items
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: title
+                  collectLinkVars: [ requestUrl, linkUrl ]
+                  itemVars:
+                    id: { paths: [ id ], sliceMax: 120, trim: true }
+                    title: { paths: [ title ], sliceMax: 200, trim: true }
+                    linkUrl: { paths: [ rawLink ], steps: [ { op: resolveUrl } ] }
+                    updatedNorm: { paths: [ updated ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+                    priceIso: { paths: [ rawPrice ], steps: [ { op: formatCurrency, currency: { style: iso, thousandsSep: "", currency: USD } } ] }
+                    priceNum: { coalesceVars: [ priceIso ], steps: [ { op: split, sep: " ", index: 0 } ] }
+                    priceCur: { coalesceVars: [ priceIso ], steps: [ { op: split, sep: " ", index: 1 } ] }
+                    sku: { paths: [ sku ], sliceMax: 80, trim: true }
+                    summary: { paths: [ summary ], sliceMax: 300, trim: true }
+                  columns:
+                    - { header: ID, template: "{id}" }
+                    - { header: Title, template: "{title}" }
+                    - { header: Price, template: "{priceIso}" }
+                    - { header: Date, template: "{updatedNorm}" }
+                  recordFields: { source: product-feed-discovery, format: atom, id: "{id}", title: "{title}", url: "{linkUrl}", sku: "{sku}", price: "{priceNum}", currency: "{priceCur}", updated: "{updatedNorm}", summary: "{summary}" }
+              linksVars: [ requestUrl ]
+              pagination: { totalFromCollection: true, cursorMode: offset }
+        - when: { probeContains: [ "<rss", "<rdf:rdf" ] }
+          extract:
+            guard: { rejectNegativeShell: true }
+            source:
+              kind: xml
+              xml:
+                requireAnyTags: [ rss, "rdf:rdf" ]
+                itemTags: [ item ]
+                maxItems: 250
+                fields:
+                  guid: { tags: [ "g:id", guid ], sliceMax: 120 }
+                  title: { tags: [ title ], sliceMax: 200 }
+                  rawLink: { tags: [ link ] }
+                  pubDate: { tags: [ pubDate ] }
+                  rawPrice: { tags: [ "g:price" ] }
+                  desc: { tags: [ description, "content:encoded" ], sliceMax: 300 }
+            vars:
+              feedTitle: { paths: [ channelTitle ], default: "Storefront RSS Feed" }
+            emit:
+              titleTemplate: "{feedTitle}"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total} feed entries" }
+              sections:
+                - arrayPath: items
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: title
+                  collectLinkVars: [ requestUrl, linkUrl ]
+                  itemVars:
+                    guid: { paths: [ guid ], sliceMax: 120, trim: true }
+                    title: { paths: [ title ], sliceMax: 200, trim: true }
+                    linkUrl: { paths: [ rawLink ], steps: [ { op: resolveUrl } ] }
+                    pubNorm: { paths: [ pubDate ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+                    priceIso: { paths: [ rawPrice ], steps: [ { op: formatCurrency, currency: { style: iso, thousandsSep: "", currency: USD } } ] }
+                    priceNum: { coalesceVars: [ priceIso ], steps: [ { op: split, sep: " ", index: 0 } ] }
+                    priceCur: { coalesceVars: [ priceIso ], steps: [ { op: split, sep: " ", index: 1 } ] }
+                    desc: { paths: [ desc ], sliceMax: 300, trim: true }
+                  columns:
+                    - { header: ID, template: "{guid}" }
+                    - { header: Title, template: "{title}" }
+                    - { header: Price, template: "{priceIso}" }
+                    - { header: Date, template: "{pubNorm}" }
+                  recordFields: { source: product-feed-discovery, format: rss, id: "{guid}", title: "{title}", url: "{linkUrl}", price: "{priceNum}", currency: "{priceCur}", publishedAt: "{pubNorm}", description: "{desc}" }
+              linksVars: [ requestUrl ]
+              pagination: { totalFromCollection: true, cursorMode: offset }

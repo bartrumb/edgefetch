@@ -18,3 +18,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/branded_tracking_pack_html
+    justification: "Caps HTML DOM parsing at 256 KiB to meet <75ms latency budget on >2 MiB storefront pages."

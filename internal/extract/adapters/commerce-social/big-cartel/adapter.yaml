@@ -37,6 +37,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/big_cartel_json
+    justification: "Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture)."
 
   - match:
       excludeHosts:
@@ -62,9 +63,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/big_cartel_json
+    justification: "Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture)."
 
 htmlRoutes:
   - id: big-cartel
     match:
       exactSegments: false
     uses: legacy/big_cartel_html
+    justification: "Universal Big Cartel storefront HTML engine with product option matrix extraction."

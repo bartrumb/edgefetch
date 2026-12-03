@@ -5,7 +5,7 @@ Extracts cargo e-bike payload, GVWR, battery Wh, motor torque/power, and product
 
 - **ID:** `cargo-ebike-oems`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `yubabikes.com`, `www.yubabikes.com`, `xtracycle.com`, `www.xtracycle.com`, `ternbicycles.com`, `www.ternbicycles.com`, `r-m.de`, `www.r-m.de`
 
@@ -20,7 +20,7 @@ Extracts cargo e-bike payload, GVWR, battery Wh, motor torque/power, and product
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `cargo-ebike-oems` | `*` | `legacy/cargo_ebike_oems_html` ([wave3CyclingExtractCargoOEMHTML](../../../wave3_cycling_oems.go#L714-L900)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `cargo-ebike-oems` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

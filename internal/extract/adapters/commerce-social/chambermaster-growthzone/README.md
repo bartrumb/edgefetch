@@ -20,7 +20,7 @@ Universal extractor for chamber-of-commerce member directories and event calenda
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `chambermaster-growthzone` | `*` | `legacy/chambermaster_html` ([round2RunChamberMaster](../../../round2_platforms_html.go#L360-L517)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `chambermaster-growthzone` | `*` | `legacy/chambermaster_html` ([round2RunChamberMaster](../../../round2_platforms_html.go#L360-L517)) | Migrate me: `needs-primitive:html-table-kv` — Parses ChamberMaster and GrowthZone member directory cards, contact fields, and chamber events. |
 
 ## Fixtures & Testing
 

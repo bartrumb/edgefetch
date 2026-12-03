@@ -27,6 +27,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/podcast_index_json
+    justification: "Keyed HMAC-signed Podcast Index API missing live fixture on route[1]."
 
   - match:
       hosts:
@@ -46,6 +47,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/podcast_index_json
+    justification: "Keyed HMAC-signed Podcast Index API missing live fixture on route[1]."
 
 htmlRoutes:
   - id: podcast-index
@@ -55,3 +57,4 @@ htmlRoutes:
         - www.podcastindex.org
       exactSegments: false
     uses: legacy/podcast_index_html
+    justification: "Key-gated Podcast Index adapter lacking a recorded HTML fixture for standalone HTML migration."

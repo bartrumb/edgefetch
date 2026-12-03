@@ -23,9 +23,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/townnews_blox_json
+    justification: "Shared Go CMS twin formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and lacks live fixture)."
 
 htmlRoutes:
   - id: townnews-blox
     match:
       exactSegments: false
     uses: legacy/townnews_blox_html
+    justification: "Delegates BLOX CMS local news article body extraction to Go Readability engine."

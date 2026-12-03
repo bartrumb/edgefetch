@@ -27,6 +27,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/sap_occ_product
+    justification: "Shared Go SAP OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures)."
 
   - match:
       pathSegments:
@@ -50,6 +51,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/sap_occ_product
+    justification: "Shared Go SAP OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures)."
 
   - match:
       pathSegments:
@@ -73,9 +75,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/sap_occ_product
+    justification: "Shared Go SAP OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures)."
 
 htmlRoutes:
   - id: sap-commerce-occ
     match:
       exactSegments: false
     uses: legacy/sap_occ_html
+    justification: "Universal SAP Commerce Cloud OCC HTML engine with Spartacus SSR state and schema extraction."

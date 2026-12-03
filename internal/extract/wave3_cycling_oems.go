@@ -81,10 +81,6 @@ var (
 		MaxRecords:   wave3CyclingMaxRecords,
 		MaxBodyChars: wave3CyclingMaxBodyChars,
 	}
-	wave3CyclingRxBatteryWh   = newLazyRegexp(`(?i)\b(\d{3,4}(?:\.\d+)?)\s*Wh\b`)
-	wave3CyclingRxMotorWatts  = newLazyRegexp(`(?i)\b(\d{3,4})\s*W\b(?:\s*(?:motor|hub|mid-?drive|Bosch|Shimano|Bafang))?|\b(Bosch\s+[A-Za-z0-9 +\-]{2,40}|Shimano\s+(?:EP\d|STEPS\s+[A-Za-z0-9]+)|Bafang\s+[A-Za-z0-9 \-]+|Brose\s+[A-Za-z0-9 \-]+)`)
-	wave3CyclingRxTorqueNm    = newLazyRegexp(`(?i)\b(\d{2,3})\s*Nm\b`)
-	wave3CyclingRxPayloadCap  = newLazyRegexp(`(?i)(?:GVWR|gross\s+vehicle\s+weight(?:\s+rating)?|max(?:imum)?\s+(?:payload|load|capacity|weight)|payload(?:\s+capacity)?|cargo\s+capacity)\s*[:\-]?\s*(\d{2,4}\s*(?:kg|lbs?|pounds))`)
 	wave3CyclingRxEbikeClass  = newLazyRegexp(`(?i)\b(Class\s*[123](?:\s*/\s*[123])?)\b`)
 	wave3CyclingRxULStandard  = newLazyRegexp(`(?i)\b((?:ANSI/CAN/)?UL\s*(?:2849|2271|2272|2580|1642|2054|94))\b`)
 	wave3CyclingRxULFileNum   = newLazyRegexp(`\b(E\d{5,7})\b`)
@@ -105,8 +101,6 @@ func RegisterWave3CyclingOEMsHTMLModes() {
 
 func registerWave3CyclingOEMsHTMLModes() {
 	for _, mode := range []string{
-		"cargo_ebike_oems_html",
-		"us_ebike_oems_html",
 		"qbp_frame_brands_html",
 		"mtb_geometry_brands_html",
 		"geometrygeeks_99spokes_html",
@@ -122,12 +116,10 @@ func registerWave3CyclingOEMsHTMLModes() {
 	}
 }
 
-// IsWave3CyclingOEMsHTMLMode reports whether mode is one of the 9 Category O2 HTML modes (#350-#358).
+// IsWave3CyclingOEMsHTMLMode reports whether mode is one of the Category O2 HTML modes (#352-#358).
 func IsWave3CyclingOEMsHTMLMode(mode string) bool {
 	switch mode {
-	case "cargo_ebike_oems_html",
-		"us_ebike_oems_html",
-		"qbp_frame_brands_html",
+	case "qbp_frame_brands_html",
 		"mtb_geometry_brands_html",
 		"geometrygeeks_99spokes_html",
 		"sheldon_brown_html",
@@ -147,10 +139,6 @@ func IsWave3CyclingOEMsJSONMode(mode string) bool {
 
 func wave3CyclingDefaultExtractorID(mode string) string {
 	switch mode {
-	case "cargo_ebike_oems_html":
-		return "cargo-ebike-oems"
-	case "us_ebike_oems_html":
-		return "us-ebike-oems"
 	case "qbp_frame_brands_html":
 		return "qbp-frame-brands"
 	case "mtb_geometry_brands_html":
@@ -177,7 +165,7 @@ func Wave3CyclingOEMsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 	}
 	maxHTML := wave3CyclingStdHTMLMaxBytes
 	switch mode {
-	case "cargo_ebike_oems_html", "us_ebike_oems_html", "qbp_frame_brands_html", "mtb_geometry_brands_html", "e_bike_state_laws_html":
+	case "qbp_frame_brands_html", "mtb_geometry_brands_html", "e_bike_state_laws_html":
 		maxHTML = wave3CyclingMaxHTMLBytes
 	}
 	if len(rawHTML) > maxHTML {
@@ -206,10 +194,6 @@ func Wave3CyclingOEMsRunHTML(mode, rawHTML, baseURL, extractorID string) *Declar
 
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "cargo_ebike_oems_html":
-		res = wave3CyclingExtractCargoOEMHTML(rawHTML, baseURL, extractorID)
-	case "us_ebike_oems_html":
-		res = wave3CyclingExtractUSEbikeOEMHTML(rawHTML, baseURL, extractorID)
 	case "qbp_frame_brands_html":
 		res = wave3CyclingExtractQBPFrameHTML(rawHTML, probeLower, baseURL, urlLower, extractorID)
 	case "mtb_geometry_brands_html":
@@ -279,32 +263,6 @@ func FormatWave3CyclingOEMsJSONMode(mode string, raw []byte, params map[string]s
 
 func wave3CyclingMatchesModePrefilter(mode, rawHTML, probeLower, urlLower string) bool {
 	switch mode {
-	case "cargo_ebike_oems_html":
-		return strings.Contains(urlLower, "yubabikes.com") ||
-			strings.Contains(urlLower, "xtracycle.com") ||
-			strings.Contains(urlLower, "ternbicycles.com") ||
-			strings.Contains(urlLower, "r-m.de") ||
-			strings.Contains(probeLower, "yuba") ||
-			strings.Contains(probeLower, "xtracycle") ||
-			strings.Contains(probeLower, "tern") ||
-			strings.Contains(probeLower, "riese") ||
-			strings.Contains(probeLower, "payload") ||
-			strings.Contains(probeLower, "gvwr") ||
-			hasJSONLDScriptToken(probeLower) ||
-			strings.Contains(probeLower, "<table")
-	case "us_ebike_oems_html":
-		return strings.Contains(urlLower, "gazellebikes.com") ||
-			strings.Contains(urlLower, "electra.trekbikes.com") ||
-			strings.Contains(urlLower, "bennobikes.com") ||
-			strings.Contains(urlLower, "pedegoelectricbikes.com") ||
-			strings.Contains(urlLower, "serial1.com") ||
-			strings.Contains(probeLower, "gazelle") ||
-			strings.Contains(probeLower, "electra") ||
-			strings.Contains(probeLower, "benno") ||
-			strings.Contains(probeLower, "pedego") ||
-			strings.Contains(probeLower, "serial 1") ||
-			strings.Contains(probeLower, "serial1") ||
-			hasJSONLDScriptToken(probeLower)
 	case "qbp_frame_brands_html":
 		return strings.Contains(urlLower, "surlybikes.com") ||
 			strings.Contains(urlLower, "salsacycles.com") ||
@@ -707,335 +665,6 @@ func wave3CyclingFinalizePostFetch(res *DeclarativePostFetchResult) *Declarative
 		res.Markdown = truncateUTF8SafeFullDocGo(res.Markdown, wave3CyclingMaxBodyChars)
 	}
 	return res
-}
-
-// ── #350 Cargo E-Bike OEMs ──────────────────────────────────────────────────────────────────────
-
-func wave3CyclingExtractCargoOEMHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	nodes := extractJSONLDObjectsDeclHTML(rawHTML, 24)
-	prod := wave3CyclingExtractProductJSONLD(nodes, baseURL)
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	if desc == "" && prod != nil {
-		desc = prod.Description
-	}
-	slimFull := wave3CyclingSlimHTMLForDOM(rawHTML, 512*1024)
-	domTarget := slimFull
-	inMain := false
-	if openMain, okOpen := findOpenTagLinearDeclHTML(slimFull, "main", nil, 0); okOpen && !openMain.selfClosing {
-		var inner string
-		if closeStart, _, okClose := findCloseTagLinearDeclHTML(slimFull, "main", openMain.openEnd); okClose {
-			inner = slimFull[openMain.openEnd:closeStart]
-		} else if openMain.openEnd < len(slimFull) {
-			inner = slimFull[openMain.openEnd:]
-		}
-		if strings.TrimSpace(inner) != "" {
-			domTarget = "<main>" + inner + "</main>"
-			inMain = true
-		}
-	}
-	const cargoDOMMaxBytes = 128 * 1024
-	if len(domTarget) > cargoDOMMaxBytes {
-		domTarget = truncateUTF8SafeFullDocGo(domTarget, cargoDOMMaxBytes)
-	}
-	doc := ParseHTMLDoc(domTarget, cargoDOMMaxBytes)
-
-	title := ""
-	if inMain && doc != nil {
-		if h1 := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("h1")), 240); h1 != "" && !waveCommonIsGenericTitle(h1, &wave3CyclingTitleOpts) && !waveCommonIsNegativeTitle(h1, &wave3CyclingTitleOpts) {
-			title = h1
-		}
-	}
-	if title == "" && !inMain {
-		if og := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 240); og != "" && !waveCommonIsGenericTitle(og, &wave3CyclingTitleOpts) && !waveCommonIsNegativeTitle(og, &wave3CyclingTitleOpts) {
-			title = og
-		}
-	}
-	if title == "" {
-		title = waveCommonExtractDocTitle(doc, rawHTML, &wave3CyclingTitleOpts, true, true)
-	}
-	if title == "" && prod != nil {
-		title = prod.Name
-	}
-	if title == "" {
-		return nil
-	}
-
-	bodyText := ""
-	if doc != nil {
-		bodyText = doc.Text("main")
-		if bodyText == "" {
-			bodyText = doc.Text("body")
-		}
-		if len(bodyText) > 128*1024 {
-			bodyText = bodyText[:128*1024]
-		}
-	}
-	scanText := title + "\n" + desc + "\n" + bodyText
-
-	payload := ""
-	if m := wave3CyclingRxPayloadCap.FindStringSubmatch(scanText); len(m) >= 2 {
-		payload = SanitizeSchemaPlainField(m[1], 48)
-	}
-	batteryWh := ""
-	if m := wave3CyclingRxBatteryWh.FindStringSubmatch(scanText); len(m) >= 2 {
-		batteryWh = m[1] + " Wh"
-	}
-	motor := ""
-	if m := wave3CyclingRxMotorWatts.FindStringSubmatch(scanText); len(m) >= 3 {
-		if m[2] != "" {
-			motor = SanitizeSchemaPlainField(m[2], 64)
-		} else if m[1] != "" {
-			motor = m[1] + "W"
-		}
-	}
-	torque := ""
-	if m := wave3CyclingRxTorqueNm.FindStringSubmatch(scanText); len(m) >= 2 {
-		torque = m[1] + " Nm"
-	}
-
-	var tables []string
-	if indexFoldASCIIExtract(domTarget, "<table") >= 0 {
-		tables, _ = wave3CyclingExtractHTMLTables(doc, "table", 3, 25, 8)
-	}
-	dlMap := map[string]string{}
-	if doc != nil && indexFoldASCIIExtract(domTarget, "<dl") >= 0 {
-		dlMap = doc.DLMap("dl")
-	}
-
-	var bullets []string
-	rec := map[string]any{"model": title}
-	if prod != nil && prod.Brand != "" {
-		bullets = append(bullets, "- **Brand**: "+prod.Brand)
-		rec["brand"] = prod.Brand
-	}
-	if prod != nil && prod.Price != "" {
-		priceStr := prod.Price
-		if prod.Currency != "" {
-			priceStr = prod.Currency + " " + priceStr
-		}
-		bullets = append(bullets, "- **Price**: "+priceStr)
-		rec["price"] = prod.Price
-		if prod.Currency != "" {
-			rec["currency"] = prod.Currency
-		}
-	}
-	if payload != "" {
-		bullets = append(bullets, "- **Payload / GVWR**: "+payload)
-		rec["payload"] = payload
-	}
-	if batteryWh != "" {
-		bullets = append(bullets, "- **Battery**: "+batteryWh)
-		rec["batteryWh"] = batteryWh
-	}
-	if motor != "" {
-		motorLine := motor
-		if torque != "" {
-			motorLine += " (" + torque + ")"
-			rec["torque"] = torque
-		}
-		bullets = append(bullets, "- **Motor**: "+motorLine)
-		rec["motor"] = motor
-	} else if torque != "" {
-		bullets = append(bullets, "- **Motor Torque**: "+torque)
-		rec["torque"] = torque
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if len(dlMap) > 0 {
-		var dlRows [][]string
-		for k, v := range dlMap {
-			if len(dlRows) >= 15 {
-				break
-			}
-			dlRows = append(dlRows, []string{SanitizeSchemaPlainField(k, 64), SanitizeSchemaPlainField(v, 140)})
-		}
-		if len(dlRows) > 0 {
-			blocks = append(blocks, "## Specifications\n\n"+formatDeclarativeGFMTable([]string{"Specification", "Value"}, dlRows))
-		}
-	}
-	for idx, tbl := range tables {
-		heading := "## Cargo & Bike Specifications"
-		if idx > 0 {
-			heading = fmt.Sprintf("## Specifications Table %d", idx+1)
-		}
-		blocks = append(blocks, heading+"\n\n"+tbl)
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	if prod != nil && prod.URL != "" {
-		wave3CyclingAddLink(&links, seenLinks, prod.URL, baseURL)
-		rec["url"] = prod.URL
-	}
-	prose, pLinks := wave3CyclingExtractBodyProse(doc, baseURL)
-	if len(tables) == 0 && len(bullets) <= 1 && prose == "" && desc == "" {
-		return nil
-	}
-	for _, l := range pLinks {
-		wave3CyclingAddLink(&links, seenLinks, l, baseURL)
-	}
-	var overviewParts []string
-	if desc != "" {
-		overviewParts = append(overviewParts, desc)
-	}
-	if prose != "" && (desc == "" || !strings.Contains(prose, desc)) {
-		overviewParts = append(overviewParts, prose)
-	}
-	if len(overviewParts) > 0 {
-		blocks = append(blocks, "## Overview\n\n"+strings.Join(overviewParts, "\n\n"))
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-	}
-}
-
-// ── #351 US E-Bike OEMs ─────────────────────────────────────────────────────────────────────────
-
-func wave3CyclingExtractUSEbikeOEMHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	nodes := extractJSONLDObjectsDeclHTML(rawHTML, 24)
-	prod := wave3CyclingExtractProductJSONLD(nodes, baseURL)
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	if desc == "" && prod != nil {
-		desc = prod.Description
-	}
-	slimHTML := wave3CyclingSlimHTMLForDOM(rawHTML, 512*1024)
-	doc := ParseHTMLDoc(slimHTML, 512*1024)
-
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3CyclingTitleOpts, true, true)
-	if title == "" && prod != nil {
-		title = prod.Name
-	}
-	if title == "" {
-		return nil
-	}
-
-	bodyText := ""
-	if doc != nil {
-		bodyText = doc.Text("main")
-		if bodyText == "" {
-			bodyText = doc.Text("body")
-		}
-		if len(bodyText) > 128*1024 {
-			bodyText = bodyText[:128*1024]
-		}
-	}
-	scanText := title + "\n" + desc + "\n" + bodyText
-
-	ebikeClass := ""
-	if m := wave3CyclingRxEbikeClass.FindStringSubmatch(scanText); len(m) >= 2 {
-		ebikeClass = SanitizeSchemaPlainField(m[1], 32)
-	}
-	batteryWh := ""
-	if m := wave3CyclingRxBatteryWh.FindStringSubmatch(scanText); len(m) >= 2 {
-		batteryWh = m[1] + " Wh"
-	}
-	motor := ""
-	if m := wave3CyclingRxMotorWatts.FindStringSubmatch(scanText); len(m) >= 3 {
-		if m[2] != "" {
-			motor = SanitizeSchemaPlainField(m[2], 64)
-		} else if m[1] != "" {
-			motor = m[1] + "W"
-		}
-	}
-	torque := ""
-	if m := wave3CyclingRxTorqueNm.FindStringSubmatch(scanText); len(m) >= 2 {
-		torque = m[1] + " Nm"
-	}
-
-	tables, _ := wave3CyclingExtractHTMLTables(doc, "table", 3, 25, 8)
-	var bullets []string
-	rec := map[string]any{"model": title}
-	if prod != nil && prod.Brand != "" {
-		bullets = append(bullets, "- **Brand**: "+prod.Brand)
-		rec["brand"] = prod.Brand
-	}
-	if ebikeClass != "" {
-		bullets = append(bullets, "- **E-Bike Class**: "+ebikeClass)
-		rec["ebikeClass"] = ebikeClass
-	}
-	if batteryWh != "" {
-		bullets = append(bullets, "- **Battery**: "+batteryWh)
-		rec["batteryWh"] = batteryWh
-	}
-	if motor != "" {
-		mStr := motor
-		if torque != "" {
-			mStr += " (" + torque + ")"
-			rec["torque"] = torque
-		}
-		bullets = append(bullets, "- **Motor**: "+mStr)
-		rec["motor"] = motor
-	}
-	if prod != nil && prod.Price != "" {
-		pStr := prod.Price
-		if prod.Currency != "" {
-			pStr = prod.Currency + " " + pStr
-		}
-		bullets = append(bullets, "- **Price**: "+pStr)
-		rec["price"] = prod.Price
-		if prod.Currency != "" {
-			rec["currency"] = prod.Currency
-		}
-	}
-	if prod != nil && prod.Availability != "" {
-		bullets = append(bullets, "- **Availability**: "+prod.Availability)
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	for idx, tbl := range tables {
-		heading := "## E-Bike Specifications"
-		if idx > 0 {
-			heading = fmt.Sprintf("## Specifications Table %d", idx+1)
-		}
-		blocks = append(blocks, heading+"\n\n"+tbl)
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	if prod != nil && prod.URL != "" {
-		wave3CyclingAddLink(&links, seenLinks, prod.URL, baseURL)
-		rec["url"] = prod.URL
-	}
-	prose, pLinks := wave3CyclingExtractBodyProse(doc, baseURL)
-	if len(tables) == 0 && len(bullets) <= 1 && prose == "" && desc == "" {
-		return nil
-	}
-	for _, l := range pLinks {
-		wave3CyclingAddLink(&links, seenLinks, l, baseURL)
-	}
-	var overviewParts []string
-	if desc != "" {
-		overviewParts = append(overviewParts, desc)
-	}
-	if prose != "" && (desc == "" || !strings.Contains(prose, desc)) {
-		overviewParts = append(overviewParts, prose)
-	}
-	if len(overviewParts) > 0 {
-		blocks = append(blocks, "## Overview\n\n"+strings.Join(overviewParts, "\n\n"))
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-	}
 }
 
 // ── #352 Frame & Touring Bike Brands ────────────────────────────────────────────────────────────

@@ -39,9 +39,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/prestashop_quickview
+    justification: "PrestaShop JSON-wrapping-HTML quickview extractor requiring embedded HTML DOM parsing (and lacks twin fixture)."
 
 htmlRoutes:
   - id: prestashop
     match:
       exactSegments: false
     uses: legacy/prestashop_html
+    justification: "Universal PrestaShop HTML engine parsing data-product JSON attributes and prestashop globals."

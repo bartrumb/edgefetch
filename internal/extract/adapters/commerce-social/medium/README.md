@@ -20,11 +20,11 @@ Extracts Medium ?format=json responses with linear anti-XSSI prefix stripping, M
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medium#twin-0` | hosts: `medium.com`, query: `format` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L158-L212)) | Migrate me: `needs-primitive:parse-json-in-string` |
-| `twin` | `medium#twin-1` | hosts: `medium.com`, `/p/{postId}` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L158-L212)) | Migrate me: `needs-primitive:parse-json-in-string` |
-| `twin` | `medium#twin-2` | hosts: `medium.com`, `/{userHandle}/{slugId}` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L158-L212)) | Migrate me: `needs-primitive:parse-json-in-string` |
-| `twin` | `medium#twin-3` | hosts: `medium.com`, prefix: `/feed/` | `legacy/medium_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L215-L240)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `medium` | `*` | `legacy/medium_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L2336-L2468)) | Migrate me: `needs-primitive:html-select-all` |
+| `twin` | `medium#twin-0` | hosts: `medium.com`, query: `format` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L151-L195)) | Migrate me: `needs-primitive:parse-json-in-string` — Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html. |
+| `twin` | `medium#twin-1` | hosts: `medium.com`, `/p/{postId}` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L151-L195)) | Migrate me: `needs-primitive:parse-json-in-string` — Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html. |
+| `twin` | `medium#twin-2` | hosts: `medium.com`, `/{userHandle}/{slugId}` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L151-L195)) | Migrate me: `needs-primitive:parse-json-in-string` — Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html. |
+| `twin` | `medium#twin-3` | hosts: `medium.com`, prefix: `/feed/` | `legacy/medium_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L198-L223)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks committed route[3] fixture. |
+| `html` | `medium` | `*` | `legacy/medium_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1698-L1830)) | Migrate me: `needs-primitive:html-select-all` — Parses Apollo state paragraph markups and falls back to Go Readability article extraction. |
 
 ## Fixtures & Testing
 

@@ -35,3 +35,4 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/youtube_data_api_json
+    justification: "Multi-entity YouTube Data API v3 formatter synthesizing per-kind watch/channel/playlist URLs and nil truncated pointer on partial pages."

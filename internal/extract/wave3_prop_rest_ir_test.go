@@ -11,12 +11,8 @@ import (
 
 func TestWave3PropRestIRModesRegistered(t *testing.T) {
 	modes := []string{
-		"appfolio_listings_html",
-		"pm_listing_widgets_html",
 		"multifamily_portals_html",
 		"idx_broker_showcase_html",
-		"popmenu_html",
-		"bentobox_html",
 		"square_toast_menu_html",
 		"schema_menu_html",
 		"q4_ir_html",
@@ -33,26 +29,41 @@ func TestWave3PropRestIRModesRegistered(t *testing.T) {
 }
 
 func TestWave3PropRestIRHTMLPositiveAndGuards(t *testing.T) {
-	// #251 appfolio-listings (list + detail + /page-not-found-sub rejection)
+	loadPRIR := func(slug string) *DeclarativeAdapterManifest {
+		t.Helper()
+		raw, err := os.ReadFile(resolveManifestPath(slug))
+		if err != nil {
+			t.Fatalf("read %s.yaml: %v", slug, err)
+		}
+		m, err := ParseDeclarativeYAMLManifest(raw)
+		if err != nil {
+			t.Fatalf("parse %s.yaml: %v", slug, err)
+		}
+		return m
+	}
+
+	// #251 appfolio-listings (list + detail + /page-not-found-sub rejection, migrated to dsl_v2)
+	afManifest := loadPRIR("appfolio-listings")
 	afHTML := `<!doctype html><html><head><title>Rental Listings</title><meta property="og:site_name" content="LAPMG"></head><body><h1>Available Listings</h1><div class="js-listing-item listing-item"><h2 class="listing-item__title"><a class="js-link-to-detail" href="/listings/detail/1111-2222">1234 Sunset Blvd #204</a></h2><div class="listing-item__info">$2,450/mo | 2 bd | 1 ba | 920 sq ft</div></div></body></html>`
-	afRes := Wave3PropRestIRRunHTML("appfolio_listings_html", afHTML, "https://lapmg.appfolio.com/listings", "")
-	if afRes == nil || afRes.ExtractorID != "appfolio-listings" || !strings.Contains(afRes.Markdown, "1234 Sunset Blvd #204") || !strings.Contains(afRes.Markdown, "$2,450") {
+	afRes, okAF := ExtractHTMLOnManifest(afManifest, afHTML, "https://lapmg.appfolio.com/listings", "", nil)
+	if !okAF || afRes == nil || afRes.ExtractorID != "appfolio-listings" || !strings.Contains(afRes.Markdown, "1234 Sunset Blvd #204") || !strings.Contains(afRes.Markdown, "$2,450") {
 		t.Fatalf("appfolio-listings positive failed: %+v", afRes)
 	}
 	afSoft404 := `<!doctype html><html><head><title>Page not found | AppFolio</title></head><body><h1>Page not found</h1></body></html>`
-	if bad := Wave3PropRestIRRunHTML("appfolio_listings_html", afSoft404, "https://www.appfolio.com/page-not-found-sub", ""); bad != nil {
+	if bad, okBad := ExtractHTMLOnManifest(afManifest, afSoft404, "https://www.appfolio.com/page-not-found-sub", "", nil); okBad || bad != nil {
 		t.Fatalf("appfolio-listings must reject /page-not-found-sub, got %+v", bad)
 	}
 
-	// #252 pm-listing-widgets (Buildium + Propertyware)
+	// #252 pm-listing-widgets (Buildium + Propertyware, migrated to dsl_v2)
+	pmManifest := loadPRIR("pm-listing-widgets")
 	pmHTML := `<!doctype html><html><head><title>Rentals | Portland PM</title></head><body><div class="rentals-filter"></div><div class="featured-listing"><a href="/Resident/public/rentals/4412"><h2 class="featured-listing__title">742 NW Flanders St, Unit 3B</h2></a><p>$1,895 / month | 2 Bed | 1 Bath | 860 sq ft</p></div></body></html>`
-	pmRes := Wave3PropRestIRRunHTML("pm_listing_widgets_html", pmHTML, "https://portland.managebuilding.com/Resident/public/rentals", "")
-	if pmRes == nil || pmRes.ExtractorID != "pm-listing-widgets" || !strings.Contains(pmRes.Markdown, "Buildium") || !strings.Contains(pmRes.Markdown, "742 NW Flanders St") {
+	pmRes, okPM := ExtractHTMLOnManifest(pmManifest, pmHTML, "https://portland.managebuilding.com/Resident/public/rentals", "", nil)
+	if !okPM || pmRes == nil || pmRes.ExtractorID != "pm-listing-widgets" || !strings.Contains(pmRes.Markdown, "Buildium") || !strings.Contains(pmRes.Markdown, "742 NW Flanders St") {
 		t.Fatalf("pm-listing-widgets Buildium failed: %+v", pmRes)
 	}
 	pwHTML := `<!doctype html><html><head><title>Rentals</title></head><body><div class="pw-listing"><h2>910 Oak Ave</h2><p>$1,650/mo | 2 bd | 2 ba</p><a href="/units/910">Details</a></div></body></html>`
-	pwRes := Wave3PropRestIRRunHTML("pm_listing_widgets_html", pwHTML, "https://acme.propertyware.com/rentals", "")
-	if pwRes == nil || !strings.Contains(pwRes.Markdown, "Propertyware") {
+	pwRes, okPW := ExtractHTMLOnManifest(pmManifest, pwHTML, "https://acme.propertyware.com/rentals", "", nil)
+	if !okPW || pwRes == nil || !strings.Contains(pwRes.Markdown, "Propertyware") {
 		t.Fatalf("pm-listing-widgets Propertyware failed: %+v", pwRes)
 	}
 
@@ -78,17 +89,17 @@ func TestWave3PropRestIRHTMLPositiveAndGuards(t *testing.T) {
 		t.Fatalf("idx-broker-showcase IDX Broker failed: %+v", idxBRes)
 	}
 
-	// #255 popmenu
+	// #255 popmenu (migrated to dsl_v2)
 	popHTML := `<!doctype html><html><head><title>Menu | Sample Bistro</title><meta property="og:site_name" content="Sample Bistro"></head><body><div class="pop-menu"><div class="pm-menu-item"><h3 class="item-title">Wood-Fired Margherita</h3><span class="item-price">$18.50</span><p class="item-description">San Marzano tomatoes and basil.</p></div></div></body></html>`
-	popRes := Wave3PropRestIRRunHTML("popmenu_html", popHTML, "https://samplebistro.popmenu.com/menu", "")
-	if popRes == nil || popRes.ExtractorID != "popmenu" || !strings.Contains(popRes.Markdown, "Wood-Fired Margherita") {
+	popRes, okPop := ExtractHTMLOnManifest(loadPRIR("popmenu"), popHTML, "https://samplebistro.popmenu.com/menu", "", nil)
+	if !okPop || popRes == nil || popRes.ExtractorID != "popmenu" || !strings.Contains(popRes.Markdown, "Wood-Fired Margherita") {
 		t.Fatalf("popmenu failed: %+v", popRes)
 	}
 
-	// #256 bentobox
+	// #256 bentobox (migrated to dsl_v2)
 	bentoHTML := `<!doctype html><html><head><title>Menu | Gramercy Tavern</title><script src="https://assets.getbento.com/bento-analytics.js"></script></head><body><section class="menu-section"><h2 class="menu-section__header">First Courses</h2><div class="menu-item"><p class="menu-item__heading--name">Roasted Maitake Mushrooms</p><p class="menu-item__details--description">Brioche, egg yolk</p><p class="menu-item__details--price">$28</p></div></section></body></html>`
-	bentoRes := Wave3PropRestIRRunHTML("bentobox_html", bentoHTML, "https://www.gramercytavern.com/dining-room-menu/", "")
-	if bentoRes == nil || bentoRes.ExtractorID != "bentobox" || !strings.Contains(bentoRes.Markdown, "Roasted Maitake Mushrooms") {
+	bentoRes, okBento := ExtractHTMLOnManifest(loadPRIR("bentobox"), bentoHTML, "https://www.gramercytavern.com/dining-room-menu/", "", nil)
+	if !okBento || bentoRes == nil || bentoRes.ExtractorID != "bentobox" || !strings.Contains(bentoRes.Markdown, "Roasted Maitake Mushrooms") {
 		t.Fatalf("bentobox failed: %+v", bentoRes)
 	}
 
@@ -168,7 +179,7 @@ func TestWave3PropRestIRJSONAndRSSModes(t *testing.T) {
 		t.Fatalf("q4-ir dsl:2 empty result must return false")
 	}
 
-	// #260 ir-portal-pack dsl:2 XML + #261 company_newsroom_rss_xml
+	// #260 ir-portal-pack dsl:2 XML + #261 company-newsrooms dsl:2 XML
 	irRaw, errIR := os.ReadFile(resolveManifestPath("ir-portal-pack"))
 	if errIR != nil {
 		t.Fatalf("read ir-portal-pack.yaml: %v", errIR)
@@ -183,26 +194,31 @@ func TestWave3PropRestIRJSONAndRSSModes(t *testing.T) {
 	if !okIR || irRSSDoc == nil || !strings.Contains(irRSSDoc.Markdown, "Bowhead Reports Q3") {
 		t.Fatalf("ir-portal-pack dsl:2 XML failed: ok=%v doc=%+v", okIR, irRSSDoc)
 	}
-	cnRSSDoc, okCN := FormatWave3PropRestIRTextDoc("company_newsroom_rss_xml", rssXML, nil, "https://residence.prowly.com/rss")
-	if !okCN || cnRSSDoc == nil || !strings.Contains(cnRSSDoc.Markdown, "Bowhead Reports Q3") {
-		t.Fatalf("company_newsroom_rss_xml failed: ok=%v doc=%+v", okCN, cnRSSDoc)
+	cnRaw, errCN := os.ReadFile(resolveManifestPath("company-newsrooms"))
+	if errCN != nil {
+		t.Fatalf("read company-newsrooms.yaml: %v", errCN)
 	}
-	if _, okEmptyRSS := FormatWave3PropRestIRTextDoc("company_newsroom_rss_xml", `<?xml version="1.0"?><rss version="2.0"><channel><title>Empty</title></channel></rss>`, nil, "https://residence.prowly.com/rss"); okEmptyRSS {
+	cnManifest, errCNP := ParseDeclarativeYAMLManifest(cnRaw)
+	if errCNP != nil {
+		t.Fatalf("parse company-newsrooms.yaml: %v", errCNP)
+	}
+	cnURL := "https://residence.prowly.com/rss"
+	cnRSSDoc, okCN := FormatTwinOnManifest(cnManifest, cnURL, rssXML, cnURL)
+	if !okCN || cnRSSDoc == nil || !strings.Contains(cnRSSDoc.Markdown, "Bowhead Reports Q3") {
+		t.Fatalf("company-newsrooms dsl:2 XML failed: ok=%v doc=%+v", okCN, cnRSSDoc)
+	}
+	if _, okEmptyRSS := FormatTwinOnManifest(cnManifest, cnURL, `<?xml version="1.0"?><rss version="2.0"><channel><title>Empty</title></channel></rss>`, cnURL); okEmptyRSS {
 		t.Fatalf("empty RSS feed must fail")
 	}
-	if encoded, okMode := FormatWave3PropRestIRTextMode("company_newsroom_rss_xml", rssXML, nil, "https://residence.prowly.com/rss"); !okMode || !json.Valid([]byte(encoded)) {
-		t.Fatalf("FormatWave3PropRestIRTextMode failed")
+	if encoded, errEnc := json.Marshal(cnRSSDoc); errEnc != nil || !json.Valid(encoded) {
+		t.Fatalf("company-newsrooms dsl:2 XML JSON marshal failed: %v", errEnc)
 	}
 }
 
 func TestWave3PropRestIRNegativeShellsAcrossAllModes(t *testing.T) {
 	modes := []string{
-		"appfolio_listings_html",
-		"pm_listing_widgets_html",
 		"multifamily_portals_html",
 		"idx_broker_showcase_html",
-		"popmenu_html",
-		"bentobox_html",
 		"square_toast_menu_html",
 		"schema_menu_html",
 		"q4_ir_html",

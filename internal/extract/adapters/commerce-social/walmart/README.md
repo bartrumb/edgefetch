@@ -18,8 +18,8 @@ Official Walmart Affiliate/IO API product lookup only (zero HTML scraping of wal
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `walmart#twin-0` | `/ip/{itemId}` \| `/ip/{slug}/{itemId}` | `legacy/walmart_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L382-L557)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `walmart#twin-1` | hosts: `developer.api.walmart.com`, prefix: `/api-proxy/` | `legacy/walmart_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L382-L557)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `walmart#twin-0` | `/ip/{itemId}` \| `/ip/{slug}/{itemId}` | `legacy/walmart_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Affiliate API missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
+| `twin` | `walmart#twin-1` | hosts: `developer.api.walmart.com`, prefix: `/api-proxy/` | `legacy/walmart_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Affiliate API missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON. |
 
 ## Fixtures & Testing
 

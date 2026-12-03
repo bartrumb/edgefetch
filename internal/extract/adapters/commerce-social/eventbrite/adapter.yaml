@@ -25,6 +25,7 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/eventbrite_json
+    justification: "Keyed OAuth v3 API (EVENTBRITE_PRIVATE_TOKEN) without committed live fixtures on routes[0..1]."
 
   - match:
       hosts:
@@ -44,12 +45,107 @@ routes:
       maxBytes: 2097152
       auth_mode: key
     uses: legacy/eventbrite_json
+    justification: "Keyed OAuth v3 API (EVENTBRITE_PRIVATE_TOKEN) without committed live fixtures on routes[0..1]."
 
 htmlRoutes:
   - id: eventbrite
     match:
-      hosts:
-        - eventbrite.com
-        - www.eventbrite.com
+      hosts: [eventbrite.com, www.eventbrite.com]
       exactSegments: false
-    uses: legacy/eventbrite_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [eventbrite]
+        requireVars: [name]
+        requireBulletsOrVars: [desc]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [Festival, MusicEvent, SocialEvent, EducationEvent, BusinessEvent, SportsEvent, ComedyEvent, TheaterEvent, Event]
+          embeddedBalancedKey: eventData
+      vars:
+        name: { jsonLdPaths: [name], embeddedPaths: [name, title], sliceMax: 240 }
+        rawType: { jsonLdPaths: ["@type"], default: Event }
+        eventType:
+          whenVars: [rawType]
+          template: "{rawType}"
+          steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }]
+        startDate: { jsonLdPaths: [startDate], embeddedPaths: [startDate] }
+        endDate: { jsonLdPaths: [endDate], embeddedPaths: [endDate] }
+        venue: { jsonLdPaths: [location.name], sliceMax: 160 }
+        street: { jsonLdPaths: [location.address.streetAddress] }
+        locality: { jsonLdPaths: [location.address.addressLocality] }
+        region: { jsonLdPaths: [location.address.addressRegion] }
+        country: { jsonLdPaths: [location.address.addressCountry.name, location.address.addressCountry] }
+        addrParts:
+          whenAnyVars: [street, locality]
+          template: "{street}, {locality}, {region}, {country}"
+          steps:
+            - { op: replaceLiteral, from: ", , ", to: ", " }
+            - { op: trimPrefix, prefix: ", " }
+            - { op: trimSuffix, suffix: ", " }
+        addrScalar: { jsonLdPaths: [location.address] }
+        address: { coalesceVars: [addrParts, addrScalar] }
+        organizer: { jsonLdPaths: [organizer.name, organizer], sliceMax: 160 }
+        pricePick: { jsonLdPaths: [offers.price, offers.lowPrice, offers.0.price, offers.0.lowPrice] }
+        price:
+          whenVars: [pricePick]
+          template: "{pricePick}"
+          steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }]
+        currencyRaw: { jsonLdPaths: [offers.priceCurrency, offers.0.priceCurrency], default: USD }
+        currency:
+          whenVars: [price]
+          template: "{currencyRaw}"
+        priceDisplay:
+          whenVars: [price]
+          template: "{price} {currency}"
+        rawStatus: { jsonLdPaths: [eventStatus] }
+        status:
+          whenVars: [rawStatus]
+          template: "{rawStatus}"
+          steps: [{ op: trimPrefix, prefix: "https://schema.org/" }, { op: trimPrefix, prefix: "http://schema.org/" }]
+        desc: { jsonLdPaths: [description], embeddedPaths: [description], format: strip_tags, sliceMax: 1500 }
+        metaDesc:
+          whenVars: [desc]
+          template: "{desc}"
+          sliceMax: 280
+        ldUrl:
+          jsonLdPaths: [url]
+          embeddedPaths: [url]
+          steps: [{ op: resolveUrl }]
+          requireHttps: true
+        evUrl:
+          steps: [{ op: coalesce, values: ["{ldUrl}", "{requestUrl}"] }]
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: metaDesc
+        authorVar: organizer
+        publishedTimeVar: startDate
+        bullets:
+          - { label: Type, template: "{eventType}", whenVar: eventType }
+          - { label: Start, template: "{startDate}", whenVar: startDate }
+          - { label: End, template: "{endDate}", whenVar: endDate }
+          - { label: Venue, template: "{venue}", whenVar: venue }
+          - { label: Address, template: "{address}", whenVar: address }
+          - { label: Organizer, template: "{organizer}", whenVar: organizer }
+          - { label: Price, template: "{priceDisplay}", whenVar: priceDisplay }
+          - { label: Status, template: "{status}", whenVar: status }
+        bodyVar: desc
+        linksVars: [evUrl]
+        linkTemplates: ["{requestUrl}"]
+        recordFields:
+          address: "{address}"
+          currency: "{currency}"
+          endDate: "{endDate}"
+          eventType: "{eventType}"
+          name: "{name}"
+          organizer: "{organizer}"
+          price: "{price}"
+          source: eventbrite
+          startDate: "{startDate}"
+          status: "{status}"
+          url: "{evUrl}"
+          venue: "{venue}"
+        pagination:
+          totalFromCollection: true

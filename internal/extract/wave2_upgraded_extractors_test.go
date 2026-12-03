@@ -122,7 +122,6 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 func TestWave2UpgradedHTMLExtractorsAndModeRegistration(t *testing.T) {
 	modes := []string{
 		"costco_sams_club_html",
-		"dining_reservations_html",
 		"target_html",
 		"ncaa_espn_html",
 		"pacer_case_locator_html",
@@ -376,11 +375,20 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 			t.Fatalf("%s manifest missing htmlRoutes", slug)
 		}
 		htmlMode := manifest.HTMLRoutes[0].EffectiveMode()
-		outRaw, okHTML := RunWave2UpgradedHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
-		if !okHTML {
-			t.Fatalf("%s RunWave2UpgradedHTMLMode(%s) failed", slug, htmlMode)
+		var res *DeclarativePostFetchResult
+		if htmlMode == "dsl_v2" {
+			gotRes, okD := ExtractHTMLOnManifest(manifest, fx.MockPayload, fx.InputURL, "", nil)
+			if !okD || gotRes == nil {
+				t.Fatalf("%s ExtractHTMLOnManifest(dsl_v2) failed", slug)
+			}
+			res = gotRes
+		} else {
+			outRaw, okHTML := RunWave2UpgradedHTMLMode(htmlMode, fx.MockPayload, fx.InputURL)
+			if !okHTML {
+				t.Fatalf("%s RunWave2UpgradedHTMLMode(%s) failed", slug, htmlMode)
+			}
+			res = wave2UpgradedDecodeHTML(t, outRaw)
 		}
-		res := wave2UpgradedDecodeHTML(t, outRaw)
 		if fx.ExpectTitleIncludes != "" && !strings.Contains(res.Title, fx.ExpectTitleIncludes) {
 			t.Fatalf("%s title %q missing %q", slug, res.Title, fx.ExpectTitleIncludes)
 		}
@@ -394,7 +402,11 @@ func TestWave2UpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 			if nc.FinalURL != "" {
 				targetURL = nc.FinalURL
 			}
-			if _, okNeg := RunWave2UpgradedHTMLMode(htmlMode, nc.Payload, targetURL); okNeg {
+			if htmlMode == "dsl_v2" {
+				if negRes, okNeg := ExtractHTMLOnManifest(manifest, nc.Payload, targetURL, "", nil); okNeg || negRes != nil {
+					t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
+				}
+			} else if _, okNeg := RunWave2UpgradedHTMLMode(htmlMode, nc.Payload, targetURL); okNeg {
 				t.Fatalf("%s:%s negative HTML case returned active output", slug, nc.Name)
 			}
 		}

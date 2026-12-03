@@ -25,37 +25,144 @@ exampleUrls:
 htmlRoutes:
   - id: creator-digital-stores
     match:
-      hosts:
-        - gumroad.com
-        - www.gumroad.com
-        - "*.gumroad.com"
-        - lemonsqueezy.com
-        - www.lemonsqueezy.com
-        - "*.lemonsqueezy.com"
-        - payhip.com
-        - www.payhip.com
-        - sellfy.com
-        - www.sellfy.com
+      hosts: [gumroad.com, www.gumroad.com, "*.gumroad.com", lemonsqueezy.com, www.lemonsqueezy.com, "*.lemonsqueezy.com", payhip.com, www.payhip.com, sellfy.com, www.sellfy.com]
       anyOf:
         - pathPrefix: /l/
         - pathPrefix: /buy/
         - pathPrefix: /checkout/buy/
         - pathPrefix: /b/
         - pathPrefix: /p/
-        - pathEquals:
-            - /discover
+        - pathEquals: [/discover]
         - pathPrefix: /discover/
-    uses: legacy/creator_digital_stores_html
+    mode: dsl_v2
+    dslV2:
+      variants:
+        - when:
+            urlPathPrefix: /discover
+            probeContains: [data-page]
+          extract:
+            guard:
+              requireArrayItemField: { arrayPath: products, field: name }
+            source:
+              kind: json
+              json:
+                embeddedFrom: inertia_data_page
+                rootPath: props
+            vars:
+              title: { literal: Discover }
+            emit:
+              titleTemplate: "{title}"
+              sections:
+                - arrayPath: products
+                  limit: 25
+                  failIfEmptyRows: true
+                  itemVars:
+                    pName: { paths: [name, title], sliceMax: 200 }
+                    pCreator: { paths: [seller.name, creator.name, seller.username], sliceMax: 100 }
+                    pCents: { paths: [price_cents], steps: [{ op: formatNumber, number: { decimals: 2, scale: 0.01, thousandsSep: "" } }] }
+                    pFmt: { paths: [price_formatted, price], steps: [{ op: trimPrefix, prefix: "$" }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+                    pPrice: { coalesceVars: [pCents, pFmt] }
+                    pCur: { paths: [currency_code, currency], default: USD }
+                    pPriceCell: { whenVars: [pPrice], template: "{pPrice} {pCur}" }
+                    pPerm: { paths: [permalink] }
+                    pPermUrl: { whenVars: [pPerm], template: "https://gumroad.com/l/{pPerm}" }
+                    pDirectUrl: { paths: [url, short_url], steps: [{ op: resolveUrl }], requireHttps: true }
+                    pUrl: { coalesceVars: [pDirectUrl, pPermUrl] }
+                  requireItemVar: pName
+                  collectLinkVars: [pUrl]
+                  columns:
+                    - { header: Product, template: "{pName}" }
+                    - { header: Price, template: "{pPriceCell}" }
+                    - { header: Creator, template: "{pCreator}" }
+                  recordFields:
+                    creator: "{pCreator}"
+                    currency: "{pCur}"
+                    price: "{pPrice}"
+                    title: "{pName}"
+                    url: "{pUrl}"
+      fallback:
+        guard:
+          rejectNegativeShell: true
+          genericTitles: [gumroad, lemon squeezy, payhip, sellfy]
+          extraNotFoundSubstrings: [product not found, sorry, you have been blocked]
+          requireVars: [name, price]
+        source:
+          kind: html
+          html:
+            jsonLdTypes: [Product, ProductGroup]
+        vars:
+          name: { jsonLdPaths: [name], cssText: [h1, title], stripRegexSuffix: "\\s*[-|]\\s*(Gumroad|Lemon Squeezy|Payhip|Sellfy).*$", sliceMax: 240 }
+          brand: { jsonLdPaths: [brand.name, brand], sliceMax: 120 }
+          sku: { jsonLdPaths: [sku], sliceMax: 80 }
+          desc: { jsonLdPaths: [description], metaKeys: [description, og:description], sliceMax: 1600 }
+          metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
+          rawPrice: { jsonLdPaths: [offers.price, offers.lowPrice, offers.0.price], metaKeys: [product:price:amount, og:price:amount] }
+          price: { whenVars: [rawPrice], template: "{rawPrice}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+          currency: { jsonLdPaths: [offers.priceCurrency, offers.0.priceCurrency], metaKeys: [product:price:currency, og:price:currency], default: USD }
+          priceDisp: { whenVars: [price], template: "{price} {currency}" }
+          ratingVal: { jsonLdPaths: [aggregateRating.ratingValue] }
+          ratingCount: { jsonLdPaths: [aggregateRating.ratingCount, aggregateRating.reviewCount] }
+          ratingDisp: { whenVars: [ratingVal, ratingCount], template: "{ratingVal} ({ratingCount} ratings)", fallbackVar: ratingVal }
+        emit:
+          titleTemplate: "{name}"
+          descriptionVar: metaDesc
+          authorVar: brand
+          bullets:
+            - { label: "Creator / Brand", template: "{brand}", whenVar: brand }
+            - { label: Price, template: "{priceDisp}", whenVar: priceDisp }
+            - { label: Rating, template: "{ratingDisp}", whenVar: ratingDisp }
+            - { label: SKU, template: "{sku}", whenVar: sku }
+          sections:
+            - { heading: Description, textVar: desc, whenVar: desc }
+          recordFields:
+            creator: "{brand}"
+            currency: "{currency}"
+            price: "{price}"
+            ratingCount: "{ratingCount}"
+            ratingValue: "{ratingVal}"
+            sku: "{sku}"
+            title: "{name}"
 
   - id: creator-digital-stores
     match:
       anyOf:
-        - hostSubdomain:
-            suffix: .sellfy.store
-            param: storeSub
+        - hostSubdomain: { suffix: .sellfy.store, param: storeSub }
           pathPrefix: /p/
-        - hostSubdomain:
-            suffix: .sellfy.store
-            param: storeSub
+        - hostSubdomain: { suffix: .sellfy.store, param: storeSub }
           pathPrefix: /buy/
-    uses: legacy/creator_digital_stores_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        extraNotFoundSubstrings: [product not found, sorry, you have been blocked]
+        requireVars: [name, price]
+      source:
+        kind: html
+        html:
+          jsonLdTypes: [Product, ProductGroup]
+      vars:
+        name: { jsonLdPaths: [name], cssText: [h1, title], stripRegexSuffix: "\\s*\\|.*$", sliceMax: 240 }
+        brand: { jsonLdPaths: [brand.name, brand], sliceMax: 120 }
+        sku: { jsonLdPaths: [sku], sliceMax: 80 }
+        desc: { jsonLdPaths: [description], metaKeys: [description, og:description], sliceMax: 1600 }
+        metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
+        rawPrice: { jsonLdPaths: [offers.price, offers.lowPrice, offers.0.price], metaKeys: [product:price:amount, og:price:amount] }
+        price: { whenVars: [rawPrice], template: "{rawPrice}", steps: [{ op: formatNumber, number: { decimals: 2, thousandsSep: "" } }] }
+        currency: { jsonLdPaths: [offers.priceCurrency, offers.0.priceCurrency], metaKeys: [product:price:currency, og:price:currency], default: USD }
+        priceDisp: { whenVars: [price], template: "{price} {currency}" }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: metaDesc
+        authorVar: brand
+        bullets:
+          - { label: "Creator / Brand", template: "{brand}", whenVar: brand }
+          - { label: Price, template: "{priceDisp}", whenVar: priceDisp }
+          - { label: SKU, template: "{sku}", whenVar: sku }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+        recordFields:
+          creator: "{brand}"
+          currency: "{currency}"
+          price: "{price}"
+          sku: "{sku}"
+          title: "{name}"

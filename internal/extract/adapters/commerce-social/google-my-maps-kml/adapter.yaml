@@ -63,3 +63,4 @@ routes:
       kind: text
       accept: application/xml
     uses: legacy/kml_placemarks
+    justification: "Parses KML XML <Placemark>/<Point>/<LineString>/<Polygon> coordinate tuples and emits typed float64 lat/lng in records[]."

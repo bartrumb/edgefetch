@@ -18,7 +18,7 @@ Extracts public bicycle frame specifications, axle/tire clearance, and geometry 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `qbp-frame-brands` | `*` | `legacy/qbp_frame_brands_html` ([wave3CyclingExtractQBPFrameHTML](../../../wave3_cycling_oems.go#L1043-L1145)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `qbp-frame-brands` | `*` | `legacy/qbp_frame_brands_html` ([wave3CyclingExtractQBPFrameHTML](../../../wave3_cycling_oems.go#L672-L774)) | Migrate me: `needs-primitive:html-table-kv` — Extracts Surly, Salsa, and All-City frame geometry tables and retired-brand archive notices. |
 
 ## Fixtures & Testing
 

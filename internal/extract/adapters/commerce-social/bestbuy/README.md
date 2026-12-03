@@ -18,8 +18,8 @@ Extracts Best Buy product pricing, SKU, UPC/GTIN, availability, and search resul
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bestbuy#twin-0` | hosts: `bestbuy.com, www.bestbuy.com`, `/site/{slug}/{sku}` | `legacy/bestbuy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L382-L557)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `bestbuy#twin-1` | hosts: `api.bestbuy.com`, prefix: `/v1/products` | `legacy/bestbuy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L382-L557)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `bestbuy#twin-0` | hosts: `bestbuy.com, www.bestbuy.com`, `/site/{slug}/{sku}` | `legacy/bestbuy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed API (BESTBUY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON with ebay/etsy/walmart. |
+| `twin` | `bestbuy#twin-1` | hosts: `api.bestbuy.com`, prefix: `/v1/products` | `legacy/bestbuy_json` ([wave2dRetailFormatMarketplaceJSON](../../../wave2d_retail.go#L369-L544)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed API (BESTBUY_API_KEY) missing live fixture on route[1] and shares wave2dRetailFormatMarketplaceJSON with ebay/etsy/walmart. |
 
 ## Fixtures & Testing
 

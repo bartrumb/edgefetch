@@ -16,3 +16,4 @@ htmlRoutes:
     match:
       pathContainsSegment: comments
     uses: legacy/reddit_shreddit
+    justification: "Universal Reddit shreddit-post/shreddit-comment custom-element thread tree HTML parser."

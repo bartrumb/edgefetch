@@ -1,0 +1,11 @@
+{
+  "adapterId": "peertube",
+  "mode": "twin",
+  "inputUrl": "https://framatube.org/api/v1/videos/7QRGLC6rvjsYKvCAtupNNU/captions",
+  "expectedFetchUrl": "https://framatube.org/api/v1/videos/7QRGLC6rvjsYKvCAtupNNU/captions",
+  "mockPayload": "{\"total\":1,\"data\":[{\"language\":{\"id\":\"de\",\"label\":\"German\"},\"automaticallyGenerated\":false,\"captionPath\":\"/lazy-static/video-captions/cf2dd960-976d-46c2-ae3d-7758ad1ce55b-de.vtt\",\"fileUrl\":\"https://framatube.org/lazy-static/video-captions/cf2dd960-976d-46c2-ae3d-7758ad1ce55b-de.vtt\",\"m3u8Url\":\"https://media.tube.tchncs.de/streaming-playlists/hls/376929d6-b7ed-4092-b45f-151138132fd0/5ab504cf-5b6f-45b9-ac00-25795b6ff6b7-de.m3u8\",\"updatedAt\":\"2026-12-02T13:22:24.843Z\"}]}",
+  "expectTitleIncludes": "PeerTube Video Captions",
+  "expectMarkdownIncludes": [
+    "# PeerTube Video Captions"
+  ]
+}

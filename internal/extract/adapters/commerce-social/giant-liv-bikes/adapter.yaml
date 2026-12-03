@@ -19,6 +19,7 @@ exampleUrls:
 htmlRoutes:
   - id: giant-liv-bikes
     uses: legacy/giant_liv_html
+    justification: "Custom JS unquoted-object tokenizer for Giant and Liv bicycle geometry and spec matrices."
     match:
       exactSegments: false
       excludeSegmentSuffixes:

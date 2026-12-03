@@ -21,3 +21,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/home_goods_jsonld_html
+    justification: "Normalizes multi-variant ProductGroup offers with typed numeric pricing and strict GTIN validation."

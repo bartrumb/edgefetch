@@ -27,26 +27,63 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/tumblr_api_json
+    justification: "Keyed Tumblr v2 API (TUMBLR_API_KEY) without committed live fixture and reconstructs NPF content blocks."
 
 htmlRoutes:
   - id: tumblr
     match:
-      hosts:
-        - www.tumblr.com
-      reservedFirstSegment:
-        - dashboard
-        - liked
-        - search
-        - login
-        - register
-        - settings
-        - explore
-        - following
-        - activity
-        - inbox
-        - help
-        - policy
-        - privacy
-        - terms
+      hosts: [www.tumblr.com]
+      reservedFirstSegment: [dashboard, liked, search, login, register, settings, explore, following, activity, inbox, help, policy, privacy, terms]
       exactSegments: false
-    uses: legacy/tumblr_html
+    mode: dsl_v2
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [tumblr]
+        extraNotFoundSubstrings: ["there's nothing here"]
+        requireVars: [title]
+        requireBulletsOrVars: [desc]
+      source:
+        kind: html
+        html:
+          embeddedBalancedKey: PeeprRoute
+      vars:
+        blogTitle: { embeddedPaths: [blog.title], sliceMax: 200 }
+        ogTitle: { metaKeys: [og:title], cssText: [title], stripRegexSuffix: "\\s*\\|\\s*Tumblr.*$", sliceMax: 240 }
+        title: { coalesceVars: [blogTitle, ogTitle] }
+        blogName: { embeddedPaths: [blog.name], sliceMax: 80 }
+        blogDesc: { embeddedPaths: [blog.description], sliceMax: 1000 }
+        ogDesc: { metaKeys: [og:description], sliceMax: 1600 }
+        desc: { coalesceVars: [blogDesc, ogDesc] }
+        metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
+        author: { coalesceVars: [blogName, blogTitle] }
+        ogUrl: { metaKeys: [og:url], steps: [{ op: resolveUrl }], requireHttps: true }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: metaDesc
+        authorVar: author
+        bullets:
+          - { label: Blog, template: "{blogName}", whenVar: blogName }
+        bodyVar: desc
+        sections:
+          - heading: Posts
+            arrayPath: "$embedded.timeline.elements"
+            limit: 25
+            itemVars:
+              pid: { paths: [idString, id], sliceMax: 48 }
+              pTitle: { paths: [summary, title], sliceMax: 180 }
+              pDate: { paths: [date], sliceMax: 48 }
+              pUrl: { paths: [postUrl], steps: [{ op: resolveUrl }], requireHttps: true }
+            requireItemVar: pTitle
+            collectLinkVars: [ogUrl, pUrl]
+            columns:
+              - { header: Post, template: "{pTitle}" }
+              - { header: Date, template: "{pDate}" }
+            recordFields:
+              date: "{pDate}"
+              id: "{pid}"
+              title: "{pTitle}"
+              url: "{pUrl}"
+        linksVars: [ogUrl]
+        pagination:
+          omitFalseTruncated: true

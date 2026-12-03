@@ -23,3 +23,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/multifamily_portals_html
+    justification: "Combines RentCafe, Entrata, and RealPage floorplan DOM cards with ApartmentComplex JSON-LD."

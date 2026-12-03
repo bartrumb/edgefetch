@@ -21,7 +21,7 @@ Extracts mountain bike geometry tables, Nuxt hydration data, suspension travel, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `mtb-geometry-brands` | `*` | `legacy/mtb_geometry_brands_html` ([wave3CyclingExtractMTBGeometryHTML](../../../wave3_cycling_oems.go#L1307-L1421)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `mtb-geometry-brands` | `*` | `legacy/mtb_geometry_brands_html` ([wave3CyclingExtractMTBGeometryHTML](../../../wave3_cycling_oems.go#L936-L1050)) | Migrate me: `needs-primitive:hydration-balanced-json` — Parses Nuxt IIFE/devalue hydration arrays (__NUXT_DATA__) and multi-size MTB geometry tables. |
 
 ## Fixtures & Testing
 

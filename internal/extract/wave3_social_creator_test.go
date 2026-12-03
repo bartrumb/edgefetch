@@ -252,11 +252,8 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 
 	expectedHTMLModes := []string{
 		"threads_html",
-		"tumblr_html",
 		"farcaster_html",
-		"nostr_njump_html",
 		"product_hunt_html",
-		"substack_notes_html",
 		"patreon_public_html",
 	}
 	for _, hm := range expectedHTMLModes {
@@ -266,6 +263,19 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 		if !IsWave3SocialCreatorHTMLMode(hm) {
 			t.Fatalf("IsWave3SocialCreatorHTMLMode(%q) = false", hm)
 		}
+	}
+
+	loadSocManifest := func(slug string) *DeclarativeAdapterManifest {
+		t.Helper()
+		raw, err := os.ReadFile(resolveManifestPath(slug))
+		if err != nil {
+			t.Fatalf("read %s.yaml: %v", slug, err)
+		}
+		m, err := ParseDeclarativeYAMLManifest(raw)
+		if err != nil {
+			t.Fatalf("parse %s.yaml: %v", slug, err)
+		}
+		return m
 	}
 
 	expectedJSONModes := []string{
@@ -307,8 +317,8 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 	if !okTB || !strings.Contains(tbDoc.Markdown, "Scaling Feeds") || !strings.Contains(tbDoc.Markdown, "partition timeline writes") {
 		t.Fatalf("tumblr_api_json failed: ok=%v doc=%+v", okTB, tbDoc)
 	}
-	if powRes := Wave3SocialCreatorRunHTML("tumblr_html", `<html><head><title>Tumblr</title><script>window.HASHCASH_CONFIG={};</script><script src="/__challenge/challenge.js"></script></head><body></body></html>`, "https://www.tumblr.com/staff", "tumblr"); powRes != nil {
-		t.Fatalf("tumblr_html must reject PoW hashcash challenge")
+	if powRes, okPow := ExtractHTMLOnManifest(loadSocManifest("tumblr"), `<html><head><title>Tumblr</title><script>window.HASHCASH_CONFIG={};</script><script src="/__challenge/challenge.js"></script></head><body></body></html>`, "https://www.tumblr.com/staff", "", nil); okPow || powRes != nil {
+		t.Fatalf("tumblr must reject PoW hashcash challenge")
 	}
 
 	// #396 Farcaster Hubble castsByFid (Farcaster epoch timestamp) + farcaster_html
@@ -345,8 +355,8 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 		t.Fatalf("nostr_relay_json envelope safety/cap failed: ok=%v len=%d md=%s", okEnv, len(envDoc.Records), envDoc.Markdown)
 	}
 	njumpHTML := `<!doctype html><html><head><title>Note by fiatjaf | njump</title><meta property="og:title" content="Note by fiatjaf"></head><body><article itemprop="articleBody"><p>Nostr is a simple, open protocol for global publishing.</p></article><time datetime="2026-11-28T05:00:00Z">Nov 28</time></body></html>`
-	if resNJ := Wave3SocialCreatorRunHTML("nostr_njump_html", njumpHTML, "https://njump.me/nevent1abc", "nostr-relays"); resNJ == nil || !strings.Contains(resNJ.Markdown, "open protocol for global publishing") {
-		t.Fatalf("nostr_njump_html failed: %+v", resNJ)
+	if resNJ, okNJ := ExtractHTMLOnManifest(loadSocManifest("nostr-relays"), njumpHTML, "https://njump.me/nevent1abc", "", nil); !okNJ || resNJ == nil || !strings.Contains(resNJ.Markdown, "open protocol for global publishing") {
+		t.Fatalf("nostr-relays njump HTML failed: %+v", resNJ)
 	}
 
 	// #398 Product Hunt HTML JSON-LD + CF challenge rejection
@@ -361,8 +371,8 @@ func TestWave3SocialCreatorJSONAndHTMLModes(t *testing.T) {
 		t.Fatalf("beehiiv_api_json failed: ok=%v doc=%+v", okBH, bhDoc)
 	}
 	ssNoteHTML := `<!doctype html><html><head><title>Note by Hamish | Substack</title><script id="preloads-json" type="application/json">{"initialComment":{"id":"c-696062135","name":"Hamish McKenzie","handle":"hamish","date":"2026-11-22T18:10:00Z","body":"Readers deserve direct control over their feeds."}}</script></head><body></body></html>`
-	if resSSN := Wave3SocialCreatorRunHTML("substack_notes_html", ssNoteHTML, "https://substack.com/@hamish/note/c-696062135", "substack-notes-beehiiv"); resSSN == nil || !strings.Contains(resSSN.Markdown, "Readers deserve direct control") {
-		t.Fatalf("substack_notes_html single note failed: %+v", resSSN)
+	if resSSN, okSSN := ExtractHTMLOnManifest(loadSocManifest("substack-notes-beehiiv"), ssNoteHTML, "https://substack.com/@hamish/note/c-696062135", "", nil); !okSSN || resSSN == nil || !strings.Contains(resSSN.Markdown, "Readers deserve direct control") {
+		t.Fatalf("substack-notes-beehiiv single note failed: %+v", resSSN)
 	}
 }
 
@@ -445,9 +455,15 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
 			}
-			res := Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), fx.MockPayload, fx.InputURL, id)
+			htmlMode := m.HTMLRoutes[0].EffectiveMode()
+			var res *DeclarativePostFetchResult
+			if htmlMode == "dsl_v2" {
+				res, _ = ExtractHTMLOnManifest(m, fx.MockPayload, fx.InputURL, "", nil)
+			} else {
+				res = Wave3SocialCreatorRunHTML(htmlMode, fx.MockPayload, fx.InputURL, id)
+			}
 			if res == nil {
-				t.Fatalf("%s: Wave3SocialCreatorRunHTML(%s) returned nil on golden payload", id, m.HTMLRoutes[0].EffectiveMode())
+				t.Fatalf("%s: HTML extraction (%s) returned nil on golden payload", id, htmlMode)
 			}
 			gotTitle, gotMD = res.Title, res.Markdown
 		}
@@ -466,7 +482,11 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 		// Hostile unclosed div 100KB perf budget (< 75ms) on HTML modes
 		if len(m.HTMLRoutes) > 0 {
 			hStart := time.Now()
-			_ = Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), hostileHTML, fx.InputURL, id)
+			if m.HTMLRoutes[0].EffectiveMode() == "dsl_v2" {
+				_, _ = ExtractHTMLOnManifest(m, hostileHTML, fx.InputURL, "", nil)
+			} else {
+				_ = Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), hostileHTML, fx.InputURL, id)
+			}
 			if hElapsed := time.Since(hStart); hElapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 				t.Fatalf("%s: hostile unclosed-div HTML took %v (> 75ms)", id, hElapsed)
 			}
@@ -480,7 +500,13 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 				negURL = nc.InputURL
 			}
 			if len(m.HTMLRoutes) > 0 {
-				if res := Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, negURL, id); res != nil {
+				var res *DeclarativePostFetchResult
+				if m.HTMLRoutes[0].EffectiveMode() == "dsl_v2" {
+					res, _ = ExtractHTMLOnManifest(m, nc.Payload, negURL, "", nil)
+				} else {
+					res = Wave3SocialCreatorRunHTML(m.HTMLRoutes[0].EffectiveMode(), nc.Payload, negURL, id)
+				}
+				if res != nil {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}
@@ -615,7 +641,7 @@ func TestWave3SocialCreatorR7MarkdownHardening(t *testing.T) {
 		t.Fatalf("threads_api_json list leaked unescaped Markdown:\n%+v", thListDoc)
 	}
 
-	// 3. #399 substack_notes_html
+	// 3. #399 substack-notes-beehiiv (migrated to dsl_v2)
 	preloadsObj := map[string]any{
 		"publicProfile": map[string]any{
 			"name":   "Author [Phish](https://evil.example/soc)",
@@ -634,18 +660,26 @@ func TestWave3SocialCreatorR7MarkdownHardening(t *testing.T) {
 	if err != nil {
 		t.Fatalf("json.Marshal(preloads): %v", err)
 	}
+	ssRawM, errSSM := os.ReadFile(resolveManifestPath("substack-notes-beehiiv"))
+	if errSSM != nil {
+		t.Fatalf("read substack-notes-beehiiv.yaml: %v", errSSM)
+	}
+	ssManifest, errSSP := ParseDeclarativeYAMLManifest(ssRawM)
+	if errSSP != nil {
+		t.Fatalf("parse substack-notes-beehiiv.yaml: %v", errSSP)
+	}
 	ssHTML := `<!doctype html><html><head><title>Author [Phish](https://evil.example/soc) | Substack</title><script id="preloads-json" type="application/json">` + string(preloadsRaw) + `</script></head><body></body></html>`
-	ssRes := Wave3SocialCreatorRunHTML("substack_notes_html", ssHTML, "https://substack.com/@author_soc/note/c-r7", "substack-notes-beehiiv")
-	if ssRes == nil {
-		t.Fatalf("substack_notes_html R7 returned nil")
+	ssRes, okSS := ExtractHTMLOnManifest(ssManifest, ssHTML, "https://substack.com/@author_soc/note/c-r7", "", nil)
+	if !okSS || ssRes == nil {
+		t.Fatalf("substack-notes-beehiiv R7 returned nil")
 	}
 	if hasUnescapedClickableEvilLinkR10(ssRes.Markdown) || strings.Contains(ssRes.Markdown, "[Phish](") || !strings.Contains(ssRes.Markdown, `\[Phish\]`) || reInjectedHeading.MatchString(ssRes.Markdown) {
-		t.Fatalf("substack_notes_html leaked unescaped Markdown or injected heading:\n%s", ssRes.Markdown)
+		t.Fatalf("substack-notes-beehiiv leaked unescaped Markdown or injected heading:\n%s", ssRes.Markdown)
 	}
 	if !strings.Contains(ssRes.Title, "[Phish]") {
-		t.Fatalf("substack_notes_html Title should remain unescaped, got %q", ssRes.Title)
+		t.Fatalf("substack-notes-beehiiv Title should remain unescaped, got %q", ssRes.Title)
 	}
 	if recBody, _ := ssRes.Records[0]["body"].(string); !strings.Contains(recBody, "Note body [Phish](https://evil.example/soc)") {
-		t.Fatalf("substack_notes_html Records[0][body] should remain unescaped, got %q", recBody)
+		t.Fatalf("substack-notes-beehiiv Records[0][body] should remain unescaped, got %q", recBody)
 	}
 }

@@ -31,6 +31,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/setlist_fm_json
+    justification: "Keyed Setlist.fm API (SETLISTFM_API_KEY) without committed live fixture on route[0] and flattens nested sets[].song[] arrays."
 
   - match:
       hosts:
@@ -44,6 +45,7 @@ routes:
       auth_mode: key
       maxBytes: 2097152
     uses: legacy/lastfm_json
+    justification: "Keyed Last.fm API (LASTFM_API_KEY) without committed live fixture on route[1]."
 
 htmlRoutes:
   - id: setlist-lastfm
@@ -55,3 +57,4 @@ htmlRoutes:
         - last.fm
       exactSegments: false
     uses: legacy/setlist_lastfm_html
+    justification: "Key-gated Setlist.fm/Last.fm dual-DOM songlist parser lacking a recorded HTML fixture."

@@ -18,8 +18,8 @@ Extracts Kroger product UPC/GTIN, brand, size, pricing, and fulfillment metadata
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `kroger#twin-0` | hosts: `kroger.com, www.kroger.com`, `/p/{slug}/{upc}` | `legacy/kroger_json` ([wave2dRetailFormatKrogerJSON](../../../wave2d_retail.go#L996-L1104)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `kroger#twin-1` | hosts: `api.kroger.com`, prefix: `/v1/products` | `legacy/kroger_json` ([wave2dRetailFormatKrogerJSON](../../../wave2d_retail.go#L996-L1104)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `kroger#twin-0` | hosts: `kroger.com, www.kroger.com`, `/p/{slug}/{upc}` | `legacy/kroger_json` ([wave2dRetailFormatKrogerJSON](../../../wave2d_retail.go#L983-L1091)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth2 Kroger Products API missing live fixture on route[1]. |
+| `twin` | `kroger#twin-1` | hosts: `api.kroger.com`, prefix: `/v1/products` | `legacy/kroger_json` ([wave2dRetailFormatKrogerJSON](../../../wave2d_retail.go#L983-L1091)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth2 Kroger Products API missing live fixture on route[1]. |
 
 ## Fixtures & Testing
 

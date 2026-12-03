@@ -82,3 +82,4 @@ routes:
       accept: application/xml
       maxBytes: 4194304
     uses: legacy/google_shopping_feed_xml
+    justification: "Validates strict GS1 mod-10 GTIN check digits via NormalizeStrictGTIN and parses multi-currency g:price/g:sale_price XML items."

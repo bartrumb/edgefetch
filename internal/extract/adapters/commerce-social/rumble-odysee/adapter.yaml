@@ -28,6 +28,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/rumble_odysee_json
+    justification: "Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]."
 
   - match:
       hosts:
@@ -48,6 +49,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/rumble_odysee_json
+    justification: "Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]."
 
   - match:
       hosts:
@@ -59,9 +61,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/rumble_odysee_json
+    justification: "Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]."
 
 htmlRoutes:
   - id: rumble-odysee
     match:
       exactSegments: false
     uses: legacy/rumble_odysee_html
+    justification: "Twin-first Rumble/Odysee adapter sharing Go video JSON-LD/Readability helper without HTML fixture."

@@ -19,8 +19,8 @@ Extracts Tumblr blog info and posts via official api.tumblr.com/v2/blog/ JSON (T
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `tumblr` | hosts: `api.tumblr.com`, prefix: `/v2/blog/` | `legacy/tumblr_api_json` ([wave3SocialFormatTumblrJSON](../../../wave3_social_creator.go#L1139-L1324)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `tumblr` | hosts: `www.tumblr.com` | `legacy/tumblr_html` ([wave3SocialExtractTumblrHTML](../../../wave3_social_creator.go#L1351-L1503)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `twin` | `tumblr` | hosts: `api.tumblr.com`, prefix: `/v2/blog/` | `legacy/tumblr_api_json` ([wave3SocialFormatTumblrJSON](../../../wave3_social_creator.go#L1096-L1281)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Tumblr v2 API (TUMBLR_API_KEY) without committed live fixture and reconstructs NPF content blocks. |
+| `html` | `tumblr` | hosts: `www.tumblr.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -5,7 +5,7 @@ Extracts Reverb musical instrument listings and catalog search results via api.r
 
 - **ID:** `reverb`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `reverb.com`, `www.reverb.com`, `api.reverb.com`
 
@@ -19,13 +19,15 @@ Extracts Reverb musical instrument listings and catalog search results via api.r
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `reverb#twin-0` | hosts: `reverb.com, www.reverb.com`, `/item/{listingId}` | `legacy/reverb_listing_json` ([wave3ResaleFormatReverbListingJSON](../../../wave3_resale.go#L854-L1009)) | `needs-code:cryptographic-or-checksum` |
-| `twin` | `reverb#twin-1` | hosts: `api.reverb.com`, `/api/listings/{listingId}` | `legacy/reverb_listing_json` ([wave3ResaleFormatReverbListingJSON](../../../wave3_resale.go#L854-L1009)) | `needs-code:cryptographic-or-checksum` |
-| `twin` | `reverb#twin-2` | hosts: `api.reverb.com`, equals: `/api/listings` | `legacy/reverb_search_json` ([wave3ResaleFormatReverbSearchJSON](../../../wave3_resale.go#L1011-L1117)) | Migrate me: `needs-primitive:currency-format` |
+| `twin` | `reverb#twin-0` | hosts: `reverb.com, www.reverb.com`, `/item/{listingId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `reverb#twin-1` | hosts: `api.reverb.com`, `/api/listings/{listingId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `reverb#twin-2` | hosts: `api.reverb.com`, equals: `/api/listings` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/route-1.json`](./fixtures/route-1.json)
+- [`fixtures/route-2.json`](./fixtures/route-2.json)
 
 ```bash
 npm --prefix hub run adapter:test -- reverb

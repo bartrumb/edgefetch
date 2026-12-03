@@ -29,6 +29,7 @@ routes:
       accept: application/rss+xml
       auth_mode: pub
     uses: legacy/npr_pbs_rss_xml
+    justification: "Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks route[1] PBS fixture."
 
   - match:
       hosts:
@@ -42,9 +43,11 @@ routes:
       accept: application/rss+xml
       auth_mode: pub
     uses: legacy/npr_pbs_rss_xml
+    justification: "Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks route[1] PBS fixture."
 
 htmlRoutes:
   - id: npr-pbs
     match:
       exactSegments: false
     uses: legacy/npr_pbs_html
+    justification: "Combines NewsArticle JSON-LD metadata with Go Readability full-transcript body extraction."

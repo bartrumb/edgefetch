@@ -9282,15 +9282,28 @@ export async function executeScrapeCall(params: {
     : undefined;
 
   const boundedInlineScreenshots = capActionScreenshots(item.actionScreenshots);
+  const boundedActionScrapes = (() => {
+    if (!Array.isArray(item.actionScrapes)) return undefined;
+    const out: unknown[] = [];
+    let totalBytes = 0;
+    for (const entry of item.actionScrapes) {
+      if (out.length >= 8) break;
+      const serializedLen = typeof entry === 'string' ? entry.length : JSON.stringify(entry ?? '').length;
+      if (serializedLen > 8 * 1024 * 1024 || totalBytes + serializedLen > 8 * 1024 * 1024) continue;
+      out.push(entry);
+      totalBytes += serializedLen;
+    }
+    return out;
+  })();
   const actionOutputsObj =
     inlineActions.length > 0 ||
     boundedInlineScreenshots.length > 0 ||
-    Array.isArray(item.actionScrapes) ||
+    boundedActionScrapes !== undefined ||
     Array.isArray(item.javascriptReturns) ||
     typeof item.pdfBase64 === 'string'
       ? {
           ...(boundedInlineScreenshots.length > 0 ? { screenshots: boundedInlineScreenshots } : {}),
-          ...(Array.isArray(item.actionScrapes) ? { scrapes: item.actionScrapes } : {}),
+          ...(boundedActionScrapes !== undefined ? { scrapes: boundedActionScrapes } : {}),
           ...(Array.isArray(item.javascriptReturns) ? { javascriptReturns: item.javascriptReturns } : {}),
           ...(typeof item.pdfBase64 === 'string' && item.pdfBase64 ? { pdfs: [item.pdfBase64] } : {}),
         }

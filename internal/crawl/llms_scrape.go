@@ -848,13 +848,21 @@ func (c *Crawler) runBrowserStep(ctx context.Context, r Request, opts Options, s
 		return res
 	}
 
+	closeMintedSessionOnReject := func() {
+		if out.SessionID != "" && task.SessionID == "" {
+			_ = c.renderer.CloseSession(context.WithoutCancel(ctx), out.SessionID)
+		}
+	}
+
 	if out.FinalURL != "" && c.allow != nil {
 		if finalParsed, pErr := url.Parse(out.FinalURL); pErr != nil {
+			closeMintedSessionOnReject()
 			res.Outcome = classify.OutcomeError
 			res.Problem = "invalid rendered finalUrl"
 			res.DurationMs = c.Now().Sub(started).Milliseconds()
 			return res
 		} else if aErr := c.allow(finalParsed); aErr != nil {
+			closeMintedSessionOnReject()
 			res.Outcome = classify.OutcomeBlockedSSRF
 			res.BlockedReason = "ssrf"
 			res.Problem = ssrfProblemFromAllowErr(aErr)
@@ -865,6 +873,7 @@ func (c *Crawler) runBrowserStep(ctx context.Context, r Request, opts Options, s
 
 	rawBody := []byte(out.HTML)
 	if len(rawBody) > opts.MaxBytes {
+		closeMintedSessionOnReject()
 		res.Status = out.Status
 		res.Bytes = opts.MaxBytes
 		res.Truncated = true

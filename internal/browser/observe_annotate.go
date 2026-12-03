@@ -38,12 +38,44 @@ var (
 	observeBadgeText   = color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 )
 
+const (
+	maxObserveAnnotateDim  = 4096
+	maxObserveAnnotateArea = 16_777_216
+)
+
+func clampObserveCoord(v float64) (int, bool) {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, false
+	}
+	r := math.Round(v)
+	if r < -1_000_000 {
+		return -1_000_000, true
+	}
+	if r > 1_000_000 {
+		return 1_000_000, true
+	}
+	return int(r), true
+}
+
 // annotateObserveScreenshotJPEG decodes a base64 JPEG screenshot, draws high-contrast numbered `ref` badges and
 // element outlines purely in Go (never mutating the live page DOM), and re-encodes a base64 JPEG.
 func annotateObserveScreenshotJPEG(rawJPEGBase64 string, boxes []observeBadgeBox, vpW, vpH float64) (string, error) {
+	if len(rawJPEGBase64) > MaxSingleActionScreenshotChars {
+		return "", fmt.Errorf("observe screenshot base64 length %d exceeds %d limit", len(rawJPEGBase64), MaxSingleActionScreenshotChars)
+	}
 	rawBytes, err := base64.StdEncoding.DecodeString(rawJPEGBase64)
 	if err != nil {
 		return "", fmt.Errorf("decode observe screenshot base64: %w", err)
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(rawBytes))
+	if err != nil {
+		return "", fmt.Errorf("decode observe screenshot jpeg header: %w", err)
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		return rawJPEGBase64, nil
+	}
+	if cfg.Width > maxObserveAnnotateDim || cfg.Height > maxObserveAnnotateDim || int64(cfg.Width)*int64(cfg.Height) > maxObserveAnnotateArea {
+		return "", fmt.Errorf("observe screenshot dimensions %dx%d exceed %dx%d safety cap", cfg.Width, cfg.Height, maxObserveAnnotateDim, maxObserveAnnotateDim)
 	}
 	src, err := jpeg.Decode(bytes.NewReader(rawBytes))
 	if err != nil {
@@ -117,13 +149,16 @@ func annotateObserveScreenshotJPEG(rawJPEGBase64 string, boxes []observeBadgeBox
 	}
 
 	for _, bx := range boxes {
-		if bx.ref <= 0 || bx.w < 1 || bx.h < 1 {
+		if bx.ref <= 0 || math.IsNaN(bx.w) || math.IsNaN(bx.h) || bx.w < 1 || bx.h < 1 {
 			continue
 		}
-		x0 := int(math.Round(bx.x * sx))
-		y0 := int(math.Round(bx.y * sy))
-		x1 := int(math.Round((bx.x + bx.w) * sx))
-		y1 := int(math.Round((bx.y + bx.h) * sy))
+		x0, ok0 := clampObserveCoord(bx.x * sx)
+		y0, ok1 := clampObserveCoord(bx.y * sy)
+		x1, ok2 := clampObserveCoord((bx.x + bx.w) * sx)
+		y1, ok3 := clampObserveCoord((bx.y + bx.h) * sy)
+		if !ok0 || !ok1 || !ok2 || !ok3 || x1 <= x0 || y1 <= y0 {
+			continue
+		}
 		if x1 <= 0 || y1 <= 0 || x0 >= imgW || y0 >= imgH {
 			continue
 		}

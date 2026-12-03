@@ -69,6 +69,7 @@ func registerBuiltinHTMLModesWave3PropRestIr() {
 	for _, mode := range []string{
 		"multifamily_portals_html",
 		"idx_broker_showcase_html",
+		"bentobox_html",
 		"square_toast_menu_html",
 		"schema_menu_html",
 		"q4_ir_html",
@@ -87,6 +88,7 @@ func IsWave3PropRestIRHTMLMode(mode string) bool {
 	switch mode {
 	case "multifamily_portals_html",
 		"idx_broker_showcase_html",
+		"bentobox_html",
 		"square_toast_menu_html",
 		"schema_menu_html",
 		"q4_ir_html",
@@ -104,6 +106,8 @@ func wave3PRIRDefaultExtractorID(mode string) string {
 		return "multifamily-portals"
 	case "idx_broker_showcase_html":
 		return "idx-broker-showcase"
+	case "bentobox_html":
+		return "bentobox"
 	case "square_toast_menu_html":
 		return "square-toast-menu"
 	case "schema_menu_html":
@@ -130,6 +134,8 @@ func wave3PRIRMatchesModePrefilter(mode, rawHTML, baseURL string) bool {
 	case "idx_broker_showcase_html":
 		return containsAnyFoldASCIIExtract(baseURL, "idxbroker", "showcaseidx") ||
 			containsAnyFoldASCIIExtract(probe256K, "showcaseidx", "idxbroker", "idx-results", "idx-details", "idx-listing", "idx-main", `id="idx-`, `id='idx-`, "sidx-", "data-mls", ".idx-")
+	case "bentobox_html":
+		return containsAnyFoldASCIIExtract(probe256K, "getbento.com", "bentobox", "bento-analytics", "bento-menu", "menu-section__header")
 	case "square_toast_menu_html":
 		return containsAnyFoldASCIIExtract(baseURL, ".square.site", "order.toasttab.com") ||
 			containsAnyFoldASCIIExtract(probe256K, "__bootstrap_state__", "square-online-featureflags", "toasttab", "toast-menu")
@@ -182,6 +188,8 @@ func Wave3PropRestIRRunHTML(mode, rawHTML, baseURL, extractorID string) *Declara
 		res = wave3PRIRExtractMultifamilyHTML(rawHTML, baseURL, extractorID)
 	case "idx_broker_showcase_html":
 		res = wave3PRIRExtractIDXShowcaseHTML(rawHTML, baseURL, extractorID)
+	case "bentobox_html":
+		res = wave3PRIRExtractBentoBoxHTML(rawHTML, baseURL, extractorID)
 	case "square_toast_menu_html":
 		res = wave3PRIRExtractSquareToastMenuHTML(rawHTML, baseURL, extractorID)
 	case "schema_menu_html":
@@ -664,6 +672,166 @@ func wave3PRIRExtractIDXShowcaseHTML(rawHTML, baseURL, extractorID string) *Decl
 	}
 	if len(blocks) > 0 {
 		md = append(md, "## Property Listings\n\n"+strings.Join(blocks, "\n\n"))
+	}
+
+	return wave3PRIRFinalizeResult(&DeclarativePostFetchResult{
+		ExtractorID: extractorID,
+		Title:       pageTitle,
+		Description: pageDesc,
+		Markdown:    strings.Join(md, "\n\n"),
+		Links:       links,
+		Records:     records,
+	})
+}
+
+func wave3PRIRExtractBentoBoxHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	lower := wave3PRIRProbeLower(rawHTML, 256*1024)
+	hasMarker := wave3PRIRContainsAny(lower,
+		"getbento.com",
+		"bentobox",
+		"bento-analytics",
+		"bento-menu",
+	) || (strings.Contains(lower, "menu-section__header") && strings.Contains(lower, "menu-item__heading"))
+	if !hasMarker {
+		return nil
+	}
+
+	doc := ParseHTMLDoc(rawHTML, 512*1024)
+	pageTitle, siteName, pageDesc := wave3PRIRPageMeta(doc)
+	if pageTitle == "" {
+		pageTitle = "BentoBox Restaurant Menu"
+	}
+
+	var records []map[string]any
+	var links []string
+	seenLinks := map[string]bool{}
+	var sectionBlocks []string
+
+	sections := doc.Select(`.menu-section`, 30)
+	for _, sec := range sections {
+		if len(records) >= wave3PRIRMaxRecords {
+			break
+		}
+		secName := SanitizeSchemaPlainField(sec.Text(`.menu-section__header, h2, h3`), 160)
+		var itemLines []string
+		for _, item := range sec.Select(`.menu-item`, 40) {
+			if len(records) >= wave3PRIRMaxRecords {
+				break
+			}
+			name := SanitizeSchemaPlainField(item.Text(`.menu-item__heading--name, .menu-item__heading, h3, h4`), 180)
+			if name == "" {
+				continue
+			}
+			desc := SanitizeSchemaPlainField(item.Text(`.menu-item__details--description, .menu-description`), 300)
+			price := SanitizeSchemaPlainField(wave3PRIRFirstNonEmpty(
+				item.Text(`.menu-item__details--price`),
+				wave3PRIRParsePriceSpec(item.Text()),
+			), 40)
+			rec := map[string]any{"name": name, "source": "bentobox"}
+			if secName != "" {
+				rec["section"] = secName
+			}
+			if price != "" {
+				rec["price"] = price
+			}
+			if desc != "" {
+				rec["description"] = desc
+			}
+			records = append(records, rec)
+			line := "- **" + escapeDeclMarkdownBlock(name) + "**"
+			if price != "" {
+				line += " (" + price + ")"
+			}
+			if desc != "" {
+				line += " — " + escapeDeclMarkdownBlock(desc)
+			}
+			itemLines = append(itemLines, line)
+		}
+		if len(itemLines) > 0 {
+			if secName != "" {
+				sectionBlocks = append(sectionBlocks, "### "+escapeDeclMarkdownBlock(secName)+"\n"+strings.Join(itemLines, "\n"))
+			} else {
+				sectionBlocks = append(sectionBlocks, strings.Join(itemLines, "\n"))
+			}
+		}
+	}
+
+	if len(records) == 0 {
+		var itemLines []string
+		for _, item := range doc.Select(`.menu-item`, 60) {
+			if len(records) >= wave3PRIRMaxRecords {
+				break
+			}
+			name := SanitizeSchemaPlainField(item.Text(`.menu-item__heading--name, .menu-item__heading`), 180)
+			if name == "" {
+				continue
+			}
+			desc := SanitizeSchemaPlainField(item.Text(`.menu-item__details--description`), 300)
+			price := SanitizeSchemaPlainField(item.Text(`.menu-item__details--price`), 40)
+			rec := map[string]any{"name": name, "source": "bentobox"}
+			if price != "" {
+				rec["price"] = price
+			}
+			if desc != "" {
+				rec["description"] = desc
+			}
+			records = append(records, rec)
+			line := "- **" + escapeDeclMarkdownBlock(name) + "**"
+			if price != "" {
+				line += " (" + price + ")"
+			}
+			if desc != "" {
+				line += " — " + escapeDeclMarkdownBlock(desc)
+			}
+			itemLines = append(itemLines, line)
+		}
+		if len(itemLines) > 0 {
+			sectionBlocks = append(sectionBlocks, strings.Join(itemLines, "\n"))
+		}
+	}
+
+	var venueBullets []string
+	if len(records) == 0 && hasJSONLDScriptToken(rawHTML) {
+		for _, obj := range ExtractJSONLDObjects(rawHTML, 32) {
+			if waveCommonHasJSONLDType(obj, "FoodEstablishment", "Restaurant", "Organization") {
+				vName := wave3PRIRPlain(obj["name"], 180)
+				vType := wave3PRIRFirstNonEmpty(wave3PRIRSchemaTypes(obj)...)
+				if vName != "" {
+					venueBullets = append(venueBullets, "- **Venue**: "+escapeDeclMarkdownBlock(vName))
+					if u := wave3PRIRAddLink(&links, seenLinks, jsonScalarToString(obj["url"]), baseURL); u != "" {
+						records = append(records, map[string]any{"name": vName, "type": vType, "url": u, "source": "bentobox"})
+					} else {
+						records = append(records, map[string]any{"name": vName, "type": vType, "source": "bentobox"})
+					}
+				}
+			}
+		}
+	}
+
+	if len(records) == 0 && strings.Contains(lower, "getbento.com") {
+		mainText := waveCommonCleanText(doc.Text(`main, h1, h2`))
+		if len(mainText) >= 40 {
+			records = append(records, map[string]any{"name": pageTitle, "source": "bentobox"})
+			sectionBlocks = append(sectionBlocks, SanitizeSchemaPlainField(mainText, 800))
+		}
+	}
+
+	if len(records) == 0 {
+		return nil
+	}
+	var md []string
+	md = append(md, "# "+escapeDeclMarkdownBlock(pageTitle))
+	if siteName != "" {
+		md = append(md, "- **Restaurant / Site**: "+escapeDeclMarkdownBlock(siteName))
+	}
+	if len(venueBullets) > 0 {
+		md = append(md, strings.Join(venueBullets, "\n"))
+	}
+	if pageDesc != "" {
+		md = append(md, escapeDeclMarkdownBlock(pageDesc))
+	}
+	if len(sectionBlocks) > 0 {
+		md = append(md, "## Menu & Details\n\n"+strings.Join(sectionBlocks, "\n\n"))
 	}
 
 	return wave3PRIRFinalizeResult(&DeclarativePostFetchResult{

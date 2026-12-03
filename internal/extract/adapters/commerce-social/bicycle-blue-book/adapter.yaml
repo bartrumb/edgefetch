@@ -45,7 +45,8 @@ htmlRoutes:
         tradeIn: { whenVars: [tradeInRaw], template: "${tradeInRaw}" }
         trendRaw: { regexExtract: { pattern: "12-month projected trend\\s*([+-]?\\s*[0-9.]+)\\s*%", group: 1 }, steps: [{ op: replaceLiteral, from: " ", to: "" }] }
         trend: { whenVars: [trendRaw], template: "{trendRaw}%" }
-        hasValOrModels: { coalesceVars: [msrp, usedRange, tradeIn, trend], jsonLdPaths: [itemListElement.0.name, itemListElement.0.item.name] }
+        hasModel: { jsonLdPaths: [itemListElement.0.name, itemListElement.0.item.name] }
+        hasValOrModels: { coalesceVars: [msrp, usedRange, tradeIn, trend, hasModel] }
       emit:
         titleTemplate: "{title}"
         descriptionVar: metaDesc

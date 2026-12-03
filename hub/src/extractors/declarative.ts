@@ -1031,6 +1031,7 @@ export type DeclarativeHtmlMode =
   | 'fediverse_pack_html'
   | 'multifamily_portals_html'
   | 'idx_broker_showcase_html'
+  | 'bentobox_html'
   | 'square_toast_menu_html'
   | 'schema_menu_html'
   | 'q4_ir_html'

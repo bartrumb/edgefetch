@@ -22,7 +22,7 @@ Extracts corporate newsrooms and RSS/Atom press release feeds from Prowly, Prezl
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `company-newsrooms` | equals: `/rss, /feed, /rss.xml, /feed.xml` \| `*` \| `*` \| `*` | Pure Data (`DSL v2`, `text` twin) | - |
-| `html` | `company-newsrooms` | `*` | `legacy/company_newsrooms_html` ([wave3PRIRExtractCompanyNewsroomsHTML](../../../wave3_prop_rest_ir.go#L1283-L1487)) | Migrate me: `needs-primitive:hydration-balanced-json` — Multi-platform newsroom parser across Prowly, Prezly, and Cision card layouts with non-hijack guards. |
+| `html` | `company-newsrooms` | `*` | `legacy/company_newsrooms_html` ([wave3PRIRExtractCompanyNewsroomsHTML](../../../wave3_prop_rest_ir.go#L1451-L1655)) | Migrate me: `needs-primitive:hydration-balanced-json` — Multi-platform newsroom parser across Prowly, Prezly, and Cision card layouts with non-hijack guards. |
 
 ## Fixtures & Testing
 

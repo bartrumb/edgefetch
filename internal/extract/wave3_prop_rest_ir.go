@@ -795,7 +795,7 @@ func wave3PRIRExtractBentoBoxHTML(rawHTML, baseURL, extractorID string) *Declara
 		for _, obj := range ExtractJSONLDObjects(rawHTML, 32) {
 			if waveCommonHasJSONLDType(obj, "FoodEstablishment", "Restaurant", "Organization") {
 				vName := wave3PRIRPlain(obj["name"], 180)
-				vType := wave3PRIRFirstNonEmpty(wave3PRIRSchemaTypes(obj)...)
+				vType := wave3PRIRFirstNonEmpty(normalizeSchemaTypesSchemaGo(obj["@type"])...)
 				if vName != "" {
 					venueBullets = append(venueBullets, "- **Venue**: "+escapeDeclMarkdownBlock(vName))
 					if u := wave3PRIRAddLink(&links, seenLinks, jsonScalarToString(obj["url"]), baseURL); u != "" {

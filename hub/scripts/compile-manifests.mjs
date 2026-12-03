@@ -340,6 +340,7 @@ export const VALID_HTML_MODES = new Set([
   // Wave 3 B2 Categories F/G/H (Property, Restaurant & IR/Newsrooms #251-#261)
   'multifamily_portals_html',
   'idx_broker_showcase_html',
+  'bentobox_html',
   'square_toast_menu_html',
   'schema_menu_html',
   'q4_ir_html',

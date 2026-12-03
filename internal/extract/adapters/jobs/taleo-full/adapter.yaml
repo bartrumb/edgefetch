@@ -47,11 +47,121 @@ routes:
         tzname: "America/Chicago"
       requestBody: '{"multilineEnabled":false,"sortingSelection":{"sortBySelectionParam":"3","ascendingSortingOrder":"false"},"fieldData":{"fields":{"KEYWORD":"","LOCATION":""},"valid":true},"filterSelectionParam":{"searchFilterSelections":[]},"advancedSearchFiltersSelectionParam":{"searchFilterSelections":[]},"pageNo":1}'
       maxBytes: 4194304
-    uses: legacy/taleo_searchjobs_json
+    dslV2:
+      dsl: 2
+      guard:
+        rejectJsonError: true
+        requireAnyFields:
+          - requisitionList
+        requireVars:
+          - first_title
+      source:
+        kind: json
+      collections:
+        shown_reqs:
+          arrayPath: requisitionList
+          filter:
+            requireField: column.0
+          limit: 50
+      vars:
+        first_title:
+          paths:
+            - shown_reqs.0.column.0
+        shown_count:
+          paths:
+            - shown_reqs
+          steps:
+            - op: count
+        raw_total:
+          paths:
+            - pagingData.totalCount
+        total:
+          coalesceVars:
+            - raw_total
+            - shown_count
+        org:
+          template: "{host}"
+          steps:
+            - op: split
+              sep: "."
+              index: 0
+          default: careersection
+      emit:
+        titleTemplate: "Taleo jobs — {org}"
+        bullets:
+          - label: Career Section
+            template: "`{host}`"
+          - label: Open Requisitions
+            template: "{total} total (showing {shown_count})"
+        sections:
+          - arrayPath: shown_reqs
+            limit: 50
+            requireItemVar: title
+            collectLinkVars:
+              - url
+            itemVars:
+              title:
+                paths:
+                  - column.0
+                trim: true
+              loc_parsed:
+                paths:
+                  - column.1
+                steps:
+                  - op: parseJson
+                  - op: join
+                    sep: "; "
+              loc_raw:
+                paths:
+                  - column.1
+                trim: true
+              loc:
+                coalesceVars:
+                  - loc_parsed
+                  - loc_raw
+              posted:
+                paths:
+                  - column.2
+                trim: true
+              contestNo:
+                paths:
+                  - contestNo
+                trim: true
+              jobId:
+                paths:
+                  - jobId
+                trim: true
+              url:
+                template: "https://{host}/careersection/{section}/jobdetail.ftl?job={contestNo}&lang=en"
+                whenVars:
+                  - host
+                  - section
+                  - contestNo
+            recordFields:
+              contestNo: "{contestNo}"
+              jobId: "{jobId}"
+              location: "{loc}"
+              postedDate: "{posted}"
+              title: "{title}"
+              url: "{url}"
+            columns:
+              - header: Title
+                template: "[{title}]({url})"
+                strictHttpsLink: true
+              - header: Location
+                template: "{loc}"
+              - header: Posted
+                template: "{posted}"
+              - header: Job ID
+                template: "{contestNo}"
+                code: true
+        pagination:
+          totalPath: pagingData.totalCount
 
 htmlRoutes:
   - id: taleo-full
     uses: legacy/taleo_full_html
+    justification: "Parses Oracle Taleo api.fillList(...) single-quoted URL-escaped JS token arrays for listRequisition and descRequisition alongside FreeMarker .ftllist/.mastercontentpanel3 DOM."
     match:
       pathPrefix: /careersection/
       exactSegments: false

@@ -32,9 +32,11 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/bullhorn_joborder_json
+    justification: "Handles polymorphic Bullhorn JobOrder entity object vs search array envelopes with case-insensitive address/category normalization and single-entity total/returned metadata."
 
 htmlRoutes:
   - id: bullhorn-career-portal
     uses: legacy/bullhorn_portal_html
+    justification: "Combines universalEngine Bullhorn/OSCP host-and-marker prefiltering, polymorphic JobPosting JSON-LD normalization, and career card/detail DOM fallbacks with posting total/returned metadata."
     match:
       exactSegments: false

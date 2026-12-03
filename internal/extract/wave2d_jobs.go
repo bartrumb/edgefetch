@@ -98,11 +98,10 @@ var (
 	}
 )
 
-// IsWave2dJobsJSONMode reports whether mode is handled by Category S US Jobs JSON formatters (#163-#166).
+// IsWave2dJobsJSONMode reports whether mode is handled by Category S US Jobs JSON formatters (#164, #166).
 func IsWave2dJobsJSONMode(mode string) bool {
 	switch mode {
-	case "usajobs_json",
-		"paycom_json",
+	case "paycom_json",
 		"adp_wfn_json",
 		"eightfold_job_json",
 		"eightfold_board_json":
@@ -131,8 +130,6 @@ func FormatWave2dJobsJSONDoc(mode string, raw []byte, params map[string]string, 
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "usajobs_json":
-		doc, handled = wave2dJobsFormatUSAJOBSJSON(parsed, origURL)
 	case "paycom_json":
 		doc, handled = wave2dJobsFormatPaycomJSON(parsed, origURL)
 	case "adp_wfn_json":
@@ -858,201 +855,7 @@ func wave2dJobsBuildListingsResult(title, baseURL, extractorID string, recs []ma
 	return res
 }
 
-// ── #163 USAJOBS JSON & HTML ────────────────────────────────────────────────────────────────────
-
-func wave2dJobsFormatUSAJOBSJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	root := wave2dJobsMap(parsed)
-	if root == nil {
-		return nil, false
-	}
-	// Reject RFC 9110 application/problem+json or error envelopes.
-	if _, hasErr := root["error"]; hasErr {
-		return nil, false
-	}
-	if _, hasErrs := root["Errors"]; hasErrs {
-		return nil, false
-	}
-	if statusCode, hasSt := wave2dJobsIntFromAny(root["status"]); hasSt && statusCode >= 400 {
-		return nil, false
-	}
-
-	// Support /api/codelist/* responses.
-	if clArr := wave2dJobsSlice(root["CodeList"]); len(clArr) > 0 {
-		cl0 := wave2dJobsMap(clArr[0])
-		if cl0 == nil {
-			return nil, false
-		}
-		vals := wave2dJobsSlice(cl0["ValidValue"])
-		if len(vals) == 0 {
-			return nil, false
-		}
-		total := len(vals)
-		limit := total
-		if limit > wave2dJobsMaxRecords {
-			limit = wave2dJobsMaxRecords
-		}
-		recs := make([]map[string]any, 0, limit)
-		var lines []string
-		lines = append(lines, "# USAJOBS Codelist", "", fmt.Sprintf("Showing %d of %d codelist entries.", limit, total), "")
-		lines = append(lines, "| Code | Value |", "| --- | --- |")
-		for i := 0; i < limit; i++ {
-			vm := wave2dJobsMap(vals[i])
-			if vm == nil {
-				continue
-			}
-			code := wave2dJobsPlain(vm["Code"], 40)
-			val := wave2dJobsPlain(vm["Value"], 160)
-			if code == "" && val == "" {
-				continue
-			}
-			recs = append(recs, map[string]any{"code": code, "value": val})
-			lines = append(lines, fmt.Sprintf("| `%s` | %s |", wave2dJobsEscapeMDCell(code), wave2dJobsEscapeMDCell(val)))
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		truncated := total > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:     "USAJOBS Codelist",
-			Markdown:  strings.Join(lines, "\n"),
-			Records:   recs,
-			Total:     wave2dJobsIntPtr(total),
-			Returned:  wave2dJobsIntPtr(len(recs)),
-			Truncated: wave2dJobsBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	sr := wave2dJobsMap(root["SearchResult"])
-	if sr == nil {
-		return nil, false
-	}
-	items := wave2dJobsSlice(sr["SearchResultItems"])
-	if len(items) == 0 {
-		return nil, false
-	}
-	total, okTotal := wave2dJobsIntFromAny(sr["SearchResultCountAll"])
-	if !okTotal || total < len(items) {
-		total = len(items)
-	}
-	limit := len(items)
-	if limit > wave2dJobsMaxRecords {
-		limit = wave2dJobsMaxRecords
-	}
-
-	recs := make([]map[string]any, 0, limit)
-	var links []string
-	var lines []string
-	lines = append(lines, fmt.Sprintf("# USAJOBS Search Results (%d total)", total), "")
-	lines = append(lines, "| Position | Agency | Location | Pay | Closes |", "| --- | --- | --- | --- | --- |")
-
-	for i := 0; i < limit; i++ {
-		item := wave2dJobsMap(items[i])
-		if item == nil {
-			continue
-		}
-		desc := wave2dJobsMap(item["MatchedObjectDescriptor"])
-		if desc == nil {
-			continue
-		}
-		title := wave2dJobsCleanJobTitle(wave2dJobsPlain(desc["PositionTitle"], 180))
-		if title == "" {
-			continue
-		}
-		id := wave2dJobsPlain(item["MatchedObjectId"], 40)
-		org := wave2dJobsFirstNonEmpty(wave2dJobsPlain(desc["OrganizationName"], 120), wave2dJobsPlain(desc["DepartmentName"], 120))
-		loc := wave2dJobsPlain(desc["PositionLocationDisplay"], 120)
-		posURL := waveCommonSafeHTTPSURL(wave2dJobsPlain(desc["PositionURI"], 400), origURL)
-		if posURL != "" {
-			links = append(links, posURL)
-		}
-		pay := ""
-		if remArr := wave2dJobsSlice(desc["PositionRemuneration"]); len(remArr) > 0 {
-			if rm := wave2dJobsMap(remArr[0]); rm != nil {
-				minR := wave2dJobsPlain(rm["MinimumRange"], 24)
-				maxR := wave2dJobsPlain(rm["MaximumRange"], 24)
-				rate := wave2dJobsPlain(rm["RateIntervalCode"], 24)
-				if minR != "" && maxR != "" {
-					pay = "$" + minR + " - $" + maxR
-				} else if minR != "" {
-					pay = "$" + minR
-				}
-				if pay != "" && rate != "" {
-					pay += " (" + rate + ")"
-				}
-			}
-		}
-		posted := wave2dJobsNormalizeDate(wave2dJobsPlain(desc["PublicationStartDate"], 40))
-		closes := wave2dJobsNormalizeDate(wave2dJobsPlain(desc["ApplicationCloseDate"], 40))
-		summary := ""
-		if ua := wave2dJobsMap(desc["UserArea"]); ua != nil {
-			if det := wave2dJobsMap(ua["Details"]); det != nil {
-				summary = wave2dJobsPlain(det["JobSummary"], 280)
-			}
-		}
-
-		rec := map[string]any{
-			"title": title,
-		}
-		if id != "" {
-			rec["id"] = id
-		}
-		if org != "" {
-			rec["organization"] = org
-		}
-		if loc != "" {
-			rec["location"] = loc
-		}
-		if pay != "" {
-			rec["salary"] = pay
-		}
-		if posted != "" {
-			rec["datePosted"] = posted
-		}
-		if closes != "" {
-			rec["validThrough"] = closes
-		}
-		if posURL != "" {
-			rec["url"] = posURL
-		}
-		if summary != "" {
-			rec["summary"] = summary
-		}
-		recs = append(recs, rec)
-
-		titleCell := wave2dJobsEscapeMDCell(title)
-		if posURL != "" {
-			titleCell = "[" + titleCell + "](" + posURL + ")"
-		}
-		lines = append(lines, fmt.Sprintf("| %s | %s | %s | %s | %s |",
-			titleCell,
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(org), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(loc), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(pay), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(closes), "-"),
-		))
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     fmt.Sprintf("USAJOBS Search Results (%d total)", total),
-		Markdown:  strings.Join(lines, "\n"),
-		Links:     wave2dJobsDedupLinks(links, 30),
-		Records:   recs,
-		Total:     wave2dJobsIntPtr(total),
-		Returned:  wave2dJobsIntPtr(len(recs)),
-		Truncated: wave2dJobsBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
+// ── #163 USAJOBS HTML ───────────────────────────────────────────────────────────────────────────
 
 func wave2dJobsExtractUSAJOBSHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if postings := wave2dJobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {

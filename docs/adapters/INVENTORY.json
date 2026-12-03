@@ -5,10 +5,10 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 695,
-      "pureData": 162,
-      "pureDataPct": 23.31,
-      "goBacked": 533,
-      "goBackedPct": 76.69
+      "pureData": 164,
+      "pureDataPct": 23.6,
+      "goBacked": 531,
+      "goBackedPct": 76.4
     },
     "htmlRoutes": {
       "total": 425,
@@ -19,29 +19,29 @@
     },
     "combinedRoutes": {
       "total": 1120,
-      "pureData": 204,
-      "pureDataPct": 18.21,
-      "goBacked": 916,
-      "goBackedPct": 81.79
+      "pureData": 206,
+      "pureDataPct": 18.39,
+      "goBacked": 914,
+      "goBackedPct": 81.61
     },
     "adaptersPureDataOnly": 74,
     "adaptersPureDataOnlyPct": 15.07,
     "adaptersWithGoCode": 417,
     "adaptersWithGoCodePct": 84.93,
     "distinctEntryPoints": {
-      "total": 688,
+      "total": 686,
       "htmlMode": 377,
-      "jsonMode": 233,
+      "jsonMode": 231,
       "textMode": 40,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 575,
+    "uniqueGoExtractorFunctions": 573,
     "extractPackageStats": {
       "files": 84,
-      "functions": 2986,
-      "loc": 172032,
-      "bytes": 5200323
+      "functions": 2984,
+      "loc": 171735,
+      "bytes": 5191461
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,13 +51,13 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1661,
-      "extractWaveLoc": 98807,
-      "extractWaveBytes": 3041757,
+      "extractWaveFunctions": 1660,
+      "extractWaveLoc": 98610,
+      "extractWaveBytes": 3036054,
       "extractRound2Files": 5,
-      "extractRound2Functions": 62,
-      "extractRound2Loc": 2677,
-      "extractRound2Bytes": 87718,
+      "extractRound2Functions": 61,
+      "extractRound2Loc": 2577,
+      "extractRound2Bytes": 84559,
       "catalogWaveFiles": 2,
       "catalogWaveFunctions": 56,
       "catalogWaveLoc": 4586,
@@ -84,8 +84,8 @@
         {
           "file": "internal/extract/round2_platforms.go",
           "functions": 20,
-          "loc": 329,
-          "bytes": 10223
+          "loc": 326,
+          "bytes": 10117
         },
         {
           "file": "internal/extract/round2_platforms_html.go",
@@ -95,9 +95,9 @@
         },
         {
           "file": "internal/extract/round2_platforms_json.go",
-          "functions": 9,
-          "loc": 736,
-          "bytes": 23756
+          "functions": 8,
+          "loc": 639,
+          "bytes": 20703
         },
         {
           "file": "internal/extract/round2_platforms_schema.go",
@@ -191,9 +191,9 @@
         },
         {
           "file": "internal/extract/wave2d_jobs.go",
-          "functions": 43,
-          "loc": 2373,
-          "bytes": 71904
+          "functions": 42,
+          "loc": 2176,
+          "bytes": 66201
         },
         {
           "file": "internal/extract/wave2d_local.go",
@@ -362,14 +362,14 @@
     "formatterRemovableFunctions": 0,
     "formatterRemovableLoc": 0,
     "expressibility": {
-      "alreadyExpressibleEntryPoints": 48,
-      "alreadyExpressibleRoutes": 62,
-      "needsPrimitiveEntryPoints": 588,
-      "needsPrimitiveRoutes": 806,
+      "alreadyExpressibleEntryPoints": 47,
+      "alreadyExpressibleRoutes": 61,
+      "needsPrimitiveEntryPoints": 587,
+      "needsPrimitiveRoutes": 805,
       "needsCodeEntryPoints": 52,
       "needsCodeRoutes": 48,
       "byClassEntryPoints": {
-        "already-expressible": 48,
+        "already-expressible": 47,
         "needs-code:binary-or-pdf": 1,
         "needs-code:complex-graph-or-state-machine": 30,
         "needs-code:cryptographic-or-checksum": 3,
@@ -386,7 +386,7 @@
         "needs-primitive:hydration-balanced-json": 57,
         "needs-primitive:kv-object-table": 3,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 158,
+        "needs-primitive:multi-shape-dispatch": 157,
         "needs-primitive:negative-shell-guard": 38,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 7,
@@ -396,7 +396,7 @@
         "needs-primitive:xml-feed-namespaces": 19
       },
       "byClassRoutes": {
-        "already-expressible": 62,
+        "already-expressible": 61,
         "needs-code:binary-or-pdf": 0,
         "needs-code:complex-graph-or-state-machine": 32,
         "needs-code:cryptographic-or-checksum": 4,
@@ -413,7 +413,7 @@
         "needs-primitive:hydration-balanced-json": 57,
         "needs-primitive:kv-object-table": 5,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 311,
+        "needs-primitive:multi-shape-dispatch": 310,
         "needs-primitive:negative-shell-guard": 38,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 15,
@@ -431,15 +431,15 @@
       "rank": 1,
       "primitive": "multi-shape-dispatch",
       "description": "Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack)",
-      "formattersRequiring": 227,
-      "routesRequiring": 391,
+      "formattersRequiring": 226,
+      "routesRequiring": 390,
       "soloUnlockFormatters": 39,
       "soloUnlockRoutes": 75,
       "cumulativeStep": 1,
-      "cumulativeUnlockedFormatters": 87,
-      "cumulativeUnlockedFormatterPct": 12.65,
-      "cumulativeUnlockedRoutes": 341,
-      "cumulativeUnlockedRoutePct": 30.45,
+      "cumulativeUnlockedFormatters": 86,
+      "cumulativeUnlockedFormatterPct": 12.54,
+      "cumulativeUnlockedRoutes": 342,
+      "cumulativeUnlockedRoutePct": 30.54,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -451,13 +451,13 @@
       "rank": 2,
       "primitive": "date-format",
       "description": "Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch)",
-      "formattersRequiring": 221,
-      "routesRequiring": 365,
+      "formattersRequiring": 220,
+      "routesRequiring": 364,
       "soloUnlockFormatters": 24,
       "soloUnlockRoutes": 45,
       "cumulativeStep": 2,
-      "cumulativeUnlockedFormatters": 141,
-      "cumulativeUnlockedFormatterPct": 20.49,
+      "cumulativeUnlockedFormatters": 139,
+      "cumulativeUnlockedFormatterPct": 20.26,
       "cumulativeUnlockedRoutes": 460,
       "cumulativeUnlockedRoutePct": 41.07,
       "exampleEntryPoints": [
@@ -476,8 +476,8 @@
       "soloUnlockFormatters": 38,
       "soloUnlockRoutes": 38,
       "cumulativeStep": 3,
-      "cumulativeUnlockedFormatters": 198,
-      "cumulativeUnlockedFormatterPct": 28.78,
+      "cumulativeUnlockedFormatters": 196,
+      "cumulativeUnlockedFormatterPct": 28.57,
       "cumulativeUnlockedRoutes": 517,
       "cumulativeUnlockedRoutePct": 46.16,
       "exampleEntryPoints": [
@@ -496,8 +496,8 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
-      "cumulativeUnlockedFormatters": 225,
-      "cumulativeUnlockedFormatterPct": 32.7,
+      "cumulativeUnlockedFormatters": 223,
+      "cumulativeUnlockedFormatterPct": 32.51,
       "cumulativeUnlockedRoutes": 544,
       "cumulativeUnlockedRoutePct": 48.57,
       "exampleEntryPoints": [
@@ -516,8 +516,8 @@
       "soloUnlockFormatters": 8,
       "soloUnlockRoutes": 9,
       "cumulativeStep": 5,
-      "cumulativeUnlockedFormatters": 267,
-      "cumulativeUnlockedFormatterPct": 38.81,
+      "cumulativeUnlockedFormatters": 265,
+      "cumulativeUnlockedFormatterPct": 38.63,
       "cumulativeUnlockedRoutes": 608,
       "cumulativeUnlockedRoutePct": 54.29,
       "exampleEntryPoints": [
@@ -536,8 +536,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 6,
-      "cumulativeUnlockedFormatters": 307,
-      "cumulativeUnlockedFormatterPct": 44.62,
+      "cumulativeUnlockedFormatters": 305,
+      "cumulativeUnlockedFormatterPct": 44.46,
       "cumulativeUnlockedRoutes": 649,
       "cumulativeUnlockedRoutePct": 57.95,
       "exampleEntryPoints": [
@@ -556,8 +556,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 7,
-      "cumulativeUnlockedFormatters": 356,
-      "cumulativeUnlockedFormatterPct": 51.74,
+      "cumulativeUnlockedFormatters": 354,
+      "cumulativeUnlockedFormatterPct": 51.6,
       "cumulativeUnlockedRoutes": 704,
       "cumulativeUnlockedRoutePct": 62.86,
       "exampleEntryPoints": [
@@ -576,8 +576,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 389,
-      "cumulativeUnlockedFormatterPct": 56.54,
+      "cumulativeUnlockedFormatters": 387,
+      "cumulativeUnlockedFormatterPct": 56.41,
       "cumulativeUnlockedRoutes": 752,
       "cumulativeUnlockedRoutePct": 67.14,
       "exampleEntryPoints": [
@@ -596,8 +596,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 423,
-      "cumulativeUnlockedFormatterPct": 61.48,
+      "cumulativeUnlockedFormatters": 421,
+      "cumulativeUnlockedFormatterPct": 61.37,
       "cumulativeUnlockedRoutes": 790,
       "cumulativeUnlockedRoutePct": 70.54,
       "exampleEntryPoints": [
@@ -616,8 +616,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 440,
-      "cumulativeUnlockedFormatterPct": 63.95,
+      "cumulativeUnlockedFormatters": 438,
+      "cumulativeUnlockedFormatterPct": 63.85,
       "cumulativeUnlockedRoutes": 812,
       "cumulativeUnlockedRoutePct": 72.5,
       "exampleEntryPoints": [
@@ -636,8 +636,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 480,
-      "cumulativeUnlockedFormatterPct": 69.77,
+      "cumulativeUnlockedFormatters": 478,
+      "cumulativeUnlockedFormatterPct": 69.68,
       "cumulativeUnlockedRoutes": 870,
       "cumulativeUnlockedRoutePct": 77.68,
       "exampleEntryPoints": [
@@ -656,8 +656,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 527,
-      "cumulativeUnlockedFormatterPct": 76.6,
+      "cumulativeUnlockedFormatters": 525,
+      "cumulativeUnlockedFormatterPct": 76.53,
       "cumulativeUnlockedRoutes": 917,
       "cumulativeUnlockedRoutePct": 81.88,
       "exampleEntryPoints": [
@@ -676,8 +676,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 552,
-      "cumulativeUnlockedFormatterPct": 80.23,
+      "cumulativeUnlockedFormatters": 550,
+      "cumulativeUnlockedFormatterPct": 80.17,
       "cumulativeUnlockedRoutes": 953,
       "cumulativeUnlockedRoutePct": 85.09,
       "exampleEntryPoints": [
@@ -696,8 +696,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 576,
-      "cumulativeUnlockedFormatterPct": 83.72,
+      "cumulativeUnlockedFormatters": 574,
+      "cumulativeUnlockedFormatterPct": 83.67,
       "cumulativeUnlockedRoutes": 983,
       "cumulativeUnlockedRoutePct": 87.77,
       "exampleEntryPoints": [
@@ -716,8 +716,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 594,
-      "cumulativeUnlockedFormatterPct": 86.34,
+      "cumulativeUnlockedFormatters": 592,
+      "cumulativeUnlockedFormatterPct": 86.3,
       "cumulativeUnlockedRoutes": 1014,
       "cumulativeUnlockedRoutePct": 90.54,
       "exampleEntryPoints": [
@@ -736,8 +736,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 601,
-      "cumulativeUnlockedFormatterPct": 87.35,
+      "cumulativeUnlockedFormatters": 599,
+      "cumulativeUnlockedFormatterPct": 87.32,
       "cumulativeUnlockedRoutes": 1029,
       "cumulativeUnlockedRoutePct": 91.88,
       "exampleEntryPoints": [
@@ -756,8 +756,8 @@
       "soloUnlockFormatters": 4,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 613,
-      "cumulativeUnlockedFormatterPct": 89.1,
+      "cumulativeUnlockedFormatters": 611,
+      "cumulativeUnlockedFormatterPct": 89.07,
       "cumulativeUnlockedRoutes": 1043,
       "cumulativeUnlockedRoutePct": 93.13,
       "exampleEntryPoints": [
@@ -776,8 +776,8 @@
       "soloUnlockFormatters": 3,
       "soloUnlockRoutes": 4,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 624,
-      "cumulativeUnlockedFormatterPct": 90.7,
+      "cumulativeUnlockedFormatters": 622,
+      "cumulativeUnlockedFormatterPct": 90.67,
       "cumulativeUnlockedRoutes": 1055,
       "cumulativeUnlockedRoutePct": 94.2,
       "exampleEntryPoints": [
@@ -796,8 +796,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 630,
-      "cumulativeUnlockedFormatterPct": 91.57,
+      "cumulativeUnlockedFormatters": 628,
+      "cumulativeUnlockedFormatterPct": 91.55,
       "cumulativeUnlockedRoutes": 1066,
       "cumulativeUnlockedRoutePct": 95.18,
       "exampleEntryPoints": [
@@ -816,8 +816,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 635,
-      "cumulativeUnlockedFormatterPct": 92.3,
+      "cumulativeUnlockedFormatters": 633,
+      "cumulativeUnlockedFormatterPct": 92.27,
       "cumulativeUnlockedRoutes": 1071,
       "cumulativeUnlockedRoutePct": 95.63,
       "exampleEntryPoints": [
@@ -2159,14 +2159,13 @@
         "jsonMode:primegov_json",
         "jsonMode:rebuy_searchanise_json",
         "jsonMode:smithery_registry_json",
-        "jsonMode:usajobs_json",
         "jsonMode:wikidata_gtin_sparql_json"
       ],
-      "adapterCount": 18,
-      "routeCount": 33,
-      "removableFunctions": 18,
-      "removableLoc": 2073,
-      "differencesSummary": "18 entry points (33 routes, 2073 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 17,
+      "routeCount": 32,
+      "removableFunctions": 17,
+      "removableLoc": 1880,
+      "differencesSummary": "17 entry points (32 routes, 1880 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_table_links_records",
         "params": [
@@ -2220,44 +2219,6 @@
       "clusterId": "behavioral-family-14",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:apis_guru_json",
-        "jsonMode:coverart_archive_json",
-        "jsonMode:endoflife_json",
-        "jsonMode:foursquare_places_json",
-        "jsonMode:fueleconomy_json",
-        "jsonMode:healthcare_marketplace_json",
-        "jsonMode:hud_user_json",
-        "jsonMode:kroger_json",
-        "jsonMode:laserfiche_folder_json",
-        "jsonMode:reverb_search_json",
-        "jsonMode:ror_json",
-        "jsonMode:rxnorm_json",
-        "jsonMode:taleo_searchjobs_json",
-        "jsonMode:transitland_json",
-        "jsonMode:yelp_fusion_json"
-      ],
-      "adapterCount": 15,
-      "routeCount": 21,
-      "removableFunctions": 15,
-      "removableLoc": 1934,
-      "differencesSummary": "15 entry points (21 routes, 1934 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_bullets_table_links_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "bullets",
-          "arrayOrRowSelector",
-          "columns",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-15",
-      "clusterKind": "behavioral-family",
-      "members": [
         "jsonMode:bgp_asn_ripe_json",
         "jsonMode:bls_json",
         "jsonMode:carrier_tracking_json",
@@ -2281,6 +2242,43 @@
       "differencesSummary": "15 entry points (27 routes, 2060 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_bullets_table_sections_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
+          "bullets",
+          "arrayOrRowSelector",
+          "columns",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-15",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:apis_guru_json",
+        "jsonMode:coverart_archive_json",
+        "jsonMode:endoflife_json",
+        "jsonMode:foursquare_places_json",
+        "jsonMode:fueleconomy_json",
+        "jsonMode:healthcare_marketplace_json",
+        "jsonMode:hud_user_json",
+        "jsonMode:kroger_json",
+        "jsonMode:laserfiche_folder_json",
+        "jsonMode:reverb_search_json",
+        "jsonMode:ror_json",
+        "jsonMode:rxnorm_json",
+        "jsonMode:transitland_json",
+        "jsonMode:yelp_fusion_json"
+      ],
+      "adapterCount": 14,
+      "routeCount": 20,
+      "removableFunctions": 14,
+      "removableLoc": 1841,
+      "differencesSummary": "14 entry points (20 routes, 1841 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_bullets_table_links_records",
         "params": [
           "titleTemplate",
           "rootPath",
@@ -25614,8 +25612,8 @@
         "Wave2dJobsRunHTML"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 1874,
-      "endLine": 2070,
+      "startLine": 1677,
+      "endLine": 1873,
       "loc": 197,
       "reachableLoc": 261,
       "modeHelpers": [
@@ -34239,8 +34237,8 @@
         "Wave2dJobsRunHTML"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 1492,
-      "endLine": 1643,
+      "startLine": 1295,
+      "endLine": 1446,
       "loc": 152,
       "reachableLoc": 152,
       "docComment": "",
@@ -40363,8 +40361,8 @@
         "Wave2dJobsRunHTML"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 1353,
-      "endLine": 1488,
+      "startLine": 1156,
+      "endLine": 1291,
       "loc": 136,
       "reachableLoc": 200,
       "modeHelpers": [
@@ -62464,8 +62462,8 @@
         "Wave2dJobsRunHTML"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 2125,
-      "endLine": 2373,
+      "startLine": 1928,
+      "endLine": 2176,
       "loc": 249,
       "reachableLoc": 258,
       "modeHelpers": [
@@ -64323,8 +64321,8 @@
         "Wave2dJobsRunHTML"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 2074,
-      "endLine": 2121,
+      "startLine": 1877,
+      "endLine": 1924,
       "loc": 48,
       "reachableLoc": 48,
       "docComment": "",
@@ -67363,8 +67361,8 @@
         "Wave2dJobsRunHTML"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 1057,
-      "endLine": 1142,
+      "startLine": 860,
+      "endLine": 945,
       "loc": 86,
       "reachableLoc": 86,
       "docComment": "",
@@ -71566,8 +71564,8 @@
         "FormatWave2dJobsJSONDoc"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 1240,
-      "endLine": 1351,
+      "startLine": 1043,
+      "endLine": 1154,
       "loc": 112,
       "reachableLoc": 112,
       "docComment": "",
@@ -78409,8 +78407,8 @@
         "FormatRound2JSONDoc"
       ],
       "file": "internal/extract/round2_platforms_json.go",
-      "startLine": 188,
-      "endLine": 216,
+      "startLine": 187,
+      "endLine": 215,
       "loc": 29,
       "reachableLoc": 103,
       "modeHelpers": [
@@ -78512,8 +78510,8 @@
         "FormatRound2JSONDoc"
       ],
       "file": "internal/extract/round2_platforms_json.go",
-      "startLine": 95,
-      "endLine": 186,
+      "startLine": 94,
+      "endLine": 185,
       "loc": 92,
       "reachableLoc": 174,
       "modeHelpers": [
@@ -79560,8 +79558,8 @@
         "FormatWave2dJobsJSONDoc"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 1755,
-      "endLine": 1872,
+      "startLine": 1558,
+      "endLine": 1675,
       "loc": 118,
       "reachableLoc": 153,
       "modeHelpers": [
@@ -79672,8 +79670,8 @@
         "FormatWave2dJobsJSONDoc"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 1647,
-      "endLine": 1753,
+      "startLine": 1450,
+      "endLine": 1556,
       "loc": 107,
       "reachableLoc": 142,
       "modeHelpers": [
@@ -89928,8 +89926,8 @@
         "FormatRound2JSONDoc"
       ],
       "file": "internal/extract/round2_platforms_json.go",
-      "startLine": 296,
-      "endLine": 416,
+      "startLine": 295,
+      "endLine": 415,
       "loc": 121,
       "reachableLoc": 121,
       "docComment": "",
@@ -90041,8 +90039,8 @@
         "FormatRound2JSONDoc"
       ],
       "file": "internal/extract/round2_platforms_json.go",
-      "startLine": 418,
-      "endLine": 430,
+      "startLine": 417,
+      "endLine": 429,
       "loc": 13,
       "reachableLoc": 87,
       "modeHelpers": [
@@ -90562,8 +90560,8 @@
         "FormatWave2dJobsJSONDoc"
       ],
       "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 1146,
-      "endLine": 1238,
+      "startLine": 949,
+      "endLine": 1041,
       "loc": 93,
       "reachableLoc": 93,
       "docComment": "",
@@ -94366,8 +94364,8 @@
         "FormatRound2JSONDoc"
       ],
       "file": "internal/extract/round2_platforms_json.go",
-      "startLine": 546,
-      "endLine": 736,
+      "startLine": 449,
+      "endLine": 639,
       "loc": 191,
       "reachableLoc": 206,
       "modeHelpers": [
@@ -96914,114 +96912,6 @@
       ]
     },
     {
-      "id": "jsonMode:taleo_searchjobs_json",
-      "mode": "taleo_searchjobs_json",
-      "function": "round2FormatTaleo",
-      "name": "taleo_searchjobs_json (round2FormatTaleo)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatRound2JSONDoc"
-      ],
-      "file": "internal/extract/round2_platforms_json.go",
-      "startLine": 434,
-      "endLine": 526,
-      "loc": 93,
-      "reachableLoc": 93,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "taleo-full",
-          "category": "jobs",
-          "routeIds": [
-            "taleo-full#twin-0"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeUnescapedMarkdownBracketsGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHTTPSFeedURL",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "round2Bullet",
-        "round2Cell",
-        "round2Countf",
-        "round2Inline",
-        "round2Link",
-        "round2Plain",
-        "round2TableHeader",
-        "round2TableRow",
-        "round2Total",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2dDevBoolPtr",
-        "wave2dDevIntPtr",
-        "wave2dDevValidHTTPS"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "careerSectionUnAvailable",
-          "column",
-          "contestNo",
-          "jobId",
-          "location",
-          "pagingData",
-          "postedDate",
-          "requisitionList",
-          "section",
-          "totalCount",
-          "url"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/jobs/taleo-full/fixtures/default.json",
-          "adapterId": "taleo-full",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233&section=ex"
-        }
-      ],
-      "astNormalizedHash": "0ca6419f8f1b73acd01328af5ca4de69838798ea42a23fbe0fb7773536c584fe",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": []
-    },
-    {
       "id": "jsonMode:threads_api_json",
       "mode": "threads_api_json",
       "function": "wave3SocialFormatThreadsJSON",
@@ -99001,144 +98891,6 @@
       "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
       "expressibility": "already-expressible",
       "missingPrimitives": []
-    },
-    {
-      "id": "jsonMode:usajobs_json",
-      "mode": "usajobs_json",
-      "function": "wave2dJobsFormatUSAJOBSJSON",
-      "name": "usajobs_json (wave2dJobsFormatUSAJOBSJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave2dJobsJSONDoc"
-      ],
-      "file": "internal/extract/wave2d_jobs.go",
-      "startLine": 863,
-      "endLine": 1055,
-      "loc": 193,
-      "reachableLoc": 193,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "usajobs",
-          "category": "jobs",
-          "routeIds": [
-            "usajobs#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).ReplaceAllString",
-        "(lazyRegexp).get",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeURIEntitiesLinearGo",
-        "hasUnsafeFeedURLCharsGo",
-        "isSafePublicHTTPSFeedURL",
-        "isSafePublicHostnameGo",
-        "jsonScalarToString",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "scalarStringOrNumberSchemaGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripTagsInlineImplGo",
-        "stripTagsInlineLinear",
-        "utf16UnitsLenSchemaGo",
-        "wave2dJobsBoolPtr",
-        "wave2dJobsCleanJobTitle",
-        "wave2dJobsDedupLinks",
-        "wave2dJobsEscapeMDCell",
-        "wave2dJobsFirstNonEmpty",
-        "wave2dJobsIntFromAny",
-        "wave2dJobsIntPtr",
-        "wave2dJobsIsGenericHeading",
-        "wave2dJobsMap",
-        "wave2dJobsNormalizeDate",
-        "wave2dJobsPlain",
-        "wave2dJobsSlice",
-        "waveCommonIsGenericTitle",
-        "waveCommonMatchISODatePrefix",
-        "waveCommonParseUSSlashDate",
-        "waveCommonSafeHTTPSURL"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "ApplicationCloseDate",
-          "Code",
-          "CodeList",
-          "DepartmentName",
-          "Details",
-          "Errors",
-          "JobSummary",
-          "MatchedObjectDescriptor",
-          "MatchedObjectId",
-          "MaximumRange",
-          "MinimumRange",
-          "OrganizationName",
-          "PositionLocationDisplay",
-          "PositionRemuneration",
-          "PositionTitle",
-          "PositionURI",
-          "PublicationStartDate",
-          "RateIntervalCode",
-          "SearchResult",
-          "SearchResultCountAll",
-          "SearchResultItems",
-          "UserArea",
-          "ValidValue",
-          "Value",
-          "datePosted",
-          "error",
-          "id",
-          "location",
-          "organization",
-          "salary",
-          "status",
-          "summary",
-          "url",
-          "validThrough"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [
-          "Organization"
-        ],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/jobs/usajobs/fixtures/default.json",
-          "adapterId": "usajobs",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://data.usajobs.gov/api/search?Keyword=software"
-        }
-      ],
-      "astNormalizedHash": "8c074ae5eba5084ab498ec932abdad3b6f739307045cc9e572f798b58bd51dac",
-      "behavioralSignature": "jsonMode:json->title+table+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "date-format",
-        "multi-shape-dispatch"
-      ]
     },
     {
       "id": "jsonMode:usda_fdc_json",

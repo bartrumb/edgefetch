@@ -174,8 +174,8 @@ func TestMinPureDataPctRatchetGate(t *testing.T) {
 
 	// 1. Threshold <= actualPct succeeds under --check.
 	var outBuf, errBuf bytes.Buffer
-	if code := runCLI([]string{"--repo-root", repoRoot, "--check", "--min-pure-data-pct=16.0"}, &outBuf, &errBuf); code != 0 {
-		t.Fatalf("expected --min-pure-data-pct=16.0 to pass (actual %.2f%%), got %d:\nstderr: %s", actualPct, code, errBuf.String())
+	if code := runCLI([]string{"--repo-root", repoRoot, "--check", "--min-pure-data-pct=18.0"}, &outBuf, &errBuf); code != 0 {
+		t.Fatalf("expected --min-pure-data-pct=18.0 to pass (actual %.2f%%), got %d:\nstderr: %s", actualPct, code, errBuf.String())
 	}
 
 	// 2. Threshold > actualPct fails with clear error message and exit code 1.

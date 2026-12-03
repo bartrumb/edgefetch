@@ -31,6 +31,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/manatal_jobs_json
+    justification: "Dispatches between single Manatal job detail objects (with total/returned=1 metadata) and paginated career-page result lists across API and hosted board routes."
 
   # 2. Manatal hosted career board (jobs.manatal.com/<slug> -> api.manatal.com/open/v3/career-page/<slug>/jobs/)
   - match:
@@ -58,6 +59,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/manatal_jobs_json
+    justification: "Dispatches between single Manatal job detail objects (with total/returned=1 metadata) and paginated career-page result lists across API and hosted board routes."
 
   # 3. Freshteam & Zoho Recruit JSON endpoints
   - match:
@@ -77,10 +79,12 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/smb_ats_json
+    justification: "Recursively scans polymorphic Freshteam and Zoho Recruit JSON envelopes (root arrays and nested data/job_postings keys) with synthesized total/returned counts."
 
 htmlRoutes:
   - id: smb-ats-full
     uses: legacy/smb_ats_full_html
+    justification: "Rejects 404.homerun.co soft-404 shells and combines single-vs-multi JobPosting JSON-LD normalization with Zoho Recruit, Freshteam, and Homerun DOM fallbacks."
     match:
       hosts:
         - "*.homerun.co"

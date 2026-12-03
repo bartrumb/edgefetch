@@ -20,7 +20,7 @@ Extracts JobPosting JSON-LD from CareerArc, Nexxt, Reed.co.uk, and Alljobs posti
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `job-boards-jsonld-pack` | hosts: `www.careerarc.com, careerarc.com, www.nexxt.com, nexxt.com, www.reed.co.uk, reed.co.uk, www.alljobs.co.il, alljobs.co.il` | `legacy/job_boards_jsonld_html` ([round2RunJobBoards](../../../round2_platforms_schema.go#L680-L774)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `job-boards-jsonld-pack` | hosts: `www.careerarc.com, careerarc.com, www.nexxt.com, nexxt.com, www.reed.co.uk, reed.co.uk, www.alljobs.co.il, alljobs.co.il` | `legacy/job_boards_jsonld_html` ([round2RunJobBoards](../../../round2_platforms_schema.go#L680-L774)) | `needs-code:complex-graph-or-state-machine` — Repairs unescaped double quotes inside malformed CareerArc JobPosting JSON-LD string literals via a linear state-machine scanner before normalizing multi-location postings. |
 
 ## Fixtures & Testing
 

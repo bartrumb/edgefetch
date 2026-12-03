@@ -118,10 +118,12 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/neogov_json
+    justification: "Handles root-array vs case-insensitive agencyName/jobs/results/jobPostings envelopes and synthesizes non-null total/returned/truncated counts on array payloads."
 
 htmlRoutes:
   - id: neogov
     uses: legacy/neogov_html
+    justification: "Enforces NeoGov/SchoolJobs marker prefilters and combines single-vs-list JobPosting JSON-LD normalization with /careers/ path-aware DOM detail and board fallbacks."
     match:
       hosts:
         - governmentjobs.com

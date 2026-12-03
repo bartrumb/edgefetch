@@ -40,6 +40,7 @@ routes:
       kind: text
       accept: text/html
     uses: legacy/icimsPortal
+    justification: "Unwraps iCIMS iframe shells and extracts hybrid JobPosting JSON-LD, .iCIMS_InfoData label-value metadata, and .iCIMS_JobsTable listings."
   - match:
       hostSubdomain:
         suffix: .icims.com
@@ -80,6 +81,7 @@ routes:
       kind: text
       accept: text/html
     uses: legacy/icimsPortal
+    justification: "Unwraps iCIMS iframe shells and extracts hybrid JobPosting JSON-LD, .iCIMS_InfoData label-value metadata, and .iCIMS_JobsTable listings."
   - match:
       hostSubdomain:
         suffix: .icims.com
@@ -103,10 +105,12 @@ routes:
       kind: text
       accept: text/html
     uses: legacy/icimsPortal
+    justification: "Unwraps iCIMS iframe shells and extracts hybrid JobPosting JSON-LD, .iCIMS_InfoData label-value metadata, and .iCIMS_JobsTable listings."
 
 htmlRoutes:
   - id: icims
     uses: legacy/icims_portal
+    justification: "Unwraps iCIMS iframe shells and extracts hybrid JobPosting JSON-LD, .iCIMS_InfoData label-value metadata, and .iCIMS_JobsTable listings."
     match:
       hostSubdomain:
         suffix: .icims.com

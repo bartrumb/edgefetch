@@ -28,11 +28,209 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/usajobs_json
+    dslV2:
+      dsl: 2
+      guard:
+        rejectJsonError: true
+        rejectIfFieldTruthy: Errors
+      variants:
+        - when:
+            nonEmptyArray: CodeList
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfFieldTruthy: Errors
+              requireAnyFields:
+                - CodeList.0.ValidValue
+            source:
+              kind: json
+            collections:
+              shown_codes:
+                arrayPath: CodeList.0.ValidValue
+                limit: 25
+            vars:
+              total:
+                paths:
+                  - CodeList.0.ValidValue
+                steps:
+                  - op: count
+              shown_count:
+                paths:
+                  - shown_codes
+                steps:
+                  - op: count
+              intro:
+                template: "Showing {shown_count} of {total} codelist entries."
+            emit:
+              titleTemplate: "USAJOBS Codelist"
+              introVar: intro
+              sections:
+                - arrayPath: shown_codes
+                  limit: 25
+                  itemVars:
+                    code:
+                      paths:
+                        - Code
+                      trim: true
+                    value:
+                      paths:
+                        - Value
+                      trim: true
+                  recordFields:
+                    code: "{code}"
+                    value: "{value}"
+                  columns:
+                    - header: Code
+                      template: "{code}"
+                      code: true
+                    - header: Value
+                      template: "{value}"
+        - when:
+            nonEmptyArray: SearchResult.SearchResultItems
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfFieldTruthy: Errors
+              requireVars:
+                - first_title
+            source:
+              kind: json
+            collections:
+              shown_items:
+                arrayPath: SearchResult.SearchResultItems
+                filter:
+                  requireField: MatchedObjectDescriptor.PositionTitle
+                limit: 25
+            vars:
+              first_title:
+                paths:
+                  - shown_items.0.MatchedObjectDescriptor.PositionTitle
+              all_count:
+                paths:
+                  - SearchResult.SearchResultItems
+                steps:
+                  - op: count
+              raw_total:
+                paths:
+                  - SearchResult.SearchResultCountAll
+              total:
+                coalesceVars:
+                  - raw_total
+                  - all_count
+            emit:
+              titleTemplate: "USAJOBS Search Results ({total} total)"
+              sections:
+                - arrayPath: shown_items
+                  limit: 25
+                  requireItemVar: title
+                  collectLinkVars:
+                    - url
+                  itemVars:
+                    id:
+                      paths:
+                        - MatchedObjectId
+                      trim: true
+                    title:
+                      paths:
+                        - MatchedObjectDescriptor.PositionTitle
+                      trim: true
+                    org:
+                      paths:
+                        - MatchedObjectDescriptor.OrganizationName
+                        - MatchedObjectDescriptor.DepartmentName
+                      trim: true
+                    loc:
+                      paths:
+                        - MatchedObjectDescriptor.PositionLocationDisplay
+                      trim: true
+                    url:
+                      paths:
+                        - MatchedObjectDescriptor.PositionURI
+                      trim: true
+                      requireHttps: true
+                    min_r:
+                      paths:
+                        - MatchedObjectDescriptor.PositionRemuneration.0.MinimumRange
+                      trim: true
+                    max_r:
+                      paths:
+                        - MatchedObjectDescriptor.PositionRemuneration.0.MaximumRange
+                      trim: true
+                    rate:
+                      paths:
+                        - MatchedObjectDescriptor.PositionRemuneration.0.RateIntervalCode
+                      trim: true
+                    pay_range:
+                      template: "${min_r} - ${max_r}"
+                      whenVars:
+                        - min_r
+                        - max_r
+                    pay_single:
+                      template: "${min_r}"
+                      whenVars:
+                        - min_r
+                    pay_base:
+                      coalesceVars:
+                        - pay_range
+                        - pay_single
+                    pay_with_rate:
+                      template: "{pay_base} ({rate})"
+                      whenVars:
+                        - pay_base
+                        - rate
+                    pay:
+                      coalesceVars:
+                        - pay_with_rate
+                        - pay_base
+                    posted:
+                      paths:
+                        - MatchedObjectDescriptor.PublicationStartDate
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    closes:
+                      paths:
+                        - MatchedObjectDescriptor.ApplicationCloseDate
+                      steps:
+                        - op: formatDate
+                          date:
+                            output: isoDate
+                    summary:
+                      paths:
+                        - MatchedObjectDescriptor.UserArea.Details.JobSummary
+                      trim: true
+                      sliceMax: 280
+                  recordFields:
+                    datePosted: "{posted}"
+                    id: "{id}"
+                    location: "{loc}"
+                    organization: "{org}"
+                    salary: "{pay}"
+                    summary: "{summary}"
+                    title: "{title}"
+                    url: "{url}"
+                    validThrough: "{closes}"
+                  columns:
+                    - header: Position
+                      template: "[{title}]({url})"
+                      strictHttpsLink: true
+                    - header: Agency
+                      template: "{org}"
+                    - header: Location
+                      template: "{loc}"
+                    - header: Pay
+                      template: "{pay}"
+                    - header: Closes
+                      template: "{closes}"
+              pagination:
+                totalPath: SearchResult.SearchResultCountAll
+                cursorMode: offset
 
 htmlRoutes:
   - id: usajobs
     uses: legacy/usajobs_html
+    justification: "Normalizes federal JobPosting JSON-LD with multi-location/salary structures and falls back to .usajobs-search-result--core cards or #duties DOM views."
     match:
       hosts:
         - www.usajobs.gov

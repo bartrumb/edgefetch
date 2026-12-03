@@ -22,9 +22,9 @@ Extracts service status, components, and incidents from Instatus, Better Stack, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `status-page-pack#twin-0` | equals: `/summary.json, /v2/components.json, /v2/incidents.json, /index.json, /api/v1/components, /api/v1/incidents, /api/v1/status` | `legacy/status_page_pack` ([formatStatusPagePackJSON](../../../wave2b_status_changelog_cms.go#L61-L102)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `status-page-pack#twin-1` | `/1.0/status/{statusId}` | `legacy/status_page_pack` ([formatStatusPagePackJSON](../../../wave2b_status_changelog_cms.go#L61-L102)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `status-page-pack` | `*` | `legacy/status_page_pack_html` ([runStatusPagePackHTML](../../../wave2b_status_changelog_cms.go#L594-L689)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `status-page-pack#twin-0` | equals: `/summary.json, /v2/components.json, /v2/incidents.json, /index.json, /api/v1/components, /api/v1/incidents, /api/v1/status` | `legacy/status_page_pack` ([formatStatusPagePackJSON](../../../wave2b_status_changelog_cms.go#L59-L100)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform_twins.go and emits typed float availability / integer statusCode across 4 status-page vendor schemas. |
+| `twin` | `status-page-pack#twin-1` | `/1.0/status/{statusId}` | `legacy/status_page_pack` ([formatStatusPagePackJSON](../../../wave2b_status_changelog_cms.go#L59-L100)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform_twins.go and emits typed float availability / integer statusCode across 4 status-page vendor schemas. |
+| `html` | `status-page-pack` | `*` | `legacy/status_page_pack_html` ([runStatusPagePackHTML](../../../wave2b_status_changelog_cms.go#L592-L687)) | Migrate me: `needs-primitive:html-table-kv` — Scans 150 KiB probe for hosted status-platform fingerprints while explicitly deferring Atlassian Statuspage markers. |
 
 ## Fixtures & Testing
 

@@ -125,15 +125,11 @@ func registerWave3DevInfraHTMLModes() {
 		"bitbucket_html",
 		"sourceforge_launchpad_html",
 		"bugzilla_html",
-		"jira_public_html",
-		"wordpress_plugin_html",
 		"vscode_marketplace_html",
 		"chrome_web_store_html",
 		"artifact_hub_html",
 		"puppet_forge_html",
 		"apis_guru_html",
-		"endoflife_html",
-		"caniuse_html",
 		"bundle_packagephobia_html",
 	} {
 		m := mode
@@ -143,21 +139,17 @@ func registerWave3DevInfraHTMLModes() {
 	}
 }
 
-// IsWave3DevInfraHTMLMode reports whether mode is one of the 13 Category N Developer Infrastructure HTML modes (#327-#340).
+// IsWave3DevInfraHTMLMode reports whether mode is one of the Category N Developer Infrastructure HTML modes.
 func IsWave3DevInfraHTMLMode(mode string) bool {
 	switch mode {
 	case "bitbucket_html",
 		"sourceforge_launchpad_html",
 		"bugzilla_html",
-		"jira_public_html",
-		"wordpress_plugin_html",
 		"vscode_marketplace_html",
 		"chrome_web_store_html",
 		"artifact_hub_html",
 		"puppet_forge_html",
 		"apis_guru_html",
-		"endoflife_html",
-		"caniuse_html",
 		"bundle_packagephobia_html":
 		return true
 	default:
@@ -172,16 +164,10 @@ func IsWave3DevInfraJSONMode(mode string) bool {
 
 func isWave3DevInfraJSONMode(mode string) bool {
 	switch mode {
-	case "bitbucket_json",
-		"sourceforge_json",
-		"launchpad_json",
-		"bugzilla_json",
+	case "sourceforge_json",
 		"jira_public_json",
 		"wordpress_plugin_json",
-		"open_vsx_json",
-		"amo_addon_json",
 		"artifact_hub_json",
-		"ansible_galaxy_json",
 		"puppet_forge_json",
 		"apis_guru_json",
 		"endoflife_json",
@@ -213,31 +199,31 @@ func isWave3DevInfraTextMode(mode string) bool {
 
 func wave3DevDefaultExtractorID(mode string) string {
 	switch mode {
-	case "bitbucket_html", "bitbucket_json":
+	case "bitbucket_html":
 		return "bitbucket-cloud"
-	case "sourceforge_launchpad_html", "sourceforge_json", "launchpad_json":
+	case "sourceforge_launchpad_html", "sourceforge_json":
 		return "sourceforge-launchpad"
 	case "gerrit_json":
 		return "gerrit"
-	case "bugzilla_html", "bugzilla_json":
+	case "bugzilla_html":
 		return "bugzilla"
-	case "jira_public_html", "jira_public_json":
+	case "jira_public_json":
 		return "jira-public"
-	case "wordpress_plugin_html", "wordpress_plugin_json":
+	case "wordpress_plugin_json":
 		return "wordpress-org-plugins"
-	case "vscode_marketplace_html", "open_vsx_json":
+	case "vscode_marketplace_html":
 		return "vscode-open-vsx"
-	case "chrome_web_store_html", "amo_addon_json":
+	case "chrome_web_store_html":
 		return "browser-addons-amo-cws"
 	case "artifact_hub_html", "artifact_hub_json":
 		return "artifact-hub"
-	case "puppet_forge_html", "ansible_galaxy_json", "puppet_forge_json":
+	case "puppet_forge_html", "puppet_forge_json":
 		return "ansible-puppet-forge"
 	case "apis_guru_html", "apis_guru_json", "apis_guru_list_bounded":
 		return "apis-guru"
-	case "endoflife_html", "endoflife_json":
+	case "endoflife_json":
 		return "endoflife-date"
-	case "caniuse_html", "web_compat_json", "web_compat_bounded":
+	case "web_compat_json", "web_compat_bounded":
 		return "web-compat-data"
 	case "bundle_packagephobia_html", "bundlephobia_json", "packagephobia_json":
 		return "bundlephobia-packagephobia"
@@ -252,7 +238,7 @@ func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarati
 		return nil
 	}
 	maxHTML := wave3DevStdHTMLMaxBytes
-	if mode == "chrome_web_store_html" || mode == "wordpress_plugin_html" || mode == "puppet_forge_html" {
+	if mode == "chrome_web_store_html" || mode == "puppet_forge_html" {
 		maxHTML = wave3DevMaxHTMLBytes
 	}
 	if len(rawHTML) > maxHTML {
@@ -282,24 +268,18 @@ func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarati
 
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "caniuse_html":
+	case "bitbucket_html", "artifact_hub_html", "apis_guru_html":
 		res = wave3DevExtractDocProseHTML(mode, rawHTML, baseURL, extractorID)
 	case "sourceforge_launchpad_html":
 		res = wave3DevExtractSourceForgeLaunchpadHTML(rawHTML, baseURL, urlLower, extractorID)
 	case "bugzilla_html":
 		res = wave3DevExtractBugzillaHTML(rawHTML, baseURL, extractorID)
-	case "jira_public_html":
-		res = wave3DevExtractJiraHTML(rawHTML, baseURL, extractorID)
-	case "wordpress_plugin_html":
-		res = wave3DevExtractWordPressPluginHTML(rawHTML, baseURL, extractorID)
 	case "vscode_marketplace_html":
 		res = wave3DevExtractVSCodeMarketplaceHTML(rawHTML, baseURL, extractorID)
 	case "chrome_web_store_html":
 		res = wave3DevExtractCWSHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "puppet_forge_html":
 		res = wave3DevExtractPuppetForgeHTML(rawHTML, baseURL, extractorID)
-	case "endoflife_html":
-		res = wave3DevExtractEndOfLifeHTML(rawHTML, baseURL, extractorID)
 	case "bundle_packagephobia_html":
 		res = wave3DevExtractBundlePackagephobiaHTML(rawHTML, baseURL, extractorID)
 	}
@@ -347,26 +327,14 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "bitbucket_json":
-		doc, handled = wave3DevFormatBitbucketJSON(parsed, origURL)
 	case "sourceforge_json":
 		doc, handled = wave3DevFormatSourceForgeJSON(parsed, origURL)
-	case "launchpad_json":
-		doc, handled = wave3DevFormatLaunchpadJSON(parsed, origURL)
-	case "bugzilla_json":
-		doc, handled = wave3DevFormatBugzillaJSON(parsed, origURL)
 	case "jira_public_json":
 		doc, handled = wave3DevFormatJiraJSON(parsed, origURL)
 	case "wordpress_plugin_json":
 		doc, handled = wave3DevFormatWordPressPluginJSON(parsed, origURL)
-	case "open_vsx_json":
-		doc, handled = wave3DevFormatOpenVSXJSON(parsed, origURL)
-	case "amo_addon_json":
-		doc, handled = wave3DevFormatAMOAddonJSON(parsed, origURL)
 	case "artifact_hub_json":
 		doc, handled = wave3DevFormatArtifactHubJSON(parsed, origURL)
-	case "ansible_galaxy_json":
-		doc, handled = wave3DevFormatAnsibleGalaxyJSON(parsed, origURL)
 	case "puppet_forge_json":
 		doc, handled = wave3DevFormatPuppetForgeJSON(parsed, origURL)
 	case "apis_guru_json":
@@ -459,17 +427,6 @@ func wave3DevMatchesModePrefilter(mode, rawHTML, probeLower, urlLower string) bo
 			strings.Contains(probeLower, "bugzilla") ||
 			strings.Contains(probeLower, "short_desc_nonedit_display") ||
 			strings.Contains(probeLower, "bz_comment")
-	case "jira_public_html":
-		return strings.Contains(urlLower, "jira") ||
-			strings.Contains(probeLower, `content="jira"`) ||
-			strings.Contains(probeLower, "ajs-jira-base-url") ||
-			strings.Contains(probeLower, "issue-body-content") ||
-			strings.Contains(probeLower, "summary-val")
-	case "wordpress_plugin_html":
-		return strings.Contains(urlLower, "wordpress.org/plugins") ||
-			strings.Contains(probeLower, "softwareapplication") ||
-			strings.Contains(probeLower, "wporg-plugin") ||
-			strings.Contains(probeLower, "plugin-header")
 	case "vscode_marketplace_html":
 		return strings.Contains(urlLower, "marketplace.visualstudio.com") ||
 			strings.Contains(probeLower, "vss-extension") ||
@@ -499,13 +456,6 @@ func wave3DevMatchesModePrefilter(mode, rawHTML, probeLower, urlLower string) bo
 		return strings.Contains(urlLower, "apis.guru") ||
 			strings.Contains(probeLower, "apis.guru") ||
 			strings.Contains(probeLower, "openapi directory")
-	case "endoflife_html":
-		return strings.Contains(urlLower, "endoflife.date") ||
-			strings.Contains(probeLower, "endoflife.date")
-	case "caniuse_html":
-		return strings.Contains(urlLower, "caniuse.com") ||
-			strings.Contains(probeLower, "caniuse.com") ||
-			strings.Contains(probeLower, "can i use")
 	case "bundle_packagephobia_html":
 		return strings.Contains(urlLower, "bundlephobia.com") ||
 			strings.Contains(urlLower, "packagephobia.com") ||
@@ -695,224 +645,7 @@ func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
 	return cur
 }
 
-func wave3DevFormatTableFromHTML(doc *HTMLDoc) (string, [][]string) {
-	if doc == nil {
-		return "", nil
-	}
-	rows := doc.TableRows("table")
-	if len(rows) < 2 {
-		return "", nil
-	}
-	headers := rows[0]
-	if len(headers) == 0 {
-		return "", nil
-	}
-	cols := len(headers)
-	if cols > 6 {
-		cols = 6
-	}
-	cleanHdr := make([]string, cols)
-	for i := 0; i < cols; i++ {
-		cleanHdr[i] = SanitizeSchemaPlainField(headers[i], 80)
-		if cleanHdr[i] == "" {
-			cleanHdr[i] = fmt.Sprintf("Col %d", i+1)
-		}
-	}
-	var dataRows [][]string
-	for rIdx := 1; rIdx < len(rows) && len(dataRows) < wave3DevMaxRecords; rIdx++ {
-		r := rows[rIdx]
-		if len(r) == 0 {
-			continue
-		}
-		dr := make([]string, cols)
-		nonEmpty := false
-		for c := 0; c < cols; c++ {
-			if c < len(r) {
-				dr[c] = SanitizeSchemaPlainField(r[c], 140)
-				if dr[c] != "" {
-					nonEmpty = true
-				}
-			}
-		}
-		if nonEmpty {
-			dataRows = append(dataRows, dr)
-		}
-	}
-	if len(dataRows) == 0 {
-		return "", nil
-	}
-	return formatDeclarativeGFMTable(cleanHdr, dataRows), dataRows
-}
-
 // ── #327 Bitbucket Cloud ─────────────────────────────────────────────────────────────────────────
-
-func wave3DevFormatBitbucketJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	// Paginated list (`values: [...]`)
-	if vals, isVals := obj["values"].([]any); isVals {
-		if len(vals) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seen := make(map[string]bool)
-		for i, rawItem := range vals {
-			if i >= wave3DevMaxRecords {
-				break
-			}
-			it, okIt := rawItem.(map[string]any)
-			if !okIt {
-				continue
-			}
-			name := wave3DevFirstNonEmpty(wave3DevPlain(it["full_name"], 160), wave3DevPlain(it["title"], 180), wave3DevPlain(it["name"], 160))
-			if name == "" {
-				continue
-			}
-			lang := wave3DevFirstNonEmpty(wave3DevPlain(it["language"], 48), wave3DevPlain(it["state"], 48), "-")
-			updated := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(it["updated_on"])), "-")
-			desc := wave3DevFirstNonEmpty(wave3DevPlain(it["description"], 180), "-")
-			rows = append(rows, []string{escapeDeclMarkdownBrackets(name), lang, updated, escapeDeclMarkdownBrackets(desc)})
-			rec := map[string]any{"name": name, "kind": wave3DevPlain(it["type"], 48)}
-			if lang != "-" {
-				rec["detail"] = lang
-			}
-			if updated != "-" {
-				rec["updated"] = updated
-			}
-			if lm := wave3DevNestedMap(it, "links", "html"); lm != nil {
-				if href := SanitizeSchemaHTTPSURL(wave3DevStringVal(lm["href"]), origURL); href != "" {
-					rec["url"] = href
-					wave3DevAddLink(&links, seen, href, origURL)
-				}
-			}
-			recs = append(recs, rec)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		title := "Bitbucket Cloud Results"
-		md := "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Name", "Lang / State", "Updated", "Description"}, rows)
-		doc := &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Links:    links,
-			Records:  recs,
-		}
-		if sz, okSz := wave3DevFloatVal(obj["size"]); okSz && sz >= 0 {
-			doc.Total = wave3DevIntPtr(int(sz))
-		}
-		return doc, true
-	}
-
-	kind := wave3DevPlain(obj["type"], 48)
-	fullName := wave3DevFirstNonEmpty(wave3DevPlain(obj["full_name"], 180), wave3DevPlain(obj["name"], 180), wave3DevPlain(obj["title"], 220))
-	if fullName == "" || (kind == "" && obj["uuid"] == nil && obj["slug"] == nil) {
-		return nil, false
-	}
-	desc := wave3DevPlain(obj["description"], 1200)
-	lang := wave3DevPlain(obj["language"], 64)
-	scm := wave3DevPlain(obj["scm"], 32)
-	created := wave3DevNormalizeISODate(wave3DevStringVal(obj["created_on"]))
-	updated := wave3DevNormalizeISODate(wave3DevStringVal(obj["updated_on"]))
-	var owner string
-	if om := wave3DevNestedMap(obj, "owner"); om != nil {
-		owner = wave3DevFirstNonEmpty(wave3DevPlain(om["display_name"], 120), wave3DevPlain(om["username"], 120))
-	}
-	if owner == "" {
-		if wm := wave3DevNestedMap(obj, "workspace"); wm != nil {
-			owner = wave3DevFirstNonEmpty(wave3DevPlain(wm["name"], 120), wave3DevPlain(wm["slug"], 120))
-		}
-	}
-	var mainBranch string
-	if mb := wave3DevNestedMap(obj, "mainbranch"); mb != nil {
-		mainBranch = wave3DevPlain(mb["name"], 80)
-	}
-	var projName string
-	if pm := wave3DevNestedMap(obj, "project"); pm != nil {
-		projName = wave3DevPlain(pm["name"], 120)
-	}
-	var links []string
-	seen := make(map[string]bool)
-	var htmlURL string
-	if hl := wave3DevNestedMap(obj, "links", "html"); hl != nil {
-		htmlURL = SanitizeSchemaHTTPSURL(wave3DevStringVal(hl["href"]), origURL)
-		wave3DevAddLink(&links, seen, htmlURL, origURL)
-	}
-	wave3DevAddLink(&links, seen, wave3DevStringVal(obj["website"]), origURL)
-
-	var bullets []string
-	if kind != "" {
-		bullets = append(bullets, "- **Type**: "+kind)
-	}
-	if owner != "" {
-		bullets = append(bullets, "- **Owner / Workspace**: "+owner)
-	}
-	if projName != "" {
-		bullets = append(bullets, "- **Project**: "+projName)
-	}
-	if scm != "" {
-		bullets = append(bullets, "- **SCM**: `"+scm+"`")
-	}
-	if lang != "" {
-		bullets = append(bullets, "- **Language**: "+lang)
-	}
-	if mainBranch != "" {
-		bullets = append(bullets, "- **Main Branch**: `"+mainBranch+"`")
-	}
-	if priv, okP := obj["is_private"].(bool); okP {
-		if priv {
-			bullets = append(bullets, "- **Visibility**: Private")
-		} else {
-			bullets = append(bullets, "- **Visibility**: Public")
-		}
-	}
-	if sz, okSz := wave3DevFloatVal(obj["size"]); okSz && sz > 0 {
-		bullets = append(bullets, "- **Repository Size**: "+wave3DevFormatBytes(sz))
-	}
-	if created != "" {
-		bullets = append(bullets, "- **Created**: "+created)
-	}
-	if updated != "" {
-		bullets = append(bullets, "- **Updated**: "+updated)
-	}
-	if htmlURL != "" {
-		bullets = append(bullets, "- **URL**: "+htmlURL)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(fullName)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-	rec := map[string]any{
-		"fullName": fullName,
-		"type":     kind,
-	}
-	if lang != "" {
-		rec["language"] = lang
-	}
-	if mainBranch != "" {
-		rec["mainBranch"] = mainBranch
-	}
-	if updated != "" {
-		rec["updated"] = updated
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         fullName,
-		Description:   sliceRunesMax(desc, 260),
-		Author:        owner,
-		PublishedTime: updated,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
 
 // ── #328 SourceForge & Launchpad ─────────────────────────────────────────────────────────────────
 
@@ -928,7 +661,6 @@ var wave3DevDocProseSpecs = map[string]wave3DevDocProseSpec{
 	"apis_guru_html":    {requireDesc: true, fragSel: "main, article"},
 	"artifact_hub_html": {requireDesc: true, capDescRunes: true, fragSel: "main, article"},
 	"bitbucket_html":    {requireDoc: true, fragSel: "main, article, [data-qa='repository-directory']"},
-	"caniuse_html":      {requireDoc: true, capDescRunes: true, descSel: ".feature-description", fragSel: ".support-list, .ciu-support-list, main"},
 }
 
 func wave3DevExtractDocProseHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
@@ -1062,79 +794,6 @@ func wave3DevFormatSourceForgeJSON(parsed any, origURL string) (*DeclarativeForm
 	}
 	return &DeclarativeFormattedDoc{
 		Title:         name,
-		Description:   sliceRunesMax(summary, 260),
-		PublishedTime: created,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
-
-func wave3DevFormatLaunchpadJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	selfLink := SanitizeSchemaHTTPSURL(wave3DevStringVal(obj["self_link"]), origURL)
-	title := wave3DevFirstNonEmpty(wave3DevPlain(obj["display_name"], 180), wave3DevPlain(obj["title"], 200), wave3DevPlain(obj["name"], 160))
-	if title == "" || (selfLink == "" && obj["resource_type_link"] == nil) {
-		return nil, false
-	}
-	summary := wave3DevFirstNonEmpty(wave3DevPlain(obj["summary"], 1200), wave3DevPlain(obj["description"], 1200))
-	created := wave3DevNormalizeISODate(wave3DevStringVal(obj["date_created"]))
-	lang := wave3DevPlain(obj["programming_language"], 80)
-	licInfo := wave3DevPlain(obj["license_info"], 160)
-	webLink := SanitizeSchemaHTTPSURL(wave3DevStringVal(obj["web_link"]), origURL)
-	homeURL := SanitizeSchemaHTTPSURL(wave3DevStringVal(obj["homepage_url"]), origURL)
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, webLink, origURL)
-	wave3DevAddLink(&links, seen, homeURL, origURL)
-	wave3DevAddLink(&links, seen, selfLink, origURL)
-
-	var bullets []string
-	if name := wave3DevPlain(obj["name"], 120); name != "" {
-		bullets = append(bullets, "- **Identifier**: `"+name+"`")
-	}
-	if active, okA := obj["active"].(bool); okA {
-		if active {
-			bullets = append(bullets, "- **Active**: true")
-		} else {
-			bullets = append(bullets, "- **Active**: false")
-		}
-	}
-	if lang != "" {
-		bullets = append(bullets, "- **Programming Language**: "+lang)
-	}
-	if licInfo != "" {
-		bullets = append(bullets, "- **License**: "+licInfo)
-	}
-	if created != "" {
-		bullets = append(bullets, "- **Created**: "+created)
-	}
-	if webLink != "" {
-		bullets = append(bullets, "- **Launchpad URL**: "+webLink)
-	}
-	if homeURL != "" {
-		bullets = append(bullets, "- **Homepage**: "+homeURL)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if summary != "" {
-		blocks = append(blocks, "## Summary\n\n"+summary)
-	}
-	rec := map[string]any{"name": wave3DevPlain(obj["name"], 120), "title": title}
-	if created != "" {
-		rec["created"] = created
-	}
-	if webLink != "" {
-		rec["url"] = webLink
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
 		Description:   sliceRunesMax(summary, 260),
 		PublishedTime: created,
 		Markdown:      strings.Join(blocks, "\n\n"),
@@ -1365,106 +1024,6 @@ func wave3DevFormatGerritText(rawBody, origURL string) (*DeclarativeFormattedDoc
 
 // ── #330 Bugzilla JSON & HTML ────────────────────────────────────────────────────────────────────
 
-func wave3DevFormatBugzillaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	bugs, isB := obj["bugs"].([]any)
-	if !isB || len(bugs) == 0 {
-		return nil, false
-	}
-	b0, okB := bugs[0].(map[string]any)
-	if !okB {
-		return nil, false
-	}
-	id := wave3DevPlain(b0["id"], 32)
-	summary := wave3DevPlain(b0["summary"], 240)
-	if id == "" || summary == "" {
-		return nil, false
-	}
-	status := wave3DevPlain(b0["status"], 48)
-	resolution := wave3DevPlain(b0["resolution"], 48)
-	product := wave3DevPlain(b0["product"], 120)
-	component := wave3DevPlain(b0["component"], 120)
-	severity := wave3DevPlain(b0["severity"], 48)
-	priority := wave3DevPlain(b0["priority"], 48)
-	creator := wave3DevPlain(b0["creator"], 120)
-	assigned := wave3DevPlain(b0["assigned_to"], 120)
-	created := wave3DevNormalizeISODate(wave3DevStringVal(b0["creation_time"]))
-	updated := wave3DevNormalizeISODate(wave3DevStringVal(b0["last_change_time"]))
-
-	title := fmt.Sprintf("Bug %s: %s", id, summary)
-	var bullets []string
-	bullets = append(bullets, "- **Bug ID**: `"+id+"`")
-	if status != "" {
-		st := status
-		if resolution != "" {
-			st += " (" + resolution + ")"
-		}
-		bullets = append(bullets, "- **Status**: "+st)
-	}
-	if product != "" {
-		bullets = append(bullets, "- **Product**: "+product)
-	}
-	if component != "" {
-		bullets = append(bullets, "- **Component**: "+component)
-	}
-	if severity != "" {
-		bullets = append(bullets, "- **Severity**: "+severity)
-	}
-	if priority != "" {
-		bullets = append(bullets, "- **Priority**: "+priority)
-	}
-	if creator != "" {
-		bullets = append(bullets, "- **Reporter**: "+creator)
-	}
-	if assigned != "" {
-		bullets = append(bullets, "- **Assignee**: "+assigned)
-	}
-	if created != "" {
-		bullets = append(bullets, "- **Created**: "+created)
-	}
-	if updated != "" {
-		bullets = append(bullets, "- **Last Modified**: "+updated)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	var recs []map[string]any
-	for i, rb := range bugs {
-		if i >= wave3DevMaxRecords {
-			break
-		}
-		bm, okBM := rb.(map[string]any)
-		if !okBM {
-			continue
-		}
-		bid := wave3DevPlain(bm["id"], 32)
-		bsum := wave3DevPlain(bm["summary"], 240)
-		if bid == "" && bsum == "" {
-			continue
-		}
-		recs = append(recs, map[string]any{
-			"id":        bid,
-			"summary":   bsum,
-			"status":    wave3DevPlain(bm["status"], 48),
-			"product":   wave3DevPlain(bm["product"], 120),
-			"component": wave3DevPlain(bm["component"], 120),
-		})
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, origURL, origURL)
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Author:        creator,
-		PublishedTime: updated,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       recs,
-	}, true
-}
-
 func wave3DevExtractBugzillaHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
 	if doc == nil {
@@ -1678,63 +1237,6 @@ func wave3DevFormatJiraJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 	}, true
 }
 
-func wave3DevExtractJiraHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	summary := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#summary-val, h1")), 240)
-	title := wave3DevFirstNonEmpty(summary, waveCommonExtractDocTitle(doc, rawHTML, &wave3DevTitleOpts, true, false))
-	if title == "" {
-		return nil
-	}
-	issueKey := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#key-val")), 64)
-	if issueKey != "" && !strings.Contains(title, issueKey) {
-		title = fmt.Sprintf("[%s] %s", issueKey, title)
-	}
-	typeVal := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#type-val")), 64)
-	statusVal := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#status-val")), 64)
-	priorityVal := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#priority-val")), 64)
-	resVal := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#resolution-val")), 64)
-	descMD := wave3DevFragToMD(doc.HTML("#description-val, .user-content-block"), baseURL)
-	if descMD == "" {
-		descMD = waveCommonExtractMetaDesc(rawHTML)
-	}
-
-	var bullets []string
-	if issueKey != "" {
-		bullets = append(bullets, "- **Issue Key**: `"+issueKey+"`")
-	}
-	if typeVal != "" {
-		bullets = append(bullets, "- **Type**: "+typeVal)
-	}
-	if statusVal != "" {
-		bullets = append(bullets, "- **Status**: "+statusVal)
-	}
-	if priorityVal != "" {
-		bullets = append(bullets, "- **Priority**: "+priorityVal)
-	}
-	if resVal != "" {
-		bullets = append(bullets, "- **Resolution**: "+resVal)
-	}
-	if len(bullets) == 0 && descMD == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if descMD != "" {
-		blocks = append(blocks, "## Description\n\n"+descMD)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(descMD, 260),
-		Markdown:    strings.Join(blocks, "\n\n"),
-	}
-}
-
 // ── #332 WordPress.org Plugins ───────────────────────────────────────────────────────────────────
 
 func wave3DevFormatWordPressPluginJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -1818,181 +1320,7 @@ func wave3DevFormatWordPressPluginJSON(parsed any, origURL string) (*Declarative
 	}, true
 }
 
-func wave3DevExtractWordPressPluginHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	var ld map[string]any
-	for _, obj := range waveCommonExtractJSONLDObjects(rawHTML, 16, nil, false) {
-		if strings.Contains(strings.ToLower(fmt.Sprintf("%v", obj["@type"])), "softwareapplication") {
-			ld = obj
-			break
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
-	var title, desc, ver, author, updated, dlURL, osName, ratingStr string
-	var links []string
-	seen := make(map[string]bool)
-
-	if ld != nil {
-		title = wave3DevPlain(ld["name"], 200)
-		desc = wave3DevPlain(ld["description"], 1600)
-		ver = wave3DevValidVersion(wave3DevStringVal(ld["softwareVersion"]))
-		osName = wave3DevPlain(ld["operatingSystem"], 80)
-		updated = wave3DevNormalizeISODate(wave3DevStringVal(ld["dateModified"]))
-		dlURL = SanitizeSchemaHTTPSURL(wave3DevStringVal(ld["downloadUrl"]), baseURL)
-		wave3DevAddLink(&links, seen, dlURL, baseURL)
-		if ar := wave3DevNestedMap(ld, "aggregateRating"); ar != nil {
-			rv := wave3DevPlain(ar["ratingValue"], 16)
-			rc := wave3DevPlain(ar["ratingCount"], 24)
-			if rv != "" {
-				ratingStr = rv
-				if rc != "" {
-					ratingStr += " (" + rc + " ratings)"
-				}
-			}
-		}
-		if authObj := wave3DevNestedMap(ld, "author"); authObj != nil {
-			author = wave3DevPlain(authObj["name"], 120)
-		} else if authArr, okA := ld["author"].([]any); okA && len(authArr) > 0 {
-			if am, okAM := authArr[0].(map[string]any); okAM {
-				author = wave3DevPlain(am["name"], 120)
-			}
-		}
-	}
-
-	if title == "" {
-		title = waveCommonExtractDocTitle(doc, rawHTML, &wave3DevTitleOpts, true, false)
-	}
-	if title == "" {
-		return nil
-	}
-	if desc == "" {
-		desc = waveCommonExtractMetaDesc(rawHTML)
-	}
-	var domBody string
-	if doc != nil {
-		domBody = wave3DevFragToMD(doc.HTML("#tab-description, .plugin-description"), baseURL)
-	}
-	if desc == "" && domBody == "" && ver == "" {
-		return nil
-	}
-
-	var bullets []string
-	if ver != "" {
-		bullets = append(bullets, "- **Version**: `"+ver+"`")
-	}
-	if author != "" {
-		bullets = append(bullets, "- **Author**: "+author)
-	}
-	if osName != "" {
-		bullets = append(bullets, "- **Platform**: "+osName)
-	}
-	if ratingStr != "" {
-		bullets = append(bullets, "- **Rating**: "+ratingStr)
-	}
-	if updated != "" {
-		bullets = append(bullets, "- **Last Updated**: "+updated)
-	}
-	if dlURL != "" {
-		bullets = append(bullets, "- **Download**: "+dlURL)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if domBody != "" {
-		blocks = append(blocks, "## Description\n\n"+domBody)
-	} else if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-
-	rec := map[string]any{"name": title}
-	if ver != "" {
-		rec["version"] = ver
-	}
-	if author != "" {
-		rec["author"] = author
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   sliceRunesMax(desc, 260),
-		Author:        author,
-		PublishedTime: updated,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}
-}
-
 // ── #333 VS Code Marketplace & Open VSX ──────────────────────────────────────────────────────────
-
-func wave3DevFormatOpenVSXJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	ns := wave3DevValidPkgIdent(wave3DevStringVal(obj["namespace"]))
-	name := wave3DevValidPkgIdent(wave3DevStringVal(obj["name"]))
-	ver := wave3DevValidVersion(wave3DevStringVal(obj["version"]))
-	if ns == "" || name == "" || ver == "" {
-		return nil, false
-	}
-	display := wave3DevFirstNonEmpty(wave3DevPlain(obj["displayName"], 180), ns+"."+name)
-	desc := wave3DevPlain(obj["description"], 1200)
-	lic := wave3DevPlain(obj["license"], 64)
-	dlCount := wave3DevPlain(obj["downloadCount"], 32)
-	avgRating := wave3DevPlain(obj["averageRating"], 24)
-	ts := wave3DevNormalizeISODate(wave3DevStringVal(obj["timestamp"]))
-	var publisher string
-	if pb := wave3DevNestedMap(obj, "publishedBy"); pb != nil {
-		publisher = wave3DevPlain(pb["loginName"], 120)
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, wave3DevStringVal(obj["repository"]), origURL)
-	wave3DevAddLink(&links, seen, wave3DevStringVal(obj["homepage"]), origURL)
-	if fm := wave3DevNestedMap(obj, "files"); fm != nil {
-		wave3DevAddLink(&links, seen, wave3DevStringVal(fm["download"]), origURL)
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **Extension ID**: `"+ns+"."+name+"`")
-	bullets = append(bullets, "- **Version**: `"+ver+"`")
-	if publisher != "" {
-		bullets = append(bullets, "- **Publisher**: "+publisher)
-	}
-	if lic != "" {
-		bullets = append(bullets, "- **License**: "+lic)
-	}
-	if dlCount != "" {
-		bullets = append(bullets, "- **Downloads**: "+dlCount)
-	}
-	if avgRating != "" {
-		bullets = append(bullets, "- **Rating**: "+avgRating)
-	}
-	if ts != "" {
-		bullets = append(bullets, "- **Published**: "+ts)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(display), strings.Join(bullets, "\n")}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         display,
-		Description:   sliceRunesMax(desc, 260),
-		Author:        wave3DevFirstNonEmpty(publisher, ns),
-		PublishedTime: ts,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records: []map[string]any{{
-			"id":        ns + "." + name,
-			"version":   ver,
-			"license":   lic,
-			"downloads": dlCount,
-		}},
-	}, true
-}
 
 func wave3DevExtractVSCodeMarketplaceHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	var title, publisher, itemID, ver, desc string
@@ -2078,126 +1406,6 @@ func wave3DevExtractVSCodeMarketplaceHTML(rawHTML, baseURL, extractorID string) 
 }
 
 // ── #334 Browser Add-ons (Firefox AMO & Chrome Web Store) ────────────────────────────────────────
-
-func wave3DevAMOLocalized(v any) string {
-	switch tv := v.(type) {
-	case string:
-		return wave3DevPlain(tv, 2500)
-	case map[string]any:
-		if s := wave3DevPlain(tv["en-US"], 2500); s != "" {
-			return s
-		}
-		if s := wave3DevPlain(tv["en"], 2500); s != "" {
-			return s
-		}
-		for _, val := range tv {
-			if s := wave3DevPlain(val, 2500); s != "" {
-				return s
-			}
-		}
-	}
-	return ""
-}
-
-func wave3DevFormatAMOAddonJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	slug := wave3DevValidPkgIdent(wave3DevStringVal(obj["slug"]))
-	name := wave3DevAMOLocalized(obj["name"])
-	if name == "" || slug == "" {
-		return nil, false
-	}
-	guid := wave3DevPlain(obj["guid"], 120)
-	summary := waveCommonCleanText(wave3DevAMOLocalized(obj["summary"]))
-	desc := waveCommonCleanText(wave3DevAMOLocalized(obj["description"]))
-	users := wave3DevPlain(obj["average_daily_users"], 32)
-	updated := wave3DevNormalizeISODate(wave3DevStringVal(obj["last_updated"]))
-	var ver, lic string
-	if cv := wave3DevNestedMap(obj, "current_version"); cv != nil {
-		ver = wave3DevValidVersion(wave3DevStringVal(cv["version"]))
-		if lm := wave3DevNestedMap(cv, "license"); lm != nil {
-			lic = wave3DevAMOLocalized(lm["name"])
-		}
-	}
-	var authors []string
-	if aArr, isA := obj["authors"].([]any); isA {
-		for i, ra := range aArr {
-			if i >= 6 {
-				break
-			}
-			if am, okAM := ra.(map[string]any); okAM {
-				if an := wave3DevPlain(am["name"], 80); an != "" {
-					authors = append(authors, an)
-				}
-			}
-		}
-	}
-	var ratingStr string
-	if rm := wave3DevNestedMap(obj, "ratings"); rm != nil {
-		avg := wave3DevPlain(rm["average"], 16)
-		cnt := wave3DevPlain(rm["count"], 24)
-		if avg != "" {
-			ratingStr = avg
-			if cnt != "" {
-				ratingStr += " (" + cnt + " ratings)"
-			}
-		}
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, wave3DevStringVal(obj["url"]), origURL)
-	wave3DevAddLink(&links, seen, wave3DevAMOLocalized(obj["homepage"]), origURL)
-	wave3DevAddLink(&links, seen, wave3DevAMOLocalized(obj["support_url"]), origURL)
-
-	var bullets []string
-	bullets = append(bullets, "- **Slug**: `"+slug+"`")
-	if guid != "" {
-		bullets = append(bullets, "- **GUID**: `"+guid+"`")
-	}
-	if ver != "" {
-		bullets = append(bullets, "- **Version**: `"+ver+"`")
-	}
-	if len(authors) > 0 {
-		bullets = append(bullets, "- **Authors**: "+strings.Join(authors, ", "))
-	}
-	if users != "" {
-		bullets = append(bullets, "- **Average Daily Users**: "+users)
-	}
-	if ratingStr != "" {
-		bullets = append(bullets, "- **Rating**: "+ratingStr)
-	}
-	if lic != "" {
-		bullets = append(bullets, "- **License**: "+lic)
-	}
-	if updated != "" {
-		bullets = append(bullets, "- **Last Updated**: "+updated)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(name), strings.Join(bullets, "\n")}
-	if summary != "" {
-		blocks = append(blocks, "## Summary\n\n"+summary)
-	}
-	if desc != "" && desc != summary {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         name,
-		Description:   sliceRunesMax(wave3DevFirstNonEmpty(summary, desc), 260),
-		Author:        strings.Join(authors, ", "),
-		PublishedTime: updated,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records: []map[string]any{{
-			"slug":              slug,
-			"name":              name,
-			"version":           ver,
-			"averageDailyUsers": users,
-		}},
-	}, true
-}
 
 func wave3DevFindCWSUsersBounded(rawHTML string) string {
 	searchFrom := 0
@@ -2398,80 +1606,6 @@ func wave3DevFormatArtifactHubJSON(parsed any, origURL string) (*DeclarativeForm
 }
 
 // ── #336 Ansible Galaxy & Puppet Forge ───────────────────────────────────────────────────────────
-
-func wave3DevFormatAnsibleGalaxyJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	ns := wave3DevValidPkgIdent(wave3DevStringVal(obj["namespace"]))
-	name := wave3DevValidPkgIdent(wave3DevStringVal(obj["name"]))
-	if ns == "" || name == "" {
-		return nil, false
-	}
-	var hv string
-	if hm := wave3DevNestedMap(obj, "highest_version"); hm != nil {
-		hv = wave3DevValidVersion(wave3DevStringVal(hm["version"]))
-	}
-	if hv == "" {
-		hv = wave3DevValidVersion(wave3DevStringVal(obj["version"]))
-	}
-	dlCount := wave3DevPlain(obj["download_count"], 32)
-	created := wave3DevNormalizeISODate(wave3DevStringVal(obj["created_at"]))
-	updated := wave3DevNormalizeISODate(wave3DevStringVal(obj["updated_at"]))
-	var desc, lic string
-	if mdObj := wave3DevNestedMap(obj, "metadata"); mdObj != nil {
-		desc = wave3DevPlain(mdObj["description"], 1200)
-		if lArr, isL := mdObj["license"].([]any); isL && len(lArr) > 0 {
-			lic = wave3DevPlain(lArr[0], 64)
-		}
-	}
-
-	fqcn := ns + "." + name
-	var bullets []string
-	bullets = append(bullets, "- **Collection**: `"+fqcn+"`")
-	if hv != "" {
-		bullets = append(bullets, "- **Version**: `"+hv+"`")
-	}
-	if dlCount != "" {
-		bullets = append(bullets, "- **Downloads**: "+dlCount)
-	}
-	if dep, okD := obj["deprecated"].(bool); okD {
-		bullets = append(bullets, fmt.Sprintf("- **Deprecated**: %t", dep))
-	}
-	if lic != "" {
-		bullets = append(bullets, "- **License**: "+lic)
-	}
-	if created != "" {
-		bullets = append(bullets, "- **Created**: "+created)
-	}
-	if updated != "" {
-		bullets = append(bullets, "- **Updated**: "+updated)
-	}
-
-	blocks := []string{"# " + fqcn, strings.Join(bullets, "\n")}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, origURL, origURL)
-	return &DeclarativeFormattedDoc{
-		Title:         fqcn,
-		Description:   sliceRunesMax(desc, 260),
-		Author:        ns,
-		PublishedTime: updated,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records: []map[string]any{{
-			"namespace":  ns,
-			"name":       name,
-			"collection": fqcn,
-			"version":    hv,
-			"downloads":  dlCount,
-		}},
-	}, true
-}
 
 func wave3DevFormatPuppetForgeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
@@ -3045,178 +2179,6 @@ func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFor
 	}, true
 }
 
-// ── #338 endoflife.date ──────────────────────────────────────────────────────────────────────────
-
-func wave3DevFormatEOLExtract(v any) string {
-	switch tv := v.(type) {
-	case bool:
-		if tv {
-			return "EOL (true)"
-		}
-		return "Supported (false)"
-	default:
-		s := wave3DevStringVal(tv)
-		if iso := wave3DevNormalizeISODate(s); iso != "" {
-			return iso
-		}
-		return wave3DevPlain(s, 32)
-	}
-}
-
-func wave3DevFormatEndOfLifeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	// 1. Legacy endpoint: /api/<product>.json -> array of release cycle objects
-	if arr, isArr := parsed.([]any); isArr {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		var rows [][]string
-		var recs []map[string]any
-		for i, rc := range arr {
-			if i >= wave3DevMaxRecords {
-				break
-			}
-			cm, okCM := rc.(map[string]any)
-			if !okCM {
-				continue
-			}
-			cycle := wave3DevPlain(cm["cycle"], 48)
-			if cycle == "" {
-				continue
-			}
-			relDate := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(cm["releaseDate"])), "-")
-			eol := wave3DevFirstNonEmpty(wave3DevFormatEOLExtract(cm["eol"]), "-")
-			latest := wave3DevFirstNonEmpty(wave3DevValidVersion(wave3DevStringVal(cm["latest"])), wave3DevPlain(cm["latest"], 48), "-")
-			lts := wave3DevFirstNonEmpty(wave3DevFormatEOLExtract(cm["lts"]), "-")
-			rows = append(rows, []string{cycle, relDate, eol, latest, lts})
-			recs = append(recs, map[string]any{
-				"cycle":       cycle,
-				"releaseDate": relDate,
-				"eol":         eol,
-				"latest":      latest,
-			})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		prod := ExtractSlugTitleFromURL(origURL)
-		prod = strings.TrimSuffix(prod, ".json")
-		title := "endoflife.date: " + wave3DevFirstNonEmpty(prod, "Product Lifecycle")
-		md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Cycle", "Release Date", "EOL", "Latest", "LTS"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Records:  recs,
-			Total:    wave3DevIntPtr(len(arr)),
-		}, true
-	}
-
-	// 2. v1 endpoint: /api/v1/products/<product>/
-	obj, okObj := parsed.(map[string]any)
-	if !okObj || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	res := wave3DevNestedMap(obj, "result")
-	if res == nil {
-		return nil, false
-	}
-	name := wave3DevPlain(res["name"], 120)
-	label := wave3DevFirstNonEmpty(wave3DevPlain(res["label"], 160), name)
-	if label == "" {
-		return nil, false
-	}
-	cat := wave3DevPlain(res["category"], 64)
-	rels, isR := res["releases"].([]any)
-	if !isR || len(rels) == 0 {
-		return nil, false
-	}
-
-	var rows [][]string
-	var recs []map[string]any
-	for i, rr := range rels {
-		if i >= wave3DevMaxRecords {
-			break
-		}
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		rName := wave3DevPlain(rm["name"], 48)
-		if rName == "" {
-			continue
-		}
-		relDate := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(rm["releaseDate"])), "-")
-		eolFrom := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(rm["eolFrom"])), "-")
-		var latestVer string
-		if lm := wave3DevNestedMap(rm, "latest"); lm != nil {
-			latestVer = wave3DevFirstNonEmpty(wave3DevValidVersion(wave3DevStringVal(lm["name"])), wave3DevPlain(lm["name"], 48))
-		}
-		isLts := "-"
-		if b, okB := rm["isLts"].(bool); okB && b {
-			isLts = "LTS"
-		}
-		rows = append(rows, []string{rName, relDate, eolFrom, wave3DevFirstNonEmpty(latestVer, "-"), isLts})
-		recs = append(recs, map[string]any{
-			"cycle":       rName,
-			"releaseDate": relDate,
-			"eolFrom":     eolFrom,
-			"latest":      latestVer,
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	var bullets []string
-	if name != "" {
-		bullets = append(bullets, "- **Product**: `"+name+"`")
-	}
-	if cat != "" {
-		bullets = append(bullets, "- **Category**: "+cat)
-	}
-	title := label + " Lifecycle (endoflife.date)"
-	md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n") + "\n\n" + formatDeclarativeGFMTable([]string{"Cycle", "Release Date", "EOL From", "Latest", "LTS"}, rows)
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, wave3DevStringVal(res["link"]), origURL)
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Links:    links,
-		Records:  recs,
-		Total:    wave3DevIntPtr(len(rels)),
-	}, true
-}
-
-func wave3DevExtractEndOfLifeHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3DevTitleOpts, true, false)
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	tblMD, _ := wave3DevFormatTableFromHTML(doc)
-	if tblMD == "" && desc == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if tblMD != "" {
-		blocks = append(blocks, tblMD)
-	} else if md := wave3DevFragToMD(doc.HTML("main, article"), baseURL); md != "" {
-		blocks = append(blocks, md)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-	}
-}
-
 // ── #339 Web Compatibility Data (webstatus.dev, MDN BCD, CanIUse JSON, web-features, caniuse HTML) ─
 
 // Wave3DevFormatWebCompatText streams a bounded/truncated web-features/data.json prefix
@@ -3655,6 +2617,147 @@ func wave3DevFormatWebCompatJSON(parsed any, origURL string) (*DeclarativeFormat
 		Markdown: md,
 		Links:    links,
 		Records:  recs,
+	}, true
+}
+
+// ── #338 endoflife.date ──────────────────────────────────────────────────────────────────────────
+
+func wave3DevFormatEOLExtract(v any) string {
+	switch tv := v.(type) {
+	case bool:
+		if tv {
+			return "EOL (true)"
+		}
+		return "Supported (false)"
+	default:
+		s := wave3DevStringVal(tv)
+		if iso := wave3DevNormalizeISODate(s); iso != "" {
+			return iso
+		}
+		return wave3DevPlain(s, 32)
+	}
+}
+
+func wave3DevFormatEndOfLifeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
+	// 1. Legacy endpoint: /api/<product>.json -> array of release cycle objects
+	if arr, isArr := parsed.([]any); isArr {
+		if len(arr) == 0 {
+			return nil, false
+		}
+		var rows [][]string
+		var recs []map[string]any
+		for i, rc := range arr {
+			if i >= wave3DevMaxRecords {
+				break
+			}
+			cm, okCM := rc.(map[string]any)
+			if !okCM {
+				continue
+			}
+			cycle := wave3DevPlain(cm["cycle"], 48)
+			if cycle == "" {
+				continue
+			}
+			relDate := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(cm["releaseDate"])), "-")
+			eol := wave3DevFirstNonEmpty(wave3DevFormatEOLExtract(cm["eol"]), "-")
+			latest := wave3DevFirstNonEmpty(wave3DevValidVersion(wave3DevStringVal(cm["latest"])), wave3DevPlain(cm["latest"], 48), "-")
+			lts := wave3DevFirstNonEmpty(wave3DevFormatEOLExtract(cm["lts"]), "-")
+			rows = append(rows, []string{cycle, relDate, eol, latest, lts})
+			recs = append(recs, map[string]any{
+				"cycle":       cycle,
+				"releaseDate": relDate,
+				"eol":         eol,
+				"latest":      latest,
+			})
+		}
+		if len(recs) == 0 {
+			return nil, false
+		}
+		prod := ExtractSlugTitleFromURL(origURL)
+		prod = strings.TrimSuffix(prod, ".json")
+		title := "endoflife.date: " + wave3DevFirstNonEmpty(prod, "Product Lifecycle")
+		md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Cycle", "Release Date", "EOL", "Latest", "LTS"}, rows)
+		return &DeclarativeFormattedDoc{
+			Title:    title,
+			Markdown: md,
+			Records:  recs,
+			Total:    wave3DevIntPtr(len(arr)),
+		}, true
+	}
+
+	// 2. v1 endpoint: /api/v1/products/<product>/
+	obj, okObj := parsed.(map[string]any)
+	if !okObj || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
+		return nil, false
+	}
+	res := wave3DevNestedMap(obj, "result")
+	if res == nil {
+		return nil, false
+	}
+	name := wave3DevPlain(res["name"], 120)
+	label := wave3DevFirstNonEmpty(wave3DevPlain(res["label"], 160), name)
+	if label == "" {
+		return nil, false
+	}
+	cat := wave3DevPlain(res["category"], 64)
+	rels, isR := res["releases"].([]any)
+	if !isR || len(rels) == 0 {
+		return nil, false
+	}
+
+	var rows [][]string
+	var recs []map[string]any
+	for i, rr := range rels {
+		if i >= wave3DevMaxRecords {
+			break
+		}
+		rm, okRM := rr.(map[string]any)
+		if !okRM {
+			continue
+		}
+		rName := wave3DevPlain(rm["name"], 48)
+		if rName == "" {
+			continue
+		}
+		relDate := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(rm["releaseDate"])), "-")
+		eolFrom := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(rm["eolFrom"])), "-")
+		var latestVer string
+		if lm := wave3DevNestedMap(rm, "latest"); lm != nil {
+			latestVer = wave3DevFirstNonEmpty(wave3DevValidVersion(wave3DevStringVal(lm["name"])), wave3DevPlain(lm["name"], 48))
+		}
+		isLts := "-"
+		if b, okB := rm["isLts"].(bool); okB && b {
+			isLts = "LTS"
+		}
+		rows = append(rows, []string{rName, relDate, eolFrom, wave3DevFirstNonEmpty(latestVer, "-"), isLts})
+		recs = append(recs, map[string]any{
+			"cycle":       rName,
+			"releaseDate": relDate,
+			"eolFrom":     eolFrom,
+			"latest":      latestVer,
+		})
+	}
+	if len(recs) == 0 {
+		return nil, false
+	}
+	var bullets []string
+	if name != "" {
+		bullets = append(bullets, "- **Product**: `"+name+"`")
+	}
+	if cat != "" {
+		bullets = append(bullets, "- **Category**: "+cat)
+	}
+	title := label + " Lifecycle (endoflife.date)"
+	md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n") + "\n\n" + formatDeclarativeGFMTable([]string{"Cycle", "Release Date", "EOL From", "Latest", "LTS"}, rows)
+	var links []string
+	seen := make(map[string]bool)
+	wave3DevAddLink(&links, seen, wave3DevStringVal(res["link"]), origURL)
+	return &DeclarativeFormattedDoc{
+		Title:    title,
+		Markdown: md,
+		Links:    links,
+		Records:  recs,
+		Total:    wave3DevIntPtr(len(rels)),
 	}, true
 }
 

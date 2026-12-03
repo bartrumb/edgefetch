@@ -28,6 +28,7 @@ routes:
       headers:
         Range: "bytes=0-2097151"
     uses: legacy/apis_guru_list_bounded
+    justification: "Streams multi-megabyte APIs.guru /v2/list.json root map via json.Decoder within strict latency and memory bounds."
 
   - match:
       hosts:
@@ -40,6 +41,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/apis_guru_json
+    justification: "Iterates dynamic version keys under versions{} map to select preferred OpenAPI spec metadata."
 
 htmlRoutes:
   - id: apis-guru
@@ -49,3 +51,4 @@ htmlRoutes:
         - api.apis.guru
       exactSegments: false
     uses: legacy/apis_guru_html
+    justification: "Extracts doc prose with IncludeImages=false and full-page link collection via shared wave3DevExtractDocProseHTML."

@@ -18,7 +18,7 @@ Opt-in page-key adapter for Constructor.io search JSON endpoints; defaults OFF a
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `constructor-io` | host: `*.cnstrc.com`, `/search/{query}` \| host: `*.cnstrc.com`, `/v1/search/{query}` | `legacy/constructor_io` ([formatConstructorIOJSON](../../../wave2b_search_reviews_locators.go#L269-L373)) | Migrate me: `needs-primitive:currency-format` |
+| `twin` | `constructor-io` | host: `*.cnstrc.com`, `/search/{query}` \| host: `*.cnstrc.com`, `/v1/search/{query}` | `legacy/constructor_io` ([formatConstructorIOJSON](../../../wave2b_search_reviews_locators.go#L268-L372)) | Migrate me: `needs-primitive:currency-format` |
 | `html` | `constructor-io` | `*` | `legacy/constructor_io_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
 
 ## Fixtures & Testing

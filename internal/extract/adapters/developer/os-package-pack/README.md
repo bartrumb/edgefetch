@@ -20,21 +20,23 @@ Extracts OS package metadata and newest stable versions from Flathub, Snapcraft 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `os-package-pack#twin-0` | hosts: `flathub.org`, prefix: `/api/v2/appstream/` | `legacy/flathub_json` ([wave2dDevFormatFlathubJSON](../../../wave2d_dev.go#L1732-L1854)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `os-package-pack#twin-1` | hosts: `flathub.org`, `/apps/{appId}` | `legacy/flathub_json` ([wave2dDevFormatFlathubJSON](../../../wave2d_dev.go#L1732-L1854)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `os-package-pack#twin-2` | hosts: `api.snapcraft.io`, prefix: `/v2/snaps/info/` | `legacy/snapcraft_json` ([wave2dDevFormatSnapcraftJSON](../../../wave2d_dev.go#L1856-L2024)) | Migrate me: `needs-primitive:array-sort` |
-| `twin` | `os-package-pack#twin-3` | hosts: `snapcraft.io`, `/{snap}` | `legacy/snapcraft_json` ([wave2dDevFormatSnapcraftJSON](../../../wave2d_dev.go#L1856-L2024)) | Migrate me: `needs-primitive:array-sort` |
-| `twin` | `os-package-pack#twin-4` | hosts: `aur.archlinux.org`, prefix: `/rpc/v5/info` | `legacy/aur_json` ([wave2dDevFormatAURJSON](../../../wave2d_dev.go#L2026-L2146)) | Migrate me: `already-expressible` |
-| `twin` | `os-package-pack#twin-5` | hosts: `aur.archlinux.org`, `/packages/{pkg}` | `legacy/aur_json` ([wave2dDevFormatAURJSON](../../../wave2d_dev.go#L2026-L2146)) | Migrate me: `already-expressible` |
-| `twin` | `os-package-pack#twin-6` | hosts: `api.winget.run`, prefix: `/v2/packages/` | `legacy/winget_json` ([wave2dDevFormatWingetJSON](../../../wave2d_dev.go#L2148-L2236)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `os-package-pack#twin-7` | hosts: `winget.run`, `/pkg/{publisher}/{pkg}` | `legacy/winget_json` ([wave2dDevFormatWingetJSON](../../../wave2d_dev.go#L2148-L2236)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `os-package-pack#twin-8` | hosts: `community.chocolatey.org`, prefix: `/api/v2/Packages` | `legacy/chocolatey_xml` ([wave2dDevFormatChocolateyODataXML](../../../wave2d_dev.go#L2238-L2412)) | Migrate me: `needs-primitive:xml-feed-namespaces` |
-| `html` | `os-package-pack` | hosts: `snapcraft.io`, `/{snap}` | `legacy/snapcraft_html` ([wave2dDevRunSnapcraftHTML](../../../wave2d_dev.go#L2472-L2597)) | Migrate me: `needs-primitive:hydration-balanced-json` |
-| `html` | `os-package-pack` | hosts: `community.chocolatey.org`, prefix: `/packages/` | `legacy/chocolatey_html` ([wave2dDevRunChocolateyHTML](../../../wave2d_dev.go#L2414-L2470)) | Migrate me: `needs-primitive:string-split-join` |
+| `twin` | `os-package-pack#twin-0` | hosts: `flathub.org`, prefix: `/api/v2/appstream/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `os-package-pack#twin-1` | hosts: `flathub.org`, `/apps/{appId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `os-package-pack#twin-2` | hosts: `api.snapcraft.io`, prefix: `/v2/snaps/info/` | `legacy/snapcraft_json` ([wave2dDevFormatSnapcraftJSON](../../../wave2d_dev.go#L1374-L1542)) | Migrate me: `needs-primitive:array-sort` — Disallowed by api.snapcraft.io/robots.txt for /v2/snaps/info/* so no live fixture can be recorded for routes[2]; kept on Go legacy formatter per fixture gate. |
+| `twin` | `os-package-pack#twin-3` | hosts: `snapcraft.io`, `/{snap}` | `legacy/snapcraft_json` ([wave2dDevFormatSnapcraftJSON](../../../wave2d_dev.go#L1374-L1542)) | Migrate me: `needs-primitive:array-sort` — Shares snapcraft_json formatter with unfixtured api.snapcraft.io route; kept on Go legacy formatter to avoid YAML bloat without Go deletion. |
+| `twin` | `os-package-pack#twin-4` | hosts: `aur.archlinux.org`, prefix: `/rpc/v5/info` | `legacy/aur_json` ([wave2dDevFormatAURJSON](../../../wave2d_dev.go#L1544-L1664)) | Migrate me: `already-expressible` — Emits typed integer votes and string-array licenses/depends fields with 1-vs-N card/table layout switch. |
+| `twin` | `os-package-pack#twin-5` | hosts: `aur.archlinux.org`, `/packages/{pkg}` | `legacy/aur_json` ([wave2dDevFormatAURJSON](../../../wave2d_dev.go#L1544-L1664)) | Migrate me: `already-expressible` — Emits typed integer votes and string-array licenses/depends fields with 1-vs-N card/table layout switch. |
+| `twin` | `os-package-pack#twin-6` | hosts: `api.winget.run`, prefix: `/v2/packages/` | `legacy/winget_json` ([wave2dDevFormatWingetJSON](../../../wave2d_dev.go#L1666-L1754)) | Migrate me: `needs-primitive:date-format` — Selects newest non-preview semver across scalar Versions[] array. |
+| `twin` | `os-package-pack#twin-7` | hosts: `winget.run`, `/pkg/{publisher}/{pkg}` | `legacy/winget_json` ([wave2dDevFormatWingetJSON](../../../wave2d_dev.go#L1666-L1754)) | Migrate me: `needs-primitive:date-format` — Selects newest non-preview semver across scalar Versions[] array. |
+| `twin` | `os-package-pack#twin-8` | hosts: `community.chocolatey.org`, prefix: `/api/v2/Packages` | `legacy/chocolatey_xml` ([wave2dDevFormatChocolateyODataXML](../../../wave2d_dev.go#L1756-L1930)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Preserves exact OData Atom fractional-second timestamps and lowercased package IDs across IsLatestVersion semver ordering. |
+| `html` | `os-package-pack` | hosts: `snapcraft.io`, `/{snap}` | `legacy/snapcraft_html` ([wave2dDevRunSnapcraftHTML](../../../wave2d_dev.go#L1990-L2115)) | Migrate me: `needs-primitive:hydration-balanced-json` — Normalizes Snapcraft Install-on-Linux headings and collects full-page publisher/store hyperlinks. |
+| `html` | `os-package-pack` | hosts: `community.chocolatey.org`, prefix: `/packages/` | `legacy/chocolatey_html` ([wave2dDevRunChocolateyHTML](../../../wave2d_dev.go#L1932-L1988)) | Migrate me: `needs-primitive:string-split-join` — Parses Chocolatey multi-span package/version h1 headings and collects full-page package hyperlinks. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/flathub-api.json`](./fixtures/flathub-api.json)
+- [`fixtures/flathub-apps-twin.json`](./fixtures/flathub-apps-twin.json)
 
 ```bash
 npm --prefix hub run adapter:test -- os-package-pack

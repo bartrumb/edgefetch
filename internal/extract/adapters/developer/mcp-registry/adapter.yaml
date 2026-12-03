@@ -23,3 +23,4 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/mcp_registry_json
+    justification: "Emits typed boolean untrusted=false and string-array remotes[] fields required by discover_mcps."

@@ -19,3 +19,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/kb_platform_pack_html
+    justification: "Unified multi-vendor KB HTML extractor (Document360, GitBook, ReadMe, KnowledgeOwl) with portal-wrapper soft-404 heuristics."

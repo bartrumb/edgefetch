@@ -37,6 +37,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/rdap_bootstrap_json
+    justification: "Unpacks 3D IANA RDAP bootstrap services [[[prefixes],[urls]]] tuples into typed string-slice records."
 
   - match:
       hosts:
@@ -67,6 +68,7 @@ routes:
       accept: application/rdap+json, application/json
       maxBytes: 1048576
     uses: legacy/rdap_json
+    justification: "Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records."
 
   - match:
       excludeHosts:
@@ -84,3 +86,4 @@ routes:
       accept: application/rdap+json, application/json
       maxBytes: 1048576
     uses: legacy/rdap_json
+    justification: "Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records."

@@ -18,8 +18,8 @@ Upgrades nuget.org/packages/<id>[/<version>] pages to the official api.nuget.org
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nuget-gallery#twin-0` | `/packages/{pkgId}/{ver}` | `legacy/nuget_registration` ([formatNuGetRegistrationJSONGo](../../../nuget.go#L10-L397)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `nuget-gallery#twin-1` | `/packages/{pkgId}` | `legacy/nuget_registration` ([formatNuGetRegistrationJSONGo](../../../nuget.go#L10-L397)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `nuget-gallery#twin-0` | `/packages/{pkgId}/{ver}` | `legacy/nuget_registration` ([formatNuGetRegistrationJSONGo](../../../nuget.go#L10-L397)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Traverses paged NuGet v3 registration catalog leaves (inline items or leaf page URLs) to select newest listed semver. |
+| `twin` | `nuget-gallery#twin-1` | `/packages/{pkgId}` | `legacy/nuget_registration` ([formatNuGetRegistrationJSONGo](../../../nuget.go#L10-L397)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Traverses paged NuGet v3 registration catalog leaves (inline items or leaf page URLs) to select newest listed semver. |
 
 ## Fixtures & Testing
 

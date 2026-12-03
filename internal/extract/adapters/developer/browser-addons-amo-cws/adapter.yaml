@@ -3,6 +3,7 @@
 id: browser-addons-amo-cws
 name: Firefox AMO & Chrome Web Store
 category: developer
+dsl: 2
 description: "Extracts browser extension metadata, versions, permissions, and user ratings from Firefox Add-ons v5 JSON API and Chrome Web Store detail HTML (full 2 MiB scan)."
 domains:
   - addons.mozilla.org
@@ -22,7 +23,99 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/amo_addon_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ slug, name ] }
+      source: { kind: json }
+      vars:
+        slug:
+          paths: [ slug ]
+          trim: true
+        name:
+          paths: [ "name.en-US", "name.en", name ]
+          trim: true
+        guid:
+          paths: [ guid ]
+          trim: true
+        ver:
+          paths: [ "current_version.version" ]
+          trim: true
+        authors:
+          paths: [ authors ]
+          subField: name
+          limit: 6
+          join: ", "
+        users:
+          paths: [ average_daily_users ]
+          trim: true
+        ratingAvg:
+          paths: [ "ratings.average" ]
+          trim: true
+        ratingCount:
+          paths: [ "ratings.count" ]
+          trim: true
+        ratingWithCount:
+          template: "{ratingAvg} ({ratingCount} ratings)"
+          whenVars: [ ratingAvg, ratingCount ]
+        ratingStr:
+          coalesceVars: [ ratingWithCount, ratingAvg ]
+        lic:
+          paths: [ "current_version.license.name.en-US", "current_version.license.name.en", "current_version.license.name" ]
+          trim: true
+        updated:
+          paths: [ last_updated ]
+          steps: [ { op: formatDate, date: { output: isoDate } } ]
+        summary:
+          paths: [ "summary.en-US", "summary.en", summary ]
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: truncate, maxChars: 1200 }
+        descRaw:
+          paths: [ "description.en-US", "description.en", description ]
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: truncate, maxChars: 1200 }
+        desc:
+          template: "{descRaw}"
+          excludeEquals: "{summary}"
+        descMetaSrc:
+          coalesceVars: [ summary, descRaw ]
+        descMeta:
+          template: "{descMetaSrc}"
+          steps: [ { op: truncate, maxChars: 260 } ]
+        addonUrl:
+          paths: [ url ]
+          requireHttps: true
+        homepageUrl:
+          paths: [ "homepage.en-US", "homepage.en", homepage ]
+          requireHttps: true
+        supportUrl:
+          paths: [ "support_url.en-US", "support_url.en", support_url ]
+          requireHttps: true
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: descMeta
+        authorVar: authors
+        publishedTimeVar: updated
+        bullets:
+          - { label: Slug, template: "`{slug}`" }
+          - { label: GUID, template: "`{guid}`", whenVar: guid }
+          - { label: Version, template: "`{ver}`", whenVar: ver }
+          - { label: Authors, template: "{authors}", whenVar: authors }
+          - { label: Average Daily Users, template: "{users}", whenVar: users }
+          - { label: Rating, template: "{ratingStr}", whenVar: ratingStr }
+          - { label: License, template: "{lic}", whenVar: lic }
+          - { label: Last Updated, template: "{updated}", whenVar: updated }
+        sections:
+          - { heading: Summary, textVar: summary, whenVar: summary }
+          - { heading: Description, textVar: desc, whenVar: desc }
+        linksVars: [ addonUrl, homepageUrl, supportUrl ]
+        recordFields:
+          slug: "{slug}"
+          name: "{name}"
+          version: "{ver}"
+          averageDailyUsers: "{users}"
 
   - match:
       hosts:
@@ -39,7 +132,99 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/amo_addon_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ slug, name ] }
+      source: { kind: json }
+      vars:
+        slug:
+          paths: [ slug ]
+          trim: true
+        name:
+          paths: [ "name.en-US", "name.en", name ]
+          trim: true
+        guid:
+          paths: [ guid ]
+          trim: true
+        ver:
+          paths: [ "current_version.version" ]
+          trim: true
+        authors:
+          paths: [ authors ]
+          subField: name
+          limit: 6
+          join: ", "
+        users:
+          paths: [ average_daily_users ]
+          trim: true
+        ratingAvg:
+          paths: [ "ratings.average" ]
+          trim: true
+        ratingCount:
+          paths: [ "ratings.count" ]
+          trim: true
+        ratingWithCount:
+          template: "{ratingAvg} ({ratingCount} ratings)"
+          whenVars: [ ratingAvg, ratingCount ]
+        ratingStr:
+          coalesceVars: [ ratingWithCount, ratingAvg ]
+        lic:
+          paths: [ "current_version.license.name.en-US", "current_version.license.name.en", "current_version.license.name" ]
+          trim: true
+        updated:
+          paths: [ last_updated ]
+          steps: [ { op: formatDate, date: { output: isoDate } } ]
+        summary:
+          paths: [ "summary.en-US", "summary.en", summary ]
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: truncate, maxChars: 1200 }
+        descRaw:
+          paths: [ "description.en-US", "description.en", description ]
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: truncate, maxChars: 1200 }
+        desc:
+          template: "{descRaw}"
+          excludeEquals: "{summary}"
+        descMetaSrc:
+          coalesceVars: [ summary, descRaw ]
+        descMeta:
+          template: "{descMetaSrc}"
+          steps: [ { op: truncate, maxChars: 260 } ]
+        addonUrl:
+          paths: [ url ]
+          requireHttps: true
+        homepageUrl:
+          paths: [ "homepage.en-US", "homepage.en", homepage ]
+          requireHttps: true
+        supportUrl:
+          paths: [ "support_url.en-US", "support_url.en", support_url ]
+          requireHttps: true
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: descMeta
+        authorVar: authors
+        publishedTimeVar: updated
+        bullets:
+          - { label: Slug, template: "`{slug}`" }
+          - { label: GUID, template: "`{guid}`", whenVar: guid }
+          - { label: Version, template: "`{ver}`", whenVar: ver }
+          - { label: Authors, template: "{authors}", whenVar: authors }
+          - { label: Average Daily Users, template: "{users}", whenVar: users }
+          - { label: Rating, template: "{ratingStr}", whenVar: ratingStr }
+          - { label: License, template: "{lic}", whenVar: lic }
+          - { label: Last Updated, template: "{updated}", whenVar: updated }
+        sections:
+          - { heading: Summary, textVar: summary, whenVar: summary }
+          - { heading: Description, textVar: desc, whenVar: desc }
+        linksVars: [ addonUrl, homepageUrl, supportUrl ]
+        recordFields:
+          slug: "{slug}"
+          name: "{name}"
+          version: "{ver}"
+          averageDailyUsers: "{users}"
 
 htmlRoutes:
   - id: browser-addons-amo-cws
@@ -48,3 +233,4 @@ htmlRoutes:
         - chromewebstore.google.com
       pathPrefix: /detail/
     uses: legacy/chrome_web_store_html
+    justification: "Scans 1.63 MiB Chrome Web Store HTML past byte 262144 for AF_initDataCallback, late <h1>/<meta>, and noise-filtered version/user counts under 75ms."

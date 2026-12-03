@@ -22,14 +22,15 @@ Extracts browser compatibility and Web Platform Baseline data from api.webstatus
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `web-compat-data#twin-0` | hosts: `api.webstatus.dev`, prefix: `/v1/features/` | `legacy/web_compat_json` ([wave3DevFormatWebCompatJSON](../../../wave3_dev_infra.go#L3404-L3659)) | `needs-code:complex-graph-or-state-machine` |
-| `twin` | `web-compat-data#twin-1` | hosts: `raw.githubusercontent.com`, prefix: `/mdn/browser-compat-data/` | `legacy/web_compat_json` ([wave3DevFormatWebCompatJSON](../../../wave3_dev_infra.go#L3404-L3659)) | `needs-code:complex-graph-or-state-machine` |
-| `twin` | `web-compat-data#twin-2` | hosts: `raw.githubusercontent.com`, prefix: `/Fyrd/caniuse/` | `legacy/web_compat_json` ([wave3DevFormatWebCompatJSON](../../../wave3_dev_infra.go#L3404-L3659)) | `needs-code:complex-graph-or-state-machine` |
-| `twin` | `web-compat-data#twin-3` | hosts: `cdn.jsdelivr.net`, equals: `/npm/web-features/data.json` | `legacy/web_compat_json` ([wave3DevFormatWebCompatText](../../../wave3_dev_infra.go#L3233-L3402)) | `needs-code:streaming-partial-json` |
-| `html` | `web-compat-data` | hosts: `caniuse.com, www.caniuse.com`, `/{feature}` | `legacy/caniuse_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L934-L978)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `web-compat-data#twin-0` | hosts: `api.webstatus.dev`, prefix: `/v1/features/` | `legacy/web_compat_json` ([wave3DevFormatWebCompatJSON](../../../wave3_dev_infra.go#L2366-L2621)) | `needs-code:complex-graph-or-state-machine` — Formats dynamic browser_implementations maps on api.webstatus.dev feature objects. |
+| `twin` | `web-compat-data#twin-1` | hosts: `raw.githubusercontent.com`, prefix: `/mdn/browser-compat-data/` | `legacy/web_compat_json` ([wave3DevFormatWebCompatJSON](../../../wave3_dev_infra.go#L2366-L2621)) | `needs-code:complex-graph-or-state-machine` — Recursively walks nested @mdn/browser-compat-data __compat feature trees. |
+| `twin` | `web-compat-data#twin-2` | hosts: `raw.githubusercontent.com`, prefix: `/Fyrd/caniuse/` | `legacy/web_compat_json` ([wave3DevFormatWebCompatJSON](../../../wave3_dev_infra.go#L2366-L2621)) | `needs-code:complex-graph-or-state-machine` — Scans caniuse stats.<browser>.<version> maps to compute earliest supported version per browser. |
+| `twin` | `web-compat-data#twin-3` | hosts: `cdn.jsdelivr.net`, equals: `/npm/web-features/data.json` | `legacy/web_compat_json` ([wave3DevFormatWebCompatText](../../../wave3_dev_infra.go#L2195-L2364)) | `needs-code:streaming-partial-json` — Streams Range-truncated 512 KiB web-features/data.json prefix via json.Decoder under 25ms. |
+| `html` | `web-compat-data` | hosts: `caniuse.com, www.caniuse.com`, `/{feature}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/caniuse-html.json`](./fixtures/caniuse-html.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

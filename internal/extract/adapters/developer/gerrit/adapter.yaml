@@ -27,3 +27,4 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/gerrit_json
+    justification: "Strips Gerrit )]}' XSSI prefix across both change-list arrays and change-detail objects while preserving universal-host canonical URLs."

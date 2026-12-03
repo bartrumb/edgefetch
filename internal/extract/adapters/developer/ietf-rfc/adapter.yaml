@@ -33,6 +33,7 @@ routes:
       accept: text/html
       maxBytes: 4194304
     uses: legacy/html_document
+    justification: "Runs full-document main-content HTML extraction with ietf_rfc cleanPreset post-processing on twin .html responses."
     params:
       titleTemplate: RFC {rfcId}
 

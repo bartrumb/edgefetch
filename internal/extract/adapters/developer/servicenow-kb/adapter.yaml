@@ -16,3 +16,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/servicenow_kb_html
+    justification: "Combines ServiceNow Angular Portal TechArticle JSON-LD metadata with KB widget DOM body and portal soft-404 guards."

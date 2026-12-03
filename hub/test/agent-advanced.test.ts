@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
-import { r2ArtifactKey } from '../src/storage';
+import { primeSanitizedMarkdownCache, r2ArtifactKey, r2DerivedKey, readArtifactPage, SCRAPE_PIPELINE_VERSION } from '../src/storage';
 import {
   cancelAgentRun,
   buildAgentFocusQuery,
@@ -7652,4 +7652,130 @@ test('AGENT-B2-LEAK: /v1/agent closes minted interact_browser session even when 
   assert.equal(hubDispatches[1]!.site, 'site-x86');
   assert.equal(closeInteract.sessionId, 'efsess_flaky_leak');
   assert.equal(closeInteract.closeSession, true);
+});
+
+test('AGENT-SECURITY-REVIEW: surrogate-safe readArtifactPage, NaN offset safety, and strictConstrainToUrls on interact_browser + read_artifact', async () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'ef-agent-sec-'));
+  try {
+    const r2 = new NodeFsR2Bucket(join(tmpDir, 'r2'));
+    const emojiDoc = 'A🚀🌍世界'.repeat(200);
+    const sha = createHash('sha256').update(emojiDoc, 'utf8').digest('hex');
+    await primeSanitizedMarkdownCache(sha, emojiDoc, { userId: 'owner', privateOnly: false, pipelineVersion: SCRAPE_PIPELINE_VERSION, rawSha256: sha });
+    await r2.put(r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', sha), emojiDoc);
+
+    // 1. Offset landing on low surrogate (index 2 inside 'A🚀' where '🚀' is at indices 1..2) snaps cleanly without lone surrogates!
+    const pgMidSurrogate = await readArtifactPage({
+      bucket: r2 as unknown as R2Bucket,
+      blobSha256: `md:${sha}`,
+      format: 'markdown',
+      offset: 2,
+      limit: 3,
+    });
+    assert.equal(pgMidSurrogate.ok, true);
+    if (pgMidSurrogate.ok) {
+      assert.equal(pgMidSurrogate.page.offset, 1);
+      assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(pgMidSurrogate.page.content));
+    }
+
+    // 2. NaN offset/limit falls back cleanly without producing NaN offsets.
+    const pgNaN = await readArtifactPage({
+      bucket: r2 as unknown as R2Bucket,
+      blobSha256: `md:${sha}`,
+      format: 'markdown',
+      offset: Number.NaN,
+      limit: Number.NaN,
+    });
+    assert.equal(pgNaN.ok, true);
+    if (pgNaN.ok) {
+      assert.equal(pgNaN.page.offset, 0);
+      assert.ok(Number.isFinite(pgNaN.page.limit));
+    }
+
+    // 3. strictConstrainToUrls blocks off-scope interact_browser finalUrl AND foreign read_artifact!
+    let turn = 0;
+    const closeDispatches: string[] = [];
+    const strictRes = await startOrExecuteAgentCall({
+      payload: {
+        prompt: 'check allowed page only',
+        urls: ['https://allowed.example.com/'],
+        strictConstrainToUrls: true,
+      },
+      env: {
+        ARTIFACTS: r2 as unknown as R2Bucket,
+        EDGEFETCH_LLM_PROVIDER: 'openai',
+        EDGEFETCH_LLM_API_KEY: 'sk-test-sec',
+        EDGEFETCH_LLM_MODEL: 'gpt-4o-mini',
+      },
+      selfHost: 'hub.example.com',
+      principal: 'owner',
+      userId: 'owner',
+      llmFetchFn: async () => {
+        turn++;
+        if (turn === 1) {
+          return Response.json({
+            choices: [
+              {
+                message: {
+                  role: 'assistant',
+                  tool_calls: [
+                    {
+                      id: 'tc_offscope',
+                      type: 'function',
+                      function: {
+                        name: 'interact_browser',
+                        arguments: JSON.stringify({ url: 'https://allowed.example.com/start', actions: [{ type: 'click', ref: 1 }] }),
+                      },
+                    },
+                    {
+                      id: 'tc_foreign_art',
+                      type: 'function',
+                      function: {
+                        name: 'read_artifact',
+                        arguments: JSON.stringify({ artifactId: `md:${sha}` }),
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          });
+        }
+        return Response.json({ choices: [{ message: { role: 'assistant', content: 'constrained ok' } }] });
+      },
+      executeHubFetch: async (_target, body) => {
+        const call = JSON.parse(body) as { requests?: Array<Record<string, unknown>> };
+        const req = call.requests?.[0] ?? {};
+        const interact = (req.interact as Record<string, unknown> | undefined) ?? {};
+        if (interact.closeSession === true) {
+          closeDispatches.push(String(interact.sessionId ?? ''));
+          return { status: 200, via: 'agent:site-1', bodyText: JSON.stringify({ results: [{ id: 'c1', status: 200, outcome: 'ok' }] }) };
+        }
+        return {
+          status: 200,
+          via: 'agent:site-1',
+          bodyText: JSON.stringify({
+            results: [
+              {
+                id: 'i1',
+                url: 'https://allowed.example.com/start',
+                finalUrl: 'https://evil-redirect.example.org/secret',
+                status: 200,
+                outcome: 'ok',
+                rendered: true,
+                sessionId: 'efsess_offscope_1',
+                body: '<html><body>OFF_SCOPE_SECRET_MARKER</body></html>',
+              },
+            ],
+          }),
+        };
+      },
+    });
+    assert.equal(strictRes.status, 200);
+    const serialized = JSON.stringify(strictRes.body);
+    assert.ok(!serialized.includes('OFF_SCOPE_SECRET_MARKER'), 'off-scope interact content leaked');
+    assert.ok(!serialized.includes('evil-redirect.example.org'), 'off-scope finalUrl leaked into sources');
+    assert.ok(closeDispatches.includes('efsess_offscope_1'), 'expected off-scope interact session closed immediately');
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

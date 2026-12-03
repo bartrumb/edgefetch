@@ -18,7 +18,7 @@ Extracts ordered bicycle repair steps, required tools, HowTo JSON-LD, and tool s
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `park-tool` | `*` | `legacy/park_tool_html` ([wave3CycExtractParkToolHTML](../../../wave3_cycling_components.go#L923-L1085)) | Migrate me: `needs-primitive:html-table-kv` |
+| `html` | `park-tool` | `*` | `legacy/park_tool_html` ([wave3CycExtractParkToolHTML](../../../wave3_cycling_components.go#L923-L1085)) | Migrate me: `needs-primitive:html-table-kv` — Emits typed integer step records and 1-indexed numbered repair steps from Park Tool article sections. |
 
 ## Fixtures & Testing
 

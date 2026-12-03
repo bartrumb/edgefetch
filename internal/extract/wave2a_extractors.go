@@ -1629,53 +1629,6 @@ func runWave2aHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 		}
 		return extractWave2aSchemaFallbackHTML(ctx, extractorID, []string{"NewsArticle", "Article"})
 
-	case "khoros_html":
-		if !strings.Contains(slice, "lia-message") &&
-			!strings.Contains(slice, "lia-page") &&
-			!strings.Contains(slice, "lia-component-") &&
-			!strings.Contains(slice, "lia-quilt-") &&
-			!strings.Contains(slice, "LITHIUM.CommunityJsonObject") &&
-			!strings.Contains(slice, "LITHIUM.") {
-			return nil
-		}
-		doc := ParseHTMLDoc(ctx.rawHTML, 512*1024)
-		msgSubj := SanitizeSchemaPlainField(doc.Text(".lia-message-subject"), 350)
-		msgBodyHTML := doc.HTML(".lia-message-body-content")
-		if msgSubj == "" && strings.TrimSpace(msgBodyHTML) == "" {
-			return nil
-		}
-		subj := firstNonEmptyWave2a(
-			msgSubj,
-			SanitizeSchemaPlainField(doc.Text("h1"), 350),
-			SanitizeSchemaPlainField(doc.AttrOf(`meta[property="og:site_name"]`, "content"), 350),
-			SanitizeSchemaPlainField(doc.Text("title"), 350),
-			ExtractSlugTitleFromURL(ctx.baseURL),
-		)
-		bodyHTML := firstNonEmptyWave2a(msgBodyHTML, doc.HTML("article"))
-		author := SanitizeSchemaPlainField(doc.Text(".lia-user-name-link"), 120)
-		bodyMD, links := wave2aHTMLToMD(bodyHTML, ctx.baseURL, ctx.htmlToMD)
-		title := subj
-		var mdParts []string
-		if title != "" {
-			mdParts = append(mdParts, "# "+escapeDeclMarkdownBrackets(title))
-		}
-		if author != "" {
-			mdParts = append(mdParts, "- **Author**: "+escapeDeclMarkdownBrackets(author))
-		}
-		if bodyMD != "" {
-			mdParts = append(mdParts, bodyMD)
-		}
-		if len(mdParts) == 0 {
-			return nil
-		}
-		return &DeclarativePostFetchResult{
-			ExtractorID: extractorID,
-			Title:       title,
-			Author:      author,
-			Markdown:    strings.Join(mdParts, "\n\n"),
-			Links:       links,
-		}
-
 	case "statuspage_html":
 		if !strings.Contains(slice, "cdn.statuspage.io") &&
 			!strings.Contains(slice, "statuspage.io/assets/") &&

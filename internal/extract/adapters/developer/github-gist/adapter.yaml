@@ -14,3 +14,4 @@ htmlRoutes:
   - match:
       minSegments: 2
     uses: legacy/gist_files
+    justification: "Iterates multi-file GitHub Gist .file-box containers with per-filename language fence inference and raw link extraction."

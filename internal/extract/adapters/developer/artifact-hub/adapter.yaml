@@ -22,6 +22,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/artifact_hub_json
+    justification: "Unfixtured direct API secondary route and SanitizeSchemaPlainField README escaping inside inline code spans."
 
   - match:
       hosts:
@@ -41,6 +42,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/artifact_hub_json
+    justification: "Unfixtured direct API secondary route and SanitizeSchemaPlainField README escaping inside inline code spans."
 
 htmlRoutes:
   - id: artifact-hub
@@ -49,3 +51,4 @@ htmlRoutes:
         - artifacthub.io
       exactSegments: false
     uses: legacy/artifact_hub_html
+    justification: "Extracts doc prose with IncludeImages=false via shared wave3DevExtractDocProseHTML."

@@ -18,7 +18,7 @@ Opt-in page-key adapter pack for Bullseye, Storepoint, MetaLocator, and Where2Ge
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `dealer-locator-pack` | hosts: `ws.bullseyelocations.com, www.bullseyelocations.com`, equals: `/RestSearch.svc/DoSearch2, /RestSearch.svc/DoSearch` \| hosts: `api.storepoint.co`, prefix: `/v1/` \| hosts: `api.storepoint.co`, prefix: `/public/v1/` \| hosts: `api.metalocator.com`, prefix: `/api/` \| hosts: `hosted.where2getit.com`, `/{brand}/responsive/ajax` \| hosts: `hosted.where2getit.com`, `/{brand}/rest/{action}` | `legacy/dealer_locator_pack` ([formatDealerLocatorPackJSON](../../../wave2b_search_reviews_locators.go#L1969-L2158)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `twin` | `dealer-locator-pack` | hosts: `ws.bullseyelocations.com, www.bullseyelocations.com`, equals: `/RestSearch.svc/DoSearch2, /RestSearch.svc/DoSearch` \| hosts: `api.storepoint.co`, prefix: `/v1/` \| hosts: `api.storepoint.co`, prefix: `/public/v1/` \| hosts: `api.metalocator.com`, prefix: `/api/` \| hosts: `hosted.where2getit.com`, `/{brand}/responsive/ajax` \| hosts: `hosted.where2getit.com`, `/{brand}/rest/{action}` | `legacy/dealer_locator_pack` ([formatDealerLocatorPackJSON](../../../wave2b_search_reviews_locators.go#L1968-L2157)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 | `html` | `dealer-locator-pack` | `*` | `legacy/dealer_locator_pack_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
 
 ## Fixtures & Testing

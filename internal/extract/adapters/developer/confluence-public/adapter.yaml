@@ -39,6 +39,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/confluence_public
+    justification: "Converts JSON-embedded body.view.value HTML to Markdown while preserving extracted body hyperlinks in doc.Links."
 
   - match:
       exactSegments: true
@@ -58,6 +59,7 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/confluence_public
+    justification: "Converts JSON-embedded body.view.value HTML to Markdown while preserving extracted body hyperlinks in doc.Links."
 
   - match:
       exactSegments: true
@@ -77,9 +79,11 @@ routes:
       kind: json
       accept: application/json
     uses: legacy/confluence_public
+    justification: "Converts JSON-embedded body.view.value HTML to Markdown while preserving extracted body hyperlinks in doc.Links."
 
 htmlRoutes:
   - id: confluence-public
     match:
       exactSegments: false
     uses: legacy/confluence_public_html
+    justification: "Strips >512 KiB Atlassian inline <style> blocks before probe matching and enforces portal-wrapper soft-404 heuristics."

@@ -19,8 +19,8 @@ Bosch eBike error codes from help.bosch-ebike.com via the keyless public /v2/err
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bosch-ebike-help` | `/{lang}/help-center/error/{code}` \| `/help-center/error/{code}` \| `/er/{code}` | `legacy/bosch_ebike_error_code_json` ([FormatBoschEbikeErrorCodeJSONDoc](../../../bosch_ebike_error_code.go#L61-L222)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `bosch-ebike-help` | `*` | `legacy/bosch_help_html` ([runBoschHelpExtractorDeclHTML](../../../m3_html_modes.go#L2075-L2238)) | `needs-code:complex-graph-or-state-machine` |
+| `twin` | `bosch-ebike-help` | `/{lang}/help-center/error/{code}` \| `/help-center/error/{code}` \| `/er/{code}` | `legacy/bosch_ebike_error_code_json` ([FormatBoschEbikeErrorCodeJSONDoc](../../../bosch_ebike_error_code.go#L61-L222)) | Migrate me: `needs-primitive:date-format` — Emits typed boolean hidden field in records and decodes Bosch CMS structured error-code blocks. |
+| `html` | `bosch-ebike-help` | `*` | `legacy/bosch_help_html` ([runBoschHelpExtractorDeclHTML](../../../m3_html_modes.go#L2075-L2238)) | `needs-code:complex-graph-or-state-machine` — Rescues streamed React Suspense $RC("B:x","S:x") template slots before FAQ/article DOM extraction. |
 
 ## Fixtures & Testing
 

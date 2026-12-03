@@ -174,14 +174,16 @@ func (h *RouteHandler) executeMCPToolCall(
 		}, false)
 
 	case "read_artifact":
+		p := PrincipalFromContext(ctx)
 		artID := firstNonEmpty(strField(args["artifactId"]), strField(args["blobSha256"]))
 		pg, st, code := h.readArtifact(ctx, ArtifactSliceRequest{
-			ArtifactID: artID,
-			OwnerID:    ownerID,
-			Visibility: strField(args["visibility"]),
-			Format:     strField(args["format"]),
-			Offset:     intField(args["offset"], 0, 0, 1<<30),
-			Limit:      intField(args["limit"], 32768, 1, 262144),
+			ArtifactID:    artID,
+			OwnerID:       ownerID,
+			Visibility:    strField(args["visibility"]),
+			CallerIsOwner: p.IsTrueOwner(),
+			Format:        strField(args["format"]),
+			Offset:        intField(args["offset"], 0, 0, 1<<30),
+			Limit:         intField(args["limit"], 32768, 1, 262144),
 		})
 		if st != http.StatusOK || pg == nil {
 			isErr = true

@@ -19,13 +19,14 @@ Upgrades Khoros/Lithium /t5/.../td-p/<msgId> community threads to /api/2.0/messa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `khoros-lithium#twin-0` | scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L944-L1049)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `khoros-lithium#twin-1` | `/api/2.0/messages/{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L944-L1049)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `khoros-lithium` | `*` | `legacy/khoros_html` ([runWave2aHTMLMode[case:khoros_html]](../../../wave2a_extractors.go#L1632-L1677)) | Migrate me: `needs-primitive:slug-case-format` |
+| `twin` | `khoros-lithium#twin-0` | scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L944-L1049)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links. |
+| `twin` | `khoros-lithium#twin-1` | `/api/2.0/messages/{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L944-L1049)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links. |
+| `html` | `khoros-lithium` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/khoros-html.json`](./fixtures/khoros-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- khoros-lithium

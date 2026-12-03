@@ -22,9 +22,7 @@ func TestWave2dDevModePredicates(t *testing.T) {
 	jsonModes := []string{
 		"deps_dev_json",
 		"libraries_io_json",
-		"pubdev_json",
 		"anaconda_json",
-		"flathub_json",
 		"snapcraft_json",
 		"aur_json",
 		"winget_json",
@@ -59,9 +57,6 @@ func TestWave2dDevModePredicates(t *testing.T) {
 
 	htmlModes := []string{
 		"deps_dev_html",
-		"docs_rs_html",
-		"readthedocs_sphinx_html",
-		"javadoc_dokka_html",
 		"cran_html",
 		"cocoapods_html",
 		"chocolatey_html",
@@ -236,11 +231,15 @@ func TestWave2dDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("libraries_io_json must reject 401 error envelope")
 	}
 
-	// #174 pubdev_json & anaconda_json: newest stable version
+	// #174 pub.dev (dslV2) & anaconda_json: newest stable version
 	pubPayload := `{"name":"http","latest":{"version":"1.6.0","published":"2026-10-12T08:00:00Z","pubspec":{"description":"HTTP client"}},"versions":[{"version":"0.2.7+0"},{"version":"1.6.0"},{"version":"2.0.0-dev.1"}]}`
-	pDoc, ok := FormatWave2dDevJSONDoc("pubdev_json", []byte(pubPayload), nil, "https://pub.dev/packages/http")
+	pubMatch, okPubM := ResolveDeclarativeTwin("https://pub.dev/packages/http")
+	if !okPubM || pubMatch == nil {
+		t.Fatalf("expected pub.dev twin match")
+	}
+	pDoc, ok := pubMatch.Format(pubPayload)
 	if !ok || pDoc == nil || pDoc.Records[0]["version"] != "1.6.0" {
-		t.Fatalf("pubdev_json failed: ok=%v doc=%+v", ok, pDoc)
+		t.Fatalf("pubdev dslV2 failed: ok=%v doc=%+v", ok, pDoc)
 	}
 	anaPayload := `{"name":"numpy","latest_version":"2.2.0rc1","versions":["1.26.4","2.1.3","2.2.0rc1"],"owner":{"login":"conda-forge"},"summary":"Array computing","license":"BSD-3-Clause"}`
 	aDoc, ok := FormatWave2dDevJSONDoc("anaconda_json", []byte(anaPayload), nil, "https://anaconda.org/conda-forge/numpy")
@@ -248,10 +247,14 @@ func TestWave2dDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("anaconda_json must prefer newest stable 2.1.3 over 2.2.0rc1: ok=%v doc=%+v", ok, aDoc)
 	}
 
-	// #175 flathub, snapcraft (channel.risk==stable), aur, winget (non-preview semver)
+	// #175 flathub (dslV2), snapcraft (channel.risk==stable), aur, winget (non-preview semver)
 	fhPayload := `{"id":"org.mozilla.firefox","name":"Firefox","summary":"Web Browser","releases":[{"version":"134.0b1","type":"beta","timestamp":1764000000},{"version":"133.0","type":"stable","timestamp":1763000000}]}`
-	if fDoc, ok := FormatWave2dDevJSONDoc("flathub_json", []byte(fhPayload), nil, "https://flathub.org/apps/org.mozilla.firefox"); !ok || fDoc.Records[0]["version"] != "133.0" {
-		t.Fatalf("flathub_json must prefer stable 133.0: ok=%v doc=%+v", ok, fDoc)
+	fhMatch, okFhM := ResolveDeclarativeTwin("https://flathub.org/apps/org.mozilla.firefox")
+	if !okFhM || fhMatch == nil {
+		t.Fatalf("expected flathub twin match")
+	}
+	if fDoc, ok := fhMatch.Format(fhPayload); !ok || fDoc.Records[0]["version"] != "133.0" {
+		t.Fatalf("flathub dslV2 must prefer stable 133.0: ok=%v doc=%+v", ok, fDoc)
 	}
 	snapPayload := `{"name":"firefox","snap":{"title":"Firefox","summary":"Browser"},"channel-map":[{"channel":{"name":"latest/edge","risk":"edge"},"version":"135.0a1"},{"channel":{"name":"latest/stable","risk":"stable"},"version":"133.0.1"}]}`
 	if sDoc, ok := FormatWave2dDevJSONDoc("snapcraft_json", []byte(snapPayload), nil, "https://snapcraft.io/firefox"); !ok || sDoc.Records[0]["version"] != "133.0.1" {
@@ -346,20 +349,21 @@ func TestWave2dDevTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("deps_dev_html must reject empty SPA shell")
 	}
 
-	// #171 docs_rs_html rejects disallowed /releases & extracts crate SSR HTML
-	if res := Wave2dDevRunHTML("docs_rs_html", `<html><head><title>Releases</title></head><body><main><p>Recent crate releases list.</p></main></body></html>`, "https://docs.rs/releases", "docs-rs"); res != nil {
-		t.Fatalf("docs_rs_html must reject /releases disallowed path")
+	// #171 docs-rs dslV2 rejects disallowed /releases & extracts crate SSR HTML
+	if res, ok := ApplyDeclarativeHTMLExtractor(`<html><head><title>Releases</title></head><body><main><p>Recent crate releases list.</p></main></body></html>`, "https://docs.rs/releases", "", nil); ok || res != nil {
+		t.Fatalf("docs-rs must reject /releases disallowed path")
 	}
-	if res := Wave2dDevRunHTML("docs_rs_html", `<!doctype html><html><head><title>serde 1.0.229 - Docs.rs</title><meta name="description" content="Serialization framework"></head><body><main><h1>serde 1.0.229</h1><p class="crate-description">Serialization framework</p></main></body></html>`, "https://docs.rs/crate/serde/latest", "docs-rs"); res == nil || !strings.Contains(res.Markdown, "serde 1.0.229") {
-		t.Fatalf("docs_rs_html failed: %+v", res)
+	if res, ok := ApplyDeclarativeHTMLExtractor(`<!doctype html><html><head><title>serde 1.0.229 - Docs.rs</title><meta name="description" content="Serialization framework"></head><body><main><h1>serde 1.0.229</h1><p class="crate-description">Serialization framework</p></main></body></html>`, "https://docs.rs/crate/serde/latest", "", nil); !ok || res == nil || !strings.Contains(res.Markdown, "serde 1.0.229") {
+		t.Fatalf("docs-rs dslV2 failed: %+v", res)
 	}
 
-	// #172 readthedocs_sphinx_html, #173 javadoc_dokka_html, #179 api_docs_portal_html universal negative checks
+	// #172 readthedocs-sphinx, #173 javadoc-dokka, #179 api_docs_portal_html universal negative checks
 	unrelatedHTML := `<!doctype html><html><head><title>Generic Storefront</title></head><body><main><h1>Coffee Mug</h1><p>Ceramic coffee mug for daily use.</p></main></body></html>`
-	for _, m := range []string{"readthedocs_sphinx_html", "javadoc_dokka_html", "api_docs_portal_html"} {
-		if res := Wave2dDevRunHTML(m, unrelatedHTML, "https://shop.example.com/mug", ""); res != nil {
-			t.Fatalf("%s must return nil on unrelated storefront HTML", m)
-		}
+	if res, ok := ApplyDeclarativeHTMLExtractor(unrelatedHTML, "https://shop.example.com/mug", "", nil); ok && res != nil && (res.ExtractorID == "readthedocs-sphinx" || res.ExtractorID == "javadoc-dokka" || res.ExtractorID == "api-docs-portals") {
+		t.Fatalf("universal doc extractor must return nil on unrelated storefront HTML, got %+v", res)
+	}
+	if res := Wave2dDevRunHTML("api_docs_portal_html", unrelatedHTML, "https://shop.example.com/mug", ""); res != nil {
+		t.Fatalf("api_docs_portal_html must return nil on unrelated storefront HTML")
 	}
 
 	// #174 cran_html & cocoapods_html

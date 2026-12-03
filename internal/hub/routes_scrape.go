@@ -133,6 +133,12 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		}
 	}()
 
+	isInteractCall := req.interactSpec != nil || len(req.Actions) > 0
+	if len(req.Actions) > browser.MaxInteractActions || (req.interactSpec != nil && len(req.interactSpec.Actions) > browser.MaxInteractActions) {
+		statusOut = http.StatusBadRequest
+		errMsg = "too_many_actions"
+		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions), "via": "hub"}, "hub", statusOut
+	}
 	isResumedInteract := u == "" && req.interactSpec != nil && strings.TrimSpace(req.interactSpec.SessionID) != ""
 	respectRobots := true
 	if req.RespectRobots != nil {
@@ -170,7 +176,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 	} else if req.MaxAge > 0 {
 		maxAgeMs = req.MaxAge
 	}
-	if respectRobots && maxAgeMs > 0 {
+	if !isInteractCall && respectRobots && maxAgeMs > 0 {
 		ifNoneMatch := ""
 		if hdr != nil {
 			ifNoneMatch = strings.TrimSpace(hdr.Get("If-None-Match"))
@@ -186,7 +192,7 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 
 	var revalPayload map[string]any
 	var revalETag string
-	if respectRobots && req.MaxAgeMs != nil && *req.MaxAgeMs == 0 {
+	if !isInteractCall && respectRobots && req.MaxAgeMs != nil && *req.MaxAgeMs == 0 {
 		revalPayload, revalETag = h.peekScrapeCacheForRevalidation(ctx, u, ownerID)
 	}
 
@@ -276,6 +282,9 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 			"outcome": "content_signal_disallowed", "blockedReason": "content-signal",
 			"blocked": map[string]any{"reason": "content-signal", "retryable": false},
 		}
+		if res.SessionID != "" {
+			csOut["_backendSessionId"] = res.SessionID
+		}
 		if len(res.Trace) > 0 {
 			csOut["trace"] = res.Trace
 		}
@@ -299,6 +308,9 @@ func (h *RouteHandler) ExecuteScrape(ctx context.Context, req ScrapeRequest, hdr
 		payOut := map[string]any{
 			"ok": false, "url": u, "status": http.StatusPaymentRequired,
 			"outcome": "payment_required", "blockedReason": "payment_required", "blocked": blockedObj,
+		}
+		if res.SessionID != "" {
+			payOut["_backendSessionId"] = res.SessionID
 		}
 		if len(res.Trace) > 0 {
 			payOut["trace"] = res.Trace

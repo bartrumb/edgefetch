@@ -19,7 +19,7 @@ Extracts TownNews BLOX ?f=json news asset twins and discovers tncms/bloxcms mark
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `townnews-blox` | hosts: `lancasteronline.com` | `legacy/townnews_blox_json` ([formatTownNewsBloxJSON](../../../wave2a_extractors.go#L1473-L1588)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `townnews-blox` | `*` | `legacy/townnews_blox_html` ([extractWave2aSchemaFallbackHTML](../../../wave2a_extractors.go#L1781-L1851)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
+| `html` | `townnews-blox` | `*` | `legacy/townnews_blox_html` ([extractWave2aSchemaFallbackHTML](../../../wave2a_extractors.go#L1734-L1804)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
 
 ## Fixtures & Testing
 

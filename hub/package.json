@@ -10,6 +10,7 @@
     "psl:update": "node scripts/update-psl.mjs",
     "psl:check": "node scripts/update-psl.mjs --check",
     "wasm:build": "node scripts/build-wasm.mjs",
+    "wasm:check-budget": "node scripts/check-wasm-startup-memory.mjs",
     "type-check": "node scripts/compile-manifests.mjs && node scripts/compile-search-providers.mjs && node scripts/build-wasm.mjs && tsc --noEmit -p tsconfig.json",
     "test": "node scripts/run-tests.mjs",
     "test:coverage": "node scripts/run-tests.mjs --coverage --include-sdk",

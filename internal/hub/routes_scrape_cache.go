@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -24,6 +25,9 @@ func (h *RouteHandler) checkScrapeCache(ctx context.Context, u, ownerID string, 
 		cSpan.End(true, "")
 		cp := cloneMap(payload)
 		delete(cp, "_originEtag")
+		delete(cp, "_backendSessionId")
+		delete(cp, "actionScreenshots")
+		delete(cp, "actionResults")
 		cp["cached"] = true
 		cp["via"] = "cache:r2-d1"
 		if etag != "" {
@@ -198,10 +202,14 @@ func (h *RouteHandler) applyScrapePagingAndCache(ctx context.Context, out map[st
 		} else if req.Robots != nil {
 			respectRobots = *req.Robots
 		}
-		if respectRobots {
+		isInteractCall := req.interactSpec != nil || len(req.Actions) > 0
+		if respectRobots && !isInteractCall && strings.TrimSpace(u) != "" {
 			cachedCopy := cloneMap(out)
 			delete(cachedCopy, "_etag")
 			delete(cachedCopy, "trace")
+			delete(cachedCopy, "_backendSessionId")
+			delete(cachedCopy, "actionScreenshots")
+			delete(cachedCopy, "actionResults")
 			if originETag != "" {
 				cachedCopy["_originEtag"] = originETag
 			}
@@ -250,10 +258,16 @@ func floatField(v any) (float64, bool) {
 
 func intField(v any, def, minV, maxV int) int {
 	f, ok := floatField(v)
-	if !ok {
+	if !ok || math.IsNaN(f) {
 		return def
 	}
-	return max(minV, min(maxV, int(f)))
+	if f <= float64(minV) {
+		return minV
+	}
+	if f >= float64(maxV) {
+		return maxV
+	}
+	return int(f)
 }
 
 func stringSliceField(v any) []string {

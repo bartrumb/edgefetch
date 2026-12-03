@@ -32,6 +32,7 @@ routes:
       accept: application/xml
       maxBytes: 2097152
     uses: legacy/edge_cloud_changelog_xml
+    justification: "Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items."
 
   - match:
       hosts:
@@ -45,6 +46,7 @@ routes:
       accept: application/xml
       maxBytes: 2097152
     uses: legacy/edge_cloud_changelog_xml
+    justification: "Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items."
 
   - match:
       hosts:
@@ -59,6 +61,7 @@ routes:
       accept: application/atom+xml
       maxBytes: 2097152
     uses: legacy/edge_cloud_changelog_xml
+    justification: "Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items."
 
   - match:
       hosts:
@@ -73,6 +76,7 @@ routes:
       accept: application/atom+xml
       maxBytes: 2097152
     uses: legacy/edge_cloud_changelog_xml
+    justification: "Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items."
 
   - match:
       hosts:
@@ -87,6 +91,7 @@ routes:
       accept: application/xml
       maxBytes: 2097152
     uses: legacy/edge_cloud_changelog_xml
+    justification: "Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items."
 
   - match:
       hosts:
@@ -101,6 +106,7 @@ routes:
       accept: application/xml
       maxBytes: 2097152
     uses: legacy/edge_cloud_changelog_xml
+    justification: "Extracts channel-level <description>/<subtitle> and <link> header metadata alongside RSS/Atom items."
 
 htmlRoutes:
   - id: edge-cloud-changelogs
@@ -114,3 +120,4 @@ htmlRoutes:
       pathPrefix: /changelog
       exactSegments: false
     uses: legacy/edge_cloud_changelog_html
+    justification: "Preserves trailing-slash canonical URLs across multi-host changelog articles in Markdown and records."

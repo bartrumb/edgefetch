@@ -36,19 +36,19 @@ htmlRoutes:
           sliceMax: 220
         ratingDom: { cssText: ["[data-testid='bbb-rating']", .bbb-rating], sliceMax: 16 }
         ratingRx:
-          regexExtract: { pattern: "BBB Rating:\\s*([A-F][+-]?)", group: 1, transform: upper }
+          regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)BBB Rating:\\s*([A-F][+-]?)", group: 1, transform: upper }
         rating: { coalesceVars: [ratingDom, ratingRx] }
         accreditedRaw:
-          regexExtract: { pattern: "(Not BBB Accredited|BBB Accredited Business|Accredited Since)", group: 1, transform: lower }
+          regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)(Not BBB Accredited|BBB Accredited Business|Accredited Since)", group: 1, transform: lower }
         accredited:
           whenVars: [accreditedRaw]
           template: "{accreditedRaw}"
           steps:
             - { op: when, when: { op: contains, value: "not bbb" }, then: "No", else: "Yes" }
         yearsInBiz:
-          regexExtract: { pattern: "Years in Business:\\s*(\\d{1,3})", group: 1 }
+          regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)Years in Business:\\s*(\\d{1,3})", group: 1 }
         bizStarted:
-          regexExtract: { pattern: "Business Started:\\s*([0-9/\\-]{4,16})", group: 1 }
+          regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)Business Started:\\s*([0-9/\\-]{4,16})", group: 1 }
           steps:
             - { op: formatDate, date: { inputLayouts: ["01/02/2006", "1/2/2006", "2006-01-02"], output: isoDate, onInvalid: keep } }
         phone: { jsonLdPaths: [telephone], cssText: ["a[href^='tel:']"], sliceMax: 48 }

@@ -606,3 +606,50 @@ func TestWave3ResaleM7RegressionsAndPerfBudget(t *testing.T) {
 		t.Fatalf("empty Gumroad <div id=app> shell must return nil, got %+v", negGum)
 	}
 }
+
+func TestBicycleBlueBookSiblingTagsAndItemList(t *testing.T) {
+	raw, err := os.ReadFile(resolveManifestPath("bicycle-blue-book"))
+	if err != nil {
+		t.Fatalf("read bicycle-blue-book manifest: %v", err)
+	}
+	m, err := ParseDeclarativeYAMLManifest(raw)
+	if err != nil {
+		t.Fatalf("parse bicycle-blue-book manifest: %v", err)
+	}
+	liveLikeHTML := `<!doctype html><html><head><title>2017 All-City Macho King LTD - Bicycle Blue Book</title><meta name="description" content="Find out how much a 2017 All-City Macho King LTD is worth."><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"2020 All-City Macho King LTD","url":"https://www.bicyclebluebook.com/value-guide/2020-macho-king-ltd"},{"@type":"ListItem","position":2,"name":"2017 All-City Macho King LTD","url":"https://www.bicyclebluebook.com/value-guide/2017-macho-king-ltd"}]}</script></head><body><main><h1>2017 All-City Macho King LTD</h1><div class="vg-msrp-strip"><p class="vg-msrp-strip__title">Original MSRP</p><p class="text-xl">$3,399</p></div><div><p>Previous used estimate</p><p>$1,084 - $1,115</p></div><div><p>12-month projected trend</p><p><svg><path d="M1,2"/></svg>8 %</p></div></main></body></html>`
+	res, ok := ExtractHTMLOnManifest(m, liveLikeHTML, "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017", "", nil)
+	if !ok || res == nil {
+		t.Fatalf("expected bicycle-blue-book match on sibling-tag valuation + ItemList page")
+	}
+	for _, want := range []string{
+		"- **Original MSRP**: $3399",
+		"- **Used Estimate Range**: $1084 - $1115",
+		"- **12-Month Projected Trend**: 8%",
+		"## Models",
+		"2020 All-City Macho King LTD",
+	} {
+		if !strings.Contains(res.Markdown, want) {
+			t.Fatalf("bicycle-blue-book missing %q in Markdown:\n%s", want, res.Markdown)
+		}
+	}
+}
+
+func TestBentoboxMultiDishPerSectionPreserved(t *testing.T) {
+	registerBuiltinHTMLModesWave3PropRestIr()
+	raw, err := os.ReadFile(resolveManifestPath("bentobox"))
+	if err != nil {
+		t.Fatalf("read bentobox manifest: %v", err)
+	}
+	m, err := ParseDeclarativeYAMLManifest(raw)
+	if err != nil {
+		t.Fatalf("parse bentobox manifest: %v", err)
+	}
+	menuHTML := `<!doctype html><html><head><title>Menu | Gramercy Tavern</title><script src="https://assets.getbento.com/bento-analytics.js"></script></head><body><h1>Dining Room Menu</h1><section class="menu-section"><h2 class="menu-section__header">First Courses</h2><div class="menu-item"><p class="menu-item__heading--name">Marinated Fluke</p><p class="menu-item__details--description">Citrus, fennel, olive oil</p><p class="menu-item__details--price">$26</p></div><div class="menu-item"><p class="menu-item__heading--name">Beef Tartare</p><p class="menu-item__details--description">Smoked egg yolk, potato</p><p class="menu-item__details--price">$29</p></div></section></body></html>`
+	res, ok := ExtractHTMLOnManifest(m, menuHTML, "https://www.gramercytavern.com/dining-room-menu/", "", nil)
+	if !ok || res == nil {
+		t.Fatalf("expected bentobox match on multi-dish menu-section")
+	}
+	if !strings.Contains(res.Markdown, "Marinated Fluke") || !strings.Contains(res.Markdown, "Beef Tartare") || len(res.Records) != 2 {
+		t.Fatalf("bentobox dropped second dish in .menu-section (records=%d):\n%s", len(res.Records), res.Markdown)
+	}
+}

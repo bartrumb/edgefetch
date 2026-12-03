@@ -36,14 +36,14 @@ htmlRoutes:
         title: { cssText: [h1, title], stripRegexSuffix: "\\s*[-|]\\s*Bicycle Blue Book.*$", sliceMax: 220 }
         desc: { metaKeys: [description, og:description], sliceMax: 1200 }
         metaDesc: { whenVars: [desc], template: "{desc}", sliceMax: 260 }
-        msrpRaw: { regexExtract: { pattern: "Original MSRP\\s*\\$([0-9,]+)", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
+        msrpRaw: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)Original MSRP\\s*\\$([0-9,]+)", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
         msrp: { whenVars: [msrpRaw], template: "${msrpRaw}" }
-        usedLo: { regexExtract: { pattern: "(?:Previous )?used estimate\\s*\\$([0-9,]+)\\s*-\\s*\\$[0-9,]+", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
-        usedHi: { regexExtract: { pattern: "(?:Previous )?used estimate\\s*\\$[0-9,]+\\s*-\\s*\\$([0-9,]+)", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
+        usedLo: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)(?:Previous )?used estimate\\s*\\$([0-9,]+)\\s*-\\s*\\$[0-9,]+", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
+        usedHi: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)(?:Previous )?used estimate\\s*\\$[0-9,]+\\s*-\\s*\\$([0-9,]+)", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
         usedRange: { whenVars: [usedLo, usedHi], template: "${usedLo} - ${usedHi}" }
-        tradeInRaw: { regexExtract: { pattern: "Trade-in Value\\s*\\$([0-9,]+)", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
+        tradeInRaw: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)Trade-in Value\\s*\\$([0-9,]+)", group: 1 }, steps: [{ op: replaceLiteral, from: ",", to: "" }] }
         tradeIn: { whenVars: [tradeInRaw], template: "${tradeInRaw}" }
-        trendRaw: { regexExtract: { pattern: "12-month projected trend\\s*([+-]?\\s*[0-9.]+)\\s*%", group: 1 }, steps: [{ op: replaceLiteral, from: " ", to: "" }] }
+        trendRaw: { regexExtract: { source: doc_text_and_img_alts, pattern: "(?i)12-month projected trend\\s*([+-]?\\s*[0-9.]+)\\s*%", group: 1 }, steps: [{ op: replaceLiteral, from: " ", to: "" }] }
         trend: { whenVars: [trendRaw], template: "{trendRaw}%" }
         hasModel: { jsonLdPaths: [itemListElement.0.name, itemListElement.0.item.name] }
         hasValOrModels: { coalesceVars: [msrp, usedRange, tradeIn, trend, hasModel] }

@@ -144,6 +144,7 @@ try {
   const perfIsolatedOutNames = new Set([
     'security-audit.test.mjs',
     'sanitizer-extraction.test.mjs',
+    'm7-core-regressions.test.mjs',
     'wave3-b4-research-security-dev.test.mjs',
     'wave3-b5-cycling-resale.test.mjs',
     'wave3-b6-gtin-media-finance-social.test.mjs',

@@ -24,6 +24,9 @@ import (
 func TestLiveChromeObserveRefsAndTrustedClicks(t *testing.T) {
 	bin := strings.TrimSpace(os.Getenv("EDGEFETCH_TEST_CHROME"))
 	if bin == "" {
+		bin = strings.TrimSpace(os.Getenv("EDGEFETCH_CHROME_BIN"))
+	}
+	if bin == "" {
 		t.Skip("EDGEFETCH_TEST_CHROME not set; skipping live observe/ref/trusted-click test")
 	}
 	acquireLiveChromeSlot(t)
@@ -164,6 +167,19 @@ window.addEventListener("message", function(ev) {
 	}
 	if got := evalJS(out, 2); got != "running shoes" {
 		t.Errorf("CHECK 3 fill by ref: value=%q", got)
+	}
+
+	// 2c. Clickjacking guard on same-origin iframe: covering #fr in the parent document must prevent trusted mouse dispatch.
+	outCover, err := run(Task{SessionID: sid, Actions: []InteractAction{
+		{Type: "executeJavascript", Script: `(() => { const r = document.getElementById('fr').getBoundingClientRect(); const d = document.createElement('div'); d.id = 'cj-overlay'; d.style.cssText = 'position:fixed;z-index:9999;background:rgba(0,0,0,0.5);left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px'; d.onclick = () => { document.getElementById('out').textContent = 'hijacked'; }; document.body.appendChild(d); return 'covered'; })()`},
+		{Type: "click", Ref: 5, WaitMs: 30},
+		{Type: "executeJavascript", Script: `(() => { const v = document.getElementById('out').textContent; document.getElementById('cj-overlay').remove(); return v; })()`},
+	}})
+	if err != nil {
+		t.Fatalf("CHECK 2c occluded same-origin iframe click: %v", err)
+	}
+	if outCover.ActionResults[1].Dispatch == "trusted" || evalJS(outCover, 1) == "hijacked" {
+		t.Errorf("CHECK 2c occluded same-origin iframe must not fire trusted click on parent overlay: dispatch=%q out=%q", outCover.ActionResults[1].Dispatch, evalJS(outCover, 1))
 	}
 
 	// 4. Navigate by clicking the link ref; the old refs are then stale.

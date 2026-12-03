@@ -127,6 +127,7 @@ const suiteSpecs = [
   ['test/part-c-compiler-schema-tooling.test.ts', 'part-c-compiler-schema-tooling.test.mjs'],
   ['test/adapter-packs.test.ts', 'adapter-packs.test.mjs'],
   ['test/part-e-fleet-wasm-parity.test.ts', 'part-e-fleet-wasm-parity.test.mjs'],
+  ['test/fixture-secret-redactor.test.ts', 'fixture-secret-redactor.test.mjs'],
 ];
 
 try {

@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
 import { createNodeWasmPlugin } from './esbuild-wasm-plugin.mjs';
+import { redactFixtureSecrets, scanTextForSecrets } from './fixture-secret-redactor.mjs';
 
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 // Per-payload bulkhead budget handed to the adapter sandbox (unchanged runtime semantics).
@@ -900,8 +901,14 @@ try {
   let fixturesChecked = 0;
   for (const { label: file, fullPath, ownerAdapterId } of discoveredFixtures) {
     {
-      const fx = JSON.parse(readFileSync(fullPath, 'utf8'));
+      const rawFixtureText = readFileSync(fullPath, 'utf8');
+      const fx = JSON.parse(rawFixtureText);
       if (targetSlug && fx.adapterId !== targetSlug && ownerAdapterId !== targetSlug) continue;
+      const secretHits = scanTextForSecrets(rawFixtureText);
+      if (secretHits.length > 0) {
+        const summary = secretHits.map((h) => `${h.kind}(len=${h.length})`).join(', ');
+        throw new Error(`[fixture ${file}] Unredacted secret-like token(s) detected: ${summary}. Redact with REDACTED placeholders.`);
+      }
       fixturesChecked++;
       if (fx.mode === 'twin') {
         if (fx.allowPageKeyTwins === true) {
@@ -1028,17 +1035,20 @@ try {
       if (recordFlag) {
         const outPath = resolveRecordFixturePath(twin.id);
         const firstHeading = formatted.markdown.split('\n').find((l) => l.startsWith('# ')) ?? formatted.title;
+        const red = redactFixtureSecrets(rawBody.slice(0, 65_536));
         const fxObj = {
           adapterId: twin.id,
           mode: 'twin',
           inputUrl: liveUrlArg,
           expectedFetchUrl: twin.fetchUrl,
-          mockPayload: rawBody.slice(0, 65_536),
-          expectTitleIncludes: formatted.title.slice(0, 40),
-          expectMarkdownIncludes: [firstHeading.slice(0, 60)],
+          mockPayload: red.redacted,
+          expectTitleIncludes: redactFixtureSecrets(formatted.title.slice(0, 40)).redacted,
+          expectMarkdownIncludes: [redactFixtureSecrets(firstHeading.slice(0, 60)).redacted],
         };
         writeFileSync(outPath, `${JSON.stringify(fxObj, null, 2)}\n`, 'utf8');
-        console.log(`\n✔ Recorded fixture: ${outPath}`);
+        console.log(
+          `\n✔ Recorded fixture: ${outPath}${red.totalRedacted > 0 ? ` (redacted ${red.totalRedacted} secret-like token(s))` : ''}`,
+        );
       }
     } else {
       const res = await safeFetch(liveUrlArg, {
@@ -1054,16 +1064,19 @@ try {
       if (recordFlag && baseDoc.extractorId) {
         const outPath = resolveRecordFixturePath(baseDoc.extractorId);
         const firstHeading = baseDoc.markdown.split('\n').find((l) => l.startsWith('# ')) ?? (baseDoc.title || '');
+        const red = redactFixtureSecrets(rawHtml.slice(0, 65_536));
         const fxObj = {
           adapterId: baseDoc.extractorId,
           mode: 'html',
           inputUrl: liveUrlArg,
-          mockPayload: rawHtml.slice(0, 65_536),
-          expectTitleIncludes: (baseDoc.title || '').slice(0, 40),
-          expectMarkdownIncludes: [firstHeading.slice(0, 60)].filter(Boolean),
+          mockPayload: red.redacted,
+          expectTitleIncludes: redactFixtureSecrets((baseDoc.title || '').slice(0, 40)).redacted,
+          expectMarkdownIncludes: [redactFixtureSecrets(firstHeading.slice(0, 60)).redacted].filter(Boolean),
         };
         writeFileSync(outPath, `${JSON.stringify(fxObj, null, 2)}\n`, 'utf8');
-        console.log(`\n✔ Recorded HTML fixture: ${outPath}`);
+        console.log(
+          `\n✔ Recorded HTML fixture: ${outPath}${red.totalRedacted > 0 ? ` (redacted ${red.totalRedacted} secret-like token(s))` : ''}`,
+        );
       }
     }
   }

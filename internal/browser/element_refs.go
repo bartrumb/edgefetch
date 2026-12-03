@@ -181,10 +181,44 @@ func callObjectFunction(ctx context.Context, cdp *cdpConn, sessionID, objectID, 
 }
 
 // hitTestFn reports whether the topmost element at viewport point (x, y) is this element (or a descendant / label).
+// For same-origin child iframes (where DOM.getContentQuads reports root-viewport coordinates), it walks the parent
+// frameElement chain from window.top down, verifying each enclosing <iframe> is unoccluded in its parent document and
+// translating (x, y) into the target frame's local viewport coordinates. For cross-origin OOPIFs, trustedMouseAt
+// verifies the parent <iframe> in the root session and passes frame-local (x - frameX, y - frameY) directly.
 const hitTestFn = `function(x, y) {
+	let lx = x, ly = y;
+	try {
+		const win = this.ownerDocument && this.ownerDocument.defaultView;
+		if (win && win !== win.top) {
+			const chain = [];
+			let cur = win;
+			while (cur && cur !== cur.top && cur.frameElement) {
+				chain.push(cur.frameElement);
+				cur = cur.parent;
+			}
+			if (cur === cur.top) {
+				for (let i = chain.length - 1; i >= 0; i--) {
+					const fe = chain[i];
+					const fDoc = fe.ownerDocument;
+					const fHit = fDoc.elementFromPoint(lx, ly);
+					if (!fHit || (fHit !== fe && !fe.contains(fHit))) return "occluded";
+					const fr = fe.getBoundingClientRect();
+					const cs = fDoc.defaultView ? fDoc.defaultView.getComputedStyle(fe) : null;
+					const bl = cs ? (parseFloat(cs.borderLeftWidth) || 0) : 0;
+					const bt = cs ? (parseFloat(cs.borderTopWidth) || 0) : 0;
+					const pl = cs ? (parseFloat(cs.paddingLeft) || 0) : 0;
+					const pt = cs ? (parseFloat(cs.paddingTop) || 0) : 0;
+					lx -= fr.left + bl + pl;
+					ly -= fr.top + bt + pt;
+				}
+			}
+		}
+	} catch (_) {
+		// Cross-origin OOPIF realm: caller already checked parent iframe in root session and passed frame-local coords.
+	}
 	const root = this.getRootNode ? this.getRootNode() : document;
 	const doc = (root && typeof root.elementFromPoint === "function") ? root : document;
-	const hit = doc.elementFromPoint(x, y);
+	const hit = doc.elementFromPoint(lx, ly);
 	if (!hit) return "occluded";
 	if (hit === this || this.contains(hit)) return "hit";
 	if (this.labels) { for (const l of this.labels) { if (l === hit || l.contains(hit)) return "hit"; } }

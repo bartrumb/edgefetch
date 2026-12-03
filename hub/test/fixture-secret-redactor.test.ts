@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import test from 'node:test';
+
+import { redactFixtureSecrets, scanTextForSecrets } from '../scripts/fixture-secret-redactor.mjs';
+
+test('fixture-secret-redactor: redacts all 6 secret families to identical-length deterministic placeholders and is idempotent', () => {
+  // Construct synthetic sample tokens at runtime so static secret scanners never flag test source.
+  const googleKey = 'AIza' + 'SyD1e2F3g4H5i6J7k8L9m0N1o2P3q4R5s6T';
+  const skKey = 'sk-' + 'proj-a1B2c3D4e5F6g7H8i9J0k1L2m3N4';
+  const ghpToken = 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8';
+  const ghoToken = 'gho_' + 'z9Y8x7W6v5U4t3S2r1Q0p9O8n7M6l5K4j3I2';
+  const awsKey = 'AKIA' + 'IOSFODNN7EXAMPLE';
+  const slackToken = 'xoxb-' + '123456789012-abcdef123456';
+  const jwtToken =
+    ['eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IlRlc3QifQ', 'SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c'].join('.');
+
+  const rawPayload = JSON.stringify({
+    mapsScript: `https://maps.googleapis.com/maps/api/js?key=${googleKey}&callback=init`,
+    openaiHeader: `Bearer ${skKey}`,
+    ghTokens: [ghpToken, ghoToken],
+    awsAccess: awsKey,
+    slackBot: slackToken,
+    sessionJwt: jwtToken,
+  });
+
+  const preScan = scanTextForSecrets(rawPayload);
+  assert.equal(preScan.length, 7);
+
+  const res = redactFixtureSecrets(rawPayload);
+  assert.equal(res.totalRedacted, 7);
+  assert.equal(res.counts.google_api_key, 1);
+  assert.equal(res.counts.sk_token, 1);
+  assert.equal(res.counts.github_token, 2);
+  assert.equal(res.counts.aws_access_key, 1);
+  assert.equal(res.counts.slack_token, 1);
+  assert.equal(res.counts.jwt, 1);
+  assert.equal(res.redacted.length, rawPayload.length, 'redacted payload must preserve exact character length');
+
+  assert.equal(res.redacted.includes(googleKey), false);
+  assert.equal(res.redacted.includes('AIzaREDACTED' + '0'.repeat(googleKey.length - 12)), true);
+  assert.equal(res.redacted.includes(skKey), false);
+  assert.equal(res.redacted.includes(ghpToken), false);
+  assert.equal(res.redacted.includes(ghoToken), false);
+  assert.equal(res.redacted.includes(awsKey), false);
+  assert.equal(res.redacted.includes(slackToken), false);
+  assert.equal(res.redacted.includes(jwtToken), false);
+
+  // Idempotent: re-scanning and re-redacting finds 0 unredacted tokens and leaves text unchanged.
+  assert.equal(scanTextForSecrets(res.redacted).length, 0);
+  const secondPass = redactFixtureSecrets(res.redacted);
+  assert.equal(secondPass.totalRedacted, 0);
+  assert.equal(secondPass.redacted, res.redacted);
+});
+
+test('fixture-secret-redactor CLI --check passes on repo and fails on unredacted fixture files', (t) => {
+  const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
+  const scriptPath = join(hubRoot, 'scripts', 'fixture-secret-redactor.mjs');
+
+  const repoCheck = spawnSync(process.execPath, [scriptPath, '--check'], { encoding: 'utf8' });
+  assert.equal(repoCheck.status, 0, `Expected repo fixture check to pass: ${repoCheck.stderr}`);
+  assert.match(repoCheck.stdout, /Verified 0 unredacted secret patterns/);
+
+  const tempRoot = join(tmpdir(), `ef-secret-gate-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  t.after(() => rmSync(tempRoot, { recursive: true, force: true }));
+  const fxDir = join(tempRoot, 'internal', 'extract', 'adapters', 'commerce-social', 'demo', 'fixtures');
+  mkdirSync(fxDir, { recursive: true });
+  const planted = 'AIza' + 'SyZ9y8X7w6V5u4T3s2R1q0P9o8N7m6L5k4J';
+  writeFileSync(join(fxDir, 'html.json'), JSON.stringify({ mockPayload: `<script src="?key=${planted}"></script>` }), 'utf8');
+
+  const failCheck = spawnSync(process.execPath, [scriptPath, '--check', `--root=${tempRoot}`], { encoding: 'utf8' });
+  assert.equal(failCheck.status, 1);
+  assert.match(failCheck.stderr, /Unredacted Secret Pattern in Fixture.*google_api_key/);
+  assert.equal(failCheck.stderr.includes(planted), false, 'error output must never echo raw secret');
+});

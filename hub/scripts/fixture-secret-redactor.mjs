@@ -1,0 +1,151 @@
+#!/usr/bin/env node
+/**
+ * Deterministic Secret-Token Redactor & CI Fixture Gate (`hub/scripts/fixture-secret-redactor.mjs`).
+ *
+ * Redacts secret-scanning token families with fixed, same-length placeholders when recording
+ * live adapter fixtures (`npm run adapter:test <id> <url> --record`), and fails CI (`--check`)
+ * if any unredacted secret pattern appears in recorded adapter/test fixtures:
+ *   - Google API keys (`AIza...` -> `AIzaREDACTED0000...`)
+ *   - API `sk-` keys (`sk-...` -> `sk-REDACTED-0000...`)
+ *   - GitHub tokens (`ghp_...`, `gho_...`, `ghu_...`, `ghs_...`, `ghr_...`, `github_pat_...`)
+ *   - AWS Access Key IDs (`AKIA...`, `ASIA...`)
+ *   - Slack tokens (`xoxa-...`, `xoxb-...`, `xoxp-...`, `xoxr-...`, `xoxs-...`)
+ *   - 3-part base64url JWTs (`eyJ...eyJ...sig` -> `eyJREDACTED0...eyJREDACTED0...REDACTED0...`)
+ */
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+function padToLength(prefix, targetLen) {
+  if (prefix.length >= targetLen) return prefix.slice(0, targetLen);
+  return prefix + '0'.repeat(targetLen - prefix.length);
+}
+
+export const SECRET_PATTERNS = [
+  {
+    name: 'google_api_key',
+    regex: /\bAIza(?!REDACTED)[0-9A-Za-z_-]{35}\b/g,
+    redact: (m) => padToLength('AIzaREDACTED', m.length),
+  },
+  {
+    name: 'sk_token',
+    regex: /\bsk-(?!REDACTED)(?:proj-|live-|test-|ant-)?[0-9A-Za-z_-]{20,}\b/g,
+    redact: (m) => padToLength('sk-REDACTED-', m.length),
+  },
+  {
+    name: 'github_token',
+    regex: /\b(?:(?:ghp|gho|ghu|ghs|ghr)_(?!REDACTED)[0-9A-Za-z]{30,}|github_pat_(?!REDACTED)[0-9A-Za-z_]{40,})\b/g,
+    redact: (m) => {
+      const pfx = m.startsWith('github_pat_') ? 'github_pat_REDACTED_' : `${m.slice(0, 4)}REDACTED`;
+      return padToLength(pfx, m.length);
+    },
+  },
+  {
+    name: 'aws_access_key',
+    regex: /\b(?:AKIA|ASIA)(?!REDACTED)[0-9A-Z]{16}\b/g,
+    redact: (m) => padToLength(`${m.slice(0, 4)}REDACTED`, m.length),
+  },
+  {
+    name: 'slack_token',
+    regex: /\bxox[abpors]-(?!REDACTED)[0-9A-Za-z-]{10,}\b/g,
+    redact: (m) => padToLength(`${m.slice(0, 5)}REDACTED-`, m.length),
+  },
+  {
+    name: 'jwt',
+    regex: /\beyJ(?!REDACTED)[0-9A-Za-z_-]{7,}\.eyJ(?!REDACTED)[0-9A-Za-z_-]{7,}\.(?!REDACTED)[0-9A-Za-z_-]{10,}\b/g,
+    redact: (m) => {
+      const [h, p, s] = m.split('.');
+      return `${padToLength('eyJREDACTED', h.length)}.${padToLength('eyJREDACTED', p.length)}.${padToLength('REDACTED', s.length)}`;
+    },
+  },
+];
+
+export function redactFixtureSecrets(inputText) {
+  let text = String(inputText ?? '');
+  const counts = Object.fromEntries(SECRET_PATTERNS.map((p) => [p.name, 0]));
+  let totalRedacted = 0;
+  for (const pat of SECRET_PATTERNS) {
+    pat.regex.lastIndex = 0;
+    text = text.replace(pat.regex, (match) => {
+      counts[pat.name]++;
+      totalRedacted++;
+      return pat.redact(match);
+    });
+  }
+  return { redacted: text, counts, totalRedacted };
+}
+
+export function scanTextForSecrets(inputText) {
+  const text = String(inputText ?? '');
+  const findings = [];
+  for (const pat of SECRET_PATTERNS) {
+    pat.regex.lastIndex = 0;
+    let m;
+    while ((m = pat.regex.exec(text)) !== null) {
+      findings.push({
+        kind: pat.name,
+        length: m[0].length,
+        preview: `${m[0].slice(0, 5)}...REDACTED`,
+      });
+    }
+  }
+  return findings;
+}
+
+export function collectRepoFixtureFiles(repoRoot) {
+  const files = [];
+  const walk = (dir, requireFixtureSubdir) => {
+    if (!existsSync(dir)) return;
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name);
+      if (ent.isDirectory()) {
+        walk(full, requireFixtureSubdir);
+      } else if (!requireFixtureSubdir || /[\\/](?:fixtures|testdata)[\\/]/i.test(full)) {
+        if (/\.(json|html|xml|txt|md)$/i.test(ent.name)) {
+          files.push({
+            fullPath: full,
+            relPath: relative(repoRoot, full).replace(/\\/g, '/'),
+          });
+        }
+      }
+    }
+  };
+  walk(join(repoRoot, 'internal'), true);
+  walk(join(repoRoot, 'hub', 'test', 'fixtures'), false);
+  walk(join(repoRoot, 'test'), true);
+  return files.sort((a, b) => a.relPath.localeCompare(b.relPath));
+}
+
+const isMain =
+  Boolean(process.argv[1]) &&
+  resolve(process.argv[1]).replace(/\\/g, '/').endsWith('/fixture-secret-redactor.mjs');
+
+if (isMain) {
+  const args = process.argv.slice(2);
+  const scriptsDir = dirname(fileURLToPath(import.meta.url));
+  const defaultRepoRoot = resolve(scriptsDir, '..', '..');
+  const rootArg = args.find((a) => a.startsWith('--root='));
+  const targetRoot = rootArg ? resolve(rootArg.slice('--root='.length)) : defaultRepoRoot;
+
+  const files = collectRepoFixtureFiles(targetRoot);
+  const violations = [];
+  for (const f of files) {
+    const raw = readFileSync(f.fullPath, 'utf8');
+    const hits = scanTextForSecrets(raw);
+    for (const hit of hits) {
+      violations.push({ ...hit, relPath: f.relPath });
+    }
+  }
+
+  if (violations.length > 0) {
+    for (const v of violations) {
+      console.error(
+        `::error file=${v.relPath},title=Unredacted Secret Pattern in Fixture::Detected ${v.kind} (len=${v.length}, ${v.preview}) in ${v.relPath}. Replace with a deterministic REDACTED placeholder.`,
+      );
+    }
+    process.exit(1);
+  }
+
+  console.log(`✔ Verified 0 unredacted secret patterns across ${files.length} fixture/testdata files.`);
+}

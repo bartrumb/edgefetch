@@ -18,12 +18,13 @@ Extracts repository, pull request, and issue metadata from Bitbucket Cloud REST 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bitbucket-cloud#twin-0` | hosts: `api.bitbucket.org`, prefix: `/2.0/repositories/` | `legacy/bitbucket_json` ([wave3DevFormatBitbucketJSON](../../../wave3_dev_infra.go#L749-L915)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `twin` | `bitbucket-cloud#twin-1` | hosts: `bitbucket.org`, `/{ws}/{repo}` | `legacy/bitbucket_json` ([wave3DevFormatBitbucketJSON](../../../wave3_dev_infra.go#L749-L915)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `bitbucket-cloud` | hosts: `bitbucket.org` | `legacy/bitbucket_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L934-L978)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `bitbucket-cloud#twin-0` | hosts: `api.bitbucket.org`, prefix: `/2.0/repositories/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `bitbucket-cloud#twin-1` | hosts: `bitbucket.org`, `/{ws}/{repo}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `bitbucket-cloud` | hosts: `bitbucket.org` | `legacy/bitbucket_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L666-L710)) | Migrate me: `needs-primitive:negative-shell-guard` — Live bitbucket.org serves a CSR SPA shell without extractable SSR HTML; kept on Go shared doc-prose fallback per fixture gate. |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-repo.json`](./fixtures/api-repo.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

@@ -17,7 +17,7 @@ Extracts Trustpilot business summary and review records from __NEXT_DATA__ or JS
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `trustpilot` | hosts: `trustpilot.com, www.trustpilot.com` | `legacy/trustpilot_html` ([runTrustpilotHTML](../../../wave2b_search_reviews_locators.go#L1717-L1821)) | Migrate me: `needs-primitive:hydration-balanced-json` |
+| `html` | `trustpilot` | hosts: `trustpilot.com, www.trustpilot.com` | `legacy/trustpilot_html` ([runTrustpilotHTML](../../../wave2b_search_reviews_locators.go#L1716-L1820)) | Migrate me: `needs-primitive:hydration-balanced-json` |
 
 ## Fixtures & Testing
 

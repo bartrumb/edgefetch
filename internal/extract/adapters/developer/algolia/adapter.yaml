@@ -35,9 +35,11 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/algolia_search
+    justification: "Shared with platform_twins.go POST search companion discovery and handles multi-index dynamic hit field fallbacks."
 
 htmlRoutes:
   - id: algolia
     match:
       exactSegments: false
     uses: legacy/algolia_html
+    justification: "No-op HTML companion placeholder; extraction occurs via platform_twins.go Algolia index query upgrade."

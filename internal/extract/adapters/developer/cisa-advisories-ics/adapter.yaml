@@ -28,6 +28,7 @@ routes:
       accept: application/rss+xml
       maxBytes: 2097152
     uses: legacy/cisa_advisories_rss
+    justification: "Extracts regex CVE arrays (cves: []string) and embedded GitHub cisagov/CSAF JSON links from RSS item descriptions."
 
 htmlRoutes:
   - id: cisa-advisories-ics
@@ -40,3 +41,4 @@ htmlRoutes:
         - pathPrefix: /news-events/
         - pathPrefix: /cybersecurity-advisories
     uses: legacy/cisa_advisories_html
+    justification: "Extracts deduplicated CVE ID arrays (cves: []string) across full CISA Drupal 11 advisory HTML."

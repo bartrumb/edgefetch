@@ -18,7 +18,7 @@ Extracts public Salesforce Knowledge and Experience Cloud articles when SSR/hydr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `salesforce-knowledge` | `*` | `legacy/salesforce_knowledge_html` ([runSalesforceKnowledgeHTML](../../../wave2b_help_centers.go#L1903-L2068)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `salesforce-knowledge` | `*` | `legacy/salesforce_knowledge_html` ([runSalesforceKnowledgeHTML](../../../wave2b_help_centers.go#L1903-L2068)) | `needs-code:complex-graph-or-state-machine` — Extracts hydrated Salesforce Experience Cloud / Aura KB articles while distinguishing header /s/login links from login walls. |
 
 ## Fixtures & Testing
 

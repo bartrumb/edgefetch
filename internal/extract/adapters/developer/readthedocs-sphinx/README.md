@@ -5,7 +5,7 @@ Universal HTML extractor for Sphinx and Read the Docs documentation sites (reque
 
 - **ID:** `readthedocs-sphinx`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `docs.python.org`, `numpy.org`, `matplotlib.org`
@@ -19,7 +19,7 @@ Universal HTML extractor for Sphinx and Read the Docs documentation sites (reque
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `readthedocs-sphinx` | `*` | `legacy/readthedocs_sphinx_html` ([wave2dDevRunSphinxHTML](../../../wave2d_dev.go#L1142-L1211)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `html` | `readthedocs-sphinx` | `/{reqPath...}` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

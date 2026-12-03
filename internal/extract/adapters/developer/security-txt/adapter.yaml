@@ -24,3 +24,4 @@ routes:
       accept: text/plain
       maxBytes: 262144
     uses: legacy/security_txt_text
+    justification: "Strips OpenPGP cleartext armor/signatures, validates RFC 9116 Contact schemes, and emits multi-value string-slice records."

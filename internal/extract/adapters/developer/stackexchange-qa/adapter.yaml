@@ -125,7 +125,7 @@ extract:
             - "owner.display_name"
           format: strip_tags
         scoreLabel:
-          template: "{ansScore} — by {ansAuthor}"
+          template: "{ansScore} \u2014 by {ansAuthor}"
           whenVars:
             - ansAuthor
           fallbackVar: ansScore
@@ -147,3 +147,4 @@ htmlRoutes:
         - param: qid
           charset: digits
     uses: legacy/stackexchange_html
+    justification: "Extracts Stack Exchange question + accepted/top-voted answers with vote scores, comment threads, and code-block preservation."

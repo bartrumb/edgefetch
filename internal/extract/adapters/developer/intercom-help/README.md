@@ -19,7 +19,7 @@ Extracts Intercom Help Center articles and collections from __NEXT_DATA__ hydrat
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `intercom-help` | `*` | `legacy/intercom_help_html` ([runIntercomHelpHTML](../../../wave2b_help_centers.go#L959-L1242)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `intercom-help` | `*` | `legacy/intercom_help_html` ([runIntercomHelpHTML](../../../wave2b_help_centers.go#L959-L1242)) | `needs-code:complex-graph-or-state-machine` — Recursively renders nested Intercom __NEXT_DATA__ articleContent blocks past >220 KiB head markup while ignoring intl 404 strings. |
 
 ## Fixtures & Testing
 

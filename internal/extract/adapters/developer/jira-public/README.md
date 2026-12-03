@@ -20,12 +20,13 @@ Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `jira-public` | prefix: `/rest/api/2/issue/` \| prefix: `/rest/api/3/issue/` \| prefix: `/jira/rest/api/2/issue/` \| prefix: `/jira/rest/api/3/issue/` | `legacy/jira_public_json` ([wave3DevFormatJiraJSON](../../../wave3_dev_infra.go#L1558-L1679)) | Migrate me: `needs-primitive:multi-shape-dispatch` |
-| `html` | `jira-public` | prefix: `/browse/` \| prefix: `/jira/browse/` | `legacy/jira_public_html` ([wave3DevExtractJiraHTML](../../../wave3_dev_infra.go#L1681-L1736)) | Migrate me: `needs-primitive:negative-shell-guard` |
+| `twin` | `jira-public` | prefix: `/rest/api/2/issue/` \| prefix: `/rest/api/3/issue/` \| prefix: `/jira/rest/api/2/issue/` \| prefix: `/jira/rest/api/3/issue/` | `legacy/jira_public_json` ([wave3DevFormatJiraJSON](../../../wave3_dev_infra.go#L1117-L1238)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Walks recursive Jira v3 Atlassian Document Format (ADF) trees and preserves universal-host issue URLs. |
+| `html` | `jira-public` | prefix: `/browse/` \| prefix: `/jira/browse/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/jira-browse-html.json`](./fixtures/jira-browse-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- jira-public

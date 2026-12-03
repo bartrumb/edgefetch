@@ -27,6 +27,7 @@ routes:
       accept: application/json
       maxBytes: 4194304
     uses: legacy/cisa_kev_json
+    justification: "Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over the full CISA KEV catalog."
 
   - match:
       hosts:
@@ -41,6 +42,7 @@ routes:
       accept: text/plain
       maxBytes: 4194304
     uses: legacy/cisa_kev_csv
+    justification: "Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over CISA KEV CSV rows."
 
 htmlRoutes:
   - id: cisa-kev
@@ -52,3 +54,4 @@ htmlRoutes:
       pathEquals:
         - /known-exploited-vulnerabilities-catalog
     uses: legacy/cisa_kev_html
+    justification: "Extracts CISA KEV catalog HTML with IncludeImages=false to strip government banner/icon SVGs."

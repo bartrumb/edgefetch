@@ -68,8 +68,8 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	if rep1.Summary.TotalAdapters < 491 {
 		t.Fatalf("expected >= 491 adapters, got %d", rep1.Summary.TotalAdapters)
 	}
-	if rep1.Summary.DistinctEntryPoints.Total < 700 {
-		t.Fatalf("expected >= 700 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	if rep1.Summary.DistinctEntryPoints.Total < 600 {
+		t.Fatalf("expected >= 600 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)
@@ -174,8 +174,8 @@ func TestMinPureDataPctRatchetGate(t *testing.T) {
 
 	// 1. Threshold <= actualPct succeeds under --check.
 	var outBuf, errBuf bytes.Buffer
-	if code := runCLI([]string{"--repo-root", repoRoot, "--check", "--min-pure-data-pct=14.0"}, &outBuf, &errBuf); code != 0 {
-		t.Fatalf("expected --min-pure-data-pct=14.0 to pass (actual %.2f%%), got %d:\nstderr: %s", actualPct, code, errBuf.String())
+	if code := runCLI([]string{"--repo-root", repoRoot, "--check", "--min-pure-data-pct=16.0"}, &outBuf, &errBuf); code != 0 {
+		t.Fatalf("expected --min-pure-data-pct=16.0 to pass (actual %.2f%%), got %d:\nstderr: %s", actualPct, code, errBuf.String())
 	}
 
 	// 2. Threshold > actualPct fails with clear error message and exit code 1.

@@ -18,9 +18,9 @@ Extracts cross-distribution package versions from Repology API v1 and project HT
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `repology#twin-0` | hosts: `repology.org`, prefix: `/api/v1/project/` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L2601-L2736)) | Migrate me: `needs-primitive:array-sort` |
-| `twin` | `repology#twin-1` | hosts: `repology.org`, `/project/{project}` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L2601-L2736)) | Migrate me: `needs-primitive:array-sort` |
-| `html` | `repology` | hosts: `repology.org` | `legacy/repology_html` ([wave2dDevRunRepologyHTML](../../../wave2d_dev.go#L2738-L2786)) | Migrate me: `needs-primitive:html-table-kv` |
+| `twin` | `repology#twin-0` | hosts: `repology.org`, prefix: `/api/v1/project/` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L2119-L2254)) | Migrate me: `needs-primitive:array-sort` — Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation. |
+| `twin` | `repology#twin-1` | hosts: `repology.org`, `/project/{project}` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L2119-L2254)) | Migrate me: `needs-primitive:array-sort` — Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation. |
+| `html` | `repology` | hosts: `repology.org` | `legacy/repology_html` ([wave2dDevRunRepologyHTML](../../../wave2d_dev.go#L2256-L2304)) | Migrate me: `needs-primitive:html-table-kv` — Disallowed by repology.org/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate. |
 
 ## Fixtures & Testing
 

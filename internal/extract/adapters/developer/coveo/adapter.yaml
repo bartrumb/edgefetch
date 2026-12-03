@@ -26,9 +26,11 @@ routes:
       requires_page_key_opt_in: true
       auth_mode: page-key
     uses: legacy/coveo
+    justification: "Extracts free-text query terms from arbitrary request URL query params without restricting route matching; shared with platform_twins.go."
 
 htmlRoutes:
   - id: coveo
     match:
       exactSegments: false
     uses: legacy/coveo_html
+    justification: "No-op HTML companion placeholder; extraction occurs via platform_twins.go Coveo search upgrade."

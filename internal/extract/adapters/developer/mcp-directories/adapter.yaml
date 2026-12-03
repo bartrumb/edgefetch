@@ -27,6 +27,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/smithery_registry_json
+    justification: "Emits typed boolean untrusted=true and remotes[] security invariants required by discover_mcps and Vault guard."
 
   - match:
       hosts:
@@ -48,6 +49,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/smithery_registry_json
+    justification: "Emits typed boolean untrusted=true and remotes[] security invariants required by discover_mcps and Vault guard."
 
   - match:
       hosts:
@@ -65,6 +67,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/smithery_registry_json
+    justification: "Emits typed boolean untrusted=true and remotes[] security invariants required by discover_mcps and Vault guard."
 
 htmlRoutes:
   - id: mcp-directories
@@ -74,6 +77,7 @@ htmlRoutes:
       pathPrefix: /mcp/servers
       exactSegments: false
     uses: legacy/mcp_directory_html
+    justification: "Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps."
 
   - id: mcp-directories
     match:
@@ -83,6 +87,7 @@ htmlRoutes:
       pathPrefix: /servers
       exactSegments: false
     uses: legacy/mcp_directory_html
+    justification: "Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps."
 
   - id: mcp-directories
     match:
@@ -90,3 +95,4 @@ htmlRoutes:
         - smithery.ai
       exactSegments: false
     uses: legacy/mcp_directory_html
+    justification: "Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps."

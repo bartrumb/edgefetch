@@ -63,9 +63,11 @@ routes:
       accept: application/json
       maxBytes: 524288
     uses: legacy/bosch_ebike_error_code_json
+    justification: "Emits typed boolean hidden field in records and decodes Bosch CMS structured error-code blocks."
 
 htmlRoutes:
   - id: bosch-ebike-help
     match:
       exactSegments: false
     uses: legacy/bosch_help_html
+    justification: "Rescues streamed React Suspense $RC(\"B:x\",\"S:x\") template slots before FAQ/article DOM extraction."

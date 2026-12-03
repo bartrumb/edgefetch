@@ -19,7 +19,7 @@ Extracts Help Scout Docs knowledge base articles and collections from server-ren
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `helpscout-docs` | `*` | `legacy/helpscout_docs_html` ([runHelpScoutDocsHTML](../../../wave2b_help_centers.go#L1245-L1408)) | `needs-code:complex-graph-or-state-machine` |
+| `html` | `helpscout-docs` | `*` | `legacy/helpscout_docs_html` ([runHelpScoutDocsHTML](../../../wave2b_help_centers.go#L1245-L1408)) | `needs-code:complex-graph-or-state-machine` — Combines Help Scout BreadcrumbList JSON-LD paths with #fullArticle DOM extraction and separator-anchored 404 title guards. |
 
 ## Fixtures & Testing
 

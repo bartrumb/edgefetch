@@ -154,7 +154,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 
 	// #317 mitre-attack STIX Range route & index.json route
 	att := byID["mitre-attack"]
-	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json"); !ok || tm.ExtractMode() != "mitre_attack_index_json" {
+	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("mitre-attack index.json route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SecResolveManifest(t, att, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"); !ok || tm.RouteExtractTextMode() != "mitre_attack_stix_bundle" || tm.EffectiveMaxBytes() != 1048576 || tm.route.Twin.Headers["Range"] != "bytes=0-524287" {
@@ -230,15 +230,18 @@ func TestWave3SecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("first_epss_json must reject empty data")
 	}
 
-	// 3. #317 mitre_attack_index_json + mitre_attack_stix_bundle (2 MiB Range-truncated prefix scan < 25ms)
+	// 3. #317 mitre-attack index.json (dslV2) + mitre_attack_stix_bundle (2 MiB Range-truncated prefix scan < 25ms)
 	idxPayload := `{"name":"ATT&CK STIX Collections","collections":[{"id":"x-mitre-collection--1","name":"Enterprise ATT&CK","versions":[{"version":"16.1","modified":"2026-10-31T00:00:00Z","url":"https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/enterprise-attack/enterprise-attack.json"}]}]}`
-	idxRaw, idxOK := FormatWave3SecurityIntelJSONMode("mitre_attack_index_json", []byte(idxPayload), nil, "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json")
-	if !idxOK {
-		t.Fatalf("mitre_attack_index_json failed")
+	attIdxMatch, okAttIdx := ResolveDeclarativeTwin("https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json")
+	if !okAttIdx || attIdxMatch == nil {
+		t.Fatalf("expected mitre-attack index.json twin match")
 	}
-	idxDoc := wave3SecDecodeDoc(t, idxRaw)
+	idxDoc, idxOK := attIdxMatch.Format(idxPayload)
+	if !idxOK || idxDoc == nil {
+		t.Fatalf("mitre-attack index.json dslV2 failed")
+	}
 	if !strings.Contains(idxDoc.Markdown, "Enterprise ATT&CK") || len(idxDoc.Records) != 1 {
-		t.Fatalf("unexpected mitre_attack_index_json doc: %+v", idxDoc)
+		t.Fatalf("unexpected mitre-attack index.json doc: %+v", idxDoc)
 	}
 
 	var stixBuf strings.Builder
@@ -276,10 +279,14 @@ func TestWave3SecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("mitre_cwe_json failed")
 	}
 
-	// 5. #319 cve_org_json
+	// 5. #319 cve-org (dslV2)
 	cvePayload := `{"dataType":"CVE_RECORD","cveMetadata":{"cveId":"CVE-2024-3094","state":"PUBLISHED","assignerShortName":"redhat","datePublished":"2024-03-29T18:00:00Z"},"containers":{"cna":{"title":"XZ Utils backdoor","descriptions":[{"lang":"en","value":"Backdoor in liblzma."}],"metrics":[{"cvssV3_1":{"baseScore":10.0,"baseSeverity":"CRITICAL","vectorString":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H"}}]}}}`
-	if cveRaw, ok := FormatWave3SecurityIntelJSONMode("cve_org_json", []byte(cvePayload), nil, "https://cveawg.mitre.org/api/cve/CVE-2024-3094"); !ok || !strings.Contains(cveRaw, "CVE-2024-3094") || !strings.Contains(cveRaw, "CRITICAL") {
-		t.Fatalf("cve_org_json failed")
+	cveMatch, okCveM := ResolveDeclarativeTwin("https://cveawg.mitre.org/api/cve/CVE-2024-3094")
+	if !okCveM || cveMatch == nil {
+		t.Fatalf("expected cve-org twin match")
+	}
+	if cveDoc, ok := cveMatch.Format(cvePayload); !ok || cveDoc == nil || !strings.Contains(cveDoc.Markdown, "CVE-2024-3094") || !strings.Contains(cveDoc.Markdown, "CRITICAL") {
+		t.Fatalf("cve-org dslV2 failed: ok=%v doc=%+v", ok, cveDoc)
 	}
 
 	// 6. #320 cisa_advisories_rss

@@ -18,12 +18,13 @@ Extracts Ansible collection metadata from galaxy.ansible.com v3 JSON API and Pup
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ansible-puppet-forge#twin-0` | hosts: `galaxy.ansible.com`, prefix: `/api/v3/` | `legacy/ansible_galaxy_json` ([wave3DevFormatAnsibleGalaxyJSON](../../../wave3_dev_infra.go#L2402-L2474)) | Migrate me: `needs-primitive:date-format` |
-| `twin` | `ansible-puppet-forge#twin-1` | hosts: `forgeapi.puppet.com`, prefix: `/v3/modules/` | `legacy/puppet_forge_json` ([wave3DevFormatPuppetForgeJSON](../../../wave3_dev_infra.go#L2476-L2562)) | Migrate me: `needs-primitive:date-format` |
-| `html` | `ansible-puppet-forge` | hosts: `forge.puppet.com`, prefix: `/modules/` | `legacy/puppet_forge_html` ([wave3DevExtractPuppetForgeHTML](../../../wave3_dev_infra.go#L2717-L2761)) | `needs-code:streaming-partial-json` |
+| `twin` | `ansible-puppet-forge#twin-0` | hosts: `galaxy.ansible.com`, prefix: `/api/v3/`, `/{reqPath...}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `ansible-puppet-forge#twin-1` | hosts: `forgeapi.puppet.com`, prefix: `/v3/modules/` | `legacy/puppet_forge_json` ([wave3DevFormatPuppetForgeJSON](../../../wave3_dev_infra.go#L1610-L1696)) | Migrate me: `needs-primitive:date-format` — Disallowed by forgeapi.puppet.com/robots.txt so no live fixture can be recorded; kept on Go legacy formatter per fixture gate. |
+| `html` | `ansible-puppet-forge` | hosts: `forge.puppet.com`, prefix: `/modules/` | `legacy/puppet_forge_html` ([wave3DevExtractPuppetForgeHTML](../../../wave3_dev_infra.go#L1851-L1895)) | `needs-code:streaming-partial-json` — Streams multi-megabyte Puppet Forge __NEXT_DATA__ JSON via json.Decoder skipping bulk release/README fields within strict 25ms latency budget. |
 
 ## Fixtures & Testing
 
+- [`fixtures/ansible-galaxy.json`](./fixtures/ansible-galaxy.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

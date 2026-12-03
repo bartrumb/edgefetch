@@ -111,9 +111,7 @@ func IsWave2dDevJSONMode(mode string) bool {
 	switch mode {
 	case "deps_dev_json",
 		"libraries_io_json",
-		"pubdev_json",
 		"anaconda_json",
-		"flathub_json",
 		"snapcraft_json",
 		"aur_json",
 		"winget_json",
@@ -150,12 +148,8 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 		doc, handled = wave2dDevFormatDepsDevJSON(parsed, origURL)
 	case "libraries_io_json":
 		doc, handled = wave2dDevFormatLibrariesIOJSON(parsed, origURL)
-	case "pubdev_json":
-		doc, handled = wave2dDevFormatPubDevJSON(parsed, origURL)
 	case "anaconda_json":
 		doc, handled = wave2dDevFormatAnacondaJSON(parsed, origURL)
-	case "flathub_json":
-		doc, handled = wave2dDevFormatFlathubJSON(parsed, origURL)
 	case "snapcraft_json":
 		doc, handled = wave2dDevFormatSnapcraftJSON(parsed, origURL)
 	case "aur_json":
@@ -216,9 +210,6 @@ func FormatWave2dDevTextDoc(mode string, rawBody string, params map[string]strin
 func IsWave2dDevHTMLMode(mode string) bool {
 	switch mode {
 	case "deps_dev_html",
-		"docs_rs_html",
-		"readthedocs_sphinx_html",
-		"javadoc_dokka_html",
 		"cran_html",
 		"cocoapods_html",
 		"chocolatey_html",
@@ -262,12 +253,6 @@ func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID s
 	switch mode {
 	case "deps_dev_html":
 		out = wave2dDevRunDepsDevHTML(rawHTML, trimmedBase, extractorID)
-	case "docs_rs_html":
-		out = wave2dDevRunDocsRsHTML(rawHTML, trimmedBase, u.Path, extractorID)
-	case "readthedocs_sphinx_html":
-		out = wave2dDevRunSphinxHTML(rawHTML, trimmedBase, host, extractorID)
-	case "javadoc_dokka_html":
-		out = wave2dDevRunJavadocDokkaHTML(rawHTML, trimmedBase, host, extractorID)
 	case "cran_html":
 		out = wave2dDevRunCranHTML(rawHTML, trimmedBase, extractorID)
 	case "cocoapods_html":
@@ -295,7 +280,7 @@ func Wave2dDevRunHTML(mode string, rawHTML string, baseURL string, extractorID s
 		return nil
 	}
 	switch mode {
-	case "readthedocs_sphinx_html", "javadoc_dokka_html", "api_docs_portal_html":
+	case "api_docs_portal_html":
 	default:
 		if waveCommonHasNegativeShell("", rawHTML, "", trimmedBase, &wave2dDevNegShellOpts) {
 			return nil
@@ -308,12 +293,6 @@ func wave2dDevDefaultExtractorID(mode string) string {
 	switch mode {
 	case "deps_dev_html":
 		return "deps-dev"
-	case "docs_rs_html":
-		return "docs-rs"
-	case "readthedocs_sphinx_html":
-		return "readthedocs-sphinx"
-	case "javadoc_dokka_html":
-		return "javadoc-dokka"
 	case "cran_html", "cocoapods_html":
 		return "lang-registry-pack"
 	case "chocolatey_html", "snapcraft_html":
@@ -1060,155 +1039,7 @@ func wave2dDevSelectLibrariesIOVersion(obj map[string]any) string {
 
 // ── #171 docs.rs SSR HTML ───────────────────────────────────────────────────────────────────────
 
-func wave2dDevRunDocsRsHTML(rawHTML, baseURL, urlPath, extractorID string) *DeclarativePostFetchResult {
-	lowPath := strings.ToLower(urlPath)
-	if strings.HasPrefix(lowPath, "/releases") || strings.Contains(lowPath, "/^") || strings.Contains(lowPath, "/%5e") || strings.Contains(lowPath, "/~") {
-		return nil
-	}
-	probe := rawHTML
-	if len(probe) > 64*1024 {
-		probe = probe[:64*1024]
-	}
-	isRustdoc := indexFoldASCIIExtract(probe, `name="generator" content="rustdoc"`) >= 0 || indexFoldASCIIExtract(probe, "rustdoc-main") >= 0
-	cleaned := stripScriptsStylesNoscriptDeclHTML(rawHTML)
-	doc := ParseHTMLDoc(cleaned, wave2dDevMaxHTMLBytes)
-
-	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
-		doc.Text("h1"),
-		doc.AttrOf(`meta[property="og:title"]`, "content"),
-		doc.Text("title"),
-	), 280)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
-		return nil
-	}
-	desc := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
-		doc.Text(".crate-description"),
-		doc.AttrOf(`meta[name="description"]`, "content"),
-		doc.AttrOf(`meta[property="og:description"]`, "content"),
-	), 800)
-
-	var bodyParts []string
-	if isRustdoc {
-		for _, sel := range []string{".docblock", "section#main-content", "main"} {
-			if t := SanitizeSchemaPlainField(doc.Text(sel), 6000); t != "" {
-				bodyParts = append(bodyParts, t)
-				break
-			}
-		}
-	} else {
-		for _, sel := range []string{".package-details", ".crate-details", "main", ".pure-g"} {
-			if t := SanitizeSchemaPlainField(doc.Text(sel), 6000); t != "" {
-				bodyParts = append(bodyParts, t)
-				break
-			}
-		}
-	}
-	if desc == "" && len(bodyParts) == 0 {
-		return nil
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if isRustdoc {
-		bullets = append(bullets, "- **Format**: rustdoc")
-	} else {
-		bullets = append(bullets, "- **Format**: docs.rs crate overview")
-	}
-	bullets = append(bullets, "- **URL**: "+baseURL)
-	blocks = append(blocks, strings.Join(bullets, "\n"))
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if len(bodyParts) > 0 {
-		blocks = append(blocks, strings.Join(bodyParts, "\n\n"))
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(desc, 300),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       wave2dDevExtractTrustedDomainLinksFromDoc(doc, "docs.rs"),
-		Records:     []map[string]any{{"source": extractorID, "title": title, "url": baseURL}},
-		Total:       wave2dDevIntPtr(1),
-		Returned:    wave2dDevIntPtr(1),
-		Truncated:   wave2dDevBoolPtr(false),
-	}
-}
-
 // ── #172 Read the Docs & Sphinx Universal HTML ──────────────────────────────────────────────────
-
-func wave2dDevRunSphinxHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
-	probe := rawHTML
-	if len(probe) > 128*1024 {
-		probe = probe[:128*1024]
-	}
-	isKnownHost := wave2dDevHostMatchesAny(host, "readthedocs.io", "docs.python.org")
-	hasSphinxMarker := indexFoldASCIIExtract(probe, "data-content_root") >= 0 ||
-		indexFoldASCIIExtract(probe, "documentation_options.js") >= 0 ||
-		indexFoldASCIIExtract(probe, "doctools.js") >= 0 ||
-		indexFoldASCIIExtract(probe, "sphinxsidebar") >= 0 ||
-		indexFoldASCIIExtract(probe, "wy-nav-content") >= 0 ||
-		indexFoldASCIIExtract(probe, "pydata-sphinx-theme") >= 0 ||
-		indexFoldASCIIExtract(probe, "readthedocs-flyout") >= 0 ||
-		indexFoldASCIIExtract(probe, `name="generator" content="sphinx`) >= 0
-	if !isKnownHost && !hasSphinxMarker {
-		return nil
-	}
-	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2dDevNegShellOpts) {
-		return nil
-	}
-
-	cleaned := stripScriptsStylesNoscriptDeclHTML(rawHTML)
-	doc := ParseHTMLDoc(cleaned, wave2dDevMaxHTMLBytes)
-	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
-		doc.Text("h1"),
-		doc.Text("title"),
-		doc.AttrOf(`meta[property="og:title"]`, "content"),
-	), 280)
-	title = strings.TrimSpace(strings.TrimSuffix(title, "¶"))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) || waveCommonIsGenericTitle(title, &wave2dDevTitleOpts) {
-		return nil
-	}
-
-	body := ""
-	for _, sel := range []string{`div[role="main"]`, ".document", ".wy-nav-content", "article.bd-article", "main", "article"} {
-		if t := SanitizeSchemaPlainField(doc.Text(sel), 10000); len(t) > len(body) {
-			body = t
-			if len(body) >= 80 {
-				break
-			}
-		}
-	}
-	body = strings.ReplaceAll(body, "¶", "")
-	body = strings.TrimSpace(body)
-	if body == "" {
-		return nil
-	}
-
-	desc := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
-		doc.AttrOf(`meta[name="description"]`, "content"),
-		doc.AttrOf(`meta[property="og:description"]`, "content"),
-	), 500)
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	blocks = append(blocks, "- **Engine**: Sphinx / Read the Docs\n- **URL**: "+baseURL)
-	blocks = append(blocks, body)
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       wave2dDevExtractTrustedDomainLinksFromDoc(doc, host),
-		Records:     []map[string]any{{"source": extractorID, "title": title, "url": baseURL}},
-		Total:       wave2dDevIntPtr(1),
-		Returned:    wave2dDevIntPtr(1),
-		Truncated:   wave2dDevBoolPtr(false),
-	}
-}
 
 // ── #173 Javadoc & Kotlin Dokka ─────────────────────────────────────────────────────────────────
 
@@ -1296,196 +1127,7 @@ func wave2dDevFormatJavadocElementListText(rawBody, origURL string) (*Declarativ
 	return doc, true
 }
 
-func wave2dDevRunJavadocDokkaHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
-	probe := rawHTML
-	if len(probe) > 128*1024 {
-		probe = probe[:128*1024]
-	}
-	isJavadoc := indexFoldASCIIExtract(probe, "generated by javadoc") >= 0 ||
-		indexFoldASCIIExtract(probe, `content="javadoc/`) >= 0 ||
-		indexFoldASCIIExtract(probe, "class-description") >= 0 ||
-		indexFoldASCIIExtract(probe, "method-summary") >= 0
-	isDokka := indexFoldASCIIExtract(probe, "dokka") >= 0 ||
-		indexFoldASCIIExtract(probe, "data-dokka") >= 0 ||
-		indexFoldASCIIExtract(probe, "platform-hinted") >= 0 ||
-		(wave2dDevHostMatchesAny(host, "kotlinlang.org") && indexFoldASCIIExtract(probe, "symbol monospace") >= 0)
-	if !isJavadoc && !isDokka {
-		return nil
-	}
-	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2dDevNegShellOpts) {
-		return nil
-	}
-
-	const javadocCap = 128 * 1024
-	bounded := rawHTML
-	if len(bounded) > javadocCap {
-		bounded = truncateUTF8SafeFullDocGo(bounded, javadocCap)
-	}
-	cleaned := stripScriptsStylesNoscriptDeclHTML(bounded)
-	doc := ParseHTMLDoc(cleaned, javadocCap)
-	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
-		doc.Text("h1"),
-		doc.Text("title"),
-		doc.AttrOf(`meta[property="og:title"]`, "content"),
-	), 280)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave2dDevTitleOpts) {
-		return nil
-	}
-
-	sig := ""
-	for _, sel := range []string{".type-signature", ".signature", ".symbol.monospace", "div.header .sub-title"} {
-		if t := SanitizeSchemaPlainField(doc.Text(sel), 600); t != "" {
-			sig = t
-			break
-		}
-	}
-	desc := ""
-	for _, sel := range []string{".class-description .block", ".content .paragraph", ".block"} {
-		if t := SanitizeSchemaPlainField(doc.Text(sel), 8000); len(t) > len(desc) {
-			desc = t
-		}
-	}
-	if len(desc) < 20 {
-		for _, sel := range []string{"main", "article"} {
-			if t := SanitizeSchemaPlainField(doc.Text(sel), 8000); len(t) > len(desc) {
-				desc = t
-				break
-			}
-		}
-	}
-	if sig == "" && desc == "" {
-		return nil
-	}
-
-	engine := "Javadoc"
-	if isDokka {
-		engine = "Kotlin Dokka"
-	}
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	blocks = append(blocks, "- **Engine**: "+engine+"\n- **URL**: "+baseURL)
-	if sig != "" {
-		blocks = append(blocks, "```\n"+sig+"\n```")
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: sliceRunesMax(desc, 300),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       wave2dDevExtractTrustedDomainLinksFromDoc(doc, host),
-		Records:     []map[string]any{{"source": extractorID, "engine": engine, "title": title, "url": baseURL}},
-		Total:       wave2dDevIntPtr(1),
-		Returned:    wave2dDevIntPtr(1),
-		Truncated:   wave2dDevBoolPtr(false),
-	}
-}
-
 // ── #174 Language Registry Pack (pub.dev, Anaconda, CRAN HTML, CocoaPods HTML) ──────────────────
-
-func wave2dDevFormatPubDevJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
-		return nil, false
-	}
-	name := wave2dDevPlain(obj["name"], 160)
-	if name == "" {
-		return nil, false
-	}
-
-	latestObj, _ := obj["latest"].(map[string]any)
-	latestVer := ""
-	if latestObj != nil {
-		latestVer = wave2dPlainVersion(latestObj["version"])
-	}
-	if latestVer == "" || wave2dDevIsPrerelease(latestVer) {
-		var vers []string
-		if arr, okV := obj["versions"].([]any); okV {
-			for _, el := range arr {
-				if vm, okVM := el.(map[string]any); okVM {
-					if v := wave2dPlainVersion(vm["version"]); v != "" {
-						vers = append(vers, v)
-					}
-				}
-			}
-		}
-		if picked := wave2dDevPickNewestStableVersion(vers); picked != "" && (!wave2dDevIsPrerelease(picked) || latestVer == "") {
-			latestVer = picked
-		}
-	}
-	if latestVer == "" {
-		return nil, false
-	}
-
-	pubspec, _ := latestObj["pubspec"].(map[string]any)
-	desc := ""
-	homepage := ""
-	repoURL := ""
-	if pubspec != nil {
-		desc = wave2dDevPlain(pubspec["description"], 800)
-		homepage = wave2dDevValidHTTPS(wave2dDevPlain(pubspec["homepage"], 400))
-		repoURL = wave2dDevValidHTTPS(wave2dDevPlain(pubspec["repository"], 400))
-	}
-	pubAt := ""
-	if latestObj != nil {
-		pubAt = wave2dDevNormalizeDate(wave2dDevPlain(latestObj["published"], 48))
-	}
-	pkgURL := "https://pub.dev/packages/" + url.PathEscape(name)
-
-	title := name + " " + latestVer + " (Dart pub.dev)"
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	bullets = append(bullets, "- **Install**: `dart pub add "+name+"`")
-	bullets = append(bullets, "- **Latest Stable**: `"+latestVer+"`")
-	if pubAt != "" {
-		bullets = append(bullets, "- **Published**: "+pubAt)
-	}
-	if homepage != "" {
-		bullets = append(bullets, "- **Homepage**: "+homepage)
-	}
-	if repoURL != "" {
-		bullets = append(bullets, "- **Repository**: "+repoURL)
-	}
-	blocks = append(blocks, strings.Join(bullets, "\n"))
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-
-	var links []string
-	links = append(links, pkgURL)
-	if homepage != "" {
-		links = append(links, homepage)
-	}
-	if repoURL != "" {
-		links = append(links, repoURL)
-	}
-
-	rec := map[string]any{
-		"source":    "lang-registry-pack",
-		"ecosystem": "pub.dev",
-		"name":      name,
-		"version":   latestVer,
-		"url":       pkgURL,
-	}
-	if pubAt != "" {
-		rec["publishedAt"] = pubAt
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(desc, 300),
-		PublishedTime: pubAt,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave2dDevIntPtr(1),
-		Returned:      wave2dDevIntPtr(1),
-		Truncated:     wave2dDevBoolPtr(false),
-	}, true
-}
 
 func wave2dDevFormatAnacondaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
@@ -1728,130 +1370,6 @@ func wave2dDevRunCocoaPodsHTML(rawHTML, baseURL, extractorID string) *Declarativ
 }
 
 // ── #175 OS Package Pack (Flathub, Snapcraft, AUR, Winget, Chocolatey) ──────────────────────────
-
-func wave2dDevFormatFlathubJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
-		return nil, false
-	}
-	appID := wave2dDevPlain(obj["id"], 160)
-	name := wave2dDevFirstNonEmpty(wave2dDevPlain(obj["name"], 160), appID)
-	if name == "" {
-		return nil, false
-	}
-	summary := wave2dDevPlain(obj["summary"], 400)
-	desc := wave2dDevHTMLFragmentToPlain(jsonScalarToString(obj["description"]), 2000)
-	devName := wave2dDevPlain(obj["developer_name"], 160)
-	license := wave2dDevPlain(obj["project_license"], 160)
-	cats := wave2dDevStringSlice(obj["categories"], 8)
-
-	ver := ""
-	pubDate := ""
-	if rels, okR := obj["releases"].([]any); okR && len(rels) > 0 {
-		var stableVers, allVers []string
-		dateByVer := make(map[string]string)
-		for _, el := range rels {
-			rm, okRM := el.(map[string]any)
-			if !okRM {
-				continue
-			}
-			rv := wave2dPlainVersion(rm["version"])
-			if rv == "" {
-				continue
-			}
-			rType := strings.ToLower(wave2dDevPlain(rm["type"], 32))
-			rDate := wave2dDevUnixToISO(rm["timestamp"])
-			if rDate == "" {
-				rDate = wave2dDevNormalizeDate(wave2dDevPlain(rm["date"], 48))
-			}
-			if rDate != "" {
-				dateByVer[rv] = rDate
-			}
-			allVers = append(allVers, rv)
-			if (rType == "" || rType == "stable") && !wave2dDevIsPrerelease(rv) {
-				stableVers = append(stableVers, rv)
-			}
-		}
-		if len(stableVers) > 0 {
-			ver = wave2dDevPickNewestStableVersion(stableVers)
-		} else {
-			ver = wave2dDevPickNewestStableVersion(allVers)
-		}
-		pubDate = dateByVer[ver]
-	}
-
-	homeURL := ""
-	if urls, okU := obj["urls"].(map[string]any); okU {
-		homeURL = wave2dDevValidHTTPS(wave2dDevPlain(urls["homepage"], 400))
-	}
-
-	title := name
-	if ver != "" {
-		title += " " + ver
-	}
-	title += " (Flathub)"
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if appID != "" {
-		bullets = append(bullets, "- **App ID**: `"+appID+"`")
-		bullets = append(bullets, "- **Install**: `flatpak install flathub "+appID+"`")
-	}
-	if ver != "" {
-		bullets = append(bullets, "- **Latest Stable**: `"+ver+"`")
-	}
-	if pubDate != "" {
-		bullets = append(bullets, "- **Released**: "+pubDate)
-	}
-	if devName != "" {
-		bullets = append(bullets, "- **Developer**: "+escapeDeclMarkdownBrackets(devName))
-	}
-	if license != "" {
-		bullets = append(bullets, "- **License**: "+escapeDeclMarkdownBrackets(license))
-	}
-	if len(cats) > 0 {
-		bullets = append(bullets, "- **Categories**: "+strings.Join(cats, ", "))
-	}
-	if homeURL != "" {
-		bullets = append(bullets, "- **Homepage**: "+homeURL)
-	}
-	blocks = append(blocks, strings.Join(bullets, "\n"))
-	if summary != "" {
-		blocks = append(blocks, summary)
-	}
-	if desc != "" && desc != summary {
-		blocks = append(blocks, desc)
-	}
-
-	rec := map[string]any{
-		"source":    "os-package-pack",
-		"ecosystem": "flathub",
-		"id":        appID,
-		"name":      name,
-	}
-	if ver != "" {
-		rec["version"] = ver
-	}
-	if pubDate != "" {
-		rec["publishedAt"] = pubDate
-	}
-	var links []string
-	if homeURL != "" {
-		links = append(links, homeURL)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(wave2dDevFirstNonEmpty(summary, desc), 300),
-		Author:        devName,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave2dDevIntPtr(1),
-		Returned:      wave2dDevIntPtr(1),
-		Truncated:     wave2dDevBoolPtr(false),
-	}, true
-}
 
 func wave2dDevFormatSnapcraftJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)

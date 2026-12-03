@@ -19,3 +19,4 @@ htmlRoutes:
     match:
       exactSegments: false
     uses: legacy/schema_software_app_html
+    justification: "Verifies JSON-LD url/@id matches canonical URL and gates on <200 main-content words to avoid hijacking general documentation pages."

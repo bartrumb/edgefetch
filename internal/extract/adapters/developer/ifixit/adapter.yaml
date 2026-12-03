@@ -33,6 +33,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ifixit_json
+    justification: "Emits typed integer stepNumber records and 1-indexed numbered repair step lists across iFixit guide steps."
 
   - match:
       hosts:
@@ -58,6 +59,7 @@ routes:
       accept: application/json
       maxBytes: 2097152
     uses: legacy/ifixit_json
+    justification: "Emits typed integer stepNumber records and 1-indexed numbered repair step lists across iFixit guide steps."
 
 htmlRoutes:
   - id: ifixit
@@ -67,3 +69,4 @@ htmlRoutes:
         - www.ifixit.com
       exactSegments: false
     uses: legacy/ifixit_html
+    justification: "Extracts numbered repair step subsections and parts/tools lists from iFixit guide DOM."

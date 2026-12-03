@@ -3,6 +3,7 @@
 id: sourceforge-launchpad
 name: SourceForge & Launchpad
 category: developer
+dsl: 2
 description: "Extracts open-source project metadata, categories, licenses, and release details from SourceForge REST API/HTML and Launchpad 1.0 REST API/SSR pages."
 domains:
   - sourceforge.net
@@ -26,6 +27,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/sourceforge_json
+    justification: "Disallowed by sourceforge.net/robots.txt for /rest/p/* so no live fixture can be recorded for routes[0]; kept on Go legacy formatter per fixture gate."
 
   - match:
       hosts:
@@ -41,6 +43,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/sourceforge_json
+    justification: "Shares sourceforge_json formatter with unfixtured /rest/p/ direct route; kept on Go legacy formatter to avoid YAML duplication without Go deletion."
 
   - match:
       hosts:
@@ -51,7 +54,66 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/launchpad_json
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ title, identityCheck ] }
+      source: { kind: json }
+      vars:
+        selfLink:
+          paths: [ self_link ]
+          requireHttps: true
+        resTypeLink:
+          paths: [ resource_type_link ]
+          trim: true
+        identityCheck:
+          coalesceVars: [ selfLink, resTypeLink ]
+        title: { paths: [ display_name, title, name ], trim: true }
+        name:
+          paths: [ name ]
+          trim: true
+        active:
+          paths: [ active ]
+          trim: true
+        lang:
+          paths: [ programming_language ]
+          trim: true
+        licInfo:
+          paths: [ license_info ]
+          trim: true
+        created:
+          paths: [ date_created ]
+          steps: [ { op: formatDate, date: { output: isoDate } } ]
+        webLink:
+          paths: [ web_link ]
+          requireHttps: true
+        homeUrl:
+          paths: [ homepage_url ]
+          requireHttps: true
+        summary:
+          paths: [ summary, description ]
+          steps: [ { op: trim }, { op: truncate, maxChars: 1200 } ]
+        summaryMeta:
+          template: "{summary}"
+          steps: [ { op: truncate, maxChars: 260 } ]
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: summaryMeta
+        publishedTimeVar: created
+        bullets:
+          - { label: Identifier, template: "`{name}`", whenVar: name }
+          - { label: Active, template: "{active}", whenVar: active }
+          - { label: Programming Language, template: "{lang}", whenVar: lang }
+          - { label: License, template: "{licInfo}", whenVar: licInfo }
+          - { label: Created, template: "{created}", whenVar: created }
+          - { label: Launchpad URL, template: "{webLink}", whenVar: webLink }
+          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
+        sections:
+          - { heading: Summary, textVar: summary, whenVar: summary }
+        linksVars: [ webLink, homeUrl, selfLink ]
+        recordFields:
+          name: "{name}"
+          title: "{title}"
+          created: "{created}"
+          url: "{webLink}"
 
 htmlRoutes:
   - id: sourceforge-launchpad
@@ -61,3 +123,4 @@ htmlRoutes:
         - launchpad.net
       exactSegments: false
     uses: legacy/sourceforge_launchpad_html
+    justification: "Blocked by Content-Signal ai-input=no on launchpad.net/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate."

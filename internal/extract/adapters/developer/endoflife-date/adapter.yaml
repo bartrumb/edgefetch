@@ -3,6 +3,7 @@
 id: endoflife-date
 name: endoflife.date Lifecycle Registry
 category: developer
+dsl: 2
 description: "Extracts product release cycles, EOL dates, LTS windows, and latest versions from endoflife.date v1/legacy JSON APIs and SSR product pages."
 domains:
   - endoflife.date
@@ -23,6 +24,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/endoflife_json
+    justification: "Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays."
 
   - match:
       hosts:
@@ -35,6 +37,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/endoflife_json
+    justification: "Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on root release cycle arrays."
 
   - match:
       hosts:
@@ -59,6 +62,7 @@ routes:
       accept: application/json
       maxBytes: 1048576
     uses: legacy/endoflife_json
+    justification: "Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays."
 
 htmlRoutes:
   - id: endoflife-date
@@ -66,4 +70,21 @@ htmlRoutes:
       hosts:
         - endoflife.date
       exactSegments: false
-    uses: legacy/endoflife_html
+    mode: dsl_v2
+    dslV2:
+      guard: { rejectNegativeShell: true, requireVars: [ title, hasContent ] }
+      source: { kind: html }
+      vars:
+        title: { cssText: [ "h1", "title" ], metaKeys: [ "og:title" ], trim: true }
+        desc:
+          metaKeys: [ "description", "og:description" ]
+          trim: true
+        body:
+          cssHtmlToMd: [ "table", "main, article" ]
+        hasContent:
+          coalesceVars: [ body, desc ]
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        introVar: desc
+        bodyVar: body

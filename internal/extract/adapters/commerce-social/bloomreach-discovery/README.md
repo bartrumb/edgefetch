@@ -18,7 +18,7 @@ Opt-in page-key adapter for Bloomreach Discovery core search JSON endpoints; def
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bloomreach-discovery` | host: `*.dxpapi.com`, equals: `/api/v1/core, /api/v1/core/` | `legacy/bloomreach_discovery` ([formatBloomreachDiscoveryJSON](../../../wave2b_search_reviews_locators.go#L376-L473)) | Migrate me: `needs-primitive:currency-format` |
+| `twin` | `bloomreach-discovery` | host: `*.dxpapi.com`, equals: `/api/v1/core, /api/v1/core/` | `legacy/bloomreach_discovery` ([formatBloomreachDiscoveryJSON](../../../wave2b_search_reviews_locators.go#L375-L472)) | Migrate me: `needs-primitive:currency-format` |
 | `html` | `bloomreach-discovery` | `*` | `legacy/bloomreach_discovery_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` |
 
 ## Fixtures & Testing

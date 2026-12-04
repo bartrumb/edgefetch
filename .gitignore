@@ -25,3 +25,7 @@ release-extra/
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Local adapter inventory with Go line spans and code-size metrics (go run ./cmd/adapterinv); the committed view is docs/adapters/INVENTORY.{json,md}
+docs/adapters/INVENTORY.full.json
+docs/adapters/INVENTORY.full.md

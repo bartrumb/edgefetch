@@ -703,6 +703,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
                     'screenshot',
                     'changes',
                     'changeTracking',
+                    'json',
                   ],
                 },
                 {
@@ -737,7 +738,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
             },
             default: ['markdown'],
             description:
-              'Desired output formats (e.g. ["markdown", "links"] or [{ type: "json", schema }]). Note: keyless { type: "json", schema } extraction is structural/heuristic; prefer agent for semantic extraction.',
+              'Desired output formats (e.g. ["markdown", "links"] or [{ type: "json", schema }]). "json" on a JSON response returns jsonText: the body as JSON (or the records matching jsonFilter as a JSON array), never Markdown; when too large it returns jsonArtifactId to page with read_artifact format "raw". Note: keyless { type: "json", schema } extraction is structural/heuristic; prefer agent for semantic extraction.',
           },
           renderMode: {
             type: 'string',
@@ -814,7 +815,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
           query: { type: 'string', description: 'Optional focus query to surface only the most relevant passages.' },
           jsonFilter: {
             type: 'string',
-            description: 'Optional filter for JSON array responses (e.g. `title~"Engineer"` or `id=abc123`), emitting one chunk per matching record.',
+            description:
+              'Optional filter for JSON array responses (e.g. `title~"Engineer"` or `id=abc123`), emitting one chunk per matching record (with formats ["json"], the matching records as a JSON array instead).',
           },
           collectionId: { type: 'string', description: 'Optional collection ID to index the extracted Markdown into for search_collection.' },
           visibility: {
@@ -1222,7 +1224,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
           format: {
             type: 'string',
             enum: ['raw', 'markdown'],
-            description: 'Optional output format ("raw" default for raw artifacts; "markdown" reads derived clean Markdown when available).',
+            description:
+              'Optional output format ("raw" default for raw artifacts: the stored bytes as-is, no Markdown fence, so joined pages reproduce a JSON body exactly; "markdown" reads derived clean Markdown when available).',
           },
           retention: { type: 'string', enum: ['transient', 'stored'], description: 'Optional retention tier hint.' },
           offset: { type: 'integer', minimum: 0, default: 0, description: 'Character offset to start reading from.' },

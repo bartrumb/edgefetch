@@ -9,19 +9,19 @@
 | Total Adapters (`compiled.json`) | 491 | 160 with `universalEngine: true` (32.59%) |
 | Adapters — 100% Pure-Data Declarative DSL | 97 | 19.76% of adapters |
 | Adapters — Invoking Go Extractor/Formatter | 394 | 80.24% of adapters |
-| Twin `routes` — Total | 695 | 194 pure-data (27.91%) · 501 Go-backed (72.09%) |
+| Twin `routes` — Total | 695 | 197 pure-data (28.35%) · 498 Go-backed (71.65%) |
 | Post-Fetch `htmlRoutes` — Total | 425 | 72 pure-data (16.94%) · 353 Go-backed (83.06%) |
-| **Combined Routes (`routes` + `htmlRoutes`)** | **1120** | **266 pure-data (23.75%) · 854 Go-backed (76.25%)** |
-| Distinct Go Entry Points | 641 | `htmlMode`: 348 · `jsonMode`: 217 · `textMode`: 38 · `commerceMode`: 17 · `universalEngine`: 21 |
-| Unique Go Extractor/Formatter Functions | 533 | Deduplicated across multi-mode entry points |
-| `internal/extract` Non-Test Go Footprint | 166436 LOC | 85 files · 2935 functions · 5,020,279 bytes |
+| **Combined Routes (`routes` + `htmlRoutes`)** | **1120** | **269 pure-data (24.02%) · 851 Go-backed (75.98%)** |
+| Distinct Go Entry Points | 638 | `htmlMode`: 348 · `jsonMode`: 214 · `textMode`: 38 · `commerceMode`: 17 · `universalEngine`: 21 |
+| Unique Go Extractor/Formatter Functions | 531 | Deduplicated across multi-mode entry points |
+| `internal/extract` Non-Test Go Footprint | 166424 LOC | 85 files · 2934 functions · 5,020,061 bytes |
 | `internal/catalog` Non-Test Go Footprint | 13854 LOC | 20 files · 244 functions · 422,773 bytes |
-| `internal/extract/wave*.go` Footprint | 93256 LOC | 40 files · 1609 functions · 2,862,674 bytes |
+| `internal/extract/wave*.go` Footprint | 93244 LOC | 40 files · 1608 functions · 2,862,456 bytes |
 | `internal/extract/round2_*.go` Footprint | 2577 LOC | 5 files · 61 functions · 84,559 bytes |
 | `internal/catalog/wave*.go` Footprint | 4586 LOC | 2 files · 56 functions · 146,714 bytes |
 | `wave*` Guard/Regex Copies Audited | 16 | 624 total LOC across 15 guard & regex roles |
 | Duplicate Clusters Detected | 57 | 8 removable functions · 733 removable LOC (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 514 | 520 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 523 | 529 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 
@@ -29,15 +29,15 @@
 
 | Bucket | Go Entry Points | % of Entry Points | Go-Backed Routes | % of Go-Backed Routes |
 | --- | ---: | ---: | ---: | ---: |
-| `already-expressible` (DSL v1 today) | 44 | 6.86% | 58 | 6.79% |
-| `needs-primitive:*` (DSL v2 unlockable) | 550 | 85.80% | 755 | 88.41% |
-| `needs-code:*` (irreducible procedural Go) | 47 | 7.33% | 41 | 4.80% |
+| `already-expressible` (DSL v1 today) | 44 | 6.90% | 58 | 6.82% |
+| `needs-primitive:*` (DSL v2 unlockable) | 547 | 85.74% | 752 | 88.37% |
+| `needs-code:*` (irreducible procedural Go) | 47 | 7.37% | 41 | 4.82% |
 
 ### Detailed Breakdown by Expressibility Class
 
 | Expressibility Class | Entry Points | Go-Backed Routes |
 | --- | ---: | ---: |
-| `needs-primitive:multi-shape-dispatch` | 152 | 298 |
+| `needs-primitive:multi-shape-dispatch` | 149 | 295 |
 | `needs-primitive:html-table-kv` | 109 | 110 |
 | `needs-primitive:html-select-all` | 66 | 68 |
 | `needs-primitive:date-format` | 53 | 79 |
@@ -63,32 +63,70 @@
 | `needs-primitive:number-format` | 1 | 1 |
 | `needs-primitive:slug-case-format` | 1 | 1 |
 
+### DSL v2 Migration Status
+
+> DSL v2 (`dsl: 2`) already implements 21 of the 21 classifier primitives above (see `cmd/adapterinv/dslv2_coverage.go`). An entry point is `needs-migration` when every primitive it needs exists in DSL v2, and `needs-new-primitive` when it needs a capability DSL v2 lacks (an uncovered primitive, or a gap from `docs/dsl/PRIMITIVES-RFC.md` detected in its Go code).
+
+| Migration Status | Go Entry Points | % of Entry Points | Go-Backed Routes | % of Go-Backed Routes |
+| --- | ---: | ---: | ---: | ---: |
+| `needs-migration` (expressible in DSL v2 today) | 440 | 68.97% | 554 | 65.10% |
+| `needs-new-primitive` (DSL v2 lacks a capability) | 151 | 23.67% | 256 | 30.08% |
+| `needs-code` (irreducible procedural Go) | 47 | 7.37% | 41 | 4.82% |
+
+#### Top Migration Blockers (by Go-backed routes)
+
+| Rank | Blocker | Kind | Entry Points | Routes | Description | Examples |
+| ---: | --- | --- | ---: | ---: | --- | --- |
+| 1 | `typed-record-fields` | new-primitive | 140 | 239 | Structured Records with number, bool, array, or object values; DSL v2 `recordFields` are string templates only (RFC P1) | `htmlMode:auto_dealer_html`, `htmlMode:auto_parts_fitment_html`, `htmlMode:bandcamp_html`, `htmlMode:bicycle_brake_docs_html` |
+| 2 | `regex-capture-step` | new-primitive | 10 | 15 | Regex capture or replace on a JSON/text/XML value; DSL v2 `regexExtract` reads the raw HTML body only (RFC P2 `regex`) | `commerceMode:saleor_graphql`, `jsonMode:irs_teos_json`, `jsonMode:nps_json`, `jsonMode:propublica_nonprofit_json` |
+| 3 | `arithmetic-step` | new-primitive | 5 | 9 | Arithmetic between two computed numbers (ratios, differences, sums); DSL v2 formatters only scale by a constant (RFC P2 `math`) | `jsonMode:bestbuy_json`, `jsonMode:ebay_json`, `jsonMode:etsy_json`, `jsonMode:okendo_reviews` |
+| 4 | `needs-code:complex-graph-or-state-machine` | code | 28 | 29 | Recursive tree walks, schema-agnostic auto-renderers, or multi-pass state machines | `htmlMode:bosch_help_html`, `htmlMode:civitai_html`, `htmlMode:helpscout_docs_html`, `htmlMode:intercom_help_html` |
+| 5 | `needs-code:streaming-partial-json` | code | 5 | 7 | Streaming JSON token decoding of bodies larger than the DSL JSON byte cap | `htmlMode:puppet_forge_html`, `jsonMode:cms_mrf_json`, `jsonMode:sec_xbrl_frames_json`, `textMode:apis_guru_list_bounded` |
+| 6 | `needs-code:custom-markup-parser` | code | 12 | 4 | Hand-written line or markup-dialect parsers (security.txt, BBCode, KML) | `textMode:boarddocs_text`, `textMode:cms_hpt_txt`, `textMode:opengtindb_text`, `textMode:security_txt_text` |
+| 7 | `needs-code:cryptographic-or-checksum` | code | 1 | 1 | Check-digit or checksum math (GTIN/GS1); RFC P8 would cover the GTIN case | `htmlMode:used_bikes_shopify_html` |
+| 8 | `needs-code:binary-or-pdf` | code | 1 | 0 | Binary formats (PDF, zip/gzip sniffing) decoded in Go | `universalEngine:universal_pdf_text` |
+
+#### Top Migration Targets (expressible in DSL v2 today, by routes)
+
+| Rank | Entry Point | Function | Kind | Routes | Adapters | DSL v2 Features |
+| ---: | --- | --- | --- | ---: | ---: | --- |
+| 1 | `jsonMode:headless_cms_doc` | `formatHeadlessCMSDoc` | jsonMode | 6 | 1 | `fallback`, `op:case`, `op:formatDate`, `op:slugToTitle`, `variants[].when` |
+| 2 | `textMode:edge_cloud_changelog_xml` | `wave2dDevFormatChangelogFeedXML` | textMode | 6 | 1 | `op:case`, `op:formatDate`, `op:lookup`, `op:slugToTitle`, `op:when`, `source.xml.fields`, `source.xml.namespaces` |
+| 3 | `jsonMode:lemmy_json` | `wave3CommFormatLemmyJSON` | jsonMode | 5 | 1 | `fallback`, `op:formatDate`, `variants[].when` |
+| 4 | `jsonMode:sam_gov_json` | `wave2cMoneyFormatSAMGovJSON` | jsonMode | 5 | 1 | `fallback`, `op:formatCurrency`, `op:formatDate`, `variants[].when` |
+| 5 | `textMode:newsletter_rss_xml` | `FormatWave2dMediaVideoTextDoc` | textMode | 5 | 1 | `fallback`, `op:case`, `op:formatDate`, `op:lookup`, `op:slugToTitle`, `op:when`, `source.xml.fields`, `source.xml.namespaces`, `variants[].when` |
+| 6 | `jsonMode:fcc_uls_json` | `wave3K1FormatFCCULSJSON` | jsonMode | 4 | 1 | `op:formatDate`, `op:formatNumber` |
+| 7 | `jsonMode:ncaa_espn_json` | `wave2UpgradedFormatNcaaEspnJSON` | jsonMode | 4 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
+| 8 | `jsonMode:uspto_patentsview_json` | `wave2cIpFormatPatentsViewJSON` | jsonMode | 4 | 1 | `fallback`, `op:formatDate`, `variants[].when` |
+| 9 | `commerceMode:shopify_catalog_page` | `formatCommerceTwinGo[case:shopify_catalog_page]` | commerceMode | 3 | 2 | `op:formatDate` |
+| 10 | `commerceMode:oracle_commerce_product` | `catalog.FormatOracleCommerceProductJSON` | commerceMode | 3 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
+
 ## 3. Top 20 Missing Cross-Compatible DSL Primitives & Cumulative Unlock Curve
 
-> Cumulative columns include the baseline pure-data DSL v1 routes (`266` routes) plus `already-expressible` Go entry points (`44` entry points / `58` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
+> Cumulative columns include the baseline pure-data DSL v1 routes (`269` routes) plus `already-expressible` Go entry points (`44` entry points / `58` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
 
 | Rank | Primitive | Formatters Requiring | Routes Requiring | Solo-Unlock Formatters | Solo-Unlock Routes | Cumulative Formatters Unlocked | Cumulative Routes Unlocked | Description |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | `multi-shape-dispatch` | 217 | 374 | 36 | 67 | 80 (12.48%) | 391 (34.91%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
-| 2 | `date-format` | 204 | 340 | 24 | 45 | 132 (20.59%) | 505 (45.09%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
-| 3 | `negative-shell-guard` | 283 | 289 | 35 | 35 | 183 (28.55%) | 556 (49.64%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
-| 4 | `html-select-all` | 177 | 184 | 2 | 2 | 209 (32.61%) | 582 (51.96%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
-| 5 | `currency-format` | 99 | 141 | 7 | 8 | 249 (38.85%) | 647 (57.77%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
-| 6 | `html-table-kv` | 124 | 126 | 0 | 0 | 288 (44.93%) | 687 (61.34%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
-| 7 | `array-dedupe-merge` | 102 | 117 | 1 | 1 | 336 (52.42%) | 740 (66.07%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
-| 8 | `slug-case-format` | 59 | 92 | 1 | 1 | 367 (57.25%) | 785 (70.09%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
-| 9 | `lookup-switch` | 56 | 82 | 1 | 1 | 375 (58.50%) | 796 (71.07%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
-| 10 | `string-split-join` | 72 | 80 | 0 | 0 | 412 (64.27%) | 838 (74.82%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
-| 11 | `number-format` | 53 | 74 | 1 | 1 | 455 (70.98%) | 901 (80.45%) | Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting |
-| 12 | `hydration-balanced-json` | 52 | 52 | 0 | 0 | 495 (77.22%) | 941 (84.02%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
-| 13 | `array-filter` | 34 | 44 | 1 | 2 | 518 (80.81%) | 973 (86.88%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
-| 14 | `kv-object-table` | 28 | 34 | 1 | 1 | 540 (84.24%) | 1001 (89.38%) | Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections |
-| 15 | `xml-feed-namespaces` | 18 | 31 | 0 | 0 | 556 (86.74%) | 1030 (91.96%) | Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table |
-| 16 | `parse-json-in-string` | 7 | 15 | 0 | 0 | 563 (87.83%) | 1045 (93.30%) | Secondary JSON decoding of stringified JSON fields, anti-XSSI prefixed responses, JSONP, or HTML data-* attributes |
-| 17 | `csv-tsv-table` | 11 | 12 | 3 | 4 | 574 (89.55%) | 1057 (94.38%) | Bounded streaming CSV/TSV/pipe/RDB delimited text parsing with header projection into GFM tables and Records |
-| 18 | `array-sort` | 6 | 11 | 0 | 0 | 580 (90.48%) | 1068 (95.36%) | Multi-key numeric, date, boolean, or priority-rank sorting of array rows prior to truncation |
-| 19 | `unit-bytes-duration` | 8 | 5 | 4 | 3 | 588 (91.73%) | 1073 (95.80%) | Physical and computing unit formatting (durations, distances, weights, ETRTO/ISO dimensions, byte sizes) |
-| 20 | `array-group-by` | 5 | 5 | 0 | 0 | 593 (92.51%) | 1078 (96.25%) | Grouping flat array records by category/section/status key into bucketed headings or summary counts |
+| 1 | `multi-shape-dispatch` | 214 | 371 | 36 | 67 | 80 (12.54%) | 394 (35.18%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
+| 2 | `date-format` | 204 | 340 | 24 | 45 | 132 (20.69%) | 508 (45.36%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
+| 3 | `negative-shell-guard` | 283 | 289 | 35 | 35 | 183 (28.68%) | 559 (49.91%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
+| 4 | `html-select-all` | 177 | 184 | 2 | 2 | 209 (32.76%) | 585 (52.23%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
+| 5 | `currency-format` | 99 | 141 | 7 | 8 | 249 (39.03%) | 650 (58.04%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
+| 6 | `html-table-kv` | 124 | 126 | 0 | 0 | 288 (45.14%) | 690 (61.61%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
+| 7 | `array-dedupe-merge` | 102 | 117 | 1 | 1 | 336 (52.66%) | 743 (66.34%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
+| 8 | `slug-case-format` | 56 | 89 | 1 | 1 | 364 (57.05%) | 785 (70.09%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
+| 9 | `lookup-switch` | 56 | 82 | 1 | 1 | 372 (58.31%) | 796 (71.07%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
+| 10 | `string-split-join` | 72 | 80 | 0 | 0 | 409 (64.11%) | 838 (74.82%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
+| 11 | `number-format` | 53 | 74 | 1 | 1 | 452 (70.85%) | 901 (80.45%) | Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting |
+| 12 | `hydration-balanced-json` | 52 | 52 | 0 | 0 | 492 (77.12%) | 941 (84.02%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
+| 13 | `array-filter` | 34 | 44 | 1 | 2 | 515 (80.72%) | 973 (86.88%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
+| 14 | `kv-object-table` | 28 | 34 | 1 | 1 | 537 (84.17%) | 1001 (89.38%) | Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections |
+| 15 | `xml-feed-namespaces` | 18 | 31 | 0 | 0 | 553 (86.68%) | 1030 (91.96%) | Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table |
+| 16 | `parse-json-in-string` | 7 | 15 | 0 | 0 | 560 (87.77%) | 1045 (93.30%) | Secondary JSON decoding of stringified JSON fields, anti-XSSI prefixed responses, JSONP, or HTML data-* attributes |
+| 17 | `csv-tsv-table` | 11 | 12 | 3 | 4 | 571 (89.50%) | 1057 (94.38%) | Bounded streaming CSV/TSV/pipe/RDB delimited text parsing with header projection into GFM tables and Records |
+| 18 | `array-sort` | 6 | 11 | 0 | 0 | 577 (90.44%) | 1068 (95.36%) | Multi-key numeric, date, boolean, or priority-rank sorting of array rows prior to truncation |
+| 19 | `unit-bytes-duration` | 8 | 5 | 4 | 3 | 585 (91.69%) | 1073 (95.80%) | Physical and computing unit formatting (durations, distances, weights, ETRTO/ISO dimensions, byte sizes) |
+| 20 | `array-group-by` | 5 | 5 | 0 | 0 | 590 (92.48%) | 1078 (96.25%) | Grouping flat array records by category/section/status key into bucketed headings or summary counts |
 
 ## 4. Phase 1.4 `wave*` Guard & Regex Helper Diff Audit
 
@@ -279,7 +317,7 @@
 | `ast-exact` | 0 | 0 | 0 | 100% identical canonicalized AST SHA-256 structure |
 | `ast-near` | 0 | 0 | 0 | Near-clone AST token sequences (Levenshtein similarity >= 0.78) |
 | `duplicate-helper-island` | 3 | 8 | 733 | Duplicated wave* guard, regex, JSON getter, URL, and table helper islands |
-| `behavioral-family` | 49 | 523 | 62814 | Identical (kind, inputKind, outputShape) transformation signature (deduped from removable totals) |
+| `behavioral-family` | 49 | 520 | 62770 | Identical (kind, inputKind, outputShape) transformation signature (deduped from removable totals) |
 | **Net Deduplicated Removable (`ast-*` + `helper-island`)** | **3** | **8** | **733** | **Formatter clones: -0 funcs / -0 LOC; Helper islands: -8 funcs / -733 LOC** |
 
 ### All Clusters
@@ -298,7 +336,7 @@
 | `behavioral-family-02` | `behavioral-family` | 34 | 34 | 4923 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_sections_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 34 entry points (34 routes, 4923 LOC) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-03` | `behavioral-family` | 33 | 33 | 2636 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 33 entry points (33 routes, 2636 LOC) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-04` | `behavioral-family` | 29 | 29 | 1516 | `dsl_v2_htmlMode_html_dom_to_title_meta_links_records(titleTemplate, selectors, negativeShellGuard, recordFields)` | 29 entry points (29 routes, 1516 LOC) share behavioral signature "htmlMode:html[dom]->title+meta+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-05` | `behavioral-family` | 29 | 29 | 3778 | `dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 29 entry points (50 routes, 3778 LOC) share behavioral signature "jsonMode:json->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-05` | `behavioral-family` | 26 | 26 | 3734 | `dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 26 entry points (47 routes, 3734 LOC) share behavioral signature "jsonMode:json->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-06` | `behavioral-family` | 22 | 22 | 66 | `dsl_v2_htmlMode_html_dom_to_prose(titleTemplate, selectors, negativeShellGuard)` | 22 entry points (22 routes, 66 LOC) share behavioral signature "htmlMode:html[dom]->prose"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-07` | `behavioral-family` | 21 | 21 | 1764 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_links_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, recordFields)` | 21 entry points (21 routes, 1764 LOC) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-08` | `behavioral-family` | 21 | 21 | 3656 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_table_sections_links_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, arrayOrRowSelector, columns, recordFields)` | 21 entry points (22 routes, 3656 LOC) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
@@ -356,7 +394,7 @@
 | `internal/extract/round2_platforms_json.go` | 8 | 639 | 20,703 |
 | `internal/extract/round2_platforms_schema.go` | 17 | 774 | 24,698 |
 | `internal/extract/wave2_upgraded_extractors.go` | 32 | 1641 | 50,899 |
-| `internal/extract/wave2a_extractors.go` | 30 | 1842 | 55,047 |
+| `internal/extract/wave2a_extractors.go` | 29 | 1830 | 54,829 |
 | `internal/extract/wave2b_communities.go` | 21 | 1221 | 39,879 |
 | `internal/extract/wave2b_cycling.go` | 18 | 1733 | 50,825 |
 | `internal/extract/wave2b_help_centers.go` | 37 | 2751 | 86,123 |
@@ -529,7 +567,7 @@
 | `htmlMode:amlegal_html` | `wave2cLawExtractMunicipalCodeHTML` | `internal/extract/wave2c_law.go:3297-3384` | 88 (88) | 1 / 1 | 1 | `htmlMode:html[dom]->title+meta+table+sections+links+records` | `needs-primitive:html-select-all` | `html-select-all`, `negative-shell-guard` |
 | `htmlMode:api_docs_portal_html` | `wave2dDevRunAPIDocsPortalHTML` | `internal/extract/wave2d_dev.go:2852-2935` | 84 (93) | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+meta+bullets+links+records` | `needs-primitive:negative-shell-guard` | `negative-shell-guard` |
 | `htmlMode:apis_guru_html` | `wave3DevExtractDocProseHTML` | `internal/extract/wave3_dev_infra.go:666-710` | 45 (45) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta` | `needs-primitive:negative-shell-guard` | `negative-shell-guard` |
-| `htmlMode:arc_xp_html` | `runWave2aHTMLMode[case:arc_xp_html]` | `internal/extract/wave2a_extractors.go:1600-1630` | 31 (31) | 1 / 1 | 1 | `htmlMode:html[jsonld+hydration+dom]->title+meta+bullets+links+records` | `needs-primitive:hydration-balanced-json` | `hydration-balanced-json`, `multi-shape-dispatch` |
+| `htmlMode:arc_xp_html` | `runWave2aHTMLMode[case:arc_xp_html]` | `internal/extract/wave2a_extractors.go:1588-1618` | 31 (31) | 1 / 1 | 1 | `htmlMode:html[jsonld+hydration+dom]->title+meta+bullets+links+records` | `needs-primitive:hydration-balanced-json` | `hydration-balanced-json`, `multi-shape-dispatch` |
 | `htmlMode:arcgis_hub_html` | `wave3GovExtractArcGISHubHTML` | `internal/extract/wave3_gov.go:2379-2430` | 52 (73) | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+meta+bullets+sections+records` | `needs-primitive:string-split-join` | `negative-shell-guard`, `string-split-join` |
 | `htmlMode:artifact_hub_html` | `wave3DevExtractDocProseHTML` | `internal/extract/wave3_dev_infra.go:666-710` | 45 (45) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta` | `needs-primitive:negative-shell-guard` | `negative-shell-guard` |
 | `htmlMode:association_ams_html` | `wave3CommExtractAssociationAMSHTML` | `internal/extract/wave3_community.go:818-910` | 93 (182) | 1 / 1 | 1 | `htmlMode:html[jsonld+dom]->title+meta+bullets+sections+links+records` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `html-table-kv`, `lookup-switch`, `negative-shell-guard`, `string-split-join` |
@@ -818,7 +856,7 @@
 | `htmlMode:state_sos_html` | `wave2cMoneyRunStateSOSHTML` | `internal/extract/wave2c_money.go:2153-2227` | 75 (75) | 1 / 1 | 0 | `htmlMode:html[dom]->title+bullets+links+records` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `currency-format`, `html-select-all`, `html-table-kv`, `negative-shell-guard` |
 | `htmlMode:state_workforce_boards_html` | `wave2dJobsExtractStateWorkforceHTML` | `internal/extract/wave2d_jobs.go:1928-2176` | 249 (258) | 1 / 1 | 1 | `htmlMode:html[jsonld+dom]->title+meta+bullets+sections+links+records` | `needs-primitive:html-table-kv` | `date-format`, `html-select-all`, `html-table-kv`, `kv-object-table`, `multi-shape-dispatch`, `negative-shell-guard`, `slug-case-format` |
 | `htmlMode:status_page_pack_html` | `runStatusPagePackHTML` | `internal/extract/wave2b_status_changelog_cms.go:592-687` | 96 (105) | 1 / 1 | 0 | `htmlMode:html[dom]->title+bullets+sections+records` | `needs-primitive:html-table-kv` | `array-filter`, `html-select-all`, `html-table-kv`, `slug-case-format` |
-| `htmlMode:statuspage_html` | `runWave2aHTMLMode[case:statuspage_html]` | `internal/extract/wave2a_extractors.go:1632-1717` | 86 (86) | 1 / 1 | 1 | `htmlMode:html[dom]->title+meta+bullets+table+records` | `needs-primitive:html-select-all` | `html-select-all`, `slug-case-format` |
+| `htmlMode:statuspage_html` | `runWave2aHTMLMode[case:statuspage_html]` | `internal/extract/wave2a_extractors.go:1620-1705` | 86 (86) | 1 / 1 | 1 | `htmlMode:html[dom]->title+meta+bullets+table+records` | `needs-primitive:html-select-all` | `html-select-all`, `slug-case-format` |
 | `htmlMode:stockist_html` | `runCompanionNoOpHTML` | `internal/extract/wave_common_guards.go:74-76` | 3 (3) | 1 / 1 | 0 | `htmlMode:html[dom]->prose` | `already-expressible` | - |
 | `htmlMode:storemapper_html` | `runCompanionNoOpHTML` | `internal/extract/wave_common_guards.go:74-76` | 3 (3) | 1 / 1 | 0 | `htmlMode:html[dom]->prose` | `already-expressible` | - |
 | `htmlMode:storerocket_html` | `runCompanionNoOpHTML` | `internal/extract/wave_common_guards.go:74-76` | 3 (3) | 1 / 1 | 0 | `htmlMode:html[dom]->prose` | `already-expressible` | - |
@@ -830,7 +868,7 @@
 | `htmlMode:threads_html` | `wave3SocialExtractThreadsHTML` | `internal/extract/wave3_social_creator.go:1020-1092` | 73 (73) | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+meta+bullets+links+records` | `needs-primitive:negative-shell-guard` | `negative-shell-guard` |
 | `htmlMode:ticketmaster_html` | `wave2dLocalRunEventHTML` | `internal/extract/wave2d_local.go:2357-2368` | 12 (282) | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+meta+bullets+links+records` | `needs-primitive:hydration-balanced-json` | `currency-format`, `date-format`, `hydration-balanced-json`, `multi-shape-dispatch`, `negative-shell-guard`, `number-format` |
 | `htmlMode:tmdb_html` | `wave3MediaExtractTMDBHTML` | `internal/extract/wave3_media_lyrics.go:895-1002` | 108 (108) | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+meta+bullets+sections+records` | `needs-primitive:html-select-all` | `html-select-all`, `negative-shell-guard`, `string-split-join` |
-| `htmlMode:townnews_blox_html` | `extractWave2aSchemaFallbackHTML` | `internal/extract/wave2a_extractors.go:1734-1804` | 71 (108) | 1 / 1 | 1 | `htmlMode:html[jsonld+dom]->title+meta+bullets` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
+| `htmlMode:townnews_blox_html` | `extractWave2aSchemaFallbackHTML` | `internal/extract/wave2a_extractors.go:1722-1792` | 71 (108) | 1 / 1 | 1 | `htmlMode:html[jsonld+dom]->title+meta+bullets` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `htmlMode:trade_gov_csl_html` | `wave3TradeExtractScreeningPortalHTML` | `internal/extract/wave3_trade.go:72-146` | 75 (75) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+bullets+sections+links+records` | `needs-primitive:html-table-kv` | `html-select-all`, `html-table-kv`, `negative-shell-guard` |
 | `htmlMode:trailforks_mtb_html` | `runTrailforksMTBHTML` | `internal/extract/wave2b_cycling.go:1258-1365` | 108 (108) | 1 / 1 | 0 | `htmlMode:html[jsonld+dom]->title+meta+bullets+links+records` | `needs-primitive:negative-shell-guard` | `negative-shell-guard` |
 | `htmlMode:transitland_html` | `waveCommonExtractGenericPortalHTML` | `internal/extract/wave_common_guards.go:1945-2005` | 61 (61) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+links+records` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `html-select-all`, `html-table-kv`, `negative-shell-guard` |
@@ -868,12 +906,12 @@
 | `htmlMode:yext_locator_html` | `runCompanionNoOpHTML` | `internal/extract/wave_common_guards.go:74-76` | 3 (3) | 1 / 1 | 0 | `htmlMode:html[dom]->prose` | `already-expressible` | - |
 | `htmlMode:yotpo_html` | `runCompanionNoOpHTML` | `internal/extract/wave_common_guards.go:74-76` | 3 (3) | 1 / 1 | 0 | `htmlMode:html[dom]->prose` | `already-expressible` | - |
 | `jsonMode:adp_wfn_json` | `wave2dJobsFormatADPWfnJSON` | `internal/extract/wave2d_jobs.go:1043-1154` | 112 (112) | 1 / 1 | 1 | `jsonMode:json->title+table+links+records` | `needs-primitive:date-format` | `date-format` |
-| `jsonMode:aem_model` | `formatAEMModelJSON` | `internal/extract/wave2a_extractors.go:1212-1356` | 145 (156) | 1 / 3 | 1 | `jsonMode:json->title+meta+sections+links+records` | `needs-code:complex-graph-or-state-machine` | - |
+| `jsonMode:aem_model` | `formatAEMModelJSON` | `internal/extract/wave2a_extractors.go:1200-1344` | 145 (156) | 1 / 3 | 1 | `jsonMode:json->title+meta+sections+links+records` | `needs-code:complex-graph-or-state-machine` | - |
 | `jsonMode:airnow_json` | `wave2cScienceFormatAirNowJSON` | `internal/extract/wave2c_science.go:2236-2358` | 123 (123) | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:date-format` | `date-format`, `number-format` |
 | `jsonMode:algolia_search` | `formatAlgoliaSearchJSON` | `internal/extract/wave2a_extractors.go:250-357` | 108 (127) | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:currency-format` | `currency-format`, `number-format`, `slug-case-format` |
 | `jsonMode:anaconda_json` | `wave2dDevFormatAnacondaJSON` | `internal/extract/wave2d_dev.go:1132-1229` | 98 (98) | 1 / 2 | 0 | `jsonMode:json->title+meta+bullets+links+records` | `already-expressible` | - |
 | `jsonMode:apis_guru_json` | `wave3DevFormatAPIsGuruJSON` | `internal/extract/wave3_dev_infra.go:1899-1999` | 101 (101) | 1 / 1 | 0 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
-| `jsonMode:arc_xp_ans` | `formatArcXPANSJSON` | `internal/extract/wave2a_extractors.go:1358-1471` | 114 (114) | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:date-format` | `date-format`, `lookup-switch` |
+| `jsonMode:arc_xp_ans` | `formatArcXPANSJSON` | `internal/extract/wave2a_extractors.go:1346-1459` | 114 (114) | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:date-format` | `date-format`, `lookup-switch` |
 | `jsonMode:arcgis_hub_json` | `wave3GovFormatArcGISHubJSON` | `internal/extract/wave3_gov.go:2204-2377` | 174 (205) | 1 / 2 | 1 | `jsonMode:json->title+table+links+records` | `already-expressible` | - |
 | `jsonMode:artifact_hub_json` | `wave3DevFormatArtifactHubJSON` | `internal/extract/wave3_dev_infra.go:1524-1606` | 83 (83) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+sections+links+records` | `already-expressible` | - |
 | `jsonMode:aur_json` | `wave2dDevFormatAURJSON` | `internal/extract/wave2d_dev.go:1544-1664` | 121 (135) | 1 / 2 | 0 | `jsonMode:json->title+meta+bullets+table+links+records` | `already-expressible` | - |
@@ -958,7 +996,7 @@
 | `jsonMode:judgeme_reviews` | `formatJudgeMeReviewsJSON` | `internal/extract/wave2b_search_reviews_locators.go:1165-1307` | 143 (143) | 1 / 1 | 1 | `jsonMode:json->title+bullets+sections+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `number-format`, `slug-case-format` |
 | `jsonMode:junar_tyler_json` | `wave3GovFormatJunarTylerJSON` | `internal/extract/wave3_gov.go:2434-2540` | 107 (138) | 1 / 1 | 0 | `jsonMode:json->title+table+links+records` | `already-expressible` | - |
 | `jsonMode:kaggle_json` | `wave2dDevFormatKaggleJSON` | `internal/extract/wave2d_dev.go:2939-3083` | 145 (145) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
-| `jsonMode:khoros_message` | `formatKhorosMessageJSON` | `internal/extract/wave2a_extractors.go:944-1049` | 106 (106) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
+| `jsonMode:khoros_message` | `formatKhorosMessageJSON` | `internal/extract/wave2a_extractors.go:932-1037` | 106 (106) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:klevu` | `formatKlevuJSON` | `internal/extract/wave2b_search_reviews_locators.go:473-593` | 121 (121) | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:currency-format` | `currency-format`, `number-format`, `slug-case-format` |
 | `jsonMode:kroger_json` | `wave2dRetailFormatKrogerJSON` | `internal/extract/wave2d_retail.go:983-1091` | 109 (172) | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `multi-shape-dispatch` |
 | `jsonMode:laserfiche_doc_json` | `round2FormatLaserficheDoc` | `internal/extract/round2_laserfiche.go:31-115` | 85 (99) | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+sections+links+records` | `already-expressible` | - |
@@ -1043,16 +1081,13 @@
 | `jsonMode:state_legislatures_json` | `wave2cLawFormatStateLegislaturesJSON` | `internal/extract/wave2c_law.go:2038-2068` | 31 (540) | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-sort`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:state_sos_json` | `wave2cMoneyFormatStateSOSJSON` | `internal/extract/wave2c_money.go:1997-2074` | 78 (86) | 1 / 2 | 1 | `jsonMode:json->title+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:status_page_pack` | `formatStatusPagePackJSON` | `internal/extract/wave2b_status_changelog_cms.go:59-100` | 42 (494) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `array-filter`, `date-format`, `multi-shape-dispatch`, `slug-case-format` |
-| `jsonMode:statuspage_v2` | `formatStatuspageV2JSON` | `internal/extract/wave2a_extractors.go:1051-1198` | 148 (148) | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:date-format` | `date-format`, `slug-case-format` |
+| `jsonMode:statuspage_v2` | `formatStatuspageV2JSON` | `internal/extract/wave2a_extractors.go:1039-1186` | 148 (148) | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:date-format` | `date-format`, `slug-case-format` |
 | `jsonMode:steam_store_json` | `wave3MediaFormatSteamStoreJSON` | `internal/extract/wave3_media_lyrics.go:2534-2752` | 219 (219) | 1 / 4 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `kv-object-table`, `multi-shape-dispatch` |
-| `jsonMode:stockist_locations` | `formatLocatorEnvelopeJSON` | `internal/extract/wave2a_extractors.go:877-890` | 14 (14) | 1 / 1 | 2 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
-| `jsonMode:storemapper_locations` | `formatLocatorEnvelopeJSON` | `internal/extract/wave2a_extractors.go:877-890` | 14 (14) | 1 / 1 | 3 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
-| `jsonMode:storerocket_locations` | `formatStoreRocketLocationsJSON` | `internal/extract/wave2a_extractors.go:892-907` | 16 (16) | 1 / 1 | 3 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:strava_segments_json` | `wave2dSportsFormatStravaJSON` | `internal/extract/wave2d_sports_misc.go:1374-1487` | 114 (131) | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+records` | `needs-primitive:date-format` | `date-format`, `number-format` |
 | `jsonMode:threads_api_json` | `wave3SocialFormatThreadsJSON` | `internal/extract/wave3_social_creator.go:850-1018` | 169 (169) | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:ticketmaster_json` | `wave2dLocalFormatTicketmasterJSON` | `internal/extract/wave2d_local.go:1490-1598` | 109 (214) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch`, `number-format` |
 | `jsonMode:tmdb_json` | `wave3MediaFormatTMDBJSON` | `internal/extract/wave3_media_lyrics.go:697-893` | 197 (197) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
-| `jsonMode:townnews_blox_json` | `formatTownNewsBloxJSON` | `internal/extract/wave2a_extractors.go:1473-1588` | 116 (116) | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
+| `jsonMode:townnews_blox_json` | `formatTownNewsBloxJSON` | `internal/extract/wave2a_extractors.go:1461-1576` | 116 (116) | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:trade_gov_csl_json` | `wave3TradeFormatTradeGovCSLJSON` | `internal/extract/wave3_trade.go:1201-1357` | 157 (188) | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:array-dedupe-merge` | `array-dedupe-merge` |
 | `jsonMode:trailforks_api_json` | `formatTrailforksAPIJSON` | `internal/extract/wave2b_cycling.go:1146-1256` | 111 (191) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `multi-shape-dispatch` |
 | `jsonMode:transitland_json` | `wave2cHTFormatTransitlandJSON` | `internal/extract/wave2c_health_transport.go:2048-2146` | 99 (99) | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
@@ -1081,7 +1116,7 @@
 | `jsonMode:winget_json` | `wave2dDevFormatWingetJSON` | `internal/extract/wave2d_dev.go:1666-1754` | 89 (89) | 1 / 2 | 0 | `jsonMode:json->title+meta+bullets+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:wordpress_plugin_json` | `wave3DevFormatWordPressPluginJSON` | `internal/extract/wave3_dev_infra.go:1242-1321` | 80 (80) | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:yelp_fusion_json` | `wave2dLocalFormatYelpFusionJSON` | `internal/extract/wave2d_local.go:600-787` | 188 (304) | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `number-format` |
-| `jsonMode:yext_locator` | `formatYextLocatorJSON` | `internal/extract/wave2a_extractors.go:909-942` | 34 (34) | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
+| `jsonMode:yext_locator` | `formatYextLocatorJSON` | `internal/extract/wave2a_extractors.go:897-930` | 34 (144) | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:yotpo_reviews` | `formatYotpoReviewsJSON` | `internal/extract/wave2a_extractors.go:690-764` | 75 (75) | 1 / 1 | 1 | `jsonMode:json->title+bullets+sections+records` | `needs-primitive:date-format` | `date-format`, `slug-case-format` |
 | `jsonMode:youtube_data_api_json` | `wave3SocialFormatYouTubeJSON` | `internal/extract/wave3_social_creator.go:565-846` | 282 (298) | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `string-split-join`, `unit-bytes-duration` |
 | `textMode:apis_guru_list_bounded` | `wave3DevFormatAPIsGuruListBounded` | `internal/extract/wave3_dev_infra.go:2002-2180` | 179 (180) | 1 / 1 | 1 | `textMode:text->title+bullets+table+links+records` | `needs-code:streaming-partial-json` | - |

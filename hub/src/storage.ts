@@ -1245,6 +1245,63 @@ export async function hydrateReplyBodiesFromR2(
   return JSON.stringify(parsed);
 }
 
+/**
+ * K2 (R8): stores a raw artifact for every successful reply body that has none. A node's R2 sink stores one itself;
+ * the Cloudflare container/overflow path does not, so its results had `hasMore` but no `artifactId` to page with.
+ * Returns the reply text with `artifact` refs added (unchanged text when nothing was stored or it is not JSON).
+ */
+export async function storeMissingReplyArtifacts(
+  replyText: string,
+  bucket: R2Bucket,
+  retention: ArtifactRetention,
+): Promise<string> {
+  let parsed: { results?: Array<Record<string, unknown>> };
+  try {
+    parsed = JSON.parse(replyText) as { results?: Array<Record<string, unknown>> };
+  } catch {
+    return replyText;
+  }
+  if (!Array.isArray(parsed.results)) return replyText;
+  let mutated = false;
+  for (const item of parsed.results) {
+    if (!item || typeof item !== 'object' || item.outcome !== 'ok' || item.artifact || item.truncated === true) continue;
+    if (typeof item.body !== 'string' || item.body.length === 0) continue;
+    let rawBytes: Uint8Array;
+    if (item.bodyEncoding === 'base64') {
+      try {
+        rawBytes = decodeBase64ToBytesForArtifact(item.body);
+      } catch {
+        continue;
+      }
+    } else {
+      rawBytes = SHARED_UTF8_ENCODER.encode(item.body);
+    }
+    if (rawBytes.byteLength > MAX_ARTIFACT_CONTENT_BYTES) continue;
+    try {
+      const stored = await writeArtifactToR2({ bucket, rawBytes, retention });
+      item.artifact = {
+        blobSha256: stored.blobSha256,
+        contentSha256: stored.contentSha256,
+        contentBytes: rawBytes.byteLength,
+        storedBytes: 0,
+        encoding: 'gzip',
+        retention,
+      };
+      mutated = true;
+    } catch {
+      // Non-fatal: the result keeps its inline body.
+    }
+  }
+  return mutated ? JSON.stringify(parsed) : replyText;
+}
+
+function decodeBase64ToBytesForArtifact(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
 export interface ArtifactPageSlice {
   blobSha256: string;
   contentSha256: string;

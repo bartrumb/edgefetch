@@ -90,7 +90,7 @@ New adapters live in [`internal/extract/adapters/<category>/<id>/`](../internal/
    npm run adapter:test -- my-registry https://registry.example.org/pkg/edgefetch --record
    npm run adapter:check
    ```
-   Compiling rewrites generated files (`compiled.json`, the schema, adapter READMEs and the inventory). Commit only your `adapter.yaml` and fixtures: CI regenerates the rest, and a bot commits it to main after merge, so adapter pull requests don't conflict with each other. See [Generated files](#generated-files).
+   Compiling rewrites generated files (`compiled.json`, the schema, adapter READMEs and the inventory). Commit only your `adapter.yaml` and fixtures: CI regenerates the rest, and the maintainer lands fresh copies on main through a `chore/regen-<sha>` pull request, so adapter pull requests don't conflict with each other. See [Generated files](#generated-files).
 
 ---
 
@@ -189,7 +189,7 @@ htmlRoutes:
 
 ### Generated files
 
-`bash scripts/generate.sh --list` names the generated files: `compiled.json(.gz)`, the search-provider `compiled.json`, `adapter.schema.json`, `INVENTORY.{json,md}` and every adapter `README.md`. Pull requests must not change them; the *Generated Files Guard* check fails if they do. CI runs `bash scripts/generate.sh` (compile and inventory to a fixed point) before testing, and the *Regenerate generated files* workflow commits fresh copies to main after each merge. Run `bash scripts/generate.sh` locally to test, then drop the results before committing:
+`bash scripts/generate.sh --list` names the generated files: `compiled.json(.gz)`, the search-provider `compiled.json`, `adapter.schema.json`, `INVENTORY.{json,md}` and every adapter `README.md`. Pull requests must not change them; the *Generated Files Guard* check fails if they do. CI runs `bash scripts/generate.sh` (compile and inventory to a fixed point) before testing. Fresh copies reach main only through a regen pull request: after each push to main the *Report stale generated files* workflow regenerates and, if anything changed, prints the files and a warning; the maintainer then runs `bash scripts/regen-pr.sh`, which regenerates in a temporary worktree at `origin/main`, commits only the generated pathspecs on a new `chore/regen-<short sha>` branch and opens a pull request (or prints the number of an already-open one). The guard admits only `chore/regen-` branches opened by the maintainer, and on those the *Go* job checks that regenerating changes nothing, so a regen pull request carries exactly the fresh output. (A bot cannot do this: the main ruleset rejects direct pushes, and pull requests opened with `GITHUB_TOKEN` start no checks.) Run `bash scripts/generate.sh` locally to test, then drop the results before committing:
 
 ```bash
 git fetch origin main && git restore --source=origin/main --staged --worktree -- $(bash scripts/generate.sh --list)

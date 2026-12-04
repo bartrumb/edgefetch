@@ -248,6 +248,18 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 		chars, clamped := extract.ClampMCPInlineChars(p.Requested, p.Fallback, p.HardMax, p.AllowLarge)
 		return map[string]any{"chars": chars, "clamped": clamped, "safeCap": extract.MCPSafeInlineChars}, true, nil
 
+	case "mcp_cap_inline_chunks":
+		// K1 follow-up: the scrape `chunks` array gets the same inline budget as the Markdown (hub/src/scrape.ts).
+		var p struct {
+			Lengths []int `json:"lengths"`
+			Budget  int   `json:"budget"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		keep, truncated := extract.CapInlineChunks(p.Lengths, p.Budget)
+		return map[string]any{"keep": keep, "truncated": truncated}, true, nil
+
 	default:
 		return handleFleetRPC(op, payload)
 	}

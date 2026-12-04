@@ -1999,6 +1999,23 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             favicon: { type: 'string' },
             contentType: { type: 'string' },
             markdown: { type: 'string' },
+            chunks: {
+              type: 'array',
+              items: { type: 'object' },
+              description:
+                'Query-ranked passages (`queryFiltered`) or JSON record chunks. Capped to the same inline budget as `markdown` (maxChars; 40000 on MCP unless allowLarge:true): whole chunks, in order.',
+            },
+            chunksTruncated: {
+              type: 'boolean',
+              description: 'Present (true) when `chunks` was trimmed to fit maxChars; see `chunksReturned` / `chunksTotal` / `chunksHint`.',
+            },
+            chunksReturned: { type: 'integer', minimum: 0, description: 'Chunks returned inline when `chunksTruncated`.' },
+            chunksTotal: { type: 'integer', minimum: 0, description: 'Chunks before trimming when `chunksTruncated`.' },
+            chunksHint: {
+              type: 'string',
+              description:
+                'How to get the dropped chunks: page the full content with read_artifact(markdownArtifactId or artifactId), raise maxChars, or pass allowLarge:true on MCP.',
+            },
             json: { type: 'object' },
             jsonExtractionMode: { type: 'string', enum: ['heuristic', 'llm'] },
             warnings: { type: 'array', items: { type: 'string' } },

@@ -791,6 +791,7 @@ type SectionSpec struct {
 	ItemVars              map[string]VarSpec `json:"itemVars,omitempty"`
 	RequireItemVar        string             `json:"requireItemVar,omitempty"`
 	Columns               []TableColumnSpec  `json:"columns,omitempty"`
+	TableSeparator        string             `json:"tableSeparator,omitempty"` // "" (default `| --- |`) | "compact" (`|---|`)
 	ItemTemplate          string             `json:"itemTemplate,omitempty"`
 	ItemBlockTemplate     string             `json:"itemBlockTemplate,omitempty"`
 	IndentField           string             `json:"indentField,omitempty"`

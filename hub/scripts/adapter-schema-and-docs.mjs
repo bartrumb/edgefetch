@@ -337,7 +337,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
     'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'emptyText', 'failIfEmptyRows',
-    'itemVars', 'requireItemVar', 'columns', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
+    'itemVars', 'requireItemVar', 'columns', 'tableSeparator', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
     'collectLinkVars', 'recordFields', 'keepEmptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
     'subsectionBodyVar', 'subsectionSubkeys',
@@ -1079,6 +1079,9 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
     assertKeysFn(sec, DSL_V2_SCHEMA_KEYS.section, secPath);
     if (sec.limit !== undefined && (!Number.isInteger(sec.limit) || sec.limit < 0 || sec.limit > 2000)) {
       throw new Error(`${secPath}.limit: must be 0..2000`);
+    }
+    if (sec.tableSeparator !== undefined && sec.tableSeparator !== 'compact') {
+      throw new Error(`${secPath}.tableSeparator: must be "compact" when set`);
     }
     if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
     if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
@@ -2154,6 +2157,7 @@ export function generateAdapterSchemaObject({
                     filter: { $ref: '#/$defs/DslV2Filter' },
                     itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/DslV2Var' } },
                     limit: { type: 'integer', minimum: 0, maximum: 2000 },
+                    tableSeparator: { type: 'string', enum: ['compact'] },
                   }),
                 },
               },

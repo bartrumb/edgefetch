@@ -12,9 +12,9 @@
   ],
   "negativeCases": [
     {
-      "name": "modules-without-data",
-      "status": 200,
-      "payload": "{\"response\":{\"modules\":[{\"results\":[{\"highlightedFields\":{}}]}]}}"
+      "name": "unauthorized-401",
+      "status": 401,
+      "payload": "{\"meta\":{\"uuid\":\"00000000-0000-4000-8000-000000000002\",\"errors\":[{\"code\":2,\"type\":\"FATAL_ERROR\",\"message\":\"Invalid api_key\"}]},\"response\":{}}"
     }
   ]
 }

@@ -42,7 +42,7 @@
   },
   {
     "fixture": "answers-modules.json",
-    "case": "negative:modules-without-data",
+    "case": "negative:unauthorized-401",
     "ok": false
   },
   {

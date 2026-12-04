@@ -32,22 +32,21 @@ func TestWave2aJSONFormattersAndSecurity(t *testing.T) {
 		t.Fatalf("yotpo_reviews failed: ok=%v", ok)
 	}
 
-	// 4. Stockist, Storemapper, StoreRocket, Yext Locator: platform companion twins format through the
-	// adapters' own dslV2 specs (P6 collection sources), via the `json:adapter:<id>` FormatMode.
+	// 4. Stockist, Storemapper, StoreRocket (Go jsonModes) and Yext Locator (the adapter's own dslV2 spec,
+	// P6 collection sources, via the `json:adapter:<id>` FormatMode).
 	for _, tc := range []struct {
-		adapter string
-		body    string
-		want    string
+		mode string
+		body string
+		want string
 	}{
-		{"stockist", `[{"id":1,"name":"Metro Bike Works","city":"Boulder","state":"CO","postal_code":"80302"}]`, "Metro Bike Works"},
-		{"storemapper", `{"stores":[{"id":2,"name":"Cascadia Bikes","city":"Bellingham","state":"WA","zip":"98225"}]}`, "Cascadia Bikes"},
-		{"storerocket", `{"results":{"locations":[{"id":3,"name":"Moab Outfitter","city":"Moab","state":"UT","postcode":"84532"}]}}`, "Moab Outfitter"},
-		{"yext-locator", `{"response":{"entities":[{"meta":{"id":"y1"},"name":"Mile High Center","address":{"line1":"1600 Blake","city":"Denver","region":"CO","postalCode":"80202"}}]}}`, "Mile High Center"},
+		{"stockist_locations", `[{"id":1,"name":"Metro Bike Works","city":"Boulder","state":"CO","postal_code":"80302"}]`, "Metro Bike Works"},
+		{"storemapper_locations", `{"stores":[{"id":2,"name":"Cascadia Bikes","city":"Bellingham","state":"WA","zip":"98225"}]}`, "Cascadia Bikes"},
+		{"storerocket_locations", `{"results":{"locations":[{"id":3,"name":"Moab Outfitter","city":"Moab","state":"UT","postcode":"84532"}]}}`, "Moab Outfitter"},
+		{strings.TrimPrefix(PlatformTwinAdapterFormatMode("yext-locator"), "json:"), `{"response":{"entities":[{"meta":{"id":"y1"},"name":"Mile High Center","address":{"line1":"1600 Blake","city":"Denver","region":"CO","postalCode":"80202"}}]}}`, "Mile High Center"},
 	} {
-		mode := strings.TrimPrefix(PlatformTwinAdapterFormatMode(tc.adapter), "json:")
-		d, okLoc := FormatWave2aJSONPublic(mode, []byte(tc.body), "https://loc.example.com", nil)
+		d, okLoc := FormatWave2aJSONPublic(tc.mode, []byte(tc.body), "https://loc.example.com", nil)
 		if !okLoc || d == nil || !strings.Contains(d.Markdown, tc.want) || len(d.Records) != 1 {
-			t.Fatalf("%s failed: ok=%v doc=%+v", tc.adapter, okLoc, d)
+			t.Fatalf("%s failed: ok=%v doc=%+v", tc.mode, okLoc, d)
 		}
 	}
 	if _, okUnknown := FormatWave2aJSONPublic("adapter:no-such-adapter", []byte(`{"stores":[{"name":"x"}]}`), "https://loc.example.com", nil); okUnknown {

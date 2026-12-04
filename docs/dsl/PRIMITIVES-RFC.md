@@ -302,7 +302,7 @@ sections:
 
 Go and the compiler share one case table (`internal/extract/dsl/testdata/collection_validation_cases.json`), so both return identical messages. The fuzz target is `FuzzDSLCollectionSources`.
 
-The migrated routes are the `stockist`, `storemapper`, `storerocket` and `yext-locator` twins. Their Wave 2A platform companion twins now format through the same `dslV2` spec, via `FormatMode: json:adapter:<id>`.
+The `yext-locator` twin is migrated, and its Wave 2A platform companion twin formats through the same `dslV2` spec, via `FormatMode: json:adapter:<id>`. The `stockist`, `storemapper` and `storerocket` locators stay on their Go formatters.
 
 ---
 

@@ -15,9 +15,6 @@ import (
 // Regenerate only on purpose: UPDATE_DSLV2_MIGRATION_GOLDEN=1 go test ./internal/extract -run TestDSLV2MigrationGolden
 var dslV2MigrationGoldenAdapters = []string{
 	// P6 collection sources (`arrayPaths`, root rows, `unnest`)
-	"commerce-social/stockist",
-	"commerce-social/storemapper",
-	"commerce-social/storerocket",
 	"commerce-social/yext-locator",
 	// P1 typed record fields (recordTypes)
 	"commerce-social/musicbrainz-coverart",
@@ -125,6 +122,30 @@ func TestDSLV2MigrationGolden(t *testing.T) {
 		}
 		if !got[0].OK {
 			t.Errorf("%s: positive fixture must succeed", ad)
+		}
+	}
+}
+
+// TestDSLV2YextLocatorFormatterOnlyRejects covers yext-locator rejections whose 2xx payloads the hub content
+// classifier treats as active, so they cannot be fixture negativeCases: Answers modules whose results carry no
+// `data` rows, and empty or missing module and entity lists.
+func TestDSLV2YextLocatorFormatterOnlyRejects(t *testing.T) {
+	const u = "https://liveapi.yext.com/v2/accounts/me/answers/query"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no yext-locator twin for %s", u)
+	}
+	if _, ok := tm.Format(`{"response":{"modules":[{"results":[{"data":{"id":"e1","name":"Sample Clinic"}}]}]}}`); !ok {
+		t.Fatal("control: a module with one data row must format")
+	}
+	for _, body := range []string{
+		`{"response":{"modules":[{"results":[{"highlightedFields":{}}]}]}}`,
+		`{"response":{"modules":[]}}`,
+		`{"response":{"entities":[]}}`,
+		`{"response":{}}`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
 		}
 	}
 }

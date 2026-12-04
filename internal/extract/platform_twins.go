@@ -1034,7 +1034,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if tm := reStockistTag.FindStringSubmatch(configSlice); len(tm) == 2 {
 			cand := fmt.Sprintf("https://stockist.co/api/v1/%s/locations/all", url.PathEscape(tm[1]))
 			if target := validatePlatformCandidateURL("stockist", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "stockist", FetchURL: target, Accept: "application/json", FormatMode: PlatformTwinAdapterFormatMode("stockist")}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "stockist", FetchURL: target, Accept: "application/json", FormatMode: "json:stockist_locations"}
 			}
 		}
 	}
@@ -1044,7 +1044,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if sm := reStoremapperID.FindStringSubmatch(configSlice); len(sm) == 2 {
 			cand := fmt.Sprintf("https://www.storemapper.co/api/users/%s/stores.json", url.PathEscape(sm[1]))
 			if target := validatePlatformCandidateURL("storemapper", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "storemapper", FetchURL: target, Accept: "application/json", FormatMode: PlatformTwinAdapterFormatMode("storemapper")}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "storemapper", FetchURL: target, Accept: "application/json", FormatMode: "json:storemapper_locations"}
 			}
 		}
 	}
@@ -1054,7 +1054,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if sm := reStoreRocketID.FindStringSubmatch(configSlice); len(sm) == 2 {
 			cand := fmt.Sprintf("https://storerocket.io/api/user/%s/locations", url.PathEscape(sm[1]))
 			if target := validatePlatformCandidateURL("storerocket", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "storerocket", FetchURL: target, Accept: "application/json", FormatMode: PlatformTwinAdapterFormatMode("storerocket")}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "storerocket", FetchURL: target, Accept: "application/json", FormatMode: "json:storerocket_locations"}
 			}
 		}
 	}

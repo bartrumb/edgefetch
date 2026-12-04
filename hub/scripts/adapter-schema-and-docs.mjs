@@ -154,7 +154,7 @@ export const VALID_JSON_MODES = new Set([
   'smithery_registry_json', 'smithsonian_open_access_json', 'snapcraft_json', 'sourceforge_json',
   'spotify_api_json', 'spotify_oembed_json', 'staffing_ats_json',
   'stamped_loox_junip_reviews', 'state_legislatures_json', 'state_sos_json', 'status_page_pack',
-  'statuspage_v2', 'steam_store_json',
+  'statuspage_v2', 'steam_store_json', 'stockist_locations', 'storemapper_locations', 'storerocket_locations',
   'strava_segments_json', 'taleo_searchjobs_json', 'threads_api_json', 'ticketmaster_json', 'tmdb_json',
   'townnews_blox_json', 'trade_gov_csl_json', 'trailforks_api_json', 'transitland_json', 'treasury_fiscal_json',
   'tumblr_api_json', 'tvmaze_json', 'twitch_kick_json', 'tyler_energov_json', 'typeform_json', 'unpaywall_json',

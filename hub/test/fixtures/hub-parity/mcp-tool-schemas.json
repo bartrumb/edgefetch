@@ -89,6 +89,7 @@
     ],
     "fetch_batch": [
       "accept",
+      "allowLarge",
       "includeBody",
       "kind",
       "pauseJitterMs",
@@ -102,6 +103,7 @@
     ],
     "fetch_url": [
       "accept",
+      "allowLarge",
       "ifModifiedSince",
       "ifNoneMatch",
       "includeBody",
@@ -189,6 +191,7 @@
       "writeConsent"
     ],
     "read_artifact": [
+      "allowLarge",
       "artifactId",
       "format",
       "limit",
@@ -207,6 +210,7 @@
     ],
     "scrape": [
       "actions",
+      "allowLarge",
       "allowPageKeyTwins",
       "apiKeys",
       "blockTrackers",

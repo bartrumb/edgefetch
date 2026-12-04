@@ -122,6 +122,7 @@
     ],
     "interact": [
       "actions",
+      "actions[].direction",
       "actions[].fullPage",
       "actions[].key",
       "actions[].ref",

@@ -1166,6 +1166,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
                 },
                 value: { type: 'string' },
                 key: { type: 'string' },
+                direction: { type: 'string', enum: ['down', 'up'], description: 'On a scroll action, scroll down (default) or up.' },
                 url: { type: 'string' },
                 waitMs: { type: 'integer', minimum: 0, maximum: 15000 },
                 screenshot: {

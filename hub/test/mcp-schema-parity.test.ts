@@ -114,6 +114,14 @@ test('interact schema: declares includeScreenshots, actions[].screenshot, action
   assert.ok(typeEnum.includes('screenshot'), `actions[].type enum must include "screenshot", got ${JSON.stringify(typeEnum)}`);
 });
 
+test('interact schema: declares actions[].direction (up|down) for scroll', () => {
+  const interact = MCP_TOOL_SCHEMAS.interact as JsonSchemaish;
+  const action = interact.properties?.actions?.items as JsonSchemaish;
+  const direction = action.properties?.direction as { type?: string; enum?: string[] } | undefined;
+  assert.equal(direction?.type, 'string', 'scroll direction is forwarded by normalizeInteractActions, so the closed action schema must declare it');
+  assert.deepEqual([...(direction?.enum ?? [])].sort(), ['down', 'up']);
+});
+
 function makeMockBucket() {
   const r2Map = new Map<string, { bytes: Uint8Array; customMetadata?: Record<string, string> }>();
   const bucket = {

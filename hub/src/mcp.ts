@@ -1305,9 +1305,15 @@ export function buildCanonicalMcpToolSchemas(options?: {
             type: 'boolean',
             default: false,
             description:
-              'When true and minBase is set, exclude postings that do not list compensation. Matching postings whose pay could not be checked (past the detail-enrichment limit) are returned with payVerified: false and counted in payUnverifiedCount.',
+              'When true and minBase is set, exclude every posting whose pay is unknown (not listed, not in USD, or not checked because it was past the detail-enrichment limit). The response counts them in payUnknownExcludedCount (of which payUnverifiedCount were never checked) and a note says how many were excluded.',
           },
           postedWithinDays: { type: 'integer', minimum: 1, maximum: 365, description: 'Keep postings published within the last N days.' },
+          fallbackSearch: {
+            type: 'boolean',
+            default: false,
+            description:
+              'Opt in: when coverage is "none" (no board could be read), run one web search for "<company> <query> careers" and return its hits as unverifiedLeads (verified: false), never mixed into jobs. Spends search budget. If the search backend is unavailable the call still succeeds with warnings: ["search_backend_unavailable"].',
+          },
           limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
           offset: {
             type: 'integer',

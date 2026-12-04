@@ -24,7 +24,7 @@ Extracts Medium ?format=json responses with linear anti-XSSI prefix stripping, M
 | `twin` | `medium#twin-1` | hosts: `medium.com`, `/p/{postId}` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L151-L199)) | Migrate me: `needs-primitive:parse-json-in-string` — Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html. |
 | `twin` | `medium#twin-2` | hosts: `medium.com`, `/{userHandle}/{slugId}` | `legacy/medium_xssi_json` ([FormatWave2dMediaVideoJSONDoc](../../../wave2d_media_video.go#L151-L199)) | Migrate me: `needs-primitive:parse-json-in-string` — Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html. |
 | `twin` | `medium#twin-3` | hosts: `medium.com`, prefix: `/feed/` | `legacy/medium_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L202-L227)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks committed route[3] fixture. |
-| `html` | `medium` | `*` | `legacy/medium_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1579-L1711)) | Migrate me: `needs-primitive:html-select-all` — Parses Apollo state paragraph markups and falls back to Go Readability article extraction. |
+| `html` | `medium` | `*` | `legacy/medium_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1614-L1746)) | Migrate me: `needs-primitive:html-select-all` — Parses Apollo state paragraph markups and falls back to Go Readability article extraction. |
 
 ## Fixtures & Testing
 

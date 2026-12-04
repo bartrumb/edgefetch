@@ -309,6 +309,11 @@ type TextSourceSpec struct {
 	Mode              string `json:"mode,omitempty"` // "plain" (default) | "yaml_frontmatter_card" | "code_or_markdown_by_path"
 	PathParam         string `json:"pathParam,omitempty"`
 	RejectHTMLSoft404 *bool  `json:"rejectHtmlSoft404,omitempty"`
+	// BlankLineBeforeFences inserts a blank line before a fenced code block that directly follows a non-blank line
+	// in Markdown bodies (plain mode, yaml_frontmatter_card, and Markdown paths of code_or_markdown_by_path). The
+	// fail-closed sanitizer trusts a fence only after a blank line, so without this a CommonMark-valid fence that
+	// interrupts a paragraph is escaped as text. Opt-in; code bodies are never changed.
+	BlankLineBeforeFences bool `json:"blankLineBeforeFences,omitempty"`
 }
 
 // ── Stage 2: Guards, Scalar Ops, Formatters & Bounded Collection Ops ────────────────────────────
@@ -394,6 +399,7 @@ type RegexExtractSpec struct {
 type VarSpec struct {
 	// Value selectors (work across JSON, Hydration, XML, CSV, and HTML Embedded/JSON-LD):
 	Paths                  []string             `json:"paths,omitempty"`
+	LenOf                  string               `json:"lenOf,omitempty"` // P2: element count of an array / key count of an object at this path
 	CoalesceVars           []string             `json:"coalesceVars,omitempty"`
 	Literal                string               `json:"literal,omitempty"`
 	QueryParams            []string             `json:"queryParams,omitempty"`
@@ -475,7 +481,8 @@ type StepSpec struct {
 	//   "truncate", "case", "slugToTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
 	//   "coalesce", "lookup", "when", "boolMap",
 	//   "formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
-	//   "count", "sum"
+	//   "count", "sum",
+	//   "regex", "math", "joinNonEmpty", "urlEncode", "urlDecode" (PRIMITIVES-RFC P2, ops_scalar.go)
 	Op string `json:"op"`
 
 	// Path / parseJson options:
@@ -506,6 +513,14 @@ type StepSpec struct {
 	Then       string            `json:"then,omitempty"`
 	Else       string            `json:"else,omitempty"`
 
+	// PRIMITIVES-RFC P2 scalar ops (regex, math, joinNonEmpty, urlEncode/urlDecode); see ops_scalar.go.
+	Pattern  string   `json:"pattern,omitempty"`  // regex: RE2, <= MaxRegexPatternBytes
+	Mode     string   `json:"mode,omitempty"`     // regex: match|capture|replace; urlEncode/urlDecode: query|path
+	Group    int      `json:"group,omitempty"`    // regex capture group (0 = whole match)
+	Fn       string   `json:"fn,omitempty"`       // math: max|min|add|sub|mul|div|round|abs
+	Args     []string `json:"args,omitempty"`     // math operands: templates, or "." for the current value
+	Decimals *int     `json:"decimals,omitempty"` // math: fixed output decimals 0..6
+
 	// Typed formatter options:
 	Date     *DateFormatSpec     `json:"date,omitempty"`
 	Currency *CurrencyFormatSpec `json:"currency,omitempty"`
@@ -521,6 +536,7 @@ type ConditionSpec struct {
 	Var        string   `json:"var,omitempty"`   // variable name to test instead of current value
 	Op         string   `json:"op"`              // "equals", "notEquals", "in", "notIn", "contains", "prefix", "notPrefix", "suffix", "notSuffix", "gt", "gte", "lt", "lte", "exists", "truthy"
 	Value      string   `json:"value,omitempty"`
+	ValueVar   string   `json:"valueVar,omitempty"` // compare against this variable's value instead of the literal `value`
 	Values     []string `json:"values,omitempty"`
 	Num        *float64 `json:"num,omitempty"`
 	IgnoreCase bool     `json:"ignoreCase,omitempty"`
@@ -795,6 +811,7 @@ type SectionSpec struct {
 	ItemVars              map[string]VarSpec        `json:"itemVars,omitempty"`
 	RequireItemVar        string                    `json:"requireItemVar,omitempty"`
 	Columns               []TableColumnSpec         `json:"columns,omitempty"`
+	TableSeparator        string                    `json:"tableSeparator,omitempty"` // "" (default `| --- |`) | "compact" (`|---|`)
 	ItemTemplate          string                    `json:"itemTemplate,omitempty"`
 	ItemBlockTemplate     string                    `json:"itemBlockTemplate,omitempty"`
 	IndentField           string                    `json:"indentField,omitempty"`
@@ -829,6 +846,7 @@ type CodeByPathSpec struct {
 // PaginationSpec populates Document.Total, Returned, Truncated, and NextCursor.
 type PaginationSpec struct {
 	TotalPath           string `json:"totalPath,omitempty"` // numeric field, or an array whose length is the total
+	TotalVar            string `json:"totalVar,omitempty"`  // P2: integer total from a computed var (e.g. math max of meta total and lenOf)
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`

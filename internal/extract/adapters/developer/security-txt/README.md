@@ -19,7 +19,7 @@ Universal RFC 9116 /.well-known/security.txt and /security.txt parser extracting
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `security-txt` | equals: `/.well-known/security.txt, /security.txt` | `legacy/security_txt_text` ([wave3SecFormatSecurityTxt](../../../wave3_security_intel.go#L2364-L2503)) | `needs-code:custom-markup-parser` — Strips OpenPGP cleartext armor/signatures, validates RFC 9116 Contact schemes, and emits multi-value string-slice records. |
+| `twin` | `security-txt` | equals: `/.well-known/security.txt, /security.txt` | `legacy/security_txt_text` ([wave3SecFormatSecurityTxt](../../../wave3_security_intel.go#L2361-L2500)) | `needs-code:custom-markup-parser` — Strips OpenPGP cleartext armor/signatures, validates RFC 9116 Contact schemes, and emits multi-value string-slice records. |
 
 ## Fixtures & Testing
 

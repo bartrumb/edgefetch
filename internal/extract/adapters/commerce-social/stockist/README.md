@@ -18,15 +18,13 @@ Extracts public Stockist store/dealer locator JSON payloads and discovers Stocki
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `stockist#twin-0` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations.json` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `stockist#twin-1` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations/all` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `stockist#twin-0` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations.json` | `legacy/stockist_locations` ([formatLocatorEnvelopeJSON](../../../wave2a_extractors.go#L877-L890)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture). |
+| `twin` | `stockist#twin-1` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations/all` | `legacy/stockist_locations` ([formatLocatorEnvelopeJSON](../../../wave2a_extractors.go#L877-L890)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture). |
 | `html` | `stockist` | `*` | `legacy/stockist_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
-- [`fixtures/envelope.json`](./fixtures/envelope.json)
-- [`fixtures/stores-envelope.json`](./fixtures/stores-envelope.json)
 
 ```bash
 npm --prefix hub run adapter:test -- stockist

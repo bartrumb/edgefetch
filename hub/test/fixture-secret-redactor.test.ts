@@ -76,3 +76,36 @@ test('fixture-secret-redactor CLI --check passes on repo and fails on unredacted
   assert.match(failCheck.stderr, /Unredacted Secret Pattern in Fixture.*google_api_key/);
   assert.equal(failCheck.stderr.includes(planted), false, 'error output must never echo raw secret');
 });
+
+test('fixture-secret-redactor: catches and redacts a base64-encoded Google API key in testdata HTML', (t) => {
+  // Built at runtime: base64("AIza" + 35 chars), the shape of Squarespace's `gmRenderKey`.
+  const encoded = Buffer.from('AIza' + 'SyQ1w2E3r4T5y6U7i8O9p0A1s2D3f4G5h6J').toString('base64');
+  assert.equal(encoded.length, 52);
+  const html = `<script>Static.SQUARESPACE_CONTEXT = {"gmRenderKey":"${encoded}","other":1};</script>`;
+
+  const hits = scanTextForSecrets(html);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].kind, 'google_api_key_base64');
+
+  const res = redactFixtureSecrets(html);
+  assert.equal(res.counts.google_api_key_base64, 1);
+  assert.equal(res.redacted.length, html.length);
+  assert.equal(res.redacted.includes(encoded), false);
+  const placeholder = Buffer.from('AIzaREDACTED'.padEnd(39, '0')).toString('base64');
+  assert.equal(res.redacted.includes(`"gmRenderKey":"${placeholder}"`), true);
+  assert.equal(Buffer.from(placeholder, 'base64').toString(), 'AIzaREDACTED'.padEnd(39, '0'));
+  assert.equal(scanTextForSecrets(res.redacted).length, 0, 'the placeholder must not be flagged again');
+
+  // The --check gate covers internal/**/testdata/*.html.
+  const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
+  const scriptPath = join(hubRoot, 'scripts', 'fixture-secret-redactor.mjs');
+  const tempRoot = join(tmpdir(), `ef-secret-b64-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+  t.after(() => rmSync(tempRoot, { recursive: true, force: true }));
+  const tdDir = join(tempRoot, 'internal', 'catalog', 'testdata');
+  mkdirSync(tdDir, { recursive: true });
+  writeFileSync(join(tdDir, 'page.html'), html, 'utf8');
+  const failCheck = spawnSync(process.execPath, [scriptPath, '--check', `--root=${tempRoot}`], { encoding: 'utf8' });
+  assert.equal(failCheck.status, 1);
+  assert.match(failCheck.stderr, /google_api_key_base64/);
+  assert.equal(failCheck.stderr.includes(encoded), false, 'error output must never echo the encoded key');
+});

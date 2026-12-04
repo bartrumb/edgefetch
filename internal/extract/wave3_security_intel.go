@@ -182,7 +182,7 @@ func wave3SecDefaultExtractorID(mode string) string {
 		return "certificate-transparency"
 	case "rdap_bootstrap_json", "rdap_json":
 		return "rdap"
-	case "bgp_he_html", "bgp_asn_ripe_json":
+	case "bgp_he_html":
 		return "bgp-asn"
 	default:
 		return ""

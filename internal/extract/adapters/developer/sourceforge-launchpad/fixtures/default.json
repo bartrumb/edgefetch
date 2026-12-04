@@ -3,12 +3,12 @@
   "mode": "twin",
   "inputUrl": "https://sourceforge.net/projects/sevenzip/",
   "expectedFetchUrl": "https://sourceforge.net/rest/p/sevenzip",
-  "mockPayload": "{\"shortname\":\"sevenzip\",\"name\":\"7-Zip\",\"short_description\":\"A free file archiver for extremely high compression.\",\"creation_date\":\"2002-02-27\",\"status\":\"active\",\"url\":\"https://sourceforge.net/projects/sevenzip/\",\"external_homepage\":\"https://www.7-zip.org/\",\"categories\":{\"topic\":[{\"fullname\":\"Archiving\"}],\"license\":[{\"fullname\":\"GNU Library or Lesser General Public License version 2.0 (LGPLv2)\"}]},\"developers\":[{\"name\":\"Igor Pavlov\",\"username\":\"ipavlov\"}]}",
+  "mockPayload": "{\"shortname\":\"sevenzip\",\"name\":\"7-Zip\",\"short_description\":\"A free file archiver for extremely high compression.\",\"creation_date\":\"2002-02-27\",\"status\":\"active\",\"url\":\"https://sourceforge.net/projects/sevenzip/\",\"external_homepage\":\"https://www.7-zip.org/\",\"categories\":{\"topic\":[{\"fullname\":\"Archiving\"}],\"license\":[{\"fullname\":\"GNU Library or Lesser General Public License version 2.0 (LGPLv2)\"}]},\"developers\":[{\"name\":\"Author One\",\"username\":\"author-one\"}]}",
   "expectTitleIncludes": "7-Zip",
   "expectMarkdownIncludes": [
     "sevenzip",
     "2002-02-27",
-    "Igor Pavlov",
+    "Author One",
     "https://www.7-zip.org/"
   ],
   "negativeCases": [

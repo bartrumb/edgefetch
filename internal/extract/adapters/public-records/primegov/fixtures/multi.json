@@ -1,0 +1,12 @@
+{
+  "adapterId": "primegov",
+  "mode": "twin",
+  "inputUrl": "https://okc.primegov.com/public/portal/",
+  "expectedFetchUrl": "https://okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings",
+  "mockPayload": "[{\"id\":9001,\"title\":\"Planning Commission | Regular Session\",\"dateTime\":\"2026-12-10T18:00:00\",\"committeeName\":\"Planning Commission\",\"agendaUrl\":\"https://okc.primegov.com/Portal/Meeting?meetingTemplateId=9001\"},{\"id\":9002,\"meetingName\":\"Board of Adjustment\",\"meetingDate\":\"2026-12-11\",\"agendaUrl\":\"/Portal/Meeting?meetingTemplateId=9002\"},{\"id\":9003,\"committeeName\":\"Parks Advisory Board\"},{\"id\":9004,\"dateTime\":\"2026-12-12T09:00:00\"},{\"id\":9005,\"title\":\"Budget Workshop\",\"date\":\"2026-12-15\",\"committeeName\":\"City Council\",\"agendaUrl\":\"https://okc.primegov.com/Portal/Meeting?meetingTemplateId=9001\"}]",
+  "expectTitleIncludes": "PrimeGov Meetings",
+  "expectMarkdownIncludes": [
+    "Board of Adjustment",
+    "Parks Advisory Board"
+  ]
+}

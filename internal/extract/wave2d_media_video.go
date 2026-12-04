@@ -172,6 +172,11 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 		// and manifests that still say `uses: legacy/apple_podcast_lookup_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("podcasts-apple-lookup", payload, origURL)
 	}
+	if mode == "nyt_api_json" {
+		// Migrated to the nyt-api adapter's dslV2 spec (PRIMITIVES-RFC P2). The mode name stays so packs and
+		// manifests that still say `uses: legacy/nyt_api_json` keep validating.
+		return formatAdapterDSLV2CompanionJSON("nyt-api", payload, origURL)
+	}
 
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
@@ -181,8 +186,6 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "nyt_api_json":
-		doc, handled = wave2dFormatNYTApiJSON(parsed, origURL)
 	case "medium_json":
 		doc, handled = wave2dFormatMediumJSON(parsed, origURL)
 	case "newsletter_ghost_json":
@@ -590,114 +593,6 @@ func wave2dHostMatchesAny(host string, targets ...string) bool {
 }
 
 // ── #150 NYT API JSON ───────────────────────────────────────────────────────────────────────────
-
-func wave2dFormatNYTApiJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
-		return nil, false
-	}
-	if strings.EqualFold(wave2dPlain(obj["status"], 24), "ERROR") {
-		return nil, false
-	}
-
-	var rawItems []any
-	isArticleSearch := false
-	if res, okR := obj["results"].([]any); okR && len(res) > 0 {
-		rawItems = res
-	} else if resp, okResp := obj["response"].(map[string]any); okResp {
-		if docs, okD := resp["docs"].([]any); okD && len(docs) > 0 {
-			rawItems = docs
-			isArticleSearch = true
-		}
-	}
-	if len(rawItems) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	for _, el := range rawItems {
-		if len(recs) >= wave2dMaxRecords {
-			break
-		}
-		m, okM := el.(map[string]any)
-		if !okM {
-			continue
-		}
-		var title, byline, pubDate, section, itemURL, abstract string
-		if isArticleSearch {
-			if hl, okHL := m["headline"].(map[string]any); okHL {
-				title = wave2dPlain(hl["main"], 280)
-			}
-			if bl, okBL := m["byline"].(map[string]any); okBL {
-				byline = wave2dPlain(bl["original"], 180)
-			}
-			pubDate = wave2dNormalizeDate(wave2dPlain(m["pub_date"], 48))
-			section = wave2dPlain(m["section_name"], 80)
-			itemURL = wave2dValidHTTPS(wave2dPlain(m["web_url"], 400))
-			abstract = wave2dPlain(wave2dFirstNonEmpty(wave2dPlain(m["abstract"], 400), wave2dPlain(m["lead_paragraph"], 400)), 400)
-		} else {
-			title = wave2dPlain(m["title"], 280)
-			byline = wave2dPlain(m["byline"], 180)
-			pubDate = wave2dNormalizeDate(wave2dFirstNonEmpty(wave2dPlain(m["published_date"], 48), wave2dPlain(m["updated_date"], 48)))
-			section = wave2dPlain(m["section"], 80)
-			itemURL = wave2dValidHTTPS(wave2dPlain(m["url"], 400))
-			abstract = wave2dPlain(m["abstract"], 400)
-		}
-		if title == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "nyt-api",
-			"title":  title,
-		}
-		if section != "" {
-			rec["section"] = section
-		}
-		if byline != "" {
-			rec["author"] = byline
-		}
-		if pubDate != "" {
-			rec["publishedAt"] = pubDate
-		}
-		if itemURL != "" {
-			rec["url"] = itemURL
-			links = append(links, itemURL)
-		}
-		if abstract != "" {
-			rec["abstract"] = abstract
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{title, wave2dFirstNonEmpty(section, "-"), wave2dFirstNonEmpty(pubDate, "-"), wave2dFirstNonEmpty(itemURL, "-")})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	sectionHeading := wave2dPlain(obj["section"], 80)
-	heading := "New York Times API"
-	if sectionHeading != "" {
-		heading = "New York Times — " + sectionHeading
-	}
-	total := len(rawItems)
-	if n, okN := jsonValueToFloat(obj["num_results"]); okN && int(n) > total {
-		total = int(n)
-	}
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     heading,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(heading) + "\n\n" + formatDeclarativeGFMTable([]string{"Headline", "Section", "Published", "URL"}, rows),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2dIntPtr(total),
-		Returned:  wave2dIntPtr(len(recs)),
-		Truncated: wave2dBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 // ── #153 Medium JSON (after linear anti-XSSI strip) ─────────────────────────────────────────────
 

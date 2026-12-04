@@ -206,10 +206,15 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 			boardStatuses = append(boardStatuses, b.BoardStatus)
 		}
 	}
+	boardSource := ""
+	if company != "" || len(seedURLs) > 0 {
+		boardSource = jobs.ClassifyBoardSource(discoveredBoards, guessedHit)
+	}
 	cov := jobs.AssessJobsCoverage(jobs.JobsCoverageInput{
 		PostingsEvaluated: len(collected),
 		CandidatesChecked: candidatesChecked,
 		BoardStatuses:     boardStatuses,
+		BoardSource:       boardSource,
 	})
 	out := map[string]any{
 		"ok": true, "query": query, "total": ranked.MatchedTotal, "returned": len(ranked.FinalJobs), "count": len(ranked.FinalJobs),
@@ -219,8 +224,31 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	if len(cov.Reasons) > 0 {
 		out["notes"] = cov.Reasons
 	}
-	if src := jobs.ClassifyBoardSource(discoveredBoards, guessedHit); src != "" && (company != "" || len(seedURLs) > 0) {
-		out["boardSource"] = src
+	if boardSource != "" {
+		out["boardSource"] = boardSource
+	}
+	// J4: opt-in (`fallbackSearch: true`) web search when coverage is `none`. Hits are returned as `unverifiedLeads`
+	// beside the verified `jobs`, never merged into them; a missing or failing backend is a warning, not a failure.
+	plan := jobs.PlanFallbackSearch(jobs.FallbackSearchPlanInput{
+		Enabled: boolField(payload["fallbackSearch"]), Coverage: cov.Coverage, Company: company, Query: query,
+		Domains: stringSliceField(payload["domains"]),
+	})
+	if plan.Run {
+		out["unverifiedLeads"] = []jobs.UnverifiedLead{}
+		var res *WebSearchResponse
+		var sErr error
+		if h.deps.ExecuteWebSearch != nil {
+			res, sErr = h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: plan.Query, Limit: plan.Limit, OwnerID: ownerID})
+		}
+		if h.deps.ExecuteWebSearch == nil || sErr != nil || res == nil || res.Provider == "" {
+			out["warnings"] = []string{jobs.FallbackSearchWarningBackendUnavailable}
+		} else {
+			hits := make([]jobs.FallbackSearchHit, 0, len(res.Results))
+			for _, r := range res.Results {
+				hits = append(hits, jobs.FallbackSearchHit{Title: r.Title, URL: r.URL, Description: r.Description, Snippet: r.Snippet})
+			}
+			out["unverifiedLeads"] = jobs.BuildUnverifiedLeads(hits, plan.Limit)
+		}
 	}
 	return out, http.StatusOK
 }

@@ -238,7 +238,7 @@ func wave3MediaDefaultExtractorID(mode string) string {
 		return "imdb-datasets"
 	case "tvmaze_json":
 		return "tvmaze"
-	case "musicbrainz_html", "musicbrainz_json", "coverart_archive_json":
+	case "musicbrainz_html", "musicbrainz_json":
 		return "musicbrainz-coverart"
 	case "discogs_html", "discogs_json":
 		return "discogs"

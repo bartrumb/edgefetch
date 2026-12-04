@@ -1,0 +1,13 @@
+{
+  "adapterId": "usps-addresses",
+  "mode": "twin",
+  "inputUrl": "https://apis.usps.com/addresses/v3/address?streetAddress=1%20Main%20St&secondaryAddress=Apt%202&ZIPCode=12345",
+  "expectedFetchUrl": "https://apis.usps.com/addresses/v3/address?streetAddress=1%20Main%20St&secondaryAddress=Apt%202&ZIPCode=12345",
+  "mockPayload": "{\"address\":{\"streetAddress\":\"1 MAIN ST\",\"secondaryAddress\":\"APT 2\",\"city\":\"\",\"state\":\"\",\"ZIPCode\":\"12345\"},\"additionalInfo\":{\"DPVConfirmation\":\"D\"}}",
+  "expectTitleIncludes": "1 MAIN ST APT 2",
+  "expectMarkdownIncludes": [
+    "- **Street**: 1 MAIN ST APT 2",
+    "`12345`"
+  ],
+  "negativeCases": []
+}

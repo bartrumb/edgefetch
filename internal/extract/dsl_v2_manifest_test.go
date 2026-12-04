@@ -46,8 +46,9 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		htmlRoutes += len(m.HTMLRoutes)
 	}
 
-	if twinRoutes != 695 {
-		t.Fatalf("expected 695 twin routes in compiled.json, got %d", twinRoutes)
+	// 696 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin (v2.8.45 live-bench #8).
+	if twinRoutes != 696 {
+		t.Fatalf("expected 696 twin routes in compiled.json, got %d", twinRoutes)
 	}
 	if htmlRoutes != 425 {
 		t.Fatalf("expected 425 htmlRoutes in compiled.json, got %d", htmlRoutes)
@@ -111,8 +112,21 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		}
 	}
 
+	// Reviewed, intentional match changes since v2.8.42: example URL -> the winning twin adapter it must now resolve to.
+	// Every other example URL must still match exactly as it did in v2.8.42.
+	intendedTwinChanges := map[string]string{
+		"https://reverb.com/marketplace?query=fender+stratocaster": "reverb", // v2.8.45 #8: new marketplace search twin
+	}
+
 	var changed []string
 	for _, exURL := range exampleURLs {
+		if wantTwin, ok := intendedTwinChanges[exURL]; ok {
+			repCur, errCur := whereAdapterByURL(exURL, regCur, idx, opts)
+			if errCur != nil || repCur.WinningTwin == nil || repCur.WinningTwin.AdapterID != wantTwin {
+				changed = append(changed, exURL+": intended winningTwin "+wantTwin+" not resolved")
+			}
+			continue
+		}
 		repV42, errV42 := whereAdapterByURL(exURL, regV42, idx, opts)
 		repCur, errCur := whereAdapterByURL(exURL, regCur, idx, opts)
 		if (errV42 != nil) != (errCur != nil) {

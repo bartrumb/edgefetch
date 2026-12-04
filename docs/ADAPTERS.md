@@ -90,6 +90,7 @@ New adapters live in [`internal/extract/adapters/<category>/<id>/`](../internal/
    npm run adapter:test -- my-registry https://registry.example.org/pkg/edgefetch --record
    npm run adapter:check
    ```
+   Compiling rewrites generated files (`compiled.json`, the schema, adapter READMEs and the inventory). Commit only your `adapter.yaml` and fixtures: CI regenerates the rest, and a bot commits it to main after merge, so adapter pull requests don't conflict with each other. See [Generated files](#generated-files).
 
 ---
 
@@ -102,7 +103,7 @@ Site adapters sit in **Ring 1** of EdgeFetch's security model (see **[docs/SECUR
    - Enforces hard compile-time and runtime resource caps (`<= 4 MiB` JSON / `<= 2 MiB` HTML & CSV, `<= 16` pipeline steps per variable, `<= 2,000` collection rows, linear-time RE2 NFAs only, zero network access inside formatters, and fail-closed Markdown/URL sanitization).
 2. **Tier 2 — Compiled-In Go Formatters & Universal Engines (Route-Level `uses:`):**
    - When an upstream source genuinely requires procedural parsing (e.g. stateful recursive AST walks, binary/custom wire formats, or universal engines), the route declares its compiled-in Go entry point directly via `uses:` (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>` with required `justification:`, or transitional `legacy/<mode>`).
-   - `uses:` is the **single source of truth** on a route (mutually exclusive with `extract`, `dslV2`, and HTML `mode`). Every Go entry point is AST-inventoried by `go run ./cmd/adapterinv` in **[docs/adapters/INVENTORY.md](adapters/INVENTORY.md)** with exact `file#L<start>-L<end>` links and expressibility classification.
+   - `uses:` is the **single source of truth** on a route (mutually exclusive with `extract`, `dslV2`, and HTML `mode`). Every Go entry point is AST-inventoried by `go run ./cmd/adapterinv` in **[docs/adapters/INVENTORY.md](adapters/INVENTORY.md)** with its Go file and expressibility classification (line spans and LOC are left out of the committed file so unrelated Go edits do not churn it; `go run ./cmd/adapterinv` also writes them to the git-ignored `docs/adapters/INVENTORY.full.{json,md}`, and adapter READMEs get their `file#L<start>-L<end>` links from `go run ./cmd/adapterinv --spans-json`).
 3. **Schema-Checked Compiler with Exact `line:col` + Typo Hints (`compile-manifests.mjs`):**
    - `npm run adapter:compile` validates every manifest under strict YAML 1.2 Core rules (`maxAliasCount: 0, merge: false, uniqueKeys: true`), emits exact `file:line:col` errors with bounded Levenshtein `"did you mean ...?"` suggestions, and regenerates [`docs/adapters/adapter.schema.json`](adapters/adapter.schema.json) plus per-adapter `README.md` files.
    - Duplicate manifest `id`s, cross-manifest domain collisions, and Public Suffix List (PSL) broad wildcards (`*`, `*.com`, `*.co.uk`) are rejected at compile time; all resolved `fetchUrl` targets must be public `https://:443` URLs.
@@ -185,6 +186,14 @@ htmlRoutes:
 ---
 
 ## 4. Compile, Inventory & Bulkhead Fuzz Commands
+
+### Generated files
+
+`bash scripts/generate.sh --list` names the generated files: `compiled.json(.gz)`, the search-provider `compiled.json`, `adapter.schema.json`, `INVENTORY.{json,md}` and every adapter `README.md`. Pull requests must not change them; the *Generated Files Guard* check fails if they do. CI runs `bash scripts/generate.sh` (compile and inventory to a fixed point) before testing, and the *Regenerate generated files* workflow commits fresh copies to main after each merge. Run `bash scripts/generate.sh` locally to test, then drop the results before committing:
+
+```bash
+git fetch origin main && git restore --source=origin/main --staged --worktree -- $(bash scripts/generate.sh --list)
+```
 
 ```bash
 # Regenerate or verify AST Go entry-point inventory (docs/adapters/INVENTORY.{json,md}):

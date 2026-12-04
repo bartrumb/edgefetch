@@ -44,6 +44,10 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	}
 	md2 := RenderInventoryMarkdown(rep2)
 
+	// 2b. --spans-json (the hub's only source of README `#L` links) must cover every entry point with the exact
+	// span the AST analysis computed.
+	assertSpansJSONMatchesAST(t, repoRoot, rep1)
+
 	if !bytes.Equal(json1, json2) {
 		line, detail := firstDiffLine(json1, json2)
 		t.Fatalf("INVENTORY.json generation is non-deterministic across runs (diff at line %d: %s)", line, detail)

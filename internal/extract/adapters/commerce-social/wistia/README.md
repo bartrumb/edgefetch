@@ -21,7 +21,7 @@ Extracts Wistia /embed/medias/{mediaId}.json twins and Wistia video HTML while r
 |---|---|---|---|---|
 | `twin` | `wistia#twin-0` | hosts: `fast.wistia.com, fast.wistia.net`, `/embed/medias/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `wistia#twin-1` | hosts: `fast.wistia.com, fast.wistia.net`, `/embed/iframe/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `wistia` | `*` | `legacy/wistia_html` ([wave2dRunWistiaHTML](../../../wave2d_media_video.go#L2094-L2102)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Twin-first Wistia adapter sharing Go video JSON-LD/Readability helper without HTML fixture. |
+| `html` | `wistia` | `*` | `legacy/wistia_html` ([wave2dRunWistiaHTML](../../../wave2d_media_video.go#L2129-L2137)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Twin-first Wistia adapter sharing Go video JSON-LD/Readability helper without HTML fixture. |
 
 ## Fixtures & Testing
 

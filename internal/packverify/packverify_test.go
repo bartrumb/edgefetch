@@ -38,10 +38,49 @@ type PackVectorEntry struct {
 }
 
 type PackVectorsFixture struct {
-	Notice   string                   `json:"notice"`
-	Now      string                   `json:"now"`
-	TestKeys []extract.PackSigningKey `json:"testKeys"`
-	Vectors  []PackVectorEntry        `json:"vectors"`
+	Notice        string                   `json:"notice"`
+	Now           string                   `json:"now"`
+	EngineVersion string                   `json:"engineVersion"`
+	TestKeys      []extract.PackSigningKey `json:"testKeys"`
+	Vectors       []PackVectorEntry        `json:"vectors"`
+}
+
+// TestPackVectorsPinTestEngineVersion keeps pack_vectors.json independent of the release version: every signed
+// envelope must carry the fixed test engine version recorded in the fixture, never extract.DefaultEngineVersion,
+// so `scripts/release-version.mjs bump` cannot change the signed bytes.
+func TestPackVectorsPinTestEngineVersion(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "pack_vectors.json"))
+	if err != nil {
+		t.Fatalf("read pack_vectors.json: %v", err)
+	}
+	var fx struct {
+		EngineVersion string `json:"engineVersion"`
+		Vectors       []struct {
+			ID                string `json:"id"`
+			EnvelopeJSON      string `json:"envelopeJson"`
+			CanonicalPreimage string `json:"canonicalPreimage"`
+		} `json:"vectors"`
+	}
+	if err := json.Unmarshal(raw, &fx); err != nil {
+		t.Fatalf("decode pack_vectors.json: %v", err)
+	}
+	if fx.EngineVersion != packVectorEngineVersion {
+		t.Fatalf("pack_vectors.json engineVersion = %q, want the fixed test engine version %q", fx.EngineVersion, packVectorEngineVersion)
+	}
+	for _, vec := range fx.Vectors {
+		var env struct {
+			MinEngineVersion string `json:"minEngineVersion"`
+		}
+		if err := json.Unmarshal([]byte(vec.EnvelopeJSON), &env); err != nil {
+			t.Fatalf("vector %q envelope: %v", vec.ID, err)
+		}
+		if env.MinEngineVersion != packVectorEngineVersion {
+			t.Errorf("vector %q minEngineVersion = %q, want %q", vec.ID, env.MinEngineVersion, packVectorEngineVersion)
+		}
+		if strings.Contains(vec.CanonicalPreimage, "minEngineVersion:"+extract.DefaultEngineVersion+"\n") {
+			t.Errorf("vector %q preimage embeds the release engine version %q", vec.ID, extract.DefaultEngineVersion)
+		}
+	}
 }
 
 func deterministicTestKeypair(label string) (ed25519.PublicKey, ed25519.PrivateKey) {
@@ -68,6 +107,11 @@ func marshalCompactJSON(t *testing.T, v any) string {
 // before loading a vector. It is edited by hand only; EDGEFETCH_GENERATE_PACK_VECTORS=1 never rewrites it.
 // TestLiveManifestPackActivatesAgainstEmbeddedBaseline covers the live manifest separately.
 var packVectorBaselinePath = filepath.Join("testdata", "pack_vectors_baseline.json")
+
+// packVectorEngineVersion is the fixed engine version pack_vectors.json is signed for and run under. It is not a
+// release version: consumers install it with extract.SetEngineVersionForTests (Go) or the `engineVersion` load
+// option (hub, forwarded to WASM), so release bumps of extract.DefaultEngineVersion never touch the vectors.
+const packVectorEngineVersion = "1.0.0"
 
 func loadFrozenPackVectorBaseline(t *testing.T) ([]byte, rawBundleForBuild) {
 	t.Helper()
@@ -193,7 +237,7 @@ func buildCrossLanguageVectorsFixture(t *testing.T) PackVectorsFixture {
 		GitTag:           "pack-v2026.12.02.1",
 		IssuedAt:         issuedAt,
 		ExpiresAt:        expiresAtValid,
-		MinEngineVersion: extract.DefaultEngineVersion,
+		MinEngineVersion: packVectorEngineVersion,
 		MaxDSLVersion:    2,
 		BaselineJSON:     rawBase,
 	})
@@ -297,9 +341,10 @@ func buildCrossLanguageVectorsFixture(t *testing.T) PackVectorsFixture {
 	missingFmtEnvJSON, missingFmtPre := signClone(missingFmtEnv, "test-ef-pack-2026-q4", activePriv)
 
 	return PackVectorsFixture{
-		Notice:   "TEST-ONLY CROSS-LANGUAGE ADAPTER PACK VERIFICATION VECTORS — deterministic Ed25519 test keys only; NO production signing key exists (PACKS-RFC §1 & §3).",
-		Now:      "2026-12-15T12:00:00Z",
-		TestKeys: testKeys,
+		Notice:        "TEST-ONLY CROSS-LANGUAGE ADAPTER PACK VERIFICATION VECTORS — deterministic Ed25519 test keys only; NO production signing key exists (PACKS-RFC §1 & §3).",
+		Now:           "2026-12-15T12:00:00Z",
+		EngineVersion: packVectorEngineVersion,
+		TestKeys:      testKeys,
 		Vectors: []PackVectorEntry{
 			{
 				ID:                        "valid",
@@ -476,6 +521,9 @@ func TestSharedCrossLanguagePackVectors(t *testing.T) {
 	restoreKeys := extract.SetTestAdapterPackKeys(fx.TestKeys)
 	defer restoreKeys()
 	defer extract.ResetAdapterPackStateForTests()
+	// Run under the fixed test engine version the vectors were signed for, not the release version.
+	restoreVer := extract.SetEngineVersionForTests(fx.EngineVersion)
+	defer restoreVer()
 
 	// The vectors are signed against the frozen baseline, so the narrow-only and match-capture gates must
 	// compare against that same snapshot rather than the live embedded compiled.json.

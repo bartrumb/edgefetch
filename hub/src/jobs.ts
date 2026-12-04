@@ -140,7 +140,7 @@ export interface StructuredJobRecord {
   locations: string[];
   pay: NormalizedPay | null;
   payUnknown?: boolean;
-  /** `false` when `strictPay` kept a matching posting whose pay was never checked (past the enrichment limit). */
+  /** No longer set: `strictPay` now excludes postings whose pay was never checked (see `payUnverifiedCount`). */
   payVerified?: false;
   matchedOn?: 'phrase' | 'all_tokens' | 'company_filter';
   postedAt: string | null;
@@ -184,6 +184,8 @@ export interface JobsToolPayload {
   exclude?: unknown;
   target?: unknown;
   site?: unknown;
+  /** J4 opt-in: on `coverage: none`, run one web search and return its hits as `unverifiedLeads` (default false). */
+  fallbackSearch?: unknown;
 }
 
 export interface AtsPostingIdentity {
@@ -3056,7 +3058,7 @@ export async function executeJobsCall(params: {
       }
     }
 
-    // Go spends the enrichment limit on matching postings first; matches that do not fit stay unverified (payVerified:false).
+    // Go spends the enrichment limit on matching postings first; matches that do not fit stay unverified (excluded and counted under strictPay).
     const enrichPlan =
       detailEnrichCandidates.length > 0
         ? callCoreWasm<{ enrich: number[] | null; unverified: string[] | null }>('jobs_plan_detail_enrichment', {
@@ -3190,6 +3192,8 @@ export async function executeJobsCall(params: {
       matchedTotal: number;
       payUnknownCount?: number;
       payUnverifiedCount?: number;
+      payUnknownExcludedCount?: number;
+      notes?: string[] | null;
     }>('jobs_filter_and_rank', {
       collected,
       query,
@@ -3212,10 +3216,14 @@ export async function executeJobsCall(params: {
       ...collected[ri.index]!,
       matchedOn: ri.matchedOn,
       ...(ri.payUnknown ? { payUnknown: true } : {}),
-      ...(ri.payVerified === false ? { payVerified: false } : {}),
     }));
     const payUnknownCount = minBase !== undefined ? (rankOut.payUnknownCount ?? 0) : undefined;
     const payUnverifiedCount = minBase !== undefined && strictPay ? (rankOut.payUnverifiedCount ?? 0) : 0;
+    const payUnknownExcludedCount = minBase !== undefined && strictPay ? (rankOut.payUnknownExcludedCount ?? 0) : 0;
+    // Go (`jobs.FilterAndRankJobs`) writes the filtering notes, e.g. how many postings strictPay excluded.
+    for (const n of rankOut.notes ?? []) {
+      if (!notes.includes(n)) notes.push(n);
+    }
     const responseTruncated = anyBoardTruncated || rankOut.matchedTotal > limit;
     const resolvedTopCursor = primaryNextCursor;
 
@@ -3241,12 +3249,6 @@ export async function executeJobsCall(params: {
     } else if (budgetExhausted && !notes.some((n) => n.includes('Scrape budget'))) {
       notes.push(`Scrape budget (${MAX_JOBS_TOTAL_SCRAPES}) exhausted before all candidate boards could be checked.`);
     }
-    if (payUnverifiedCount > 0 && !notes.some((n) => n.includes('pay not verified'))) {
-      notes.push(
-        `${payUnverifiedCount} matching posting(s) past the detail enrichment limit had pay not verified; ` +
-          'they are returned with `payVerified: false` under `strictPay`.',
-      );
-    }
     if (candidateUrls.size === 0 && collected.length === 0 && domainsInput.length === 0) {
       // Only blame configuration when no search provider is configured; otherwise the search ran and matched nothing.
       const hasSearchProvider = Boolean(
@@ -3263,6 +3265,12 @@ export async function executeJobsCall(params: {
 
     // Honest coverage (Go `jobs.AssessJobsCoverage`): a zero count from boards that could not be read is `none`, not "no roles".
     const remainingCandidateCount = remainingContinuation ? remainingContinuation.b.length + remainingContinuation.p.length : 0;
+    const boardSource = hasCompanyOrDomainScope
+      ? callCoreWasm<{ boardSource: string }>('jobs_board_source', {
+          boards: discoveredBoards,
+          guessedHit: Boolean(companyFilter) && !companyCareersHit && candidateUrls.size > 0,
+        }).boardSource
+      : '';
     const coverageOut = callCoreWasm<{
       coverage: 'none' | 'partial' | 'full';
       complete: boolean;
@@ -3279,6 +3287,7 @@ export async function executeJobsCall(params: {
         budgetExhausted,
         boardTruncated: anyBoardTruncated,
         searchBackendUnavailable: searchAttempts > 0 && searchBackendFailures === searchAttempts,
+        boardSource,
       },
     );
     if (coverageOut.failure) {
@@ -3288,12 +3297,31 @@ export async function executeJobsCall(params: {
     const coverageReasons = (coverageOut.reasons ?? []).filter((r) => !notes.includes(r));
     if (coverageReasons.length > 0) notes.unshift(...coverageReasons);
 
-    const boardSource = hasCompanyOrDomainScope
-      ? callCoreWasm<{ boardSource: string }>('jobs_board_source', {
-          boards: discoveredBoards,
-          guessedHit: Boolean(companyFilter) && !companyCareersHit && candidateUrls.size > 0,
-        }).boardSource
-      : '';
+    // J4 (opt-in): Go plans the fallback search and shapes its hits into `unverifiedLeads`; this is only the search call.
+    let unverifiedLeads: unknown[] | undefined;
+    const jobsWarnings: string[] = [];
+    const fallbackPlan = callCoreWasm<{ run: boolean; query?: string; limit?: number }>('jobs_fallback_search_plan', {
+      enabled: payload.fallbackSearch === true,
+      coverage: coverageOut.coverage,
+      company: companyFilter,
+      query,
+      domains: domainsInput,
+    });
+    if (fallbackPlan.run && fallbackPlan.query) {
+      const sr = await params
+        .executeSearch({ query: fallbackPlan.query, maxResults: fallbackPlan.limit ?? 10 })
+        .catch(() => ({ status: 500, body: {} as Record<string, unknown> }));
+      const srResults = Array.isArray(sr.body?.results) ? (sr.body.results as unknown[]) : [];
+      const srProviderErrors = Array.isArray(sr.body?.providerErrors) ? (sr.body.providerErrors as unknown[]) : [];
+      if (sr.status !== 200 || sr.body?.ok === false || (srResults.length === 0 && srProviderErrors.length > 0)) {
+        jobsWarnings.push('search_backend_unavailable');
+        unverifiedLeads = [];
+      } else {
+        unverifiedLeads =
+          callCoreWasm<{ leads: unknown[] | null }>('jobs_unverified_leads', { hits: srResults, limit: fallbackPlan.limit ?? 10 })
+            .leads ?? [];
+      }
+    }
 
     const boardsDiscoveredCount = discoveredBoards.filter((b) => b.boardStatus !== 'not_found' && Boolean(b.boardUrl)).length;
     activeTracer?.setAttribute('edgefetch.jobs.mode', 'search');
@@ -3322,6 +3350,7 @@ export async function executeJobsCall(params: {
               minBaseMode,
               strictPay,
               payUnknownCount,
+              ...(payUnknownExcludedCount > 0 ? { payUnknownExcludedCount } : {}),
               ...(payUnverifiedCount > 0 ? { payUnverifiedCount } : {}),
             }
           : {}),
@@ -3342,6 +3371,8 @@ export async function executeJobsCall(params: {
         candidatesChecked: candidateUrls.size,
         postingsEvaluated: collected.length,
         jobs: finalJobs,
+        ...(unverifiedLeads !== undefined ? { unverifiedLeads } : {}),
+        ...(jobsWarnings.length > 0 ? { warnings: jobsWarnings } : {}),
         ...(notes.length > 0 ? { notes } : {}),
       },
     };

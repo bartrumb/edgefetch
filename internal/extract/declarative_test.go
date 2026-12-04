@@ -291,7 +291,7 @@ func TestDeclarativeTwinFormatParityAcrossAllTenManifests(t *testing.T) {
 	if !ok || rgTwin.ID != "rubygems" || rgTwin.FetchURL != "https://rubygems.org/api/v1/gems/rails.json" {
 		t.Fatalf("rubygems resolve mismatch: ok=%v twin=%+v", ok, rgTwin)
 	}
-	rgDoc, ok := rgTwin.Format(`{"name":"rails","version":"8.0.1","info":"Full-stack web framework.\u000e\u202e","licenses":["MIT"],"authors":"David Heinemeier Hansson","source_code_uri":"https://github.com/rails/rails"}`)
+	rgDoc, ok := rgTwin.Format(`{"name":"rails","version":"8.0.1","info":"Full-stack web framework.\u000e\u202e","licenses":["MIT"],"authors":"Author One","source_code_uri":"https://github.com/rails/rails"}`)
 	if !ok || rgDoc.Title != "rails 8.0.1 (RubyGem)" || !strings.Contains(rgDoc.Markdown, "`gem install rails`") || strings.ContainsRune(rgDoc.Markdown, '\u202e') {
 		t.Fatalf("rubygems format mismatch: ok=%v doc=%+v", ok, rgDoc)
 	}
@@ -362,8 +362,8 @@ func TestDeclarativeTwinFormatParityAcrossAllTenManifests(t *testing.T) {
 	if !ok || doiTwin.FetchURL != "https://api.crossref.org/works/10.1038%2Fs41586-021-03819-2" {
 		t.Fatalf("doi-crossref resolve mismatch: ok=%v twin=%+v", ok, doiTwin)
 	}
-	doiDoc, ok := doiTwin.Format(`{"message":{"title":["Highly accurate protein structure prediction with AlphaFold"],"author":[{"given":"John","family":"Jumper"}],"container-title":["Nature"],"is-referenced-by-count":28500,"issued":{"date-parts":[[2021,7,15]]},"abstract":"<jats:p>Abstract Proteins are essential to life.</jats:p>"}}`)
-	if !ok || !strings.Contains(doiDoc.Markdown, "John Jumper") || !strings.Contains(doiDoc.Markdown, "28,500") || !strings.Contains(doiDoc.Markdown, "2021-07-15") || !strings.Contains(doiDoc.Markdown, "Proteins are essential to life.") {
+	doiDoc, ok := doiTwin.Format(`{"message":{"title":["Highly accurate protein structure prediction with AlphaFold"],"author":[{"given":"Author","family":"One"}],"container-title":["Nature"],"is-referenced-by-count":28500,"issued":{"date-parts":[[2021,7,15]]},"abstract":"<jats:p>Abstract Proteins are essential to life.</jats:p>"}}`)
+	if !ok || !strings.Contains(doiDoc.Markdown, "Author One") || !strings.Contains(doiDoc.Markdown, "28,500") || !strings.Contains(doiDoc.Markdown, "2021-07-15") || !strings.Contains(doiDoc.Markdown, "Proteins are essential to life.") {
 		t.Fatalf("doi-crossref format mismatch: ok=%v doc=%+v", ok, doiDoc)
 	}
 

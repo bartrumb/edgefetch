@@ -19,9 +19,9 @@ Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobble
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `setlist-lastfm#twin-0` | hosts: `api.setlist.fm`, prefix: `/rest/1.0/` | `legacy/setlist_fm_json` ([wave3MediaFormatSetlistFmJSON](../../../wave3_media_lyrics.go#L2220-L2368)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Setlist.fm API (SETLISTFM_API_KEY) without committed live fixture on route[0] and flattens nested sets[].song[] arrays. |
-| `twin` | `setlist-lastfm#twin-1` | hosts: `ws.audioscrobbler.com`, prefix: `/2.0` | `legacy/lastfm_json` ([wave3MediaFormatLastfmJSON](../../../wave3_media_lyrics.go#L2370-L2451)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Last.fm API (LASTFM_API_KEY) without committed live fixture on route[1]. |
-| `html` | `setlist-lastfm` | hosts: `www.setlist.fm, setlist.fm, www.last.fm, last.fm` | `legacy/setlist_lastfm_html` ([wave3MediaExtractSetlistLastfmHTML](../../../wave3_media_lyrics.go#L2453-L2536)) | Migrate me: `needs-primitive:html-select-all` — Key-gated Setlist.fm/Last.fm dual-DOM songlist parser lacking a recorded HTML fixture. |
+| `twin` | `setlist-lastfm#twin-0` | hosts: `api.setlist.fm`, prefix: `/rest/1.0/` | `legacy/setlist_fm_json` ([wave3MediaFormatSetlistFmJSON](../../../wave3_media_lyrics.go#L2297-L2445)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Setlist.fm API (SETLISTFM_API_KEY) without committed live fixture on route[0] and flattens nested sets[].song[] arrays. |
+| `twin` | `setlist-lastfm#twin-1` | hosts: `ws.audioscrobbler.com`, prefix: `/2.0` | `legacy/lastfm_json` ([wave3MediaFormatLastfmJSON](../../../wave3_media_lyrics.go#L2447-L2528)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Last.fm API (LASTFM_API_KEY) without committed live fixture on route[1]. |
+| `html` | `setlist-lastfm` | hosts: `www.setlist.fm, setlist.fm, www.last.fm, last.fm` | `legacy/setlist_lastfm_html` ([wave3MediaExtractSetlistLastfmHTML](../../../wave3_media_lyrics.go#L2530-L2613)) | Migrate me: `needs-primitive:html-select-all` — Key-gated Setlist.fm/Last.fm dual-DOM songlist parser lacking a recorded HTML fixture. |
 
 ## Fixtures & Testing
 

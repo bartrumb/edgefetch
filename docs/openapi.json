@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.8.44",
+    "version": "2.8.45",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 422 keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -5072,13 +5072,18 @@
           "strictPay": {
             "type": "boolean",
             "default": false,
-            "description": "When true and minBase is set, exclude postings that do not list compensation. Matching postings whose pay could not be checked (past the detail-enrichment limit) are returned with payVerified: false and counted in payUnverifiedCount."
+            "description": "When true and minBase is set, exclude every posting whose pay is unknown (not listed, not in USD, or not checked because it was past the detail-enrichment limit). The response counts them in payUnknownExcludedCount (of which payUnverifiedCount were never checked) and a note says how many were excluded."
           },
           "postedWithinDays": {
             "type": "integer",
             "minimum": 1,
             "maximum": 365,
             "description": "Keep postings published within the last N days."
+          },
+          "fallbackSearch": {
+            "type": "boolean",
+            "default": false,
+            "description": "Opt in: when coverage is \"none\" (no board could be read), run one web search for \"<company> <query> careers\" and return its hits as unverifiedLeads (verified: false), never mixed into jobs. Spends search budget. If the search backend is unavailable the call still succeeds with warnings: [\"search_backend_unavailable\"]."
           },
           "limit": {
             "type": "integer",
@@ -6829,6 +6834,53 @@
               "additionalProperties": true
             }
           },
+          "unverifiedLeads": {
+            "type": "array",
+            "description": "Only with `fallbackSearch: true` and `coverage: \"none\"`: web-search hits for `<company> <query> careers`. No posting was read from them; they are never counted in `count` or mixed into `jobs`.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "snippet": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "web_search"
+                  ]
+                },
+                "verified": {
+                  "type": "boolean",
+                  "enum": [
+                    false
+                  ]
+                }
+              },
+              "required": [
+                "title",
+                "url",
+                "source",
+                "verified"
+              ]
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "search_backend_unavailable"
+              ]
+            },
+            "description": "Non-fatal problems. `search_backend_unavailable`: the opted-in fallback search had no working search backend."
+          },
           "notes": {
             "type": "array",
             "items": {
@@ -8032,13 +8084,18 @@
           "strictPay": {
             "type": "boolean",
             "default": false,
-            "description": "When true and minBase is set, exclude postings that do not list compensation. Matching postings whose pay could not be checked (past the detail-enrichment limit) are returned with payVerified: false and counted in payUnverifiedCount."
+            "description": "When true and minBase is set, exclude every posting whose pay is unknown (not listed, not in USD, or not checked because it was past the detail-enrichment limit). The response counts them in payUnknownExcludedCount (of which payUnverifiedCount were never checked) and a note says how many were excluded."
           },
           "postedWithinDays": {
             "type": "integer",
             "minimum": 1,
             "maximum": 365,
             "description": "Keep postings published within the last N days."
+          },
+          "fallbackSearch": {
+            "type": "boolean",
+            "default": false,
+            "description": "Opt in: when coverage is \"none\" (no board could be read), run one web search for \"<company> <query> careers\" and return its hits as unverifiedLeads (verified: false), never mixed into jobs. Spends search budget. If the search backend is unavailable the call still succeeds with warnings: [\"search_backend_unavailable\"]."
           },
           "limit": {
             "type": "integer",

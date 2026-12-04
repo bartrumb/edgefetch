@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { isMap, isPair, isScalar, isSeq } from 'yaml';
+import { loadGoEntrySpans } from './go-entry-spans.mjs';
 
 export const PURE_DATA_HTML_MODES = new Set([
   'dom',
@@ -115,7 +116,7 @@ export const VALID_JSON_MODES = new Set([
   'artifact_hub_json', 'aur_json', 'barcodelookup_json', 'bazaarvoice_reviews', 'beehiiv_api_json',
   'bestbuy_json', 'bike_index_json', 'bikereg_json', 'biorxiv_medrxiv_json',
   'bitbucket_json', 'bloomreach_discovery', 'bls_json', 'bosch_ebike_error_code_json', 'brightcove_playback_json',
-  'bts_transtats_json', 'bugzilla_json', 'bullhorn_joborder_json', 'bundlephobia_json', 'calendly_booking_json',
+  'bts_transtats_json', 'bugzilla_json', 'bullhorn_joborder_json', 'bundlephobia_json',
   'canvas_course_json', 'carrier_tracking_json', 'cbp_cross_json', 'cdc_healthdata_json', 'census_json',
   'cert_transparency_json', 'changelog_roadmap_json', 'chronicling_america_json',
   'cisa_kev_json', 'civicclerk_json', 'cms_data_json', 'cms_mrf_json', 'college_scorecard_json',
@@ -123,9 +124,9 @@ export const VALID_JSON_MODES = new Set([
   'coursedog_json', 'courtlistener_v4_json', 'coveo', 'cpsc_ebike_incidents_json',
   'cve_org_json', 'dailymed_list_json', 'datacite_json', 'dblp_json', 'dealer_locator_pack', 'deps_dev_json',
   'discogs_json', 'dkan_datastore_json', 'dkan_metastore_json', 'doe_osti_json', 'dol_enforcement_json',
-  'dpla_json', 'ebay_json', 'ecfr_api_json', 'edx_course_json', 'eia_json', 'eightfold_board_json',
+  'dpla_json', 'ebay_json', 'ecfr_api_json', 'eia_json', 'eightfold_board_json',
   'eightfold_job_json', 'endoflife_json', 'energy_star_json', 'epa_envirofacts_json', 'etsy_json',
-  'eventbrite_json', 'everycrs_json', 'farcaster_hub_json', 'fcc_ecfs_json', 'fcc_test_report_json',
+  'eventbrite_json', 'everycrs_json', 'farcaster_hub_json', 'fcc_test_report_json',
   'fcc_uls_json', 'fec_json', 'fediverse_pack_json', 'fema_openfema_json',
   'ffiec_cdr_json', 'fhfa_hpi_json', 'finra_brokercheck_json', 'first_epss_json', 'flathub_json',
   'fmcsa_safer_json', 'foursquare_places_json', 'fpds_sam_awards_json', 'fueleconomy_json',
@@ -136,14 +137,14 @@ export const VALID_JSON_MODES = new Set([
   'laserfiche_folder_json', 'lastfm_json', 'launchpad_json', 'lemmy_json', 'libraries_io_json', 'loc_gov_json',
   'manatal_jobs_json', 'mcp_registry_json', 'medicaid_nadac_json',
   'medlineplus_connect_json', 'medium_json', 'mitre_attack_index_json', 'mitre_cwe_json', 'mlb_statsapi_json',
-  'municode_json', 'musicbrainz_json', 'nasa_ads_json', 'nasa_apis_json', 'nasdaq_data_link_json',
+  'musicbrainz_json', 'nasa_ads_json', 'nasa_apis_json', 'nasdaq_data_link_json',
   'national_archives_json', 'ncaa_espn_json', 'nces_ipeds_json', 'neogov_json',
   'newsletter_ghost_json', 'nhl_api_json', 'nih_reporter_json', 'noaa_ncei_cdo_json', 'noaa_tides_json',
   'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json', 'nsf_awards_json',
   'nuget_registration', 'nyt_api_json', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
   'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
   'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',
-  'peertube_json', 'podcast_index_json', 'powerreviews_reviews', 'primegov_json', 'product_hunt_json',
+  'podcast_index_json', 'powerreviews_reviews', 'product_hunt_json',
   'propublica_nonprofit_json', 'pubdev_json', 'puppet_forge_json', 'rdap_bootstrap_json',
   'rdap_json', 'rebuy_searchanise_json', 'regulations_gov_json', 'repology_json', 'research_repo_pack_json',
   'reverb_listing_json', 'reverb_search_json', 'ridb_json', 'ror_json', 'rumble_odysee_json', 'runsignup_json',
@@ -151,14 +152,14 @@ export const VALID_JSON_MODES = new Set([
   'sec_xbrl_frames_json', 'semantic_scholar_json', 'senate_lda_json', 'setlist_fm_json',
   'shopify_filter_apps_json', 'shopify_storefront_graphql_json', 'small_search', 'smb_ats_json',
   'smithery_registry_json', 'smithsonian_open_access_json', 'snapcraft_json', 'sourceforge_json',
-  'speakerdeck_oembed_json', 'spotify_api_json', 'spotify_oembed_json', 'staffing_ats_json',
+  'spotify_api_json', 'spotify_oembed_json', 'staffing_ats_json',
   'stamped_loox_junip_reviews', 'state_legislatures_json', 'state_sos_json', 'status_page_pack',
   'statuspage_v2', 'steam_store_json', 'stockist_locations', 'storemapper_locations', 'storerocket_locations',
   'strava_segments_json', 'taleo_searchjobs_json', 'threads_api_json', 'ticketmaster_json', 'tmdb_json',
   'townnews_blox_json', 'trade_gov_csl_json', 'trailforks_api_json', 'transitland_json', 'treasury_fiscal_json',
   'tumblr_api_json', 'tvmaze_json', 'twitch_kick_json', 'tyler_energov_json', 'typeform_json', 'unpaywall_json',
   'upcitemdb_json', 'usajobs_json', 'usda_fdc_json', 'usda_nass_json', 'usfs_blm_trails_json',
-  'usgs_earthquakes_json', 'usgs_water_json', 'usitc_hts_json', 'usps_addresses_json',
+  'usgs_earthquakes_json', 'usgs_water_json', 'usitc_hts_json',
   'uspto_patentsview_json', 'uspto_tsdr_json', 'va_facilities_json', 'vanilla_forums', 'vendor_csaf_json',
   'vimeo_oembed_json', 'walmart_json', 'weather_gov_json', 'web_compat_json', 'wikidata_gtin_sparql_json',
   'winget_json', 'wistia_media_json', 'wordpress_plugin_json', 'wp_vip_posts_json', 'yelp_fusion_json',
@@ -170,7 +171,7 @@ export const VALID_TEXT_MODES = new Set([
   'cisa_kev_csv', 'cms_hpt_txt', 'cms_mrf_csv', 'code_by_path', 'code_or_markdown_by_path',
   'company_newsroom_rss_xml', 'dailymed_spl_xml', 'dblp_xml', 'edge_cloud_changelog_xml', 'everycrs_csv',
   'exploit_db_csv', 'exploit_db_rss', 'fed_h15_csv', 'fhfa_hpi_csv', 'fpds_atom_xml', 'frontmatter_card',
-  'fueleconomy_xml', 'gao_rss_xml', 'gerrit_json', 'git_patch', 'google_shopping_feed_xml', 'html_document',
+  'gao_rss_xml', 'gerrit_json', 'git_patch', 'google_shopping_feed_xml', 'html_document',
   'icimsPortal', 'ietf_rfc', 'imdb_datasets_tsv', 'javadoc_element_list_text',
   'kml_placemarks', 'medium_rss_xml', 'medium_xssi_json', 'medlineplus_xml', 'mitre_attack_stix_bundle',
   'newsletter_rss_xml', 'newswire_rss_xml', 'npr_pbs_rss_xml', 'ofac_sdn_xml', 'opengtindb_text',
@@ -215,9 +216,23 @@ export const DSL_V2_STEP_OPS = new Set([
   'coalesce', 'lookup', 'when', 'boolMap',
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum',
+  'regex', 'math', 'joinNonEmpty', 'urlEncode', 'urlDecode',
 ]);
 
 export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array']);
+// PRIMITIVES-RFC P2 bounds; mirrored by dsl.ValidateScalarStep (pinned by TestDSLV2ScalarOpsSchemaAndCompilerAgree).
+export const DSL_V2_SCALAR_LIMITS = {
+  regexPatternBytes: 512,
+  regexToBytes: 256,
+  mathArgs: 8,
+  mathDecimals: 6,
+  joinNonEmptyValues: 16,
+  argBytes: 256,
+  sepBytes: 16,
+};
+export const DSL_V2_REGEX_MODES = new Set(['match', 'capture', 'replace']);
+export const DSL_V2_MATH_FNS = new Set(['max', 'min', 'add', 'sub', 'mul', 'div', 'round', 'abs']);
+export const DSL_V2_URL_ESCAPE_MODES = new Set(['query', 'path']);
 
 export const DSL_V2_CONDITION_OPS = new Set([
   'equals', 'notEquals', 'in', 'notIn', 'contains',
@@ -260,7 +275,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   xmlField: new Set(['tags', 'all', 'join', 'splitColonPart', 'sliceMax', 'stripTags', 'default']),
   delimitedSource: new Set(['sep', 'header', 'columns', 'maxRows', 'maxBytes', 'intoField']),
-  textSource: new Set(['mode', 'pathParam', 'rejectHtmlSoft404']),
+  textSource: new Set(['mode', 'pathParam', 'rejectHtmlSoft404', 'blankLineBeforeFences']),
   guard: new Set([
     'requireAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
@@ -272,7 +287,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
-  condition: new Set(['field', 'var', 'op', 'value', 'values', 'num', 'ignoreCase']),
+  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase']),
   fieldPrefixFilter: new Set(['field', 'prefix']),
   fieldSuffixesFilter: new Set(['field', 'suffixes']),
   tagFilterParam: new Set(['param', 'skipIfEquals', 'tagsField']),
@@ -283,7 +298,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   sortKey: new Set(['field', 'dir', 'type']),
   groupBy: new Set(['field', 'defaultGroup', 'maxGroups', 'headingTemplate']),
   varSpec: new Set([
-    'paths', 'coalesceVars', 'literal', 'queryParams', 'urlPathSegment', 'firstMatchingObjectKey',
+    'paths', 'lenOf', 'coalesceVars', 'literal', 'queryParams', 'urlPathSegment', 'firstMatchingObjectKey',
     'dynamicKeyPath', 'nestedSubValues', 'tocHeading',
     'findInArrayLang', 'preferWhere', 'firstNonMatchingKey',
     'embeddedPaths', 'jsonLdPaths', 'allMetaKey', 'metaKeys', 'stripRegexSuffix',
@@ -307,6 +322,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'prefix', 'suffix', 'ignoreCase', 'maxChars', 'ellipsis', 'case',
     'values', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
     'date', 'currency', 'number', 'bytes', 'duration', 'unit',
+    'pattern', 'mode', 'group', 'fn', 'args', 'decimals',
   ]),
   dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid']),
   currencyFormat: new Set([
@@ -340,14 +356,14 @@ export const DSL_V2_SCHEMA_KEYS = {
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
     'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'emptyText', 'failIfEmptyRows',
-    'itemVars', 'requireItemVar', 'columns', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
+    'itemVars', 'requireItemVar', 'columns', 'tableSeparator', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
     'collectLinkVars', 'recordFields', 'recordTypes', 'keepEmptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
     'subsectionBodyVar', 'subsectionSubkeys',
   ]),
   appendDelta: new Set(['baseVar', 'minExtraChars']),
   codeByPath: new Set(['sourceVar', 'pathParam', 'rawIfMarkdown']),
-  pagination: new Set(['totalPath', 'totalFromCollection', 'defaultTotal', 'omitFalseTruncated', 'nextCursorPath', 'cursorMode', 'idField']),
+  pagination: new Set(['totalPath', 'totalVar', 'totalFromCollection', 'defaultTotal', 'omitFalseTruncated', 'nextCursorPath', 'cursorMode', 'idField']),
 };
 
 /**
@@ -871,6 +887,9 @@ function scanDslV2VarLiteralsJs(sc, scope, v) {
     for (const [vi, val] of (st.values ?? []).entries()) {
       sc.scanTemplate(`${sScope}.values[${vi}]`, val);
     }
+    for (const [ai, arg] of (st.args ?? []).entries()) {
+      sc.scanTemplate(`${sScope}.args[${ai}]`, arg);
+    }
     for (const [mk, mv] of Object.entries(st.map ?? {})) {
       sc.scanLiteral(`${sScope}.map[${mk}]`, mv);
     }
@@ -1085,6 +1104,14 @@ function validateFilterV2(flt, ctxPath, assertKeysFn, meta) {
 
 function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
   assertKeysFn(v, DSL_V2_SCHEMA_KEYS.varSpec, ctxPath);
+  if (v.lenOf !== undefined) {
+    if (typeof v.lenOf !== 'string' || v.lenOf.length === 0 || v.lenOf.length > 256) {
+      throw new Error(`${ctxPath}.lenOf: must be a dot-path of 1..256 chars`);
+    }
+    if (v.paths !== undefined || v.literal !== undefined || v.template !== undefined || v.coalesceVars !== undefined) {
+      throw new Error(`${ctxPath}.lenOf: cannot be combined with paths, literal, template or coalesceVars`);
+    }
+  }
   if (v.dynamicKeyPath !== undefined) assertKeysFn(v.dynamicKeyPath, DSL_V2_SCHEMA_KEYS.dynamicKeyPath, `${ctxPath}.dynamicKeyPath`);
   if (v.nestedSubValues !== undefined) assertKeysFn(v.nestedSubValues, DSL_V2_SCHEMA_KEYS.nestedSubValues, `${ctxPath}.nestedSubValues`);
   if (v.findInArrayLang !== undefined) assertKeysFn(v.findInArrayLang, DSL_V2_SCHEMA_KEYS.findLang, `${ctxPath}.findInArrayLang`);
@@ -1106,6 +1133,7 @@ function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
         const pfx = meta ? formatLocPrefix(meta.fileLabel, sPath, meta.locIndex, 'op', true) : `${sPath}.op`;
         throw new Error(`${pfx}: step op must be one of [${[...DSL_V2_STEP_OPS].join(', ')}] (got "${String(st.op)}")${hint}`);
       }
+      validateDslV2ScalarStep(st, sPath);
       if (st.map !== undefined && Object.keys(st.map).length > 256) {
         throw new Error(`${sPath}.map: exceeds MaxLookupEntries (256)`);
       }
@@ -1156,6 +1184,9 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
   validateDslV2RecordTypes(sec.recordTypes, `${secPath}.recordTypes`, assertKeysFn);
   if (sec.limit !== undefined && (!Number.isInteger(sec.limit) || sec.limit < 0 || sec.limit > 2000)) {
     throw new Error(`${secPath}.limit: must be 0..2000`);
+  }
+  if (sec.tableSeparator !== undefined && sec.tableSeparator !== 'compact') {
+    throw new Error(`${secPath}.tableSeparator: must be "compact" when set`);
   }
   if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
   if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
@@ -1209,6 +1240,71 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
   }
   if (emit.pagination !== undefined) {
     assertKeysFn(emit.pagination, DSL_V2_SCHEMA_KEYS.pagination, `${ctxPath}.pagination`);
+    const pg = emit.pagination;
+    if (pg.totalVar !== undefined) {
+      if (typeof pg.totalVar !== 'string' || pg.totalVar.length === 0 || pg.totalVar.length > 64) {
+        throw new Error(`${ctxPath}.pagination.totalVar: must be a var name of 1..64 chars`);
+      }
+      if (pg.totalPath !== undefined) {
+        throw new Error(`${ctxPath}.pagination: totalVar and totalPath are mutually exclusive`);
+      }
+    }
+  }
+}
+
+// PRIMITIVES-RFC P2: mirrors dsl.ValidateScalarStep (Go). RE2 syntax itself is only checked by the Go compiler
+// (the manifest Go tests compile every pattern); JS rejects obviously unsupported lookaround/backreferences.
+function validateDslV2ScalarStep(st, sPath) {
+  const L = DSL_V2_SCALAR_LIMITS;
+  const isStr = (v) => typeof v === 'string';
+  switch (st.op) {
+    case 'regex': {
+      if (!isStr(st.pattern) || st.pattern.length === 0 || st.pattern.length > L.regexPatternBytes) {
+        throw new Error(`${sPath}.pattern: regex pattern must be 1..${L.regexPatternBytes} chars`);
+      }
+      if (/\(\?[=!<]|\\[1-9]/.test(st.pattern)) {
+        throw new Error(`${sPath}.pattern: RE2 has no lookaround or backreferences`);
+      }
+      if (st.mode !== undefined && !DSL_V2_REGEX_MODES.has(st.mode)) {
+        throw new Error(`${sPath}.mode: must be one of [${[...DSL_V2_REGEX_MODES].join(', ')}]`);
+      }
+      if (st.group !== undefined && (!Number.isInteger(st.group) || st.group < 0 || st.group > 9)) {
+        throw new Error(`${sPath}.group: must be an integer 0..9`);
+      }
+      if (st.to !== undefined && (!isStr(st.to) || st.to.length > L.regexToBytes)) {
+        throw new Error(`${sPath}.to: must be a string <= ${L.regexToBytes} chars`);
+      }
+      break;
+    }
+    case 'math': {
+      if (!DSL_V2_MATH_FNS.has(st.fn)) {
+        throw new Error(`${sPath}.fn: must be one of [${[...DSL_V2_MATH_FNS].join(', ')}] (got "${String(st.fn)}")`);
+      }
+      if (st.args !== undefined && (!Array.isArray(st.args) || st.args.length > L.mathArgs || st.args.some((a) => !isStr(a) || a.length > L.argBytes))) {
+        throw new Error(`${sPath}.args: at most ${L.mathArgs} strings of <= ${L.argBytes} chars`);
+      }
+      if (st.decimals !== undefined && (!Number.isInteger(st.decimals) || st.decimals < 0 || st.decimals > L.mathDecimals)) {
+        throw new Error(`${sPath}.decimals: must be 0..${L.mathDecimals}`);
+      }
+      break;
+    }
+    case 'joinNonEmpty': {
+      if (!Array.isArray(st.values) || st.values.length === 0 || st.values.length > L.joinNonEmptyValues || st.values.some((v) => !isStr(v) || v.length > L.argBytes)) {
+        throw new Error(`${sPath}.values: 1..${L.joinNonEmptyValues} strings of <= ${L.argBytes} chars`);
+      }
+      if (st.sep !== undefined && (!isStr(st.sep) || st.sep.length > L.sepBytes)) {
+        throw new Error(`${sPath}.sep: must be a string <= ${L.sepBytes} chars`);
+      }
+      break;
+    }
+    case 'urlEncode':
+    case 'urlDecode':
+      if (st.mode !== undefined && !DSL_V2_URL_ESCAPE_MODES.has(st.mode)) {
+        throw new Error(`${sPath}.mode: must be one of [${[...DSL_V2_URL_ESCAPE_MODES].join(', ')}]`);
+      }
+      break;
+    default:
+      break;
   }
 }
 
@@ -1345,14 +1441,20 @@ export function loadInventoryIndex(repoRoot) {
   if (!repoRoot) return { byKey, byMode };
   const invPath = join(repoRoot, 'docs', 'adapters', 'INVENTORY.json');
   if (!existsSync(invPath)) return { byKey, byMode };
+  let parsed;
   try {
-    const parsed = JSON.parse(readFileSync(invPath, 'utf8'));
-    for (const ep of parsed.entryPoints ?? []) {
-      byKey.set(ep.id, ep);
-      if (!byMode.has(ep.mode)) byMode.set(ep.mode, ep);
-    }
+    parsed = JSON.parse(readFileSync(invPath, 'utf8'));
   } catch {
-    // Ignore missing or unreadable inventory in minimal environments
+    // Ignore unreadable inventory in minimal environments
+    return { byKey, byMode };
+  }
+  // INVENTORY.json no longer stores line spans; Go supplies them for README `#Lstart-Lend` links.
+  const spans = loadGoEntrySpans(repoRoot);
+  for (const ep of parsed.entryPoints ?? []) {
+    const span = spans.get(ep.id);
+    if (span) Object.assign(ep, { startLine: span.startLine, endLine: span.endLine });
+    byKey.set(ep.id, ep);
+    if (!byMode.has(ep.mode)) byMode.set(ep.mode, ep);
   }
   return { byKey, byMode };
 }
@@ -2267,6 +2369,7 @@ export function generateAdapterSchemaObject({
                     filter: { $ref: '#/$defs/DslV2Filter' },
                     itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/DslV2Var' } },
                     limit: { type: 'integer', minimum: 0, maximum: 2000 },
+                    tableSeparator: { type: 'string', enum: ['compact'] },
                   }),
                 },
               },
@@ -2337,6 +2440,12 @@ export function generateAdapterSchemaObject({
               properties: propsFromSet(DSL_V2_SCHEMA_KEYS.step, {
                 op: { type: 'string', enum: [...DSL_V2_STEP_OPS].sort((a, b) => a.localeCompare(b)) },
                 when: { $ref: '#/$defs/DslV2Condition' },
+                pattern: { type: 'string', minLength: 1, maxLength: DSL_V2_SCALAR_LIMITS.regexPatternBytes, description: 'regex: RE2 pattern (no lookaround or backreferences).' },
+                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES], description: 'regex: match|capture|replace. urlEncode/urlDecode: query|path.' },
+                group: { type: 'integer', minimum: 0, maximum: 9 },
+                fn: { type: 'string', enum: [...DSL_V2_MATH_FNS] },
+                args: { type: 'array', maxItems: DSL_V2_SCALAR_LIMITS.mathArgs, items: { type: 'string', maxLength: DSL_V2_SCALAR_LIMITS.argBytes } },
+                decimals: { type: 'integer', minimum: 0, maximum: DSL_V2_SCALAR_LIMITS.mathDecimals },
               }),
             },
           },

@@ -24,8 +24,81 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    uses: legacy/fcc_ecfs_json
-    justification: "Computes max date_disseminated across filings, collects nested documents[].src links, and emits compact GFM table separators."
+    dslV2:
+      guard:
+        rejectJsonError: true
+      source: { kind: json }
+      collections:
+        # Filings that carry a submission id, newest dissemination first (drives the "Latest" bullet).
+        newest:
+          arrayPath: filing
+          filter: { requireField: id_submission }
+          sort: [ { field: date_disseminated, dir: desc } ]
+        kept:
+          arrayPath: filing
+          filter: { requireField: id_submission }
+      vars:
+        latest: { paths: [ newest.0.date_disseminated ], steps: [ { op: trim }, { op: split, sep: "T", index: 0 } ] }
+        firstDockets: { paths: [ kept.0.proceedings ], subField: name, join: ", " }
+      emit:
+        titleTemplate: "FCC ECFS Filings — Docket {firstDockets}"
+        titleWhenVar: firstDockets
+        titleFallbackTemplate: "FCC ECFS Filings"
+        descriptionTemplate: "FCC ECFS public filings ({_returned} shown)."
+        publishedTimeVar: latest
+        bullets:
+          - label: Source
+            template: "FCC Electronic Comment Filing System (`publicapi.fcc.gov`)"
+          - label: Latest Disseminated Date
+            template: "{latest}"
+            whenVar: latest
+        sections:
+          - arrayPath: filing
+            filter: { requireField: id_submission }
+            limit: 25
+            requireItemVar: sid
+            failIfEmptyRows: true
+            tableSeparator: compact
+            itemVars:
+              sid: { paths: [ id_submission ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+              subType: { paths: [ submissiontype.description, submissiontype.short ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              status: { paths: [ filingstatus.description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+              filers: { paths: [ filers ], subField: name, join: "; " }
+              dockets: { paths: [ proceedings ], subField: name, join: ", " }
+              bureau: { paths: [ proceedings.0.bureau_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              date: { paths: [ date_disseminated, date_submission, date_received ], steps: [ { op: trim }, { op: split, sep: "T", index: 0 } ] }
+              excerpt: { paths: [ text_data ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              # Document links (first three per filing); root-relative paths resolve against www.fcc.gov, not the API host.
+              src0: { paths: [ documents.0.src ], steps: [ { op: trim } ] }
+              src1: { paths: [ documents.1.src ], steps: [ { op: trim } ] }
+              src2: { paths: [ documents.2.src ], steps: [ { op: trim } ] }
+              doc0: { paths: [ documents.0.src ], steps: [ { op: when, when: { op: prefix, value: "/" }, then: "https://www.fcc.gov{src0}", else: "{src0}" }, { op: resolveUrl } ] }
+              doc1: { paths: [ documents.1.src ], steps: [ { op: when, when: { op: prefix, value: "/" }, then: "https://www.fcc.gov{src1}", else: "{src1}" }, { op: resolveUrl } ] }
+              doc2: { paths: [ documents.2.src ], steps: [ { op: when, when: { op: prefix, value: "/" }, then: "https://www.fcc.gov{src2}", else: "{src2}" }, { op: resolveUrl } ] }
+              filingUrl: { template: "https://www.fcc.gov/ecfs/filing/{sid}" }
+            collectLinkVars: [ doc0, doc1, doc2, filingUrl ]
+            columns:
+              - { header: Submission ID, template: "`{sid}`" }
+              - { header: Type, template: "{subType}", emptyValue: "-" }
+              - { header: Proceeding(s), template: "{dockets}", emptyValue: "-" }
+              - { header: Filer(s), template: "{filers}", emptyValue: "-" }
+              - { header: Date, template: "{date}", emptyValue: "-" }
+              - { header: Excerpt, template: "{excerpt}", emptyValue: "-" }
+            recordFields:
+              source: "fcc-ecfs"
+              submissionId: "{sid}"
+              url: "{filingUrl}"
+              submissionType: "{subType}"
+              status: "{status}"
+              filers: "{filers}"
+              proceedings: "{dockets}"
+              bureau: "{bureau}"
+              date: "{date}"
+              excerpt: "{excerpt}"
+        pagination:
+          totalPath: aggregations.total
+          totalFromCollection: true
+          omitFalseTruncated: true
 
 htmlRoutes:
   - id: fcc-ecfs

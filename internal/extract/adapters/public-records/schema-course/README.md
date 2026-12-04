@@ -18,7 +18,7 @@ Universal Schema.org extractor for Course, CourseInstance, and EducationalOccupa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `schema-course` | `*` | `legacy/schema_course_html` ([wave3EduExtractCourseJSONLDCore](../../../wave3_edu.go#L1792-L2004)) | Migrate me: `needs-primitive:html-select-all` — Shares 213-line wave3EduExtractCourseJSONLDCore polymorphic Course/CourseInstance/EducationalOccupationalProgram @graph & Offer validator. |
+| `html` | `schema-course` | `*` | `legacy/schema_course_html` ([wave3EduExtractCourseJSONLDCore](../../../wave3_edu.go#L1790-L2002)) | Migrate me: `needs-primitive:html-select-all` — Shares 213-line wave3EduExtractCourseJSONLDCore polymorphic Course/CourseInstance/EducationalOccupationalProgram @graph & Offer validator. |
 
 ## Fixtures & Testing
 

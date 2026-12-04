@@ -3119,9 +3119,21 @@ function applyRecordsMaxCharsBudget<T>(
       ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
     };
   }
-  const budget = Math.max(0, maxChars - markdownLen);
-  const fullJsonLen = JSON.stringify(records).length;
-  if (fullJsonLen <= budget) {
+  // Budgeting lives in Go (extract.BudgetRecordsForMaxChars): records are kept whole while they fit; if even the
+  // first does not fit, it is kept with long string values trimmed, unless maxChars is too small for any record.
+  let budgeted: { records: T[] | null; truncated: boolean };
+  try {
+    budgeted = callCoreWasm<{ records: T[] | null; truncated: boolean }>('budget_records', {
+      records,
+      maxChars,
+      markdownLen,
+    });
+  } catch (err) {
+    // Records over the 4 MiB WASM input cap cannot fit any maxChars budget; report them as fully truncated.
+    if (!isWasmInputBudgetExceededError(err)) throw err;
+    budgeted = { records: [], truncated: true };
+  }
+  if (!budgeted.truncated) {
     return {
       records,
       ...(existingTotal !== undefined ? { total: existingTotal } : {}),
@@ -3129,28 +3141,11 @@ function applyRecordsMaxCharsBudget<T>(
       ...(existingTruncated !== undefined ? { truncated: existingTruncated } : {}),
     };
   }
-  const kept: T[] = [];
-  let used = 2; // "[]"
-  for (let i = 0; i < records.length; i++) {
-    const itemJson = JSON.stringify(records[i]);
-    const extra = itemJson.length + (kept.length > 0 ? 1 : 0);
-    if (used + extra > budget) break;
-    kept.push(records[i]!);
-    used += extra;
-  }
-  const total = existingTotal ?? records.length;
-  if (kept.length === 0 && budget < 2) {
-    return {
-      records: undefined,
-      total,
-      returned: 0,
-      truncated: true,
-    };
-  }
+  // `records: null` means not even `[]` fits the budget, so the field is omitted.
   return {
-    records: kept,
-    total,
-    returned: kept.length,
+    records: budgeted.records ?? undefined,
+    total: existingTotal ?? records.length,
+    returned: budgeted.records?.length ?? 0,
     truncated: true,
   };
 }
@@ -9884,15 +9879,21 @@ export function capInlineRecordsToBudget(body: Record<string, unknown>, budgetCh
 function capInlineArrayToBudget(body: Record<string, unknown>, key: 'records' | 'jobs', budgetChars: number): Record<string, unknown> {
   const records = body[key];
   if (!Array.isArray(records) || records.length === 0) return body;
-  if (JSON.stringify(records).length <= budgetChars) return body;
-  const kept: unknown[] = [];
-  let used = 2; // the enclosing [ ]
-  for (const rec of records) {
-    const len = JSON.stringify(rec).length + (kept.length > 0 ? 1 : 0);
-    if (used + len > budgetChars) break;
-    kept.push(rec);
-    used += len;
+  // Same Go policy as the scrape records budget (`budget_records`): whole records in order, and a first record that
+  // does not fit is trimmed rather than dropped, so a single large record no longer collapses to [] with total 1.
+  let budgeted: { records: unknown[] | null; truncated: boolean };
+  try {
+    budgeted = callCoreWasm<{ records: unknown[] | null; truncated: boolean }>('budget_records', {
+      records,
+      maxChars: budgetChars,
+      markdownLen: 0,
+    });
+  } catch (err) {
+    if (!isWasmInputBudgetExceededError(err)) throw err;
+    budgeted = { records: [], truncated: true };
   }
+  if (!budgeted.truncated) return body;
+  const kept = budgeted.records ?? [];
   return {
     ...body,
     [key]: kept,

@@ -1646,7 +1646,7 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       assert.ok(enrichedStealthJobs[0]?.snippet?.includes('Single-posting description body'));
 
       // Direct `/careers` -> Greenhouse board (`domains: ["bigghco.com"]`) also uses `atsLiteBoard: true`, caps per-posting
-      // detail lookups at `<= 6`, and returns the 2 unenriched matches as `payVerified: false` under `strictPay: true`!
+      // detail lookups at `<= 6`, and under `strictPay: true` excludes (and counts) the 2 unenriched matches.
       seenJobsScrapeCalls.length = 0;
       resetJobsCacheForTests();
       const bigGhSearch = await executeJobsCall({
@@ -1665,9 +1665,10 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       const bigGhDetailCalls = seenJobsScrapeCalls.filter((c) => /\/bigghco\/jobs\/600\d$/.test(c.url));
       assert.equal(bigGhDetailCalls.length, 6, 'Per-posting Greenhouse detail lookups must cap at <= 6');
       const bigGhJobs = bigGhSearch.body.jobs as Array<{ payVerified?: boolean }>;
-      assert.equal(bigGhJobs.length, 8, '6 verified + 2 unverified matches; strictPay never drops unchecked matches');
-      assert.equal(bigGhJobs.filter((j) => j.payVerified === false).length, 2);
+      assert.equal(bigGhJobs.length, 6, '6 verified matches; strictPay excludes the 2 whose pay was never checked');
+      assert.equal(bigGhJobs.filter((j) => j.payVerified === false).length, 0);
       assert.equal(bigGhSearch.body.payUnverifiedCount, 2);
+      assert.equal(bigGhSearch.body.payUnknownExcludedCount, 2);
 
       // Test 6: `parseHtmlDoc` / `HtmlNode` DOM handles check reactor generation IN JS before calling Go and return empty
       // across reactor eviction, never instantiating or reading from a recycled `docId` (`1..32`) on a new reactor.
@@ -1748,12 +1749,12 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
         },
       });
       assert.equal(wdStrictPayRes.status, 200);
-      assert.equal((wdStrictPayRes.body.jobs as unknown[]).length, 8, '6 verified + 2 returned with payVerified:false');
+      assert.equal((wdStrictPayRes.body.jobs as unknown[]).length, 6, '6 verified; the 2 past the enrichment cap are excluded');
       assert.equal(wdStrictPayRes.body.payUnverifiedCount, 2);
       assert.ok(
         Array.isArray(wdStrictPayRes.body.notes) &&
-          (wdStrictPayRes.body.notes as string[]).some((n) => n.includes('pay not verified')),
-        'strictPay response must note postings past the enrichment cap whose pay was not verified',
+          (wdStrictPayRes.body.notes as string[]).some((n) => n.includes('strictPay excluded 2 matching posting(s)') && n.includes('never checked')),
+        'strictPay response must note how many postings past the enrichment cap it excluded',
       );
 
       // Test 8: Multi-byte CJK & surrogate-pair emoji inputs just above the 512K-char `EXACT_UTF8_ENCODE_THRESHOLD_CHARS`

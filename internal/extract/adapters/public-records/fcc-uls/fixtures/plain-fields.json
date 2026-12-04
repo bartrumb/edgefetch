@@ -1,0 +1,12 @@
+{
+  "adapterId": "fcc-uls",
+  "mode": "twin",
+  "inputUrl": "https://opendata.fcc.gov/resource/abcd-1234.json",
+  "expectedFetchUrl": "https://opendata.fcc.gov/resource/abcd-1234.json",
+  "mockPayload": "[{\"call_sign\":\"KB5555\",\"license_name\":\"Harbor Marine Services\",\"frn\":\"0011223344\",\"status_desc\":\"Active\",\"city\":\"MOBILE\",\"state\":\"AL\",\"grant_date\":\"2023-06-30T00:00:00.000\"},{\"call_sign\":\"KC7777\",\"license_name\":\"Valley Radio Club\",\"status_desc\":\"Cancelled\",\"state\":\"NM\",\"grant_date\":\"2021-02-11T00:00:00.000\"},{\"license_name\":\"No Call Sign Holder\",\"frn\":\"0099887766\",\"grant_date\":\"pending\"}]",
+  "expectTitleIncludes": "FCC ULS Licensing Records",
+  "expectMarkdownIncludes": [
+    "KB5555",
+    "MOBILE, AL"
+  ]
+}

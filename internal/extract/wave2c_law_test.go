@@ -217,11 +217,7 @@ func TestWave2cLawJSONExtractorsAndNegatives(t *testing.T) {
 		t.Fatalf("unexpected legiscan markdown: %s", lsBill.Markdown)
 	}
 
-	// #69 Municode JSON
-	mcDoc := mustDecode("municode_json", `{"NodeId":"15302","Title":"Title 12 - Vehicles and Traffic","OrdinanceNumber":"Ord. 2024-11","Content":"<p>Bicycle lane regulations.</p>","Docs":[{"NodeId":"15303","Title":"Chapter 12-2 Bicycles"}]}`, "https://api.municode.com/CodesContent?nodeId=15302")
-	if !strings.Contains(mcDoc.Markdown, "Vehicles and Traffic") || !strings.Contains(mcDoc.Markdown, "Bicycle lane regulations.") {
-		t.Fatalf("unexpected municode markdown: %s", mcDoc.Markdown)
-	}
+	// #69 Municode JSON is `dsl: 2` (covered by the batch-1 goldens).
 
 	// Negative JSON error payloads MUST return ("", false)
 	negatives := []struct {
@@ -235,8 +231,6 @@ func TestWave2cLawJSONExtractorsAndNegatives(t *testing.T) {
 		{"ecfr_api_json", `{"error":"Not Found"}`, "https://www.ecfr.gov/api/versioner/v1/ancestry/2025-01-01/title-99.json"},
 		{"state_legislatures_json", `{"status":"ERROR","alert":{"message":"Invalid API key"}}`, "https://api.legiscan.com/?op=getBill&id=1"},
 		{"state_legislatures_json", `{"detail":"Must provide API Key as ?apikey or X-API-KEY"}`, "https://v3.openstates.org/jurisdictions"},
-		{"municode_json", `[]`, "https://api.municode.com/States"},
-		{"municode_json", `{}`, "https://api.municode.com/CodesContent"},
 	}
 	for _, tc := range negatives {
 		if got, ok := FormatWave2cLawJSONMode(tc.mode, []byte(tc.body), nil, tc.url); ok || got != "" {

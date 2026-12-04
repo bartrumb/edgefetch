@@ -72,8 +72,7 @@ func IsWave2cHealthTransportJSONMode(mode string) bool {
 func IsWave2cHealthTransportTextMode(mode string) bool {
 	switch mode {
 	case "dailymed_spl_xml",
-		"medlineplus_xml",
-		"fueleconomy_xml":
+		"medlineplus_xml":
 		return true
 	default:
 		return false
@@ -175,8 +174,6 @@ func FormatWave2cHealthTransportTextDoc(mode string, rawBody string, params map[
 		doc, handled = wave2cHTFormatDailyMedSPLXML(cleanRaw, params, origURL)
 	case "medlineplus_xml":
 		doc, handled = wave2cHTFormatMedlinePlusXML(cleanRaw, origURL)
-	case "fueleconomy_xml":
-		doc, handled = wave2cHTFormatFuelEconomyXML(cleanRaw, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -2273,81 +2270,6 @@ func wave2cHTFormatFuelEconomyJSON(parsed any, origURL string) (*DeclarativeForm
 		Returned:  wave2cHTIntPtr(1),
 		Truncated: wave2cHTBoolPtr(false),
 	}, true
-}
-
-func wave2cHTFormatFuelEconomyXML(rawXML string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	dec := xml.NewDecoder(strings.NewReader(rawXML))
-	dec.Strict = false
-
-	var (
-		rootName   string
-		curTag     string
-		textBuf    strings.Builder
-		vehFields  = make(map[string]any)
-		menuItems  []any
-		curMenu    map[string]any
-		inMenuItem bool
-		tokens     int
-	)
-
-	for {
-		tok, err := dec.Token()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			break
-		}
-		tokens++
-		if tokens > wave2cHTMaxXMLTokens {
-			break
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			name := t.Name.Local
-			if rootName == "" {
-				rootName = strings.ToLower(name)
-			}
-			if strings.EqualFold(name, "menuItem") {
-				inMenuItem = true
-				curMenu = make(map[string]any)
-			} else {
-				curTag = name
-				textBuf.Reset()
-			}
-		case xml.EndElement:
-			name := t.Name.Local
-			if strings.EqualFold(name, "menuItem") && inMenuItem {
-				if len(curMenu) > 0 {
-					menuItems = append(menuItems, curMenu)
-				}
-				inMenuItem = false
-				curMenu = nil
-			} else if curTag == name {
-				val := strings.TrimSpace(textBuf.String())
-				if val != "" {
-					if inMenuItem && curMenu != nil {
-						curMenu[name] = val
-					} else if rootName == "vehicle" {
-						vehFields[name] = val
-					}
-				}
-				curTag = ""
-			}
-		case xml.CharData:
-			if curTag != "" && textBuf.Len() < 512 {
-				textBuf.Write(t)
-			}
-		}
-	}
-
-	if rootName == "menuitems" && len(menuItems) > 0 {
-		return wave2cHTFormatFuelEconomyJSON(map[string]any{"menuItem": menuItems}, origURL)
-	}
-	if rootName == "vehicle" && len(vehFields) > 0 {
-		return wave2cHTFormatFuelEconomyJSON(vehFields, origURL)
-	}
-	return nil, false
 }
 
 // ── HTML Fallback & Native HTML Extractors ───────────────────────────────────────────────────────

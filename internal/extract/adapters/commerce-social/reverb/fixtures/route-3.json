@@ -1,0 +1,12 @@
+{
+  "adapterId": "reverb",
+  "mode": "twin",
+  "inputUrl": "https://reverb.com/marketplace?query=fender+stratocaster",
+  "expectedFetchUrl": "https://api.reverb.com/api/listings?query=fender%20stratocaster",
+  "mockPayload": "{\"total\":2,\"current_page\":1,\"per_page\":25,\"total_pages\":1,\"humanized_params\":{\"query\":\"fender stratocaster\"},\"listings\":[{\"id\":11,\"title\":\"Synthetic Strat A\",\"condition\":{\"display_name\":\"Used\"},\"price\":{\"amount\":\"500.00\",\"currency\":\"USD\"},\"shop_name\":\"Synthetic Shop\",\"_links\":{\"web\":{\"href\":\"https://reverb.com/item/11-synthetic-strat-a\"}}},{\"id\":12,\"title\":\"Synthetic Strat B\",\"condition\":{\"display_name\":\"Mint\"},\"price\":{\"amount\":\"650.00\",\"currency\":\"USD\"},\"shop_name\":\"Synthetic Shop\",\"_links\":{\"web\":{\"href\":\"https://reverb.com/item/12-synthetic-strat-b\"}}}]}",
+  "expectTitleIncludes": "Reverb Search: fender stratocaster",
+  "expectMarkdownIncludes": [
+    "Synthetic Strat A",
+    "650.00 USD"
+  ]
+}

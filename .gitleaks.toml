@@ -36,3 +36,11 @@ description = "Generated single-line manifest bundle (sources are scanned)"
 paths = [
   '''^internal/extract/manifests/compiled\.json$''',
 ]
+
+[[allowlists]]
+# .gitleaksignore holds only commit fingerprints and prose comments about known false positives, so a comment that
+# describes a false positive can itself look like a secret. The fingerprints it lists are what gitleaks reads from it.
+description = "gitleaks ignore file (fingerprints and comments only)"
+paths = [
+  '''^\.gitleaksignore$''',
+]

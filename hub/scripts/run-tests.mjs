@@ -128,6 +128,7 @@ const suiteSpecs = [
   ['test/adapter-packs.test.ts', 'adapter-packs.test.mjs'],
   ['test/part-e-fleet-wasm-parity.test.ts', 'part-e-fleet-wasm-parity.test.mjs'],
   ['test/fixture-secret-redactor.test.ts', 'fixture-secret-redactor.test.mjs'],
+  ['test/rerank-models-schema.test.ts', 'rerank-models-schema.test.mjs'],
 ];
 
 try {

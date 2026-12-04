@@ -1939,6 +1939,18 @@ func evalStage2Var(
 	plainText = spec.Format == "plain_text"
 	composed = spec.MarkdownFormatted
 
+	if spec.CollectLinks && isRootObj && s1 != nil && opts.HTMLToMarkdown != nil {
+		// opts is a copy: wrap the converter so this var's HTML-to-Markdown call also reports its links.
+		inner := opts.HTMLToMarkdown
+		opts.HTMLToMarkdown = func(frag, base string) (string, []string) {
+			md, links := inner(frag, base)
+			if strings.TrimSpace(md) != "" {
+				s1.varLinks = append(s1.varLinks, links...)
+			}
+			return md, links
+		}
+	}
+
 	if spec.LenOf != "" {
 		val = lenOfValue(GetByDotPath(activeObj, spec.LenOf))
 	} else if spec.Literal != "" {

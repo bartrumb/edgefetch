@@ -153,6 +153,8 @@ type ShapePredicate struct {
 	URLPathPrefix       string   `json:"urlPathPrefix,omitempty"`
 	URLContains         string   `json:"urlContains,omitempty"`
 	ParamEquals         *PathEq  `json:"paramEquals,omitempty"`
+	// Condition is a structured predicate on the parsed JSON root (PRIMITIVES-RFC P3); ANDed with the fields above.
+	Condition *ConditionSpec `json:"condition,omitempty"`
 }
 
 // PathEq pairs a path or key with an expected string value.
@@ -351,6 +353,11 @@ type GuardSpec struct {
 	RequireAnyFields       []string        `json:"requireAnyFields,omitempty"`
 	RequireVars            []string        `json:"requireVars,omitempty"`
 	RequireBulletsOrVars   []string        `json:"requireBulletsOrVars,omitempty"`
+
+	// Structured post-parse conditions on the parsed root (PRIMITIVES-RFC P3). Vars are not resolved yet,
+	// so `var` / `valueVar` are rejected by the compiler here.
+	RejectWhen  []ConditionSpec `json:"rejectWhen,omitempty"`  // reject when any condition holds
+	RequireWhen []ConditionSpec `json:"requireWhen,omitempty"` // reject unless every condition holds
 }
 
 // ArrayFieldGate requires `ArrayPath` to be an array and (if non-empty) its first element's `Field` to be truthy.
@@ -497,6 +504,12 @@ type VarSpec struct {
 
 	// Marks variable output as pre-composed Markdown (e.g. html_to_md, cssHtmlToMd, inline code wrap).
 	MarkdownFormatted bool `json:"markdownFormatted,omitempty"`
+
+	// CollectLinks emits the hyperlinks found while converting this var's HTML to Markdown (`format: html_to_md`
+	// or an `htmlToMd` step) into doc.Links, using the same HTML extractor as the legacy Go formatters. Links pass
+	// the emitter's link gate (absolute https only, no whitespace, deduped, capped at MaxEmittedLinks) and come
+	// before linksVars / linkTemplates. Top-level vars only.
+	CollectLinks bool `json:"collectLinks,omitempty"`
 }
 
 // StepSpec represents one composable Stage 2 transformation step (`max 16` per pipeline).
@@ -556,16 +569,24 @@ type StepSpec struct {
 	Unit     *UnitFormatSpec     `json:"unit,omitempty"`
 }
 
-// ConditionSpec defines a typed comparison predicate for `when` and `filter`.
+// ConditionSpec defines a typed comparison predicate for `when`, `filter`, guards and variants (PRIMITIVES-RFC P3).
+//
+// A leaf compares one target against `value` / `values` / `num` / `valueVar`. A group sets `all` and/or `any`
+// (and no `op`): every `all` child must hold and, when `any` is set, at least one `any` child. `not` negates
+// either form. Groups nest at most MaxConditionDepth deep with at most MaxConditionLeaves leaves.
 type ConditionSpec struct {
-	Field      string   `json:"field,omitempty"` // dot-path on item/object; empty tests current value
-	Var        string   `json:"var,omitempty"`   // variable name to test instead of current value
-	Op         string   `json:"op"`              // "equals", "notEquals", "in", "notIn", "contains", "prefix", "notPrefix", "suffix", "notSuffix", "gt", "gte", "lt", "lte", "exists", "truthy"
-	Value      string   `json:"value,omitempty"`
-	ValueVar   string   `json:"valueVar,omitempty"` // compare against this variable's value instead of the literal `value`
+	Field      string   `json:"field,omitempty"`    // dot-path on item/object; empty tests current value
+	Var        string   `json:"var,omitempty"`      // variable name to test instead of current value
+	Op         string   `json:"op,omitempty"`       // see ValidConditionOp
+	Value      string   `json:"value,omitempty"`    // literal right-hand side (RE2 pattern for `matches`)
+	ValueVar   string   `json:"valueVar,omitempty"` // right-hand side read from a variable instead of `value`
 	Values     []string `json:"values,omitempty"`
 	Num        *float64 `json:"num,omitempty"`
 	IgnoreCase bool     `json:"ignoreCase,omitempty"`
+	Not        bool     `json:"not,omitempty"`
+
+	All []ConditionSpec `json:"all,omitempty"`
+	Any []ConditionSpec `json:"any,omitempty"`
 }
 
 // DateFormatSpec configures deterministic locale-independent date formatting (`#2`).
@@ -752,6 +773,9 @@ type EmitSpec struct {
 	// BlockOrder selects block ordering ("standard" default: Title, MetaLine, Blockquote, Intro, Bullets, KVTable, Body, FooterItalic, Sections
 	// vs "dom": Title/Blockquote, MetaItalic, Intro, Bullets, KVTable, Body, Sections, AppendCurrentMdDelta).
 	BlockOrder string `json:"blockOrder,omitempty"`
+	// BulletsAsBlocks separates bullet lines with a blank line ("\n\n") instead of "\n", for legacy formatters that
+	// emitted each bullet as its own Markdown block.
+	BulletsAsBlocks bool `json:"bulletsAsBlocks,omitempty"`
 
 	MetaLine             []BulletSpec  `json:"metaLine,omitempty"`
 	MetaLineItalic       bool          `json:"metaLineItalic,omitempty"`

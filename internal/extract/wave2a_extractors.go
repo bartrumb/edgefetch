@@ -209,6 +209,10 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		return formatArcXPANSJSON(parsed, origURL, nil)
 	case "townnews_blox_json":
 		return formatTownNewsBloxJSON(parsed, origURL, nil)
+	case "confluence_public":
+		// Migrated to the confluence-public adapter's dslV2 spec (PRIMITIVES-RFC P3). The mode name stays so packs
+		// and manifests that still say `uses: legacy/confluence_public` (the frozen pack baseline) validate.
+		return formatAdapterDSLV2CompanionJSON("confluence-public", rawBytes, origURL)
 	default:
 		return formatWave2bJSONMode(mode, parsed, params, origURL)
 	}
@@ -763,6 +767,31 @@ func formatYotpoReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 	}
 	title := firstNonEmptyWave2a(prodName, ExtractSlugTitleFromURL(origURL))
 	return formatReviewsCommon(title, avgRating, totalCount, reviews, truncated), true
+}
+
+// formatAdapterDSLV2HostRouteJSON runs the first `dslV2` twin route of a registered adapter whose match lists
+// host. Legacy mode names kept for migrated routes use it when the adapter's first dslV2 route serves another host.
+func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		spec := m.Routes[i].DSLV2
+		if spec == nil {
+			continue
+		}
+		for _, h := range m.Routes[i].Match.Hosts {
+			if strings.EqualFold(h, host) {
+				return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
+			}
+		}
+	}
+	return nil, false
 }
 
 // formatAdapterDSLV2CompanionJSON runs the first `dslV2` twin route of a registered adapter. Platform

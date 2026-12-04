@@ -1,0 +1,31 @@
+{
+  "adapterId": "nsf-awards",
+  "mode": "twin",
+  "inputUrl": "https://api.nsf.gov/services/v1/awards.json?keyword=synthetic&rpp=3",
+  "expectedFetchUrl": "https://api.nsf.gov/services/v1/awards.json?keyword=synthetic&rpp=3",
+  "mockPayload": "{\"response\":{\"award\":[{\"id\":\"2400101\",\"agency\":\"NSF\",\"title\":\"Synthetic Quantum Sensing Testbed [Phase I]\",\"awardeeName\":\"Example State University\",\"awardeeCity\":\"SPRINGFIELD\",\"awardeeStateCode\":\"IL\",\"pdPIName\":\"Alex Placeholder\",\"fundsObligatedAmt\":\"499999\",\"date\":\"07/01/2026\",\"startDate\":\"09/01/2026\",\"expDate\":\"08/31/2029\",\"fundProgramName\":\"QII-Testbeds\",\"abstractText\":\"A synthetic abstract used only for fixture coverage.\"},{\"id\":\"2400102\",\"agency\":\"NSF\",\"title\":\"Synthetic Coastal Ecology Network\",\"awardee\":\"Example Marine Institute\",\"awardeeCity\":\"PORTLAND\",\"piFirstName\":\"Sam\",\"piLastName\":\"Fixture\",\"estimatedTotalAmt\":\"1200\",\"date\":\"2026-06-15\",\"startDate\":\"2026-07-01\"},{\"id\":\"2400103\",\"agency\":\"NSF\",\"title\":\"\",\"awardeeName\":\"Skipped University\"}]}}",
+  "expectTitleIncludes": "NSF Awards Search",
+  "expectMarkdownIncludes": [
+    "2400101",
+    "Example State University",
+    "Sam Fixture",
+    "$1,200"
+  ],
+  "negativeCases": [
+    {
+      "name": "service-notification",
+      "status": 200,
+      "payload": "{\"response\":{\"serviceNotification\":[{\"notificationType\":\"ERROR\",\"notificationMessage\":\"Invalid parameter: rpp\"}]}}"
+    },
+    {
+      "name": "empty-awards",
+      "status": 200,
+      "payload": "{\"response\":{\"award\":[]}}"
+    },
+    {
+      "name": "error-envelope",
+      "status": 200,
+      "payload": "{\"error\":{\"code\":500,\"message\":\"Internal error\"}}"
+    }
+  ]
+}

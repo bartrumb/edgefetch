@@ -273,7 +273,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   xmlField: new Set(['tags', 'all', 'join', 'splitColonPart', 'sliceMax', 'stripTags', 'default']),
   delimitedSource: new Set(['sep', 'header', 'columns', 'maxRows', 'maxBytes', 'intoField']),
-  textSource: new Set(['mode', 'pathParam', 'rejectHtmlSoft404']),
+  textSource: new Set(['mode', 'pathParam', 'rejectHtmlSoft404', 'blankLineBeforeFences']),
   guard: new Set([
     'requireAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',

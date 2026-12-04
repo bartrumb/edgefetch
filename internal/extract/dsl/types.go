@@ -305,6 +305,11 @@ type TextSourceSpec struct {
 	Mode              string `json:"mode,omitempty"` // "plain" (default) | "yaml_frontmatter_card" | "code_or_markdown_by_path"
 	PathParam         string `json:"pathParam,omitempty"`
 	RejectHTMLSoft404 *bool  `json:"rejectHtmlSoft404,omitempty"`
+	// BlankLineBeforeFences inserts a blank line before a fenced code block that directly follows a non-blank line
+	// in Markdown bodies (plain mode, yaml_frontmatter_card, and Markdown paths of code_or_markdown_by_path). The
+	// fail-closed sanitizer trusts a fence only after a blank line, so without this a CommonMark-valid fence that
+	// interrupts a paragraph is escaped as text. Opt-in; code bodies are never changed.
+	BlankLineBeforeFences bool `json:"blankLineBeforeFences,omitempty"`
 }
 
 // ── Stage 2: Guards, Scalar Ops, Formatters & Bounded Collection Ops ────────────────────────────

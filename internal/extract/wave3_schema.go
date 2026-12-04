@@ -576,6 +576,49 @@ func (g *wave3SchemaGraph) formatAddress(raw any) string {
 	return ""
 }
 
+// wave3SchemaDedupeBullets keeps the first `- **Label**: value` bullet per label (case-insensitive) so a structured
+// field never renders twice; non-labelled bullets dedupe on their exact text.
+func wave3SchemaDedupeBullets(bullets []string) []string {
+	out := make([]string, 0, len(bullets))
+	seen := make(map[string]bool, len(bullets))
+	for _, b := range bullets {
+		key := strings.TrimSpace(b)
+		if rest, ok := strings.CutPrefix(key, "- **"); ok {
+			if end := strings.Index(rest, "**"); end > 0 {
+				key = "label:" + strings.ToLower(strings.TrimSpace(rest[:end]))
+			}
+		}
+		if key == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, b)
+	}
+	return out
+}
+
+// wave3SchemaSoftwareAppBodyMaxRunes bounds the page main body appended under a SoftwareApplication card.
+const wave3SchemaSoftwareAppBodyMaxRunes = 20_000
+
+// wave3SchemaMainBodyMarkdown returns the page's own main-content Markdown (universal extractors skipped, so this
+// never re-enters the adapter sweep) with a leading H1 equal to title removed, since the card already renders it.
+func wave3SchemaMainBodyMarkdown(rawHTML, baseURL, title string) string {
+	ext := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
+		BaseURL:                 baseURL,
+		OnlyMainContent:         true,
+		IncludeImages:           false,
+		SkipUniversalExtractors: true,
+		SkipPlainText:           true,
+	})
+	body := strings.TrimSpace(ext.Markdown)
+	if first, rest, ok := strings.Cut(body, "\n"); ok || strings.HasPrefix(body, "# ") {
+		if h := strings.TrimSpace(strings.TrimPrefix(first, "# ")); strings.HasPrefix(first, "# ") && strings.EqualFold(h, strings.TrimSpace(title)) {
+			body = strings.TrimSpace(rest)
+		}
+	}
+	return sliceRunesMax(body, wave3SchemaSoftwareAppBodyMaxRunes)
+}
+
 func wave3SchemaRenderMarkdown(title string, bullets, sections []string) string {
 	var blocks []string
 	if title != "" {
@@ -1555,10 +1598,17 @@ func wave3SchemaExtractSoftwareApp(g *wave3SchemaGraph, rawHTML, baseURL, extrac
 		bullets = append(bullets, "- **Download URL**: "+downloadURL)
 	}
 
+	// Keep the page's own main body alongside the structured card (#6: the edgefetch.dev homepage collapsed to a
+	// 55-word card). The JSON-LD description is dropped when the body already carries it.
+	body := wave3SchemaMainBodyMarkdown(rawHTML, baseURL, name)
 	var sections []string
-	if desc != "" {
+	if desc != "" && !strings.Contains(body, desc) {
 		sections = append(sections, escapeDeclMarkdownBlock(desc))
 	}
+	if body != "" {
+		sections = append(sections, body)
+	}
+	bullets = wave3SchemaDedupeBullets(bullets)
 	var links []string
 	seenLink := make(map[string]bool)
 	for _, cand := range []string{downloadURL, appURL, offer.URL} {

@@ -109,6 +109,41 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 		return rep.Results[0], decodeReplyBodyString(rep.Results[0]), false
 	}
 
+	// discoverFromPage fetches one first-party page, reads any ATS boards it links to, and returns how many it found.
+	discoverFromPage := func(rawURL string) int {
+		res, bodyStr, matchedATS := fetchJobsURL(rawURL)
+		if matchedATS || bodyStr == "" {
+			return 0
+		}
+		boards := jobs.DiscoverATSBoardsFromHTML(jobs.DiscoverBoardsParams{
+			RawHTML: bodyStr, Links: res.Links, FinalURL: firstNonEmpty(res.FinalURL, rawURL), SourceURL: rawURL,
+		})
+		for i := 0; i < len(boards) && i < 3; i++ {
+			_, _, okB := fetchJobsURL(boards[i].BoardURL)
+			if okB && adapterID == "" {
+				adapterID = boards[i].Platform
+			}
+			if okB {
+				boards[i].BoardStatus = jobs.BoardStatusOK
+			} else {
+				boards[i].BoardStatus = jobs.BoardStatusBlockedOrDown
+			}
+		}
+		discoveredBoards = append(discoveredBoards, boards...)
+		if jp := jobs.ExtractJobPostingJSONLD(bodyStr, firstNonEmpty(res.FinalURL, rawURL), res.Markdown); jp != nil {
+			singlePosting = jp
+			if len(collected) == 0 && jp.Title != "" {
+				collected = append(collected, jobs.StructuredJobRecord{
+					Title: jp.Title, Company: firstNonEmpty(jp.HiringOrganization, company, hostOfURL(rawURL)),
+					URL: firstNonEmpty(jp.URL, rawURL), ApplyURL: firstNonEmpty(jp.ApplyURL, rawURL),
+					WorkplaceType: jp.WorkplaceType, Locations: jp.JobLocation, Pay: jp.Pay, Source: "jsonld",
+				})
+			}
+		}
+		return len(boards)
+	}
+
+	guessedHit := false
 	if len(seedURLs) > 0 {
 		for idx, rawURL := range seedURLs {
 			if idx >= 10 {
@@ -121,40 +156,28 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 				}
 				continue
 			}
-			res, bodyStr, matchedATS := fetchJobsURL(rawURL)
-			if !matchedATS && bodyStr != "" {
-				boards := jobs.DiscoverATSBoardsFromHTML(jobs.DiscoverBoardsParams{
-					RawHTML: bodyStr, Links: res.Links, FinalURL: firstNonEmpty(res.FinalURL, rawURL), SourceURL: rawURL,
-				})
-				for i := 0; i < len(boards) && i < 3; i++ {
-					_, _, okB := fetchJobsURL(boards[i].BoardURL)
-					if okB && adapterID == "" {
-						adapterID = boards[i].Platform
-					}
-					if okB {
-						boards[i].BoardStatus = jobs.BoardStatusOK
-					} else {
-						boards[i].BoardStatus = jobs.BoardStatusBlockedOrDown
-					}
-				}
-				discoveredBoards = append(discoveredBoards, boards...)
-				if jp := jobs.ExtractJobPostingJSONLD(bodyStr, firstNonEmpty(res.FinalURL, rawURL), res.Markdown); jp != nil {
-					singlePosting = jp
-					if len(collected) == 0 && jp.Title != "" {
-						collected = append(collected, jobs.StructuredJobRecord{
-							Title: jp.Title, Company: firstNonEmpty(jp.HiringOrganization, company, hostOfURL(rawURL)),
-							URL: firstNonEmpty(jp.URL, rawURL), ApplyURL: firstNonEmpty(jp.ApplyURL, rawURL),
-							WorkplaceType: jp.WorkplaceType, Locations: jp.JobLocation, Pay: jp.Pay, Source: "jsonld",
-						})
-					}
-				}
-			}
+			discoverFromPage(rawURL)
 		}
 	} else if company != "" {
-		slug := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(company), " ", ""))
-		for _, cand := range []string{"https://boards.greenhouse.io/" + slug, "https://jobs.lever.co/" + slug, "https://jobs.ashbyhq.com/" + slug} {
-			if _, _, okB := fetchJobsURL(cand); okB {
+		// `company:` resolves through the same careers-page discovery as `domains:`; slug guesses are the fallback.
+		discovered := 0
+		for _, dom := range jobs.CompanyCareersDomains(company) {
+			for _, p := range []string{"/careers", "/jobs"} {
+				if discovered = discoverFromPage("https://" + dom + p); discovered > 0 {
+					break
+				}
+			}
+			if discovered > 0 {
 				break
+			}
+		}
+		if discovered == 0 {
+			slug := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(company), " ", ""))
+			for _, cand := range []string{"https://boards.greenhouse.io/" + slug, "https://jobs.lever.co/" + slug, "https://jobs.ashbyhq.com/" + slug} {
+				if _, _, okB := fetchJobsURL(cand); okB {
+					guessedHit = true
+					break
+				}
 			}
 		}
 	}
@@ -195,6 +218,9 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	}
 	if len(cov.Reasons) > 0 {
 		out["notes"] = cov.Reasons
+	}
+	if src := jobs.ClassifyBoardSource(discoveredBoards, guessedHit); src != "" && (company != "" || len(seedURLs) > 0) {
+		out["boardSource"] = src
 	}
 	return out, http.StatusOK
 }

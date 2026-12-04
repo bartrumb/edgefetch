@@ -14,8 +14,7 @@ import (
 //
 // Regenerate only on purpose: UPDATE_DSLV2_MIGRATION_GOLDEN=1 go test ./internal/extract -run TestDSLV2MigrationGolden
 var dslV2MigrationGoldenAdapters = []string{
-	// P3 ConditionSpec everywhere (guard.rejectWhen / variant when.condition / lenEq / valueVar)
-	"commerce-social/nyt-api",
+	// P3 ConditionSpec everywhere: the nyt-api migration moved to #337 (P2), which carries its legacy golden.
 }
 
 type dslV2MigrationGoldenCase struct {

@@ -216,7 +216,22 @@ export const DSL_V2_STEP_OPS = new Set([
   'coalesce', 'lookup', 'when', 'boolMap',
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum',
+  'regex', 'math', 'joinNonEmpty', 'urlEncode', 'urlDecode',
 ]);
+
+// PRIMITIVES-RFC P2 bounds; mirrored by dsl.ValidateScalarStep (pinned by TestDSLV2ScalarOpsSchemaAndCompilerAgree).
+export const DSL_V2_SCALAR_LIMITS = {
+  regexPatternBytes: 512,
+  regexToBytes: 256,
+  mathArgs: 8,
+  mathDecimals: 6,
+  joinNonEmptyValues: 16,
+  argBytes: 256,
+  sepBytes: 16,
+};
+export const DSL_V2_REGEX_MODES = new Set(['match', 'capture', 'replace']);
+export const DSL_V2_MATH_FNS = new Set(['max', 'min', 'add', 'sub', 'mul', 'div', 'round', 'abs']);
+export const DSL_V2_URL_ESCAPE_MODES = new Set(['query', 'path']);
 
 export const DSL_V2_CONDITION_OPS = new Set([
   'equals', 'notEquals', 'in', 'notIn', 'contains',
@@ -281,7 +296,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   sortKey: new Set(['field', 'dir', 'type']),
   groupBy: new Set(['field', 'defaultGroup', 'maxGroups', 'headingTemplate']),
   varSpec: new Set([
-    'paths', 'coalesceVars', 'literal', 'queryParams', 'urlPathSegment', 'firstMatchingObjectKey',
+    'paths', 'lenOf', 'coalesceVars', 'literal', 'queryParams', 'urlPathSegment', 'firstMatchingObjectKey',
     'dynamicKeyPath', 'nestedSubValues', 'tocHeading',
     'findInArrayLang', 'preferWhere', 'firstNonMatchingKey',
     'embeddedPaths', 'jsonLdPaths', 'allMetaKey', 'metaKeys', 'stripRegexSuffix',
@@ -305,6 +320,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'prefix', 'suffix', 'ignoreCase', 'maxChars', 'ellipsis', 'case',
     'values', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
     'date', 'currency', 'number', 'bytes', 'duration', 'unit',
+    'pattern', 'mode', 'group', 'fn', 'args', 'decimals',
   ]),
   dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid']),
   currencyFormat: new Set([
@@ -344,7 +360,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   appendDelta: new Set(['baseVar', 'minExtraChars']),
   codeByPath: new Set(['sourceVar', 'pathParam', 'rawIfMarkdown']),
-  pagination: new Set(['totalPath', 'totalFromCollection', 'defaultTotal', 'omitFalseTruncated', 'nextCursorPath', 'cursorMode', 'idField']),
+  pagination: new Set(['totalPath', 'totalVar', 'totalFromCollection', 'defaultTotal', 'omitFalseTruncated', 'nextCursorPath', 'cursorMode', 'idField']),
 };
 
 /**
@@ -819,6 +835,9 @@ function scanDslV2VarLiteralsJs(sc, scope, v) {
     for (const [vi, val] of (st.values ?? []).entries()) {
       sc.scanTemplate(`${sScope}.values[${vi}]`, val);
     }
+    for (const [ai, arg] of (st.args ?? []).entries()) {
+      sc.scanTemplate(`${sScope}.args[${ai}]`, arg);
+    }
     for (const [mk, mv] of Object.entries(st.map ?? {})) {
       sc.scanLiteral(`${sScope}.map[${mk}]`, mv);
     }
@@ -1022,6 +1041,14 @@ function validateFilterV2(flt, ctxPath, assertKeysFn, meta) {
 
 function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
   assertKeysFn(v, DSL_V2_SCHEMA_KEYS.varSpec, ctxPath);
+  if (v.lenOf !== undefined) {
+    if (typeof v.lenOf !== 'string' || v.lenOf.length === 0 || v.lenOf.length > 256) {
+      throw new Error(`${ctxPath}.lenOf: must be a dot-path of 1..256 chars`);
+    }
+    if (v.paths !== undefined || v.literal !== undefined || v.template !== undefined || v.coalesceVars !== undefined) {
+      throw new Error(`${ctxPath}.lenOf: cannot be combined with paths, literal, template or coalesceVars`);
+    }
+  }
   if (v.dynamicKeyPath !== undefined) assertKeysFn(v.dynamicKeyPath, DSL_V2_SCHEMA_KEYS.dynamicKeyPath, `${ctxPath}.dynamicKeyPath`);
   if (v.nestedSubValues !== undefined) assertKeysFn(v.nestedSubValues, DSL_V2_SCHEMA_KEYS.nestedSubValues, `${ctxPath}.nestedSubValues`);
   if (v.findInArrayLang !== undefined) assertKeysFn(v.findInArrayLang, DSL_V2_SCHEMA_KEYS.findLang, `${ctxPath}.findInArrayLang`);
@@ -1043,6 +1070,7 @@ function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
         const pfx = meta ? formatLocPrefix(meta.fileLabel, sPath, meta.locIndex, 'op', true) : `${sPath}.op`;
         throw new Error(`${pfx}: step op must be one of [${[...DSL_V2_STEP_OPS].join(', ')}] (got "${String(st.op)}")${hint}`);
       }
+      validateDslV2ScalarStep(st, sPath);
       if (st.map !== undefined && Object.keys(st.map).length > 256) {
         throw new Error(`${sPath}.map: exceeds MaxLookupEntries (256)`);
       }
@@ -1113,6 +1141,71 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
   }
   if (emit.pagination !== undefined) {
     assertKeysFn(emit.pagination, DSL_V2_SCHEMA_KEYS.pagination, `${ctxPath}.pagination`);
+    const pg = emit.pagination;
+    if (pg.totalVar !== undefined) {
+      if (typeof pg.totalVar !== 'string' || pg.totalVar.length === 0 || pg.totalVar.length > 64) {
+        throw new Error(`${ctxPath}.pagination.totalVar: must be a var name of 1..64 chars`);
+      }
+      if (pg.totalPath !== undefined) {
+        throw new Error(`${ctxPath}.pagination: totalVar and totalPath are mutually exclusive`);
+      }
+    }
+  }
+}
+
+// PRIMITIVES-RFC P2: mirrors dsl.ValidateScalarStep (Go). RE2 syntax itself is only checked by the Go compiler
+// (the manifest Go tests compile every pattern); JS rejects obviously unsupported lookaround/backreferences.
+function validateDslV2ScalarStep(st, sPath) {
+  const L = DSL_V2_SCALAR_LIMITS;
+  const isStr = (v) => typeof v === 'string';
+  switch (st.op) {
+    case 'regex': {
+      if (!isStr(st.pattern) || st.pattern.length === 0 || st.pattern.length > L.regexPatternBytes) {
+        throw new Error(`${sPath}.pattern: regex pattern must be 1..${L.regexPatternBytes} chars`);
+      }
+      if (/\(\?[=!<]|\\[1-9]/.test(st.pattern)) {
+        throw new Error(`${sPath}.pattern: RE2 has no lookaround or backreferences`);
+      }
+      if (st.mode !== undefined && !DSL_V2_REGEX_MODES.has(st.mode)) {
+        throw new Error(`${sPath}.mode: must be one of [${[...DSL_V2_REGEX_MODES].join(', ')}]`);
+      }
+      if (st.group !== undefined && (!Number.isInteger(st.group) || st.group < 0 || st.group > 9)) {
+        throw new Error(`${sPath}.group: must be an integer 0..9`);
+      }
+      if (st.to !== undefined && (!isStr(st.to) || st.to.length > L.regexToBytes)) {
+        throw new Error(`${sPath}.to: must be a string <= ${L.regexToBytes} chars`);
+      }
+      break;
+    }
+    case 'math': {
+      if (!DSL_V2_MATH_FNS.has(st.fn)) {
+        throw new Error(`${sPath}.fn: must be one of [${[...DSL_V2_MATH_FNS].join(', ')}] (got "${String(st.fn)}")`);
+      }
+      if (st.args !== undefined && (!Array.isArray(st.args) || st.args.length > L.mathArgs || st.args.some((a) => !isStr(a) || a.length > L.argBytes))) {
+        throw new Error(`${sPath}.args: at most ${L.mathArgs} strings of <= ${L.argBytes} chars`);
+      }
+      if (st.decimals !== undefined && (!Number.isInteger(st.decimals) || st.decimals < 0 || st.decimals > L.mathDecimals)) {
+        throw new Error(`${sPath}.decimals: must be 0..${L.mathDecimals}`);
+      }
+      break;
+    }
+    case 'joinNonEmpty': {
+      if (!Array.isArray(st.values) || st.values.length === 0 || st.values.length > L.joinNonEmptyValues || st.values.some((v) => !isStr(v) || v.length > L.argBytes)) {
+        throw new Error(`${sPath}.values: 1..${L.joinNonEmptyValues} strings of <= ${L.argBytes} chars`);
+      }
+      if (st.sep !== undefined && (!isStr(st.sep) || st.sep.length > L.sepBytes)) {
+        throw new Error(`${sPath}.sep: must be a string <= ${L.sepBytes} chars`);
+      }
+      break;
+    }
+    case 'urlEncode':
+    case 'urlDecode':
+      if (st.mode !== undefined && !DSL_V2_URL_ESCAPE_MODES.has(st.mode)) {
+        throw new Error(`${sPath}.mode: must be one of [${[...DSL_V2_URL_ESCAPE_MODES].join(', ')}]`);
+      }
+      break;
+    default:
+      break;
   }
 }
 
@@ -2205,6 +2298,12 @@ export function generateAdapterSchemaObject({
               properties: propsFromSet(DSL_V2_SCHEMA_KEYS.step, {
                 op: { type: 'string', enum: [...DSL_V2_STEP_OPS].sort((a, b) => a.localeCompare(b)) },
                 when: { $ref: '#/$defs/DslV2Condition' },
+                pattern: { type: 'string', minLength: 1, maxLength: DSL_V2_SCALAR_LIMITS.regexPatternBytes, description: 'regex: RE2 pattern (no lookaround or backreferences).' },
+                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES], description: 'regex: match|capture|replace. urlEncode/urlDecode: query|path.' },
+                group: { type: 'integer', minimum: 0, maximum: 9 },
+                fn: { type: 'string', enum: [...DSL_V2_MATH_FNS] },
+                args: { type: 'array', maxItems: DSL_V2_SCALAR_LIMITS.mathArgs, items: { type: 'string', maxLength: DSL_V2_SCALAR_LIMITS.argBytes } },
+                decimals: { type: 'integer', minimum: 0, maximum: DSL_V2_SCALAR_LIMITS.mathDecimals },
               }),
             },
           },

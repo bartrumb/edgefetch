@@ -73,6 +73,7 @@ interface PackVectorEntry {
 interface PackVectorsFixture {
   notice: string;
   now: string;
+  engineVersion: string;
   testKeys: PackSigningKey[];
   vectors: PackVectorEntry[];
 }
@@ -95,10 +96,15 @@ function toBase64Url(bytes: Uint8Array): string {
 }
 
 // pack_vectors.json is signed against this frozen synthetic baseline, not the live compiled.json, so adapter PRs
-// never invalidate it. Every load of a vector passes it as the narrow-only / match-capture baseline.
+// never invalidate it. Every load of a vector passes it as the narrow-only / match-capture baseline. The vectors
+// are also signed for a fixed test engine version (not the release version), which WASM installs for the load.
 const vectorBaselinePath = resolve(hubRoot, '..', 'internal', 'packverify', 'testdata', 'pack_vectors_baseline.json');
 const vectorBaseline = JSON.parse(readFileSync(vectorBaselinePath, 'utf8')) as CompiledManifestBundle;
-const vectorLoadOpts = { now: vectorsFixture.now, testNarrowingBaselineManifests: vectorBaseline.manifests };
+const vectorLoadOpts = {
+  now: vectorsFixture.now,
+  engineVersion: vectorsFixture.engineVersion,
+  testNarrowingBaselineManifests: vectorBaseline.manifests,
+};
 
 // The packs signed below are built from the live compiled.json, so they must declare the live formatter list.
 // Ask Go (WASM) for it rather than re-deriving it in TypeScript: a pack that declares no formatters is rejected at
@@ -245,6 +251,11 @@ test('PACKS-2: Shared cross-language pack_vectors.json executes identically in C
 
       const decEnv = decodePackEnvelope(vec.envelopeJson);
       assert.equal(decEnv.ok, true, `[${vec.id}] envelope must decode cleanly: ${decEnv.reason ?? ''}`);
+      assert.equal(
+        decEnv.envelope!.minEngineVersion,
+        vectorsFixture.engineVersion,
+        `[${vec.id}] vectors must be signed for the fixture's fixed test engine version, not the release version`,
+      );
       const computedPreimage = utf8Decoder.decode(await buildCanonicalSigningInput(decEnv.envelope!));
       assert.equal(
         computedPreimage,

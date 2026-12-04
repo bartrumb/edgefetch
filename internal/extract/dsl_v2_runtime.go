@@ -337,6 +337,14 @@ func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
 			return fmt.Errorf("%s.regexExtract.pattern invalid RE2: %w", scope, err)
 		}
 	}
+	if v.LenOf != "" {
+		if len(v.LenOf) > 256 {
+			return fmt.Errorf("%s.lenOf must be <= 256 chars", scope)
+		}
+		if len(v.Paths) > 0 || v.Literal != "" || v.Template != "" || len(v.CoalesceVars) > 0 {
+			return fmt.Errorf("%s.lenOf cannot be combined with paths, literal, template or coalesceVars", scope)
+		}
+	}
 	for si, st := range v.Steps {
 		switch st.Op {
 		case "parseJson", "path", "resolveUrl",
@@ -344,9 +352,13 @@ func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
 			"truncate", "case", "slugToTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
 			"coalesce", "lookup", "when", "boolMap",
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
-			"count", "sum":
+			"count", "sum",
+			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode":
 		default:
 			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
+		}
+		if err := dsl.ValidateScalarStep(st); err != nil {
+			return fmt.Errorf("%s.steps[%d].%w", scope, si, err)
 		}
 		if st.MaxBytes < 0 || st.MaxBytes > dsl.MaxParseJSONBytes {
 			return fmt.Errorf("%s.steps[%d].maxBytes (%d) out of range 0..%d", scope, si, st.MaxBytes, dsl.MaxParseJSONBytes)
@@ -499,6 +511,14 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	for i, b := range spec.Emit.Bullets {
 		if strings.ContainsAny(b.Label, "{}") {
 			return fmt.Errorf("%s.emit.bullets[%d].label: template variables ({...}) are forbidden in labels", scope, i)
+		}
+	}
+	if pg := spec.Emit.Pagination; pg != nil && pg.TotalVar != "" {
+		if pg.TotalPath != "" {
+			return fmt.Errorf("%s.emit.pagination: totalVar and totalPath are mutually exclusive", scope)
+		}
+		if len(pg.TotalVar) > 64 {
+			return fmt.Errorf("%s.emit.pagination.totalVar must be <= 64 chars", scope)
 		}
 	}
 	for i, sec := range spec.Emit.Sections {

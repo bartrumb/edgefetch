@@ -2334,6 +2334,8 @@ export async function executeJobsCall(params: {
     // skipped: no search-provider dependency and ~4 s saved. Companies without a probeable board (e.g. Workday) still
     // fall through to the SERP discovery below.
     let directFirstHit = false;
+    let searchAttempts = 0;
+    let searchBackendFailures = 0;
     if (!resumeState && !companyCareersHit && companyFilter && domainsInput.length === 0 && primaryCompanySlug && boardStartOffset === 0) {
       const knownBoardUrls = await readKnownJobsBoards(env?.META, jobsKnownBoardCompanyKey(companyFilter), Date.now());
       const probeUrls = [...new Set([...knownBoardUrls, ...buildDirectCompanyProbeUrls()])];
@@ -2366,6 +2368,16 @@ export async function executeJobsCall(params: {
         ),
       );
 
+      // A search with no provider, a failed provider call, or only provider errors means the backend was down,
+      // not that it matched nothing.
+      searchAttempts += searchResponses.length;
+      for (const sr of searchResponses) {
+        const srResults = Array.isArray(sr.body?.results) ? (sr.body.results as unknown[]) : [];
+        const srProviderErrors = Array.isArray(sr.body?.providerErrors) ? (sr.body.providerErrors as unknown[]) : [];
+        if (sr.status !== 200 || sr.body?.ok === false || (srResults.length === 0 && srProviderErrors.length > 0)) {
+          searchBackendFailures++;
+        }
+      }
       let addedSearchHits = 0;
       for (const sr of searchResponses) {
         const webResults = Array.isArray(sr.body?.results) ? (sr.body.results as Array<Record<string, unknown>>) : [];
@@ -3216,13 +3228,18 @@ export async function executeJobsCall(params: {
           ? timeBudgetExhausted
             ? 'No ATS job boards were found within the time budget. Add `company` or `domains` to narrow the search.'
             : 'The job-board search ran but matched no ATS boards for this query. Try a broader query, or add `company` or `domains`.'
-          : 'No ATS search results returned: no search provider is configured on the Hub (set SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL).',
+          : 'No ATS search results returned: the job-board search backend is unavailable on this Hub.',
       );
     }
 
     // Honest coverage (Go `jobs.AssessJobsCoverage`): a zero count from boards that could not be read is `none`, not "no roles".
     const remainingCandidateCount = remainingContinuation ? remainingContinuation.b.length + remainingContinuation.p.length : 0;
-    const coverageOut = callCoreWasm<{ coverage: 'none' | 'partial' | 'full'; complete: boolean; reasons: string[] | null }>(
+    const coverageOut = callCoreWasm<{
+      coverage: 'none' | 'partial' | 'full';
+      complete: boolean;
+      reasons: string[] | null;
+      failure?: { ok: false; error: string; message: string; retryable: boolean };
+    }>(
       'jobs_coverage',
       {
         postingsEvaluated: collected.length,
@@ -3232,8 +3249,13 @@ export async function executeJobsCall(params: {
         timeBudgetExhausted,
         budgetExhausted,
         boardTruncated: anyBoardTruncated,
+        searchBackendUnavailable: searchAttempts > 0 && searchBackendFailures === searchAttempts,
       },
     );
+    if (coverageOut.failure) {
+      activeTracer?.setAttribute('edgefetch.jobs.mode', 'search');
+      return { status: 503, body: { ...coverageOut.failure } };
+    }
     const coverageReasons = (coverageOut.reasons ?? []).filter((r) => !notes.includes(r));
     if (coverageReasons.length > 0) notes.unshift(...coverageReasons);
 

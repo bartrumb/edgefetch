@@ -49,7 +49,7 @@ type DetailEnrichPlan struct {
 	// Enrich holds candidate indices to fetch detail pages for, in priority order.
 	Enrich []int `json:"enrich"`
 	// Unverified holds lowercased URLs of matching, pay-less postings that did not fit in the limit.
-	// FilterAndRankJobs keeps them under strictPay with payVerified:false instead of dropping them.
+	// Under strictPay, FilterAndRankJobs excludes them and reports how many in PayUnverifiedCount and its notes.
 	Unverified []string `json:"unverified"`
 }
 

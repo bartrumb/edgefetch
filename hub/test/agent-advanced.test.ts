@@ -5814,7 +5814,7 @@ test('R17: jobs returns partial results inside its wall-clock budget instead of 
   assert.ok(!notesB.some((n) => /SERPER_API_KEY/.test(n)));
   assert.equal(empty.body.timeBudgetExhausted, undefined);
 
-  // C. No provider configured at all: the configuration hint is still given.
+  // C. No provider configured at all: says the search backend is unavailable, without naming env vars (J6).
   resetJobsCacheForTests();
   const noProvider = await executeJobsCall({
     payload: { query: 'Solutions Engineer', includeBuiltIn: false },
@@ -5823,7 +5823,8 @@ test('R17: jobs returns partial results inside its wall-clock budget instead of 
     executeScrape: slowScrape,
   });
   const notesC = (noProvider.body.notes as string[] | undefined) ?? [];
-  assert.ok(notesC.some((n) => /no search provider is configured/.test(n) && /SERPER_API_KEY/.test(n)), `notes: ${JSON.stringify(notesC)}`);
+  assert.ok(notesC.some((n) => /search backend is unavailable/.test(n)), `notes: ${JSON.stringify(notesC)}`);
+  assert.ok(!/SERPER|SEARXNG|_API_KEY/.test(JSON.stringify(noProvider.body)), 'client-facing text names no env vars');
 });
 
 test('R18: broad jobs searches return results in chunks with a continueCursor that resumes without a new web search', async () => {

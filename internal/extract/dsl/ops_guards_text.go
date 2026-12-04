@@ -796,6 +796,7 @@ func evalConditionLeaf(cond ConditionSpec, currentVal any, obj any, varLookup fu
 	cmpStr := strVal
 	wantStr := cond.Value
 	if cond.ValueVar != "" {
+		// Without a var scope there is no right-hand side, so the leaf never matches (main's #335 contract).
 		if varLookup == nil {
 			return false
 		}

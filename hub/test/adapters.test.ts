@@ -492,7 +492,7 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
     JSON.stringify({
       message: {
         title: ['Highly accurate protein structure prediction with AlphaFold'],
-        author: [{ given: 'John', family: 'Jumper' }],
+        author: [{ given: 'Author', family: 'One' }],
         'container-title': ['Nature'],
         'is-referenced-by-count': 28500,
         abstract: '<jats:p>Proteins are essential to life.</jats:p>',
@@ -501,7 +501,7 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
     'https://doi.org/10.1038/s41586-021-03819-2',
     simpleHtmlToMd,
   );
-  assert.ok(doiDoc?.markdown.includes('John Jumper'));
+  assert.ok(doiDoc?.markdown.includes('Author One'));
   assert.ok(doiDoc?.markdown.includes('28,500'));
   assert.ok(doiDoc?.markdown.includes('Proteins are essential to life.'));
 
@@ -511,7 +511,7 @@ test('ADAPTER-3: Alexandria Public Providers — Finance, Open Data, Research, H
       display_name: 'State of OA',
       cited_by_count: 912,
       publication_date: '2018-02-13',
-      authorships: [{ author: { display_name: 'Heather Piwowar' } }],
+      authorships: [{ author: { display_name: 'Author Two' } }],
       abstract_inverted_index: { Open: [0], access: [1], literature: [2], grows: [3] },
     }),
     'https://openalex.org/W2741809807',

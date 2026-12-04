@@ -226,10 +226,6 @@ var manualAuditAnnotations = map[string]struct {
 		verdict: "needs-primitive:negative-shell-guard",
 		notes:   "Verified wave2dDevRunDepsDevHTML (L904-926): enforces >=180-char bodyText CSR-shell guard + wave2dDevRxGenericTitle check, then formats h1/og:title + body text.",
 	},
-	"jsonMode:speakerdeck_oembed_json": {
-		verdict: "needs-primitive:string-split-join",
-		notes:   "Verified wave2dSportsFormatSpeakerDeckOEmbedJSON (L1826-1898): flat oEmbed JSON scalar bullets + regex submatch extraction of iframe player src from obj['html'] (regexExtract missing on JSON vars in DSL v1).",
-	},
 	"jsonMode:yelp_fusion_json": {
 		verdict: "needs-primitive:multi-shape-dispatch",
 		notes:   "Verified wave2dLocalFormatYelpFusionJSON (L618-805): dispatches across 3 distinct Yelp Fusion JSON shapes (businesses[] search table, reviews[] table with wave2dLocalNormalizeDate and 1-decimal rating format, and single-business profile bullets).",

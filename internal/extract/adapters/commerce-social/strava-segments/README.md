@@ -18,7 +18,7 @@ Extracts Strava segments via authenticated API v3 (/api/v3/segments/* with STRAV
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `strava-segments` | hosts: `www.strava.com, strava.com`, `/api/v3/segments/{segmentId}` | `legacy/strava_segments_json` ([wave2dSportsFormatStravaJSON](../../../wave2d_sports_misc.go#L1374-L1487)) | Migrate me: `needs-primitive:date-format` — Keyed OAuth Bearer API (STRAVA_ACCESS_TOKEN) without committed live fixture. |
+| `twin` | `strava-segments` | hosts: `www.strava.com, strava.com`, `/api/v3/segments/{segmentId}` | `legacy/strava_segments_json` ([wave2dSportsFormatStravaJSON](../../../wave2d_sports_misc.go#L1367-L1480)) | Migrate me: `needs-primitive:date-format` — Keyed OAuth Bearer API (STRAVA_ACCESS_TOKEN) without committed live fixture. |
 | `html` | `strava-segments` | hosts: `www.strava.com, strava.com`, prefix: `/segments/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

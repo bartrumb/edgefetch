@@ -112,7 +112,6 @@ func IsWave3CommunityJSONMode(mode string) bool {
 	case "runsignup_json",
 		"bikereg_json",
 		"lemmy_json",
-		"peertube_json",
 		"fediverse_pack_json":
 		return true
 	default:
@@ -132,8 +131,6 @@ func wave3CommDefaultExtractorID(mode string) string {
 		return "bikereg-usacycling"
 	case "lemmy_html", "lemmy_json":
 		return "lemmy"
-	case "peertube_json":
-		return "peertube"
 	case "fediverse_pack_html", "fediverse_pack_json":
 		return "fediverse-pack"
 	default:
@@ -147,16 +144,6 @@ func wave3CommMatchesModePrefilter(mode, rawHTML string) bool {
 		probe180K = probe180K[:180_000]
 	}
 	switch mode {
-	case "chambermaster_growthzone_html":
-		probe160K := rawHTML
-		if len(probe160K) > 160_000 {
-			probe160K = probe160K[:160_000]
-		}
-		return containsAnyFoldASCIIExtract(probe160K,
-			"mn-content", "mn-directory-list", "mn-module-content",
-			"gz-card", "gz-list-card", "gz-directory", "gz-member", "gz-al-",
-			"cm-cms-", "chambermaster", "growthzone", "cms-members-results", "cms-events-results",
-		)
 	case "wild_apricot_html":
 		return containsAnyFoldASCIIExtract(probe180K, "wagadget", "wildapricot", `id="idevent`, `id='idevent`, "idevent=", "var idevent")
 	case "association_ams_html":
@@ -238,8 +225,6 @@ func FormatWave3CommunityJSONDoc(mode string, raw []byte, params map[string]stri
 		doc, handled = wave3CommFormatBikeRegJSON(parsed, origURL)
 	case "lemmy_json":
 		doc, handled = wave3CommFormatLemmyJSON(parsed, origURL)
-	case "peertube_json":
-		doc, handled = wave3CommFormatPeerTubeJSON(parsed, origURL)
 	case "fediverse_pack_json":
 		doc, handled = wave3CommFormatFediversePackJSON(parsed, params, origURL)
 	}
@@ -1702,147 +1687,6 @@ func wave3CommExtractLemmyHTML(rawHTML, baseURL, extractorID string) *Declarativ
 }
 
 // ── #249 PeerTube JSON & HTML Extractors ──────────────────────────────────────────────────────────
-
-func wave3CommFormatPeerTubeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	if m["error"] != nil {
-		return nil, false
-	}
-
-	// 1. /api/v1/videos/{id}/captions -> { total, data: [...] }
-	if dataArr, hasData := m["data"].([]any); hasData {
-		if len(dataArr) == 0 {
-			return nil, false
-		}
-		var records []map[string]any
-		var rows []string
-		for _, el := range dataArr {
-			cm, ok := el.(map[string]any)
-			if !ok {
-				continue
-			}
-			langLabel := ""
-			if lm, ok := cm["language"].(map[string]any); ok {
-				langLabel = wave3CommFirstNonEmpty(wave3CommPlain(lm["label"], 60), wave3CommPlain(lm["id"], 24))
-			}
-			capPath := wave3CommPlain(cm["captionPath"], 300)
-			if langLabel == "" && capPath == "" {
-				continue
-			}
-			rec := map[string]any{"language": langLabel, "captionPath": capPath}
-			records = append(records, rec)
-			rows = append(rows, fmt.Sprintf("- **%s**: `%s`", wave3CommFirstNonEmpty(langLabel, "Unknown"), capPath))
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		title := "PeerTube Video Captions"
-		bullets := []string{"- **Platform**: PeerTube"}
-		if origURL != "" {
-			bullets = append(bullets, "- **Source**: "+origURL)
-		}
-		md := wave3CommRenderBulletsAndSections(title, bullets, []string{"## Captions\n\n" + strings.Join(rows, "\n")})
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Records:  records,
-		}, true
-	}
-
-	// 2. Video detail (/api/v1/videos/{id})
-	name := wave3CommPlain(m["name"], 240)
-	if name == "" {
-		return nil, false
-	}
-	desc := strings.TrimSpace(wave3CommFirstNonEmpty(jsonScalarToString(m["description"]), jsonScalarToString(m["truncatedDescription"])))
-	if len(desc) > 2000 {
-		desc = desc[:2000]
-	}
-	shortUUID := wave3CommPlain(m["shortUUID"], 40)
-	uuid := wave3CommPlain(m["uuid"], 64)
-	vidURL := SanitizeSchemaHTTPSURL(m["url"], origURL)
-	published := wave3CommNormalizeDate(wave3CommFirstNonEmpty(wave3CommPlain(m["originallyPublishedAt"], 64), wave3CommPlain(m["publishedAt"], 64)))
-	dur := wave3CommPlain(m["duration"], 24)
-	views := wave3CommPlain(m["views"], 24)
-	likes := wave3CommPlain(m["likes"], 24)
-
-	channelName := ""
-	if ch, ok := m["channel"].(map[string]any); ok {
-		channelName = wave3CommFirstNonEmpty(wave3CommPlain(ch["displayName"], 100), wave3CommPlain(ch["name"], 100))
-	}
-	author := channelName
-	if author == "" {
-		if acc, ok := m["account"].(map[string]any); ok {
-			author = wave3CommFirstNonEmpty(wave3CommPlain(acc["displayName"], 100), wave3CommPlain(acc["name"], 100))
-		}
-	}
-
-	bullets := []string{"- **Platform**: PeerTube"}
-	if channelName != "" {
-		bullets = append(bullets, "- **Channel**: "+escapeDeclMarkdownBrackets(channelName))
-	}
-	if published != "" {
-		bullets = append(bullets, "- **Published**: "+published)
-	}
-	if dur != "" {
-		bullets = append(bullets, "- **Duration (s)**: "+dur)
-	}
-	if views != "" {
-		bullets = append(bullets, "- **Views**: "+views)
-	}
-	if likes != "" {
-		bullets = append(bullets, "- **Likes**: "+likes)
-	}
-	if cat, ok := m["category"].(map[string]any); ok {
-		if lbl := wave3CommPlain(cat["label"], 60); lbl != "" && lbl != "Unknown" {
-			bullets = append(bullets, "- **Category**: "+escapeDeclMarkdownBrackets(lbl))
-		}
-	}
-	if lic, ok := m["licence"].(map[string]any); ok {
-		if lbl := wave3CommPlain(lic["label"], 80); lbl != "" && lbl != "Unknown" {
-			bullets = append(bullets, "- **License**: "+escapeDeclMarkdownBrackets(lbl))
-		}
-	}
-	var links []string
-	if vidURL != "" {
-		bullets = append(bullets, "- **Watch URL**: "+vidURL)
-		links = append(links, vidURL)
-	}
-	if origURL != "" {
-		bullets = append(bullets, "- **Source**: "+origURL)
-	}
-
-	rec := map[string]any{"name": name}
-	if shortUUID != "" {
-		rec["shortUUID"] = shortUUID
-	}
-	if uuid != "" {
-		rec["uuid"] = uuid
-	}
-	if channelName != "" {
-		rec["channel"] = channelName
-	}
-	if published != "" {
-		rec["publishedAt"] = published
-	}
-
-	var sections []string
-	if desc != "" {
-		sections = append(sections, desc)
-	}
-	md := wave3CommRenderBulletsAndSections(name, bullets, sections)
-	return &DeclarativeFormattedDoc{
-		Title:         name,
-		Author:        author,
-		PublishedTime: published,
-		Markdown:      md,
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
 
 // ── #250 Fediverse Pack JSON & HTML Extractors (Misskey, Kbin / Mbin) ────────────────────────────
 

@@ -127,7 +127,6 @@ var (
 	}
 	wave2dSportsRxYear4        = newLazyRegexp(`^(18\d{2}|19\d{2}|20\d{2}|2100)$`)
 	wave2dSportsRxGoogleSuffix = newLazyRegexp(`(?i)\s*[-\x{2013}|]\s*Google\s+(?:Docs|Sheets|Drive|Slides)$`)
-	wave2dSportsRxIframeSrc    = newLazyRegexp(`(?i)<iframe\b[^>]*\bsrc\s*=\s*["'](https://[^"']+)["']`)
 )
 
 // ── Exported Integration Entrypoints ──────────────────────────────────────────────────────────────
@@ -138,9 +137,7 @@ func IsWave2dSportsMiscJSONMode(mode string) bool {
 	case "mlb_statsapi_json",
 		"nhl_api_json",
 		"strava_segments_json",
-		"speakerdeck_oembed_json",
-		"typeform_json",
-		"calendly_booking_json":
+		"typeform_json":
 		return true
 	default:
 		return false
@@ -171,12 +168,8 @@ func FormatWave2dSportsMiscJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave2dSportsFormatNHLJSON(parsed, origURL)
 	case "strava_segments_json":
 		doc, handled = wave2dSportsFormatStravaJSON(parsed, origURL)
-	case "speakerdeck_oembed_json":
-		doc, handled = wave2dSportsFormatSpeakerDeckOEmbedJSON(parsed, origURL)
 	case "typeform_json":
 		doc, handled = wave2dSportsFormatTypeformJSON(parsed, origURL)
-	case "calendly_booking_json":
-		doc, handled = wave2dSportsFormatCalendlyJSON(parsed, params, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1488,80 +1481,6 @@ func wave2dSportsFormatStravaJSON(parsed any, origURL string) (*DeclarativeForma
 
 // ── #197 Slide Decks (SlideShare & SpeakerDeck) ─────────────────────────────────────────────────
 
-func wave2dSportsFormatSpeakerDeckOEmbedJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave2dSportsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
-		return nil, false
-	}
-	title := wave2dSportsPlain(obj["title"], 240)
-	if title == "" || wave2dSportsIsGenericTitle(title) {
-		return nil, false
-	}
-	author := wave2dSportsPlain(obj["author_name"], 140)
-	authorURL := wave2dSportsValidHTTPS(wave2dSportsPlain(obj["author_url"], 400))
-	provider := wave2dSportsFirstNonEmpty(wave2dSportsPlain(obj["provider_name"], 64), "Speaker Deck")
-	width := wave2dSportsPlain(obj["width"], 16)
-	height := wave2dSportsPlain(obj["height"], 16)
-	ratio := wave2dSportsPlain(obj["ratio"], 24)
-
-	playerURL := ""
-	if htmlEmbed := jsonScalarToString(obj["html"]); htmlEmbed != "" {
-		if m := wave2dSportsRxIframeSrc.FindStringSubmatch(htmlEmbed); len(m) == 2 {
-			playerURL = wave2dSportsValidHTTPS(m[1])
-		}
-	}
-
-	var bullets []string
-	if author != "" {
-		bullets = append(bullets, "- **Author**: "+escapeDeclMarkdownBrackets(author))
-	}
-	if authorURL != "" {
-		bullets = append(bullets, "- **Author URL**: "+authorURL)
-	}
-	bullets = append(bullets, "- **Provider**: "+escapeDeclMarkdownBrackets(provider))
-	if width != "" && height != "" {
-		bullets = append(bullets, fmt.Sprintf("- **Dimensions**: %sx%s", width, height))
-	}
-	if ratio != "" {
-		bullets = append(bullets, "- **Aspect Ratio**: "+ratio)
-	}
-	if playerURL != "" {
-		bullets = append(bullets, "- **Player Embed**: "+playerURL)
-	}
-
-	rec := map[string]any{
-		"source":   "slide-decks",
-		"platform": "speakerdeck",
-		"title":    title,
-	}
-	if author != "" {
-		rec["author"] = author
-	}
-	if authorURL != "" {
-		rec["authorUrl"] = authorURL
-	}
-	if playerURL != "" {
-		rec["playerUrl"] = playerURL
-	}
-
-	var links []string
-	for _, lk := range []string{wave2dSportsValidHTTPS(origURL), authorURL, playerURL} {
-		if lk != "" {
-			links = append(links, lk)
-		}
-	}
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Author:    author,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n"),
-		Links:     links,
-		Records:   []map[string]any{rec},
-		Total:     wave2dSportsIntPtr(1),
-		Returned:  wave2dSportsIntPtr(1),
-		Truncated: wave2dSportsBoolPtr(false),
-	}, true
-}
-
 func wave2dSportsExtractSlideShareHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dSportsMaxHTMLBytes)
 	metaTitle, metaDesc, _ := waveCommonExtractDocMetaTriple(doc)
@@ -2317,145 +2236,6 @@ func wave2dSportsExtractJotformHTML(rawHTML, baseURL, extractorID string) *Decla
 }
 
 // ── #200 Public Booking (Calendly & Acuity Scheduling) ──────────────────────────────────────────
-
-func wave2dSportsFormatCalendlyJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var items []any
-	if arr := wave2dSportsSlice(parsed); arr != nil {
-		items = arr
-	} else if obj := wave2dSportsMap(parsed); obj != nil {
-		if waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
-			return nil, false
-		}
-		if msg := wave2dSportsPlain(obj["message"], 80); strings.EqualFold(msg, "not found") {
-			return nil, false
-		}
-		// Reject unavailability_reason error-only JSON (e.g. profile_no_active).
-		if ur, hasUR := obj["unavailability_reason"]; hasUR && ur != nil {
-			return nil, false
-		}
-		if et := wave2dSportsSlice(obj["event_types"]); et != nil {
-			items = et
-		} else if name := wave2dSportsPlain(obj["name"], 160); name != "" {
-			// Single profile payload
-			slug := wave2dSportsPlain(obj["slug"], 120)
-			tz := wave2dSportsPlain(obj["timezone"], 64)
-			desc := wave2dSportsPlain(obj["description"], 400)
-			ownerType := wave2dSportsPlain(obj["owner_type"], 40)
-			var bullets []string
-			if slug != "" {
-				bullets = append(bullets, "- **Profile Slug**: "+escapeDeclMarkdownBrackets(slug))
-			}
-			if tz != "" {
-				bullets = append(bullets, "- **Timezone**: "+escapeDeclMarkdownBrackets(tz))
-			}
-			if ownerType != "" {
-				bullets = append(bullets, "- **Owner Type**: "+escapeDeclMarkdownBrackets(ownerType))
-			}
-			md := "# " + escapeDeclMarkdownBrackets(name)
-			if len(bullets) > 0 {
-				md += "\n\n" + strings.Join(bullets, "\n")
-			}
-			if desc != "" {
-				md += "\n\n" + desc
-			}
-			return &DeclarativeFormattedDoc{
-				Title:       name,
-				Description: desc,
-				Markdown:    md,
-				Records: []map[string]any{
-					{
-						"source":   "public-booking",
-						"platform": "calendly",
-						"name":     name,
-						"slug":     slug,
-						"timezone": tz,
-					},
-				},
-				Total:     wave2dSportsIntPtr(1),
-				Returned:  wave2dSportsIntPtr(1),
-				Truncated: wave2dSportsBoolPtr(false),
-			}, true
-		}
-	}
-
-	if len(items) == 0 {
-		return nil, false
-	}
-	total := len(items)
-	var recs []map[string]any
-	var rows [][]string
-	for _, el := range items {
-		if len(recs) >= wave2dSportsMaxRecords {
-			break
-		}
-		em := wave2dSportsMap(el)
-		if em == nil {
-			continue
-		}
-		if ur, hasUR := em["unavailability_reason"]; hasUR && ur != nil {
-			continue
-		}
-		name := wave2dSportsPlain(em["name"], 160)
-		if name == "" {
-			continue
-		}
-		slug := wave2dSportsPlain(em["slug"], 120)
-		uuid := wave2dSportsPlain(em["uuid"], 64)
-		desc := wave2dSportsPlain(em["description"], 240)
-		dur := wave2dSportsPlain(em["duration"], 16)
-		rec := map[string]any{
-			"source":   "public-booking",
-			"platform": "calendly",
-			"name":     name,
-		}
-		if slug != "" {
-			rec["slug"] = slug
-		}
-		if uuid != "" {
-			rec["uuid"] = uuid
-		}
-		if dur != "" {
-			rec["duration"] = dur
-		}
-		if desc != "" {
-			rec["description"] = desc
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			name,
-			wave2dSportsFirstNonEmpty(slug, "-"),
-			wave2dSportsFirstNonEmpty(dur, "-"),
-			wave2dSportsFirstNonEmpty(desc, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	profile := strings.TrimSpace(params["profile"])
-	title := "Calendly Event Types"
-	if profile != "" {
-		title = "Calendly — " + profile
-	}
-	truncated := total > len(recs)
-	var links []string
-	if u := wave2dSportsValidHTTPS(origURL); u != "" {
-		links = []string{u}
-	}
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Event Type", "Slug", "Duration", "Description"}, rows),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2dSportsIntPtr(total),
-		Returned:  wave2dSportsIntPtr(len(recs)),
-		Truncated: wave2dSportsBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 // ── Shared News/Sports HTML Fallback (#193 MLB, #194 NHL) ───────────────────────────────────────
 

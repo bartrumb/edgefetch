@@ -25,6 +25,11 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"nsf_awards_json", "research-health/nsf-awards", []string{"default.json", "awards-list.json", "award-single-parts.json"}, FormatWave3ScholarlyJSONDoc},
 		{"confluence_public", "developer/confluence-public", []string{"api-v2-page.json", "rest-storage-body.json"}, formatWave2aJSONModeForTest},
 		{"puppet_forge_json", "developer/ansible-puppet-forge", []string{"forgeapi-module.json", "forgeapi-sparse.json"}, FormatWave3DevInfraJSONDoc},
+		{"opengov_json", "public-records/opengov-portals", []string{"api-reports.json", "api-dataset-object.json", "transparency-results-truncated.json"}, FormatWave3GovJSONDoc},
+		{"coursedog_json", "public-records/coursedog", []string{"courses-list.json", "root-array.json", "self-object.json", "single-course.json"}, FormatWave3EduJSONDoc},
+		{"yext_locator", "commerce-social/yext-locator", []string{"answers-modules.json"}, func(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+			return FormatWave2aJSONPublic(mode, raw, origURL, nil)
+		}},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

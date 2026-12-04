@@ -45,7 +45,6 @@ var (
 				(strings.Contains(probeLower, "unavailable") || strings.Contains(probeLower, "maintenance"))
 		},
 	}
-	wave3EduFinalizeOpts    = waveFinalizeOpts{MaxRecords: wave3EduMaxRecords}
 	wave3EduRxTitleSep      = newLazyRegexp(`\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+`)
 	wave3EduRxAcalogCredits = newLazyRegexp(`(?i)\b(?:credits?|units?|hours?)\s*[:\-]\s*([0-9]+(?:\.[0-9]+)?(?:\s*-\s*[0-9]+(?:\.[0-9]+)?)?)`)
 	wave3EduRxCourseCredits = newLazyRegexp(`\(\s*([0-9]+(?:\.[0-9]+)?(?:\s*[-\x{2013}]\s*[0-9]+(?:\.[0-9]+)?)?)\s*(?:credits?|credit\s+hours?|units?|hrs?\.?)?\s*\)`)
@@ -203,20 +202,10 @@ func FormatWave3EduJSONDoc(mode string, raw []byte, params map[string]string, or
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}
-	parsed, ok := decodeJSONWithNumbers(payload)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "coursedog_json":
-		doc, handled = wave3EduFormatCoursedogJSON(parsed, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3EduFinalizeOpts), true
+	// coursedog_json (the only Category B JSON mode) was migrated to the coursedog adapter's dslV2 spec
+	// (PRIMITIVES-RFC P6). The mode name stays so packs and manifests that still say `uses: legacy/coursedog_json`
+	// (the frozen pack baseline) validate.
+	return formatAdapterDSLV2CompanionJSON("coursedog", payload, origURL)
 }
 
 // FormatWave3EduJSONMode formats a Category B Education JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -1275,94 +1264,6 @@ func wave3EduExtractBalancedByIDOrTag(rawHTML, idAttr string) string {
 }
 
 // ── #222 Coursedog JSON & Nuxt SSR HTML Extractor ─────────────────────────────────────────────────
-
-func wave3EduFormatCoursedogJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var items []map[string]any
-	title := "Coursedog Catalog"
-	switch v := parsed.(type) {
-	case map[string]any:
-		if errMsg := wave3EduPlain(v["error"], 120); errMsg != "" {
-			return nil, false
-		}
-		if statusNum, ok := v["statusCode"].(json.Number); ok {
-			if code, err := statusNum.Int64(); err == nil && code >= 400 {
-				return nil, false
-			}
-		}
-		for _, arrKey := range []string{"data", "courses", "results", "items"} {
-			if arr, ok := v[arrKey].([]any); ok {
-				for _, el := range arr {
-					if m, ok := el.(map[string]any); ok {
-						items = append(items, m)
-					}
-				}
-				break
-			}
-		}
-		if len(items) == 0 && (v["code"] != nil || v["name"] != nil || v["courseNumber"] != nil) {
-			items = append(items, v)
-		}
-	case []any:
-		for _, el := range v {
-			if m, ok := el.(map[string]any); ok {
-				items = append(items, m)
-			}
-		}
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-	var records []map[string]any
-	var rows []string
-	for _, it := range items {
-		code := wave3EduFirstNonEmpty(wave3EduPlain(it["code"], 40), strings.TrimSpace(wave3EduPlain(it["subjectCode"], 20)+" "+wave3EduPlain(it["courseNumber"], 20)))
-		name := wave3EduFirstNonEmpty(wave3EduPlain(it["longName"], 180), wave3EduPlain(it["name"], 180), wave3EduPlain(it["title"], 180))
-		if name == "" && code == "" {
-			continue
-		}
-		credits := ""
-		if cMap, ok := it["credits"].(map[string]any); ok {
-			if numMap, ok := cMap["creditHours"].(map[string]any); ok {
-				credits = wave3EduFirstNonEmpty(wave3EduPlain(numMap["min"], 20), wave3EduPlain(numMap["value"], 20))
-			} else {
-				credits = wave3EduFirstNonEmpty(wave3EduPlain(cMap["min"], 20), wave3EduPlain(cMap["value"], 20))
-			}
-		} else {
-			credits = wave3EduPlain(it["credits"], 20)
-		}
-		desc := wave3EduPlain(it["description"], 500)
-		rec := map[string]any{"code": code, "name": name}
-		if credits != "" {
-			rec["credits"] = credits
-		}
-		if desc != "" {
-			rec["description"] = desc
-		}
-		if len(records) < wave3EduMaxRecords {
-			records = append(records, rec)
-		}
-		rows = append(rows, fmt.Sprintf("| `%s` | %s | %s |", wave3EduFirstNonEmpty(code, "-"), escapeDeclMarkdownBrackets(wave3EduFirstNonEmpty(name, code)), wave3EduFirstNonEmpty(credits, "-")))
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-	if len(records) == 1 {
-		title = wave3EduFirstNonEmpty(wave3EduPlain(records[0]["code"], 40)+" — "+wave3EduPlain(records[0]["name"], 180), wave3EduPlain(records[0]["name"], 180))
-	} else {
-		title = fmt.Sprintf("Coursedog Catalog (%d courses)", len(records))
-	}
-	bullets := []string{"- **Platform**: Coursedog"}
-	if origURL != "" {
-		bullets = append(bullets, "- **Source**: "+origURL)
-	}
-	table := "## Courses\n\n| Code | Name | Credits |\n|---|---|---|\n" + strings.Join(rows, "\n")
-	md := wave3EduRenderBulletsAndSections(title, bullets, []string{table})
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Records:  records,
-	}, true
-}
 
 func wave3EduExtractCoursedogHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	lowerProbe := wave3EduLowerProbe(rawHTML, 256*1024)

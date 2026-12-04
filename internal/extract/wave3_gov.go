@@ -142,6 +142,11 @@ func FormatWave3GovJSONDoc(mode string, raw []byte, params map[string]string, or
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	if mode == "opengov_json" {
+		// Migrated to the opengov-portals adapter's dslV2 spec (PRIMITIVES-RFC P6). The mode name stays so packs and
+		// manifests that still say `uses: legacy/opengov_json` (the frozen pack baseline) validate.
+		return formatAdapterDSLV2CompanionJSON("opengov-portals", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -154,8 +159,6 @@ func FormatWave3GovJSONDoc(mode string, raw []byte, params map[string]string, or
 		doc, handled = wave3GovFormatCivicClerkJSON(parsed, origURL)
 	case "tyler_energov_json":
 		doc, handled = wave3GovFormatEnerGovJSON(parsed, origURL)
-	case "opengov_json":
-		doc, handled = wave3GovFormatOpenGovJSON(parsed, origURL)
 	case "arcgis_hub_json":
 		doc, handled = wave3GovFormatArcGISHubJSON(parsed, origURL)
 	case "junar_tyler_json":
@@ -1717,72 +1720,6 @@ func wave3GovExtractEnerGovHTML(rawHTML, probeLower, baseURL, extractorID string
 }
 
 // ── #211 OpenGov Portals (`opengov_json` & `opengov_html`) ───────────────────────────────────────
-
-func wave3GovFormatOpenGovJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3GovMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
-		return nil, false
-	}
-	var arr []any
-	for _, k := range []string{"data", "results", "items", "reports", "datasets"} {
-		if sub := wave3GovSlice(obj[k]); sub != nil {
-			arr = sub
-			break
-		}
-	}
-	if arr == nil && (obj["title"] != nil || obj["name"] != nil) {
-		arr = []any{obj}
-	}
-	if len(arr) == 0 {
-		return nil, false
-	}
-	var recs []map[string]any
-	for _, el := range arr {
-		m := wave3GovMap(el)
-		if m == nil {
-			continue
-		}
-		name := wave3GovFirstNonEmpty(wave3GovPlain(m["title"], 200), wave3GovPlain(m["name"], 200))
-		if name == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "opengov-portals",
-			"title":  name,
-		}
-		if id := wave3GovPlain(m["id"], 64); id != "" {
-			rec["id"] = id
-		}
-		if desc := wave3GovPlain(m["description"], 260); desc != "" {
-			rec["description"] = desc
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := "OpenGov Transparency (" + wave3GovFirstNonEmpty(waveCommonHostOf(origURL), "portal") + ")"
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n| Title | ID |\n|---|---|\n")
-	capped, total, ret, trunc := wave3GovCapRecords(recs, len(arr))
-	for _, r := range capped {
-		md.WriteString("| ")
-		md.WriteString(wave3GovMDCell(wave3GovStringVal(r["title"])))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["id"]), "-")))
-		md.WriteString(" |\n")
-	}
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md.String(),
-		Records:   capped,
-		Total:     total,
-		Returned:  ret,
-		Truncated: trunc,
-	}, true
-}
 
 func wave3GovExtractOpenGovHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	rawTitle := waveCommonCleanText(extractTitleLinearQuick(rawHTML))

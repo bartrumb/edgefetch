@@ -88,7 +88,7 @@ recordTypes:
   - `int` / `number` parse numeric strings and JSON numbers. `NaN`/`Inf` and out-of-range values count as invalid.
   - `bool` accepts JSON bools and the literal strings `true`/`false`.
   - `array` keeps scalar elements of a JSON array (objects, nested arrays and nulls dropped), or splits a string on `sep`, dropping empty parts.
-- A value that cannot be coerced is omitted. It emits `null` instead with a per-field `keepEmpty`, or with scope-wide `keepEmptyRecordFields`.
+- A value that cannot be coerced is omitted. It emits `null` instead with a per-field `keepEmpty`, or with scope-wide `keepEmptyRecordFields`. A per-field `omitEmpty: true` (added with P6) drops it even under scope-wide `keepEmptyRecordFields`, so one record can keep `""` for some untyped fields and omit others; `keepEmpty` and `omitEmpty` are mutually exclusive.
 - `pagination.totalPath` may point at an array; its length becomes the total.
 - YAML anchors and merge keys are rejected by the manifest compiler. Variants that share typed records can put them in P10 `defaults`.
 
@@ -308,6 +308,31 @@ sections:
 **Bounds:** every stage keeps `MaxCollectionItems` (2,000); `unnest` is depth 1 per stage, at most 2 stages; `concat` references only earlier-declared collections (checked acyclic at compile time).
 
 **Deliberately does NOT:** walk trees recursively. `flattenTree` (ECFR, AEM, BCD) is a separate, later decision (section 4, P12).
+
+**Status: implemented** (`internal/extract/dsl/collections.go`; compiler `validateCollectionsV2` / `validateSectionEmptyRecordV2` in `hub/scripts/adapter-schema-and-docs.mjs`). As built, it differs from the sketch above in four ways:
+
+- **`unnest` is a list of stages**, at most 2 (`MaxUnnestStages`). Each stage has `childPath`, optional `parentFields` (at most 16; written last, so they win over child keys) and optional `keyField`. With `keyField`, a child map of arrays becomes rows in sorted key order, carrying the key. Without it, a child object is one row.
+- **`arrayPaths`:** the first path that yields at least one object row wins (empty arrays fall through). There are at most 8 paths, and `arrayPath` and `arrayPaths` are mutually exclusive.
+- **Collections may read other collections:** through `concat`, or through the first segment of `arrayPath(s)`. Evaluation therefore follows dependency order (deps first, then name order), not plain name order. The compiler and Go reject self-references, unknown `concat` names and cycles (`collections form a cycle: a -> b -> a`).
+- **`emptyRecordFields` is a section key:** its templates are rendered against the top-level vars, and blank fields are dropped. It emits exactly one record when the section ran but emitted no rows. It is not emitted when the section is skipped by `whenVar`, a variant or a guard. It is mutually exclusive with `failIfEmptyRows` and with `subsectionsArrayPath`, and allows at most 32 keys.
+
+Go and the compiler share one case table (`internal/extract/dsl/testdata/collection_validation_cases.json`), so both return identical messages. The fuzz target is `FuzzDSLCollectionSources`.
+
+The `yext-locator` twin is migrated. The `yext_locator` jsonMode name stays compiled in and runs the same `dslV2` spec (`formatAdapterDSLV2CompanionJSON`), so its Wave 2A platform companion twin and older packs keep working. The `stockist`, `storemapper` and `storerocket` locators moved to dslV2 with P10 (#329).
+
+Two more twins are migrated byte-identically. Their goldens were captured from the legacy Go formatter on synthetic fixtures before the switch. Their mode names (`opengov_json`, `coursedog_json`) stay compiled in and dispatch to the dslV2 route (P10 policy):
+
+- **`opengov-portals` (`/api/v1|v2/`, `/transparency/api/`):** `arrayPaths: [data, results, items, reports, datasets]`, then a second collection `arrayPaths: [listRows, "."]` with `asArray`. That collection is the root object when no envelope array matched. A filter keeps rows with a `title` or `name`. The total counts every source row (`math max`), so dropped rows still make the page `truncated`, as in legacy.
+- **`coursedog` (`app.coursedog.com/api/v1/`):** `wrapRootArrayAs: data`, the same envelope-then-root pattern, and a count var with a `lookup` step feeding `titleWhenVar`. One course gives `code — name`; several give `Coursedog Catalog (N courses)`, without P3 conditions.
+  - Legacy records keep `code`/`name` as `""` but omit empty `credits`/`description`. To express that, this PR adds `recordTypes[*].omitEmpty: true`, which drops a typed field when it has no value even under scope-wide `keepEmptyRecordFields`.
+
+Deliberate differences, which only show up off the fixtures:
+
+- **Non-object array elements:** they no longer count toward the OpenGov total.
+- **Empty earlier envelope keys:** an empty earlier key (`"data": []` next to a non-empty `results`) falls through to the next candidate. Legacy stopped at the first array key and rejected the page.
+- **Coursedog table cells:** a `|` in a name is now escaped. Legacy wrote it raw and broke the row.
+
+`bls` was evaluated and left on Go. Its per-series catalog lines are bullets with data-driven labels inside the fixed bullet list, which the emitter cannot express byte-identically.
 
 ---
 

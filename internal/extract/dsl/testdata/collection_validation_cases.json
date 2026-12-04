@@ -1,0 +1,44 @@
+{
+  "_comment": "P6 collection-source validation cases shared by Go (dsl.ValidateCollections / dsl.ValidateSectionEmptyRecord) and the hub compiler (validateCollectionsV2 / validateSectionEmptyRecordV2). Both must return exactly `want` ('' = valid).",
+  "collections": [
+    { "name": "legacy arrayPath", "collections": { "rows": { "arrayPath": "items" } }, "want": "" },
+    {
+      "name": "arrayPaths + asArray + unnest + concat",
+      "collections": {
+        "base": { "arrayPaths": ["results", "items", "data"], "asArray": true },
+        "flat": {
+          "arrayPath": "series",
+          "unnest": [
+            { "childPath": "data", "parentFields": { "seriesId": "seriesID" } },
+            { "childPath": "points", "keyField": "day" }
+          ]
+        },
+        "all": { "concat": ["base", "flat"], "limit": 10 }
+      },
+      "want": ""
+    },
+    { "name": "arrayPaths reads an earlier collection", "collections": { "a": { "arrayPath": "x" }, "b": { "arrayPaths": ["a", "y"] } }, "want": "" },
+    { "name": "two source kinds", "collections": { "c": { "arrayPath": "a", "objectEntries": { "paths": ["m"] } } }, "want": "collections.c: use only one of arrayPath/arrayPaths, objectEntries or parallelArrays" },
+    { "name": "arrayPath and arrayPaths", "collections": { "c": { "arrayPath": "a", "arrayPaths": ["b"] } }, "want": "collections.c: arrayPath and arrayPaths are mutually exclusive" },
+    { "name": "too many arrayPaths", "collections": { "c": { "arrayPaths": ["a", "b", "c", "d", "e", "f", "g", "h", "i"] } }, "want": "collections.c.arrayPaths has 9 paths (max 8)" },
+    { "name": "blank arrayPaths entry", "collections": { "c": { "arrayPaths": ["a", " "] } }, "want": "collections.c.arrayPaths[1] must be a non-empty path" },
+    { "name": "asArray without path", "collections": { "c": { "asArray": true, "objectEntries": { "paths": ["m"] } } }, "want": "collections.c.asArray requires arrayPath or arrayPaths" },
+    { "name": "no source", "collections": { "c": { "limit": 3 } }, "want": "collections.c needs a source (arrayPath, arrayPaths, objectEntries, parallelArrays) or concat" },
+    { "name": "three unnest stages", "collections": { "c": { "arrayPath": "a", "unnest": [{ "childPath": "b" }, { "childPath": "c" }, { "childPath": "d" }] } }, "want": "collections.c.unnest has 3 stages (max 2)" },
+    { "name": "unnest without source", "collections": { "b": { "arrayPath": "x" }, "c": { "concat": ["b"], "unnest": [{ "childPath": "d" }] } }, "want": "collections.c.unnest requires a source" },
+    { "name": "unnest without childPath", "collections": { "c": { "arrayPath": "a", "unnest": [{ "childPath": "" }] } }, "want": "collections.c.unnest[0].childPath is required" },
+    { "name": "parentFields blank path", "collections": { "c": { "arrayPath": "a", "unnest": [{ "childPath": "b", "parentFields": { "p": "" } }] } }, "want": "collections.c.unnest[0].parentFields needs non-empty keys and paths" },
+    { "name": "parentFields collides with keyField", "collections": { "c": { "arrayPath": "a", "unnest": [{ "childPath": "b", "keyField": "k", "parentFields": { "k": "id" } }] } }, "want": "collections.c.unnest[0].parentFields.k collides with keyField" },
+    { "name": "concat self", "collections": { "c": { "arrayPath": "a", "concat": ["c"] } }, "want": "collections.c.concat[0] cannot reference itself" },
+    { "name": "concat unknown", "collections": { "c": { "arrayPath": "a", "concat": ["nope"] } }, "want": "collections.c.concat[0] \"nope\" is not a declared collection" },
+    { "name": "concat cycle", "collections": { "a": { "arrayPath": "x", "concat": ["b"] }, "b": { "arrayPath": "y", "concat": ["a"] } }, "want": "collections form a cycle: a -> b -> a" },
+    { "name": "arrayPaths cycle", "collections": { "a": { "arrayPaths": ["c.rows"] }, "b": { "arrayPaths": ["a"] }, "c": { "arrayPaths": ["b"] } }, "want": "collections form a cycle: a -> c -> b -> a" }
+  ],
+  "sections": [
+    { "name": "unused", "section": { "arrayPath": "rows" }, "want": "" },
+    { "name": "valid", "section": { "arrayPath": "rows", "emptyRecordFields": { "status": "no results", "query": "{q}" } }, "want": "" },
+    { "name": "with failIfEmptyRows", "section": { "arrayPath": "rows", "failIfEmptyRows": true, "emptyRecordFields": { "status": "none" } }, "want": "emptyRecordFields and failIfEmptyRows are mutually exclusive" },
+    { "name": "on subsections", "section": { "subsectionsArrayPath": "rows", "emptyRecordFields": { "status": "none" } }, "want": "emptyRecordFields is not supported on subsectionsArrayPath sections" },
+    { "name": "prose section", "section": { "textVar": "body", "emptyRecordFields": { "status": "none" } }, "want": "emptyRecordFields requires a collection-backed section (arrayPath, listArrayPath, singleObjectPath, objectEntries or parallelArrays)" }
+  ]
+}

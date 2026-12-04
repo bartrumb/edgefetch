@@ -1,0 +1,91 @@
+[
+  {
+    "fixture": "answers-modules.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sample Health Clinic",
+      "markdown": "# Sample Health Clinic\n\n- **Locations**: 3\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone |\n| --- | --- | --- | --- |\n| Sample Health Clinic | 12 Example Road | Lakeview, CA 90001 | +15555550123 |\n| Sample Urgent Care | 34 Demo Boulevard | Hillcrest, CA | - |\n| Sample Pharmacy | - | 90002 | +15555550199 |",
+      "links": [
+        "https://example.com/clinic"
+      ],
+      "records": [
+        {
+          "address": "12 Example Road",
+          "city": "Lakeview",
+          "country": "US",
+          "id": "ent-demo-1",
+          "name": "Sample Health Clinic",
+          "phone": "+15555550123",
+          "postalCode": "90001",
+          "state": "CA",
+          "url": "https://example.com/clinic"
+        },
+        {
+          "address": "34 Demo Boulevard",
+          "city": "Hillcrest",
+          "id": "ent-demo-2",
+          "name": "Sample Urgent Care",
+          "state": "CA"
+        },
+        {
+          "country": "US",
+          "id": "ent-demo-3",
+          "name": "Sample Pharmacy",
+          "phone": "+15555550199",
+          "postalCode": "90002"
+        }
+      ],
+      "total": 3,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "answers-modules.json",
+    "case": "negative:unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Downtown Flagship Clinic",
+      "markdown": "# Downtown Flagship Clinic\n\n- **Locations**: 1\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone |\n| --- | --- | --- | --- |\n| Downtown Flagship Clinic | 200 Congress Ave | Austin, TX 78701 | +15125550199 |",
+      "records": [
+        {
+          "address": "200 Congress Ave",
+          "city": "Austin",
+          "country": "US",
+          "id": "loc-austin-01",
+          "name": "Downtown Flagship Clinic",
+          "phone": "+15125550199",
+          "postalCode": "78701",
+          "state": "TX"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

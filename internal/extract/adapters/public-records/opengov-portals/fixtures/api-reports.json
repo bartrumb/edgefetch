@@ -1,0 +1,25 @@
+{
+  "adapterId": "opengov-portals",
+  "mode": "twin",
+  "inputUrl": "https://exampleville.opengov.com/api/v1/reports",
+  "expectedFetchUrl": "https://exampleville.opengov.com/api/v1/reports",
+  "mockPayload": "{\"data\":[{\"id\":\"r-101\",\"title\":\"FY 2026 Adopted Budget\",\"description\":\"General fund and enterprise funds.\"},{\"id\":\"r-102\",\"name\":\"Capital | Projects\\nOverview [draft]\"},{\"id\":\"r-103\",\"description\":\"Untitled row without a title or name\"},{\"title\":\"Vendor Payments &amp; Checks\"}],\"meta\":{\"total\":4}}",
+  "expectTitleIncludes": "exampleville.opengov.com",
+  "expectMarkdownIncludes": [
+    "FY 2026 Adopted Budget",
+    "Vendor Payments",
+    "r-101"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"error\",\"message\":\"Report not found\"}"
+    },
+    {
+      "name": "maintenance-503",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Maintenance</h1></body></html>"
+    }
+  ]
+}

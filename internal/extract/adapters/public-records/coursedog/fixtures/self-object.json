@@ -1,0 +1,19 @@
+{
+  "adapterId": "coursedog",
+  "mode": "twin",
+  "inputUrl": "https://app.coursedog.com/api/v1/cm/demo/courses/HIS-310",
+  "expectedFetchUrl": "https://app.coursedog.com/api/v1/cm/demo/courses/HIS-310",
+  "mockPayload": "{\"code\":\"HIS-310\",\"name\":\"Fixture History of Placeholders\",\"credits\":3,\"description\":\"Synthetic single-object response.\"}",
+  "expectTitleIncludes": "HIS-310 — Fixture History of Placeholders",
+  "expectMarkdownIncludes": [
+    "HIS-310",
+    "Fixture History of Placeholders"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-401-unauthorized",
+      "status": 401,
+      "payload": "{\"statusCode\":401,\"message\":\"Unauthorized\"}"
+    }
+  ]
+}

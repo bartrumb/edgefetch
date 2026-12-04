@@ -1,0 +1,2 @@
+go test fuzz v1
+string("<metA ><a><h1>0 0<a00><a0 0000000000000><li><a >0<a><a><li><a >0<a><a><a><a ><a><a><a><a><a><a><a><a><a><a><a><a><a><dl><a>0<a><dd>0<dd><dt>0<a0><dd>0<a><a><a><p><a >0<a><a0><p><a><a ClAss=\"tag\"><a><a ClAss=\"tag\">0")

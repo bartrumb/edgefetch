@@ -1,0 +1,19 @@
+{
+  "adapterId": "state-sos-business",
+  "mode": "twin",
+  "inputUrl": "https://bizfileonline.sos.ca.gov/search/business/8600003",
+  "expectedFetchUrl": "https://bizfileonline.sos.ca.gov/api/Records/businesssearch/8600003",
+  "mockPayload": "{\"id\":\"C8600003\",\"title\":\"Harbor [Point] Holdings\",\"summary\":\"Registered agent filing.\",\"updatedAt\":\"2023-07-04\"}",
+  "expectTitleIncludes": "Harbor",
+  "expectMarkdownIncludes": [
+    "C8600003",
+    "2023-07-04"
+  ],
+  "negativeCases": [
+    {
+      "name": "canonical-missing-title",
+      "status": 200,
+      "payload": "{\"id\":\"C8600003\"}"
+    }
+  ]
+}

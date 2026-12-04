@@ -39,9 +39,9 @@
     "uniqueGoExtractorFunctions": 536,
     "extractPackageStats": {
       "files": 85,
-      "functions": 2939,
-      "loc": 166765,
-      "bytes": 5029600
+      "functions": 2940,
+      "loc": 166788,
+      "bytes": 5030537
     },
     "catalogPackageStats": {
       "files": 20,
@@ -427,8 +427,8 @@
       "needsNewPrimitiveEntryPoints": 154,
       "needsNewPrimitiveRoutes": 259
     },
-    "fixturesTotalFiles": 515,
-    "fixturesVerifiedCases": 521
+    "fixturesTotalFiles": 530,
+    "fixturesVerifiedCases": 536
   },
   "topMissingPrimitives": [
     {

@@ -124,3 +124,14 @@ func TestMCPClampInlineCharsWasmOp(t *testing.T) {
 		t.Fatalf("allowLarge %+v", out)
 	}
 }
+
+func TestMCPCapInlineChunksWasmOp(t *testing.T) {
+	out := callHubPolicyOp(t, "mcp_cap_inline_chunks", map[string]any{"lengths": []int{15000, 15000, 15000}, "budget": 40000})
+	if out["keep"] != float64(2) || out["truncated"] != true {
+		t.Fatalf("capped %+v", out)
+	}
+	out = callHubPolicyOp(t, "mcp_cap_inline_chunks", map[string]any{"lengths": []int{15000, 15000, 15000}, "budget": 0})
+	if out["keep"] != float64(3) || out["truncated"] != false {
+		t.Fatalf("unbudgeted %+v", out)
+	}
+}

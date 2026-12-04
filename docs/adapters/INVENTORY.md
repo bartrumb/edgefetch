@@ -14,14 +14,14 @@
 | **Combined Routes (`routes` + `htmlRoutes`)** | **1120** | **262 pure-data (23.39%) · 858 Go-backed (76.61%)** |
 | Distinct Go Entry Points | 644 | `htmlMode`: 348 · `jsonMode`: 220 · `textMode`: 38 · `commerceMode`: 17 · `universalEngine`: 21 |
 | Unique Go Extractor/Formatter Functions | 536 | Deduplicated across multi-mode entry points |
-| `internal/extract` Non-Test Go Footprint | 166765 LOC | 85 files · 2939 functions · 5,029,600 bytes |
+| `internal/extract` Non-Test Go Footprint | 166788 LOC | 85 files · 2940 functions · 5,030,537 bytes |
 | `internal/catalog` Non-Test Go Footprint | 13854 LOC | 20 files · 244 functions · 422,773 bytes |
 | `internal/extract/wave*.go` Footprint | 93620 LOC | 40 files · 1614 functions · 2,873,385 bytes |
 | `internal/extract/round2_*.go` Footprint | 2577 LOC | 5 files · 61 functions · 84,559 bytes |
 | `internal/catalog/wave*.go` Footprint | 4586 LOC | 2 files · 56 functions · 146,714 bytes |
 | `wave*` Guard/Regex Copies Audited | 16 | 624 total LOC across 15 guard & regex roles |
 | Duplicate Clusters Detected | 57 | 8 removable functions · 733 removable LOC (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 515 | 521 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 530 | 536 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 

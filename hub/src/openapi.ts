@@ -955,8 +955,9 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           },
           responses: {
             '200': {
-              description: 'Normalized job postings or batch verification statuses.',
-              content: jsonContent(schemaRef('GenericOkResponse')),
+              description:
+                'Normalized job postings or batch verification statuses. Search responses carry `coverage` (`none` | `partial` | `full`) and `complete`: `count: 0` with `coverage: "none"` means no board could be read, not that no roles exist.',
+              content: jsonContent(schemaRef('JobsResponse')),
             },
             ...standardAuthErrorResponses(),
           },
@@ -2118,6 +2119,39 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             data: {},
           },
           required: ['success'],
+        },
+        JobsResponse: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            query: { type: 'string' },
+            coverage: {
+              type: 'string',
+              enum: ['none', 'partial', 'full'],
+              description:
+                '`none`: no postings were evaluated (board not_found / wrong_slug / blocked_or_down, or nothing checked), so `count: 0` is not evidence of no roles. `partial`: some boards or candidates were skipped, failed, or cut short. `full`: every candidate board was read.',
+            },
+            complete: {
+              type: 'boolean',
+              description: 'True only when `coverage` is `full`; false whenever candidates remain (`continueCursor`), a budget ran out, or a board could not be read.',
+            },
+            boardSource: {
+              type: 'string',
+              enum: ['discovered', 'guess'],
+              description:
+                'For `company` / `domains` searches: `discovered` when the board was linked from the company careers page, `guess` when it came only from slug guesses or search hits.',
+            },
+            count: { type: 'integer' },
+            candidatesChecked: { type: 'integer' },
+            postingsEvaluated: { type: 'integer' },
+            remainingCandidates: { type: 'integer' },
+            continueCursor: { type: 'string' },
+            nextCursor: { type: 'string' },
+            jobs: { type: 'array', items: { type: 'object', additionalProperties: true } },
+            discoveredBoards: { type: 'array', items: { type: 'object', additionalProperties: true } },
+            notes: { type: 'array', items: { type: 'string' } },
+          },
+          additionalProperties: true,
         },
         GenericOkResponse: {
           type: 'object',

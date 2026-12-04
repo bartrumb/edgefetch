@@ -38,6 +38,10 @@ type FindRelevantAdaptersInput struct {
 	Category string               `json:"category,omitempty"`
 	Limit    int                  `json:"limit,omitempty"`
 	Adapters []AdapterCatalogItem `json:"adapters,omitempty"`
+	// Routing selects the stricter agent-routing mode (routedAdapters): adapters whose domain matches a seed URL host
+	// rank first, filler words are ignored, and keyword-only matches must reach RoutingMinKeywordScore.
+	// find_extractors-style lookups leave it false and keep the permissive ranking.
+	Routing bool `json:"routing,omitempty"`
 }
 
 type indexedAdapterEntry struct {
@@ -116,6 +120,10 @@ var builtInATSCoreCatalog = []AdapterCatalogItem{
 	},
 }
 
+// RoutingMinKeywordScore is the minimum score a keyword-only (no seed-URL host match) adapter needs to be routed in
+// Routing mode: roughly an adapter id phrase in the prompt, or two id/name tokens.
+const RoutingMinKeywordScore = 12
+
 var (
 	reStripHTTPScheme = newLazyRegexp(`https?://`)
 	reTokenSplit      = newLazyRegexp(`[^a-z0-9._-]+`)
@@ -124,6 +132,24 @@ var (
 	shortTokenAdapterAliases = map[string]string{
 		"yc": "ycombinator",
 		"hn": "hackernews",
+	}
+
+	// routingStopwords are prompt filler words ignored in Routing mode: they substring-match many adapter names
+	// ("the" in "The Movie Database", "site" in "websites") and their weak hits used to add up to a route.
+	routingStopwords = map[string]bool{
+		"the": true, "and": true, "for": true, "with": true, "from": true, "what": true, "which": true, "who": true,
+		"how": true, "many": true, "much": true, "are": true, "was": true, "were": true, "has": true, "have": true,
+		"this": true, "that": true, "these": true, "those": true, "its": true, "their": true, "there": true,
+		"into": true, "about": true, "all": true, "any": true, "each": true, "some": true, "most": true, "more": true,
+		"does": true, "did": true, "can": true, "should": true, "would": true, "please": true, "also": true,
+		"version": true, "versions": true, "site": true, "sites": true, "website": true, "page": true, "pages": true,
+		"homepage": true, "total": true, "totals": true, "listed": true, "list": true, "lists": true, "listing": true,
+		"number": true, "count": true, "latest": true, "current": true, "today": true, "top": true, "new": true,
+		"find": true, "get": true, "show": true, "tell": true, "give": true, "read": true, "check": true,
+		"report": true, "summarize": true, "summary": true, "return": true, "extract": true, "fetch": true,
+		"retrieve": true, "look": true, "using": true, "use": true, "official": true, "info": true,
+		"information": true, "details": true, "data": true, "json": true, "url": true, "urls": true, "link": true,
+		"links": true, "web": true, "online": true, "open": true,
 	}
 
 	defaultCatalogOnce   sync.Once
@@ -280,16 +306,19 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 	}
 
 	scored := make([]RankedAdapterMatch, 0, 16)
+	hostMatchedIDs := map[string]bool{}
 	for _, entry := range entries {
 		adapter := entry.item
 		if input.Category != "" && adapter.Category != input.Category {
 			continue
 		}
 		score := 0.0
+		hostMatched := false
 		for _, cleanDom := range entry.cleanDomains {
 			for _, uh := range urlHosts {
 				if uh == cleanDom || strings.HasSuffix(uh, "."+cleanDom) {
 					score += 25
+					hostMatched = true
 				}
 			}
 			if strings.Contains(qLower, cleanDom) {
@@ -302,6 +331,9 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 		}
 
 		for _, tok := range qTokens {
+			if input.Routing && routingStopwords[tok] {
+				continue
+			}
 			if len(tok) < 3 {
 				aliasID, ok := shortTokenAdapterAliases[tok]
 				if !ok {
@@ -324,6 +356,12 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 		if score > 0 && boostedCategories[adapter.Category] {
 			score += 3
 		}
+		if input.Routing && !hostMatched && score < RoutingMinKeywordScore {
+			continue
+		}
+		if input.Routing && hostMatched {
+			hostMatchedIDs[adapter.ID] = true
+		}
 
 		if score > 0 || (input.Category != "" && adapter.Category == input.Category) {
 			exCount := min(2, len(adapter.ExampleURLs))
@@ -344,6 +382,10 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 	}
 
 	sort.Slice(scored, func(i, j int) bool {
+		// Routing mode: URL-host matches rank ahead of every keyword-only match.
+		if hi, hj := hostMatchedIDs[scored[i].ID], hostMatchedIDs[scored[j].ID]; hi != hj {
+			return hi
+		}
 		if scored[i].Score != scored[j].Score {
 			return scored[i].Score > scored[j].Score
 		}

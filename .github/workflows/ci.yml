@@ -388,3 +388,50 @@ jobs:
           if docker exec -u 65532:65532 ef-aio-smoke ls /data >/dev/null 2>&1; then exit 1; fi
           if docker exec -u 65532:65532 ef-aio-smoke ls /data/hub >/dev/null 2>&1; then exit 1; fi
           docker stop ef-aio-smoke
+
+  secret-scan:
+    name: Secret Scan (gitleaks on the commits a PR or push adds)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks (pinned release, SHA-256 verified)
+        # The release binary instead of gitleaks-action: the action needs GITHUB_TOKEN to list PR commits (and a
+        # license key for organization repos); the binary needs no secrets. The SHA-256 comes from the release's
+        # gitleaks_<version>_checksums.txt; v8.30.1 is commit 83d9cd684c87d95d656c1458ef04895a7f1cbd8e.
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+      - name: Scan the added commits (findings are redacted in the log)
+        # Pull requests: base..head. Pushes to main: before..after, or only the pushed tip when `before` is unknown
+        # (new branch or force push). Allowlist: .gitleaks.toml (fixture-redactor placeholders only, plus the
+        # generated manifest bundle). A false positive on a single line can be marked with a `gitleaks:allow` comment.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            range="${PR_BASE}..${PR_HEAD}"
+          elif [ -n "${PUSH_BEFORE:-}" ] && ! [[ "$PUSH_BEFORE" =~ ^0+$ ]] && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+            range="${PUSH_BEFORE}..${PUSH_AFTER}"
+          else
+            range="-1 ${PUSH_AFTER:-HEAD}"
+          fi
+          echo "Scanning: ${range} ($(git rev-list --count ${range} 2>/dev/null || echo 1) commits)"
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose --config .gitleaks.toml \
+            --log-opts="${range}" --exit-code 1 .

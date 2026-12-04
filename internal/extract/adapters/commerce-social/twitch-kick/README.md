@@ -20,10 +20,10 @@ Extracts Twitch Helix (Bearer + Client-Id) and Kick public v1/v2 channel APIs pl
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `twitch-kick#twin-0` | hosts: `api.twitch.tv`, prefix: `/helix/` | `legacy/twitch_kick_json` ([wave2dFormatTwitchKickJSON](../../../wave2d_media_video.go#L1112-L1264)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]. |
-| `twin` | `twitch-kick#twin-1` | hosts: `api.kick.com`, prefix: `/public/v1/` | `legacy/twitch_kick_json` ([wave2dFormatTwitchKickJSON](../../../wave2d_media_video.go#L1112-L1264)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]. |
-| `twin` | `twitch-kick#twin-2` | hosts: `kick.com, www.kick.com`, `/api/v2/channels/{slug}` | `legacy/twitch_kick_json` ([wave2dFormatTwitchKickJSON](../../../wave2d_media_video.go#L1112-L1264)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]. |
-| `html` | `twitch-kick` | hosts: `www.twitch.tv, twitch.tv, kick.com, www.kick.com` | `legacy/twitch_kick_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L2115-L2211)) | Migrate me: `needs-primitive:date-format` — Key-gated Twitch/Kick adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `twin` | `twitch-kick#twin-0` | hosts: `api.twitch.tv`, prefix: `/helix/` | `legacy/twitch_kick_json` ([wave2dFormatTwitchKickJSON](../../../wave2d_media_video.go#L1028-L1180)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]. |
+| `twin` | `twitch-kick#twin-1` | hosts: `api.kick.com`, prefix: `/public/v1/` | `legacy/twitch_kick_json` ([wave2dFormatTwitchKickJSON](../../../wave2d_media_video.go#L1028-L1180)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]. |
+| `twin` | `twitch-kick#twin-2` | hosts: `kick.com, www.kick.com`, `/api/v2/channels/{slug}` | `legacy/twitch_kick_json` ([wave2dFormatTwitchKickJSON](../../../wave2d_media_video.go#L1028-L1180)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]. |
+| `html` | `twitch-kick` | hosts: `www.twitch.tv, twitch.tv, kick.com, www.kick.com` | `legacy/twitch_kick_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L2031-L2127)) | Migrate me: `needs-primitive:date-format` — Key-gated Twitch/Kick adapter lacking a recorded HTML fixture for standalone HTML migration. |
 
 ## Fixtures & Testing
 

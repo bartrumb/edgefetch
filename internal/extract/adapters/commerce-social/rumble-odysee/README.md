@@ -19,10 +19,10 @@ Extracts Odysee video claim oEmbed and LBRY JSON-RPC metadata plus Rumble/Odysee
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `rumble-odysee#twin-0` | hosts: `odysee.com, www.odysee.com`, equals: `/$/oembed` | `legacy/rumble_odysee_json` ([wave2dFormatRumbleOdyseeJSON](../../../wave2d_media_video.go#L1268-L1404)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]. |
-| `twin` | `rumble-odysee#twin-1` | hosts: `odysee.com, www.odysee.com`, `/{chan}/{claimSlug}` | `legacy/rumble_odysee_json` ([wave2dFormatRumbleOdyseeJSON](../../../wave2d_media_video.go#L1268-L1404)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]. |
-| `twin` | `rumble-odysee#twin-2` | hosts: `api.na-backend.odysee.com`, equals: `/api/v1/proxy` | `legacy/rumble_odysee_json` ([wave2dFormatRumbleOdyseeJSON](../../../wave2d_media_video.go#L1268-L1404)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]. |
-| `html` | `rumble-odysee` | `*` | `legacy/rumble_odysee_html` ([wave2dRunRumbleOdyseeHTML](../../../wave2d_media_video.go#L2341-L2346)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Twin-first Rumble/Odysee adapter sharing Go video JSON-LD/Readability helper without HTML fixture. |
+| `twin` | `rumble-odysee#twin-0` | hosts: `odysee.com, www.odysee.com`, equals: `/$/oembed` | `legacy/rumble_odysee_json` ([wave2dFormatRumbleOdyseeJSON](../../../wave2d_media_video.go#L1184-L1320)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]. |
+| `twin` | `rumble-odysee#twin-1` | hosts: `odysee.com, www.odysee.com`, `/{chan}/{claimSlug}` | `legacy/rumble_odysee_json` ([wave2dFormatRumbleOdyseeJSON](../../../wave2d_media_video.go#L1184-L1320)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]. |
+| `twin` | `rumble-odysee#twin-2` | hosts: `api.na-backend.odysee.com`, equals: `/api/v1/proxy` | `legacy/rumble_odysee_json` ([wave2dFormatRumbleOdyseeJSON](../../../wave2d_media_video.go#L1184-L1320)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]. |
+| `html` | `rumble-odysee` | `*` | `legacy/rumble_odysee_html` ([wave2dRunRumbleOdyseeHTML](../../../wave2d_media_video.go#L2257-L2262)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Twin-first Rumble/Odysee adapter sharing Go video JSON-LD/Readability helper without HTML fixture. |
 
 ## Fixtures & Testing
 

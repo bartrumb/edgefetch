@@ -1,0 +1,28 @@
+{
+  "adapterId": "nyt-api",
+  "mode": "twin",
+  "inputUrl": "https://api.nytimes.com/svc/search/v2/articlesearch.json",
+  "expectedFetchUrl": "https://api.nytimes.com/svc/search/v2/articlesearch.json",
+  "mockPayload": "{\"status\":\"OK\",\"response\":{\"docs\":[{\"headline\":{\"main\":\"Example Search Hit One\"},\"byline\":{\"original\":\"By Example Reporter\"},\"pub_date\":\"2099-01-03T10:00:00+0000\",\"section_name\":\"Science\",\"web_url\":\"https://www.nytimes.com/2099/01/01/example/search-1.html\",\"abstract\":\"First synthetic hit.\"},{\"headline\":{\"main\":\"Example Search Hit Two\"},\"byline\":{},\"pub_date\":\"2099-01-04T11:00:00+0000\",\"section_name\":\"\",\"web_url\":\"https://www.nytimes.com/2099/01/01/example/search-2.html\",\"abstract\":\"\",\"lead_paragraph\":\"Lead paragraph fallback.\"},{\"headline\":{\"print_headline\":\"No main headline\"},\"web_url\":\"https://www.nytimes.com/2099/01/01/example/search-3.html\"}],\"meta\":{\"hits\":3}}}",
+  "expectTitleIncludes": "New York Times API",
+  "expectMarkdownIncludes": [
+    "Example Search Hit Two"
+  ],
+  "negativeCases": [
+    {
+      "name": "status-error",
+      "status": 200,
+      "payload": "{\"status\":\"ERROR\",\"errors\":[\"Invalid section\"],\"results\":[]}"
+    },
+    {
+      "name": "empty-results",
+      "status": 200,
+      "payload": "{\"status\":\"OK\",\"num_results\":0,\"results\":[],\"error\":\"not found\"}"
+    },
+    {
+      "name": "fault-envelope",
+      "status": 200,
+      "payload": "{\"fault\":{\"faultstring\":\"Invalid ApiKey\",\"detail\":{\"errorcode\":\"oauth.v2.InvalidApiKey\"}}}"
+    }
+  ]
+}

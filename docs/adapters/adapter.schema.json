@@ -5188,7 +5188,8 @@
                 "nextCursorPath": {},
                 "omitFalseTruncated": {},
                 "totalFromCollection": {},
-                "totalPath": {}
+                "totalPath": {},
+                "totalVar": {}
               }
             },
             "preserveBodyLinksFromVar": {},
@@ -5609,6 +5610,7 @@
         "itemWrap": {},
         "join": {},
         "jsonLdPaths": {},
+        "lenOf": {},
         "limit": {},
         "literal": {},
         "lower": {},
@@ -5636,16 +5638,47 @@
               "op"
             ],
             "properties": {
+              "args": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              },
               "bytes": {},
               "case": {},
               "currency": {},
               "date": {},
+              "decimals": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              },
               "default": {},
               "duration": {},
               "ellipsis": {},
               "else": {},
               "falseValue": {},
+              "fn": {
+                "type": "string",
+                "enum": [
+                  "max",
+                  "min",
+                  "add",
+                  "sub",
+                  "mul",
+                  "div",
+                  "round",
+                  "abs"
+                ]
+              },
               "from": {},
+              "group": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9
+              },
               "ignoreCase": {},
               "index": {},
               "limit": {},
@@ -5653,6 +5686,17 @@
               "maxBytes": {},
               "maxChars": {},
               "maxDepth": {},
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "match",
+                  "capture",
+                  "replace",
+                  "query",
+                  "path"
+                ],
+                "description": "regex: match|capture|replace. urlEncode/urlDecode: query|path."
+              },
               "number": {},
               "op": {
                 "type": "string",
@@ -5670,9 +5714,12 @@
                   "formatUnit",
                   "htmlToMd",
                   "join",
+                  "joinNonEmpty",
                   "lookup",
+                  "math",
                   "parseJson",
                   "path",
+                  "regex",
                   "replaceLiteral",
                   "resolveUrl",
                   "slugToTitle",
@@ -5685,10 +5732,18 @@
                   "trimPrefix",
                   "trimSuffix",
                   "truncate",
+                  "urlDecode",
+                  "urlEncode",
                   "when"
                 ]
               },
               "path": {},
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "description": "regex: RE2 pattern (no lookaround or backreferences)."
+              },
               "prefix": {},
               "sep": {},
               "suffix": {},

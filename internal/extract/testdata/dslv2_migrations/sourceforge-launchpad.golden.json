@@ -7,7 +7,7 @@
       "title": "7-Zip",
       "description": "A free file archiver for extremely high compression.",
       "publishedTime": "2002-02-27",
-      "markdown": "# 7-Zip\n\n- **SourceForge Project**: `sevenzip`\n- **Status**: active\n- **Created**: 2002-02-27\n- **Categories / Licenses**: Archiving, GNU Library or Lesser General Public License version 2.0 (LGPLv2)\n- **Maintainers**: Igor Pavlov\n- **Homepage**: https://www.7-zip.org/\n- **Project URL**: https://sourceforge.net/projects/sevenzip/\n\n## Summary\n\nA free file archiver for extremely high compression.",
+      "markdown": "# 7-Zip\n\n- **SourceForge Project**: `sevenzip`\n- **Status**: active\n- **Created**: 2002-02-27\n- **Categories / Licenses**: Archiving, GNU Library or Lesser General Public License version 2.0 (LGPLv2)\n- **Maintainers**: Author One\n- **Homepage**: https://www.7-zip.org/\n- **Project URL**: https://sourceforge.net/projects/sevenzip/\n\n## Summary\n\nA free file archiver for extremely high compression.",
       "links": [
         "https://sourceforge.net/projects/sevenzip/",
         "https://www.7-zip.org/"

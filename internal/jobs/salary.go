@@ -12,6 +12,7 @@ package jobs
 
 import (
 	"math"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -170,7 +171,7 @@ func SalaryObservationFromJob(rec StructuredJobRecord, seenAtMs int64) (SalaryOb
 		return zero, false
 	}
 	company := SanitizeJobFieldPlain(rec.Company, 200)
-	bucket, country, locRaw := locationBucketForRecord(rec)
+	bucket, country, locRaw := locationBucketForRecord(rec, cur)
 	basis := normalizeSalaryBasis(rec.Pay.Basis)
 	wt := rec.WorkplaceType
 	if wt == "" {
@@ -689,27 +690,72 @@ func NormalizeLocationBucket(loc string) (bucket, country string) {
 	return LocationUnknown, ""
 }
 
-// locationBucketForRecord picks the bucket for a posting: remote when WorkplaceType is remote (country from
-// the first location naming one), otherwise the first location that normalizes to a non-unknown bucket.
-func locationBucketForRecord(rec StructuredJobRecord) (bucket, country, raw string) {
+// salaryCountryCurrency maps an ISO2 country to the ISO 4217 currency its local pay bands are posted in. Countries
+// missing here are not judged: any currency may be attributed to them.
+var salaryCountryCurrency = func() map[string]string {
+	m := map[string]string{
+		"US": "USD", "PR": "USD", "EC": "USD", "SV": "USD", "PA": "USD",
+		"GB": "GBP", "CA": "CAD", "CH": "CHF", "PL": "PLN", "SE": "SEK", "NO": "NOK", "DK": "DKK", "CZ": "CZK",
+		"RO": "RON", "HU": "HUF", "RS": "RSD", "UA": "UAH", "TR": "TRY", "IL": "ILS", "AE": "AED", "EG": "EGP",
+		"IN": "INR", "PK": "PKR", "SG": "SGD", "JP": "JPY", "CN": "CNY", "HK": "HKD", "KR": "KRW", "TW": "TWD",
+		"AU": "AUD", "NZ": "NZD", "BR": "BRL", "MX": "MXN", "AR": "ARS", "CO": "COP", "CL": "CLP", "PE": "PEN",
+		"UY": "UYU", "CR": "CRC", "PH": "PHP", "VN": "VND", "ID": "IDR", "MY": "MYR", "TH": "THB", "ZA": "ZAR",
+		"NG": "NGN", "KE": "KES",
+	}
+	for _, c := range strings.Fields("AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK") {
+		m[c] = "EUR"
+	}
+	return m
+}()
+
+// salaryCurrencyFitsCountry reports whether a pay band in cur may be attributed to country: true when the country's
+// local currency is cur, or when the country is unknown to salaryCountryCurrency.
+func salaryCurrencyFitsCountry(cur, country string) bool {
+	local, ok := salaryCountryCurrency[country]
+	return !ok || local == cur
+}
+
+// salaryLocationListSep splits one location string that lists several places ("Atlanta, GA; Lisbon").
+var salaryLocationListSep = regexp.MustCompile(`(?i)\s*(?:;|\n| or | and | & )\s*`)
+
+// locationBucketForRecord picks the bucket for a posting whose pay band is in cur. Every listed place counts
+// (including each part of a "City; City" list), and a place is eligible only when cur fits its country (see
+// salaryCurrencyFitsCountry), so a single EUR band on a posting listed in Atlanta and Lisbon is attributed to Lisbon,
+// never Atlanta. Remote postings (WorkplaceType remote) get bucket remote with the first fitting country named. When
+// no place fits, the attribution is dropped (unknown, no country) rather than guessed.
+func locationBucketForRecord(rec StructuredJobRecord, cur string) (bucket, country, raw string) {
 	if len(rec.Locations) > 0 {
 		raw = SanitizeJobFieldPlain(rec.Locations[0], 200)
 	}
 	bucket = LocationUnknown
-	for i, l := range rec.Locations {
-		if i >= 25 {
-			break
-		}
-		b, c := NormalizeLocationBucket(l)
-		if country == "" {
-			country = c
-		}
-		if bucket == LocationUnknown && b != LocationUnknown {
-			bucket, country = b, c
-			raw = SanitizeJobFieldPlain(l, 200)
+	remote := rec.WorkplaceType == WorkplaceRemote
+	seen := 0
+places:
+	for _, l := range rec.Locations {
+		for _, part := range salaryLocationListSep.Split(l, -1) {
+			if seen >= 25 {
+				break places
+			}
+			if strings.TrimSpace(part) == "" {
+				continue
+			}
+			seen++
+			b, c := NormalizeLocationBucket(part)
+			if b == LocationUnknown || (c != "" && !salaryCurrencyFitsCountry(cur, c)) {
+				continue
+			}
+			if remote {
+				if c != "" {
+					country = c
+					break places
+				}
+				continue
+			}
+			bucket, country, raw = b, c, SanitizeJobFieldPlain(part, 200)
+			break places
 		}
 	}
-	if rec.WorkplaceType == WorkplaceRemote {
+	if remote {
 		bucket = "remote"
 	}
 	return bucket, country, raw
@@ -1344,14 +1390,38 @@ func salaryLocationMatches(o SalaryObservation, want string) bool {
 	return o.LocationBucket == want
 }
 
-func pickMostCommon(counts map[string]int) string {
+// pickMostCommon returns the key with the highest count. Ties go to preferred when it is among the tied keys,
+// otherwise to the alphabetically first key.
+func pickMostCommon(counts map[string]int, preferred string) string {
 	best, bestN := "", 0
 	for k, n := range counts {
 		if n > bestN || (n == bestN && k < best) {
 			best, bestN = k, n
 		}
 	}
+	if preferred != "" && bestN > 0 && counts[preferred] == bestN {
+		return preferred
+	}
 	return best
+}
+
+// salaryRegionCurrency returns the local currency of the region a normalized location query names ("country:US" ->
+// USD, "metro:london" -> GBP), or "" when the query names no region or the country is unknown.
+func salaryRegionCurrency(locQuery string) string {
+	country := ""
+	switch {
+	case strings.HasPrefix(locQuery, "country:"):
+		country = strings.TrimPrefix(locQuery, "country:")
+	case strings.HasPrefix(locQuery, "metro:"):
+		slug := strings.TrimPrefix(locQuery, "metro:")
+		for _, m := range salaryMetroAliases {
+			if m.slug == slug {
+				country = m.country
+				break
+			}
+		}
+	}
+	return salaryCountryCurrency[country]
 }
 
 func buildSalaryBreakdown(groups map[string][]float64, labels map[string]string, limit int) []SalaryBreakdown {
@@ -1379,7 +1449,8 @@ func buildSalaryBreakdown(groups map[string][]float64, labels map[string]string,
 //  3. Filter by titleFamily (normalized via NormalizeTitleFamily), seniority, locationBucket ("remote" matches
 //     remote; "country:XX" matches country:XX, metros in XX and remote postings tagged XX; "metro:x" exact),
 //     and company (NormalizeCompanyKey).
-//  4. Currency: query value, else the most common currency among matches (ties alphabetical); other currencies
+//  4. Currency: query value, else the most common currency among matches (ties go to the queried region's local
+//     currency, e.g. country:US -> USD, then alphabetical); other currencies
 //     are only counted in Currencies and Notes.
 //  5. Basis: query value (base/total/ote/all), else base when >= 3 base postings, else all.
 //  6. Collapse clusters keyed (company, family, seniority, currency, basis, rounded minAnnual, rounded maxAnnual)
@@ -1489,7 +1560,7 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 	// 4. Currency.
 	cur := eq.Currency
 	if cur == "" {
-		cur = pickMostCommon(rep.Currencies)
+		cur = pickMostCommon(rep.Currencies, salaryRegionCurrency(eq.LocationBucket))
 	}
 	rep.Currency = cur
 	var inCur []SalaryObservation

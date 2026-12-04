@@ -423,8 +423,8 @@
         "needs-primitive:xml-feed-namespaces": 30
       }
     },
-    "fixturesTotalFiles": 508,
-    "fixturesVerifiedCases": 514
+    "fixturesTotalFiles": 517,
+    "fixturesVerifiedCases": 523
   },
   "topMissingPrimitives": [
     {

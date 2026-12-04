@@ -22,7 +22,7 @@ Upgrades any Discourse forum thread (/t/<slug>/<id>) to its .json post_stream wi
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- discourse-topic

@@ -125,6 +125,7 @@ type StructuredJobRecord struct {
 	Locations      []string       `json:"locations"`
 	Pay            *NormalizedPay `json:"pay"`
 	PayUnknown     bool           `json:"payUnknown,omitempty"`
+	PayVerified    *bool          `json:"payVerified,omitempty"`
 	MatchedOn      string         `json:"matchedOn,omitempty"`
 	PostedAt       *string        `json:"postedAt"`
 	PostedLabel    string         `json:"postedLabel,omitempty"`

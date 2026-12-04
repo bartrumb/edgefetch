@@ -34,6 +34,13 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/stockist",
 	"commerce-social/storemapper",
 	"commerce-social/storerocket",
+	// Batch 2: site-search widget twins (search companion modes)
+	"commerce-social/bloomreach-discovery",
+	"commerce-social/constructor-io",
+	"developer/coveo",
+	"commerce-social/klevu",
+	"developer/algolia",
+	"commerce-social/searchspring",
 }
 
 type dslV2MigrationGoldenCase struct {

@@ -264,9 +264,6 @@ var dslV2RoutesWithoutRecordedPayload = map[string]string{
 	"twin:huggingface":        "excluded from the Phase 1 fixture pass (owned by another workstream)",
 	"twin:ncua-credit-unions": "robots.txt disallows /CreditUnionDetails and /api",
 	"twin:market-quotes-pack": "remaining routes (polygon, tiingo) require API keys",
-	"twin:q4-ir":              "fixture pending in the research/public-finance fixture PR",
-	"twin:cfpb-complaints":    "fixture pending in the research/public-finance fixture PR",
-	"twin:finra-brokercheck":  "fixture pending in the research/public-finance fixture PR",
 }
 
 // TestAllPureDataRoutesV1ToV2ByteIdentical covers EVERY pure-data route in `compiled.json`, computed with the same

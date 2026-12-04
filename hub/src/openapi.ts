@@ -2135,6 +2135,12 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
               type: 'boolean',
               description: 'True only when `coverage` is `full`; false whenever candidates remain (`continueCursor`), a budget ran out, or a board could not be read.',
             },
+            boardSource: {
+              type: 'string',
+              enum: ['discovered', 'guess'],
+              description:
+                'For `company` / `domains` searches: `discovered` when the board was linked from the company careers page, `guess` when it came only from slug guesses or search hits.',
+            },
             count: { type: 'integer' },
             candidatesChecked: { type: 'integer' },
             postingsEvaluated: { type: 'integer' },

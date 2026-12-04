@@ -458,6 +458,25 @@ func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) 
 		}
 		return jobs.AssessJobsCoverage(p), true, nil
 
+	case "jobs_company_careers_domains":
+		var p struct {
+			Company string `json:"company"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"domains": jobs.CompanyCareersDomains(p.Company)}, true, nil
+
+	case "jobs_board_source":
+		var p struct {
+			Boards     []jobs.DiscoveredATSBoard `json:"boards"`
+			GuessedHit bool                      `json:"guessedHit"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"boardSource": jobs.ClassifyBoardSource(p.Boards, p.GuessedHit)}, true, nil
+
 	default:
 		return nil, false, nil
 	}

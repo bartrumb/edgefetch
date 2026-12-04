@@ -111,16 +111,16 @@ export const VALID_COMMERCE_MODES = new Set([
 
 export const VALID_JSON_MODES = new Set([
   'adp_wfn_json', 'aem_model', 'airnow_json', 'algolia_search', 'amo_addon_json', 'anaconda_json',
-  'ansible_galaxy_json', 'apis_guru_json', 'apple_podcast_lookup_json', 'arc_xp_ans', 'arcgis_hub_json',
+  'ansible_galaxy_json', 'apis_guru_json', 'arc_xp_ans', 'arcgis_hub_json',
   'artifact_hub_json', 'aur_json', 'barcodelookup_json', 'bazaarvoice_reviews', 'beehiiv_api_json',
-  'bestbuy_json', 'bgp_asn_ripe_json', 'bike_index_json', 'bikereg_json', 'biorxiv_medrxiv_json',
+  'bestbuy_json', 'bike_index_json', 'bikereg_json', 'biorxiv_medrxiv_json',
   'bitbucket_json', 'bloomreach_discovery', 'bls_json', 'bosch_ebike_error_code_json', 'brightcove_playback_json',
   'bts_transtats_json', 'bugzilla_json', 'bullhorn_joborder_json', 'bundlephobia_json', 'calendly_booking_json',
   'canvas_course_json', 'carrier_tracking_json', 'cbp_cross_json', 'cdc_healthdata_json', 'census_json',
   'cert_transparency_json', 'changelog_roadmap_json', 'chronicling_america_json',
   'cisa_kev_json', 'civicclerk_json', 'cms_data_json', 'cms_mrf_json', 'college_scorecard_json',
   'confluence_public', 'congress_gov_json', 'constructor_io', 'copyright_office_json', 'core_ac_json',
-  'coursedog_json', 'courtlistener_v4_json', 'coveo', 'coverart_archive_json', 'cpsc_ebike_incidents_json',
+  'coursedog_json', 'courtlistener_v4_json', 'coveo', 'cpsc_ebike_incidents_json',
   'cve_org_json', 'dailymed_list_json', 'datacite_json', 'dblp_json', 'dealer_locator_pack', 'deps_dev_json',
   'discogs_json', 'dkan_datastore_json', 'dkan_metastore_json', 'doe_osti_json', 'dol_enforcement_json',
   'dpla_json', 'ebay_json', 'ecfr_api_json', 'edx_course_json', 'eia_json', 'eightfold_board_json',
@@ -216,6 +216,8 @@ export const DSL_V2_STEP_OPS = new Set([
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum',
 ]);
+
+export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array']);
 
 export const DSL_V2_CONDITION_OPS = new Set([
   'equals', 'notEquals', 'in', 'notIn', 'contains',
@@ -321,9 +323,10 @@ export const DSL_V2_SCHEMA_KEYS = {
     'blockquoteTemplate', 'blockquoteWhenVar', 'introVar', 'bullets', 'objectLinksPath',
     'kvTables', 'bodyVar', 'bodyFallbackHeading', 'footerItalicTemplate', 'footerItalicWhenVar',
     'sections', 'appendCurrentMdDelta', 'codeByPath',
-    'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'keepEmptyRecordFields', 'pagination',
+    'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'pagination',
   ]),
   bullet: new Set(['label', 'template', 'whenVar', 'unlessVar', 'colonInsideBold']),
+  recordType: new Set(['type', 'path', 'sep', 'keepEmpty']),
   kvTable: new Set([
     'heading', 'path', 'keyHeader', 'valueHeader', 'allowKeys', 'labels', 'includeRest', 'boldKeys', 'whenVar',
   ]),
@@ -337,7 +340,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
     'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'emptyText', 'failIfEmptyRows',
     'itemVars', 'requireItemVar', 'columns', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
-    'collectLinkVars', 'recordFields', 'keepEmptyRecordFields',
+    'collectLinkVars', 'recordFields', 'recordTypes', 'keepEmptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
     'subsectionBodyVar', 'subsectionSubkeys',
   ]),
@@ -1056,8 +1059,40 @@ function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
   }
 }
 
+// PRIMITIVES-RFC P1: `recordTypes` maps a record key to a type string or `{ type, path, sep }`.
+export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn) {
+  if (rt === undefined) return;
+  if (rt === null || typeof rt !== 'object' || Array.isArray(rt)) {
+    throw new Error(`${ctxPath}: must be a map of record key -> type`);
+  }
+  const keys = Object.keys(rt);
+  if (keys.length > 64) throw new Error(`${ctxPath}: at most 64 typed record fields`);
+  for (const k of keys) {
+    const v = rt[k];
+    const spec = typeof v === 'string' ? { type: v } : v;
+    if (spec === null || typeof spec !== 'object' || Array.isArray(spec)) {
+      throw new Error(`${ctxPath}.${k}: must be a type string or { type, path, sep, keepEmpty }`);
+    }
+    assertKeysFn(spec, DSL_V2_SCHEMA_KEYS.recordType, `${ctxPath}.${k}`);
+    if (spec.type !== undefined && !DSL_V2_RECORD_TYPES.has(spec.type)) {
+      const hint = formatDidYouMean(spec.type, DSL_V2_RECORD_TYPES);
+      throw new Error(`${ctxPath}.${k}.type: must be one of [${[...DSL_V2_RECORD_TYPES].join(', ')}] (got "${String(spec.type)}")${hint}`);
+    }
+    if (spec.path !== undefined && (typeof spec.path !== 'string' || spec.path.length > 256)) {
+      throw new Error(`${ctxPath}.${k}.path: must be a string <= 256 chars`);
+    }
+    if (spec.sep !== undefined && (typeof spec.sep !== 'string' || spec.sep.length > 16)) {
+      throw new Error(`${ctxPath}.${k}.sep: must be a string <= 16 chars`);
+    }
+    if (spec.keepEmpty !== undefined && typeof spec.keepEmpty !== 'boolean') {
+      throw new Error(`${ctxPath}.${k}.keepEmpty: must be a boolean`);
+    }
+  }
+}
+
 function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
   assertKeysFn(emit, DSL_V2_SCHEMA_KEYS.emit, ctxPath);
+  validateDslV2RecordTypes(emit.recordTypes, `${ctxPath}.recordTypes`, assertKeysFn);
   for (const [i, ml] of (emit.metaLine ?? []).entries()) {
     assertKeysFn(ml, DSL_V2_SCHEMA_KEYS.bullet, `${ctxPath}.metaLine[${i}]`);
     if (typeof ml.label === 'string' && /[{}]/.test(ml.label)) {
@@ -1076,6 +1111,7 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
   for (const [i, sec] of (emit.sections ?? []).entries()) {
     const secPath = `${ctxPath}.sections[${i}]`;
     assertKeysFn(sec, DSL_V2_SCHEMA_KEYS.section, secPath);
+    validateDslV2RecordTypes(sec.recordTypes, `${secPath}.recordTypes`, assertKeysFn);
     if (sec.limit !== undefined && (!Number.isInteger(sec.limit) || sec.limit < 0 || sec.limit > 2000)) {
       throw new Error(`${secPath}.limit: must be 0..2000`);
     }
@@ -2131,6 +2167,7 @@ export function generateAdapterSchemaObject({
             type: 'object',
             additionalProperties: false,
             properties: propsFromSet(DSL_V2_SCHEMA_KEYS.emit, {
+              recordTypes: { type: 'object', maxProperties: 64, additionalProperties: { $ref: '#/$defs/DslV2RecordType' } },
               bullets: { type: 'array', items: { $ref: '#/$defs/DslV2BulletSpec' } },
               metaLine: { type: 'array', items: { $ref: '#/$defs/DslV2BulletSpec' } },
               kvTables: {
@@ -2147,6 +2184,7 @@ export function generateAdapterSchemaObject({
                   type: 'object',
                   additionalProperties: false,
                   properties: propsFromSet(DSL_V2_SCHEMA_KEYS.section, {
+                    recordTypes: { type: 'object', maxProperties: 64, additionalProperties: { $ref: '#/$defs/DslV2RecordType' } },
                     filter: { $ref: '#/$defs/DslV2Filter' },
                     itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/DslV2Var' } },
                     limit: { type: 'integer', minimum: 0, maximum: 2000 },
@@ -2162,6 +2200,21 @@ export function generateAdapterSchemaObject({
           },
           fallback: { $ref: '#/$defs/DslV2Spec' },
         }),
+      },
+      DslV2RecordType: {
+        oneOf: [
+          { type: 'string', enum: [...DSL_V2_RECORD_TYPES] },
+          {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              type: { type: 'string', enum: [...DSL_V2_RECORD_TYPES] },
+              path: { type: 'string', maxLength: 256 },
+              sep: { type: 'string', maxLength: 16 },
+              keepEmpty: { type: 'boolean' },
+            },
+          },
+        ],
       },
       DslV2BulletSpec: {
         type: 'object',

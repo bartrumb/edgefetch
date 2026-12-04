@@ -101,7 +101,6 @@ func IsWave2dMediaVideoJSONMode(mode string) bool {
 	case "nyt_api_json",
 		"medium_json",
 		"newsletter_ghost_json",
-		"apple_podcast_lookup_json",
 		"twitch_kick_json",
 		"rumble_odysee_json":
 		return true
@@ -181,8 +180,6 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave2dFormatMediumJSON(parsed, origURL)
 	case "newsletter_ghost_json":
 		doc, handled = wave2dFormatNewsletterGhostJSON(parsed, origURL)
-	case "apple_podcast_lookup_json":
-		doc, handled = wave2dFormatApplePodcastLookupJSON(parsed, origURL)
 	case "twitch_kick_json":
 		doc, handled = wave2dFormatTwitchKickJSON(parsed, origURL)
 	case "rumble_odysee_json":
@@ -983,129 +980,6 @@ func wave2dFormatNewsletterGhostJSON(parsed any, origURL string) (*DeclarativeFo
 }
 
 // ── #156 Apple Podcasts / iTunes Lookup JSON ────────────────────────────────────────────────────
-
-func wave2dFormatApplePodcastLookupJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
-		return nil, false
-	}
-	results, okR := obj["results"].([]any)
-	if !okR || len(results) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	var firstTitle, firstAuthor, firstDate, firstFeed, firstView, firstGenre string
-
-	for _, el := range results {
-		m, okM := el.(map[string]any)
-		if !okM {
-			continue
-		}
-		name := wave2dFirstNonEmpty(wave2dPlain(m["collectionName"], 240), wave2dPlain(m["trackName"], 240))
-		if name == "" {
-			continue
-		}
-		artist := wave2dPlain(m["artistName"], 160)
-		feedURL := wave2dValidHTTPS(wave2dPlain(m["feedUrl"], 400))
-		viewURL := wave2dValidHTTPS(wave2dFirstNonEmpty(wave2dPlain(m["collectionViewUrl"], 400), wave2dPlain(m["trackViewUrl"], 400)))
-		genre := wave2dPlain(m["primaryGenreName"], 80)
-		relDate := wave2dNormalizeDate(wave2dPlain(m["releaseDate"], 48))
-		idStr := wave2dPlain(m["collectionId"], 32)
-		if idStr == "" {
-			idStr = wave2dPlain(m["trackId"], 32)
-		}
-
-		if firstTitle == "" {
-			firstTitle = name
-			firstAuthor = artist
-			firstDate = relDate
-			firstFeed = feedURL
-			firstView = viewURL
-			firstGenre = genre
-		}
-		if len(recs) >= wave2dMaxRecords {
-			continue
-		}
-		rec := map[string]any{
-			"source": "podcasts-apple-lookup",
-			"title":  name,
-		}
-		if idStr != "" {
-			rec["id"] = idStr
-		}
-		if artist != "" {
-			rec["author"] = artist
-		}
-		if genre != "" {
-			rec["genre"] = genre
-		}
-		if feedURL != "" {
-			rec["feedUrl"] = feedURL
-			links = append(links, feedURL)
-		}
-		if viewURL != "" {
-			rec["url"] = viewURL
-			links = append(links, viewURL)
-		}
-		if relDate != "" {
-			rec["publishedAt"] = relDate
-		}
-		if tc, okTC := jsonValueToFloat(m["trackCount"]); okTC && tc >= 0 {
-			rec["episodeCount"] = int(tc)
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{name, wave2dFirstNonEmpty(artist, "-"), wave2dFirstNonEmpty(genre, "-"), wave2dFirstNonEmpty(feedURL, viewURL, "-")})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(firstTitle))
-	var bullets []string
-	if firstAuthor != "" {
-		bullets = append(bullets, "- **Publisher**: "+escapeDeclMarkdownBrackets(firstAuthor))
-	}
-	if firstGenre != "" {
-		bullets = append(bullets, "- **Genre**: "+escapeDeclMarkdownBrackets(firstGenre))
-	}
-	if firstDate != "" {
-		bullets = append(bullets, "- **Updated**: "+firstDate)
-	}
-	if firstFeed != "" {
-		bullets = append(bullets, "- **Feed URL**: "+firstFeed)
-	}
-	if firstView != "" {
-		bullets = append(bullets, "- **Apple Podcasts URL**: "+firstView)
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if len(recs) > 1 {
-		blocks = append(blocks, formatDeclarativeGFMTable([]string{"Title", "Publisher", "Genre", "URL"}, rows))
-	}
-
-	total := len(results)
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:         firstTitle,
-		Author:        firstAuthor,
-		PublishedTime: firstDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       recs,
-		Total:         wave2dIntPtr(total),
-		Returned:      wave2dIntPtr(len(recs)),
-		Truncated:     wave2dBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 // ── #161 Twitch & Kick JSON ─────────────────────────────────────────────────────────────────────
 

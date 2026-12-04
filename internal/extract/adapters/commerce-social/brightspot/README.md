@@ -18,7 +18,7 @@ Extracts NewsArticle JSON-LD and Brightspot RichText article bodies across Brigh
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `brightspot` | `*` | `legacy/brightspot_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1698-L1830)) | Migrate me: `needs-primitive:html-select-all` — Delegates full article body conversion to Go Readability ExtractHTMLDocumentFull engine. |
+| `html` | `brightspot` | `*` | `legacy/brightspot_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1572-L1704)) | Migrate me: `needs-primitive:html-select-all` — Delegates full article body conversion to Go Readability ExtractHTMLDocumentFull engine. |
 
 ## Fixtures & Testing
 

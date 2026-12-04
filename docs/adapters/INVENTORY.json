@@ -5,10 +5,10 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 695,
-      "pureData": 190,
-      "pureDataPct": 27.34,
-      "goBacked": 505,
-      "goBackedPct": 72.66
+      "pureData": 193,
+      "pureDataPct": 27.77,
+      "goBacked": 502,
+      "goBackedPct": 72.23
     },
     "htmlRoutes": {
       "total": 425,
@@ -19,29 +19,29 @@
     },
     "combinedRoutes": {
       "total": 1120,
-      "pureData": 262,
-      "pureDataPct": 23.39,
-      "goBacked": 858,
-      "goBackedPct": 76.61
+      "pureData": 265,
+      "pureDataPct": 23.66,
+      "goBacked": 855,
+      "goBackedPct": 76.34
     },
     "adaptersPureDataOnly": 97,
     "adaptersPureDataOnlyPct": 19.76,
     "adaptersWithGoCode": 394,
     "adaptersWithGoCodePct": 80.24,
     "distinctEntryPoints": {
-      "total": 644,
+      "total": 641,
       "htmlMode": 348,
-      "jsonMode": 220,
+      "jsonMode": 217,
       "textMode": 38,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 536,
+    "uniqueGoExtractorFunctions": 533,
     "extractPackageStats": {
       "files": 84,
-      "functions": 2936,
-      "loc": 166688,
-      "bytes": 5026788
+      "functions": 2934,
+      "loc": 166405,
+      "bytes": 5018889
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,9 +51,9 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1612,
-      "extractWaveLoc": 93570,
-      "extractWaveBytes": 2871742,
+      "extractWaveFunctions": 1609,
+      "extractWaveLoc": 93256,
+      "extractWaveBytes": 2862674,
       "extractRound2Files": 5,
       "extractRound2Functions": 61,
       "extractRound2Loc": 2577,
@@ -203,9 +203,9 @@
         },
         {
           "file": "internal/extract/wave2d_media_video.go",
-          "functions": 49,
-          "loc": 2346,
-          "bytes": 70162
+          "functions": 48,
+          "loc": 2220,
+          "bytes": 66568
         },
         {
           "file": "internal/extract/wave2d_retail.go",
@@ -275,9 +275,9 @@
         },
         {
           "file": "internal/extract/wave3_media_lyrics.go",
-          "functions": 48,
-          "loc": 3547,
-          "bytes": 116006
+          "functions": 47,
+          "loc": 3464,
+          "bytes": 113528
         },
         {
           "file": "internal/extract/wave3_prop_rest_ir.go",
@@ -317,9 +317,9 @@
         },
         {
           "file": "internal/extract/wave3_security_intel.go",
-          "functions": 60,
-          "loc": 3280,
-          "bytes": 97064
+          "functions": 59,
+          "loc": 3175,
+          "bytes": 94068
         },
         {
           "file": "internal/extract/wave3_social_creator.go",
@@ -362,21 +362,21 @@
     "formatterRemovableFunctions": 0,
     "formatterRemovableLoc": 0,
     "expressibility": {
-      "alreadyExpressibleEntryPoints": 46,
-      "alreadyExpressibleRoutes": 60,
-      "needsPrimitiveEntryPoints": 551,
-      "needsPrimitiveRoutes": 757,
+      "alreadyExpressibleEntryPoints": 44,
+      "alreadyExpressibleRoutes": 58,
+      "needsPrimitiveEntryPoints": 550,
+      "needsPrimitiveRoutes": 756,
       "needsCodeEntryPoints": 47,
       "needsCodeRoutes": 41,
       "byClassEntryPoints": {
-        "already-expressible": 46,
+        "already-expressible": 44,
         "needs-code:binary-or-pdf": 1,
         "needs-code:complex-graph-or-state-machine": 28,
         "needs-code:cryptographic-or-checksum": 1,
         "needs-code:custom-markup-parser": 12,
         "needs-code:streaming-partial-json": 5,
         "needs-primitive:array-dedupe-merge": 7,
-        "needs-primitive:array-filter": 4,
+        "needs-primitive:array-filter": 3,
         "needs-primitive:array-sort": 2,
         "needs-primitive:csv-tsv-table": 11,
         "needs-primitive:currency-format": 23,
@@ -396,14 +396,14 @@
         "needs-primitive:xml-feed-namespaces": 17
       },
       "byClassRoutes": {
-        "already-expressible": 60,
+        "already-expressible": 58,
         "needs-code:binary-or-pdf": 0,
         "needs-code:complex-graph-or-state-machine": 29,
         "needs-code:cryptographic-or-checksum": 1,
         "needs-code:custom-markup-parser": 4,
         "needs-code:streaming-partial-json": 7,
         "needs-primitive:array-dedupe-merge": 10,
-        "needs-primitive:array-filter": 5,
+        "needs-primitive:array-filter": 4,
         "needs-primitive:array-sort": 4,
         "needs-primitive:csv-tsv-table": 12,
         "needs-primitive:currency-format": 24,
@@ -423,8 +423,8 @@
         "needs-primitive:xml-feed-namespaces": 30
       }
     },
-    "fixturesTotalFiles": 505,
-    "fixturesVerifiedCases": 511
+    "fixturesTotalFiles": 508,
+    "fixturesVerifiedCases": 514
   },
   "topMissingPrimitives": [
     {
@@ -436,10 +436,10 @@
       "soloUnlockFormatters": 36,
       "soloUnlockRoutes": 67,
       "cumulativeStep": 1,
-      "cumulativeUnlockedFormatters": 82,
-      "cumulativeUnlockedFormatterPct": 12.73,
-      "cumulativeUnlockedRoutes": 389,
-      "cumulativeUnlockedRoutePct": 34.73,
+      "cumulativeUnlockedFormatters": 80,
+      "cumulativeUnlockedFormatterPct": 12.48,
+      "cumulativeUnlockedRoutes": 390,
+      "cumulativeUnlockedRoutePct": 34.82,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -451,15 +451,15 @@
       "rank": 2,
       "primitive": "date-format",
       "description": "Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch)",
-      "formattersRequiring": 205,
-      "routesRequiring": 341,
+      "formattersRequiring": 204,
+      "routesRequiring": 340,
       "soloUnlockFormatters": 24,
       "soloUnlockRoutes": 45,
       "cumulativeStep": 2,
-      "cumulativeUnlockedFormatters": 134,
-      "cumulativeUnlockedFormatterPct": 20.81,
-      "cumulativeUnlockedRoutes": 503,
-      "cumulativeUnlockedRoutePct": 44.91,
+      "cumulativeUnlockedFormatters": 132,
+      "cumulativeUnlockedFormatterPct": 20.59,
+      "cumulativeUnlockedRoutes": 504,
+      "cumulativeUnlockedRoutePct": 45,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "commerceMode:shopify_catalog_page",
@@ -476,10 +476,10 @@
       "soloUnlockFormatters": 35,
       "soloUnlockRoutes": 35,
       "cumulativeStep": 3,
-      "cumulativeUnlockedFormatters": 185,
-      "cumulativeUnlockedFormatterPct": 28.73,
-      "cumulativeUnlockedRoutes": 554,
-      "cumulativeUnlockedRoutePct": 49.46,
+      "cumulativeUnlockedFormatters": 183,
+      "cumulativeUnlockedFormatterPct": 28.55,
+      "cumulativeUnlockedRoutes": 555,
+      "cumulativeUnlockedRoutePct": 49.55,
       "exampleEntryPoints": [
         "htmlMode:acalog_html",
         "htmlMode:accela_html",
@@ -496,10 +496,10 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
-      "cumulativeUnlockedFormatters": 211,
-      "cumulativeUnlockedFormatterPct": 32.76,
-      "cumulativeUnlockedRoutes": 580,
-      "cumulativeUnlockedRoutePct": 51.79,
+      "cumulativeUnlockedFormatters": 209,
+      "cumulativeUnlockedFormatterPct": 32.61,
+      "cumulativeUnlockedRoutes": 581,
+      "cumulativeUnlockedRoutePct": 51.88,
       "exampleEntryPoints": [
         "htmlMode:accela_html",
         "htmlMode:aftership_tracking_html",
@@ -516,10 +516,10 @@
       "soloUnlockFormatters": 7,
       "soloUnlockRoutes": 8,
       "cumulativeStep": 5,
-      "cumulativeUnlockedFormatters": 251,
-      "cumulativeUnlockedFormatterPct": 38.98,
-      "cumulativeUnlockedRoutes": 645,
-      "cumulativeUnlockedRoutePct": 57.59,
+      "cumulativeUnlockedFormatters": 249,
+      "cumulativeUnlockedFormatterPct": 38.85,
+      "cumulativeUnlockedRoutes": 646,
+      "cumulativeUnlockedRoutePct": 57.68,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:ecwid_v3_json",
@@ -536,10 +536,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 6,
-      "cumulativeUnlockedFormatters": 290,
-      "cumulativeUnlockedFormatterPct": 45.03,
-      "cumulativeUnlockedRoutes": 685,
-      "cumulativeUnlockedRoutePct": 61.16,
+      "cumulativeUnlockedFormatters": 288,
+      "cumulativeUnlockedFormatterPct": 44.93,
+      "cumulativeUnlockedRoutes": 686,
+      "cumulativeUnlockedRoutePct": 61.25,
       "exampleEntryPoints": [
         "htmlMode:agenda_portal_html",
         "htmlMode:airnow_html",
@@ -556,10 +556,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 7,
-      "cumulativeUnlockedFormatters": 338,
-      "cumulativeUnlockedFormatterPct": 52.48,
-      "cumulativeUnlockedRoutes": 738,
-      "cumulativeUnlockedRoutePct": 65.89,
+      "cumulativeUnlockedFormatters": 336,
+      "cumulativeUnlockedFormatterPct": 52.42,
+      "cumulativeUnlockedRoutes": 739,
+      "cumulativeUnlockedRoutePct": 65.98,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -576,10 +576,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 369,
-      "cumulativeUnlockedFormatterPct": 57.3,
-      "cumulativeUnlockedRoutes": 784,
-      "cumulativeUnlockedRoutePct": 70,
+      "cumulativeUnlockedFormatters": 367,
+      "cumulativeUnlockedFormatterPct": 57.25,
+      "cumulativeUnlockedRoutes": 785,
+      "cumulativeUnlockedRoutePct": 70.09,
       "exampleEntryPoints": [
         "htmlMode:brightcove_html",
         "htmlMode:brightspot_html",
@@ -596,10 +596,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 377,
-      "cumulativeUnlockedFormatterPct": 58.54,
-      "cumulativeUnlockedRoutes": 795,
-      "cumulativeUnlockedRoutePct": 70.98,
+      "cumulativeUnlockedFormatters": 375,
+      "cumulativeUnlockedFormatterPct": 58.5,
+      "cumulativeUnlockedRoutes": 796,
+      "cumulativeUnlockedRoutePct": 71.07,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -616,10 +616,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 414,
-      "cumulativeUnlockedFormatterPct": 64.29,
-      "cumulativeUnlockedRoutes": 837,
-      "cumulativeUnlockedRoutePct": 74.73,
+      "cumulativeUnlockedFormatters": 412,
+      "cumulativeUnlockedFormatterPct": 64.27,
+      "cumulativeUnlockedRoutes": 838,
+      "cumulativeUnlockedRoutePct": 74.82,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -636,10 +636,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 457,
-      "cumulativeUnlockedFormatterPct": 70.96,
-      "cumulativeUnlockedRoutes": 900,
-      "cumulativeUnlockedRoutePct": 80.36,
+      "cumulativeUnlockedFormatters": 455,
+      "cumulativeUnlockedFormatterPct": 70.98,
+      "cumulativeUnlockedRoutes": 901,
+      "cumulativeUnlockedRoutePct": 80.45,
       "exampleEntryPoints": [
         "commerceMode:medusa_product",
         "htmlMode:auto_dealer_html",
@@ -656,10 +656,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 497,
-      "cumulativeUnlockedFormatterPct": 77.17,
-      "cumulativeUnlockedRoutes": 940,
-      "cumulativeUnlockedRoutePct": 83.93,
+      "cumulativeUnlockedFormatters": 495,
+      "cumulativeUnlockedFormatterPct": 77.22,
+      "cumulativeUnlockedRoutes": 941,
+      "cumulativeUnlockedRoutePct": 84.02,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:arc_xp_html",
@@ -671,13 +671,13 @@
       "rank": 13,
       "primitive": "array-filter",
       "description": "Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match)",
-      "formattersRequiring": 35,
-      "routesRequiring": 45,
+      "formattersRequiring": 34,
+      "routesRequiring": 44,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 521,
-      "cumulativeUnlockedFormatterPct": 80.9,
+      "cumulativeUnlockedFormatters": 518,
+      "cumulativeUnlockedFormatterPct": 80.81,
       "cumulativeUnlockedRoutes": 973,
       "cumulativeUnlockedRoutePct": 86.88,
       "exampleEntryPoints": [
@@ -696,8 +696,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 543,
-      "cumulativeUnlockedFormatterPct": 84.32,
+      "cumulativeUnlockedFormatters": 540,
+      "cumulativeUnlockedFormatterPct": 84.24,
       "cumulativeUnlockedRoutes": 1001,
       "cumulativeUnlockedRoutePct": 89.38,
       "exampleEntryPoints": [
@@ -716,8 +716,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 559,
-      "cumulativeUnlockedFormatterPct": 86.8,
+      "cumulativeUnlockedFormatters": 556,
+      "cumulativeUnlockedFormatterPct": 86.74,
       "cumulativeUnlockedRoutes": 1030,
       "cumulativeUnlockedRoutePct": 91.96,
       "exampleEntryPoints": [
@@ -736,8 +736,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 566,
-      "cumulativeUnlockedFormatterPct": 87.89,
+      "cumulativeUnlockedFormatters": 563,
+      "cumulativeUnlockedFormatterPct": 87.83,
       "cumulativeUnlockedRoutes": 1045,
       "cumulativeUnlockedRoutePct": 93.3,
       "exampleEntryPoints": [
@@ -756,8 +756,8 @@
       "soloUnlockFormatters": 3,
       "soloUnlockRoutes": 4,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 577,
-      "cumulativeUnlockedFormatterPct": 89.6,
+      "cumulativeUnlockedFormatters": 574,
+      "cumulativeUnlockedFormatterPct": 89.55,
       "cumulativeUnlockedRoutes": 1057,
       "cumulativeUnlockedRoutePct": 94.38,
       "exampleEntryPoints": [
@@ -776,8 +776,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 583,
-      "cumulativeUnlockedFormatterPct": 90.53,
+      "cumulativeUnlockedFormatters": 580,
+      "cumulativeUnlockedFormatterPct": 90.48,
       "cumulativeUnlockedRoutes": 1068,
       "cumulativeUnlockedRoutePct": 95.36,
       "exampleEntryPoints": [
@@ -796,8 +796,8 @@
       "soloUnlockFormatters": 4,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 591,
-      "cumulativeUnlockedFormatterPct": 91.77,
+      "cumulativeUnlockedFormatters": 588,
+      "cumulativeUnlockedFormatterPct": 91.73,
       "cumulativeUnlockedRoutes": 1073,
       "cumulativeUnlockedRoutePct": 95.8,
       "exampleEntryPoints": [
@@ -816,8 +816,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 596,
-      "cumulativeUnlockedFormatterPct": 92.55,
+      "cumulativeUnlockedFormatters": 593,
+      "cumulativeUnlockedFormatterPct": 92.51,
       "cumulativeUnlockedRoutes": 1078,
       "cumulativeUnlockedRoutePct": 96.25,
       "exampleEntryPoints": [
@@ -2000,48 +2000,6 @@
       "clusterId": "behavioral-family-09",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:apple_podcast_lookup_json",
-        "jsonMode:aur_json",
-        "jsonMode:beehiiv_api_json",
-        "jsonMode:bestbuy_json",
-        "jsonMode:ebay_json",
-        "jsonMode:etsy_json",
-        "jsonMode:eventbrite_json",
-        "jsonMode:fcc_ecfs_json",
-        "jsonMode:fcc_uls_json",
-        "jsonMode:kaggle_json",
-        "jsonMode:khoros_message",
-        "jsonMode:libraries_io_json",
-        "jsonMode:newsletter_ghost_json",
-        "jsonMode:rdap_bootstrap_json",
-        "jsonMode:rumble_odysee_json",
-        "jsonMode:ticketmaster_json",
-        "jsonMode:townnews_blox_json",
-        "jsonMode:twitch_kick_json",
-        "jsonMode:walmart_json"
-      ],
-      "adapterCount": 19,
-      "routeCount": 37,
-      "removableFunctions": 19,
-      "removableLoc": 2760,
-      "differencesSummary": "19 entry points (37 routes, 2760 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_table_links_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "bullets",
-          "arrayOrRowSelector",
-          "columns",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-10",
-      "clusterKind": "behavioral-family",
-      "members": [
         "htmlMode:auto_parts_fitment_html",
         "htmlMode:chambermaster_html",
         "htmlMode:fcc_id_html",
@@ -2080,7 +2038,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-11",
+      "clusterId": "behavioral-family-10",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:association_ams_html",
@@ -2115,6 +2073,47 @@
           "selectors",
           "negativeShellGuard",
           "bullets",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-11",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:aur_json",
+        "jsonMode:beehiiv_api_json",
+        "jsonMode:bestbuy_json",
+        "jsonMode:ebay_json",
+        "jsonMode:etsy_json",
+        "jsonMode:eventbrite_json",
+        "jsonMode:fcc_ecfs_json",
+        "jsonMode:fcc_uls_json",
+        "jsonMode:kaggle_json",
+        "jsonMode:khoros_message",
+        "jsonMode:libraries_io_json",
+        "jsonMode:newsletter_ghost_json",
+        "jsonMode:rdap_bootstrap_json",
+        "jsonMode:rumble_odysee_json",
+        "jsonMode:ticketmaster_json",
+        "jsonMode:townnews_blox_json",
+        "jsonMode:twitch_kick_json",
+        "jsonMode:walmart_json"
+      ],
+      "adapterCount": 18,
+      "routeCount": 36,
+      "removableFunctions": 18,
+      "removableLoc": 2638,
+      "differencesSummary": "18 entry points (36 routes, 2638 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_table_links_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
+          "bullets",
+          "arrayOrRowSelector",
+          "columns",
           "recordFields"
         ]
       }
@@ -2162,7 +2161,6 @@
       "clusterId": "behavioral-family-13",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:bgp_asn_ripe_json",
         "jsonMode:bls_json",
         "jsonMode:carrier_tracking_json",
         "jsonMode:coursedog_json",
@@ -2178,11 +2176,11 @@
         "jsonMode:usfs_blm_trails_json",
         "jsonMode:usitc_hts_json"
       ],
-      "adapterCount": 15,
-      "routeCount": 27,
-      "removableFunctions": 15,
-      "removableLoc": 2060,
-      "differencesSummary": "15 entry points (27 routes, 2060 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 14,
+      "routeCount": 26,
+      "removableFunctions": 14,
+      "removableLoc": 1959,
+      "differencesSummary": "14 entry points (26 routes, 1959 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_bullets_table_sections_records",
         "params": [
@@ -2235,42 +2233,6 @@
       "clusterId": "behavioral-family-15",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:apis_guru_json",
-        "jsonMode:coverart_archive_json",
-        "jsonMode:endoflife_json",
-        "jsonMode:foursquare_places_json",
-        "jsonMode:fueleconomy_json",
-        "jsonMode:healthcare_marketplace_json",
-        "jsonMode:hud_user_json",
-        "jsonMode:kroger_json",
-        "jsonMode:laserfiche_folder_json",
-        "jsonMode:ror_json",
-        "jsonMode:rxnorm_json",
-        "jsonMode:transitland_json",
-        "jsonMode:yelp_fusion_json"
-      ],
-      "adapterCount": 13,
-      "routeCount": 19,
-      "removableFunctions": 13,
-      "removableLoc": 1734,
-      "differencesSummary": "13 entry points (19 routes, 1734 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_bullets_table_links_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "bullets",
-          "arrayOrRowSelector",
-          "columns",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-16",
-      "clusterKind": "behavioral-family",
-      "members": [
         "jsonMode:airnow_json",
         "jsonMode:bullhorn_joborder_json",
         "jsonMode:cisa_kev_json",
@@ -2292,6 +2254,41 @@
       "differencesSummary": "13 entry points (19 routes, 1917 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+table+sections+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_table_sections_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
+          "bullets",
+          "arrayOrRowSelector",
+          "columns",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-16",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:apis_guru_json",
+        "jsonMode:endoflife_json",
+        "jsonMode:foursquare_places_json",
+        "jsonMode:fueleconomy_json",
+        "jsonMode:healthcare_marketplace_json",
+        "jsonMode:hud_user_json",
+        "jsonMode:kroger_json",
+        "jsonMode:laserfiche_folder_json",
+        "jsonMode:ror_json",
+        "jsonMode:rxnorm_json",
+        "jsonMode:transitland_json",
+        "jsonMode:yelp_fusion_json"
+      ],
+      "adapterCount": 12,
+      "routeCount": 18,
+      "removableFunctions": 12,
+      "removableLoc": 1655,
+      "differencesSummary": "12 entry points (18 routes, 1655 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_bullets_table_links_records",
         "params": [
           "titleTemplate",
           "rootPath",
@@ -3178,7 +3175,7 @@
         "function": "wave3SecExtractCISAKEVHTML",
         "kind": "htmlMode",
         "file": "internal/extract/wave3_security_intel.go",
-        "lines": "841-912",
+        "lines": "838-909",
         "emittedLabel": "needs-primitive:negative-shell-guard",
         "missingPrimitives": [
           "negative-shell-guard"
@@ -3427,7 +3424,7 @@
         "function": "wave3SecFormatExploitDBCSV",
         "kind": "textMode",
         "file": "internal/extract/wave3_security_intel.go",
-        "lines": "2504-2603",
+        "lines": "2501-2600",
         "emittedLabel": "needs-primitive:csv-tsv-table",
         "missingPrimitives": [
           "csv-tsv-table",
@@ -5419,8 +5416,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6051,
-      "endLine": 6098,
+      "startLine": 6057,
+      "endLine": 6104,
       "loc": 48,
       "reachableLoc": 57,
       "modeHelpers": [
@@ -5510,8 +5507,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5947,
-      "endLine": 6049,
+      "startLine": 5953,
+      "endLine": 6055,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -5632,8 +5629,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5947,
-      "endLine": 6049,
+      "startLine": 5953,
+      "endLine": 6055,
       "loc": 103,
       "reachableLoc": 121,
       "modeHelpers": [
@@ -6217,8 +6214,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6100,
-      "endLine": 6127,
+      "startLine": 6106,
+      "endLine": 6133,
       "loc": 28,
       "reachableLoc": 37,
       "modeHelpers": [
@@ -6296,8 +6293,8 @@
       "kind": "commerceMode",
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 6129,
-      "endLine": 6246,
+      "startLine": 6135,
+      "endLine": 6252,
       "loc": 118,
       "reachableLoc": 118,
       "docComment": "",
@@ -8834,8 +8831,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2967,
-      "endLine": 3173,
+      "startLine": 2884,
+      "endLine": 3090,
       "loc": 207,
       "reachableLoc": 207,
       "docComment": "",
@@ -9382,8 +9379,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 3213,
-      "endLine": 3273,
+      "startLine": 3108,
+      "endLine": 3168,
       "loc": 61,
       "reachableLoc": 106,
       "modeHelpers": [
@@ -12475,8 +12472,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2115,
-      "endLine": 2211,
+      "startLine": 1989,
+      "endLine": 2085,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -12626,8 +12623,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1572,
+      "endLine": 1704,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -14295,8 +14292,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2798,
-      "endLine": 2816,
+      "startLine": 2795,
+      "endLine": 2813,
       "loc": 19,
       "reachableLoc": 19,
       "docComment": "",
@@ -15318,8 +15315,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2063,
-      "endLine": 2112,
+      "startLine": 2060,
+      "endLine": 2109,
       "loc": 50,
       "reachableLoc": 50,
       "docComment": "",
@@ -15627,8 +15624,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 841,
-      "endLine": 912,
+      "startLine": 838,
+      "endLine": 909,
       "loc": 72,
       "reachableLoc": 72,
       "docComment": "",
@@ -19737,8 +19734,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1852,
-      "endLine": 1882,
+      "startLine": 1849,
+      "endLine": 1879,
       "loc": 31,
       "reachableLoc": 31,
       "docComment": "",
@@ -20628,8 +20625,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1914,
-      "endLine": 1963,
+      "startLine": 1831,
+      "endLine": 1880,
       "loc": 50,
       "reachableLoc": 50,
       "docComment": "",
@@ -24477,8 +24474,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2605,
-      "endLine": 2670,
+      "startLine": 2602,
+      "endLine": 2667,
       "loc": 66,
       "reachableLoc": 72,
       "modeHelpers": [
@@ -28473,8 +28470,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 3215,
-      "endLine": 3547,
+      "startLine": 3132,
+      "endLine": 3464,
       "loc": 333,
       "reachableLoc": 405,
       "modeHelpers": [
@@ -33824,8 +33821,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1103,
-      "endLine": 1200,
+      "startLine": 1100,
+      "endLine": 1197,
       "loc": 98,
       "reachableLoc": 98,
       "docComment": "",
@@ -35324,8 +35321,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2115,
-      "endLine": 2211,
+      "startLine": 1989,
+      "endLine": 2085,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -37417,8 +37414,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1572,
+      "endLine": 1704,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -38214,8 +38211,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1400,
-      "endLine": 1452,
+      "startLine": 1397,
+      "endLine": 1449,
       "loc": 53,
       "reachableLoc": 53,
       "docComment": "",
@@ -38536,8 +38533,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1608,
-      "endLine": 1655,
+      "startLine": 1605,
+      "endLine": 1652,
       "loc": 48,
       "reachableLoc": 62,
       "modeHelpers": [
@@ -40390,8 +40387,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1674,
-      "endLine": 1722,
+      "startLine": 1591,
+      "endLine": 1639,
       "loc": 49,
       "reachableLoc": 49,
       "docComment": "",
@@ -41624,8 +41621,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1572,
+      "endLine": 1704,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -41771,8 +41768,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1572,
+      "endLine": 1704,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -43224,8 +43221,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1572,
+      "endLine": 1704,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -43603,8 +43600,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1572,
+      "endLine": 1704,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -46781,8 +46778,8 @@
         "Wave2dMediaVideoRunHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1925,
-      "endLine": 2109,
+      "startLine": 1799,
+      "endLine": 1983,
       "loc": 185,
       "reachableLoc": 235,
       "modeHelpers": [
@@ -50222,8 +50219,8 @@
         "Wave2dMediaVideoRunHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2341,
-      "endLine": 2346,
+      "startLine": 2215,
+      "endLine": 2220,
       "loc": 6,
       "reachableLoc": 12,
       "modeHelpers": [
@@ -53713,8 +53710,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2530,
-      "endLine": 2613,
+      "startLine": 2447,
+      "endLine": 2530,
       "loc": 84,
       "reachableLoc": 84,
       "docComment": "",
@@ -56672,8 +56669,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2211,
-      "endLine": 2293,
+      "startLine": 2128,
+      "endLine": 2210,
       "loc": 83,
       "reachableLoc": 83,
       "docComment": "",
@@ -60805,8 +60802,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 898,
-      "endLine": 1005,
+      "startLine": 895,
+      "endLine": 1002,
       "loc": 108,
       "reachableLoc": 108,
       "docComment": "",
@@ -61664,8 +61661,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2115,
-      "endLine": 2211,
+      "startLine": 1989,
+      "endLine": 2085,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -65073,8 +65070,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2115,
-      "endLine": 2211,
+      "startLine": 1989,
+      "endLine": 2085,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -66152,8 +66149,8 @@
         "Wave2dMediaVideoRunHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2213,
-      "endLine": 2221,
+      "startLine": 2087,
+      "endLine": 2095,
       "loc": 9,
       "reachableLoc": 18,
       "modeHelpers": [
@@ -66536,8 +66533,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1572,
+      "endLine": 1704,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -67774,131 +67771,6 @@
       ]
     },
     {
-      "id": "jsonMode:apple_podcast_lookup_json",
-      "mode": "apple_podcast_lookup_json",
-      "function": "wave2dFormatApplePodcastLookupJSON",
-      "name": "apple_podcast_lookup_json (wave2dFormatApplePodcastLookupJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave2dMediaVideoJSONDoc"
-      ],
-      "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 987,
-      "endLine": 1108,
-      "loc": 122,
-      "reachableLoc": 122,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "podcasts-apple-lookup",
-          "category": "commerce-social",
-          "routeIds": [
-            "podcasts-apple-lookup#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeURIEntitiesLinearGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasUnsafeFeedURLCharsGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHTTPSFeedURL",
-        "isSafePublicHostnameGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2dBoolPtr",
-        "wave2dFirstNonEmpty",
-        "wave2dIntPtr",
-        "wave2dNormalizeDate",
-        "wave2dPlain",
-        "wave2dValidHTTPS",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchISODatePrefix",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "artistName",
-          "author",
-          "collectionId",
-          "collectionName",
-          "collectionViewUrl",
-          "episodeCount",
-          "feedUrl",
-          "genre",
-          "id",
-          "primaryGenreName",
-          "publishedAt",
-          "releaseDate",
-          "results",
-          "trackCount",
-          "trackId",
-          "trackName",
-          "trackViewUrl",
-          "url"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/commerce-social/podcasts-apple-lookup/fixtures/default.json",
-          "adapterId": "podcasts-apple-lookup",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://itunes.apple.com/lookup?id=1200361736&entity=podcast"
-        }
-      ],
-      "astNormalizedHash": "d7feff2a9f46f37f27d951900dc98806ef8daa43bc910abdf7cf63ee38d0c345",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+links+records",
-      "expressibility": "needs-primitive:array-filter",
-      "missingPrimitives": [
-        "array-filter",
-        "date-format"
-      ]
-    },
-    {
       "id": "jsonMode:arc_xp_ans",
       "mode": "arc_xp_ans",
       "function": "formatArcXPANSJSON",
@@ -68972,115 +68844,6 @@
         "multi-shape-dispatch",
         "number-format"
       ]
-    },
-    {
-      "id": "jsonMode:bgp_asn_ripe_json",
-      "mode": "bgp_asn_ripe_json",
-      "function": "wave3SecFormatBGPASNRipeJSON",
-      "name": "bgp_asn_ripe_json (wave3SecFormatBGPASNRipeJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "formatWave3SecurityIntelJSON",
-        "FormatWave3SecurityIntelJSONDoc"
-      ],
-      "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 3084,
-      "endLine": 3184,
-      "loc": 101,
-      "reachableLoc": 101,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "bgp-asn",
-          "category": "developer",
-          "routeIds": [
-            "bgp-asn#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3SecFirstNonEmpty",
-        "wave3SecIntPtr",
-        "wave3SecPlain",
-        "wave3SecStringVal",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "announced",
-          "block",
-          "data",
-          "desc",
-          "holder",
-          "name",
-          "prefix",
-          "prefixes",
-          "resource",
-          "rir",
-          "status",
-          "type"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": false,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/developer/bgp-asn/fixtures/default.json",
-          "adapterId": "bgp-asn",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://stat.ripe.net/data/as-overview/data.json?resource=AS13335"
-        }
-      ],
-      "astNormalizedHash": "dc6cfe45baf37ec74e700c86774ab7d769cdfc96b0a9c52b15b66524306637a4",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+sections+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": []
     },
     {
       "id": "jsonMode:bike_index_json",
@@ -70759,8 +70522,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2681,
-      "endLine": 2796,
+      "startLine": 2678,
+      "endLine": 2793,
       "loc": 116,
       "reachableLoc": 116,
       "docComment": "",
@@ -71157,8 +70920,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 595,
-      "endLine": 730,
+      "startLine": 592,
+      "endLine": 727,
       "loc": 136,
       "reachableLoc": 151,
       "modeHelpers": [
@@ -72679,110 +72442,6 @@
       ]
     },
     {
-      "id": "jsonMode:coverart_archive_json",
-      "mode": "coverart_archive_json",
-      "function": "wave3MediaFormatCoverArtJSON",
-      "name": "coverart_archive_json (wave3MediaFormatCoverArtJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3MediaLyricsJSONDoc"
-      ],
-      "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1594,
-      "endLine": 1672,
-      "loc": 79,
-      "reachableLoc": 79,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "musicbrainz-coverart",
-          "category": "commerce-social",
-          "routeIds": [
-            "musicbrainz-coverart#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3MediaAddLink",
-        "wave3MediaFirstNonEmpty",
-        "wave3MediaJoinNamesArray",
-        "wave3MediaPlain",
-        "wave3MediaStringVal",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
-        "waveCommonStripHTMLTags"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "approved",
-          "comment",
-          "front",
-          "id",
-          "image",
-          "images",
-          "release",
-          "types"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/commerce-social/musicbrainz-coverart/fixtures/default.json",
-          "adapterId": "musicbrainz-coverart",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd"
-        }
-      ],
-      "astNormalizedHash": "040b91fb28ee16cd442a4ae1e387932974278551c08ed575f98190c5474cab51",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": []
-    },
-    {
       "id": "jsonMode:cpsc_ebike_incidents_json",
       "mode": "cpsc_ebike_incidents_json",
       "function": "wave3CyclingFormatCPSCIncidentsJSON",
@@ -72920,8 +72579,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1659,
-      "endLine": 1850,
+      "startLine": 1656,
+      "endLine": 1847,
       "loc": 192,
       "reachableLoc": 192,
       "docComment": "",
@@ -73463,8 +73122,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1726,
-      "endLine": 1912,
+      "startLine": 1643,
+      "endLine": 1829,
       "loc": 187,
       "reachableLoc": 187,
       "docComment": "",
@@ -76955,8 +76614,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 916,
-      "endLine": 1014,
+      "startLine": 913,
+      "endLine": 1011,
       "loc": 99,
       "reachableLoc": 99,
       "docComment": "",
@@ -78855,8 +78514,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2839,
-      "endLine": 2963,
+      "startLine": 2756,
+      "endLine": 2880,
       "loc": 125,
       "reachableLoc": 125,
       "docComment": "",
@@ -80325,8 +79984,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2447,
-      "endLine": 2528,
+      "startLine": 2364,
+      "endLine": 2445,
       "loc": 82,
       "reachableLoc": 82,
       "docComment": "",
@@ -81450,8 +81109,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1456,
-      "endLine": 1606,
+      "startLine": 1453,
+      "endLine": 1603,
       "loc": 151,
       "reachableLoc": 151,
       "docComment": "",
@@ -81942,8 +81601,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1404,
-      "endLine": 1592,
+      "startLine": 1401,
+      "endLine": 1589,
       "loc": 189,
       "reachableLoc": 189,
       "docComment": "",
@@ -82754,8 +82413,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 863,
-      "endLine": 983,
+      "startLine": 860,
+      "endLine": 980,
       "loc": 121,
       "reachableLoc": 121,
       "docComment": "",
@@ -84321,8 +83980,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 590,
-      "endLine": 696,
+      "startLine": 587,
+      "endLine": 693,
       "loc": 107,
       "reachableLoc": 107,
       "docComment": "",
@@ -85845,8 +85504,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1967,
-      "endLine": 2100,
+      "startLine": 1884,
+      "endLine": 2017,
       "loc": 134,
       "reachableLoc": 134,
       "docComment": "",
@@ -86564,8 +86223,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2820,
-      "endLine": 2897,
+      "startLine": 2817,
+      "endLine": 2894,
       "loc": 78,
       "reachableLoc": 78,
       "docComment": "",
@@ -86669,8 +86328,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2925,
-      "endLine": 3080,
+      "startLine": 2922,
+      "endLine": 3077,
       "loc": 156,
       "reachableLoc": 181,
       "modeHelpers": [
@@ -87597,8 +87256,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1268,
-      "endLine": 1404,
+      "startLine": 1142,
+      "endLine": 1278,
       "loc": 137,
       "reachableLoc": 151,
       "modeHelpers": [
@@ -88838,8 +88497,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2297,
-      "endLine": 2445,
+      "startLine": 2214,
+      "endLine": 2362,
       "loc": 149,
       "reachableLoc": 149,
       "docComment": "",
@@ -89931,8 +89590,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2104,
-      "endLine": 2209,
+      "startLine": 2021,
+      "endLine": 2126,
       "loc": 106,
       "reachableLoc": 106,
       "docComment": "",
@@ -90806,8 +90465,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2617,
-      "endLine": 2835,
+      "startLine": 2534,
+      "endLine": 2752,
       "loc": 219,
       "reachableLoc": 219,
       "docComment": "",
@@ -91673,8 +91332,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 700,
-      "endLine": 896,
+      "startLine": 697,
+      "endLine": 893,
       "loc": 197,
       "reachableLoc": 197,
       "docComment": "",
@@ -92629,8 +92288,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1204,
-      "endLine": 1400,
+      "startLine": 1201,
+      "endLine": 1397,
       "loc": 197,
       "reachableLoc": 197,
       "docComment": "",
@@ -92754,8 +92413,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1112,
-      "endLine": 1264,
+      "startLine": 986,
+      "endLine": 1138,
       "loc": 153,
       "reachableLoc": 153,
       "docComment": "",
@@ -94566,8 +94225,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2116,
-      "endLine": 2357,
+      "startLine": 2113,
+      "endLine": 2354,
       "loc": 242,
       "reachableLoc": 242,
       "docComment": "",
@@ -96496,8 +96155,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1931,
-      "endLine": 2061,
+      "startLine": 1928,
+      "endLine": 2058,
       "loc": 131,
       "reachableLoc": 175,
       "modeHelpers": [
@@ -96614,8 +96273,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 732,
-      "endLine": 839,
+      "startLine": 729,
+      "endLine": 836,
       "loc": 108,
       "reachableLoc": 123,
       "modeHelpers": [
@@ -97373,8 +97032,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2504,
-      "endLine": 2603,
+      "startLine": 2501,
+      "endLine": 2600,
       "loc": 100,
       "reachableLoc": 100,
       "docComment": "",
@@ -97455,8 +97114,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1931,
-      "endLine": 2061,
+      "startLine": 1928,
+      "endLine": 2058,
       "loc": 131,
       "reachableLoc": 175,
       "modeHelpers": [
@@ -98383,8 +98042,8 @@
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/declarative.go",
-      "startLine": 5541,
-      "endLine": 5569,
+      "startLine": 5547,
+      "endLine": 5575,
       "loc": 29,
       "reachableLoc": 63,
       "modeHelpers": [
@@ -98885,8 +98544,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 400,
-      "endLine": 412,
+      "startLine": 397,
+      "endLine": 409,
       "loc": 13,
       "reachableLoc": 109,
       "modeHelpers": [
@@ -99221,8 +98880,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 198,
-      "endLine": 223,
+      "startLine": 195,
+      "endLine": 220,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -99285,7 +98944,6 @@
         "utf16UnitsLenSchemaGo",
         "wave2dBoolPtr",
         "wave2dFirstNonEmpty",
-        "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatFeedXML",
         "wave2dFormatMediumJSON",
         "wave2dFormatNYTApiJSON",
@@ -99357,10 +99015,10 @@
         "FormatWave2dMediaVideoTextDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 151,
-      "endLine": 195,
-      "loc": 45,
-      "reachableLoc": 246,
+      "startLine": 150,
+      "endLine": 192,
+      "loc": 43,
+      "reachableLoc": 243,
       "modeHelpers": [
         "IsWave2dMediaVideoJSONMode",
         "wave2dFormatMediumJSON",
@@ -99425,7 +99083,6 @@
         "utf16UnitsLenSchemaGo",
         "wave2dBoolPtr",
         "wave2dFirstNonEmpty",
-        "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatMediumJSON",
         "wave2dFormatNYTApiJSON",
         "wave2dFormatNewsletterGhostJSON",
@@ -99494,7 +99151,7 @@
           "url": "https://medium.com/p/62edea66ffa4?format=json"
         }
       ],
-      "astNormalizedHash": "5404bd7d3d73de256a9ba34b2ec04d47b9897e3adecaced9cad0049090ecc469",
+      "astNormalizedHash": "a3bb8a732df5d21dc630360c8693e99071a7bcd9f0172d6922795f9881a57d47",
       "behavioralSignature": "textMode:json->title+meta+bullets+sections+links+records",
       "expressibility": "needs-primitive:parse-json-in-string",
       "missingPrimitives": [
@@ -99626,8 +99283,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1149,
-      "endLine": 1398,
+      "startLine": 1146,
+      "endLine": 1395,
       "loc": 250,
       "reachableLoc": 377,
       "modeHelpers": [
@@ -99742,8 +99399,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 198,
-      "endLine": 223,
+      "startLine": 195,
+      "endLine": 220,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -99810,7 +99467,6 @@
         "utf16UnitsLenSchemaGo",
         "wave2dBoolPtr",
         "wave2dFirstNonEmpty",
-        "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatFeedXML",
         "wave2dFormatMediumJSON",
         "wave2dFormatNYTApiJSON",
@@ -99890,8 +99546,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 198,
-      "endLine": 223,
+      "startLine": 195,
+      "endLine": 220,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -99954,7 +99610,6 @@
         "utf16UnitsLenSchemaGo",
         "wave2dBoolPtr",
         "wave2dFirstNonEmpty",
-        "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatFeedXML",
         "wave2dFormatMediumJSON",
         "wave2dFormatNYTApiJSON",
@@ -100034,8 +99689,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 198,
-      "endLine": 223,
+      "startLine": 195,
+      "endLine": 220,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -100099,7 +99754,6 @@
         "utf16UnitsLenSchemaGo",
         "wave2dBoolPtr",
         "wave2dFirstNonEmpty",
-        "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatFeedXML",
         "wave2dFormatMediumJSON",
         "wave2dFormatNYTApiJSON",
@@ -100528,8 +100182,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2361,
-      "endLine": 2500,
+      "startLine": 2358,
+      "endLine": 2497,
       "loc": 140,
       "reachableLoc": 140,
       "docComment": "",

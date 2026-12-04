@@ -125,7 +125,7 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("musicbrainz-coverart flags mismatch: %+v", mb)
 	}
 	tmCAA, okCAA := wave3MediaResolveManifest(t, mb, "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd")
-	if !okCAA || tmCAA.ExtractMode() != "coverart_archive_json" || tmCAA.UserAgentProfile != "musicbrainz" {
+	if !okCAA || tmCAA.route.DSLV2 == nil || tmCAA.UserAgentProfile != "musicbrainz" {
 		t.Fatalf("coverartarchive route failed: ok=%v tm=%+v", okCAA, tmCAA)
 	}
 	tmMBWS, okMBWS := wave3MediaResolveManifest(t, mb, "https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da")

@@ -28,8 +28,96 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/apple_podcast_lookup_json
-    justification: "Emits typed numeric episodeCount (int) in records[] and separates results[0] collection metadata from results[1:] episode rows."
+    dslV2:
+      guard: { rejectJsonError: true, requireAnyFields: [ results ] }
+      source: { kind: json }
+      collections:
+        named:
+          arrayPath: results
+          filter:
+            any:
+              - { field: collectionName, op: truthy }
+              - { field: trackName, op: truthy }
+      vars:
+        title: { paths: [ named.0.collectionName, named.0.trackName ], sliceMax: 240, trim: true }
+        author: { paths: [ named.0.artistName ], sliceMax: 160, trim: true }
+        genre: { paths: [ named.0.primaryGenreName ], sliceMax: 80, trim: true }
+        published: { paths: [ named.0.releaseDate ], sliceMax: 64, trim: true }
+        feedUrl: { paths: [ named.0.feedUrl ], sliceMax: 400, requireHttps: true }
+        viewUrl: { paths: [ named.0.collectionViewUrl, named.0.trackViewUrl ], sliceMax: 400, requireHttps: true }
+        firstId: { paths: [ named.0.collectionId, named.0.trackId ], sliceMax: 32, trim: true }
+        firstEpisodes:
+          paths: [ named.0.trackCount ]
+          steps:
+            - { op: when, when: { op: gte, num: 0 }, then: "", else: "" }
+        namedCount:
+          paths: [ named ]
+          steps:
+            - { op: count }
+        multi:
+          coalesceVars: [ namedCount ]
+          steps:
+            - { op: when, when: { op: gt, num: 1 }, then: "y", else: "" }
+      emit:
+        titleTemplate: "{title}"
+        authorVar: author
+        publishedTimeVar: published
+        bullets:
+          - { label: Publisher, template: "{author}", whenVar: author }
+          - { label: Genre, template: "{genre}", whenVar: genre }
+          - { label: Updated, template: "{published}", whenVar: published }
+          - { label: Feed URL, template: "{feedUrl}", whenVar: feedUrl }
+          - { label: Apple Podcasts URL, template: "{viewUrl}", whenVar: viewUrl }
+        linksVars: [ feedUrl, viewUrl ]
+        sections:
+          - arrayPath: named
+            whenVar: multi
+            limit: 25
+            collectLinkVars: [ rowFeed, rowView ]
+            itemVars:
+              name: { paths: [ collectionName, trackName ], sliceMax: 240, trim: true }
+              artist: { paths: [ artistName ], sliceMax: 160, trim: true }
+              rowGenre: { paths: [ primaryGenreName ], sliceMax: 80, trim: true }
+              rowFeed: { paths: [ feedUrl ], sliceMax: 400, requireHttps: true }
+              rowView: { paths: [ collectionViewUrl, trackViewUrl ], sliceMax: 400, requireHttps: true }
+              rowUrl: { coalesceVars: [ rowFeed, rowView ] }
+              rowDate: { paths: [ releaseDate ], sliceMax: 64, trim: true }
+              rowId: { paths: [ collectionId, trackId ], sliceMax: 32, trim: true }
+              episodes:
+                paths: [ trackCount ]
+                steps:
+                  - { op: when, when: { op: gte, num: 0 }, then: "", else: "" }
+            columns:
+              - { header: Title, template: "{name}" }
+              - { header: Publisher, template: "{artist}" }
+              - { header: Genre, template: "{rowGenre}" }
+              - { header: URL, template: "{rowUrl}" }
+            recordFields:
+              source: podcasts-apple-lookup
+              title: "{name}"
+              id: "{rowId}"
+              author: "{artist}"
+              genre: "{rowGenre}"
+              feedUrl: "{rowFeed}"
+              url: "{rowView}"
+              publishedAt: "{rowDate}"
+              episodeCount: "{episodes}"
+            recordTypes:
+              episodeCount: int
+        # Single-result lookups render no table; the record comes from the first named result.
+        recordFields:
+          source: podcasts-apple-lookup
+          title: "{title}"
+          id: "{firstId}"
+          author: "{author}"
+          genre: "{genre}"
+          feedUrl: "{feedUrl}"
+          url: "{viewUrl}"
+          publishedAt: "{published}"
+          episodeCount: "{firstEpisodes}"
+        recordTypes:
+          episodeCount: int
+        pagination: { totalPath: results, cursorMode: offset }
 
 htmlRoutes:
   - id: podcasts-apple-lookup

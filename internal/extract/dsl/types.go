@@ -698,12 +698,13 @@ type EmitSpec struct {
 	AppendCurrentMdDelta *AppendCurrentMdDeltaSpec `json:"appendCurrentMdDelta,omitempty"`
 	CodeByPath           *CodeByPathSpec           `json:"codeByPath,omitempty"`
 
-	LinksVars                []string          `json:"linksVars,omitempty"`
-	LinkTemplates            []string          `json:"linkTemplates,omitempty"`
-	PreserveBodyLinksFromVar string            `json:"preserveBodyLinksFromVar,omitempty"`
-	RecordFields             map[string]string `json:"recordFields,omitempty"`
-	KeepEmptyRecordFields    bool              `json:"keepEmptyRecordFields,omitempty"`
-	Pagination               *PaginationSpec   `json:"pagination,omitempty"`
+	LinksVars                []string                  `json:"linksVars,omitempty"`
+	LinkTemplates            []string                  `json:"linkTemplates,omitempty"`
+	PreserveBodyLinksFromVar string                    `json:"preserveBodyLinksFromVar,omitempty"`
+	RecordFields             map[string]string         `json:"recordFields,omitempty"`
+	RecordTypes              map[string]RecordTypeSpec `json:"recordTypes,omitempty"`
+	KeepEmptyRecordFields    bool                      `json:"keepEmptyRecordFields,omitempty"`
+	Pagination               *PaginationSpec           `json:"pagination,omitempty"`
 }
 
 // BulletSpec renders `- **<Label>**: <Template>` in Bullets or `**<Label>**: <Template>` in MetaLine.
@@ -787,17 +788,18 @@ type SectionSpec struct {
 	FailIfEmptyRows      bool                `json:"failIfEmptyRows,omitempty"` // v1 XML items_table parity when rows == 0
 
 	// Row variables & output formats:
-	ItemVars              map[string]VarSpec `json:"itemVars,omitempty"`
-	RequireItemVar        string             `json:"requireItemVar,omitempty"`
-	Columns               []TableColumnSpec  `json:"columns,omitempty"`
-	ItemTemplate          string             `json:"itemTemplate,omitempty"`
-	ItemBlockTemplate     string             `json:"itemBlockTemplate,omitempty"`
-	IndentField           string             `json:"indentField,omitempty"`
-	IndentOffset          int                `json:"indentOffset,omitempty"`
-	MaxIndent             int                `json:"maxIndent,omitempty"`
-	CollectLinkVars       []string           `json:"collectLinkVars,omitempty"`
-	RecordFields          map[string]string  `json:"recordFields,omitempty"`
-	KeepEmptyRecordFields bool               `json:"keepEmptyRecordFields,omitempty"`
+	ItemVars              map[string]VarSpec        `json:"itemVars,omitempty"`
+	RequireItemVar        string                    `json:"requireItemVar,omitempty"`
+	Columns               []TableColumnSpec         `json:"columns,omitempty"`
+	ItemTemplate          string                    `json:"itemTemplate,omitempty"`
+	ItemBlockTemplate     string                    `json:"itemBlockTemplate,omitempty"`
+	IndentField           string                    `json:"indentField,omitempty"`
+	IndentOffset          int                       `json:"indentOffset,omitempty"`
+	MaxIndent             int                       `json:"maxIndent,omitempty"`
+	CollectLinkVars       []string                  `json:"collectLinkVars,omitempty"`
+	RecordFields          map[string]string         `json:"recordFields,omitempty"`
+	RecordTypes           map[string]RecordTypeSpec `json:"recordTypes,omitempty"`
+	KeepEmptyRecordFields bool                      `json:"keepEmptyRecordFields,omitempty"`
 
 	// Subsections rendering:
 	SubsectionHeadingTemplate    string   `json:"subsectionHeadingTemplate,omitempty"`
@@ -822,7 +824,7 @@ type CodeByPathSpec struct {
 
 // PaginationSpec populates Document.Total, Returned, Truncated, and NextCursor.
 type PaginationSpec struct {
-	TotalPath           string `json:"totalPath,omitempty"`
+	TotalPath           string `json:"totalPath,omitempty"` // numeric field, or an array whose length is the total
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`

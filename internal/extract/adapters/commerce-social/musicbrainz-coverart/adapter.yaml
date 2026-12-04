@@ -55,8 +55,52 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/coverart_archive_json
-    justification: "Emits typed boolean front and []string types slice in records[] not expressible in string-valued DSL v2 recordFields."
+    dslV2:
+      source: { kind: json }
+      guard: { requireAnyFields: [ images ] }
+      vars:
+        releaseUrl: { paths: [ release ], requireHttps: true }
+        imageCount:
+          paths: [ images ]
+          steps:
+            - { op: count }
+      emit:
+        titleTemplate: "Cover Art Archive Release Images"
+        bullets:
+          - { label: Release, template: "{releaseUrl}", whenVar: releaseUrl }
+          - { label: Images, template: "{imageCount}" }
+        linksVars: [ releaseUrl ]
+        sections:
+          - arrayPath: images
+            limit: 50
+            failIfEmptyRows: true
+            collectLinkVars: [ releaseUrl, img ]
+            itemVars:
+              id: { paths: [ id ], sliceMax: 48, trim: true }
+              img: { paths: [ image ], requireHttps: true }
+              typesJoined: { paths: [ types ], join: ", ", limit: 6 }
+              front: { paths: [ front ], sliceMax: 12, trim: true }
+              frontBool:
+                paths: [ front ]
+                steps:
+                  - { op: when, when: { op: equals, value: "true" }, then: "true", else: "false" }
+              approved: { paths: [ approved ], sliceMax: 12, trim: true }
+              comment: { paths: [ comment ], sliceMax: 120, trim: true }
+            columns:
+              - { header: ID, template: "{id}" }
+              - { header: Types, template: "{typesJoined}" }
+              - { header: Front, template: "{front}" }
+              - { header: Approved, template: "{approved}" }
+              - { header: Image URL, template: "{img}" }
+            recordFields:
+              id: "{id}"
+              front: "{frontBool}"
+              image: "{img}"
+              comment: "{comment}"
+              release: "{releaseUrl}"
+            recordTypes:
+              front: bool
+              types: { type: array, path: types, keepEmpty: true }
 
 htmlRoutes:
   - id: musicbrainz-coverart

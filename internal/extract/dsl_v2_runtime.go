@@ -361,6 +361,25 @@ func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
 	return nil
 }
 
+// validateDSLV2RecordTypesGo mirrors validateDslV2RecordTypes in hub/scripts/adapter-schema-and-docs.mjs (PRIMITIVES-RFC P1).
+func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) error {
+	if len(rt) > 64 {
+		return fmt.Errorf("%s: at most 64 typed record fields", scope)
+	}
+	for k, ts := range rt {
+		if !dsl.ValidRecordType(ts.Type) {
+			return fmt.Errorf("%s.%s.type %q must be one of string, int, number, bool, array", scope, k, ts.Type)
+		}
+		if len(ts.Path) > 256 {
+			return fmt.Errorf("%s.%s.path must be <= 256 chars", scope, k)
+		}
+		if len(ts.Sep) > 16 {
+			return fmt.Errorf("%s.%s.sep must be <= 16 chars", scope, k)
+		}
+	}
+	return nil
+}
+
 func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if depth > 4 {
 		return fmt.Errorf("%s: dslV2 variant/fallback nesting exceeds depth 4", scope)
@@ -501,7 +520,13 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.emit.bullets[%d].label: template variables ({...}) are forbidden in labels", scope, i)
 		}
 	}
+	if err := validateDSLV2RecordTypesGo(scope+".emit.recordTypes", spec.Emit.RecordTypes); err != nil {
+		return err
+	}
 	for i, sec := range spec.Emit.Sections {
+		if err := validateDSLV2RecordTypesGo(fmt.Sprintf("%s.emit.sections[%d].recordTypes", scope, i), sec.RecordTypes); err != nil {
+			return err
+		}
 		if sec.Limit < 0 || sec.Limit > dsl.MaxCollectionItems {
 			return fmt.Errorf("%s.emit.sections[%d].limit (%d) out of range 0..%d", scope, i, sec.Limit, dsl.MaxCollectionItems)
 		}

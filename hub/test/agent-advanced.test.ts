@@ -7779,3 +7779,103 @@ test('AGENT-SECURITY-REVIEW: surrogate-safe readArtifactPage, NaN offset safety,
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('AGENT-BUDGET-1: reading exactly maxPages then answering is completed; a refused page request is budget_reached', async () => {
+  const pricingHubFetch = async (_target: string, body: string) => {
+    const parsed = JSON.parse(body) as { requests: Array<{ url: string }> };
+    const reqUrl = parsed.requests[0]?.url ?? 'https://example.com/pricing';
+    return {
+      status: 200,
+      via: 'agent:site-arm64',
+      bodyText: JSON.stringify({
+        results: [
+          {
+            id: 'scrape-1',
+            url: reqUrl,
+            finalUrl: reqUrl,
+            outcome: 'ok',
+            status: 200,
+            contentType: 'text/html; charset=utf-8',
+            body: '<!doctype html><html><head><title>Pricing</title></head><body><main><h1>Self-Hosted Free</h1><p>Cost is $0 per month forever.</p></main></body></html>',
+          },
+        ],
+      }),
+    };
+  };
+  const scrapeCall = (id: string, url: string) =>
+    Response.json({
+      choices: [
+        {
+          message: {
+            role: 'assistant',
+            content: '',
+            tool_calls: [{ id, type: 'function', function: { name: 'scrape_url', arguments: JSON.stringify({ url }) } }],
+          },
+        },
+      ],
+    });
+  const answer = (text: string) => Response.json({ choices: [{ message: { role: 'assistant', content: text } }] });
+  const llmEnv = {
+    EDGEFETCH_LLM_PROVIDER: 'ollama',
+    EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1',
+    EDGEFETCH_LLM_MODEL: 'qwen2.5:7b',
+  };
+
+  // maxPages 1: one page read, then a final answer -> completed, not partial.
+  let turn = 0;
+  const exact = await startOrExecuteAgentCall({
+    payload: { prompt: 'What does the self-hosted plan cost?', urls: ['https://example.com/pricing'], maxSteps: 4, maxPages: 1 },
+    env: llmEnv,
+    executeHubFetch: pricingHubFetch,
+    selfHost: '127.0.0.1',
+    llmFetchFn: (async () => {
+      turn++;
+      return turn === 1 ? scrapeCall('tc_p1', 'https://example.com/pricing') : answer('The self-hosted plan is free: $0 per month.');
+    }) as unknown as typeof fetch,
+  });
+  assert.equal(exact.kind, 'json');
+  if (exact.kind === 'json') {
+    assert.equal(exact.body.pagesRead, 1);
+    assert.equal(exact.body.stopReason, 'completed', JSON.stringify({ stopReason: exact.body.stopReason, partial: exact.body.partial }));
+    assert.notEqual(exact.body.partial, true);
+    assert.match(String(exact.body.markdown ?? ''), /\$0 per month/);
+  }
+
+  // The model asks for a second page past maxPages 1 -> refused -> budget_reached + partial.
+  turn = 0;
+  const over = await startOrExecuteAgentCall({
+    payload: { prompt: 'What does the self-hosted plan cost?', urls: ['https://example.com/pricing'], maxSteps: 4, maxPages: 1 },
+    env: llmEnv,
+    executeHubFetch: pricingHubFetch,
+    selfHost: '127.0.0.1',
+    llmFetchFn: (async () => {
+      turn++;
+      if (turn === 1) return scrapeCall('tc_o1', 'https://example.com/pricing');
+      if (turn === 2) return scrapeCall('tc_o2', 'https://example.com/enterprise');
+      return answer('From what was read: the self-hosted plan costs $0 per month.');
+    }) as unknown as typeof fetch,
+  });
+  assert.equal(over.kind, 'json');
+  if (over.kind === 'json') {
+    assert.equal(over.body.stopReason, 'budget_reached');
+    assert.equal(over.body.partial, true);
+  }
+});
+
+test('AGENT-ROUTE-1: routedAdapters ignores filler words and routes by seed URL host first', async () => {
+  const out = await startOrExecuteAgentCall({
+    payload: {
+      prompt: 'What is the latest version of EdgeFetch listed on the site, and what is the total number of adapters listed?',
+      urls: ['https://edgefetch.dev/'],
+      maxSteps: 2,
+      maxPages: 1,
+    },
+    env: { EDGEFETCH_LLM_PROVIDER: 'ollama', EDGEFETCH_LLM_BASE_URL: 'http://127.0.0.1:11434/v1', EDGEFETCH_LLM_MODEL: 'qwen2.5:7b' },
+    executeHubFetch: async () => ({ status: 502, via: 'agent:none', bodyText: '{}' }),
+    selfHost: '127.0.0.1',
+    llmFetchFn: (async () =>
+      Response.json({ choices: [{ message: { role: 'assistant', content: 'No page was read, so I cannot say.' } }] })) as unknown as typeof fetch,
+  });
+  assert.equal(out.kind, 'json');
+  if (out.kind === 'json') assert.deepEqual(out.body.routedAdapters, [], 'zero unrelated adapters');
+});

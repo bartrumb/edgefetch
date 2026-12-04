@@ -111,6 +111,7 @@ var (
 	reSchemeDowngradeCSGo        = newLazyRegexp(`(?is)(?:scheme_downgrade|https?-to-http|scheme\s+downgrade|(?:disallowed_url|redirect).{0,140}?(?:only\s+https://|scheme\s+must\s+be\s+https|to\s+http://))`)
 	reSSRFBlockedCSGo            = newLazyRegexp(`(?is)\b(?:blocked_ssrf|ssrf)\b|forbidden\s+redirect\s+target.{0,80}?internal|non-public(?:\s+ip|\s+peer|\s+address)?|metadata\s+(?:ip|endpoint|address|service)|private\s+(?:ip|network|address)|loopback\s+(?:ip|address)|link-local\s+(?:ip|address)|disallowed_url|resolved\s+to\s+(?:a\s+)?(?:private|loopback|link-local|reserved|non-public|internal)`)
 	reRobotsUnreachableCSGo      = newLazyRegexp(`(?is)robots\.txt.{0,180}?(?:unreachable|timed out|returned http (?:5\d\d|429)|budget exhausted|redirect failed|unexpected http)`)
+	reRobots429CSGo              = newLazyRegexp(`(?is)robots\.txt.{0,180}?returned (?:unexpected )?http 429\b`)
 	reContentSignalCSGo          = newLazyRegexp(`(?i)content-signal|ai-input\s*=\s*no`)
 	reDisallowsPathInRobotsCSGo  = newLazyRegexp(`(?i)disallows\s+this\s+path\s+in\s+robots\.txt`)
 	reAggregatorSugCSGo          = newLazyRegexp(`(?i)aggregator|go\s+directly\s+to\s+the\s+employer|board\s+instead\s+of\s+job\s+boards`)
@@ -4062,6 +4063,15 @@ func buildDefaultBlockedSuggestionCSGo(host, pathname, reason string) string {
 
 // RefineBlockedInfo normalizes block metadata across SSRF, HTTPS->HTTP scheme downgrades, RFC 9309 §2.3.1.4
 // `robots_unreachable`, non-challenge HTTP 429 rate limits, iCIMS ATS portals, robots disallows, and WAF challenges.
+// robotsUnreachableSuggestion explains a `robots_unreachable` block. An HTTP 429 on /robots.txt is reported as
+// rate limiting rather than "timed out or returned 5xx" (both assume disallow temporarily per RFC 9309 §2.3.1.4).
+func robotsUnreachableSuggestion(labelHost, diag string) string {
+	if reRobots429CSGo.MatchString(diag) {
+		return labelHost + "'s /robots.txt is rate-limited (429) (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry after a pause."
+	}
+	return labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry shortly."
+}
+
 func RefineBlockedInfo(urlStr string, status int, outcome string, waf *WAFMatch, existingSuggestion string) BlockedRefinement {
 	host := ""
 	pathname := ""
@@ -4109,7 +4119,7 @@ func RefineBlockedInfo(urlStr string, status int, outcome string, waf *WAFMatch,
 			Reason:     "robots_unreachable",
 			Host:       labelHost,
 			Retryable:  true,
-			Suggestion: labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry shortly.",
+			Suggestion: robotsUnreachableSuggestion(labelHost, diag),
 		}
 	}
 
@@ -4303,7 +4313,7 @@ func RefineBlockedInfoMap(in RefineBlockedMapInput) map[string]any {
 		return map[string]any{
 			"reason":     "robots_unreachable",
 			"host":       labelHost,
-			"suggestion": labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry shortly.",
+			"suggestion": robotsUnreachableSuggestion(labelHost, probStr),
 		}
 	}
 

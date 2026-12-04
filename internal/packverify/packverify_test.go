@@ -2,12 +2,14 @@ package packverify
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -116,6 +118,29 @@ func frozenPackVectorBaseline(t *testing.T, vectorsPath string) []byte {
 	}
 	t.Fatalf("%s has no `valid` vector to recover the frozen baseline from", vectorsPath)
 	return nil
+}
+
+// packVectorsComparable encodes fx with every PayloadGzipBase64 replaced by the SHA-256 of its decompressed bytes.
+func packVectorsComparable(t *testing.T, fx PackVectorsFixture) []byte {
+	t.Helper()
+	norm := fx
+	norm.Vectors = append([]PackVectorEntry(nil), fx.Vectors...)
+	for i := range norm.Vectors {
+		gz, err := base64.StdEncoding.DecodeString(norm.Vectors[i].PayloadGzipBase64)
+		if err != nil {
+			t.Fatalf("vector %q: decode PayloadGzipBase64: %v", norm.Vectors[i].ID, err)
+		}
+		zr, err := gzip.NewReader(bytes.NewReader(gz))
+		if err != nil {
+			t.Fatalf("vector %q: gzip header: %v", norm.Vectors[i].ID, err)
+		}
+		h := sha256.New()
+		if _, err := io.Copy(h, zr); err != nil {
+			t.Fatalf("vector %q: gunzip payload: %v", norm.Vectors[i].ID, err)
+		}
+		norm.Vectors[i].PayloadGzipBase64 = "gunzip-sha256:" + hex.EncodeToString(h.Sum(nil))
+	}
+	return []byte(marshalCompactJSON(t, norm))
 }
 
 func buildCrossLanguageVectorsFixture(t *testing.T, rawBase []byte) PackVectorsFixture {
@@ -460,13 +485,15 @@ func TestSharedCrossLanguagePackVectors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s (run with EDGEFETCH_GENERATE_PACK_VECTORS=1 to generate): %v", vectorsPath, err)
 	}
-	if !bytes.Equal(bytes.ReplaceAll(diskBytes, []byte("\r\n"), []byte("\n")), wantBytes) {
-		t.Fatalf("%s is out of sync with buildCrossLanguageVectorsFixture; regenerate with EDGEFETCH_GENERATE_PACK_VECTORS=1", vectorsPath)
-	}
-
 	var fx PackVectorsFixture
 	if err := json.Unmarshal(diskBytes, &fx); err != nil {
 		t.Fatalf("decode %s: %v", vectorsPath, err)
+	}
+	// compress/flate output is not stable across Go releases (local 1.26 vs CI 1.27 differ), so gzip payloads
+	// are compared by their decompressed content. Everything signed (payloadSha256, payloadBytes, envelopes,
+	// preimages) hashes the raw JSON and is still compared byte for byte.
+	if !bytes.Equal(packVectorsComparable(t, fx), packVectorsComparable(t, expectedFixture)) {
+		t.Fatalf("%s is out of sync with buildCrossLanguageVectorsFixture; regenerate with EDGEFETCH_GENERATE_PACK_VECTORS=1", vectorsPath)
 	}
 	if len(fx.Vectors) != 11 {
 		t.Fatalf("expected 11 vectors in pack_vectors.json, got %d", len(fx.Vectors))

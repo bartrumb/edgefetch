@@ -78,6 +78,40 @@
     "ok": false
   },
   {
+    "fixture": "most-popular.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New York Times API",
+      "markdown": "# New York Times API\n\n| Headline | Section | Published | URL |\n| --- | --- | --- | --- |\n| Synthetic Popular Story | Technology | 2026-11-20 | https://www.nytimes.com/2026/11/20/technology/popular.html |\n| Another Synthetic Story | Opinion | 2026-11-19 | https://www.nytimes.com/2026/11/19/opinion/another.html |",
+      "links": [
+        "https://www.nytimes.com/2026/11/20/technology/popular.html",
+        "https://www.nytimes.com/2026/11/19/opinion/another.html"
+      ],
+      "records": [
+        {
+          "abstract": "A synthetic most-viewed abstract.",
+          "author": "By Sample Writer",
+          "publishedAt": "2026-11-20",
+          "section": "Technology",
+          "source": "nyt-api",
+          "title": "Synthetic Popular Story",
+          "url": "https://www.nytimes.com/2026/11/20/technology/popular.html"
+        },
+        {
+          "publishedAt": "2026-11-19",
+          "section": "Opinion",
+          "source": "nyt-api",
+          "title": "Another Synthetic Story",
+          "url": "https://www.nytimes.com/2026/11/19/opinion/another.html"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "top-stories-multi.json",
     "case": "positive",
     "ok": true,

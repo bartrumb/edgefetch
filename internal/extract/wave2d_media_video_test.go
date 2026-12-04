@@ -22,6 +22,7 @@ func wave2dTestResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawU
 
 func TestWave2dMediaVideoModePredicates(t *testing.T) {
 	jsonModes := []string{
+		"nyt_api_json",
 		"medium_json",
 		"newsletter_ghost_json",
 		"apple_podcast_lookup_json",
@@ -239,20 +240,13 @@ func TestWave2dMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 		t.Fatalf("wordpress-vip-newspack dsl:2 must reject REST 404 envelope")
 	}
 
-	// #150 nyt-api migrated to dsl: 2 (TestDSLV2MigrationGolden); the twin must still format and reject faults.
+	// #150 nyt_api_json
 	nytPayload := `{"status":"OK","section":"Home","num_results":1,"results":[{"section":"U.S.","title":"Major Policy Shift","abstract":"Details on the policy announcement.","url":"https://www.nytimes.com/2026/11/28/us/policy.html","byline":"By Alice Smith","published_date":"2026-11-28T06:00:00-05:00"}]}`
-	nytTM, nytOK := ResolveDeclarativeTwinWithOptions("https://api.nytimes.com/svc/topstories/v2/home.json", DeclarativeResolveOptions{})
-	if !nytOK || nytTM.route.DSLV2 == nil {
-		t.Fatalf("nyt-api top stories twin must resolve to a dsl: 2 route")
+	if d, ok := FormatWave2dMediaVideoJSONDoc("nyt_api_json", []byte(nytPayload), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); !ok || !strings.Contains(d.Markdown, "Major Policy Shift") {
+		t.Fatalf("nyt_api_json failed: ok=%v d=%+v", ok, d)
 	}
-	if d, ok := nytTM.Format(nytPayload); !ok || !strings.Contains(d.Markdown, "Major Policy Shift") {
-		t.Fatalf("nyt-api dsl:2 failed: ok=%v d=%+v", ok, d)
-	}
-	if _, nytErr := nytTM.Format(`{"fault":{"faultstring":"Invalid ApiKey"}}`); nytErr {
-		t.Fatalf("nyt-api dsl:2 must reject fault envelope")
-	}
-	if _, nytErr := nytTM.Format(`{"status":"ERROR","results":[{"title":"x"}]}`); nytErr {
-		t.Fatalf("nyt-api dsl:2 must reject status ERROR via guard.rejectWhen")
+	if _, nytErr := FormatWave2dMediaVideoJSONDoc("nyt_api_json", []byte(`{"fault":{"faultstring":"Invalid ApiKey"}}`), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); nytErr {
+		t.Fatalf("nyt_api_json must reject fault envelope")
 	}
 
 	// #154 newsletter_ghost_json

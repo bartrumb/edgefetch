@@ -27,6 +27,7 @@ Official NYT Developer API (Article Search, Top Stories, Most Popular) with NYT_
 
 - [`fixtures/article-search.json`](./fixtures/article-search.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/most-popular.json`](./fixtures/most-popular.json)
 - [`fixtures/top-stories-multi.json`](./fixtures/top-stories-multi.json)
 
 ```bash

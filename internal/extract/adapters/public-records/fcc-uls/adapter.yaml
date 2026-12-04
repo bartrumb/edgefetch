@@ -26,8 +26,76 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/fcc_uls_json
-    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
+    dslV2:
+      guard:
+        rejectJsonError: true
+      # Socrata /resource/ endpoints return a root row array.
+      source: { kind: json, json: { wrapRootArrayAs: rows } }
+      collections:
+        # Newest row per date-field family (ULS application rows use u_status_date; license datasets grant/expired dates).
+        newestStatus: { arrayPath: rows, sort: [ { field: u_status_date, dir: desc, type: date } ] }
+        newestGrant: { arrayPath: rows, sort: [ { field: grant_date, dir: desc, type: date } ] }
+        newestExpired: { arrayPath: rows, sort: [ { field: expired_date, dir: desc, type: date } ] }
+      vars:
+        latest:
+          paths: [ newestStatus.0.u_status_date, newestGrant.0.grant_date, newestExpired.0.expired_date ]
+          steps: [ { op: formatDate, date: { output: isoDate } } ]
+      emit:
+        titleTemplate: "FCC ULS Licensing Records"
+        descriptionTemplate: "FCC ULS licensing & dataset records ({_returned} shown)."
+        publishedTimeVar: latest
+        bullets:
+          - label: Source
+            template: "FCC Universal Licensing System / Open Data (`{host}`)"
+          - label: Latest Date
+            template: "{latest}"
+            whenVar: latest
+        sections:
+          - arrayPath: rows
+            # Rows need a call sign, licensee or FRN.
+            filter:
+              any:
+                - { field: u_call_sign, op: truthy }
+                - { field: call_sign, op: truthy }
+                - { field: callsign, op: truthy }
+                - { field: u_license_name, op: truthy }
+                - { field: license_name, op: truthy }
+                - { field: lic_name, op: truthy }
+                - { field: entity_name, op: truthy }
+                - { field: u_frns, op: truthy }
+                - { field: frn, op: truthy }
+            limit: 25
+            requireItemVar: hasKey
+            failIfEmptyRows: true
+            tableSeparator: compact
+            itemVars:
+              callSign: { paths: [ u_call_sign, call_sign, callsign ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              licensee: { paths: [ u_license_name, license_name, lic_name, entity_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+              frn: { paths: [ u_frns, frn ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              hasKey: { coalesceVars: [ callSign, licensee, frn ] }
+              status: { paths: [ u_application_status, status_desc, license_status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+              city: { paths: [ u_location_city, city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              state: { paths: [ u_location_state, state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+              location: { template: "{city}, {state}", whenAnyVars: [ city, state ], steps: [ { op: trimPrefix, prefix: ", " }, { op: trimSuffix, suffix: ", " } ] }
+              date: { paths: [ u_status_date, grant_date, expired_date ], steps: [ { op: formatDate, date: { output: isoDate } } ] }
+              callCell: { coalesceVars: [ callSign ], default: "-" }
+            columns:
+              - { header: Call Sign, template: "`{callCell}`" }
+              - { header: Licensee, template: "{licensee}", emptyValue: "-" }
+              - { header: FRN, template: "{frn}", emptyValue: "-" }
+              - { header: Status, template: "{status}", emptyValue: "-" }
+              - { header: Service / Location, template: "{location}", emptyValue: "-" }
+            recordFields:
+              source: "fcc-uls"
+              callSign: "{callSign}"
+              licensee: "{licensee}"
+              frn: "{frn}"
+              status: "{status}"
+              location: "{location}"
+              date: "{date}"
+        pagination:
+          totalFromCollection: true
+          omitFalseTruncated: true
 
   - match:
       hosts:

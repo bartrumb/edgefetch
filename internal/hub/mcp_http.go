@@ -414,6 +414,14 @@ func (h *RouteHandler) dispatchMCPMessage(
 			cp.Arguments = map[string]any{}
 		}
 		toolRes := h.executeMCPToolCall(ctx, hdr, cp.Name, cp.Arguments, p)
+		if !isDispatchableMCPTool(cp.Name) {
+			// The hub keeps no per-session state, so a tool it lists keeps working across restarts and deploys. A
+			// name it does not have usually comes from a client's tools/list cached before a deploy renamed or
+			// removed it (listChanged is false), so ask the client to re-initialize instead of a bare result.
+			return mcpJSONRPCError(id, -32602,
+				"Unknown tool: "+cp.Name+". This hub does not provide it (its tools may have changed in a deploy); re-initialize the MCP session and call tools/list again.",
+				map[string]any{"error": "unknown_tool", "tool": cp.Name, "reinitialize": true, "tools": CanonicalMCPToolNames}), http.StatusOK
+		}
 		return mcpJSONRPCResult(id, addModern(toolRes)), http.StatusOK
 
 	default:

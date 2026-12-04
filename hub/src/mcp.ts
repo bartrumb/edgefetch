@@ -3236,6 +3236,19 @@ async function dispatchRpcMessage(
           ...(unknownArgs.length > 0 ? { unknownArguments: unknownArgs.map((u) => u.name).join(',').slice(0, 256) } : {}),
         }),
       });
+      if (!Object.hasOwn(MCP_TOOL_SCHEMAS, toolName)) {
+        // The hub keeps no per-session state, so a tool it lists keeps working across deploys. A name it does not
+        // have usually comes from a client's tools/list cached before a deploy renamed or removed it (the hub
+        // advertises listChanged: false), so tell the client to re-initialize instead of returning a bare result.
+        return {
+          body: jsonRpcError(
+            id,
+            -32602,
+            `Unknown tool: ${toolName}. This hub does not provide it (its tools may have changed in a deploy); re-initialize the MCP session and call tools/list again.`,
+            { error: 'unknown_tool', tool: toolName, reinitialize: true, tools: buildToolDefinitions(deps).map((t) => t.name) },
+          ),
+        };
+      }
       return { body: jsonRpcResult(id, { ...modernMeta, ...out }) };
     }
     default:

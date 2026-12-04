@@ -140,7 +140,7 @@ export const VALID_JSON_MODES = new Set([
   'municode_json', 'musicbrainz_json', 'nasa_ads_json', 'nasa_apis_json', 'nasdaq_data_link_json',
   'national_archives_json', 'ncaa_espn_json', 'nces_ipeds_json', 'neogov_json',
   'newsletter_ghost_json', 'nhl_api_json', 'nih_reporter_json', 'noaa_ncei_cdo_json', 'noaa_tides_json',
-  'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json', 'nsf_awards_json',
+  'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json',
   'nuget_registration', 'nyt_api_json', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
   'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
   'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',

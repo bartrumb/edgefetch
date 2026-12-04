@@ -1,0 +1,160 @@
+[
+  {
+    "fixture": "award-single-parts.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Synthetic Workshop on Open Data",
+      "description": "This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description trunca...",
+      "author": "Riley Sample",
+      "publishedTime": "2026-01-05",
+      "markdown": "# Synthetic Workshop on Open Data\n\n- **NSF Award ID**: `2400200`\n- **Principal Investigator**: Riley Sample\n- **Awardee**: Example College\n- **Program**: Synthetic Program\n- **Obligated Amount**: $75,000\n- **Award Date**: 2026-01-05\n- **Start Date**: 2026-02-01\n\n## Abstract\n\nThis synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs.",
+      "links": [
+        "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2400200"
+      ],
+      "records": [
+        {
+          "abstract": "This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs.",
+          "agency": "NSF",
+          "awardId": "2400200",
+          "awardeeName": "Example College",
+          "date": "2026-01-05",
+          "fundsObligatedAmt": "$75,000",
+          "principalInvestigator": "Riley Sample",
+          "program": "Synthetic Program",
+          "source": "nsf-awards",
+          "startDate": "2026-02-01",
+          "title": "Synthetic Workshop on Open Data",
+          "url": "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2400200"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "awards-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NSF Awards Search",
+      "markdown": "# NSF Awards Search\n\n| Award ID | Title | Awardee | PI | Amount |\n| --- | --- | --- | --- | --- |\n| 2400101 | Synthetic Quantum Sensing Testbed [Phase I] | Example State University | Alex Placeholder | $499,999 |\n| 2400102 | Synthetic Coastal Ecology Network | Example Marine Institute | Sam Fixture | $1,200 |",
+      "links": [
+        "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2400101",
+        "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2400102"
+      ],
+      "records": [
+        {
+          "abstract": "A synthetic abstract used only for fixture coverage.",
+          "agency": "NSF",
+          "awardId": "2400101",
+          "awardeeName": "Example State University",
+          "date": "2026-07-01",
+          "expDate": "2029-08-31",
+          "fundsObligatedAmt": "$499,999",
+          "location": "SPRINGFIELD, IL",
+          "principalInvestigator": "Alex Placeholder",
+          "program": "QII-Testbeds",
+          "source": "nsf-awards",
+          "startDate": "2026-09-01",
+          "title": "Synthetic Quantum Sensing Testbed [Phase I]",
+          "url": "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2400101"
+        },
+        {
+          "agency": "NSF",
+          "awardId": "2400102",
+          "awardeeName": "Example Marine Institute",
+          "date": "2026-06-15",
+          "fundsObligatedAmt": "$1,200",
+          "principalInvestigator": "Sam Fixture",
+          "source": "nsf-awards",
+          "startDate": "2026-07-01",
+          "title": "Synthetic Coastal Ecology Network",
+          "url": "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2400102"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "awards-list.json",
+    "case": "negative:service-notification",
+    "ok": false
+  },
+  {
+    "fixture": "awards-list.json",
+    "case": "negative:empty-awards",
+    "ok": false
+  },
+  {
+    "fixture": "awards-list.json",
+    "case": "negative:only-untitled",
+    "ok": false
+  },
+  {
+    "fixture": "awards-list.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EPSCoR Graduate Fellowship Program (EGFP): Fueling the Research Pathway",
+      "description": "The National Science Foundation supports graduate fellowships for eligible applicants in EPSCoR jurisdictions.",
+      "author": "Dana Q. Example",
+      "publishedTime": "2026-08-25",
+      "markdown": "# EPSCoR Graduate Fellowship Program (EGFP): Fueling the Research Pathway\n\n- **NSF Award ID**: `2535346`\n- **Principal Investigator**: Dana Q. Example\n- **Awardee**: University of Nebraska-Lincoln\n- **Location**: LINCOLN, NE\n- **Program**: EGF-EPSCoR Graduate Fellowship\n- **Obligated Amount**: $1,749,000\n- **Award Date**: 2026-08-25\n- **Term**: 2027-03-15 to 2030-02-28\n\n## Abstract\n\nThe National Science Foundation supports graduate fellowships for eligible applicants in EPSCoR jurisdictions.",
+      "links": [
+        "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346"
+      ],
+      "records": [
+        {
+          "abstract": "The National Science Foundation supports graduate fellowships for eligible applicants in EPSCoR jurisdictions.",
+          "agency": "NSF",
+          "awardId": "2535346",
+          "awardeeName": "University of Nebraska-Lincoln",
+          "date": "2026-08-25",
+          "expDate": "2030-02-28",
+          "fundsObligatedAmt": "$1,749,000",
+          "location": "LINCOLN, NE",
+          "principalInvestigator": "Dana Q. Example",
+          "program": "EGF-EPSCoR Graduate Fellowship",
+          "source": "nsf-awards",
+          "startDate": "2027-03-15",
+          "title": "EPSCoR Graduate Fellowship Program (EGFP): Fueling the Research Pathway",
+          "url": "https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-award-array-200",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-csr-spa-shell",
+    "ok": false
+  }
+]

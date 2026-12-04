@@ -197,7 +197,6 @@ func IsWave3ScholarlyJSONMode(mode string) bool {
 		"ror_json",
 		"nasa_ads_json",
 		"nih_reporter_json",
-		"nsf_awards_json",
 		"doe_osti_json",
 		"research_repo_pack_json":
 		return true
@@ -231,7 +230,7 @@ func wave3ScholarlyDefaultExtractorID(mode string) string {
 		return "nasa-ads"
 	case "nih_reporter_html", "nih_reporter_json":
 		return "nih-reporter"
-	case "nsf_awards_html", "nsf_awards_json":
+	case "nsf_awards_html":
 		return "nsf-awards"
 	case "doe_osti_html", "doe_osti_json":
 		return "doe-osti"
@@ -355,8 +354,6 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 		doc, handled = wave3ScholarlyFormatNASAADSJSON(parsed, origURL)
 	case "nih_reporter_json":
 		doc, handled = wave3ScholarlyFormatNIHReporterJSON(parsed, origURL)
-	case "nsf_awards_json":
-		doc, handled = wave3ScholarlyFormatNSFAwardsJSON(parsed, origURL)
 	case "doe_osti_json":
 		doc, handled = wave3ScholarlyFormatDOEOSTIJSON(parsed, origURL)
 	case "research_repo_pack_json":
@@ -2374,168 +2371,6 @@ func wave3ScholarlyFormatNIHReporterJSON(parsed any, origURL string) (*Declarati
 }
 
 // ── #310 NSF Awards JSON ────────────────────────────────────────────────────────────────────────
-
-func wave3ScholarlyFormatNSFAwardsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
-		return nil, false
-	}
-	resp := wave3ScholarlyMapAt(m, "response")
-	if resp == nil {
-		return nil, false
-	}
-	if sn, exists := resp["serviceNotification"]; exists && sn != nil {
-		if arr, okSN := sn.([]any); okSN && len(arr) > 0 {
-			return nil, false
-		}
-	}
-	awards, okA := resp["award"].([]any)
-	if !okA || len(awards) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, av := range awards {
-		if len(recs) >= wave3ScholarlyMaxRecords {
-			break
-		}
-		am, okAM := av.(map[string]any)
-		if !okAM {
-			continue
-		}
-		id := wave3ScholarlyPlain(am["id"], 24)
-		title := wave3ScholarlyPlain(am["title"], 280)
-		if id == "" || title == "" {
-			continue
-		}
-		agency := wave3ScholarlyPlain(am["agency"], 32)
-		awardee := wave3ScholarlyFirstNonEmpty(wave3ScholarlyPlain(am["awardeeName"], 140), wave3ScholarlyPlain(am["awardee"], 140))
-		city := wave3ScholarlyPlain(am["awardeeCity"], 64)
-		state := wave3ScholarlyPlain(am["awardeeStateCode"], 16)
-		pi := wave3ScholarlyPlain(am["pdPIName"], 100)
-		if pi == "" {
-			pi = strings.TrimSpace(wave3ScholarlyPlain(am["piFirstName"], 50) + " " + wave3ScholarlyPlain(am["piLastName"], 50))
-		}
-		amt := wave3ScholarlyFormatAmount(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(am["fundsObligatedAmt"]), wave3ScholarlyStringVal(am["estimatedTotalAmt"])))
-		date := wave3ScholarlyNormalizeDate(wave3ScholarlyStringVal(am["date"]))
-		startDate := wave3ScholarlyNormalizeDate(wave3ScholarlyStringVal(am["startDate"]))
-		expDate := wave3ScholarlyNormalizeDate(wave3ScholarlyStringVal(am["expDate"]))
-		prog := wave3ScholarlyPlain(am["fundProgramName"], 140)
-		abstract := wave3ScholarlyPlain(am["abstractText"], 3500)
-		awardURL := "https://www.nsf.gov/awardsearch/show-award?AWD_ID=" + url.QueryEscape(id)
-		wave3ScholarlyAddLink(&links, seen, awardURL, origURL)
-
-		rec := map[string]any{
-			"source":  "nsf-awards",
-			"awardId": id,
-			"title":   title,
-		}
-		if agency != "" {
-			rec["agency"] = agency
-		}
-		if awardee != "" {
-			rec["awardeeName"] = awardee
-		}
-		if pi != "" {
-			rec["principalInvestigator"] = pi
-		}
-		if amt != "" {
-			rec["fundsObligatedAmt"] = "$" + amt
-		}
-		if date != "" {
-			rec["date"] = date
-		}
-		if startDate != "" {
-			rec["startDate"] = startDate
-		}
-		if expDate != "" {
-			rec["expDate"] = expDate
-		}
-		if prog != "" {
-			rec["program"] = prog
-		}
-		if city != "" && state != "" {
-			rec["location"] = city + ", " + state
-		}
-		if abstract != "" {
-			rec["abstract"] = abstract
-		}
-		rec["url"] = awardURL
-		recs = append(recs, rec)
-		amtDisp := ""
-		if amt != "" {
-			amtDisp = "$" + amt
-		}
-		rows = append(rows, []string{id, title, awardee, pi, amtDisp})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	if len(recs) == 1 {
-		r := recs[0]
-		title := wave3ScholarlyStringVal(r["title"])
-		var bullets []string
-		bullets = append(bullets, "- **NSF Award ID**: `"+wave3ScholarlyStringVal(r["awardId"])+"`")
-		if pi := wave3ScholarlyStringVal(r["principalInvestigator"]); pi != "" {
-			bullets = append(bullets, "- **Principal Investigator**: "+pi)
-		}
-		if aw := wave3ScholarlyStringVal(r["awardeeName"]); aw != "" {
-			bullets = append(bullets, "- **Awardee**: "+aw)
-		}
-		if loc := wave3ScholarlyStringVal(r["location"]); loc != "" {
-			bullets = append(bullets, "- **Location**: "+loc)
-		}
-		if prog := wave3ScholarlyStringVal(r["program"]); prog != "" {
-			bullets = append(bullets, "- **Program**: "+prog)
-		}
-		if amt := wave3ScholarlyStringVal(r["fundsObligatedAmt"]); amt != "" {
-			bullets = append(bullets, "- **Obligated Amount**: "+amt)
-		}
-		if d := wave3ScholarlyStringVal(r["date"]); d != "" {
-			bullets = append(bullets, "- **Award Date**: "+d)
-		}
-		if sd := wave3ScholarlyStringVal(r["startDate"]); sd != "" {
-			ed := wave3ScholarlyStringVal(r["expDate"])
-			if ed != "" {
-				bullets = append(bullets, "- **Term**: "+sd+" to "+ed)
-			} else {
-				bullets = append(bullets, "- **Start Date**: "+sd)
-			}
-		}
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-		abs := wave3ScholarlyStringVal(r["abstract"])
-		if abs != "" {
-			blocks = append(blocks, "## Abstract\n\n"+abs)
-		}
-		desc := abs
-		desc = wave3ScholarlyTruncateDesc(desc)
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Description:   desc,
-			Author:        wave3ScholarlyStringVal(r["principalInvestigator"]),
-			PublishedTime: wave3ScholarlyStringVal(r["date"]),
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Links:         links,
-			Records:       recs,
-			Total:         wave3ScholarlyIntPtr(1),
-			Returned:      wave3ScholarlyIntPtr(1),
-		}, true
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:    "NSF Awards Search",
-		Markdown: "# NSF Awards Search\n\n" + formatDeclarativeGFMTable([]string{"Award ID", "Title", "Awardee", "PI", "Amount"}, rows),
-		Links:    links,
-		Records:  recs,
-		Total:    wave3ScholarlyIntPtr(len(recs)),
-		Returned: wave3ScholarlyIntPtr(len(recs)),
-	}, true
-}
 
 // ── #311 DOE OSTI JSON ──────────────────────────────────────────────────────────────────────────
 

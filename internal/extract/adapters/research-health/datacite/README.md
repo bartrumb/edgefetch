@@ -20,7 +20,7 @@ Extracts DataCite JSON:API DOI metadata (titles, creators, publisher, resourceTy
 |---|---|---|---|---|
 | `twin` | `datacite#twin-0` | `/dois/{doi...}` \| equals: `/dois` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `datacite#twin-1` | hosts: `commons.datacite.org`, `/doi.org/{doi...}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `datacite` | hosts: `commons.datacite.org` | `legacy/datacite_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2923-L3068)) | Migrate me: `needs-primitive:date-format` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/datacite_html) lacks a dedicated HTML fixture. |
+| `html` | `datacite` | hosts: `commons.datacite.org` | `legacy/datacite_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2758-L2903)) | Migrate me: `needs-primitive:date-format` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/datacite_html) lacks a dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

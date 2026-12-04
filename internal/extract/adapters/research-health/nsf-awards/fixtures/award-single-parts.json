@@ -1,0 +1,14 @@
+{
+  "adapterId": "nsf-awards",
+  "mode": "twin",
+  "inputUrl": "https://api.nsf.gov/services/v1/awards/2400200.json",
+  "expectedFetchUrl": "https://api.nsf.gov/services/v1/awards/2400200.json",
+  "mockPayload": "{\"response\":{\"award\":[{\"id\":\"2400200\",\"agency\":\"NSF\",\"title\":\"Synthetic Workshop on <b>Open</b> Data\",\"awardeeName\":\"Example College\",\"awardeeCity\":\"AUSTIN\",\"piFirstName\":\"Riley\",\"piLastName\":\"Sample\",\"estimatedTotalAmt\":\"75000\",\"date\":\"1/5/2026\",\"startDate\":\"02/01/2026\",\"fundProgramName\":\"Synthetic Program\",\"abstractText\":\"This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs. This synthetic abstract is intentionally long so that the description truncation path runs.\"}]}}",
+  "expectTitleIncludes": "Synthetic Workshop",
+  "expectMarkdownIncludes": [
+    "2400200",
+    "Riley Sample",
+    "$75,000"
+  ],
+  "negativeCases": []
+}

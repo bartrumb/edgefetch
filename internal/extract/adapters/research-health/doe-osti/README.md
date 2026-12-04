@@ -19,9 +19,9 @@ Extracts U.S. Department of Energy scientific and technical records from www.ost
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `doe-osti#twin-0` | hosts: `www.osti.gov, osti.gov`, prefix: `/api/v1/records` | `legacy/doe_osti_json` ([wave3ScholarlyFormatDOEOSTIJSON](../../../wave3_scholarly.go#L2542-L2720)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing |
-| `twin` | `doe-osti#twin-1` | hosts: `www.osti.gov, osti.gov`, `/biblio/{ostiId}` | `legacy/doe_osti_json` ([wave3ScholarlyFormatDOEOSTIJSON](../../../wave3_scholarly.go#L2542-L2720)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing |
-| `html` | `doe-osti` | hosts: `www.osti.gov, osti.gov`, prefix: `/biblio/` | `legacy/doe_osti_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2923-L3068)) | Migrate me: `needs-primitive:date-format` — custom OSTI citation_meta + dt/dd bibliographic table parser with SPA shell guard |
+| `twin` | `doe-osti#twin-0` | hosts: `www.osti.gov, osti.gov`, prefix: `/api/v1/records` | `legacy/doe_osti_json` ([wave3ScholarlyFormatDOEOSTIJSON](../../../wave3_scholarly.go#L2377-L2555)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing |
+| `twin` | `doe-osti#twin-1` | hosts: `www.osti.gov, osti.gov`, `/biblio/{ostiId}` | `legacy/doe_osti_json` ([wave3ScholarlyFormatDOEOSTIJSON](../../../wave3_scholarly.go#L2377-L2555)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing |
+| `html` | `doe-osti` | hosts: `www.osti.gov, osti.gov`, prefix: `/biblio/` | `legacy/doe_osti_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2758-L2903)) | Migrate me: `needs-primitive:date-format` — custom OSTI citation_meta + dt/dd bibliographic table parser with SPA shell guard |
 
 ## Fixtures & Testing
 

@@ -19,9 +19,9 @@ Extracts Research Organization Registry (ROR) v2 organization records, domains, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ror#twin-0` | hosts: `api.ror.org`, prefix: `/v2/organizations` | `legacy/ror_json` ([wave3ScholarlyFormatRORJSON](../../../wave3_scholarly.go#L1679-L1869)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: polymorphic single-organization vs search-items ROR v2 external_ids (GRID/ISNI/Wikidata) and display-name prioritization |
-| `twin` | `ror#twin-1` | hosts: `ror.org, www.ror.org`, `/{rorId}` | `legacy/ror_json` ([wave3ScholarlyFormatRORJSON](../../../wave3_scholarly.go#L1679-L1869)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: polymorphic single-organization vs search-items ROR v2 external_ids (GRID/ISNI/Wikidata) and display-name prioritization |
-| `html` | `ror` | hosts: `ror.org, www.ror.org` | `legacy/ror_html` ([wave3ScholarlyExtractRORHTML](../../../wave3_scholarly.go#L3164-L3193)) | Migrate me: `needs-primitive:negative-shell-guard` — Vercel bot challenge guard with ROR HTML metadata fallback |
+| `twin` | `ror#twin-0` | hosts: `api.ror.org`, prefix: `/v2/organizations` | `legacy/ror_json` ([wave3ScholarlyFormatRORJSON](../../../wave3_scholarly.go#L1676-L1866)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: polymorphic single-organization vs search-items ROR v2 external_ids (GRID/ISNI/Wikidata) and display-name prioritization |
+| `twin` | `ror#twin-1` | hosts: `ror.org, www.ror.org`, `/{rorId}` | `legacy/ror_json` ([wave3ScholarlyFormatRORJSON](../../../wave3_scholarly.go#L1676-L1866)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: polymorphic single-organization vs search-items ROR v2 external_ids (GRID/ISNI/Wikidata) and display-name prioritization |
+| `html` | `ror` | hosts: `ror.org, www.ror.org` | `legacy/ror_html` ([wave3ScholarlyExtractRORHTML](../../../wave3_scholarly.go#L2999-L3028)) | Migrate me: `needs-primitive:negative-shell-guard` — Vercel bot challenge guard with ROR HTML metadata fallback |
 
 ## Fixtures & Testing
 

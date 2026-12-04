@@ -605,7 +605,6 @@ export type DeclarativeJsonMode =
   | 'ror_json'
   | 'nasa_ads_json'
   | 'nih_reporter_json'
-  | 'nsf_awards_json'
   | 'doe_osti_json'
   | 'research_repo_pack_json'
   | 'cisa_kev_json'

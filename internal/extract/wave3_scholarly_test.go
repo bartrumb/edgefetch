@@ -322,14 +322,6 @@ func TestWave3ScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("nih_reporter_json must reject empty results")
 	}
 
-	// #310 nsf_awards_json
-	if _, ok := FormatWave3ScholarlyJSONMode("nsf_awards_json", []byte(`{"response":{"award":[{"id":"2535346","title":"EPSCoR Fellowship","awardeeName":"University of Nebraska-Lincoln","pdPIName":"Brigitte Tenhumberg","fundsObligatedAmt":"1749000","date":"08/25/2026"}]}}`), nil, "https://api.nsf.gov/services/v1/awards/2535346.json"); !ok {
-		t.Fatalf("nsf_awards_json failed")
-	}
-	if _, neg := FormatWave3ScholarlyJSONMode("nsf_awards_json", []byte(`{"response":{"award":[]}}`), nil, "https://api.nsf.gov/services/v1/awards/2100001.json"); neg {
-		t.Fatalf("nsf_awards_json must reject empty award array")
-	}
-
 	// #311 doe_osti_json (both array and single object!)
 	if _, ok := FormatWave3ScholarlyJSONMode("doe_osti_json", []byte(`[{"osti_id":"1800000","title":"Wigner Solid Melting","doi":"10.1103/physrevlett.125.036601","publication_date":"2020-07-14T00:00:00Z"}]`), nil, "https://www.osti.gov/api/v1/records/1800000"); !ok {
 		t.Fatalf("doe_osti_json root array failed")

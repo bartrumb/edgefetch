@@ -1055,7 +1055,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	footerItalic := ""
 	if emit.FooterItalicTemplate != "" && (emit.FooterItalicWhenVar == "" || lookup(emit.FooterItalicWhenVar) != "") {
 		rawFooter := expandInline(emit.FooterItalicTemplate)
-		footerItalic = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`).Replace(rawFooter)
+		footerItalic = footerItalicReplacer.Replace(rawFooter)
 	}
 
 	intro := ""
@@ -1613,13 +1613,17 @@ func expandPlainTemplate(tmpl string, lookup func(string) string) string {
 	return sb.String()
 }
 
+// inlineCodeValReplacer and markdownBracketReplacer are built once: strings.Replacer is safe for concurrent
+// use, and building one per call was the largest single allocation source on table-heavy routes.
+var inlineCodeValReplacer = strings.NewReplacer(
+	"`", "'",
+	"\r", " ",
+	"\n", " ",
+	"|", "&#124;",
+)
+
 func sanitizeInlineCodeVal(val string) string {
-	return strings.NewReplacer(
-		"`", "'",
-		"\r", " ",
-		"\n", " ",
-		"|", "&#124;",
-	).Replace(val)
+	return inlineCodeValReplacer.Replace(val)
 }
 
 func percentEncodeUnsafeURLChars(urlStr string) string {
@@ -1670,7 +1674,7 @@ func percentEncodeUnsafeURLChars(urlStr string) string {
 }
 
 func sanitizeLinkURLVal(val string) string {
-	cleaned := strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "%20").Replace(strings.TrimSpace(val))
+	cleaned := urlWhitespaceReplacer.Replace(strings.TrimSpace(val))
 	return percentEncodeUnsafeURLChars(cleaned)
 }
 
@@ -1793,7 +1797,7 @@ func expandDomPlainSegment(seg string, lookup func(string) string) string {
 		}
 		pos = absClose + 1
 	}
-	return strings.NewReplacer("\r", " ", "\n", " ").Replace(sb.String())
+	return lineBreakToSpaceReplacer.Replace(sb.String())
 }
 
 func expandDomBulletTemplate(tmpl string, lookup func(string) string) string {
@@ -1843,15 +1847,16 @@ func isBackslashEscapedAt(s string, idx int) bool {
 }
 
 func escapeMarkdownBrackets(val string) string {
-	clean := neutralizeUnsafeMarkdownLinksLinear(val)
-	return strings.NewReplacer(
-		"\r", " ",
-		"\n", " ",
-		"](", `\]\(`,
-		"[", `\[`,
-		"]", `\]`,
-	).Replace(clean)
+	return markdownBracketReplacer.Replace(neutralizeUnsafeMarkdownLinksLinear(val))
 }
+
+var markdownBracketReplacer = strings.NewReplacer(
+	"\r", " ",
+	"\n", " ",
+	"](", `\]\(`,
+	"[", `\[`,
+	"]", `\]`,
+)
 
 func escapeUnescapedMarkdownBrackets(val string) string {
 	clean := val
@@ -1899,11 +1904,7 @@ func escapePlainTextPreservingNewlines(val string) string {
 	lines := strings.Split(norm, "\n")
 	for i, line := range lines {
 		escaped := neutralizeUnsafeMarkdownLinksLinear(line)
-		escaped = strings.NewReplacer(
-			"](", `\]\(`,
-			"[", `\[`,
-			"]", `\]`,
-		).Replace(escaped)
+		escaped = bracketOnlyReplacer.Replace(escaped)
 		escaped = strings.ReplaceAll(escaped, "<", "&lt;")
 		trimmedLeft := strings.TrimLeft(escaped, " \t")
 		if strings.HasPrefix(trimmedLeft, "#") {
@@ -2431,7 +2432,7 @@ func enforceStandaloneMetaInvariants(s string) string {
 		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
 		return clean
 	}
-	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
+	clean = recordStringReplacer.Replace(clean)
 	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
 	return strings.Join(strings.Fields(clean), " ")
 }
@@ -2453,7 +2454,7 @@ func enforceStandaloneRecordStringInvariants(s string) string {
 		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
 		return clean
 	}
-	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
+	clean = recordStringReplacer.Replace(clean)
 	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
 	return strings.Join(strings.Fields(clean), " ")
 }
@@ -3267,3 +3268,12 @@ func isSafePublicHTTPSStandalone(raw string) bool {
 	tld := labels[len(labels)-1]
 	return !isAllASCIIDigits(tld)
 }
+
+// Constant replacers used on per-call emit paths; strings.Replacer is safe for concurrent use.
+var (
+	footerItalicReplacer     = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`)
+	urlWhitespaceReplacer    = strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "%20")
+	lineBreakToSpaceReplacer = strings.NewReplacer("\r", " ", "\n", " ")
+	bracketOnlyReplacer      = strings.NewReplacer("](", `\]\(`, "[", `\[`, "]", `\]`)
+	recordStringReplacer     = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;")
+)

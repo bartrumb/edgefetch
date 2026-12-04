@@ -18,8 +18,8 @@ Upgrades reporter.nih.gov/project-details/<applId> URLs to api.reporter.nih.gov/
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nih-reporter#twin-0` | hosts: `api.reporter.nih.gov`, prefix: `/v2/projects/` | `legacy/nih_reporter_json` ([wave3ScholarlyFormatNIHReporterJSON](../../../wave3_scholarly.go#L2188-L2374)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: multi-item search award/PI/organization formatting and 2.03x Go p50 ratio |
-| `twin` | `nih-reporter#twin-1` | hosts: `reporter.nih.gov`, `/project-details/{applId}` | `legacy/nih_reporter_json` ([wave3ScholarlyFormatNIHReporterJSON](../../../wave3_scholarly.go#L2188-L2374)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: multi-item search award/PI/organization formatting and 2.03x Go p50 ratio |
+| `twin` | `nih-reporter#twin-0` | hosts: `api.reporter.nih.gov`, prefix: `/v2/projects/` | `legacy/nih_reporter_json` ([wave3ScholarlyFormatNIHReporterJSON](../../../wave3_scholarly.go#L2191-L2377)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: multi-item search award/PI/organization formatting and 2.03x Go p50 ratio |
+| `twin` | `nih-reporter#twin-1` | hosts: `reporter.nih.gov`, `/project-details/{applId}` | `legacy/nih_reporter_json` ([wave3ScholarlyFormatNIHReporterJSON](../../../wave3_scholarly.go#L2191-L2377)) | Migrate me: `needs-primitive:multi-shape-dispatch` — retained on Go: multi-item search award/PI/organization formatting and 2.03x Go p50 ratio |
 | `html` | `nih-reporter` | hosts: `reporter.nih.gov` | `legacy/nih_reporter_html` ([wave3ScholarlyExtractGrantAwardHTML](../../../wave3_scholarly.go#L103-L137)) | Migrate me: `needs-primitive:negative-shell-guard` — CSR Angular SPA shell rejection guard when twin POST fails |
 
 ## Fixtures & Testing

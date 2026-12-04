@@ -19,9 +19,9 @@ Upgrades AEM /content/<site>/...html pages to .model.json / .infinity.json Sling
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `aem#twin-0` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L1200-L1344)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
-| `twin` | `aem#twin-1` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L1200-L1344)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
-| `twin` | `aem#twin-2` | `/content/{siteSeg}/{pagePath...}` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L1200-L1344)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
+| `twin` | `aem#twin-0` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L1085-L1229)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
+| `twin` | `aem#twin-1` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L1085-L1229)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
+| `twin` | `aem#twin-2` | `/content/{siteSeg}/{pagePath...}` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L1085-L1229)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
 | `html` | `aem` | `*` | `legacy/aem_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — No-op HTML companion placeholder; extraction occurs via platform_twins.go .model.json/.infinity.json upgrade. |
 
 ## Fixtures & Testing

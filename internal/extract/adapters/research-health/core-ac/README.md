@@ -19,9 +19,9 @@ Official keyed CORE v3 API adapter (CORE_AC_API_KEY via Authorization: Bearer) f
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `core-ac#twin-0` | hosts: `api.core.ac.uk`, prefix: `/v3/` | `legacy/core_ac_json` ([wave3ScholarlyFormatCoreACJSON](../../../wave3_scholarly.go#L1286-L1470)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback. |
-| `twin` | `core-ac#twin-1` | `/works/{workId}` \| `/reader/{workId}` | `legacy/core_ac_json` ([wave3ScholarlyFormatCoreACJSON](../../../wave3_scholarly.go#L1286-L1470)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback. |
-| `html` | `core-ac` | hosts: `core.ac.uk, www.core.ac.uk` | `legacy/core_ac_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2923-L3068)) | Migrate me: `needs-primitive:date-format` — Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback. |
+| `twin` | `core-ac#twin-0` | hosts: `api.core.ac.uk`, prefix: `/v3/` | `legacy/core_ac_json` ([wave3ScholarlyFormatCoreACJSON](../../../wave3_scholarly.go#L1289-L1473)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback. |
+| `twin` | `core-ac#twin-1` | `/works/{workId}` \| `/reader/{workId}` | `legacy/core_ac_json` ([wave3ScholarlyFormatCoreACJSON](../../../wave3_scholarly.go#L1289-L1473)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback. |
+| `html` | `core-ac` | hosts: `core.ac.uk, www.core.ac.uk` | `legacy/core_ac_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2764-L2909)) | Migrate me: `needs-primitive:date-format` — Held on Go: keyed CORE v3 API (CORE_API_KEY) and unfixtured HTML fallback. |
 
 ## Fixtures & Testing
 

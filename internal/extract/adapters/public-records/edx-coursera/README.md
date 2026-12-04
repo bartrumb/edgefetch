@@ -20,7 +20,7 @@ Extracts edX course catalog API JSON and Coursera / edX public course landing pa
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `edx-coursera` | hosts: `courses.edx.org`, prefix: `/api/courses/v1/courses` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `edx-coursera` | hosts: `courses.edx.org, www.edx.org, edx.org, www.coursera.org, coursera.org` | `legacy/edx_coursera_html` ([wave3EduExtractCourseJSONLDCore](../../../wave3_edu.go#L1683-L1895)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests edX courses v1 JSON API twin); Coursera/edX HTML landing fallback lacks dedicated HTML fixture. |
+| `html` | `edx-coursera` | hosts: `courses.edx.org, www.edx.org, edx.org, www.coursera.org, coursera.org` | `legacy/edx_coursera_html` ([wave3EduExtractCourseJSONLDCore](../../../wave3_edu.go#L1584-L1796)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests edX courses v1 JSON API twin); Coursera/edX HTML landing fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

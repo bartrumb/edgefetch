@@ -18,7 +18,7 @@ Extracts public Searchspring JSON search API payloads and discovers siteId marke
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `searchspring` | equals: `/api/search/search.json`, query: `siteId` | `legacy/searchspring_search` ([formatSearchspringJSON](../../../wave2a_extractors.go#L359-L481)) | Migrate me: `needs-primitive:currency-format` — Shared Go search-companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
+| `twin` | `searchspring` | equals: `/api/search/search.json`, query: `siteId` | `legacy/searchspring_search` ([formatSearchspringJSON](../../../wave2a_extractors.go#L365-L487)) | Migrate me: `needs-primitive:currency-format` — Shared Go search-companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
 | `html` | `searchspring` | `*` | `legacy/searchspring_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing

@@ -18,7 +18,7 @@ Opt-in page-key adapter for Bazaarvoice Display API reviews; defaults OFF and fa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bazaarvoice` | hosts: `api.bazaarvoice.com`, equals: `/data/reviews.json, /data/display/0.2alpha/product/summary` | `legacy/bazaarvoice_reviews` ([formatBazaarvoiceReviewsJSON](../../../wave2a_extractors.go#L539-L612)) | Migrate me: `needs-primitive:date-format` — Shared Go review-widget formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
+| `twin` | `bazaarvoice` | hosts: `api.bazaarvoice.com`, equals: `/data/reviews.json, /data/display/0.2alpha/product/summary` | `legacy/bazaarvoice_reviews` ([formatBazaarvoiceReviewsJSON](../../../wave2a_extractors.go#L545-L618)) | Migrate me: `needs-primitive:date-format` — Shared Go review-widget formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
 | `html` | `bazaarvoice` | `*` | `legacy/bazaarvoice_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing

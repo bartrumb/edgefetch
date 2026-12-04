@@ -19,12 +19,15 @@ Extracts fiscal transparency datasets, window.gon/Zeus hydration, and public API
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `opengov-portals` | prefix: `/api/v1/` \| prefix: `/api/v2/` \| prefix: `/transparency/api/` | `legacy/opengov_json` ([wave3GovFormatOpenGovJSON](../../../wave3_gov.go#L1721-L1785)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Coalesces 5 dynamic OpenGov array envelopes and emits compact GFM table separators (|---|---|) in wave3GovFormatOpenGovJSON. |
-| `html` | `opengov-portals` | `*` | `legacy/opengov_html` ([wave3GovExtractOpenGovHTML](../../../wave3_gov.go#L1787-L1921)) | Migrate me: `needs-primitive:hydration-balanced-json` — Probes multiple JS globals (window.gon skipping empty stubs, window.__data, __OG_ZEUS_GLOBAL_VARS) with title-less host fallback. |
+| `twin` | `opengov-portals` | prefix: `/api/v1/` \| prefix: `/api/v2/` \| prefix: `/transparency/api/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `opengov-portals` | `*` | `legacy/opengov_html` ([wave3GovExtractOpenGovHTML](../../../wave3_gov.go#L1724-L1858)) | Migrate me: `needs-primitive:hydration-balanced-json` — Probes multiple JS globals (window.gon skipping empty stubs, window.__data, __OG_ZEUS_GLOBAL_VARS) with title-less host fallback. |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-dataset-object.json`](./fixtures/api-dataset-object.json)
+- [`fixtures/api-reports.json`](./fixtures/api-reports.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/transparency-results-truncated.json`](./fixtures/transparency-results-truncated.json)
 
 ```bash
 npm --prefix hub run adapter:test -- opengov-portals

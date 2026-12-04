@@ -19,7 +19,7 @@ Extracts Acalog university catalog course descriptions and program pages from pr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `acalog` | `*` | `legacy/acalog_html` ([wave3EduExtractAcalogHTML](../../../wave3_edu.go#L1121-L1210)) | Migrate me: `needs-primitive:string-split-join` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `acalog` | `*` | `legacy/acalog_html` ([wave3EduExtractAcalogHTML](../../../wave3_edu.go#L1110-L1199)) | Migrate me: `needs-primitive:string-split-join` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

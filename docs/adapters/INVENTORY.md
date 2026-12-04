@@ -14,14 +14,14 @@
 | **Combined Routes (`routes` + `htmlRoutes`)** | **1120** | **266 pure-data (23.75%) · 854 Go-backed (76.25%)** |
 | Distinct Go Entry Points | 642 | `htmlMode`: 348 · `jsonMode`: 218 · `textMode`: 38 · `commerceMode`: 17 · `universalEngine`: 21 |
 | Unique Go Extractor/Formatter Functions | 534 | Deduplicated across multi-mode entry points |
-| `internal/extract` Non-Test Go Footprint | 166478 LOC | 85 files · 2931 functions · 5,020,584 bytes |
+| `internal/extract` Non-Test Go Footprint | 166490 LOC | 85 files · 2932 functions · 5,020,942 bytes |
 | `internal/catalog` Non-Test Go Footprint | 13854 LOC | 20 files · 244 functions · 422,773 bytes |
-| `internal/extract/wave*.go` Footprint | 93300 LOC | 40 files · 1604 functions · 2,863,184 bytes |
+| `internal/extract/wave*.go` Footprint | 93312 LOC | 40 files · 1605 functions · 2,863,542 bytes |
 | `internal/extract/round2_*.go` Footprint | 2577 LOC | 5 files · 61 functions · 84,559 bytes |
 | `internal/catalog/wave*.go` Footprint | 4586 LOC | 2 files · 56 functions · 146,714 bytes |
 | `wave*` Guard/Regex Copies Audited | 16 | 624 total LOC across 15 guard & regex roles |
 | Duplicate Clusters Detected | 57 | 8 removable functions · 733 removable LOC (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 531 | 537 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 543 | 549 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 
@@ -415,7 +415,7 @@
 | `internal/extract/wave3_community.go` | 35 | 2035 | 62,253 |
 | `internal/extract/wave3_cycling_components.go` | 42 | 2066 | 67,798 |
 | `internal/extract/wave3_cycling_oems.go` | 31 | 1704 | 51,725 |
-| `internal/extract/wave3_dev_infra.go` | 59 | 2820 | 87,932 |
+| `internal/extract/wave3_dev_infra.go` | 60 | 2832 | 88,290 |
 | `internal/extract/wave3_edu.go` | 39 | 2034 | 65,113 |
 | `internal/extract/wave3_finance.go` | 33 | 2109 | 59,712 |
 | `internal/extract/wave3_gov.go` | 51 | 2602 | 80,896 |
@@ -598,7 +598,7 @@
 | `htmlMode:bts_transtats_html` | `waveCommonExtractGenericPortalHTML` | `internal/extract/wave_common_guards.go:1945-2005` | 61 (61) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+links+records` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `html-select-all`, `html-table-kv`, `negative-shell-guard` |
 | `htmlMode:bugzilla_html` | `wave3DevExtractBugzillaHTML` | `internal/extract/wave3_dev_infra.go:931-985` | 55 (55) | 1 / 1 | 1 | `htmlMode:html[dom]->title+meta+bullets+sections` | `needs-primitive:html-select-all` | `html-select-all`, `negative-shell-guard` |
 | `htmlMode:bullhorn_portal_html` | `wave3JobsExtractBullhornHTML` | `internal/extract/wave3_jobs_public.go:1454-1514` | 61 (61) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta` | `needs-primitive:html-select-all` | `html-select-all`, `multi-shape-dispatch`, `negative-shell-guard` |
-| `htmlMode:bundle_packagephobia_html` | `wave3DevExtractBundlePackagephobiaHTML` | `internal/extract/wave3_dev_infra.go:2790-2820` | 31 (31) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+links+records` | `needs-primitive:hydration-balanced-json` | `hydration-balanced-json`, `multi-shape-dispatch`, `negative-shell-guard` |
+| `htmlMode:bundle_packagephobia_html` | `wave3DevExtractBundlePackagephobiaHTML` | `internal/extract/wave3_dev_infra.go:2802-2832` | 31 (31) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+links+records` | `needs-primitive:hydration-balanced-json` | `hydration-balanced-json`, `multi-shape-dispatch`, `negative-shell-guard` |
 | `htmlMode:canvas_public_html` | `wave3EduExtractCanvasPublicHTML` | `internal/extract/wave3_edu.go:1512-1580` | 69 (133) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+bullets+sections` | `needs-primitive:negative-shell-guard` | `negative-shell-guard` |
 | `htmlMode:cbo_html` | `wave3K2ExtractCBOHTML` | `internal/extract/wave3_regulators_health.go:779-846` | 68 (68) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+bullets+links+records` | `needs-primitive:html-select-all` | `array-dedupe-merge`, `date-format`, `html-select-all`, `negative-shell-guard`, `string-split-join` |
 | `htmlMode:cbp_cross_html` | `wave3TradeExtractCBPCrossHTML` | `internal/extract/wave3_trade.go:1047-1080` | 34 (34) | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+links+records` | `needs-primitive:html-table-kv` | `html-table-kv`, `negative-shell-guard` |
@@ -928,7 +928,7 @@
 | `jsonMode:bosch_ebike_error_code_json` | `FormatBoschEbikeErrorCodeJSONDoc` | `internal/extract/bosch_ebike_error_code.go:61-222` | 162 (186) | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:bts_transtats_json` | `wave2cHTFormatSocrataHealthTransportJSON` | `internal/extract/wave2c_health_transport.go:1701-1871` | 171 (171) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:bullhorn_joborder_json` | `wave3JobsFormatBullhornJSON` | `internal/extract/wave3_jobs_public.go:1327-1435` | 109 (160) | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
-| `jsonMode:bundlephobia_json` | `wave3DevFormatBundlephobiaJSON` | `internal/extract/wave3_dev_infra.go:2670-2733` | 64 (107) | 1 / 2 | 2 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:unit-bytes-duration` | `unit-bytes-duration` |
+| `jsonMode:bundlephobia_json` | `wave3DevFormatBundlephobiaJSON` | `internal/extract/wave3_dev_infra.go:2682-2745` | 64 (107) | 1 / 2 | 2 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:unit-bytes-duration` | `unit-bytes-duration` |
 | `jsonMode:carrier_tracking_json` | `wave3K2FormatCarrierTrackingJSON` | `internal/extract/wave3_regulators_health.go:2282-2537` | 256 (256) | 1 / 3 | 1 | `jsonMode:json->title+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:cbp_cross_json` | `wave3TradeFormatCBPCrossJSON` | `internal/extract/wave3_trade.go:827-938` | 112 (249) | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:cdc_healthdata_json` | `wave2cHTFormatSocrataHealthTransportJSON` | `internal/extract/wave2c_health_transport.go:1701-1871` | 171 (171) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `date-format`, `multi-shape-dispatch` |
@@ -964,7 +964,7 @@
 | `jsonMode:eia_json` | `wave2cEconFormatEiaJSON` | `internal/extract/wave2c_econ.go:638-810` | 173 (191) | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `kv-object-table`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:eightfold_board_json` | `wave2dJobsFormatEightfoldBoardJSON` | `internal/extract/wave2d_jobs.go:1558-1675` | 118 (153) | 1 / 3 | 0 | `jsonMode:json->title+table+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:eightfold_job_json` | `wave2dJobsFormatEightfoldJobJSON` | `internal/extract/wave2d_jobs.go:1450-1556` | 107 (142) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:date-format` | `date-format` |
-| `jsonMode:endoflife_json` | `wave3DevFormatEndOfLifeJSON` | `internal/extract/wave3_dev_infra.go:2545-2666` | 122 (137) | 1 / 3 | 3 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
+| `jsonMode:endoflife_json` | `wave3DevFormatEndOfLifeJSON` | `internal/extract/wave3_dev_infra.go:2557-2678` | 122 (146) | 1 / 3 | 3 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:epa_envirofacts_json` | `wave2cScienceFormatEpaEnvirofactsJSON` | `internal/extract/wave2c_science.go:2025-2232` | 208 (208) | 1 / 3 | 1 | `jsonMode:json->title+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:etsy_json` | `wave2dRetailFormatMarketplaceJSON` | `internal/extract/wave2d_retail.go:369-544` | 176 (176) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `lookup-switch`, `multi-shape-dispatch`, `number-format` |
 | `jsonMode:eventbrite_json` | `wave2dLocalFormatEventbriteJSON` | `internal/extract/wave2d_local.go:1278-1387` | 110 (208) | 1 / 2 | 0 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
@@ -1042,7 +1042,7 @@
 | `jsonMode:opengov_json` | `wave3GovFormatOpenGovJSON` | `internal/extract/wave3_gov.go:1818-1882` | 65 (65) | 1 / 1 | 0 | `jsonMode:json->title+table+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:openstreetmap_json` | `wave2cScienceFormatOpenStreetMapJSON` | `internal/extract/wave2c_science.go:3049-3217` | 169 (223) | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `number-format` |
 | `jsonMode:orcid_json` | `wave3ScholarlyFormatORCIDJSON` | `internal/extract/wave3_scholarly.go:1474-1636` | 163 (178) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `already-expressible` | - |
-| `jsonMode:packagephobia_json` | `wave3DevFormatPackagephobiaJSON` | `internal/extract/wave3_dev_infra.go:2735-2788` | 54 (97) | 1 / 1 | 0 | `jsonMode:json->title+bullets+links+records` | `needs-primitive:unit-bytes-duration` | `unit-bytes-duration` |
+| `jsonMode:packagephobia_json` | `wave3DevFormatPackagephobiaJSON` | `internal/extract/wave3_dev_infra.go:2747-2800` | 54 (97) | 1 / 1 | 0 | `jsonMode:json->title+bullets+links+records` | `needs-primitive:unit-bytes-duration` | `unit-bytes-duration` |
 | `jsonMode:paycom_json` | `wave2dJobsFormatPaycomJSON` | `internal/extract/wave2d_jobs.go:949-1041` | 93 (93) | 1 / 2 | 0 | `jsonMode:json->title+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:paylocity_feed` | `formatPaylocityFeedJSONGo` | `internal/extract/m4_extractors.go:120-215` | 96 (96) | 1 / 2 | 0 | `jsonMode:json->title+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:podcast_index_json` | `wave3MediaFormatPodcastIndexJSON` | `internal/extract/wave3_media_lyrics.go:1967-2100` | 134 (134) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |

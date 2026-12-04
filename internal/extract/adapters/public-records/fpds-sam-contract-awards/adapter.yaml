@@ -78,8 +78,15 @@ routes:
               piid: { paths: [ piid ], trim: true }
               agency: { paths: [ agency ], trim: true }
               summary: { paths: [ summary ], trim: true }
-              signedDate: { paths: [ signedDate ], trim: true }
-              updatedRaw: { paths: [ updated ], trim: true }
+              # wave2cMoneyNormalizeDate: keep valid ISO timestamps verbatim, otherwise normalize to YYYY-MM-DD.
+              signedDate:
+                paths: [ signedDate ]
+                steps:
+                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 2006/01/02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+              updatedRaw:
+                paths: [ updated ]
+                steps:
+                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 2006/01/02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
               # Legacy records carry `updated` only when there is no signedDate.
               updated:
                 coalesceVars: [ updatedRaw ]

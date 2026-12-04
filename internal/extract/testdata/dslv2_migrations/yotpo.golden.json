@@ -1,0 +1,92 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Super Fluff Throw Blanket",
+      "markdown": "# Super Fluff Throw Blanket\n\n- **Average Rating**: 5\n- **Total Reviews**: 4\n\n## Reviews\n\n### Luxuriously soft warm and fluffy\n**Author**: Caroline I. | **Rating**: 5\nSoft, fluffy, all four of my pets love them!",
+      "records": [
+        {
+          "author": "Caroline I.",
+          "date": "2026-11-26T21:07:02.000Z",
+          "id": "929435755",
+          "rating": "5",
+          "text": "Soft, fluffy, all four of my pets love them!",
+          "title": "Luxuriously soft warm and fluffy"
+        }
+      ],
+      "total": 4,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "syn wool socks",
+      "markdown": "# syn wool socks\n\n- **Average Rating**: 4.5\n- **Total Reviews**: 2\n\n## Reviews\n\n### Warm\n**Author**: Dana | **Rating**: 5\nKept my feet warm all winter.\n\n**Author**: Max | **Rating**: 3.5\nFine, a bit thin.",
+      "records": [
+        {
+          "author": "Dana",
+          "date": "2026-01-15T08:30:00Z",
+          "id": "51",
+          "rating": "5",
+          "text": "Kept my feet warm all winter.",
+          "title": "Warm"
+        },
+        {
+          "author": "Max",
+          "id": "52",
+          "rating": "3.5",
+          "text": "Fine, a bit thin."
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -34,6 +34,11 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/stockist",
 	"commerce-social/storemapper",
 	"commerce-social/storerocket",
+	// Batch 2: review-widget JSON twins (shared formatReviewsCommon layout)
+	"commerce-social/bazaarvoice",
+	"commerce-social/powerreviews",
+	"commerce-social/yotpo",
+	"commerce-social/okendo",
 }
 
 type dslV2MigrationGoldenCase struct {

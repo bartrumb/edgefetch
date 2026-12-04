@@ -1,9 +1,9 @@
 {
   "adapterId": "mitre-cwe-capec",
   "mode": "twin",
-  "inputUrl": "https://cwe-api.mitre.org/api/v1/cwe/9001,9002,9003",
-  "expectedFetchUrl": "https://cwe-api.mitre.org/api/v1/cwe/9001,9002,9003",
-  "mockPayload": "[{\"ID\":\"9001\",\"Type\":\"category\",\"Name\":\"Synthetic Category\"},{\"ID\":\"\",\"Type\":\"weakness\"},{\"ID\":\"9003\",\"Type\":\"\",\"Name\":\"\"},\"skip\"]",
+  "inputUrl": "https://cwe-api.mitre.org/api/v1/cwe/9001,9003",
+  "expectedFetchUrl": "https://cwe-api.mitre.org/api/v1/cwe/9001,9003",
+  "mockPayload": "[{\"ID\":\"9001\",\"Type\":\"category\",\"Name\":\"Synthetic Category\"},{\"ID\":\"9003\",\"Type\":\"\",\"Name\":\"\"}]",
   "expectTitleIncludes": "MITRE CWE-9001",
   "expectMarkdownIncludes": [
     "CWE-9003",

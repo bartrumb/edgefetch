@@ -103,6 +103,7 @@ const suiteSpecs = [
   ['test/wave2d-jobs.test.ts', 'wave2d-jobs.test.mjs'],
   ['test/jobs-coverage.test.ts', 'jobs-coverage.test.mjs'],
   ['test/jobs-company-resolver.test.ts', 'jobs-company-resolver.test.mjs'],
+  ['test/jobs-search-backend.test.ts', 'jobs-search-backend.test.mjs'],
   ['test/wave2d-dev.test.ts', 'wave2d-dev.test.mjs'],
   ['test/wave2d-local.test.ts', 'wave2d-local.test.mjs'],
   ['test/wave2d-sports-misc.test.ts', 'wave2d-sports-misc.test.mjs'],

@@ -82,3 +82,24 @@ func TestAssessJobsCoverage_RemainingWithZeroPostingsStaysNone(t *testing.T) {
 		t.Fatalf("reasons %v should report the remaining candidates", got.Reasons)
 	}
 }
+
+func TestAssessJobsCoverage_SearchBackendUnavailable(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{SearchBackendUnavailable: true})
+	if got.Failure == nil {
+		t.Fatalf("no candidates and no search backend must be an error, got %+v", got)
+	}
+	if got.Failure.OK || got.Failure.Error != "search_backend_unavailable" || !got.Failure.Retryable {
+		t.Fatalf("error body = %+v, want ok:false error:search_backend_unavailable retryable:true", got.Failure)
+	}
+	for _, s := range append([]string{got.Failure.Message}, got.Reasons...) {
+		up := strings.ToUpper(s)
+		if strings.Contains(up, "SERPER") || strings.Contains(up, "SEARXNG") || strings.Contains(up, "_API_KEY") {
+			t.Fatalf("client-facing text must not name env vars: %q", s)
+		}
+	}
+
+	partial := AssessJobsCoverage(JobsCoverageInput{SearchBackendUnavailable: true, PostingsEvaluated: 5, CandidatesChecked: 2})
+	if partial.Failure != nil || partial.Coverage != CoveragePartial || partial.Complete {
+		t.Fatalf("postings from other sources with search down must be partial, got %+v", partial)
+	}
+}

@@ -57,7 +57,12 @@ interface PageSource {
 
 /** Overall wall budget for one profile (MCP clients give up at 60 s). */
 export const COMPANY_WALL_BUDGET_MS = 35_000;
+/** Time always left for Phase 2/3 (Wikidata entity pick, SEC, labels) after Phase 1. */
+const COMPANY_PHASE2_RESERVE_MS = 10_000;
+/** Phase 1 (homepage/about scrape, Wikidata search, GitHub) gets ~60% of the wall budget, never eating the reserve. */
+export const COMPANY_PHASE1_BUDGET_MS = Math.min(Math.round(COMPANY_WALL_BUDGET_MS * 0.6), COMPANY_WALL_BUDGET_MS - COMPANY_PHASE2_RESERVE_MS);
 const JSON_FETCH_TIMEOUT_MS = 12_000;
+const DEFAULT_COMPANY_USER_AGENT = 'EdgeFetch-Company-Profile/2.8 (+https://github.com/bartrumb/edgefetch)';
 const MAX_JSON_BYTES = 16 * 1024 * 1024;
 const MAX_HTML_BYTES = 4 * 1024 * 1024;
 
@@ -71,6 +76,26 @@ export interface CompanyDeps {
   /** Calls a tool on the caller's connected Google Maps MCP; resolves to the raw text result or null when unavailable. */
   callMapsPlaces?: (query: string) => Promise<string | null>;
   userAgent?: string;
+  /**
+   * Operator contact (the `SEC_CONTACT` var) appended to the public-API User-Agent. SEC EDGAR's fair-access policy
+   * requires a contact in the User-Agent of every data.sec.gov request; unset keeps the default UA.
+   */
+  secContact?: string;
+}
+
+function companyUserAgent(deps: CompanyDeps): string {
+  const base = deps.userAgent ?? DEFAULT_COMPANY_USER_AGENT;
+  const contact = (deps.secContact ?? '').replace(/[\r\n()]/g, ' ').trim().slice(0, 200);
+  return contact ? `${base} ${contact}` : base;
+}
+
+/** Resolves to `fallback` once `deadlineAt` passes, so a slow dependency cannot hold a phase open. */
+function raceDeadline<T>(p: Promise<T>, deadlineAt: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((r) => {
+    timer = setTimeout(() => r(fallback), Math.max(0, deadlineAt - Date.now()));
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
 async function readTextBounded(resp: Response, maxBytes: number): Promise<string> {
@@ -110,7 +135,7 @@ async function fetchJsonText(deps: CompanyDeps, url: string, deadlineAt: number)
       method: 'GET',
       headers: {
         accept: 'application/json',
-        'user-agent': deps.userAgent ?? 'EdgeFetch-Company-Profile/2.8 (+https://github.com/bartrumb/edgefetch)',
+        'user-agent': companyUserAgent(deps),
       },
       redirect: 'follow',
       signal: AbortSignal.timeout(Math.min(JSON_FETCH_TIMEOUT_MS, remaining)),
@@ -128,8 +153,8 @@ async function fetchJsonText(deps: CompanyDeps, url: string, deadlineAt: number)
 async function fetchPage(deps: CompanyDeps, url: string, deadlineAt: number): Promise<PageSource | null> {
   if (deadlineAt - Date.now() < 2_000) return null;
   try {
-    const res = await deps.scrapePage(url);
-    if (res.status !== 200 || res.body?.ok === false) return null;
+    const res = await raceDeadline(deps.scrapePage(url), deadlineAt, null);
+    if (!res || res.status !== 200 || res.body?.ok === false) return null;
     const b = res.body;
     const meta = (b.metadata && typeof b.metadata === 'object' ? b.metadata : {}) as Record<string, unknown>;
     const html = typeof b.rawHtml === 'string' ? b.rawHtml : typeof b.html === 'string' ? b.html : '';
@@ -171,7 +196,11 @@ function summarizeHiring(body: Record<string, unknown>): Record<string, unknown>
     if (dept) departments.set(dept, (departments.get(dept) ?? 0) + 1);
   }
   const top = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k]) => k);
-  const total = typeof body.count === 'number' ? body.count : jobs.length;
+  // `count` is the capped page (limit 50); the board totals say how many roles are actually open.
+  const boards = Array.isArray(body.discoveredBoards) ? (body.discoveredBoards as Array<Record<string, unknown>>) : [];
+  const boardTotal = boards.reduce((sum, b) => sum + (typeof b.total === 'number' && b.total > 0 ? b.total : 0), 0);
+  const evaluated = typeof body.postingsEvaluated === 'number' ? body.postingsEvaluated : 0;
+  const total = Math.max(boardTotal > 0 ? boardTotal : evaluated, jobs.length);
   return {
     boardUrls: [...boardUrls].slice(0, 5),
     platform,
@@ -260,12 +289,13 @@ export async function executeCompanyCall(params: {
           .catch(() => null)
       : Promise.resolve(null);
 
-  // Phase 1: homepage, about, Wikidata search, GitHub org.
+  // Phase 1: homepage, about, Wikidata search, GitHub org. Capped so Phase 2/3 keep COMPANY_PHASE2_RESERVE_MS.
+  const phase1DeadlineAt = Math.min(deadlineAt, Date.now() + COMPANY_PHASE1_BUDGET_MS);
   const [homepage, about, wikidataSearchJson, githubOrgJson] = await Promise.all([
-    byId.get('homepage') ? fetchPage(deps, byId.get('homepage')!.url, deadlineAt) : Promise.resolve(null),
-    byId.get('about') ? fetchPage(deps, byId.get('about')!.url, deadlineAt) : Promise.resolve(null),
-    byId.get('wikidata_search') ? fetchJsonText(deps, byId.get('wikidata_search')!.url, deadlineAt) : Promise.resolve(null),
-    byId.get('github_org') ? fetchJsonText(deps, byId.get('github_org')!.url, deadlineAt) : Promise.resolve(null),
+    byId.get('homepage') ? fetchPage(deps, byId.get('homepage')!.url, phase1DeadlineAt) : Promise.resolve(null),
+    byId.get('about') ? fetchPage(deps, byId.get('about')!.url, phase1DeadlineAt) : Promise.resolve(null),
+    byId.get('wikidata_search') ? fetchJsonText(deps, byId.get('wikidata_search')!.url, phase1DeadlineAt) : Promise.resolve(null),
+    byId.get('github_org') ? fetchJsonText(deps, byId.get('github_org')!.url, phase1DeadlineAt) : Promise.resolve(null),
   ]);
 
   // Phase 2: Wikidata entity pick (domain-corroborated) and follow-ups.

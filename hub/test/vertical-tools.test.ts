@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 
-import { executeCompanyCall, searchPlacesWithApiKey } from '../src/company';
+import { COMPANY_WALL_BUDGET_MS, executeCompanyCall, searchPlacesWithApiKey } from '../src/company';
 import { executeJobsCall, resetJobsCacheForTests } from '../src/jobs';
 import { executeSalariesCall, recordSalaryObservations } from '../src/salaries';
 import { NodeSqliteD1Database } from './stubs/cf-storage-mocks';
@@ -245,4 +245,100 @@ test('VERT-4: GOOGLE_MAPS_API_KEY calls Places API (New) Text Search and the pla
   // Failures (bad key / quota) degrade to no place, never an error.
   const failing = (async () => new Response('denied', { status: 403 })) as unknown as typeof fetch;
   assert.equal(await searchPlacesWithApiKey({ apiKey: 'bad', query: 'x', fetchFn: failing }), null);
+});
+
+/** Fake public-API fetch for the Acme fixture: Wikidata search + entities + SEC submissions/companyfacts. */
+function acmeCompanyFetch(seen: Array<{ url: string; headers: Headers }>): typeof fetch {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const u = String(input);
+    seen.push({ url: u, headers: new Headers(init?.headers) });
+    if (u.includes('wbsearchentities')) {
+      return Response.json({ search: [{ id: 'Q900002', label: 'Acme Widgets', description: 'American widget manufacturing company' }] });
+    }
+    if (u.includes('wbgetentities') && /props=labels(?:&|$)/.test(decodeURIComponent(u))) return Response.json({ entities: {} });
+    if (u.includes('wbgetentities') || u.includes('Special:EntityData')) return Response.json({ entities: { Q900002: real } });
+    if (u.includes('data.sec.gov/submissions/')) return Response.json({ cik: '123456', name: 'ACME WIDGETS INC', tickers: ['ACMW'] });
+    if (u.includes('companyfacts')) return Response.json({ cik: 123456, facts: {} });
+    return new Response('not found', { status: 404 });
+  }) as unknown as typeof fetch;
+}
+
+test('VERT-5: a slow homepage scrape cannot starve Phase 2 (Wikidata, SEC) and the call stays inside the wall budget', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_700_000_000_000 });
+  const seen: Array<{ url: string; headers: Headers }> = [];
+  const startedAt = Date.now();
+  const slowScrape = () =>
+    new Promise<{ status: number; body: Record<string, unknown> }>((resolveScrape) =>
+      setTimeout(() => resolveScrape({ status: 200, body: { ok: true, rawHtml: '<html></html>' } }), 40_000),
+    );
+  let settled = false;
+  const pending = executeCompanyCall({
+    payload: { name: 'Acme Widgets', domain: 'acmewidgets.com', includeHiring: false, includePlaces: false },
+    deps: { scrapePage: slowScrape, fetchFn: acmeCompanyFetch(seen) },
+  }).finally(() => {
+    settled = true;
+  });
+  for (let i = 0; i < 400 && !settled; i++) {
+    await new Promise((r) => setImmediate(r));
+    if (!settled) t.mock.timers.tick(250);
+  }
+  assert.ok(settled, 'company call settled');
+  const res = await pending;
+  const elapsed = Date.now() - startedAt;
+  assert.equal(res.status, 200);
+  assert.ok(elapsed <= COMPANY_WALL_BUDGET_MS, `returned within the wall budget (elapsed ${elapsed} ms)`);
+  assert.ok(seen.some((s) => s.url.includes('wbgetentities') || s.url.includes('Special:EntityData')), 'Phase 2 Wikidata entity fetch ran');
+  assert.ok(seen.some((s) => s.url.includes('data.sec.gov/submissions/')), 'Phase 3 SEC submissions fetch ran');
+  assert.equal((res.body as Record<string, unknown>).wikidataId, 'Q900002');
+});
+
+test('VERT-6: SEC_CONTACT is carried in the User-Agent of SEC EDGAR requests', async () => {
+  const seen: Array<{ url: string; headers: Headers }> = [];
+  const res = await executeCompanyCall({
+    payload: { name: 'Acme Widgets', domain: 'acmewidgets.com', includeHiring: false, includePlaces: false },
+    deps: { scrapePage: async () => ({ status: 404, body: { ok: false } }), fetchFn: acmeCompanyFetch(seen), secContact: 'ops@example.org' },
+  });
+  assert.equal(res.status, 200);
+  const sec = seen.filter((s) => s.url.includes('sec.gov'));
+  assert.ok(sec.length > 0, 'SEC was queried');
+  for (const s of sec) assert.ok(String(s.headers.get('user-agent')).includes('ops@example.org'), `SEC UA carries the contact: ${s.headers.get('user-agent')}`);
+
+  // Unset: unchanged default UA (no invented contact).
+  const seenDefault: Array<{ url: string; headers: Headers }> = [];
+  await executeCompanyCall({
+    payload: { name: 'Acme Widgets', domain: 'acmewidgets.com', includeHiring: false, includePlaces: false },
+    deps: { scrapePage: async () => ({ status: 404, body: { ok: false } }), fetchFn: acmeCompanyFetch(seenDefault) },
+  });
+  const secDefault = seenDefault.find((s) => s.url.includes('sec.gov'));
+  assert.ok(secDefault && !String(secDefault.headers.get('user-agent')).includes('@'));
+});
+
+test('VERT-7: hiring.openRoles counts every posting on the board, not the capped jobs page', async () => {
+  const jobs = Array.from({ length: 50 }, (_, i) => ({
+    title: `Role ${i}`,
+    url: `https://boards.greenhouse.io/acmewidgets/jobs/${i}`,
+    source: 'greenhouse',
+    locations: ['Remote'],
+  }));
+  const run = (body: Record<string, unknown>) =>
+    executeCompanyCall({
+      payload: { name: 'Acme Widgets', domain: 'acmewidgets.com', includePlaces: false },
+      deps: {
+        scrapePage: async () => ({ status: 404, body: { ok: false } }),
+        fetchFn: acmeCompanyFetch([]),
+        runJobs: async ({ limit }) => {
+          assert.equal(limit, 50);
+          return { status: 200, body: { ok: true, count: 50, jobs, ...body } };
+        },
+      },
+    });
+  const withBoards = await run({
+    postingsEvaluated: 546,
+    discoveredBoards: [
+      { platform: 'greenhouse', slug: 'acmewidgets', boardUrl: 'https://boards.greenhouse.io/acmewidgets', discoveredFrom: 'careers', total: 546, returned: 50 },
+    ],
+  });
+  assert.equal((withBoards.body as Record<string, any>).hiring?.openRoles, 546, 'sum of discoveredBoards[].total');
+  const noBoards = await run({ postingsEvaluated: 546 });
+  assert.equal((noBoards.body as Record<string, any>).hiring?.openRoles, 546, 'falls back to postingsEvaluated');
 });

@@ -18,9 +18,9 @@ Extracts Kubernetes Helm chart, operator, and CNCF package versions, repositorie
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `artifact-hub#twin-0` | hosts: `artifacthub.io`, prefix: `/api/v1/packages/` | `legacy/artifact_hub_json` ([wave3DevFormatArtifactHubJSON](../../../wave3_dev_infra.go#L1428-L1510)) | Migrate me: `already-expressible` — Unfixtured direct API secondary route and SanitizeSchemaPlainField README escaping inside inline code spans. |
-| `twin` | `artifact-hub#twin-1` | hosts: `artifacthub.io`, `/packages/{kind}/{repo}/{pkg}` | `legacy/artifact_hub_json` ([wave3DevFormatArtifactHubJSON](../../../wave3_dev_infra.go#L1428-L1510)) | Migrate me: `already-expressible` — Unfixtured direct API secondary route and SanitizeSchemaPlainField README escaping inside inline code spans. |
-| `html` | `artifact-hub` | hosts: `artifacthub.io` | `legacy/artifact_hub_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L663-L707)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts doc prose with IncludeImages=false via shared wave3DevExtractDocProseHTML. |
+| `twin` | `artifact-hub#twin-0` | hosts: `artifacthub.io`, prefix: `/api/v1/packages/` | `legacy/artifact_hub_json` ([wave3DevFormatArtifactHubJSON](../../../wave3_dev_infra.go#L1524-L1606)) | Migrate me: `already-expressible` — Unfixtured direct API secondary route and SanitizeSchemaPlainField README escaping inside inline code spans. |
+| `twin` | `artifact-hub#twin-1` | hosts: `artifacthub.io`, `/packages/{kind}/{repo}/{pkg}` | `legacy/artifact_hub_json` ([wave3DevFormatArtifactHubJSON](../../../wave3_dev_infra.go#L1524-L1606)) | Migrate me: `already-expressible` — Unfixtured direct API secondary route and SanitizeSchemaPlainField README escaping inside inline code spans. |
+| `html` | `artifact-hub` | hosts: `artifacthub.io` | `legacy/artifact_hub_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L666-L710)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts doc prose with IncludeImages=false via shared wave3DevExtractDocProseHTML. |
 
 ## Fixtures & Testing
 

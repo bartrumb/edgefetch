@@ -19,9 +19,9 @@ Extracts OpenAPI directory metrics, per-provider API specs, and Range-bounded st
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `apis-guru#twin-0` | hosts: `api.apis.guru`, equals: `/v2/list.json` | `legacy/apis_guru_list_bounded` ([wave3DevFormatAPIsGuruListBounded](../../../wave3_dev_infra.go#L1906-L2084)) | `needs-code:streaming-partial-json` — Streams multi-megabyte APIs.guru /v2/list.json root map via json.Decoder within strict latency and memory bounds. |
-| `twin` | `apis-guru#twin-1` | hosts: `api.apis.guru`, prefix: `/v2/` | `legacy/apis_guru_json` ([wave3DevFormatAPIsGuruJSON](../../../wave3_dev_infra.go#L1803-L1903)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Iterates dynamic version keys under versions{} map to select preferred OpenAPI spec metadata. |
-| `html` | `apis-guru` | hosts: `apis.guru, api.apis.guru` | `legacy/apis_guru_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L663-L707)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts doc prose with IncludeImages=false and full-page link collection via shared wave3DevExtractDocProseHTML. |
+| `twin` | `apis-guru#twin-0` | hosts: `api.apis.guru`, equals: `/v2/list.json` | `legacy/apis_guru_list_bounded` ([wave3DevFormatAPIsGuruListBounded](../../../wave3_dev_infra.go#L2002-L2180)) | `needs-code:streaming-partial-json` — Streams multi-megabyte APIs.guru /v2/list.json root map via json.Decoder within strict latency and memory bounds. |
+| `twin` | `apis-guru#twin-1` | hosts: `api.apis.guru`, prefix: `/v2/` | `legacy/apis_guru_json` ([wave3DevFormatAPIsGuruJSON](../../../wave3_dev_infra.go#L1899-L1999)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Iterates dynamic version keys under versions{} map to select preferred OpenAPI spec metadata. |
+| `html` | `apis-guru` | hosts: `apis.guru, api.apis.guru` | `legacy/apis_guru_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L666-L710)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts doc prose with IncludeImages=false and full-page link collection via shared wave3DevExtractDocProseHTML. |
 
 ## Fixtures & Testing
 

@@ -568,7 +568,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						FetchURL:             target,
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           "json:yext_locator",
+						FormatMode:           PlatformTwinAdapterFormatMode("yext-locator"),
 					}
 				}
 			case "ecwid":
@@ -770,7 +770,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				if target := validatePlatformCandidateURL("yext-locator", cand, pageHost, in.SelfHost); target != "" {
 					return PlatformTwinCandidate{
 						Matched: true, AdapterID: "yext-locator", FetchURL: target, Accept: "application/json",
-						RequiresPageKeyOptIn: true, FormatMode: "json:yext_locator",
+						RequiresPageKeyOptIn: true, FormatMode: PlatformTwinAdapterFormatMode("yext-locator"),
 					}
 				}
 			}
@@ -1034,7 +1034,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if tm := reStockistTag.FindStringSubmatch(configSlice); len(tm) == 2 {
 			cand := fmt.Sprintf("https://stockist.co/api/v1/%s/locations/all", url.PathEscape(tm[1]))
 			if target := validatePlatformCandidateURL("stockist", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "stockist", FetchURL: target, Accept: "application/json", FormatMode: "json:stockist_locations"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "stockist", FetchURL: target, Accept: "application/json", FormatMode: PlatformTwinAdapterFormatMode("stockist")}
 			}
 		}
 	}
@@ -1044,7 +1044,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if sm := reStoremapperID.FindStringSubmatch(configSlice); len(sm) == 2 {
 			cand := fmt.Sprintf("https://www.storemapper.co/api/users/%s/stores.json", url.PathEscape(sm[1]))
 			if target := validatePlatformCandidateURL("storemapper", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "storemapper", FetchURL: target, Accept: "application/json", FormatMode: "json:storemapper_locations"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "storemapper", FetchURL: target, Accept: "application/json", FormatMode: PlatformTwinAdapterFormatMode("storemapper")}
 			}
 		}
 	}
@@ -1054,7 +1054,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 		if sm := reStoreRocketID.FindStringSubmatch(configSlice); len(sm) == 2 {
 			cand := fmt.Sprintf("https://storerocket.io/api/user/%s/locations", url.PathEscape(sm[1]))
 			if target := validatePlatformCandidateURL("storerocket", cand, pageHost, in.SelfHost); target != "" {
-				return PlatformTwinCandidate{Matched: true, AdapterID: "storerocket", FetchURL: target, Accept: "application/json", FormatMode: "json:storerocket_locations"}
+				return PlatformTwinCandidate{Matched: true, AdapterID: "storerocket", FetchURL: target, Accept: "application/json", FormatMode: PlatformTwinAdapterFormatMode("storerocket")}
 			}
 		}
 	}

@@ -5,10 +5,10 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 695,
-      "pureData": 190,
-      "pureDataPct": 27.34,
-      "goBacked": 505,
-      "goBackedPct": 72.66
+      "pureData": 196,
+      "pureDataPct": 28.2,
+      "goBacked": 499,
+      "goBackedPct": 71.8
     },
     "htmlRoutes": {
       "total": 425,
@@ -19,29 +19,29 @@
     },
     "combinedRoutes": {
       "total": 1120,
-      "pureData": 262,
-      "pureDataPct": 23.39,
-      "goBacked": 858,
-      "goBackedPct": 76.61
+      "pureData": 268,
+      "pureDataPct": 23.93,
+      "goBacked": 852,
+      "goBackedPct": 76.07
     },
     "adaptersPureDataOnly": 97,
     "adaptersPureDataOnlyPct": 19.76,
     "adaptersWithGoCode": 394,
     "adaptersWithGoCodePct": 80.24,
     "distinctEntryPoints": {
-      "total": 644,
+      "total": 640,
       "htmlMode": 348,
-      "jsonMode": 220,
+      "jsonMode": 216,
       "textMode": 38,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 536,
+    "uniqueGoExtractorFunctions": 533,
     "extractPackageStats": {
-      "files": 85,
-      "functions": 2940,
-      "loc": 166772,
-      "bytes": 5030502
+      "files": 86,
+      "functions": 2938,
+      "loc": 166620,
+      "bytes": 5026685
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,9 +51,9 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1613,
-      "extractWaveLoc": 93582,
-      "extractWaveBytes": 2872100,
+      "extractWaveFunctions": 1609,
+      "extractWaveLoc": 93395,
+      "extractWaveBytes": 2866590,
       "extractRound2Files": 5,
       "extractRound2Functions": 61,
       "extractRound2Loc": 2577,
@@ -113,9 +113,9 @@
         },
         {
           "file": "internal/extract/wave2a_extractors.go",
-          "functions": 30,
-          "loc": 1842,
-          "bytes": 55047
+          "functions": 26,
+          "loc": 1659,
+          "bytes": 49633
         },
         {
           "file": "internal/extract/wave2b_communities.go",
@@ -138,8 +138,8 @@
         {
           "file": "internal/extract/wave2b_search_reviews_locators.go",
           "functions": 25,
-          "loc": 2406,
-          "bytes": 68827
+          "loc": 2402,
+          "bytes": 68731
         },
         {
           "file": "internal/extract/wave2b_status_changelog_cms.go",
@@ -364,8 +364,8 @@
     "expressibility": {
       "alreadyExpressibleEntryPoints": 46,
       "alreadyExpressibleRoutes": 60,
-      "needsPrimitiveEntryPoints": 551,
-      "needsPrimitiveRoutes": 757,
+      "needsPrimitiveEntryPoints": 547,
+      "needsPrimitiveRoutes": 751,
       "needsCodeEntryPoints": 47,
       "needsCodeRoutes": 41,
       "byClassEntryPoints": {
@@ -386,7 +386,7 @@
         "needs-primitive:hydration-balanced-json": 50,
         "needs-primitive:kv-object-table": 3,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 152,
+        "needs-primitive:multi-shape-dispatch": 148,
         "needs-primitive:negative-shell-guard": 35,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 7,
@@ -413,7 +413,7 @@
         "needs-primitive:hydration-balanced-json": 50,
         "needs-primitive:kv-object-table": 5,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 299,
+        "needs-primitive:multi-shape-dispatch": 293,
         "needs-primitive:negative-shell-guard": 35,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 15,
@@ -422,28 +422,28 @@
         "needs-primitive:unit-bytes-duration": 3,
         "needs-primitive:xml-feed-namespaces": 30
       },
-      "needsMigrationEntryPoints": 443,
-      "needsMigrationRoutes": 558,
+      "needsMigrationEntryPoints": 439,
+      "needsMigrationRoutes": 552,
       "needsNewPrimitiveEntryPoints": 154,
       "needsNewPrimitiveRoutes": 259
     },
-    "fixturesTotalFiles": 542,
-    "fixturesVerifiedCases": 548
+    "fixturesTotalFiles": 544,
+    "fixturesVerifiedCases": 550
   },
   "topMissingPrimitives": [
     {
       "rank": 1,
       "primitive": "multi-shape-dispatch",
       "description": "Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack)",
-      "formattersRequiring": 217,
-      "routesRequiring": 375,
+      "formattersRequiring": 213,
+      "routesRequiring": 369,
       "soloUnlockFormatters": 36,
       "soloUnlockRoutes": 67,
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 82,
-      "cumulativeUnlockedFormatterPct": 12.73,
-      "cumulativeUnlockedRoutes": 389,
-      "cumulativeUnlockedRoutePct": 34.73,
+      "cumulativeUnlockedFormatterPct": 12.81,
+      "cumulativeUnlockedRoutes": 395,
+      "cumulativeUnlockedRoutePct": 35.27,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -461,9 +461,9 @@
       "soloUnlockRoutes": 45,
       "cumulativeStep": 2,
       "cumulativeUnlockedFormatters": 134,
-      "cumulativeUnlockedFormatterPct": 20.81,
-      "cumulativeUnlockedRoutes": 503,
-      "cumulativeUnlockedRoutePct": 44.91,
+      "cumulativeUnlockedFormatterPct": 20.94,
+      "cumulativeUnlockedRoutes": 509,
+      "cumulativeUnlockedRoutePct": 45.45,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "commerceMode:shopify_catalog_page",
@@ -481,9 +481,9 @@
       "soloUnlockRoutes": 35,
       "cumulativeStep": 3,
       "cumulativeUnlockedFormatters": 185,
-      "cumulativeUnlockedFormatterPct": 28.73,
-      "cumulativeUnlockedRoutes": 554,
-      "cumulativeUnlockedRoutePct": 49.46,
+      "cumulativeUnlockedFormatterPct": 28.91,
+      "cumulativeUnlockedRoutes": 560,
+      "cumulativeUnlockedRoutePct": 50,
       "exampleEntryPoints": [
         "htmlMode:acalog_html",
         "htmlMode:accela_html",
@@ -501,9 +501,9 @@
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
       "cumulativeUnlockedFormatters": 211,
-      "cumulativeUnlockedFormatterPct": 32.76,
-      "cumulativeUnlockedRoutes": 580,
-      "cumulativeUnlockedRoutePct": 51.79,
+      "cumulativeUnlockedFormatterPct": 32.97,
+      "cumulativeUnlockedRoutes": 586,
+      "cumulativeUnlockedRoutePct": 52.32,
       "exampleEntryPoints": [
         "htmlMode:accela_html",
         "htmlMode:aftership_tracking_html",
@@ -521,9 +521,9 @@
       "soloUnlockRoutes": 8,
       "cumulativeStep": 5,
       "cumulativeUnlockedFormatters": 251,
-      "cumulativeUnlockedFormatterPct": 38.98,
-      "cumulativeUnlockedRoutes": 645,
-      "cumulativeUnlockedRoutePct": 57.59,
+      "cumulativeUnlockedFormatterPct": 39.22,
+      "cumulativeUnlockedRoutes": 651,
+      "cumulativeUnlockedRoutePct": 58.13,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:ecwid_v3_json",
@@ -541,9 +541,9 @@
       "soloUnlockRoutes": 0,
       "cumulativeStep": 6,
       "cumulativeUnlockedFormatters": 290,
-      "cumulativeUnlockedFormatterPct": 45.03,
-      "cumulativeUnlockedRoutes": 685,
-      "cumulativeUnlockedRoutePct": 61.16,
+      "cumulativeUnlockedFormatterPct": 45.31,
+      "cumulativeUnlockedRoutes": 691,
+      "cumulativeUnlockedRoutePct": 61.7,
       "exampleEntryPoints": [
         "htmlMode:agenda_portal_html",
         "htmlMode:airnow_html",
@@ -561,9 +561,9 @@
       "soloUnlockRoutes": 1,
       "cumulativeStep": 7,
       "cumulativeUnlockedFormatters": 338,
-      "cumulativeUnlockedFormatterPct": 52.48,
-      "cumulativeUnlockedRoutes": 738,
-      "cumulativeUnlockedRoutePct": 65.89,
+      "cumulativeUnlockedFormatterPct": 52.81,
+      "cumulativeUnlockedRoutes": 744,
+      "cumulativeUnlockedRoutePct": 66.43,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -575,13 +575,13 @@
       "rank": 8,
       "primitive": "slug-case-format",
       "description": "URL path slug humanization, title-casing, and fallback title derivation from request URL/host",
-      "formattersRequiring": 59,
-      "routesRequiring": 93,
+      "formattersRequiring": 55,
+      "routesRequiring": 87,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 369,
-      "cumulativeUnlockedFormatterPct": 57.3,
+      "cumulativeUnlockedFormatters": 365,
+      "cumulativeUnlockedFormatterPct": 57.03,
       "cumulativeUnlockedRoutes": 784,
       "cumulativeUnlockedRoutePct": 70,
       "exampleEntryPoints": [
@@ -600,8 +600,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 377,
-      "cumulativeUnlockedFormatterPct": 58.54,
+      "cumulativeUnlockedFormatters": 373,
+      "cumulativeUnlockedFormatterPct": 58.28,
       "cumulativeUnlockedRoutes": 795,
       "cumulativeUnlockedRoutePct": 70.98,
       "exampleEntryPoints": [
@@ -620,8 +620,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 414,
-      "cumulativeUnlockedFormatterPct": 64.29,
+      "cumulativeUnlockedFormatters": 410,
+      "cumulativeUnlockedFormatterPct": 64.06,
       "cumulativeUnlockedRoutes": 837,
       "cumulativeUnlockedRoutePct": 74.73,
       "exampleEntryPoints": [
@@ -640,8 +640,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 457,
-      "cumulativeUnlockedFormatterPct": 70.96,
+      "cumulativeUnlockedFormatters": 453,
+      "cumulativeUnlockedFormatterPct": 70.78,
       "cumulativeUnlockedRoutes": 900,
       "cumulativeUnlockedRoutePct": 80.36,
       "exampleEntryPoints": [
@@ -660,8 +660,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 497,
-      "cumulativeUnlockedFormatterPct": 77.17,
+      "cumulativeUnlockedFormatters": 493,
+      "cumulativeUnlockedFormatterPct": 77.03,
       "cumulativeUnlockedRoutes": 940,
       "cumulativeUnlockedRoutePct": 83.93,
       "exampleEntryPoints": [
@@ -680,8 +680,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 521,
-      "cumulativeUnlockedFormatterPct": 80.9,
+      "cumulativeUnlockedFormatters": 517,
+      "cumulativeUnlockedFormatterPct": 80.78,
       "cumulativeUnlockedRoutes": 973,
       "cumulativeUnlockedRoutePct": 86.88,
       "exampleEntryPoints": [
@@ -700,8 +700,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 543,
-      "cumulativeUnlockedFormatterPct": 84.32,
+      "cumulativeUnlockedFormatters": 539,
+      "cumulativeUnlockedFormatterPct": 84.22,
       "cumulativeUnlockedRoutes": 1001,
       "cumulativeUnlockedRoutePct": 89.38,
       "exampleEntryPoints": [
@@ -720,8 +720,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 559,
-      "cumulativeUnlockedFormatterPct": 86.8,
+      "cumulativeUnlockedFormatters": 555,
+      "cumulativeUnlockedFormatterPct": 86.72,
       "cumulativeUnlockedRoutes": 1030,
       "cumulativeUnlockedRoutePct": 91.96,
       "exampleEntryPoints": [
@@ -740,8 +740,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 566,
-      "cumulativeUnlockedFormatterPct": 87.89,
+      "cumulativeUnlockedFormatters": 562,
+      "cumulativeUnlockedFormatterPct": 87.81,
       "cumulativeUnlockedRoutes": 1045,
       "cumulativeUnlockedRoutePct": 93.3,
       "exampleEntryPoints": [
@@ -760,8 +760,8 @@
       "soloUnlockFormatters": 3,
       "soloUnlockRoutes": 4,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 577,
-      "cumulativeUnlockedFormatterPct": 89.6,
+      "cumulativeUnlockedFormatters": 573,
+      "cumulativeUnlockedFormatterPct": 89.53,
       "cumulativeUnlockedRoutes": 1057,
       "cumulativeUnlockedRoutePct": 94.38,
       "exampleEntryPoints": [
@@ -780,8 +780,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 583,
-      "cumulativeUnlockedFormatterPct": 90.53,
+      "cumulativeUnlockedFormatters": 579,
+      "cumulativeUnlockedFormatterPct": 90.47,
       "cumulativeUnlockedRoutes": 1068,
       "cumulativeUnlockedRoutePct": 95.36,
       "exampleEntryPoints": [
@@ -800,8 +800,8 @@
       "soloUnlockFormatters": 4,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 591,
-      "cumulativeUnlockedFormatterPct": 91.77,
+      "cumulativeUnlockedFormatters": 587,
+      "cumulativeUnlockedFormatterPct": 91.72,
       "cumulativeUnlockedRoutes": 1073,
       "cumulativeUnlockedRoutePct": 95.8,
       "exampleEntryPoints": [
@@ -820,8 +820,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 596,
-      "cumulativeUnlockedFormatterPct": 92.55,
+      "cumulativeUnlockedFormatters": 592,
+      "cumulativeUnlockedFormatterPct": 92.5,
       "cumulativeUnlockedRoutes": 1078,
       "cumulativeUnlockedRoutePct": 96.25,
       "exampleEntryPoints": [
@@ -2110,18 +2110,14 @@
         "jsonMode:shopify_filter_apps_json",
         "jsonMode:small_search",
         "jsonMode:smithsonian_open_access_json",
-        "jsonMode:stockist_locations",
-        "jsonMode:storemapper_locations",
-        "jsonMode:storerocket_locations",
         "jsonMode:trade_gov_csl_json",
-        "jsonMode:typeform_json",
-        "jsonMode:yext_locator"
+        "jsonMode:typeform_json"
       ],
-      "adapterCount": 29,
-      "routeCount": 51,
-      "removableFunctions": 29,
-      "removableLoc": 3778,
-      "differencesSummary": "29 entry points (51 routes, 3778 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 25,
+      "routeCount": 45,
+      "removableFunctions": 25,
+      "removableLoc": 3700,
+      "differencesSummary": "25 entry points (45 routes, 3700 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records",
         "params": [
@@ -3585,7 +3581,7 @@
         "function": "formatBazaarvoiceReviewsJSON",
         "kind": "jsonMode",
         "file": "internal/extract/wave2a_extractors.go",
-        "lines": "539-612",
+        "lines": "534-607",
         "emittedLabel": "needs-primitive:date-format",
         "missingPrimitives": [
           "date-format",
@@ -3644,7 +3640,7 @@
         "function": "formatAlgoliaSearchJSON",
         "kind": "jsonMode",
         "file": "internal/extract/wave2a_extractors.go",
-        "lines": "250-357",
+        "lines": "245-352",
         "emittedLabel": "needs-primitive:currency-format",
         "missingPrimitives": [
           "currency-format",
@@ -8109,8 +8105,8 @@
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 1600,
-      "endLine": 1630,
+      "startLine": 1417,
+      "endLine": 1447,
       "loc": 31,
       "reachableLoc": 31,
       "docComment": "",
@@ -60380,8 +60376,8 @@
       ],
       "inlineInSwitch": true,
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 1632,
-      "endLine": 1717,
+      "startLine": 1449,
+      "endLine": 1534,
       "loc": 86,
       "reachableLoc": 86,
       "docComment": "",
@@ -61977,8 +61973,8 @@
         "runWave2aHTMLMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 1734,
-      "endLine": 1804,
+      "startLine": 1551,
+      "endLine": 1621,
       "loc": 71,
       "reachableLoc": 108,
       "modeHelpers": [
@@ -68209,8 +68205,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 1212,
-      "endLine": 1356,
+      "startLine": 1029,
+      "endLine": 1173,
       "loc": 145,
       "reachableLoc": 156,
       "modeHelpers": [
@@ -68550,8 +68546,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 250,
-      "endLine": 357,
+      "startLine": 245,
+      "endLine": 352,
       "loc": 108,
       "reachableLoc": 127,
       "modeHelpers": [
@@ -69025,8 +69021,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 1358,
-      "endLine": 1471,
+      "startLine": 1175,
+      "endLine": 1288,
       "loc": 114,
       "reachableLoc": 114,
       "docComment": "",
@@ -69724,8 +69720,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 539,
-      "endLine": 612,
+      "startLine": 534,
+      "endLine": 607,
       "loc": 74,
       "reachableLoc": 74,
       "docComment": "",
@@ -70509,8 +70505,8 @@
         "formatWave2bJSONMode"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 373,
-      "endLine": 470,
+      "startLine": 369,
+      "endLine": 466,
       "loc": 98,
       "reachableLoc": 98,
       "docComment": "#19 bloomreach-discovery",
@@ -73252,8 +73248,8 @@
         "formatWave2bJSONMode"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 266,
-      "endLine": 370,
+      "startLine": 262,
+      "endLine": 366,
       "loc": 105,
       "reachableLoc": 105,
       "docComment": "#18 constructor-io",
@@ -73772,8 +73768,8 @@
         "formatWave2bJSONMode"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 596,
-      "endLine": 699,
+      "startLine": 592,
+      "endLine": 695,
       "loc": 104,
       "reachableLoc": 104,
       "docComment": "#21 coveo",
@@ -74411,8 +74407,8 @@
         "formatWave2bJSONMode"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 1745,
-      "endLine": 1934,
+      "startLine": 1741,
+      "endLine": 1930,
       "loc": 190,
       "reachableLoc": 221,
       "modeHelpers": [
@@ -80601,8 +80597,8 @@
         "formatWave2bJSONMode"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 1165,
-      "endLine": 1307,
+      "startLine": 1161,
+      "endLine": 1303,
       "loc": 143,
       "reachableLoc": 143,
       "docComment": "#27 judge-me",
@@ -81017,8 +81013,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 944,
-      "endLine": 1049,
+      "startLine": 761,
+      "endLine": 866,
       "loc": 106,
       "reachableLoc": 106,
       "docComment": "",
@@ -81223,8 +81219,8 @@
         "formatWave2bJSONMode"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 473,
-      "endLine": 593,
+      "startLine": 469,
+      "endLine": 589,
       "loc": 121,
       "reachableLoc": 121,
       "docComment": "#20 klevu",
@@ -85914,8 +85910,8 @@
         "formatWave2bJSONMode"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 1071,
-      "endLine": 1162,
+      "startLine": 1067,
+      "endLine": 1158,
       "loc": 92,
       "reachableLoc": 92,
       "docComment": "#26 okendo",
@@ -87457,8 +87453,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 614,
-      "endLine": 688,
+      "startLine": 609,
+      "endLine": 683,
       "loc": 75,
       "reachableLoc": 75,
       "docComment": "",
@@ -89874,8 +89870,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 359,
-      "endLine": 481,
+      "startLine": 354,
+      "endLine": 476,
       "loc": 123,
       "reachableLoc": 142,
       "modeHelpers": [
@@ -90778,8 +90774,8 @@
         "formatWave2bJSONMode"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 733,
-      "endLine": 1068,
+      "startLine": 729,
+      "endLine": 1064,
       "loc": 336,
       "reachableLoc": 336,
       "docComment": "#22 small-search (Searchanise, Doofinder, Findify, Nosto)",
@@ -91723,8 +91719,8 @@
         "formatWave2bJSONMode"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 1310,
-      "endLine": 1515,
+      "startLine": 1306,
+      "endLine": 1511,
       "loc": 206,
       "reachableLoc": 431,
       "modeHelpers": [
@@ -92321,8 +92317,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 1051,
-      "endLine": 1198,
+      "startLine": 868,
+      "endLine": 1015,
       "loc": 148,
       "reachableLoc": 148,
       "docComment": "",
@@ -92553,339 +92549,6 @@
       "uncoveredPrimitives": [
         "typed-record-fields"
       ]
-    },
-    {
-      "id": "jsonMode:stockist_locations",
-      "mode": "stockist_locations",
-      "function": "formatLocatorEnvelopeJSON",
-      "name": "stockist_locations (formatLocatorEnvelopeJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "formatWave2aJSONMode"
-      ],
-      "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 877,
-      "endLine": 890,
-      "loc": 14,
-      "reachableLoc": 14,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "stockist",
-          "category": "commerce-social",
-          "routeIds": [
-            "stockist#twin-0",
-            "stockist#twin-1"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "ExtractSlugTitleFromURL",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "firstNonEmptyWave2a",
-        "formatDeclarativeGFMTable",
-        "formatLocationsCommon",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "jsonScalarToString",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "wave2aBoolPtr",
-        "wave2aIntPtr",
-        "wave2aPlain"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "address",
-          "address_line_1",
-          "address_line_one",
-          "city",
-          "country",
-          "countryCode",
-          "id",
-          "line1",
-          "mainPhone",
-          "meta",
-          "name",
-          "phone",
-          "postalCode",
-          "postal_code",
-          "postcode",
-          "region",
-          "slug",
-          "state",
-          "url",
-          "website",
-          "websiteUrl",
-          "zip"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/commerce-social/stockist/fixtures/default.json",
-          "adapterId": "stockist",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://stockist.co/api/v1/map_93wm75n3/locations/all"
-        }
-      ],
-      "astNormalizedHash": "e3e4caf240ec38ccb752cde2c127a09f48de2e9bbb87d981151460d2e3af9074",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "multi-shape-dispatch",
-        "slug-case-format"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "jsonMode:storemapper_locations",
-      "mode": "storemapper_locations",
-      "function": "formatLocatorEnvelopeJSON",
-      "name": "storemapper_locations (formatLocatorEnvelopeJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "formatWave2aJSONMode"
-      ],
-      "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 877,
-      "endLine": 890,
-      "loc": 14,
-      "reachableLoc": 14,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "storemapper",
-          "category": "commerce-social",
-          "routeIds": [
-            "storemapper#twin-0"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "ExtractSlugTitleFromURL",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "firstNonEmptyWave2a",
-        "formatDeclarativeGFMTable",
-        "formatLocationsCommon",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "jsonScalarToString",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "wave2aBoolPtr",
-        "wave2aIntPtr",
-        "wave2aPlain"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "address",
-          "address_line_1",
-          "address_line_one",
-          "city",
-          "country",
-          "countryCode",
-          "id",
-          "line1",
-          "mainPhone",
-          "meta",
-          "name",
-          "phone",
-          "postalCode",
-          "postal_code",
-          "postcode",
-          "region",
-          "slug",
-          "state",
-          "url",
-          "website",
-          "websiteUrl",
-          "zip"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/commerce-social/storemapper/fixtures/default.json",
-          "adapterId": "storemapper",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://www.storemapper.co/api/users/12873/stores.json"
-        }
-      ],
-      "astNormalizedHash": "8bde0a9a85b3751681d86a61f841e38eb7a3695407157dcd2dc511388edb1b27",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "multi-shape-dispatch",
-        "slug-case-format"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "jsonMode:storerocket_locations",
-      "mode": "storerocket_locations",
-      "function": "formatStoreRocketLocationsJSON",
-      "name": "storerocket_locations (formatStoreRocketLocationsJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "formatWave2aJSONMode"
-      ],
-      "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 892,
-      "endLine": 907,
-      "loc": 16,
-      "reachableLoc": 16,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "storerocket",
-          "category": "commerce-social",
-          "routeIds": [
-            "storerocket#twin-0"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "ExtractSlugTitleFromURL",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "firstNonEmptyWave2a",
-        "formatDeclarativeGFMTable",
-        "formatLocationsCommon",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "jsonScalarToString",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "wave2aBoolPtr",
-        "wave2aIntPtr",
-        "wave2aPlain"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "address",
-          "address_line_1",
-          "address_line_one",
-          "city",
-          "country",
-          "countryCode",
-          "id",
-          "line1",
-          "locations",
-          "mainPhone",
-          "meta",
-          "name",
-          "phone",
-          "postalCode",
-          "postal_code",
-          "postcode",
-          "region",
-          "results",
-          "slug",
-          "state",
-          "url",
-          "website",
-          "websiteUrl",
-          "zip"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/commerce-social/storerocket/fixtures/default.json",
-          "adapterId": "storerocket",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://storerocket.io/api/user/OdJERNO8WE/locations"
-        }
-      ],
-      "astNormalizedHash": "483462389ca40059c03c3096939726d361c706d317d83c35b39fda5c99bf4ba6",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "multi-shape-dispatch",
-        "slug-case-format"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
     },
     {
       "id": "jsonMode:strava_segments_json",
@@ -93434,8 +93097,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 1473,
-      "endLine": 1588,
+      "startLine": 1290,
+      "endLine": 1405,
       "loc": 116,
       "reachableLoc": 116,
       "docComment": "",
@@ -97360,123 +97023,6 @@
       ]
     },
     {
-      "id": "jsonMode:yext_locator",
-      "mode": "yext_locator",
-      "function": "formatYextLocatorJSON",
-      "name": "yext_locator (formatYextLocatorJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "formatWave2aJSONMode"
-      ],
-      "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 909,
-      "endLine": 942,
-      "loc": 34,
-      "reachableLoc": 34,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "yext-locator",
-          "category": "commerce-social",
-          "routeIds": [
-            "yext-locator#twin-0",
-            "yext-locator#twin-1"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "ExtractSlugTitleFromURL",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "firstNonEmptyWave2a",
-        "formatDeclarativeGFMTable",
-        "formatLocationsCommon",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "jsonScalarToString",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "wave2aBoolPtr",
-        "wave2aIntPtr",
-        "wave2aPlain"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "address",
-          "address_line_1",
-          "address_line_one",
-          "city",
-          "country",
-          "countryCode",
-          "data",
-          "entities",
-          "id",
-          "line1",
-          "locations",
-          "mainPhone",
-          "meta",
-          "modules",
-          "name",
-          "phone",
-          "postalCode",
-          "postal_code",
-          "postcode",
-          "region",
-          "response",
-          "results",
-          "slug",
-          "state",
-          "url",
-          "website",
-          "websiteUrl",
-          "zip"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/commerce-social/yext-locator/fixtures/default.json",
-          "adapterId": "yext-locator",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://liveapi.yext.com/v2/accounts/me/entities"
-        }
-      ],
-      "astNormalizedHash": "03138ba39a946c666bfd8583e1264f72d8285a6a49461ddbad54f83c5c239ae1",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+sections+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "multi-shape-dispatch",
-        "slug-case-format"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "jsonMode:yotpo_reviews",
       "mode": "yotpo_reviews",
       "function": "formatYotpoReviewsJSON",
@@ -97487,8 +97033,8 @@
         "formatWave2aJSONMode"
       ],
       "file": "internal/extract/wave2a_extractors.go",
-      "startLine": 690,
-      "endLine": 764,
+      "startLine": 685,
+      "endLine": 759,
       "loc": 75,
       "reachableLoc": 75,
       "docComment": "",
@@ -100881,8 +100427,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2b_search_reviews_locators.go",
-      "startLine": 1937,
-      "endLine": 2393,
+      "startLine": 1933,
+      "endLine": 2389,
       "loc": 457,
       "reachableLoc": 500,
       "modeHelpers": [
@@ -104084,6 +103630,7 @@
         "ExtractBalancedJSONAt",
         "IsSafeDeclarativeTwinURL",
         "IsSafePublicHostname",
+        "PlatformTwinAdapterFormatMode",
         "allowPageKeyTwinsEnabled",
         "buildShopifyStorefrontGraphQLBody",
         "extractPageKeyEmbeddedConfig",
@@ -104134,7 +103681,7 @@
         "inputKind": "json"
       },
       "fixtures": [],
-      "astNormalizedHash": "edc84f91e138d2a7a7ccffd8b30c06dd33d1ed8765af4a5f874e633b699bfe8b",
+      "astNormalizedHash": "8ea6bb557da892f744d9cf641f1111647f8ca694ac2d44a2cb92f201cf3db124",
       "behavioralSignature": "universalEngine:json->prose",
       "expressibility": "needs-code:complex-graph-or-state-machine",
       "missingPrimitives": [],

@@ -17,7 +17,7 @@ Upgrades public Google My Maps /maps/d/ viewer, embed, and KML links to bounded 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `google-my-maps-kml` | hosts: `google.com, www.google.com, maps.google.com`, `/maps/d/{view}`, query: `mid` \| hosts: `google.com, www.google.com, maps.google.com`, `/maps/d/u/{userIdx}/{view}`, query: `mid` | `legacy/kml_placemarks` ([formatKMLPlacemarksGo](../../../wave2b_search_reviews_locators.go#L1937-L2393)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Parses KML XML <Placemark>/<Point>/<LineString>/<Polygon> coordinate tuples and emits typed float64 lat/lng in records[]. |
+| `twin` | `google-my-maps-kml` | hosts: `google.com, www.google.com, maps.google.com`, `/maps/d/{view}`, query: `mid` \| hosts: `google.com, www.google.com, maps.google.com`, `/maps/d/u/{userIdx}/{view}`, query: `mid` | `legacy/kml_placemarks` ([formatKMLPlacemarksGo](../../../wave2b_search_reviews_locators.go#L1933-L2389)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Parses KML XML <Placemark>/<Point>/<LineString>/<Polygon> coordinate tuples and emits typed float64 lat/lng in records[]. |
 
 ## Fixtures & Testing
 

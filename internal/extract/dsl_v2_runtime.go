@@ -486,6 +486,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.collections.%s.limit (%d) out of range 0..%d", scope, ck, col.Limit, dsl.MaxCollectionItems)
 		}
 	}
+	if msg := dsl.ValidateCollections(spec.Collections); msg != "" {
+		return fmt.Errorf("%s.%s", scope, msg)
+	}
 	for vk, vs := range spec.Vars {
 		if err := validateDSLV2VarGo(scope+".vars."+vk, vs); err != nil {
 			return err
@@ -507,6 +510,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		}
 		if sec.GroupBy != nil && (sec.GroupBy.MaxGroups < 0 || sec.GroupBy.MaxGroups > dsl.MaxGroups) {
 			return fmt.Errorf("%s.emit.sections[%d].groupBy.maxGroups (%d) out of range 0..%d", scope, i, sec.GroupBy.MaxGroups, dsl.MaxGroups)
+		}
+		if msg := dsl.ValidateSectionEmptyRecord(sec); msg != "" {
+			return fmt.Errorf("%s.emit.sections[%d].%s", scope, i, msg)
 		}
 		for ivk, ivs := range sec.ItemVars {
 			if err := validateDSLV2VarGo(fmt.Sprintf("%s.emit.sections[%d].itemVars.%s", scope, i, ivk), ivs); err != nil {

@@ -277,6 +277,17 @@ sections:
 
 **Deliberately does NOT:** walk trees recursively. `flattenTree` (ECFR, AEM, BCD) is a separate, later decision (section 4, P12).
 
+**Status: implemented** (`internal/extract/dsl/collections.go`; compiler `validateCollectionsV2` / `validateSectionEmptyRecordV2` in `hub/scripts/adapter-schema-and-docs.mjs`). As built, it differs from the sketch above in four ways:
+
+- **`unnest` is a list of stages**, at most 2 (`MaxUnnestStages`). Each stage has `childPath`, optional `parentFields` (at most 16; written last, so they win over child keys) and optional `keyField`. With `keyField`, a child map of arrays becomes rows in sorted key order, carrying the key. Without it, a child object is one row.
+- **`arrayPaths`:** the first path that yields at least one object row wins (empty arrays fall through). There are at most 8 paths, and `arrayPath` and `arrayPaths` are mutually exclusive.
+- **Collections may read other collections:** through `concat`, or through the first segment of `arrayPath(s)`. Evaluation therefore follows dependency order (deps first, then name order), not plain name order. The compiler and Go reject self-references, unknown `concat` names and cycles (`collections form a cycle: a -> b -> a`).
+- **`emptyRecordFields` is a section key:** its templates are rendered against the top-level vars, and blank fields are dropped. It emits exactly one record when the section ran but emitted no rows. It is not emitted when the section is skipped by `whenVar`, a variant or a guard. It is mutually exclusive with `failIfEmptyRows` and with `subsectionsArrayPath`, and allows at most 32 keys.
+
+Go and the compiler share one case table (`internal/extract/dsl/testdata/collection_validation_cases.json`), so both return identical messages. The fuzz target is `FuzzDSLCollectionSources`.
+
+The migrated routes are the `stockist`, `storemapper`, `storerocket` and `yext-locator` twins. Their Wave 2A platform companion twins now format through the same `dslV2` spec, via `FormatMode: json:adapter:<id>`.
+
 ---
 
 ### P7. Data-driven columns: `autoColumns`

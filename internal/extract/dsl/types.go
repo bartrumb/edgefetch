@@ -32,6 +32,13 @@ const (
 	MaxCollectionItems   = 2000      // Max items processed by Stage 2 collection operators
 	MaxGroups            = 50        // Max distinct groups emitted by groupBy
 	MaxEmittedLinks      = 2000      // Max deduplicated public HTTPS links emitted
+
+	// P6 collection sources:
+	MaxCollectionArrayPaths = 8  // Max candidate paths in `arrayPaths`
+	MaxUnnestStages         = 2  // Max `unnest` stages per collection
+	MaxUnnestParentFields   = 16 // Max `parentFields` per `unnest` stage
+	MaxConcatSources        = 8  // Max collections appended by `concat`
+	MaxEmptyRecordFields    = 32 // Max keys in a section's `emptyRecordFields`
 )
 
 // Version2 identifies Cross-Compatible Bounded Adapter DSL v2 specs.
@@ -590,14 +597,42 @@ type ObjectEntriesSpec struct {
 }
 
 // CollectionPipelineSpec transforms a source array into a filtered/deduped/sorted/sliced collection or aggregate.
+//
+// P6 collection sources (PRIMITIVES-RFC) compose in a fixed order:
+// source (`arrayPath` | `arrayPaths` [+ `asArray`] | `objectEntries` | `parallelArrays`) -> `unnest` -> `concat`
+// -> `filter` -> `dedupeBy` -> `sort` -> `limit`. Every stage keeps `MaxCollectionItems`.
 type CollectionPipelineSpec struct {
-	ArrayPath      string              `json:"arrayPath,omitempty"`
+	ArrayPath string `json:"arrayPath,omitempty"`
+	// ArrayPaths tries each dot-path in order; the first one that yields at least one object row wins
+	// (`<= MaxCollectionArrayPaths`). A path may name an earlier collection.
+	ArrayPaths []string `json:"arrayPaths,omitempty"`
+	// AsArray turns a non-empty object found at `arrayPath`/`arrayPaths` into a single row.
+	AsArray bool `json:"asArray,omitempty"`
+	// Unnest flattens `parent[].child[]` into child rows that carry selected parent fields
+	// (`<= MaxUnnestStages` stages, depth 1 per stage).
+	Unnest []UnnestSpec `json:"unnest,omitempty"`
+	// Concat appends the rows of other (acyclic, compile-time checked) collections after the source rows.
+	Concat         []string            `json:"concat,omitempty"`
 	ObjectEntries  *ObjectEntriesSpec  `json:"objectEntries,omitempty"`
 	ParallelArrays *ParallelArraysSpec `json:"parallelArrays,omitempty"`
 	Filter         *FilterSpec         `json:"filter,omitempty"`
 	DedupeBy       *DedupeSpec         `json:"dedupeBy,omitempty"`
 	Sort           []SortKeySpec       `json:"sort,omitempty"`
 	Limit          int                 `json:"limit,omitempty"`
+}
+
+// UnnestSpec is one P6 `unnest` stage: every row's `ChildPath` value becomes child rows.
+//
+//   - An array yields one row per object element.
+//   - An object yields one row, unless `KeyField` is set: then it is read as a map of arrays
+//     (`{"2024-01": [...], ...}`), walked in sorted key order, and each child row gets the map key in `KeyField`.
+//
+// Each child row is a shallow copy of the child object plus `ParentFields` (output key -> parent dot-path),
+// which are written last and therefore win over same-named child keys.
+type UnnestSpec struct {
+	ChildPath    string            `json:"childPath"`
+	ParentFields map[string]string `json:"parentFields,omitempty"`
+	KeyField     string            `json:"keyField,omitempty"`
 }
 
 // FilterSpec filters array elements in O(n) bounded time (`#13`).
@@ -798,6 +833,9 @@ type SectionSpec struct {
 	CollectLinkVars       []string           `json:"collectLinkVars,omitempty"`
 	RecordFields          map[string]string  `json:"recordFields,omitempty"`
 	KeepEmptyRecordFields bool               `json:"keepEmptyRecordFields,omitempty"`
+	// EmptyRecordFields (P6) emits exactly one fallback record, expanded against top-level vars, when the
+	// section's source yields no rows (`<= MaxEmptyRecordFields` keys).
+	EmptyRecordFields map[string]string `json:"emptyRecordFields,omitempty"`
 
 	// Subsections rendering:
 	SubsectionHeadingTemplate    string   `json:"subsectionHeadingTemplate,omitempty"`

@@ -18,7 +18,7 @@ Extracts public Yotpo reviews widget JSON payloads and discovers Yotpo widget ma
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `yotpo` | hosts: `api-cdn.yotpo.com, api.yotpo.com`, `/v1/widget/{appKey}/products/{productId}/reviews.json` | `legacy/yotpo_reviews` ([formatYotpoReviewsJSON](../../../wave2a_extractors.go#L690-L764)) | Migrate me: `needs-primitive:date-format` — Shared Go review-widget formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
+| `twin` | `yotpo` | hosts: `api-cdn.yotpo.com, api.yotpo.com`, `/v1/widget/{appKey}/products/{productId}/reviews.json` | `legacy/yotpo_reviews` ([formatYotpoReviewsJSON](../../../wave2a_extractors.go#L685-L759)) | Migrate me: `needs-primitive:date-format` — Shared Go review-widget formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
 | `html` | `yotpo` | `*` | `legacy/yotpo_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing

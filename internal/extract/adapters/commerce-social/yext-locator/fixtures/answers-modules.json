@@ -1,0 +1,20 @@
+{
+  "adapterId": "yext-locator",
+  "mode": "twin",
+  "inputUrl": "https://liveapi.yext.com/v2/accounts/me/answers/query",
+  "expectedFetchUrl": "https://liveapi.yext.com/v2/accounts/me/answers/query",
+  "mockPayload": "{\"meta\":{\"uuid\":\"00000000-0000-4000-8000-000000000001\"},\"response\":{\"modules\":[{\"verticalConfigId\":\"locations\",\"results\":[{\"data\":{\"id\":\"ent-demo-1\",\"name\":\"Sample Health Clinic\",\"address\":{\"line1\":\"12 Example Road\",\"city\":\"Lakeview\",\"region\":\"CA\",\"postalCode\":\"90001\",\"countryCode\":\"US\"},\"mainPhone\":\"+15555550123\",\"websiteUrl\":\"https://example.com/clinic\"}},{\"data\":{\"meta\":{\"id\":\"ent-demo-2\"},\"name\":\"Sample Urgent Care\",\"address\":{\"line1\":\"34 Demo Boulevard\",\"city\":\"Hillcrest\",\"region\":\"CA\"}}}]},{\"verticalConfigId\":\"faqs\",\"results\":[{\"highlightedFields\":{}},{\"data\":{\"id\":\"ent-demo-3\",\"name\":\"Sample Pharmacy\",\"address\":{\"postalCode\":\"90002\",\"countryCode\":\"US\"},\"mainPhone\":\"+15555550199\"}}]}]}}",
+  "expectTitleIncludes": "Sample Health Clinic",
+  "expectMarkdownIncludes": [
+    "12 Example Road",
+    "Sample Urgent Care",
+    "Sample Pharmacy"
+  ],
+  "negativeCases": [
+    {
+      "name": "modules-without-data",
+      "status": 200,
+      "payload": "{\"response\":{\"modules\":[{\"results\":[{\"highlightedFields\":{}}]}]}}"
+    }
+  ]
+}

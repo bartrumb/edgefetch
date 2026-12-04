@@ -1479,16 +1479,15 @@ func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, pa
 		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, MaxCollectionItems)
 	} else if cp.ObjectEntries != nil {
 		rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
-	} else if cp.ArrayPath != "" {
-		if got, isA := GetByDotPath(rootObj, cp.ArrayPath).([]any); isA {
-			capLen := minInt(len(got), MaxCollectionItems)
-			rawArr = make([]map[string]any, 0, capLen)
-			for _, el := range got[:capLen] {
-				if obj, okO := el.(map[string]any); okO {
-					rawArr = append(rawArr, obj)
-				}
-			}
-		}
+	} else if cp.ArrayPath != "" || len(cp.ArrayPaths) > 0 {
+		rawArr = collectionSourceRows(rootObj, cp)
+	}
+	// P6: source -> unnest -> concat -> filter -> dedupe -> sort -> limit.
+	if len(cp.Unnest) > 0 {
+		rawArr = applyUnnest(rawArr, cp.Unnest)
+	}
+	if len(cp.Concat) > 0 {
+		rawArr = appendConcatRows(rawArr, rootObj, cp.Concat)
 	}
 	if cp.Filter != nil {
 		rawArr = ApplyFilter(rawArr, cp.Filter, params, varLookup)

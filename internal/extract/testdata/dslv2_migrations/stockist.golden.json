@@ -1,0 +1,93 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Target",
+      "markdown": "# Target\n\n- **Locations**: 2\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone |\n| --- | --- | --- | --- |\n| Target | 4616 Hwy 280 S,Birmingham,AL,35242 | - | - |\n| Target | 100 14th St,Jersey City,NJ,07310 | - | - |",
+      "records": [
+        {
+          "address": "4616 Hwy 280 S,Birmingham,AL,35242",
+          "country": "USA",
+          "id": "loc_rxy82n6q",
+          "name": "Target"
+        },
+        {
+          "address": "100 14th St,Jersey City,NJ,07310",
+          "country": "USA",
+          "id": "loc_8gx2j996",
+          "name": "Target"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "locations-envelope.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Outfitters",
+      "markdown": "# Example Outfitters\n\n- **Locations**: 3\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone |\n| --- | --- | --- | --- |\n| Example Outfitters | 10 Sample Street | Springfield, OR 97477 | 555-0100 |\n| Demo Supply \\[Annex\\] | 22 Placeholder Ave | Riverton, 82501 | - |\n| Demo Kiosk | - | WY | - |",
+      "links": [
+        "https://example.com/stores/springfield",
+        "https://example.org/riverton"
+      ],
+      "records": [
+        {
+          "address": "10 Sample Street",
+          "city": "Springfield",
+          "country": "US",
+          "id": "loc_demo_1",
+          "name": "Example Outfitters",
+          "phone": "555-0100",
+          "postalCode": "97477",
+          "state": "OR",
+          "url": "https://example.com/stores/springfield"
+        },
+        {
+          "address": "22 Placeholder Ave",
+          "city": "Riverton",
+          "id": "loc_demo_2",
+          "name": "Demo Supply [Annex]",
+          "postalCode": "82501",
+          "url": "https://example.org/riverton"
+        },
+        {
+          "id": "demo-kiosk",
+          "name": "Demo Kiosk",
+          "state": "WY"
+        }
+      ],
+      "total": 3,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "locations-envelope.json",
+    "case": "negative:empty-locations",
+    "ok": false
+  }
+]

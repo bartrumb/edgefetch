@@ -1,0 +1,20 @@
+{
+  "adapterId": "stockist",
+  "mode": "twin",
+  "inputUrl": "https://stockist.co/api/v1/map_example01/locations.json",
+  "expectedFetchUrl": "https://stockist.co/api/v1/map_example01/locations.json",
+  "mockPayload": "{\"locations\":[{\"id\":\"loc_demo_1\",\"name\":\"Example Outfitters\",\"address_line_1\":\"10 Sample Street\",\"city\":\"Springfield\",\"state\":\"OR\",\"postal_code\":\"97477\",\"country\":\"US\",\"phone\":\"555-0100\",\"website\":\"https://example.com/stores/springfield\"},{\"id\":\"loc_demo_2\",\"name\":\"Demo Supply [Annex]\",\"address_line_1\":\"22 Placeholder Ave\",\"city\":\"Riverton\",\"postal_code\":\"82501\",\"website\":\"https://example.org/riverton\"},{\"slug\":\"demo-kiosk\",\"name\":\"Demo Kiosk\",\"state\":\"WY\"}],\"stores\":[{\"name\":\"Ignored Secondary Store\"}]}",
+  "expectTitleIncludes": "Example Outfitters",
+  "expectMarkdownIncludes": [
+    "10 Sample Street",
+    "Springfield, OR 97477",
+    "Demo Kiosk"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-locations",
+      "status": 200,
+      "payload": "{\"locations\":[]}"
+    }
+  ]
+}

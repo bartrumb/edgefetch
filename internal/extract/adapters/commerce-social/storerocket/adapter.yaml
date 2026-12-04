@@ -29,8 +29,56 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/storerocket_locations
-    justification: "Shared Go store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
+    # P6 collection sources: root array, else `results.locations`, else `locations` (first non-empty wins).
+    dslV2:
+      source: { kind: json, json: { wrapRootArrayAs: rootRows } }
+      collections:
+        locations:
+          arrayPaths: [ rootRows, results.locations, locations ]
+          filter: { all: [ { field: name, op: truthy } ] }
+      vars:
+        locationCount: { steps: [ { op: count, path: locations } ] }
+        firstName: { paths: [ locations.0.name ], sliceMax: 200 }
+      emit:
+        titleTemplate: "{firstName}"
+        bullets:
+          - { label: Locations, template: "{locationCount}" }
+        sections:
+          - heading: Locations
+            arrayPath: locations
+            limit: 25
+            requireItemVar: name
+            failIfEmptyRows: true
+            collectLinkVars: [ siteUrl ]
+            itemVars:
+              name: { paths: [ name ], sliceMax: 200 }
+              id: { paths: [ id, slug, meta.id ], sliceMax: 80 }
+              address: { paths: [ address_line_1, address_line_one, address, address.line1 ], sliceMax: 200 }
+              city: { paths: [ city, address.city ], sliceMax: 100 }
+              state: { paths: [ state, address.region ], sliceMax: 80 }
+              postal: { paths: [ postal_code, postalCode, postcode, zip, address.postalCode ], sliceMax: 40 }
+              country: { paths: [ country, address.countryCode ], sliceMax: 40 }
+              phone: { paths: [ phone, mainPhone ], sliceMax: 60 }
+              siteUrl: { paths: [ website, websiteUrl, url ], sliceMax: 400, requireHttps: true }
+              cityState:
+                template: "{city}, {state} {postal}"
+                steps: [ { op: trim }, { op: trimSuffix, suffix: "," }, { op: trimPrefix, prefix: "," }, { op: trim } ]
+            columns:
+              - { header: Name, template: "{name}" }
+              - { header: Address, template: "{address}" }
+              - { header: "City / State / Postal", template: "{cityState}" }
+              - { header: Phone, template: "{phone}" }
+            recordFields:
+              name: "{name}"
+              id: "{id}"
+              address: "{address}"
+              city: "{city}"
+              state: "{state}"
+              postalCode: "{postal}"
+              country: "{country}"
+              phone: "{phone}"
+              url: "{siteUrl}"
+        pagination: { totalFromCollection: true, omitFalseTruncated: true, cursorMode: offset }
 
 htmlRoutes:
   - id: storerocket

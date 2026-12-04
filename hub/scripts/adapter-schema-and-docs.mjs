@@ -153,7 +153,7 @@ export const VALID_JSON_MODES = new Set([
   'smithery_registry_json', 'smithsonian_open_access_json', 'snapcraft_json', 'sourceforge_json',
   'speakerdeck_oembed_json', 'spotify_api_json', 'spotify_oembed_json', 'staffing_ats_json',
   'stamped_loox_junip_reviews', 'state_legislatures_json', 'state_sos_json', 'status_page_pack',
-  'statuspage_v2', 'steam_store_json', 'stockist_locations', 'storemapper_locations', 'storerocket_locations',
+  'statuspage_v2', 'steam_store_json',
   'strava_segments_json', 'taleo_searchjobs_json', 'threads_api_json', 'ticketmaster_json', 'tmdb_json',
   'townnews_blox_json', 'trade_gov_csl_json', 'trailforks_api_json', 'transitland_json', 'treasury_fiscal_json',
   'tumblr_api_json', 'tvmaze_json', 'twitch_kick_json', 'tyler_energov_json', 'typeform_json', 'unpaywall_json',
@@ -162,7 +162,7 @@ export const VALID_JSON_MODES = new Set([
   'uspto_patentsview_json', 'uspto_tsdr_json', 'va_facilities_json', 'vanilla_forums', 'vendor_csaf_json',
   'vimeo_oembed_json', 'walmart_json', 'weather_gov_json', 'web_compat_json', 'wikidata_gtin_sparql_json',
   'winget_json', 'wistia_media_json', 'wordpress_plugin_json', 'wp_vip_posts_json', 'yelp_fusion_json',
-  'yext_locator', 'yotpo_reviews', 'youtube_data_api_json',
+  'yotpo_reviews', 'youtube_data_api_json',
 ]);
 
 export const VALID_TEXT_MODES = new Set([
@@ -223,6 +223,133 @@ export const DSL_V2_CONDITION_OPS = new Set([
   'gt', 'gte', 'lt', 'lte', 'exists', 'truthy',
 ]);
 
+// P6 collection-source bounds (PRIMITIVES-RFC). Mirrors `internal/extract/dsl/types.go`
+// (`MaxCollectionArrayPaths`, `MaxUnnestStages`, `MaxUnnestParentFields`, `MaxConcatSources`, `MaxEmptyRecordFields`);
+// `TestDSLV2CollectionSourcesSchemaAndCompilerAgree` keeps the two in sync.
+export const DSL_V2_COLLECTION_LIMITS = Object.freeze({
+  maxArrayPaths: 8,
+  maxUnnestStages: 2,
+  maxUnnestParentFields: 16,
+  maxConcatSources: 8,
+  maxEmptyRecordFields: 32,
+});
+
+const dslV2FirstPathSegment = (p) => {
+  const t = String(p ?? '').trim();
+  const i = t.search(/[.[]/);
+  return i >= 0 ? t.slice(0, i) : t;
+};
+
+const dslV2CollectionSourcePaths = (cp) => {
+  const paths = Array.isArray(cp?.arrayPaths) ? cp.arrayPaths : [];
+  return typeof cp?.arrayPath === 'string' && cp.arrayPath !== '' ? [cp.arrayPath, ...paths] : paths;
+};
+
+/** Other collections that `name` reads through `concat` or an `arrayPath(s)` first segment (sorted). Mirrors Go `CollectionDependencies`. */
+export function dslV2CollectionDependencies(name, cols) {
+  const cp = cols?.[name];
+  if (!cp || typeof cp !== 'object') return [];
+  const deps = new Set();
+  const add = (d) => {
+    if (d && d !== name && Object.prototype.hasOwnProperty.call(cols, d)) deps.add(d);
+  };
+  for (const c of Array.isArray(cp.concat) ? cp.concat : []) add(c);
+  for (const p of dslV2CollectionSourcePaths(cp)) add(dslV2FirstPathSegment(p));
+  return [...deps].sort();
+}
+
+/**
+ * P6 collection checks shared with Go `dsl.ValidateCollections`: one source kind, bounded `arrayPaths`,
+ * `asArray` needs a path, `unnest` stage/parentFields bounds, `concat` names declared collections, no cycles.
+ * Returns '' when valid, else a message relative to the spec.
+ */
+export function validateCollectionsV2(cols) {
+  if (!cols || typeof cols !== 'object') return '';
+  const L = DSL_V2_COLLECTION_LIMITS;
+  const names = Object.keys(cols).sort();
+  for (const name of names) {
+    const cp = cols[name] ?? {};
+    const arrayPaths = Array.isArray(cp.arrayPaths) ? cp.arrayPaths : [];
+    const hasPath = (typeof cp.arrayPath === 'string' && cp.arrayPath !== '') || arrayPaths.length > 0;
+    const sources = (hasPath ? 1 : 0) + (cp.objectEntries !== undefined ? 1 : 0) + (cp.parallelArrays !== undefined ? 1 : 0);
+    const concat = Array.isArray(cp.concat) ? cp.concat : [];
+    const unnest = Array.isArray(cp.unnest) ? cp.unnest : [];
+    if (sources > 1) return `collections.${name}: use only one of arrayPath/arrayPaths, objectEntries or parallelArrays`;
+    if (cp.arrayPath && arrayPaths.length > 0) return `collections.${name}: arrayPath and arrayPaths are mutually exclusive`;
+    if (arrayPaths.length > L.maxArrayPaths) return `collections.${name}.arrayPaths has ${arrayPaths.length} paths (max ${L.maxArrayPaths})`;
+    for (const [i, p] of arrayPaths.entries()) {
+      if (typeof p !== 'string' || p.trim() === '') return `collections.${name}.arrayPaths[${i}] must be a non-empty path`;
+    }
+    if (cp.asArray === true && !hasPath) return `collections.${name}.asArray requires arrayPath or arrayPaths`;
+    if (sources === 0 && concat.length === 0) {
+      return `collections.${name} needs a source (arrayPath, arrayPaths, objectEntries, parallelArrays) or concat`;
+    }
+    if (unnest.length > L.maxUnnestStages) return `collections.${name}.unnest has ${unnest.length} stages (max ${L.maxUnnestStages})`;
+    if (unnest.length > 0 && sources === 0) return `collections.${name}.unnest requires a source`;
+    for (const [i, st] of unnest.entries()) {
+      if (typeof st?.childPath !== 'string' || st.childPath.trim() === '') return `collections.${name}.unnest[${i}].childPath is required`;
+      const pf = st.parentFields && typeof st.parentFields === 'object' ? st.parentFields : {};
+      const pfKeys = Object.keys(pf).sort();
+      if (pfKeys.length > L.maxUnnestParentFields) {
+        return `collections.${name}.unnest[${i}].parentFields has ${pfKeys.length} keys (max ${L.maxUnnestParentFields})`;
+      }
+      for (const k of pfKeys) {
+        if (k.trim() === '' || typeof pf[k] !== 'string' || pf[k].trim() === '') {
+          return `collections.${name}.unnest[${i}].parentFields needs non-empty keys and paths`;
+        }
+        if (k === (st.keyField ?? '')) return `collections.${name}.unnest[${i}].parentFields.${k} collides with keyField`;
+      }
+    }
+    if (concat.length > L.maxConcatSources) return `collections.${name}.concat has ${concat.length} entries (max ${L.maxConcatSources})`;
+    for (const [i, c] of concat.entries()) {
+      if (c === name) return `collections.${name}.concat[${i}] cannot reference itself`;
+      if (!Object.prototype.hasOwnProperty.call(cols, c)) return `collections.${name}.concat[${i}] ${JSON.stringify(c)} is not a declared collection`;
+    }
+  }
+  // Deterministic cycle search (sorted start, sorted deps); mirrors Go `findCollectionCycle`.
+  const state = new Map();
+  const stack = [];
+  let cycle = null;
+  const visit = (n) => {
+    state.set(n, 1);
+    stack.push(n);
+    for (const d of dslV2CollectionDependencies(n, cols)) {
+      const st = state.get(d) ?? 0;
+      if (st === 1) {
+        cycle = [...stack.slice(stack.indexOf(d)), d];
+        return true;
+      }
+      if (st === 0 && visit(d)) return true;
+    }
+    stack.pop();
+    state.set(n, 2);
+    return false;
+  };
+  for (const n of names) {
+    if ((state.get(n) ?? 0) === 0 && visit(n)) return `collections form a cycle: ${cycle.join(' -> ')}`;
+  }
+  return '';
+}
+
+/** P6 section `emptyRecordFields` checks shared with Go `dsl.ValidateSectionEmptyRecord` ('' when valid or unused). */
+export function validateSectionEmptyRecordV2(sec) {
+  const fields = sec?.emptyRecordFields;
+  if (!fields || typeof fields !== 'object' || Object.keys(fields).length === 0) return '';
+  const n = Object.keys(fields).length;
+  if (n > DSL_V2_COLLECTION_LIMITS.maxEmptyRecordFields) {
+    return `emptyRecordFields has ${n} keys (max ${DSL_V2_COLLECTION_LIMITS.maxEmptyRecordFields})`;
+  }
+  if (sec.failIfEmptyRows === true) return 'emptyRecordFields and failIfEmptyRows are mutually exclusive';
+  if (sec.subsectionsArrayPath) return 'emptyRecordFields is not supported on subsectionsArrayPath sections';
+  if (!sec.arrayPath && !sec.listArrayPath && !sec.singleObjectPath && sec.objectEntries === undefined && sec.parallelArrays === undefined) {
+    return 'emptyRecordFields requires a collection-backed section (arrayPath, listArrayPath, singleObjectPath, objectEntries or parallelArrays)';
+  }
+  for (const k of Object.keys(fields).sort()) {
+    if (k.trim() === '') return 'emptyRecordFields keys must be non-empty';
+  }
+  return '';
+}
+
 export const DSL_V2_SCHEMA_KEYS = {
   spec: new Set(['dsl', 'guard', 'variants', 'source', 'collections', 'vars', 'emit', 'fallback']),
   variant: new Set(['when', 'extract']),
@@ -265,7 +392,11 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   arrayFieldGate: new Set(['arrayPath', 'field']),
   objectEntries: new Set(['paths', 'keyField']),
-  collection: new Set(['arrayPath', 'objectEntries', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'limit']),
+  collection: new Set([
+    'arrayPath', 'arrayPaths', 'asArray', 'unnest', 'concat',
+    'objectEntries', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'limit',
+  ]),
+  unnest: new Set(['childPath', 'parentFields', 'keyField']),
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
@@ -337,7 +468,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
     'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'emptyText', 'failIfEmptyRows',
     'itemVars', 'requireItemVar', 'columns', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
-    'collectLinkVars', 'recordFields', 'keepEmptyRecordFields',
+    'collectLinkVars', 'recordFields', 'keepEmptyRecordFields', 'emptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
     'subsectionBodyVar', 'subsectionSubkeys',
   ]),
@@ -640,12 +771,17 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
       if (cv.parallelArrays !== undefined) {
         validateParallelArraysV2(cv.parallelArrays, `${ctxPath}.collections.${ck}.parallelArrays`, assertKeysFn);
       }
+      for (const [ui, us] of (Array.isArray(cv.unnest) ? cv.unnest : []).entries()) {
+        assertKeysFn(us, DSL_V2_SCHEMA_KEYS.unnest, `${ctxPath}.collections.${ck}.unnest[${ui}]`);
+      }
       if (cv.filter !== undefined) validateFilterV2(cv.filter, `${ctxPath}.collections.${ck}.filter`, assertKeysFn, meta);
       if (cv.dedupeBy !== undefined) assertKeysFn(cv.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${ctxPath}.collections.${ck}.dedupeBy`);
       for (const [si, sk] of (cv.sort ?? []).entries()) {
         assertKeysFn(sk, DSL_V2_SCHEMA_KEYS.sortKey, `${ctxPath}.collections.${ck}.sort[${si}]`);
       }
     }
+    const colErr = validateCollectionsV2(spec.collections);
+    if (colErr) throw new Error(`${ctxPath}.${colErr}`);
   }
 
   if (spec.vars !== undefined) {
@@ -1079,6 +1215,8 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
     if (sec.limit !== undefined && (!Number.isInteger(sec.limit) || sec.limit < 0 || sec.limit > 2000)) {
       throw new Error(`${secPath}.limit: must be 0..2000`);
     }
+    const emptyRecErr = validateSectionEmptyRecordV2(sec);
+    if (emptyRecErr) throw new Error(`${secPath}.${emptyRecErr}`);
     if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
     if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
     if (sec.objectEntries !== undefined) assertKeysFn(sec.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${secPath}.objectEntries`);
@@ -2118,6 +2256,35 @@ export function generateAdapterSchemaObject({
               type: 'object',
               additionalProperties: false,
               properties: propsFromSet(DSL_V2_SCHEMA_KEYS.collection, {
+                arrayPaths: {
+                  type: 'array',
+                  maxItems: DSL_V2_COLLECTION_LIMITS.maxArrayPaths,
+                  items: { type: 'string', minLength: 1 },
+                },
+                asArray: { type: 'boolean' },
+                unnest: {
+                  type: 'array',
+                  maxItems: DSL_V2_COLLECTION_LIMITS.maxUnnestStages,
+                  items: {
+                    type: 'object',
+                    additionalProperties: false,
+                    required: ['childPath'],
+                    properties: propsFromSet(DSL_V2_SCHEMA_KEYS.unnest, {
+                      childPath: { type: 'string', minLength: 1 },
+                      parentFields: {
+                        type: 'object',
+                        maxProperties: DSL_V2_COLLECTION_LIMITS.maxUnnestParentFields,
+                        additionalProperties: { type: 'string', minLength: 1 },
+                      },
+                      keyField: { type: 'string' },
+                    }),
+                  },
+                },
+                concat: {
+                  type: 'array',
+                  maxItems: DSL_V2_COLLECTION_LIMITS.maxConcatSources,
+                  items: { type: 'string', minLength: 1 },
+                },
                 filter: { $ref: '#/$defs/DslV2Filter' },
                 limit: { type: 'integer', minimum: 0, maximum: 2000 },
               }),
@@ -2147,6 +2314,11 @@ export function generateAdapterSchemaObject({
                   type: 'object',
                   additionalProperties: false,
                   properties: propsFromSet(DSL_V2_SCHEMA_KEYS.section, {
+                    emptyRecordFields: {
+                      type: 'object',
+                      maxProperties: DSL_V2_COLLECTION_LIMITS.maxEmptyRecordFields,
+                      additionalProperties: { type: 'string' },
+                    },
                     filter: { $ref: '#/$defs/DslV2Filter' },
                     itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/DslV2Var' } },
                     limit: { type: 'integer', minimum: 0, maximum: 2000 },

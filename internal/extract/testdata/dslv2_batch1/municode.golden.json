@@ -1,5 +1,57 @@
 [
   {
+    "fixture": "client.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Austin",
+      "markdown": "# Austin\n\n- **Client ID**: `1234`\n- **State**: TX\n- **Slug**: `austin`",
+      "records": [
+        {
+          "clientId": "1234",
+          "name": "Austin",
+          "slug": "austin",
+          "source": "municode",
+          "state": "TX"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "clients.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Municode Directory",
+      "markdown": "# Municode Directory\n\n- **Returned**: 2 of 2\n\n## Entries\n\n| ID | Name | Code / Slug |\n| --- | --- | --- |\n| 1234 | Austin | austin |\n| 99 | Travis County \\[TX\\] | travis_county |",
+      "records": [
+        {
+          "code": "austin",
+          "id": "1234",
+          "name": "Austin",
+          "source": "municode"
+        },
+        {
+          "code": "travis_county",
+          "id": "99",
+          "name": "Travis County [TX]",
+          "source": "municode"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "clients.json",
+    "case": "negative:empty-clients",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -47,6 +99,90 @@
   {
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "docs-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Municode Directory",
+      "markdown": "# Municode Directory\n\n- **Returned**: 2 of 2\n\n## Entries\n\n| ID | Name | Code / Slug |\n| --- | --- | --- |\n| A1 | Part I | - |\n| A2 | Part II | - |",
+      "records": [
+        {
+          "id": "A1",
+          "name": "Part I",
+          "source": "municode"
+        },
+        {
+          "id": "A2",
+          "name": "Part II",
+          "source": "municode"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "node-children.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Title 2 [Administration]",
+      "markdown": "# Title 2 \\[Administration\\]\n\n- **Node ID**: `TIT2`\n\nPlain administrative text.\n\n## Sections\n\n| Node ID | Title |\n| --- | --- |\n| CH2-1 | Chapter 2-1 \u0026#124; Council |\n| CH2-2 | - |",
+      "records": [
+        {
+          "nodeId": "TIT2",
+          "source": "municode",
+          "title": "Title 2 [Administration]"
+        },
+        {
+          "nodeId": "CH2-1",
+          "source": "municode",
+          "title": "Chapter 2-1 | Council"
+        },
+        {
+          "nodeId": "CH2-2",
+          "source": "municode",
+          "title": "CH2-2"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "states.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Municode Directory",
+      "markdown": "# Municode Directory\n\n- **Returned**: 2 of 2\n\n## Entries\n\n| ID | Name | Code / Slug |\n| --- | --- | --- |\n| 1 | Alabama | AL |\n| 44 | Texas | TX |",
+      "records": [
+        {
+          "code": "AL",
+          "id": "1",
+          "name": "Alabama",
+          "source": "municode"
+        },
+        {
+          "code": "TX",
+          "id": "44",
+          "name": "Texas",
+          "source": "municode"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "states.json",
+    "case": "negative:empty-root-array",
     "ok": false
   }
 ]

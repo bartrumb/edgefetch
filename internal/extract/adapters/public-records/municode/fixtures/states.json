@@ -1,0 +1,19 @@
+{
+  "adapterId": "municode",
+  "mode": "twin",
+  "inputUrl": "https://api.municode.com/States",
+  "expectedFetchUrl": "https://api.municode.com/States",
+  "mockPayload": "[{\"StateID\":1,\"StateName\":\"Alabama\",\"StateAbbreviation\":\"AL\"},{\"StateID\":44,\"StateName\":\"Texas\",\"StateAbbreviation\":\"TX\"}]",
+  "expectTitleIncludes": "Municode Directory",
+  "expectMarkdownIncludes": [
+    "Alabama",
+    "TX"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-root-array",
+      "status": 200,
+      "payload": "[]"
+    }
+  ]
+}

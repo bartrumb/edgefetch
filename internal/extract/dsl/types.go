@@ -390,6 +390,7 @@ type RegexExtractSpec struct {
 type VarSpec struct {
 	// Value selectors (work across JSON, Hydration, XML, CSV, and HTML Embedded/JSON-LD):
 	Paths                  []string             `json:"paths,omitempty"`
+	LenOf                  string               `json:"lenOf,omitempty"` // P2: element count of an array / key count of an object at this path
 	CoalesceVars           []string             `json:"coalesceVars,omitempty"`
 	Literal                string               `json:"literal,omitempty"`
 	QueryParams            []string             `json:"queryParams,omitempty"`
@@ -471,7 +472,8 @@ type StepSpec struct {
 	//   "truncate", "case", "slugToTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
 	//   "coalesce", "lookup", "when", "boolMap",
 	//   "formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
-	//   "count", "sum"
+	//   "count", "sum",
+	//   "regex", "math", "joinNonEmpty", "urlEncode", "urlDecode" (PRIMITIVES-RFC P2, ops_scalar.go)
 	Op string `json:"op"`
 
 	// Path / parseJson options:
@@ -501,6 +503,14 @@ type StepSpec struct {
 	When       *ConditionSpec    `json:"when,omitempty"`
 	Then       string            `json:"then,omitempty"`
 	Else       string            `json:"else,omitempty"`
+
+	// PRIMITIVES-RFC P2 scalar ops (regex, math, joinNonEmpty, urlEncode/urlDecode); see ops_scalar.go.
+	Pattern  string   `json:"pattern,omitempty"`  // regex: RE2, <= MaxRegexPatternBytes
+	Mode     string   `json:"mode,omitempty"`     // regex: match|capture|replace; urlEncode/urlDecode: query|path
+	Group    int      `json:"group,omitempty"`    // regex capture group (0 = whole match)
+	Fn       string   `json:"fn,omitempty"`       // math: max|min|add|sub|mul|div|round|abs
+	Args     []string `json:"args,omitempty"`     // math operands: templates, or "." for the current value
+	Decimals *int     `json:"decimals,omitempty"` // math: fixed output decimals 0..6
 
 	// Typed formatter options:
 	Date     *DateFormatSpec     `json:"date,omitempty"`
@@ -823,6 +833,7 @@ type CodeByPathSpec struct {
 // PaginationSpec populates Document.Total, Returned, Truncated, and NextCursor.
 type PaginationSpec struct {
 	TotalPath           string `json:"totalPath,omitempty"`
+	TotalVar            string `json:"totalVar,omitempty"` // P2: integer total from a computed var (e.g. math max of meta total and lenOf)
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`

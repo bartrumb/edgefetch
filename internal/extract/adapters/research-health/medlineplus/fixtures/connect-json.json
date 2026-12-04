@@ -1,0 +1,19 @@
+{
+  "adapterId": "medlineplus",
+  "mode": "twin",
+  "inputUrl": "https://connect.medlineplus.gov/service?mainSearchCriteria.v.cs=2.16.840.1.113883.6.90&mainSearchCriteria.v.c=E11.9",
+  "expectedFetchUrl": "https://connect.medlineplus.gov/service?mainSearchCriteria.v.cs=2.16.840.1.113883.6.90&mainSearchCriteria.v.c=E11.9&knowledgeResponseType=application%2Fjson",
+  "mockPayload": "{\"feed\":{\"title\":{\"_value\":\"MedlinePlus Connect\",\"type\":\"text\"},\"entry\":[{\"title\":{\"_value\":\"Diabetes Type 2\",\"type\":\"text\"},\"link\":[{\"href\":\"https://medlineplus.gov/diabetestype2.html\",\"rel\":\"alternate\"}],\"updated\":{\"_value\":\"2024-03-15T10:20:30Z\"},\"summary\":{\"_value\":\"<p>Type 2 diabetes is the most common form of diabetes.</p>\",\"type\":\"html\"}},{\"title\":{\"_value\":\"Diabetes Medicines\",\"type\":\"text\"},\"link\":[{\"href\":\"https://medlineplus.gov/diabetesmedicines.html\",\"rel\":\"alternate\"}],\"summary\":{\"_value\":\"<p>Diabetes medicines help keep your blood glucose in a healthy range.</p>\",\"type\":\"html\"}}]}}",
+  "expectTitleIncludes": "MedlinePlus Connect",
+  "expectMarkdownIncludes": [
+    "Diabetes Type 2",
+    "2024-03-15"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ]
+}

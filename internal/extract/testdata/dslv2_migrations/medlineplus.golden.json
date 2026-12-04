@@ -1,0 +1,109 @@
+[
+  {
+    "fixture": "connect-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Connect",
+      "description": "Type 2 diabetes is the most common form of diabetes.",
+      "markdown": "# MedlinePlus Connect\n\n## Topics\n\n| Title | Updated | Summary |\n| --- | --- | --- |\n| Diabetes Type 2 | 2024-03-15 | Type 2 diabetes is the most common form of diabetes. |\n| Diabetes Medicines | - | Diabetes medicines help keep your blood glucose in a healthy range. |",
+      "links": [
+        "https://medlineplus.gov/diabetestype2.html",
+        "https://medlineplus.gov/diabetesmedicines.html"
+      ],
+      "records": [
+        {
+          "source": "medlineplus",
+          "summary": "Type 2 diabetes is the most common form of diabetes.",
+          "title": "Diabetes Type 2",
+          "updated": "2024-03-15",
+          "url": "https://medlineplus.gov/diabetestype2.html"
+        },
+        {
+          "source": "medlineplus",
+          "summary": "Diabetes medicines help keep your blood glucose in a healthy range.",
+          "title": "Diabetes Medicines",
+          "url": "https://medlineplus.gov/diabetesmedicines.html"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "connect-json.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "connect-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Connect: Drug Information",
+      "description": "Metformin is used alone or with other medications, including insulin, to treat type 2 diabetes. Metformin is in a class of drugs called biguanides. It helps to control the amount of glucose in your blood. It decreases the amount of glucose you absorb from your",
+      "markdown": "# MedlinePlus Connect: Drug Information\n\n## Topics\n\n| Title | Updated | Summary |\n| --- | --- | --- |\n| Metformin | 2023-11-02 | Metformin is used alone or with other medications, including insulin, to treat type 2 diabetes. Metformin is in a class |\n\n## Summary\n\nMetformin is used alone or with other medications, including insulin, to treat type 2 diabetes. Metformin is in a class of drugs called biguanides. It helps to control the amount of glucose in your blood. It decreases the amount of glucose you absorb from your food and the amount of glucose made by your liver.",
+      "links": [
+        "https://medlineplus.gov/druginfo/meds/a696005.html"
+      ],
+      "records": [
+        {
+          "source": "medlineplus",
+          "summary": "Metformin is used alone or with other medications, including insulin, to treat type 2 diabetes. Metformin is in a class of drugs called biguanides. It helps to control the amount of glucose in your blood. It decreases the amount of glucose you absorb from your",
+          "title": "Metformin",
+          "updated": "2023-11-02",
+          "url": "https://medlineplus.gov/druginfo/meds/a696005.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Search: diabetes",
+      "markdown": "# MedlinePlus Search: diabetes\n\n- **Results**: 1 returned of 295\n\n## Topics\n\n| Topic | Organization | Summary |\n| --- | --- | --- |\n| Diabetes | National Library of Medicine | Diabetes is a disease in which your blood glucose, or blood sugar, levels are too high. |",
+      "links": [
+        "https://medlineplus.gov/diabetes.html"
+      ],
+      "records": [
+        {
+          "organization": "National Library of Medicine",
+          "source": "medlineplus",
+          "summary": "Diabetes is a disease in which your blood glucose, or blood sugar, levels are too high.",
+          "title": "Diabetes",
+          "url": "https://medlineplus.gov/diabetes.html"
+        }
+      ],
+      "total": 295,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-sorrypages",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-search-result",
+    "ok": false
+  }
+]

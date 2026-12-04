@@ -1,0 +1,24 @@
+{
+  "adapterId": "usda-nass-fdc",
+  "mode": "twin",
+  "inputUrl": "https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&year=2023&state_alpha=IA",
+  "expectedFetchUrl": "https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&year=2023&state_alpha=IA&format=JSON",
+  "mockPayload": "{\"data\":[{\"source_desc\":\"SURVEY\",\"commodity_desc\":\"CORN\",\"statisticcat_desc\":\"PRODUCTION\",\"state_alpha\":\"IA\",\"state_name\":\"IOWA\",\"year\":2023,\"Value\":\"2,530,000,000\",\"unit_desc\":\"BU\",\"short_desc\":\"CORN, GRAIN - PRODUCTION, MEASURED IN BU\"},{\"source_desc\":\"SURVEY\",\"commodity_desc\":\"CORN\",\"statisticcat_desc\":\"AREA HARVESTED\",\"state_alpha\":\"\",\"state_name\":\"IOWA\",\"year\":2023,\"Value\":\"12,400,000\",\"unit_desc\":\"ACRES\",\"short_desc\":\"\"},{\"source_desc\":\"SURVEY\",\"commodity_desc\":\"\",\"statisticcat_desc\":\"YIELD\",\"short_desc\":\"\",\"Value\":\"\"}]}",
+  "expectTitleIncludes": "USDA NASS QuickStats: CORN",
+  "expectMarkdownIncludes": [
+    "2,530,000,000",
+    "AREA HARVESTED"
+  ],
+  "negativeCases": [
+    {
+      "name": "api-key-error",
+      "status": 401,
+      "payload": "{\"error\":[\"unauthorized\"]}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ]
+}

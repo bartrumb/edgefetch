@@ -34,6 +34,12 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/stockist",
 	"commerce-social/storemapper",
 	"commerce-social/storerocket",
+	// Batch 2: research-health JSON twins (usda_nass_json, dailymed_list_json, medlineplus_connect_json, airnow_json, noaa_ncei_cdo_json)
+	"research-health/usda-nass-fdc",
+	"research-health/dailymed",
+	"research-health/medlineplus",
+	"research-health/airnow",
+	"research-health/noaa-ncei-cdo",
 }
 
 type dslV2MigrationGoldenCase struct {

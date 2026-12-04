@@ -1,0 +1,418 @@
+# RFC: DSL v2 Remaining Primitives (`PRIMITIVES-RFC`)
+
+- **Status:** Draft for review. Implementation PRs follow the ranked order in section 4, one primitive (or one small family) per PR.
+- **Scope:** `internal/extract/dsl` (`dsl: 2`) only. `dsl: 1` stays frozen. No TypeScript port: the Worker keeps calling the Go WASM build.
+- **Companion docs:** `docs/adapters/DSL-V2-RFC.md` (the engine), `docs/ADAPTERS.md` section 3 (authoring reference), `docs/adapters/INVENTORY.md` (generated counts).
+
+---
+
+## 1. Why another RFC
+
+`DSL-V2-RFC` shipped the top 20 primitives from the `cmd/adapterinv` classifier. After that, migrations stalled at about 23% pure-data routes (262 of 1,120). The classifier still tags 757 Go-backed routes as `needs-primitive:*`, but most of the tags it uses (`multi-shape-dispatch`, `date-format`, `html-table-kv`, `currency-format`, ...) now exist in the engine. The tags are stale. They say *that* a route is blocked, not *what* blocks it.
+
+This RFC replaces the tags with a direct survey of the Go code.
+
+### 1.1 Method
+
+- Read the Go source of **119 entry points** (about **300 Go-backed routes, ~35%** of the 858 Go-backed routes) across every category:
+
+  | Category | Entry points read | Routes covered |
+  | --- | ---: | ---: |
+  | commerce-social | 27 | ~80 |
+  | public-records | 29 | ~95 |
+  | developer + jobs + finance + genai | 30 | ~70 |
+  | research-health + `universalEngine` | 33 | ~55 |
+
+  Each category sample took the top entry points by `routeCount` plus a spread across files and sizes. `fdic-bankfind`, `fred`, `endoflife-date`, `datacite` and `huggingface` were excluded (being changed in parallel).
+- For each function, wrote down every behaviour that the current engine (29 step ops, 15 condition ops, 6 collection ops, 6 readers, `types.go`) cannot express, and whether it is a *generic* capability or *site-specific* logic.
+- Clustered the generic gaps. Counts below are **sample counts** (functions / routes in the sample). The "est. routes" column scales the sample by 858 / 300 and is an estimate, not a measurement. The follow-up classifier work in `cmd/adapterinv` (owned separately) should replace these with exact numbers.
+
+### 1.2 Engine facts the survey kept running into
+
+Checked in the code, not inferred:
+
+1. **Records are strings only.** `recordFields` is `map[string]string`, expanded through `expandPlainTemplate` (`emitter.go`, all four record sites). No number, bool or array can reach `Document.Records`, so any Go formatter that emits typed records can never be migrated byte-identically.
+2. **Regex only reads the page.** `regexExtract` is a var *source* over cleaned HTML or document text. No step can run a regex on a value, and no condition can match one.
+3. **Condition values are literals.** `ConditionSpec.Value` is never template-expanded, so one var cannot be compared with another (`msrp != price`, `updated != published`).
+4. **Shape predicates are a fixed struct.** `ShapePredicate` has no NOT, OR, array-length or field-condition test. Guards have no general condition either.
+5. **No arithmetic.** There is no min/max/add/div step. `total = max(meta.total, len(items))` appears in roughly 1 of 5 list formatters.
+6. **No per-element mapping.** `subFieldsJoin` joins top-level keys per element. There is no per-element template, coalesce or format before a join.
+7. **Collection sources are single-path.** `arrayPath` takes one path. There is no "first non-empty of several paths", no object-as-one-row coercion, no flatten of `a[].b[]` with parent fields, and no concat.
+8. **Paths cannot fan out.** `GetByDotPath` has no `[*]` and no negative index (`[-1]` = last).
+9. **Columns are static.** Every table column is declared. Data-driven headers (CSV/Sheets/Socrata/DKAN/Treasury/Census matrix) cannot be rendered.
+
+Already present, so **not** proposed again: anti-XSSI prefix strip (`json.embeddedFrom: xssi`), `Spec.Fallback`, variant ordering for single-vs-list, `objectEntries`, `parallelArrays`, epoch auto-detect in `formatDate`, `count`/`sum`.
+
+---
+
+## 2. Design rules every primitive follows
+
+1. **Generic or nothing.** A primitive must be useful on at least three unrelated sites in the sample. Anything named after a site, a vendor or a document type is rejected (section 5).
+2. **One general op beats several specific ones.** A single `math` step, not `maxTotal` + `sumLengths` + `percent`. A single `ConditionSpec` everywhere, not a new predicate per call site.
+3. **Composes with what exists.** New ops are `steps`, `ConditionSpec` ops, collection-pipeline stages or record-field forms. They read and write the same normalized values (`nil | bool | json.Number | float64 | string | []any | map[string]any`).
+4. **Bounded and deterministic.**
+   - No network, no clock, no randomness, no map-iteration order in output.
+   - Every loop has a hard cap.
+   - Every regex is RE2 (linear time, no backtracking), compiled lazily, and its pattern and input are size-capped.
+5. **Stage 3 stays last and unconditional.** New values still leave only through the emitter and its sanitizer; typed record values get the same per-string backstop as today's string records.
+6. **Schema and compiler agree.** Each PR updates `hub/scripts/adapter-schema-and-docs.mjs` (schema generation and compile-time key/op checks) and `internal/extract/dsl_v2_runtime.go` (`validateDSLV2*Go`) together, with a test that the op lists match.
+7. **WASM budget.** `GOOS=wasip1 GOARCH=wasm` startup memory must stay at or below 12 MiB (warn above 11.75 MiB). Each PR reports its delta.
+
+---
+
+## 3. The proposed primitives
+
+### P1. Typed record fields
+
+**Shape** (backwards compatible: a plain string is still a template):
+
+```yaml
+recordFields:
+  title: "{title}"                           # unchanged: string template
+  price: { var: priceRaw, type: number }     # var value coerced to float64
+  stock: { template: "{qty}", type: int }    # template result coerced to int64
+  onSale: { path: on_sale, type: bool }      # raw JSON value from the row / active object
+  tags: { path: tags, type: array }          # array of scalars (strings sanitized)
+  authors: { var: authorList, type: array, sep: "; " }   # string var split on sep
+```
+
+**Semantics**
+- Exactly one of `template`, `var` or `path`.
+  - `path` reads the raw value: from the row in section records, or from the active object in `emit.recordFields`.
+  - `var` and `template` read the Stage 2 string value.
+- `type` is one of `string` (default), `int`, `number`, `bool` or `array`.
+  - `int` / `number` parse numeric strings and JSON numbers. `NaN`/`Inf` count as invalid.
+  - `bool` accepts JSON bools and the literal strings `true`/`false`.
+  - `array` keeps scalar elements of a JSON array (objects dropped), or splits a string on `sep`, dropping empty parts.
+- A value that cannot be coerced is omitted, like an empty string today. With `keepEmptyRecordFields` it emits `null`.
+
+**Composes with:** every existing var and itemVar; `keepEmptyRecordFields`; the Stage 3 record backstop.
+
+**Unlocks (sample):** 48 functions / ~131 routes need it (~370 est.); it is the last blocker for at least 9 sampled functions. Examples: `wave2cLawFormatCongressJSON` (sponsors and laws arrays), `wave3DevFormatBundlephobiaJSON`, `wave2dSportsFormatTypeformJSON`, `formatSmallSearchJSON`, `wave3ScholarlyFormatSemanticScholarJSON`, `wave2cScienceFormatUsgsWaterJSON`, `wave2cMoneyFormatFECJSON`.
+
+**Security bounds**
+- `array` keeps at most 64 elements, each string at most 4 KiB.
+- `string` keeps the existing 64 KiB scalar cap.
+- No object or raw passthrough, so no unbounded nested structures in records.
+- Every string, including array elements, goes through the existing record sanitizer (control, bidi and smuggling runes; executable URI schemes).
+
+**Deliberately does NOT:** emit nested objects or arbitrary passthrough. Commerce `CatalogRecord` (variants array of objects) needs a separate, bounded `type: objects` with an explicit sub-field spec. That is deferred until P4 lands, because it reuses P4's per-element scope.
+
+---
+
+### P2. Scalar step family: `regex`, `math`, `joinNonEmpty`, `urlEncode`
+
+Four small step ops that share one PR because they share validation and fuzz plumbing.
+
+#### `regex`: RE2 match, capture or replace on the current value
+
+```yaml
+- op: regex
+  pattern: '^10\.\d{4,9}/\S+$'   # RE2, <= 512 bytes
+  mode: match        # match: keep the value if it matches, else empty
+                     # capture: keep group N
+                     # replace: replaceAll with `to` ($1..$9 expansion)
+  group: 1           # capture only
+  to: "$1"           # replace only
+  ignoreCase: true
+```
+
+- Input capped at 64 KiB.
+- `replace` output capped at the scalar cap.
+- Patterns are compiled once per spec and cached, and validated at compile time.
+
+**Unlocks:** 25 functions / ~60 routes (~170 est.). Examples: DOI, ORCID, ROR, NPI, FEC and TSDR ID validation; GAO report-id capture; `cleanJobTitle` suffix strip (all jobs formatters); YouTube id.
+
+#### `math`: arithmetic over the current value, vars and literals
+
+```yaml
+- op: math
+  fn: max            # max | min | add | sub | mul | div | round | abs
+  args: ["{total}", "{itemsLen}", "0"]   # templates; empty or non-numeric args are skipped
+                                         # itemsLen: { lenOf: items }
+  decimals: 0
+```
+
+- At most 8 args.
+- `div` by zero yields empty.
+- Output is formatted with `strconv.FormatFloat(-1)`, or with fixed `decimals` (0..6).
+
+**Unlocks:** 30 functions / ~70 routes (~200 est.). Examples: `total = max(meta, len)` in Paycom, Smithery, HubDB, NYT, SAM, NIH, Treasury and FINRA; the sum of nested lengths in BLS, RxNorm and NeoWs; `len(a) + len(b)` in HathiTrust.
+
+Needs a `len` source, added in the same PR: a var option `lenOf: <path>` returns the element count of an array, or the key count of an object, at that path.
+
+#### `joinNonEmpty`: join templates, skipping empty parts
+
+```yaml
+- op: joinNonEmpty
+  values: ["{city}", "{state}", "{zip}"]
+  sep: ", "
+```
+
+- At most 16 values.
+- Replaces n-way `whenVars` / `fallbackVar` chains.
+
+**Unlocks:** 12 functions / ~30 routes. Examples: carrier tracking location, NPPES and FINRA names, ADP and Manatal location, weather.gov wind.
+
+#### `urlEncode` / `urlDecode`
+
+```yaml
+- op: urlEncode
+  mode: path   # path (url.PathEscape) | query (url.QueryEscape)
+```
+
+**Unlocks:** 14 functions / ~33 routes. Examples: SAM opp URLs, PatentsView, TSDR, ODS, RIDB, NSF, NASA ADS, Eightfold, Manatal, deps.dev (decode).
+
+**Family security bounds:**
+- All four are pure `strings` / `strconv` / `net/url` / RE2.
+- No step can loop over its own output.
+- The 16-step pipeline cap and the 64 KiB scalar cap still apply.
+
+**Deliberately does NOT:**
+- support lookaround or backreferences (RE2 has neither);
+- offer a general expression language, string formatting verbs or locale-aware arithmetic.
+
+---
+
+### P3. One `ConditionSpec` everywhere
+
+**Changes**
+
+1. **New fields and ops on `ConditionSpec`:**
+   - `valueVar: <name>`, to compare against another var.
+   - `op: matches` (RE2, same caps as P2).
+   - `op: lenEq | lenGte | lenLte` (array length, object key count or string rune count).
+   - `not: true`.
+   - Nesting through `all: [...]` / `any: [...]`, at most depth 3 and 16 leaves.
+2. **`variants[].when.condition`:** a `ConditionSpec` evaluated against the parsed root, alongside the existing shape fields (all must hold).
+3. **`guard.rejectWhen` and `guard.requireWhen`:** `ConditionSpec` lists, evaluated after Stage 1.
+
+**Unlocks:** 38 functions / ~92 routes (~260 est.). Examples:
+- single vs list by `len == 1`: NSF, NIH, ADS, DOE OSTI, NPPES, YouTube, Twitch, MLB;
+- var vs var: Congress (`desc != purpose`), LegiScan, ECFR, Vanilla Forums, marketplace (`msrp != price`), RDAP;
+- error envelopes: Confluence (`message contains ...`), ADP (`messageTypeCode == ERROR`), weather.gov (`type contains /problems/`), headless CMS (`sys.type notIn [Error, Array]`).
+
+**Security bounds:**
+- Evaluation is O(leaves × value size).
+- Depth and leaf caps are enforced at compile time.
+- `matches` shares P2's RE2 cache and caps.
+
+**Deliberately does NOT:** add a boolean expression string syntax (`"a > b && c"`). Conditions stay structured YAML, so the schema can validate them.
+
+---
+
+### P4. Per-element mapping: `each`
+
+**Shape**
+
+```yaml
+labels:
+  paths: [labels]
+  each:                          # VarSpec evaluated once per element, element = active object
+    template: "{name} ({catno})"
+    whenVars: [name]
+  join: "; "
+  limit: 8
+  dedupe: { ignoreCase: true }
+```
+
+**Semantics**
+- If the selected value is an array, run the nested `VarSpec` with each element as the active object.
+- Drop empty results, then apply the existing `limit` / `join` / `itemWrap`, plus a new `dedupe`.
+- A scalar element is exposed as `{_value}`.
+- Nesting is allowed up to depth 2 (an `each` inside an `each`).
+
+**Composes with:** every existing var feature inside the element scope (paths, coalesce, steps, formatters, P2 ops).
+
+**Replaces over time:** `subFieldsJoin`, `nestedSubValues`, `domObjectScalar`. They stay as-is for compatibility.
+
+**Unlocks:** 32 functions / ~68 routes (~190 est.). Examples: Discogs labels, Shopify options summary, ROR external IDs and locations, NIH PI names, FINRA "X (CRD Y)", HubDB `k: v` pairs, USITC footnotes, JSON-LD creators that are a string, an object or an array.
+
+**Security bounds:**
+- Elements are capped at `MaxCollectionItems` (2,000) per level, and total element evaluations per var at 4,000.
+- The element scope cannot write vars back.
+
+**Deliberately does NOT:** create collections (that is P6) or emit records directly (P1 reads the joined or array result).
+
+---
+
+### P5. Path extensions: last element and fan-out
+
+- **`[-1]` / `.-1`:** negative indices count from the end.
+- **`[*]`:** fans out over every element and flattens one level, with at most 2,000 results. In `paths`, a fan-out yields the first non-empty result. In `join`, `linksVars` and P1 `type: array`, it yields the whole list.
+- **`*` as a map key segment:** yields the first value in sorted key order. Used to unwrap `{"620": {...}}`-style dynamic keys deterministically.
+
+**Unlocks:** 9 functions / ~23 routes (~65 est.). Examples: USGS water latest reading, Steam app-id wrapper, CSAF `scores[*].cvss_v3.baseScore`, Smithery `connections[*].deploymentUrl`.
+
+**Bounds:** at most one `[*]` per path segment chain, at most 2 fan-outs per path, results capped at 2,000.
+
+**Deliberately does NOT:** add JSONPath filters (`[?(@.x)]`). Filtering stays in collections and P3.
+
+---
+
+### P6. Collection sources: `arrayPaths`, `asArray`, `unnest`, `concat`, `emptyRecord`
+
+**Shape**
+
+```yaml
+collections:
+  rows:
+    arrayPaths: [results, items, data]    # first non-empty array wins
+    asArray: true                         # a lone object becomes one row
+    unnest:                               # a[].b[] -> rows carrying parent fields
+      childPath: data
+      parentFields: { seriesId: seriesID }
+    concat: [ otherCollection ]           # append rows of earlier collections
+sections:
+  - arrayPath: rows
+    emptyRecordFields: { status: "no results" }   # one fallback record when rows are empty
+```
+
+- `unnest` also accepts a map of arrays (`{date: [...]}`), and injects the key as `keyField`.
+- The stages compose in a fixed order: source → unnest → concat → filter → dedupe → sort → limit.
+
+**Unlocks:** 28 functions / ~65 routes (~185 est.). Examples: USITC (`results|items|hts|data`), FCC ULS (object-or-array `License`), CivicClerk, RIDB, Paycom, HubDB, BLS `series[].data[]`, ORCID, RxNorm `conceptGroup[].conceptProperties[]`, ESPN and MLB standings, NeoWs, HathiTrust (records + items), the Chronicling and USFS fallback records.
+
+**Bounds:** every stage keeps `MaxCollectionItems` (2,000); `unnest` is depth 1 per stage, at most 2 stages; `concat` references only earlier-declared collections (checked acyclic at compile time).
+
+**Deliberately does NOT:** walk trees recursively. `flattenTree` (ECFR, AEM, BCD) is a separate, later decision (section 4, P12).
+
+---
+
+### P7. Data-driven columns: `autoColumns`
+
+**Shape**
+
+```yaml
+sections:
+  - arrayPath: rows
+    autoColumns:
+      from: firstRowKeys        # firstRowKeys | unionKeysFirstN | headerRow | labelsPath
+      firstN: 5
+      labelsPath: meta.labels   # optional key -> header label map
+      exclude: { prefixes: [":", "_", "geo_"] }
+      pinFirst: [record_date]
+      maxCols: 8
+      records: true             # emit each row as a record keyed by column key (P1 string type)
+```
+
+- A JSON source option `headerRowMatrix: true` turns `[[h1, h2], [v1, v2], ...]` into objects. This covers the Census and Nasdaq Data Link matrices.
+
+**Unlocks:** 12 functions / ~23 routes (~65 est.). Examples: Medicaid DKAN, CMS Data, Socrata, Treasury Fiscal, Fed H.15, Nasdaq Data Link, Census, public-share CSV.
+
+**Bounds:** `maxCols` ≤ 32; key order is deterministic (source order for `firstRowKeys`, sorted for unions); headers are sanitized as table cells.
+
+**Deliberately does NOT:** auto-render arbitrary nested JSON (Inertia-style `autoTree`). That stays in Go (section 5).
+
+---
+
+### P8. Identifier check-digit validation: `checkDigit`
+
+```yaml
+- op: checkDigit
+  scheme: gtin      # gtin (8/12/13/14, mod-10) | isbn10 | isbn13 | issn | luhn
+  normalize: gtin14 # optional zero-pad output
+```
+
+- Returns the value on a valid check digit, else empty.
+- These are published checksum algorithms, not site logic.
+
+**Unlocks:** 6 functions / ~17 routes (~50 est.). Examples: VTEX, Ecwid, the marketplace formatter (Walmart, Etsy, eBay, Best Buy), Shopify HTML, opengtindb, HathiTrust ISBN/ISSN.
+
+**Bounds:** digits only; at most 18 digits after normalization.
+
+---
+
+### P9. Version ordering: `sort.type: version` and `op: prerelease`
+
+- Semver-ish ordering (numeric dot segments; a pre-release sorts below its release; non-versions sort last).
+- A `prerelease` condition op.
+
+**Unlocks:** 3 functions / ~8 routes (~25 est.): deps.dev, Libraries.io, Repology. It also needs P3 (`sort` by an itemVar, `reverse`, `pinFirst`).
+
+**Bounds:** at most 16 segments, each segment at most 64 bytes.
+
+---
+
+### P10. Shared definitions across variants: `defaults`
+
+Spec-level `defaults: { vars, emit }` that every variant inherits and may override key by key.
+
+- No new capability: it removes the copy-pasted vars and emit blocks (Congress repeats one var chain 7 times).
+- Sample: 11 functions / ~51 routes would shrink their YAML by 40–70%.
+
+**Bounds:** shallow merge only, resolved at compile time.
+
+---
+
+### P11. Line readers: `text.mode: keyValue | lines`
+
+- **`keyValue`:** `sep`, block delimiter (blank line or `BEGIN:X`/`END:X`), RFC 5545 line unfolding, `;param` stripping, repeated keys become arrays, `allowKeys`.
+- **`lines`:** classifies each line by literal prefix into rows, with a sticky "current heading" field.
+
+**Unlocks:** 6 functions / ~5 routes plus 3 `universalEngine` entry points. Examples: opengtindb, CMS HPT txt, security.txt (minus PGP armor), vCard, iCal.
+
+**Bounds:** 2 MiB input, 5,000 lines, 1,000 blocks.
+
+---
+
+### P12. XML tree mode and tree flatten (lowest priority)
+
+- **`xml.mode: tree`:** bounded XML-to-JSON (`@attr`, `#text`, `#tag`, repeated elements become arrays, depth ≤ 24) so every JSON feature applies.
+- **`flattenTree {childrenPath, maxDepth ≤ 4, depthField}`:** flattens nested children into rows with a depth field.
+
+**Unlocks:** DailyMed SPL, MedlinePlus, DBLP, ECFR; possibly AEM later. About 4–7 routes in the sample.
+
+---
+
+## 4. Ranking (routes unlocked per unit of complexity)
+
+Complexity is a 1–5 estimate of engine code plus validation, schema and fuzz surface. "Requiring" counts routes whose formatter needs the primitive. Unlocking a route needs **all** of its gaps closed: in the sample, P1 through P6 together make about 80% of the sampled Go formatters fully expressible.
+
+| Rank | Primitive | Sample fn / routes requiring | Est. routes requiring (of 858) | Complexity | Routes ÷ complexity | Example routes |
+| ---: | --- | ---: | ---: | ---: | ---: | --- |
+| 1 | **P1** typed record fields | 48 / 131 | ~370 | 2 | 185 | congress-gov, bundlephobia, typeform, semantic-scholar, usgs-water, fec |
+| 2 | **P2** `regex` · `math` · `joinNonEmpty` · `urlEncode` | 55 / ~150 | ~420 | 3 | 140 | sam-gov, nyt, paycom, crossref/doi normalizers, carrier tracking |
+| 3 | **P3** `ConditionSpec` everywhere | 38 / 92 | ~260 | 3 | 87 | nsf-awards, nih-reporter, confluence, vanilla, walmart/etsy/ebay |
+| 4 | **P4** `each` per-element mapping | 32 / 68 | ~190 | 3 | 63 | discogs, ror, finra, hubspot-hubdb, usitc-hts |
+| 5 | **P6** collection sources | 28 / 65 | ~185 | 3 | 62 | bls, rxnorm, fcc-uls, espn standings, civicclerk |
+| 6 | **P5** path `[-1]` / `[*]` / `*` | 9 / 23 | ~65 | 2 | 33 | usgs-water, steam, csaf feeds, smithery |
+| 7 | **P8** `checkDigit` | 6 / 17 | ~50 | 2 | 25 | vtex, ecwid, walmart/bestbuy, opengtindb |
+| 8 | **P7** `autoColumns` | 12 / 23 | ~65 | 3 | 22 | dkan, socrata, treasury-fiscal, census, nasdaq-data-link |
+| 9 | **P9** version ordering | 3 / 8 | ~25 | 2 | 12 | deps-dev, libraries-io, repology |
+| 10 | **P11** line readers | 6 / ~5 | ~15 (+3 engines) | 3 | 5 | opengtindb, cms-hpt, security.txt |
+| 11 | **P12** XML tree + `flattenTree` | 4 / ~7 | ~20 | 4 | 5 | dailymed, medlineplus, dblp, ecfr |
+| — | **P10** `defaults` (ergonomic only) | 11 / 51 | — | 2 | n/a | congress-gov, state legislatures, census |
+
+### Rollout
+
+- **Order:** P1 first, because without it no formatter that emits typed records can migrate byte-identically, whatever else lands.
+- **Proof in every implementation PR:** 3–5 real routes that use the new primitive are migrated. Their legacy Go output on the recorded fixtures is captured as golden JSON (markdown and records) *before* the switch, and asserted byte-identical *after* it.
+
+---
+
+## 5. Stays in Go (with reason)
+
+| Entry point / route | Reason |
+| --- | --- |
+| `parseIcimsPortalHTMLDeclHTML` (4 routes) | Joins two DOM selections by a regex-captured job ID, parses "Page X of Y", explicit-zero empty-success output, iframe-shell detection. A bespoke multi-pass state machine. |
+| `formatKMLPlacemarksGo` | Hand-written streaming tokenizer (CDATA, comments, heavy-geometry skip), Folder→Placemark ancestry, lat/lon reordering. Format-specific. |
+| `FormatGitPatchToMarkdown` | Multi-regex format detection, header/diff split, diff fence emission. |
+| `ParseLlmsTxt` | Returns an `LlmsDocument` used by companion lookup, not a scrape `Document`. |
+| `FormatInertiaPagePropsToMarkdown` | Schema-agnostic recursive auto-renderer with key-name heuristics. A universal engine, not an adapter. |
+| `wave3K2FormatCMSArchiveDoc` | Binary magic-byte sniffing (zip/gzip, including mangled UTF-8 forms). |
+| `wave2cIpFormatLocOrChroniclingSlim` (fast path) | Custom envelope parser for >16 KiB bodies that can exceed `MaxJSONBytes`. The shaping logic can move; the parser cannot. |
+| `textMode html_document` (eur-lex, ietf-rfc, us-cfr-govinfo) | A thin call into `ExtractHTMLDocumentFull`. Should become a built-in source kind, not per-site DSL. |
+| `runXenForoExtractorDeclHTML`: bbcode body conversion only | Site markup dialect. Row index and element exclusion become expressible after P2/P3. |
+| `FormatWordPressRestPostJSON`: prompt-injection side channel only | Security plumbing outside extraction. |
+| `wave3SecFormatSecurityTxt`: PGP-armor skipping only | A state machine. The key/value part moves with P11. |
+| `formatAEMModelJSON`, `wave3DevFormatWebCompatJSON` (BCD branch) | Recursive tree walks emitting document-order output. Revisit only if P12 `flattenTree` lands and proves sufficient. |
+| `wave3GTINExtractProp65WarningsHTML`, `wave3EduExtractFinalsiteHTML`, `wave3EduExtractEdlioThrillshareHTML` | Fuzzy header-substring mapping and best-heading heuristics. Exact parity needs the Go heuristics; P7 would change output. |
+| Shopify catalog-page `fetchURL` check | Depends on fetch metadata the DSL does not receive. |
+
+### Rejected as site-specific primitives in disguise
+
+- `cleanJobTitle`: covered by P2 `regex` replace plus a P3 `notIn` reject list in YAML.
+- `formatReviewsCommon`, `marketplaceRow`: covered by P10 `defaults`.
+- Per-vendor seller-selection chains (VTEX): covered by P3 + P6 (`filter` then `limit: 1`).
+- `jCard` positional-tuple lookup (RDAP): covered by P3 on `field: "0"` + P4.

@@ -113,3 +113,14 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+func TestMCPClampInlineCharsWasmOp(t *testing.T) {
+	out := callHubPolicyOp(t, "mcp_clamp_inline_chars", map[string]any{"requested": 262144, "fallback": 65536, "hardMax": 262144})
+	if out["chars"] != float64(40000) || out["clamped"] != true || out["safeCap"] != float64(40000) {
+		t.Fatalf("clamp %+v", out)
+	}
+	out = callHubPolicyOp(t, "mcp_clamp_inline_chars", map[string]any{"requested": 262144, "fallback": 65536, "hardMax": 262144, "allowLarge": true})
+	if out["chars"] != float64(262144) || out["clamped"] != false {
+		t.Fatalf("allowLarge %+v", out)
+	}
+}

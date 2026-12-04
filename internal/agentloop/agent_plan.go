@@ -221,7 +221,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 	tools = append(tools,
 		LLMToolDefinition{
 			Name:        "find_extractors",
-			Description: "Search EdgeFetch’s 49+ keyless site/API extractors (SEC EDGAR, YC, Polymarket, Ashby/Greenhouse/Lever/Workday/Workable/Gem/Rippling ATS, arXiv, OpenAlex, DOI/Crossref, ClinicalTrials, openFDA, PubChem, Socrata, CKAN, ArcGIS, Legistar, USAspending, NIST NVD CVEs, npm, PyPI, Crates, Shopify, etc.) by keyword or domain to discover example URLs and capabilities on demand.",
+			Description: "Search EdgeFetch’s 400+ keyless site/API extractors (SEC EDGAR, YC, Polymarket, Ashby/Greenhouse/Lever/Workday/Workable/Gem/Rippling ATS, arXiv, OpenAlex, DOI/Crossref, ClinicalTrials, openFDA, PubChem, Socrata, CKAN, ArcGIS, Legistar, USAspending, NIST NVD CVEs, npm, PyPI, Crates, Shopify, etc.) by keyword or domain to discover example URLs and capabilities on demand.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -364,7 +364,7 @@ func BuildBudgetFinalAnswerMessage() LLMMessage {
 }
 
 func BuildAgentInitialMessages(in AgentInitialMessagesInput) []LLMMessage {
-	rule4 := "4. You can call multiple tools in parallel per step to gather sources rapidly, and use find_extractors(query) to discover specialized keyless adapters across 49+ providers."
+	rule4 := "4. You can call multiple tools in parallel per step to gather sources rapidly, and use find_extractors(query) to discover specialized keyless adapters across 400+ providers."
 	if in.StrictConstrainToURLs && len(in.SeedURLs) > 0 {
 		rule4 = "4. STRICT URL CONSTRAINT: Only inspect URLs matching these seed prefixes: " + strings.Join(in.SeedURLs, ", ") + "."
 	}

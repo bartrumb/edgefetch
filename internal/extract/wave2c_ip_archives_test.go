@@ -151,7 +151,7 @@ func TestWave2cIpArchivesPPUBSAndCopyrightOffice(t *testing.T) {
 		t.Fatalf("parse copyright-office manifest: %v", errCOP)
 	}
 	coURL := "https://api.publicrecords.copyright.gov/search_service_external/simple_search_dsl?query=TX0009000001"
-	coPayload := `{"metadata":{"took_ms":27,"hit_count":1},"data":[{"score":1256.6,"hit":{"public_records_id":"voyager_32941460","type_of_record":"registration","registration_number":"TX0009000001","copyright_number_for_display":"TX0009000001","title_concatenated":"Firefighter Kayla.","registration_date":"2021-06-18","first_published_date":"2021-01-01","registration_class":"TX","type_of_work_to_english":"Text","claimants_list":[{"claimant_full_name":"Fran Manushkin."}],"author_statement_list":[{"author_full_name":"Fran Manushkin;"}],"isbn_list":[{"isbn":"9781515882404"}]}}]}`
+	coPayload := `{"metadata":{"took_ms":27,"hit_count":1},"data":[{"score":1256.6,"hit":{"public_records_id":"voyager_32941460","type_of_record":"registration","registration_number":"TX0009000001","copyright_number_for_display":"TX0009000001","title_concatenated":"Firefighter Kayla.","registration_date":"2021-06-18","first_published_date":"2021-01-01","registration_class":"TX","type_of_work_to_english":"Text","claimants_list":[{"claimant_full_name":"Author Example."}],"author_statement_list":[{"author_full_name":"Author Example;"}],"isbn_list":[{"isbn":"9781515882404"}]}}]}`
 	coDoc, coOK := FormatTwinOnManifest(coMan, coURL, coPayload, coURL)
 	if !coOK || coDoc == nil || !strings.Contains(coDoc.Markdown, "Firefighter Kayla.") || !strings.Contains(coDoc.Markdown, "TX0009000001") {
 		t.Fatalf("copyright-office dsl:2 failed: ok=%v doc=%+v", coOK, coDoc)

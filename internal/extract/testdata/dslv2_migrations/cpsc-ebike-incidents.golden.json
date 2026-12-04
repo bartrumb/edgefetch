@@ -1,0 +1,85 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CPSC SaferProducts Micromobility \u0026 E-Bike Reports (1 of 1)",
+      "markdown": "# CPSC SaferProducts Micromobility \u0026 E-Bike Reports (1 of 1)\n\n| Recall # | Report / Product | Date | Manufacturer | Hazards / Summary |\n| --- | --- | --- | --- | --- |\n| 25110 | [Buzz Bicycles Cerana T2 E-Trike Recall](https://www.cpsc.gov/Recalls/2025/Buzz-Bicycles-Recalls-Cerana-T2-Electric-Trikes) | 2025-04-17 | Huffy Corporation | Fire and burn hazards from lithium-ion battery |",
+      "links": [
+        "https://www.cpsc.gov/Recalls/2025/Buzz-Bicycles-Recalls-Cerana-T2-Electric-Trikes"
+      ],
+      "records": [
+        {
+          "hazards": "Fire and burn hazards from lithium-ion battery",
+          "injuries": "Two thermal runaway incidents reported",
+          "manufacturers": "Huffy Corporation",
+          "products": "Buzz Bicycles Cerana T2 E-Trike",
+          "recallDate": "2025-04-17",
+          "recallId": "11058",
+          "recallNumber": "25110",
+          "title": "Buzz Bicycles Cerana T2 E-Trike Recall",
+          "url": "https://www.cpsc.gov/Recalls/2025/Buzz-Bicycles-Recalls-Cerana-T2-Electric-Trikes"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-saferproducts-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "product-description.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CPSC SaferProducts Micromobility \u0026 E-Bike Reports (2 of 4)",
+      "markdown": "# CPSC SaferProducts Micromobility \u0026 E-Bike Reports (2 of 4)\n\n| Recall # | Report / Product | Date | Manufacturer | Hazards / Summary |\n| --- | --- | --- | --- | --- |\n| 25-900 | [Example Scooter Battery Pack Recall](https://www.cpsc.gov/Recalls/2024/Example-Scooter-Battery-Pack-Recall) | 2024-11-05 | Sample Mobility Co. | Fire hazard; Burn hazard; Fall hazard; Laceration hazard |\n| 25-001 | Demo Charger Recall | 2025-01-15 | - | One minor burn reported |",
+      "links": [
+        "https://www.cpsc.gov/Recalls/2024/Example-Scooter-Battery-Pack-Recall"
+      ],
+      "records": [
+        {
+          "hazards": "Fire hazard; Burn hazard; Fall hazard; Laceration hazard",
+          "manufacturers": "Sample Mobility Co.",
+          "products": "Example Folding E-Scooter; Example Commuter E-Scooter",
+          "recallDate": "2024-11-05",
+          "recallId": "90001",
+          "recallNumber": "25-900",
+          "title": "Example Scooter Battery Pack Recall",
+          "url": "https://www.cpsc.gov/Recalls/2024/Example-Scooter-Battery-Pack-Recall"
+        },
+        {
+          "injuries": "One minor burn reported",
+          "products": "Demo Kids E-Bike Charger",
+          "recallDate": "2025-01-15",
+          "recallId": "90002",
+          "recallNumber": "25-001",
+          "title": "Demo Charger Recall"
+        }
+      ],
+      "total": 4,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  }
+]

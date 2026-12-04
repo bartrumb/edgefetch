@@ -21,7 +21,7 @@ Extracts JW Player CDN v2 media/playlist JSON twins, /previews/{mediaId} redirec
 | `twin` | `jwplayer#twin-0` | hosts: `cdn.jwplayer.com`, `/v2/{kind}/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `jwplayer#twin-1` | hosts: `cdn.jwplayer.com`, `/previews/{mediaId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `jwplayer#twin-2` | hosts: `content.jwplatform.com`, `/feeds/{mediaFile}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `jwplayer` | `*` | `legacy/jwplayer_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L2031-L2127)) | Migrate me: `needs-primitive:date-format` — Thin 2-line wrapper around shared Go wave2dRunVideoHTML extractor; twin-first without HTML fixture. |
+| `html` | `jwplayer` | `*` | `legacy/jwplayer_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L1891-L1987)) | Migrate me: `needs-primitive:date-format` — Thin 2-line wrapper around shared Go wave2dRunVideoHTML extractor; twin-first without HTML fixture. |
 
 ## Fixtures & Testing
 

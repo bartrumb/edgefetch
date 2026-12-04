@@ -21,7 +21,7 @@ Official NYT Developer API (Article Search, Top Stories, Most Popular) with NYT_
 | `twin` | `nyt-api#twin-0` | hosts: `api.nytimes.com`, `/svc/search/v2/articlesearch.json` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `nyt-api#twin-1` | hosts: `api.nytimes.com`, `/svc/topstories/v2/{section}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `nyt-api#twin-2` | hosts: `api.nytimes.com`, `/svc/mostpopular/v2/{kind}/{period}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | `legacy/nyt_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1614-L1746)) | Migrate me: `needs-primitive:html-select-all` — Key-gated NYT adapter delegating HTML article fallback to Go Readability engine. |
+| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | `legacy/nyt_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1474-L1606)) | Migrate me: `needs-primitive:html-select-all` — Key-gated NYT adapter delegating HTML article fallback to Go Readability engine. |
 
 ## Fixtures & Testing
 

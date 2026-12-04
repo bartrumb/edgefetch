@@ -77,10 +77,6 @@ var (
 			return !hasGeoPayload
 		},
 	}
-	wave3CyclingFinalizeOpts = waveFinalizeOpts{
-		MaxRecords:   wave3CyclingMaxRecords,
-		MaxBodyChars: wave3CyclingMaxBodyChars,
-	}
 	wave3CyclingRxEbikeClass  = newLazyRegexp(`(?i)\b(Class\s*[123](?:\s*/\s*[123])?)\b`)
 	wave3CyclingRxULStandard  = newLazyRegexp(`(?i)\b((?:ANSI/CAN/)?UL\s*(?:2849|2271|2272|2580|1642|2054|94))\b`)
 	wave3CyclingRxULFileNum   = newLazyRegexp(`\b(E\d{5,7})\b`)
@@ -132,11 +128,6 @@ func IsWave3CyclingOEMsHTMLMode(mode string) bool {
 	}
 }
 
-// IsWave3CyclingOEMsJSONMode reports whether mode is handled by Category O2 JSON formatters (`cpsc_ebike_incidents_json`).
-func IsWave3CyclingOEMsJSONMode(mode string) bool {
-	return mode == "cpsc_ebike_incidents_json"
-}
-
 func wave3CyclingDefaultExtractorID(mode string) string {
 	switch mode {
 	case "qbp_frame_brands_html":
@@ -151,7 +142,7 @@ func wave3CyclingDefaultExtractorID(mode string) string {
 		return "ul-product-iq"
 	case "e_bike_state_laws_html":
 		return "e-bike-state-laws"
-	case "cpsc_ebike_incidents_html", "cpsc_ebike_incidents_json":
+	case "cpsc_ebike_incidents_html":
 		return "cpsc-ebike-incidents"
 	default:
 		return ""
@@ -226,33 +217,6 @@ func RunWave3CyclingOEMsHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 		return "", false
 	}
 	encoded, err := json.Marshal(res)
-	if err != nil {
-		return "", false
-	}
-	return string(encoded), true
-}
-
-// FormatWave3CyclingOEMsJSONDoc formats a Category O2 JSON twin payload into DeclarativeFormattedDoc.
-func FormatWave3CyclingOEMsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	return formatWave3CyclingOEMsJSON(mode, raw, params, origURL)
-}
-
-func formatWave3CyclingOEMsJSON(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch mode {
-	case "cpsc_ebike_incidents_json":
-		return waveCommonFormatJSONBytesMode(raw, wave3CyclingMaxJSONBytes, true, origURL, wave3CyclingFormatCPSCIncidentsJSON, wave3CyclingFinalizeOpts)
-	default:
-		return nil, false
-	}
-}
-
-// FormatWave3CyclingOEMsJSONMode formats a Category O2 JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
-func FormatWave3CyclingOEMsJSONMode(mode string, raw []byte, params map[string]string, origURL string) (string, bool) {
-	doc, ok := formatWave3CyclingOEMsJSON(mode, raw, params, origURL)
-	if !ok || doc == nil {
-		return "", false
-	}
-	encoded, err := json.Marshal(doc)
 	if err != nil {
 		return "", false
 	}
@@ -364,17 +328,6 @@ func wave3CyclingFirstNonEmpty(vals ...string) string {
 		if t := strings.TrimSpace(v); t != "" {
 			return t
 		}
-	}
-	return ""
-}
-
-func wave3CyclingNormalizeISODate(raw string) string {
-	s := SanitizeSchemaPlainField(raw, 48)
-	if s == "" {
-		return ""
-	}
-	if ymd, ok := waveCommonMatchISODatePrefix(s, false); ok {
-		return ymd
 	}
 	return ""
 }
@@ -1680,133 +1633,6 @@ func wave3CyclingExtractEBikeStateLawsHTML(rawHTML, baseURL, urlLower, extractor
 }
 
 // ── #358 CPSC SaferProducts E-Bike & Micromobility Incidents ────────────────────────────────────
-
-func wave3CyclingJoinSubField(arrAny any, field string, limit int) string {
-	arr, ok := arrAny.([]any)
-	if !ok || len(arr) == 0 {
-		return ""
-	}
-	var vals []string
-	seen := make(map[string]bool)
-	for _, item := range arr {
-		if len(vals) >= limit {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		s := wave3CyclingPlain(m[field], 160)
-		if s != "" && !seen[s] {
-			seen[s] = true
-			vals = append(vals, s)
-		}
-	}
-	return strings.Join(vals, "; ")
-}
-
-func wave3CyclingFormatCPSCIncidentsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	items, ok := parsed.([]any)
-	if !ok {
-		// Reject error objects like {"Message":"No HTTP resource was found..."}.
-		return nil, false
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, rawItem := range items {
-		if len(recs) >= wave3CyclingMaxRecords {
-			break
-		}
-		it, okIt := rawItem.(map[string]any)
-		if !okIt {
-			continue
-		}
-		recallNum := wave3CyclingPlain(it["RecallNumber"], 32)
-		recallID := wave3CyclingPlain(it["RecallID"], 32)
-		title := wave3CyclingPlain(it["Title"], 200)
-		if recallNum == "" && recallID == "" && title == "" {
-			continue
-		}
-		recallDate := wave3CyclingNormalizeISODate(wave3CyclingStringVal(it["RecallDate"]))
-		if recallDate == "" {
-			recallDate = wave3CyclingNormalizeISODate(wave3CyclingStringVal(it["LastPublishDate"]))
-		}
-		itemURL := SanitizeSchemaHTTPSURL(wave3CyclingStringVal(it["URL"]), origURL)
-		hazards := wave3CyclingJoinSubField(it["Hazards"], "Name", 4)
-		injuries := wave3CyclingJoinSubField(it["Injuries"], "Name", 4)
-		products := wave3CyclingJoinSubField(it["Products"], "Name", 4)
-		mfrs := wave3CyclingJoinSubField(it["Manufacturers"], "Name", 4)
-		desc := wave3CyclingPlain(it["Description"], 320)
-
-		idCell := wave3CyclingFirstNonEmpty(recallNum, recallID, "-")
-		titleCell := escapeDeclMarkdownBrackets(wave3CyclingFirstNonEmpty(title, products, idCell))
-		if itemURL != "" {
-			titleCell = fmt.Sprintf("[%s](%s)", titleCell, itemURL)
-			wave3CyclingAddLink(&links, seenLinks, itemURL, origURL)
-		}
-		hazardCell := escapeDeclMarkdownBrackets(wave3CyclingFirstNonEmpty(hazards, injuries, desc, "-"))
-		dateCell := wave3CyclingFirstNonEmpty(recallDate, "-")
-		mfrCell := escapeDeclMarkdownBrackets(wave3CyclingFirstNonEmpty(mfrs, "-"))
-
-		rows = append(rows, []string{idCell, titleCell, dateCell, mfrCell, hazardCell})
-
-		rec := map[string]any{
-			"recallId":     recallID,
-			"recallNumber": recallNum,
-			"title":        title,
-			"recallDate":   recallDate,
-		}
-		if itemURL != "" {
-			rec["url"] = itemURL
-		}
-		if products != "" {
-			rec["products"] = products
-		}
-		if hazards != "" {
-			rec["hazards"] = hazards
-		}
-		if injuries != "" {
-			rec["injuries"] = injuries
-		}
-		if mfrs != "" {
-			rec["manufacturers"] = mfrs
-		}
-		recs = append(recs, rec)
-	}
-
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	docTitle := fmt.Sprintf("CPSC SaferProducts Micromobility & E-Bike Reports (%d of %d)", len(recs), len(items))
-	var blocks []string
-	blocks = append(blocks, "# "+docTitle)
-	blocks = append(blocks, formatDeclarativeGFMTable(
-		[]string{"Recall #", "Report / Product", "Date", "Manufacturer", "Hazards / Summary"},
-		rows,
-	))
-
-	doc := &DeclarativeFormattedDoc{
-		Title:    docTitle,
-		Markdown: strings.Join(blocks, "\n\n"),
-		Links:    links,
-		Records:  recs,
-		Total:    wave3CyclingIntPtr(len(items)),
-		Returned: wave3CyclingIntPtr(len(recs)),
-	}
-	if len(items) > len(recs) {
-		doc.Truncated = wave3CyclingBoolPtr(true)
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 func wave3CyclingExtractCPSCPublicSearchHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3CyclingStdHTMLMaxBytes)

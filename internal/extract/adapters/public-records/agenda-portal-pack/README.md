@@ -19,7 +19,7 @@ Extracts public meeting lists, agenda links, and documents from eScribe, NovusAg
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `agenda-portal-pack` | `*` | `legacy/agenda_portal_html` ([wave3GovExtractAgendaPortalHTML](../../../wave3_gov.go#L1485-L1578)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `agenda-portal-pack` | `*` | `legacy/agenda_portal_html` ([wave3GovExtractAgendaPortalHTML](../../../wave3_gov.go#L1388-L1481)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

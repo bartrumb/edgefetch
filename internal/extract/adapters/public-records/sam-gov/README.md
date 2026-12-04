@@ -19,7 +19,7 @@ Extracts SAM.gov contract opportunities and entity registrations via official SA
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `sam-gov#twin-0` | hosts: `sam.gov, www.sam.gov`, `/opp/{noticeId}/view` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov key across 5 opportunities and entity-information endpoints; 4 routes lack committed twin fixtures. |
+| `twin` | `sam-gov#twin-0` | hosts: `sam.gov, www.sam.gov`, `/opp/{noticeId}/view` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `sam-gov#twin-1` | hosts: `api.sam.gov`, prefix: `/opportunities/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov key across 5 opportunities and entity-information endpoints; 4 routes lack committed twin fixtures. |
 | `twin` | `sam-gov#twin-2` | hosts: `api.sam.gov`, prefix: `/prod/opportunities/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov key across 5 opportunities and entity-information endpoints; 4 routes lack committed twin fixtures. |
 | `twin` | `sam-gov#twin-3` | hosts: `api.sam.gov`, prefix: `/entity-information/` | `legacy/sam_gov_json` ([wave2cMoneyFormatSAMGovJSON](../../../wave2c_money.go#L914-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov key across 5 opportunities and entity-information endpoints; 4 routes lack committed twin fixtures. |
@@ -28,7 +28,10 @@ Extracts SAM.gov contract opportunities and entity registrations via official SA
 
 ## Fixtures & Testing
 
+- [`fixtures/canonical.json`](./fixtures/canonical.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/entities.json`](./fixtures/entities.json)
+- [`fixtures/opportunities-multi.json`](./fixtures/opportunities-multi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- sam-gov

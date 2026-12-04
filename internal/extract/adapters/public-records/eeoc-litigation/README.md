@@ -19,7 +19,7 @@ Extracts EEOC enforcement press releases, litigation summaries, settlement figur
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `eeoc-litigation` | `*` | `legacy/eeoc_litigation_html` ([wave3K1ExtractEEOCHTML](../../../wave3_regulators.go#L1094-L1172)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `eeoc-litigation` | `*` | `legacy/eeoc_litigation_html` ([wave3K1ExtractEEOCHTML](../../../wave3_regulators.go#L1090-L1168)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

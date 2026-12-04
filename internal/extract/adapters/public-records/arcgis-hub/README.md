@@ -19,9 +19,9 @@ Extracts ArcGIS Hub /api/v3/datasets (with sparse field projection) and /api/sea
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `arcgis-hub#twin-0` | prefix: `/api/v3/datasets` | `legacy/arcgis_hub_json` ([wave3GovFormatArcGISHubJSON](../../../wave3_gov.go#L2204-L2377)) | Migrate me: `already-expressible` — Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON. |
-| `twin` | `arcgis-hub#twin-1` | prefix: `/api/search/v1/` | `legacy/arcgis_hub_json` ([wave3GovFormatArcGISHubJSON](../../../wave3_gov.go#L2204-L2377)) | Migrate me: `already-expressible` — Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON. |
-| `html` | `arcgis-hub` | `*` | `legacy/arcgis_hub_html` ([wave3GovExtractArcGISHubHTML](../../../wave3_gov.go#L2379-L2430)) | Migrate me: `needs-primitive:string-split-join` — Twin-primary adapter (default.json tests ArcGIS Hub API twin); HTML fallback lacks dedicated HTML fixture. |
+| `twin` | `arcgis-hub#twin-0` | prefix: `/api/v3/datasets` | `legacy/arcgis_hub_json` ([wave3GovFormatArcGISHubJSON](../../../wave3_gov.go#L2107-L2280)) | Migrate me: `already-expressible` — Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON. |
+| `twin` | `arcgis-hub#twin-1` | prefix: `/api/search/v1/` | `legacy/arcgis_hub_json` ([wave3GovFormatArcGISHubJSON](../../../wave3_gov.go#L2107-L2280)) | Migrate me: `already-expressible` — Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON. |
+| `html` | `arcgis-hub` | `*` | `legacy/arcgis_hub_html` ([wave3GovExtractArcGISHubHTML](../../../wave3_gov.go#L2282-L2333)) | Migrate me: `needs-primitive:string-split-join` — Twin-primary adapter (default.json tests ArcGIS Hub API twin); HTML fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

@@ -37,5 +37,66 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "results-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "edX Courses (3)",
+      "description": "An introduction to the intellectual enterprises of computer science.",
+      "markdown": "# edX Courses (3)\n\n- **Platform**: edX\n- **Source**: https://courses.edx.org/api/courses/v1/courses/?org=HarvardX\n\n### CS50's Introduction to Computer Science\n\n- **Course ID**: `course-v1:HarvardX+CS50+X`\n- **Organization**: HarvardX\n- **Number**: `CS50`\n- **Pacing**: self\n- **Start**: 2026-01-01\n\nAn introduction to the intellectual enterprises of computer science.\n\n### Data Science: R Basics\n\n- **Course ID**: `course-v1:HarvardX+PH125.1x+2T2026`\n- **Organization**: HarvardX\n- **Number**: `PH125.1x`\n- **Effort**: 1-2 hours per week\n- **Start**: 2026-03-15",
+      "records": [
+        {
+          "courseId": "course-v1:HarvardX+CS50+X",
+          "courseNumber": "CS50",
+          "name": "CS50's Introduction to Computer Science",
+          "org": "HarvardX",
+          "start": "2026-01-01"
+        },
+        {
+          "courseId": "course-v1:HarvardX+PH125.1x+2T2026",
+          "courseNumber": "PH125.1x",
+          "end": "2026-06-30",
+          "name": "Data Science: R Basics",
+          "org": "HarvardX",
+          "start": "2026-03-15"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "results-list.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "results-list.json",
+    "case": "negative:results-without-names",
+    "ok": false
+  },
+  {
+    "fixture": "results-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Introduction to Computer Science and Programming Using Python",
+      "markdown": "# Introduction to Computer Science and Programming Using Python\n\n- **Platform**: edX\n- **Source**: https://courses.edx.org/api/courses/v1/courses/?org=MITx\n\n- **Course ID**: `course-v1:MITx+6.00.1x+2T2026`\n- **Organization**: MITx\n- **Number**: `6.00.1x`\n- **Pacing**: instructor\n- **Effort**: 15 hours per week\n- **Start**: 2026-02-03",
+      "records": [
+        {
+          "courseId": "course-v1:MITx+6.00.1x+2T2026",
+          "courseNumber": "6.00.1x",
+          "end": "2026-05-01",
+          "name": "Introduction to Computer Science and Programming Using Python",
+          "org": "MITx",
+          "start": "2026-02-03"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "results-single.json",
+    "case": "negative:error-code-envelope",
+    "ok": false
   }
 ]

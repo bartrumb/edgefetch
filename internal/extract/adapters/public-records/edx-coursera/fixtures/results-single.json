@@ -1,0 +1,20 @@
+{
+  "adapterId": "edx-coursera",
+  "mode": "twin",
+  "inputUrl": "https://courses.edx.org/api/courses/v1/courses/?org=MITx",
+  "expectedFetchUrl": "https://courses.edx.org/api/courses/v1/courses/?org=MITx",
+  "mockPayload": "{\"results\":[{\"id\":\"course-v1:MITx+6.00.1x+2T2026\",\"name\":\"Introduction to Computer Science and Programming Using Python\",\"number\":\"6.00.1x\",\"org\":\"MITx\",\"effort\":\"15 hours per week\",\"pacing\":\"instructor\",\"start\":\"2026-02-03T12:00:00Z\",\"end\":\"2026-05-01T00:00:00Z\"}]}",
+  "expectTitleIncludes": "Introduction to Computer Science and Programming Using Python",
+  "expectMarkdownIncludes": [
+    "- **Organization**: MITx",
+    "`6.00.1x`",
+    "15 hours per week"
+  ],
+  "negativeCases": [
+    {
+      "name": "error-code-envelope",
+      "status": 200,
+      "payload": "{\"error_code\":\"course_not_found\",\"developer_message\":\"Course not found\"}"
+    }
+  ]
+}

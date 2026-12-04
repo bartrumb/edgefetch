@@ -120,6 +120,35 @@ emit:
   3. `escapeDangerousRawHTMLOutsideFences` and dangerous URL scheme stripping (`javascript:`, `vbscript:`, `data:`, `file:`, `blob:`) on all Markdown and `Links[]`.
   No adapter or primitive can opt out of Stage 3 sanitization.
 
+#### 3.3.1 Typed record fields (`recordTypes`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P1)
+
+`recordFields` values are string templates. `recordTypes` is an optional sibling map, on `emit` and on every section. It gives a record key a JSON type:
+
+```yaml
+recordFields:
+  name: "{name}"
+  stars: "{stars}"
+recordTypes:
+  stars: int                       # shorthand for {type: int}; coerces the template result
+  archived: bool
+  topics: {type: array, path: topics, keepEmpty: true}   # raw JSON value at a row/root dot-path
+  labels: {type: array, path: labelCsv, sep: ","}        # split a string on sep
+```
+
+| `type` | Accepts | Emits |
+| --- | --- | --- |
+| `string` (default) | any scalar | trimmed string; empty is invalid |
+| `int` | numbers or numeric strings within int64 | JSON integer |
+| `number` | numbers or numeric strings; NaN/Inf are invalid | JSON number |
+| `bool` | native bool, or `"true"`/`"false"` (case-insensitive) | JSON boolean |
+| `array` | JSON array (scalar elements kept; objects, nested arrays and nulls dropped), or a string split on `sep` | flat JSON array, at most 256 elements; an empty array is invalid |
+
+- The record's keys are the union of `recordFields` and `recordTypes`. A typed key with no `path` reads its `recordFields` template. A typed key with neither is skipped.
+- An invalid value is omitted. It becomes JSON `null` instead when the field has `keepEmpty: true` or the scope has `keepEmptyRecordFields: true`.
+- Stage 3 still applies. Record strings and string array elements get the standalone record string sanitizer. An element emptied by sanitization is dropped, and an array left empty is removed.
+- Compiler bounds: at most 64 keys per map, `path` at most 256 bytes, `sep` at most 16 bytes. The Go validator (`validateDSLV2SpecGo`) and the JSON schema (`DSL_V2_RECORD_TYPES`) are pinned together by `TestDSLV2RecordTypesSchemaAndCompilerAgree`.
+- `pagination.totalPath` may now point at an array; its length becomes the total.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

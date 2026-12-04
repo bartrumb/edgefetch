@@ -1,0 +1,12 @@
+{
+  "adapterId": "podcasts-apple-lookup",
+  "mode": "twin",
+  "inputUrl": "https://itunes.apple.com/lookup?id=100000001&entity=podcast",
+  "expectedFetchUrl": "https://itunes.apple.com/lookup?id=100000001&entity=podcast",
+  "mockPayload": "{\"resultCount\":3,\"results\":[{\"wrapperType\":\"track\",\"kind\":\"podcast\",\"collectionId\":100000001,\"artistName\":\"Example Audio Studio\",\"collectionName\":\"Synthetic Show One\",\"trackViewUrl\":\"https://podcasts.apple.com/us/podcast/id100000001\",\"releaseDate\":\"2026-10-01T08:00:00Z\",\"trackCount\":12,\"primaryGenreName\":\"Science\"},{\"wrapperType\":\"track\",\"trackId\":100000002,\"trackName\":\"Synthetic Show Two\",\"feedUrl\":\"https://feeds.example.org/two.xml\",\"trackCount\":-1},{\"wrapperType\":\"track\",\"collectionId\":100000003}]}",
+  "expectTitleIncludes": "Synthetic Show One",
+  "expectMarkdownIncludes": [
+    "Synthetic Show Two",
+    "Science"
+  ]
+}

@@ -325,6 +325,20 @@ func validateRouteUsesFieldsGo(scope, uses string, params map[string]string, jus
 	return nil
 }
 
+// dslVarConvertsHTML reports whether a var runs the HTML-to-Markdown converter (`format: html_to_md` or an
+// `htmlToMd` step), the only conversions whose links `collectLinks` can capture.
+func dslVarConvertsHTML(v dsl.VarSpec) bool {
+	if v.Format == "html_to_md" {
+		return true
+	}
+	for _, st := range v.Steps {
+		if st.Op == "htmlToMd" {
+			return true
+		}
+	}
+	return false
+}
+
 func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
 	if reason := dsl.ValidateEachSpec(v, 0); reason != "" {
 		return fmt.Errorf("%s: %s", scope, reason)
@@ -338,6 +352,9 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 		if err := validateDSLV2VarBodyGo(scope+".each", *v.Each); err != nil {
 			return err
 		}
+	}
+	if v.CollectLinks && !dslVarConvertsHTML(v) {
+		return fmt.Errorf("%s.collectLinks requires format html_to_md or an htmlToMd step", scope)
 	}
 	if len(v.Steps) > dsl.MaxPipelineSteps {
 		return fmt.Errorf("%s.steps exceeds MaxPipelineSteps (%d)", scope, dsl.MaxPipelineSteps)
@@ -386,6 +403,64 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 	return nil
 }
 
+var (
+	dslConditionSpecType  = reflect.TypeOf(dsl.ConditionSpec{})
+	dslGuardSpecType      = reflect.TypeOf(dsl.GuardSpec{})
+	dslShapePredicateType = reflect.TypeOf(dsl.ShapePredicate{})
+)
+
+// validateDSLV2ConditionsGo walks a spec and checks every ConditionSpec against the PRIMITIVES-RFC P3 bounds
+// (op, depth, leaves, RE2 pattern). Guard rejectWhen/requireWhen and variant when.condition run before
+// vars exist, so they may not use var/valueVar.
+func validateDSLV2ConditionsGo(v reflect.Value, path string, allowVars bool) error {
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			return nil
+		}
+		return validateDSLV2ConditionsGo(v.Elem(), path, allowVars)
+	case reflect.Slice, reflect.Array:
+		for i := 0; i < v.Len(); i++ {
+			if err := validateDSLV2ConditionsGo(v.Index(i), fmt.Sprintf("%s[%d]", path, i), allowVars); err != nil {
+				return err
+			}
+		}
+	case reflect.Map:
+		iter := v.MapRange()
+		for iter.Next() {
+			if err := validateDSLV2ConditionsGo(iter.Value(), fmt.Sprintf("%s.%v", path, iter.Key()), allowVars); err != nil {
+				return err
+			}
+		}
+	case reflect.Struct:
+		if v.Type() == dslConditionSpecType {
+			if err := dsl.ValidateConditionTree(v.Interface().(dsl.ConditionSpec), allowVars); err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+			return nil
+		}
+		for i := 0; i < v.NumField(); i++ {
+			f := v.Type().Field(i)
+			if f.PkgPath != "" {
+				continue
+			}
+			name := strings.Split(f.Tag.Get("json"), ",")[0]
+			if name == "" || name == "-" {
+				name = f.Name
+			}
+			childAllow := allowVars
+			if (v.Type() == dslGuardSpecType && (f.Name == "RejectWhen" || f.Name == "RequireWhen")) ||
+				(v.Type() == dslShapePredicateType && f.Name == "Condition") {
+				childAllow = false
+			}
+			if err := validateDSLV2ConditionsGo(v.Field(i), path+"."+name, childAllow); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // validateDSLV2RecordTypesGo mirrors validateDslV2RecordTypes in hub/scripts/adapter-schema-and-docs.mjs (PRIMITIVES-RFC P1).
 func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) error {
 	if len(rt) > 64 {
@@ -408,6 +483,11 @@ func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) 
 func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if depth > 4 {
 		return fmt.Errorf("%s: dslV2 variant/fallback nesting exceeds depth 4", scope)
+	}
+	if depth == 0 {
+		if err := validateDSLV2ConditionsGo(reflect.ValueOf(spec), scope, true); err != nil {
+			return err
+		}
 	}
 	if spec.DSL != 0 && spec.DSL != dsl.Version2 {
 		return fmt.Errorf("%s.dsl (%d) must be 2 when set", scope, spec.DSL)
@@ -574,6 +654,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.emit.sections[%d].groupBy.maxGroups (%d) out of range 0..%d", scope, i, sec.GroupBy.MaxGroups, dsl.MaxGroups)
 		}
 		for ivk, ivs := range sec.ItemVars {
+			if ivs.CollectLinks {
+				return fmt.Errorf("%s.emit.sections[%d].itemVars.%s.collectLinks is only allowed on top-level vars", scope, i, ivk)
+			}
 			if err := validateDSLV2VarGo(fmt.Sprintf("%s.emit.sections[%d].itemVars.%s", scope, i, ivk), ivs); err != nil {
 				return err
 			}

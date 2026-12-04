@@ -207,6 +207,13 @@ func matchesShapePredicate(pred ShapePredicate, vc *variantEvalCache) bool {
 			return false
 		}
 	}
+	if pred.Condition != nil {
+		checkedAny = true
+		root := vc.getJSON()
+		if !evalConditionAny(*pred.Condition, root, root, nil, 0) {
+			return false
+		}
+	}
 	return checkedAny
 }
 

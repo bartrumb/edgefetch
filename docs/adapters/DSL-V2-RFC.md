@@ -142,6 +142,44 @@ labels:
   2. GFM table-cell pipe/newline/control-character escaping on every table header and cell;
   3. `escapeDangerousRawHTMLOutsideFences` and dangerous URL scheme stripping (`javascript:`, `vbscript:`, `data:`, `file:`, `blob:`) on all Markdown and `Links[]`.
   No adapter or primitive can opt out of Stage 3 sanitization.
+- **Links from converted HTML (`vars.<name>.collectLinks: true`):** a top-level var that converts HTML (`format: html_to_md` or an `htmlToMd` step) can also emit the hyperlinks found during that conversion into `doc.Links`. The links come from the same `ExtractHTMLDocumentFull` pass the legacy Go formatters used, so they are resolved against the page URL in the same way. Each link then passes the shared link gate: https only, no whitespace, deduplicated, capped at `MaxEmittedLinks`. Links from a conversion that produced empty Markdown are dropped. Collected links come after `preserveBodyLinksFromVar` and before `linksVars`; several collecting vars contribute in sorted var-name order. Both compilers reject `collectLinks` without an HTML conversion, and on `itemVars`. A shared case table (`dsl/testdata/collect_links_validation_cases.json`) is checked by Go and by the hub compiler.
+- **`emit.bulletsAsBlocks: true`:** joins bullet lines with a blank line instead of a newline, so each `**Label**: value` line is its own Markdown paragraph. Legacy formatters that built `mdParts` joined with `"\n\n"` produce this layout.
+
+#### 3.2.1 Structured conditions everywhere (`ConditionSpec`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P3)
+
+One `ConditionSpec` shape is used by `when` steps, collection/section `filter.all|any`, `guard.rejectWhen` / `guard.requireWhen` and `variants[].when.condition`.
+
+```yaml
+guard:
+  rejectJsonError: true
+  rejectWhen:                        # reject when ANY condition holds
+    - { field: status, op: equals, value: ERROR, ignoreCase: true }
+  requireWhen:                       # reject unless EVERY condition holds
+    - { field: features, op: lenGte, num: 1 }
+variants:
+  - when:
+      hasPath: results
+      condition: { field: results, op: lenEq, num: 1 }   # single-item layout
+    extract: { ... }
+vars:
+  purposeLine:
+    coalesceVars: [ purpose ]
+    steps:
+      - op: when
+        when:
+          all:
+            - { var: purpose, op: truthy }
+            - { var: purpose, op: notEquals, valueVar: desc }   # compare two vars
+          not: false
+        then: "{purpose}"
+        else: ""
+```
+
+- **Leaf:** `field` (dot-path) or `var` (Stage 2 var) or the current value, compared with `op` against `value`, `values`, `num` or `valueVar`.
+- **New ops:** `matches` (RE2, pattern ≤ 512 bytes, subject capped at 64 KiB, `ignoreCase` adds `(?i)`); `lenEq` / `lenGte` / `lenLte` (array length, object key count, or string rune count; missing is 0).
+- **Groups:** `all: [...]` and/or `any: [...]` with no `op`. Every `all` child must hold; if `any` is set, at least one `any` child must hold. `not: true` negates a leaf or a group.
+- **Bounds:** group depth ≤ 3 and ≤ 16 leaves per tree, enforced by both compilers (`dsl.ValidateConditionTree`, `validateConditionV2`) and pinned by `TestDSLV2ConditionOpsSchemaAndCompilerAgree`. Evaluation past depth 3 fails closed.
+- **Guards and variants** run before Stage 2 vars exist, so `var` and `valueVar` are rejected there. Their `field` paths resolve against the parsed root (which may be an array: `0.id`).
 
 #### 3.3.1 Typed record fields (`recordTypes`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P1)
 

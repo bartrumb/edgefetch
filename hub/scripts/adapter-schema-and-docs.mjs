@@ -120,7 +120,7 @@ export const VALID_JSON_MODES = new Set([
   'canvas_course_json', 'carrier_tracking_json', 'cbp_cross_json', 'cdc_healthdata_json', 'census_json',
   'cert_transparency_json', 'changelog_roadmap_json', 'chronicling_america_json',
   'cisa_kev_json', 'civicclerk_json', 'cms_data_json', 'cms_mrf_json', 'college_scorecard_json',
-  'confluence_public', 'congress_gov_json', 'constructor_io', 'copyright_office_json', 'core_ac_json',
+  'congress_gov_json', 'constructor_io', 'copyright_office_json', 'core_ac_json',
   'coursedog_json', 'courtlistener_v4_json', 'coveo',
   'cve_org_json', 'dailymed_list_json', 'datacite_json', 'dblp_json', 'dealer_locator_pack', 'deps_dev_json',
   'discogs_json', 'dkan_datastore_json', 'dkan_metastore_json', 'doe_osti_json', 'dol_enforcement_json',
@@ -140,12 +140,12 @@ export const VALID_JSON_MODES = new Set([
   'musicbrainz_json', 'nasa_ads_json', 'nasa_apis_json', 'nasdaq_data_link_json',
   'national_archives_json', 'ncaa_espn_json', 'nces_ipeds_json', 'neogov_json',
   'newsletter_ghost_json', 'nhl_api_json', 'nih_reporter_json', 'noaa_ncei_cdo_json', 'noaa_tides_json',
-  'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json', 'nsf_awards_json',
+  'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json',
   'nuget_registration', 'nyt_api_json', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
   'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
   'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',
   'podcast_index_json', 'powerreviews_reviews', 'product_hunt_json',
-  'propublica_nonprofit_json', 'pubdev_json', 'puppet_forge_json', 'rdap_bootstrap_json',
+  'propublica_nonprofit_json', 'pubdev_json', 'rdap_bootstrap_json',
   'rdap_json', 'rebuy_searchanise_json', 'regulations_gov_json', 'repology_json', 'research_repo_pack_json',
   'reverb_listing_json', 'reverb_search_json', 'ridb_json', 'ror_json', 'rumble_odysee_json', 'runsignup_json',
   'rxnorm_json', 'sam_gov_json', 'samhsa_locator_json', 'sba_dkan_json', 'searchspring_search',
@@ -238,7 +238,13 @@ export const DSL_V2_CONDITION_OPS = new Set([
   'equals', 'notEquals', 'in', 'notIn', 'contains',
   'prefix', 'notPrefix', 'suffix', 'notSuffix',
   'gt', 'gte', 'lt', 'lte', 'exists', 'truthy',
+  'matches', 'lenEq', 'lenGte', 'lenLte',
 ]);
+
+// PRIMITIVES-RFC P3 bounds (mirrors dsl.MaxConditionDepth / MaxConditionLeaves / MaxConditionRegexBytes).
+export const DSL_V2_CONDITION_MAX_DEPTH = 3;
+export const DSL_V2_CONDITION_MAX_LEAVES = 16;
+export const DSL_V2_CONDITION_MAX_REGEX_BYTES = 512;
 
 // P4 `each` bounds (mirror internal/extract/dsl/each.go).
 export const DSL_V2_EACH_MAX_DEPTH = 2;
@@ -291,7 +297,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   variant: new Set(['when', 'extract']),
   shapePredicate: new Set([
     'hasPath', 'hasAnyPath', 'nonEmptyObjectPaths', 'pathEquals', 'isArray', 'checkRootArray', 'nonEmptyArray',
-    'jsonLdType', 'cssExists', 'probeContains', 'urlPathPrefix', 'urlContains', 'paramEquals',
+    'jsonLdType', 'cssExists', 'probeContains', 'urlPathPrefix', 'urlContains', 'paramEquals', 'condition',
   ]),
   pathEq: new Set(['path', 'value']),
   source: new Set(['kind', 'json', 'html', 'hydration', 'xml', 'delimited', 'text']),
@@ -324,7 +330,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   guard: new Set([
     'requireAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
-    'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars',
+    'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen',
   ]),
   arrayFieldGate: new Set(['arrayPath', 'field']),
   objectEntries: new Set(['paths', 'keyField']),
@@ -332,7 +338,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
-  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase']),
+  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase', 'not', 'all', 'any']),
   fieldPrefixFilter: new Set(['field', 'prefix']),
   fieldSuffixesFilter: new Set(['field', 'suffixes']),
   tagFilterParam: new Set(['param', 'skipIfEquals', 'tagsField']),
@@ -354,7 +360,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'format', 'currencyVar', 'trueValue', 'falseValue', 'stripFrontmatter', 'stripPrefix', 'stripSuffix',
     'stripIgnoreCase', 'replaceFrom', 'replaceTo', 'hasReplace', 'trim', 'upper', 'lower',
     'requireHttps', 'requireHttpPrefix', 'minLen', 'sliceMax',
-    'steps', 'markdownFormatted', 'each', 'dedupe',
+    'steps', 'markdownFormatted', 'collectLinks', 'each', 'dedupe',
   ]),
   eachDedupe: new Set(['ignoreCase']),
   dynamicKeyPath: new Set(['base', 'keyVar', 'subPath']),
@@ -381,7 +387,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   emit: new Set([
     'titleTemplate', 'titleWhenVar', 'titleFallbackTemplate', 'allowEmptyTitle',
     'descriptionVar', 'descriptionTemplate', 'authorVar', 'authorTemplate', 'publishedTimeVar',
-    'templateMode', 'blockOrder',
+    'templateMode', 'blockOrder', 'bulletsAsBlocks',
     'metaLine', 'metaLineItalic', 'metaItalicTemplate', 'metaItalicWhenVar',
     'blockquoteTemplate', 'blockquoteWhenVar', 'introVar', 'bullets', 'objectLinksPath',
     'kvTables', 'bodyVar', 'bodyFallbackHeading', 'footerItalicTemplate', 'footerItalicWhenVar',
@@ -598,7 +604,7 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
   }
 
   if (spec.guard !== undefined) {
-    validateDslV2Guard(spec.guard, `${ctxPath}.guard`, assertKeysFn);
+    validateDslV2Guard(spec.guard, `${ctxPath}.guard`, assertKeysFn, meta);
   }
 
   if (spec.variants !== undefined) {
@@ -613,6 +619,9 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
       }
       if (v.when.paramEquals !== undefined) {
         assertKeysFn(v.when.paramEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.variants[${vi}].when.paramEquals`);
+      }
+      if (v.when.condition !== undefined) {
+        validateConditionV2(v.when.condition, `${ctxPath}.variants[${vi}].when.condition`, assertKeysFn, meta, { allowVars: false });
       }
       validateDslV2Spec(v.extract, `${ctxPath}.variants[${vi}].extract`, assertKeysFn, depth + 1, meta, inh);
     }
@@ -658,7 +667,7 @@ function validateDslV2Defaults(d, ctxPath, assertKeysFn, meta) {
       throw new Error(`${ctxPath}.${k}: must be an object`);
     }
   }
-  if (d.guard !== undefined) validateDslV2Guard(d.guard, `${ctxPath}.guard`, assertKeysFn);
+  if (d.guard !== undefined) validateDslV2Guard(d.guard, `${ctxPath}.guard`, assertKeysFn, meta);
   if (d.source !== undefined) validateDslV2Source(d.source, ctxPath, assertKeysFn, meta, true);
   if (d.collections !== undefined) validateDslV2Collections(d.collections, ctxPath, assertKeysFn, meta);
   for (const [vk, vv] of Object.entries(d.vars ?? {})) {
@@ -668,13 +677,21 @@ function validateDslV2Defaults(d, ctxPath, assertKeysFn, meta) {
   if (d.section !== undefined) validateDslV2Section(d.section, `${ctxPath}.section`, assertKeysFn, meta);
 }
 
-function validateDslV2Guard(guard, ctxPath, assertKeysFn) {
+function validateDslV2Guard(guard, ctxPath, assertKeysFn, meta) {
   assertKeysFn(guard, DSL_V2_SCHEMA_KEYS.guard, ctxPath);
   if (guard.requireFieldEquals !== undefined) {
     assertKeysFn(guard.requireFieldEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.requireFieldEquals`);
   }
   if (guard.requireArrayItemField !== undefined) {
     assertKeysFn(guard.requireArrayItemField, DSL_V2_SCHEMA_KEYS.arrayFieldGate, `${ctxPath}.requireArrayItemField`);
+  }
+  // PRIMITIVES-RFC P3: guard conditions run before vars exist, so var/valueVar are rejected.
+  for (const key of ['rejectWhen', 'requireWhen']) {
+    if (guard[key] === undefined) continue;
+    if (!Array.isArray(guard[key])) throw new Error(`${ctxPath}.${key}: must be an array of conditions`);
+    for (const [i, c] of guard[key].entries()) {
+      validateConditionV2(c, `${ctxPath}.${key}[${i}]`, assertKeysFn, meta, { allowVars: false });
+    }
   }
 }
 
@@ -1131,12 +1148,55 @@ function validateParallelArraysV2(pa, ctxPath, assertKeysFn) {
   }
 }
 
-function validateConditionV2(cond, ctxPath, assertKeysFn, meta) {
+export function validateConditionV2(cond, ctxPath, assertKeysFn, meta, opts = {}) {
+  const allowVars = opts.allowVars !== false;
+  const state = opts.state ?? { leaves: 0 };
+  const depth = opts.depth ?? 0;
+  if (cond === null || typeof cond !== 'object' || Array.isArray(cond)) {
+    throw new Error(`${ctxPath}: condition must be an object`);
+  }
   assertKeysFn(cond, DSL_V2_SCHEMA_KEYS.condition, ctxPath);
+  if (depth > DSL_V2_CONDITION_MAX_DEPTH) {
+    throw new Error(`${ctxPath}: condition nesting exceeds depth ${DSL_V2_CONDITION_MAX_DEPTH}`);
+  }
+  const isGroup = (Array.isArray(cond.all) && cond.all.length > 0) || (Array.isArray(cond.any) && cond.any.length > 0);
+  if (isGroup) {
+    for (const k of ['op', 'field', 'var', 'value', 'valueVar', 'values', 'num']) {
+      if (cond[k] !== undefined) throw new Error(`${ctxPath}.${k}: an all/any group cannot also set ${k}`);
+    }
+    for (const key of ['all', 'any']) {
+      for (const [i, c] of (cond[key] ?? []).entries()) {
+        validateConditionV2(c, `${ctxPath}.${key}[${i}]`, assertKeysFn, meta, { allowVars, state, depth: depth + 1 });
+      }
+    }
+    return;
+  }
+  state.leaves += 1;
+  if (state.leaves > DSL_V2_CONDITION_MAX_LEAVES) {
+    throw new Error(`${ctxPath}: condition has more than ${DSL_V2_CONDITION_MAX_LEAVES} leaves`);
+  }
   if (typeof cond.op !== 'string' || !DSL_V2_CONDITION_OPS.has(cond.op)) {
     const hint = formatDidYouMean(cond.op, DSL_V2_CONDITION_OPS);
     const pfx = meta ? formatLocPrefix(meta.fileLabel, ctxPath, meta.locIndex, 'op', true) : `${ctxPath}.op`;
     throw new Error(`${pfx}: condition op must be one of [${[...DSL_V2_CONDITION_OPS].join(', ')}] (got "${String(cond.op)}")${hint}`);
+  }
+  if (!allowVars && (cond.var !== undefined || cond.valueVar !== undefined)) {
+    throw new Error(`${ctxPath}: var/valueVar are not available in guard or variant conditions`);
+  }
+  if (cond.valueVar !== undefined && (cond.value !== undefined || cond.num !== undefined)) {
+    throw new Error(`${ctxPath}: valueVar cannot be combined with value or num`);
+  }
+  if (cond.op === 'matches') {
+    if (cond.valueVar !== undefined) throw new Error(`${ctxPath}: matches takes a literal value pattern, not valueVar`);
+    if (typeof cond.value !== 'string' || cond.value.trim() === '') throw new Error(`${ctxPath}.value: matches requires a pattern`);
+    if (Buffer.byteLength(cond.value, 'utf8') > DSL_V2_CONDITION_MAX_REGEX_BYTES) {
+      throw new Error(`${ctxPath}.value: matches pattern exceeds ${DSL_V2_CONDITION_MAX_REGEX_BYTES} bytes`);
+    }
+  }
+  if (['lenEq', 'lenGte', 'lenLte'].includes(cond.op) && cond.num === undefined && cond.valueVar === undefined) {
+    if (cond.value === undefined || !Number.isFinite(Number(cond.value)) || String(cond.value).trim() === '') {
+      throw new Error(`${ctxPath}: ${cond.op} requires num, a numeric value, or valueVar`);
+    }
   }
 }
 
@@ -1157,6 +1217,15 @@ function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
 
 function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   assertKeysFn(v, DSL_V2_SCHEMA_KEYS.varSpec, ctxPath);
+  if (v.collectLinks !== undefined) {
+    if (typeof v.collectLinks !== 'boolean') {
+      throw new Error(`${ctxPath}.collectLinks: must be a boolean`);
+    }
+    const convertsHtml = v.format === 'html_to_md' || (Array.isArray(v.steps) && v.steps.some((st) => st && st.op === 'htmlToMd'));
+    if (v.collectLinks && !convertsHtml) {
+      throw new Error(`${ctxPath}.collectLinks: requires format html_to_md or an htmlToMd step`);
+    }
+  }
   if (v.dedupe !== undefined) assertKeysFn(v.dedupe, DSL_V2_SCHEMA_KEYS.eachDedupe, `${ctxPath}.dedupe`);
   if (v.each !== undefined) validateDslV2VarBody(v.each, `${ctxPath}.each`, assertKeysFn, meta);
   if (v.lenOf !== undefined) {
@@ -1259,6 +1328,9 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
     }
   }
   for (const [ivk, ivv] of Object.entries(sec.itemVars ?? {})) {
+    if (ivv && ivv.collectLinks === true) {
+      throw new Error(`${secPath}.itemVars.${ivk}.collectLinks: only allowed on top-level vars`);
+    }
     validateDslV2Var(ivv, `${secPath}.itemVars.${ivk}`, assertKeysFn, meta);
   }
   for (const [ci, col] of (sec.columns ?? []).entries()) {
@@ -2319,7 +2391,10 @@ export function generateAdapterSchemaObject({
           guard: {
             type: 'object',
             additionalProperties: false,
-            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.guard),
+            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.guard, {
+              rejectWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
+              requireWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
+            }),
           },
           variants: {
             type: 'array',
@@ -2333,7 +2408,9 @@ export function generateAdapterSchemaObject({
                 when: {
                   type: 'object',
                   additionalProperties: false,
-                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.shapePredicate),
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.shapePredicate, {
+                    condition: { $ref: '#/$defs/DslV2Condition' },
+                  }),
                 },
               },
             },
@@ -2468,9 +2545,13 @@ export function generateAdapterSchemaObject({
       DslV2Condition: {
         type: 'object',
         additionalProperties: false,
-        required: ['op'],
+        anyOf: [{ required: ['op'] }, { required: ['all'] }, { required: ['any'] }],
         properties: propsFromSet(DSL_V2_SCHEMA_KEYS.condition, {
           op: { type: 'string', enum: [...DSL_V2_CONDITION_OPS].sort((a, b) => a.localeCompare(b)) },
+          valueVar: { type: 'string' },
+          not: { type: 'boolean' },
+          all: { type: 'array', maxItems: DSL_V2_CONDITION_MAX_LEAVES, items: { $ref: '#/$defs/DslV2Condition' } },
+          any: { type: 'array', maxItems: DSL_V2_CONDITION_MAX_LEAVES, items: { $ref: '#/$defs/DslV2Condition' } },
         }),
       },
       DslV2Filter: {

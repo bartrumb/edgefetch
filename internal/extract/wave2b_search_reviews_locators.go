@@ -34,7 +34,7 @@ func isWave2bJSONMode(mode string) bool {
 		"dealer_locator_pack",
 		"bike_index_json",
 		"trailforks_api_json",
-		"confluence_public",
+		"confluence_public", // runs the confluence-public adapter's dslV2 route (PRIMITIVES-RFC P3)
 		"notion_public_site",
 		"vanilla_forums",
 		"status_page_pack",
@@ -94,7 +94,7 @@ func formatWave2bJSONMode(mode string, parsed any, params map[string]string, ori
 		return formatDealerLocatorPackJSON(parsed, origURL)
 	case "bike_index_json", "trailforks_api_json":
 		return formatWave2bCyclingJSONMode(mode, parsed, origURL)
-	case "confluence_public", "notion_public_site":
+	case "notion_public_site":
 		return formatWave2bHelpCenterJSONMode(mode, parsed, params, origURL)
 	case "vanilla_forums":
 		return formatWave2bCommunityJSONMode(mode, parsed, origURL)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -14,6 +15,10 @@ import (
 //
 // Regenerate only on purpose: UPDATE_DSLV2_MIGRATION_GOLDEN=1 go test ./internal/extract -run TestDSLV2MigrationGolden
 var dslV2MigrationGoldenAdapters = []string{
+	// P3 ConditionSpec everywhere (variant when.condition lenEq, guard.rejectWhen lenGte / any-contains, step matches)
+	"research-health/nsf-awards",
+	"developer/confluence-public",
+	"developer/ansible-puppet-forge",
 	// P1 typed record fields (recordTypes)
 	"commerce-social/musicbrainz-coverart",
 	"commerce-social/podcasts-apple-lookup",
@@ -127,6 +132,107 @@ func TestDSLV2MigrationGolden(t *testing.T) {
 		}
 		if !got[0].OK {
 			t.Errorf("%s: positive fixture must succeed", ad)
+		}
+	}
+}
+
+// TestDSLV2NSFAwardsFormatterOnlyRejects covers legacy rejections whose payloads still look like live
+// data, so they cannot be fixture negativeCases (the hub harness also requires every 2xx negative to be
+// non-active for the content classifier):
+//   - any serviceNotification rejects even when awards are present (guard.rejectWhen lenGte);
+//   - awards without a title are skipped, so a list of only untitled awards rejects (failIfEmptyRows).
+func TestDSLV2NSFAwardsFormatterOnlyRejects(t *testing.T) {
+	const u = "https://api.nsf.gov/services/v1/awards.json?keyword=synthetic"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no nsf-awards twin for %s", u)
+	}
+	award := `{"id":"2400101","title":"Synthetic Award","awardeeName":"Example University"}`
+	if _, ok := tm.Format(`{"response":{"award":[` + award + `]}}`); !ok {
+		t.Fatal("control: a plain award list must format")
+	}
+	for _, body := range []string{
+		`{"response":{"serviceNotification":[{"notificationType":"ERROR"}],"award":[` + award + `]}}`,
+		`{"response":{"serviceNotification":[{"notificationType":"ERROR"}],"award":[` + award + `,` + award + `]}}`,
+		`{"response":{"award":[{"id":"2400103","agency":"NSF","title":"","awardeeName":"Skipped University"}]}}`,
+		`{"response":{"award":[{"id":"2400103","title":""},{"id":"","title":"No Id"}]}}`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
+		}
+	}
+}
+
+// TestDSLV2ConfluencePublicFormatterOnlyRejects covers confluence-public rejections that still carry page
+// data, so they cannot be hub fixture negativeCases: an error message beside a page, a trashed/deleted
+// status (guard.rejectWhen), and a missing title or blank body (guard.requireVars). It also pins
+// collectLinks: only https, deduplicated body links reach doc.Links.
+func TestDSLV2ConfluencePublicFormatterOnlyRejects(t *testing.T) {
+	const u = "https://ecosystem.atlassian.net/wiki/api/v2/pages/424242"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no confluence-public twin for %s", u)
+	}
+	page := func(extra string) string {
+		return `{"id":"1","title":"Synthetic Page"` + extra + `,"body":{"view":{"value":"<p>Body <a href=\"https://docs.example.com/a\">a</a> <a href=\"http://x.example.com/\">b</a> <a href=\"https://docs.example.com/a\">c</a></p>"}}}`
+	}
+	doc, ok := tm.Format(page(""))
+	if !ok {
+		t.Fatal("control: a plain page must format")
+	}
+	if len(doc.Links) != 1 || doc.Links[0] != "https://docs.example.com/a" {
+		t.Errorf("collectLinks: got %q, want one https link", doc.Links)
+	}
+	for _, body := range []string{
+		page(`,"message":"NotFoundException: page"`),
+		page(`,"message":"Forbidden"`),
+		page(`,"message":"You cannot access Confluence content"`),
+		page(`,"status":"TRASHED"`),
+		page(`,"status":"deleted"`),
+		`{"id":"1","title":"","body":{"view":{"value":"<p>Body</p>"}}}`,
+		`{"id":"1","title":"Synthetic Page","body":{"view":{"value":"   "}}}`,
+		`{"id":"1","title":"Synthetic Page"}`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
+		}
+	}
+}
+
+// TestDSLV2PuppetForgeConditionRules pins the forgeapi.puppet.com twin's ConditionSpec rules: slug and name must
+// be valid package identifiers (`matches`), a hyphen-free title becomes "<owner>-<name>" (`all` of `matches` and
+// `truthy`), invalid versions are dropped, and a module with neither a valid slug nor a valid name is rejected.
+func TestDSLV2PuppetForgeConditionRules(t *testing.T) {
+	const u = "https://forgeapi.puppet.com/v3/modules/examplecorp-synthmod"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no ansible-puppet-forge twin for %s", u)
+	}
+	for _, tc := range []struct{ body, title, notIn string }{
+		{`{"slug":"examplecorp-synthmod","name":"synthmod","owner":{"username":"examplecorp"}}`, "examplecorp-synthmod", ""},
+		{`{"slug":"synthmod","name":"synthmod","owner":{"username":"examplecorp"}}`, "examplecorp-synthmod", ""},
+		{`{"slug":"synthmod","name":"synthmod"}`, "synthmod", ""},
+		{`{"slug":"not valid","name":"tool","current_release":{"version":"1.x"}}`, "tool", "**Version**"},
+		{`{"name":"tool","supported":"yes"}`, "tool", "**Supported**"},
+	} {
+		doc, ok := tm.Format(tc.body)
+		if !ok {
+			t.Errorf("must format %s", tc.body)
+			continue
+		}
+		if doc.Title != tc.title {
+			t.Errorf("title %q, want %q for %s", doc.Title, tc.title, tc.body)
+		}
+		if tc.notIn != "" && strings.Contains(doc.Markdown, tc.notIn) {
+			t.Errorf("markdown must not contain %q for %s", tc.notIn, tc.body)
+		}
+	}
+	for _, body := range []string{
+		`{"slug":"bad slug","name":"bad name","owner":{"username":"examplecorp"}}`,
+		`{"owner":{"username":"examplecorp"}}`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
 		}
 	}
 }

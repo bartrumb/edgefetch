@@ -27,6 +27,7 @@ Extracts insured institution profiles and failed bank lists directly from api.fd
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/institution-website.json`](./fixtures/institution-website.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fdic-bankfind

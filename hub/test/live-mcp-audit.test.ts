@@ -34,7 +34,7 @@ import {
   extractStructuredJsonFromPageWithDiagnostics,
 } from '../src/scrape.ts';
 import { D1FtsSearchIndex, executeExtractCall } from '../src/search-index.ts';
-import { handleArtifactGetRequest, readArtifactPage, sanitizeFtsQuery } from '../src/storage.ts';
+import { handleArtifactGetRequest, readArtifactPage, sanitizeFtsQuery, writeArtifactToR2 } from '../src/storage.ts';
 import { HUB_VERSION } from '../src/update-check.ts';
 
 function createMemoryR2Bucket(): R2Bucket {
@@ -1162,5 +1162,129 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.8
     'limit',
   ]) {
     assert.equal(legacyKey in searchSchema.properties, false, `Legacy alias "${legacyKey}" must be removed from search inputSchema`);
+  }
+});
+
+test('K2 (R8): owner fetch_batch kind:"json" over the container path stores an artifact whose raw pages join to the exact body', async () => {
+  const bucket = createMemoryR2Bucket();
+  const recs = Array.from({ length: 300 }, (_, i) => `{"id":"r${i}","name":"Synthetic item ${i} café \u{1F600}","price":${i}.10}`);
+  const jsonBody = `{"items":[\n${recs.join(',\n')}\n]}`;
+  const env = {
+    AGENT_HUB: new LocalAgentHubCoordinator(':memory:').asNamespace() as never,
+    CALLER_TOKEN: 'owner-secret-token-for-k2-json-artifact-1234',
+    META: createSqliteD1(META_SQL),
+    ARTIFACTS: bucket,
+    EDGEFETCH_DISABLE_UPDATE_CHECK: '1',
+    SAFE_PUBLIC_FETCH: (async (u: RequestInfo | URL) => {
+      const s = String(u instanceof Request ? u.url : u);
+      if (s.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+      return new Response(jsonBody, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }) as typeof fetch,
+  };
+  const ctx = { waitUntil() {}, passThroughOnException() {} } as never;
+  const callTool = async (name: string, args: Record<string, unknown>) => {
+    const res = await hubWorker.fetch(
+      new Request('https://hub.example.com/mcp', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.CALLER_TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+      }),
+      env as never,
+      ctx,
+    );
+    assert.equal(res.status, 200);
+    const rpc = (await res.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+    assert.notEqual(rpc.result.isError, true, rpc.result.content[0]?.text);
+    return JSON.parse(rpc.result.content[0]!.text) as Record<string, unknown>;
+  };
+
+  const batch = await callTool('fetch_batch', {
+    urls: ['https://api.example.org/k2/items.json'],
+    kind: 'json',
+    target: 'container',
+    pauseMs: 0,
+    pauseJitterMs: 0,
+  });
+  const r0 = (batch.results as Array<Record<string, unknown>>)[0]!;
+  assert.equal(r0.outcome, 'ok', JSON.stringify(r0).slice(0, 400));
+  const artifactId = String(r0.artifactId ?? '');
+  assert.match(artifactId, /^[0-9a-f]{64}$/, `fetch_batch kind:"json" must store an artifact; got ${JSON.stringify(r0).slice(0, 400)}`);
+
+  let joined = '';
+  let offset: number | null = 0;
+  while (offset !== null) {
+    const pg = await callTool('read_artifact', { artifactId, offset, limit: 4093 });
+    assert.equal(pg.format, 'raw');
+    joined += String(pg.content);
+    offset = pg.nextOffset as number | null;
+  }
+  assert.equal(joined, jsonBody);
+});
+
+function makeArtifactMcpDeps(bucket: R2Bucket, ownerSecret: string): McpServerDeps {
+  return {
+    serverName: 'edgefetch-mcp',
+    serverVersion: HUB_VERSION,
+    ownerSecret,
+    oauthStore: createMemoryOAuthStore(),
+    allowedTargets: ['auto', 'agent', 'container'],
+    defaultTarget: 'auto',
+    listFleet: async () => ({ connected: 0, agents: [], affinities: [] }),
+    executeFetch: async () => ({ status: 200, via: 'cf', bodyText: '{"results":[]}' }),
+    readArtifact: async (p) => readArtifactPage({ bucket, ...p }),
+  };
+}
+
+async function callMcpTool(deps: McpServerDeps, ownerSecret: string, name: string, args: Record<string, unknown>) {
+  const res = await handleMcpRequest(
+    new Request('https://hub.example.com/mcp', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${ownerSecret}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    }),
+    new URL('https://hub.example.com/mcp'),
+    deps,
+  );
+  const rpc = (await res.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+  assert.notEqual(rpc.result.isError, true, rpc.result.content[0]?.text);
+  return JSON.parse(rpc.result.content[0]!.text) as Record<string, unknown>;
+}
+
+test('K1 (R7): MCP read_artifact clamps limit to 40000 chars unless allowLarge, returning nextOffset + artifactId', async () => {
+  const bucket = createMemoryR2Bucket();
+  const doc = 'synthetic paragraph of filler text for paging.\n'.repeat(6000); // ~288K chars
+  const { blobSha256 } = await writeArtifactToR2({ bucket, rawBytes: new TextEncoder().encode(doc) });
+  const secret = 'owner-secret-token-for-mcp-output-cap-test-1234';
+  const deps = makeArtifactMcpDeps(bucket, secret);
+
+  const capped = await callMcpTool(deps, secret, 'read_artifact', { artifactId: blobSha256, limit: 262144 });
+  const content = capped.content as string;
+  assert.ok(content.length <= 40_000, `expected <= 40000 chars, got ${content.length}`);
+  assert.equal(capped.nextOffset, content.length);
+  assert.equal(capped.hasMore, true);
+  assert.equal(capped.artifactId, blobSha256);
+  assert.equal(capped.limitClamped, true);
+
+  // Following nextOffset pages the rest without loss.
+  let joined = content;
+  let next = capped.nextOffset as number | null;
+  while (next !== null) {
+    const pg = await callMcpTool(deps, secret, 'read_artifact', { artifactId: blobSha256, offset: next, limit: 262144 });
+    assert.ok((pg.content as string).length <= 40_000);
+    joined += pg.content as string;
+    next = pg.nextOffset as number | null;
+  }
+  assert.equal(joined, doc);
+
+  const large = await callMcpTool(deps, secret, 'read_artifact', { artifactId: blobSha256, limit: 262144, allowLarge: true });
+  assert.equal((large.content as string).length, 262144);
+  assert.equal(large.limitClamped, undefined);
+
+  // The cap is documented on every affected tool and allowLarge is in each inputSchema.
+  const capped4 = buildCanonicalMcpToolSchemas().filter((x) => ['scrape', 'read_artifact', 'fetch_url', 'fetch_batch'].includes(x.name));
+  assert.equal(capped4.length, 4);
+  for (const t of capped4) {
+    assert.match(t.description, /capped at 40000 characters unless allowLarge:true/, t.name);
+    assert.ok('allowLarge' in MCP_TOOL_SCHEMAS[t.name]!.properties, t.name);
   }
 });

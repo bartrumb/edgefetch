@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -232,6 +233,20 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		return mcpfed.CheckCallRobotsBypassPolicy(p.RawBody, p.Allowlist), true, nil
+
+	case "mcp_clamp_inline_chars":
+		// K1: the MCP inline output cap (scrape maxChars, read_artifact limit, fetch body previews) for hub/src/mcp.ts.
+		var p struct {
+			Requested  int  `json:"requested"`
+			Fallback   int  `json:"fallback"`
+			HardMax    int  `json:"hardMax"`
+			AllowLarge bool `json:"allowLarge"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		chars, clamped := extract.ClampMCPInlineChars(p.Requested, p.Fallback, p.HardMax, p.AllowLarge)
+		return map[string]any{"chars": chars, "clamped": clamped, "safeCap": extract.MCPSafeInlineChars}, true, nil
 
 	default:
 		return handleFleetRPC(op, payload)

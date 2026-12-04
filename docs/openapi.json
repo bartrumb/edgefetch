@@ -5,7 +5,7 @@
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
     "version": "2.8.44",
-    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 49+ keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
+    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 422 keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
       "url": "https://edgefetch.dev"
@@ -361,7 +361,7 @@
         ],
         "operationId": "listExtractors",
         "summary": "List built-in keyless site and API adapters",
-        "description": "Lists EdgeFetch’s 49+ built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).",
+        "description": "Lists EdgeFetch’s 422 built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).",
         "security": [
           {
             "bearerAuth": []
@@ -2795,7 +2795,7 @@
         ],
         "operationId": "runAgent",
         "summary": "Run autonomous multi-step web research and structured JSON extraction",
-        "description": "Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all 49+ keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention.",
+        "description": "Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all 422 keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention.",
         "security": [
           {
             "bearerAuth": []
@@ -4300,7 +4300,8 @@
                     "llmsTxt",
                     "screenshot",
                     "changes",
-                    "changeTracking"
+                    "changeTracking",
+                    "json"
                   ]
                 },
                 {
@@ -4368,7 +4369,7 @@
             "default": [
               "markdown"
             ],
-            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
+            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). \"json\" on a JSON response returns jsonText: the body as JSON (or the records matching jsonFilter as a JSON array), never Markdown; when too large it returns jsonArtifactId to page with read_artifact format \"raw\". Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
           },
           "renderMode": {
             "type": "string",
@@ -4435,7 +4436,12 @@
             "type": "integer",
             "minimum": 500,
             "maximum": 500000,
-            "description": "Maximum Markdown characters returned inline (default 100000 on MCP; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact)."
+            "description": "Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact)."
+          },
+          "allowLarge": {
+            "type": "boolean",
+            "default": false,
+            "description": "Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens."
           },
           "discoverLlmsTxt": {
             "type": "boolean",
@@ -4510,7 +4516,7 @@
           },
           "jsonFilter": {
             "type": "string",
-            "description": "Optional filter for JSON array responses (e.g. `title~\"Engineer\"` or `id=abc123`), emitting one chunk per matching record."
+            "description": "Optional filter for JSON array responses (e.g. `title~\"Engineer\"` or `id=abc123`), emitting one chunk per matching record (with formats [\"json\"], the matching records as a JSON array instead)."
           },
           "collectionId": {
             "type": "string",
@@ -5368,7 +5374,8 @@
                     "llmsTxt",
                     "screenshot",
                     "changes",
-                    "changeTracking"
+                    "changeTracking",
+                    "json"
                   ]
                 },
                 {
@@ -5436,7 +5443,7 @@
             "default": [
               "markdown"
             ],
-            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
+            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). \"json\" on a JSON response returns jsonText: the body as JSON (or the records matching jsonFilter as a JSON array), never Markdown; when too large it returns jsonArtifactId to page with read_artifact format \"raw\". Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
           },
           "renderMode": {
             "type": "string",
@@ -6794,7 +6801,7 @@
       },
       "McpTool_FetchUrlInput": {
         "title": "Low-Level Raw HTTP Fetch (APIs/XML/Headers — Use scrape for Web Pages) (MCP fetch_url)",
-        "description": "Fetches a single public HTTPS URL and returns raw, unparsed HTTP body bytes, status code, safe response headers, and timing. Use this ONLY for JSON/XML APIs, raw data files, or HTTP header inspection — NEVER for HTML web pages or articles (use scrape for 1 page or extract for multiple pages instead).",
+        "description": "Fetches a single public HTTPS URL and returns raw, unparsed HTTP body bytes, status code, safe response headers, and timing. Use this ONLY for JSON/XML APIs, raw data files, or HTTP header inspection — NEVER for HTML web pages or articles (use scrape for 1 page or extract for multiple pages instead). Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "url": {
@@ -6858,7 +6865,12 @@
             "type": "integer",
             "minimum": 256,
             "maximum": 16777216,
-            "description": "Maximum inline preview size in characters/bytes (256..16777216). Larger bodies return an artifactId readable via read_artifact."
+            "description": "Maximum inline preview size in characters/bytes (256..16777216; inline is capped at 40000 unless allowLarge:true). Larger bodies return an artifactId readable via read_artifact."
+          },
+          "allowLarge": {
+            "type": "boolean",
+            "default": false,
+            "description": "Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens."
           },
           "ifNoneMatch": {
             "type": "string",
@@ -6876,7 +6888,7 @@
       },
       "McpTool_FetchBatchInput": {
         "title": "Batch Fetch Public HTTPS URLs (MCP fetch_batch)",
-        "description": "Fetches 1 to 25 public HTTPS URLs in one polite batch and returns per-URL HTTP status, outcome (\"ok\", \"not_found\" for 404, \"gone\" for 410, \"dns_not_found\", \"blocked\", or \"rate_limited\"), headers, and optional raw body previews. Use this for batch API/feed/status checks; prefer extract when you want clean readable passages from web pages.",
+        "description": "Fetches 1 to 25 public HTTPS URLs in one polite batch and returns per-URL HTTP status, outcome (\"ok\", \"not_found\" for 404, \"gone\" for 410, \"dns_not_found\", \"blocked\", or \"rate_limited\"), headers, and optional raw body previews. Use this for batch API/feed/status checks; prefer extract when you want clean readable passages from web pages. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "urls": {
@@ -6959,6 +6971,11 @@
             "maximum": 65536,
             "default": 3072,
             "description": "Maximum inline body preview characters per URL when includeBody=true (default 3072; full body can be paged via read_artifact)."
+          },
+          "allowLarge": {
+            "type": "boolean",
+            "default": false,
+            "description": "Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens."
           }
         },
         "required": [
@@ -6968,7 +6985,7 @@
       },
       "McpTool_ScrapeInput": {
         "title": "Scrape URL to Markdown & Metadata (MCP scrape)",
-        "description": "Reads a single public HTTPS web page, PDF, RSS/Atom feed, OpenAPI spec, or Jupyter notebook and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, links, and images). Prefer scrape for reading 1 URL, extract for query-focused passages across multiple URLs, and interact when clicking or typing in a browser is required.",
+        "description": "Reads a single public HTTPS web page, PDF, RSS/Atom feed, OpenAPI spec, or Jupyter notebook and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, links, and images). Prefer scrape for reading 1 URL, extract for query-focused passages across multiple URLs, and interact when clicking or typing in a browser is required. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "url": {
@@ -6996,7 +7013,8 @@
                     "llmsTxt",
                     "screenshot",
                     "changes",
-                    "changeTracking"
+                    "changeTracking",
+                    "json"
                   ]
                 },
                 {
@@ -7064,7 +7082,7 @@
             "default": [
               "markdown"
             ],
-            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
+            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). \"json\" on a JSON response returns jsonText: the body as JSON (or the records matching jsonFilter as a JSON array), never Markdown; when too large it returns jsonArtifactId to page with read_artifact format \"raw\". Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
           },
           "renderMode": {
             "type": "string",
@@ -7131,7 +7149,12 @@
             "type": "integer",
             "minimum": 500,
             "maximum": 500000,
-            "description": "Maximum Markdown characters returned inline (default 100000 on MCP; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact)."
+            "description": "Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact)."
+          },
+          "allowLarge": {
+            "type": "boolean",
+            "default": false,
+            "description": "Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens."
           },
           "discoverLlmsTxt": {
             "type": "boolean",
@@ -7206,7 +7229,7 @@
           },
           "jsonFilter": {
             "type": "string",
-            "description": "Optional filter for JSON array responses (e.g. `title~\"Engineer\"` or `id=abc123`), emitting one chunk per matching record."
+            "description": "Optional filter for JSON array responses (e.g. `title~\"Engineer\"` or `id=abc123`), emitting one chunk per matching record (with formats [\"json\"], the matching records as a JSON array instead)."
           },
           "collectionId": {
             "type": "string",
@@ -7814,7 +7837,7 @@
       },
       "McpTool_ReadArtifactInput": {
         "title": "Read Paged Crawl Artifact (MCP read_artifact)",
-        "description": "Reads a character slice of a stored response artifact by artifactId (either a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, or an `md:<sha256>` markdownArtifactId from scrape) using offset and limit paging.",
+        "description": "Reads a character slice of a stored response artifact by artifactId (either a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, or an `md:<sha256>` markdownArtifactId from scrape) using offset and limit paging. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "artifactId": {
@@ -7827,7 +7850,7 @@
               "raw",
               "markdown"
             ],
-            "description": "Optional output format (\"raw\" default for raw artifacts; \"markdown\" reads derived clean Markdown when available)."
+            "description": "Optional output format (\"raw\" default for raw artifacts: the stored bytes as-is, no Markdown fence, so joined pages reproduce a JSON body exactly; \"markdown\" reads derived clean Markdown when available)."
           },
           "retention": {
             "type": "string",
@@ -7847,8 +7870,13 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 262144,
-            "default": 65536,
-            "description": "Maximum characters to return in this page."
+            "default": 40000,
+            "description": "Maximum characters to return in this page (capped at 40000 unless allowLarge:true; follow nextOffset for the rest)."
+          },
+          "allowLarge": {
+            "type": "boolean",
+            "default": false,
+            "description": "Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens."
           }
         },
         "required": [

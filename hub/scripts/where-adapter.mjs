@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseDocument } from 'yaml';
 import { discoverManifestFiles } from './adapter-schema-and-docs.mjs';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
-import { resolveGoEntrySpan } from './go-entry-span.mjs';
+import { loadGoEntrySpans } from './go-entry-spans.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const defaultHubRoot = process.env.EDGEFETCH_HUB_ROOT
@@ -121,10 +121,11 @@ function loadCompactInventoryJson(repoRoot) {
   if (!existsSync(invPath)) return '';
   try {
     const full = JSON.parse(readFileSync(invPath, 'utf8'));
+    // INVENTORY.json no longer stores line spans, and the WASM module cannot read source files; Go supplies them.
+    const spans = loadGoEntrySpans(repoRoot);
     const compact = {
       entryPoints: (full.entryPoints ?? []).map((ep) => {
-        // INVENTORY.json no longer stores line spans; derive them from the Go source.
-        const span = resolveGoEntrySpan(repoRoot, ep);
+        const span = spans.get(ep.id);
         return {
           id: ep.id,
           kind: ep.kind,

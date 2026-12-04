@@ -254,11 +254,11 @@ func buildWhereMetadataIndex(opts AdapterWhereOptions) *whereMetadataIndex {
 		var bundle inventoryLiteBundle
 		if json.Unmarshal(invBytes, &bundle) == nil && len(bundle.EntryPoints) > 0 {
 			idx.hasInventory = true
-			spans := newGoEntrySpanResolver(repoRoot)
+			spans := NewGoEntrySpanResolver(repoRoot)
 			for _, ep := range bundle.EntryPoints {
 				// The committed INVENTORY.json carries no line spans; derive them from the Go source when available.
 				if ep.StartLine <= 0 {
-					ep.StartLine, ep.EndLine = spans.resolve(ep.File, ep.Function)
+					ep.StartLine, ep.EndLine = spans.Resolve(ep.File, ep.Function)
 				}
 				location := ep.File
 				if ep.StartLine > 0 {

@@ -350,11 +350,7 @@ func TestWave3SecurityIntelJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("rdap_json IP failed")
 	}
 
-	// 12. #326 bgp_asn_ripe_json
-	ripePayload := `{"status":"ok","data":{"type":"as","resource":"13335","holder":"CLOUDFLARENET","announced":true,"block":{"resource":"13172-14195","name":"Administered by ARIN"}}}`
-	if ripeRaw, ok := FormatWave3SecurityIntelJSONMode("bgp_asn_ripe_json", []byte(ripePayload), nil, "https://stat.ripe.net/data/as-overview/data.json?resource=AS13335"); !ok || !strings.Contains(ripeRaw, "AS13335") || !strings.Contains(ripeRaw, "CLOUDFLARENET") {
-		t.Fatalf("bgp_asn_ripe_json failed")
-	}
+	// 12. #326 bgp_asn_ripe_json migrated to dsl: 2 (TestDSLV2MigrationGolden).
 }
 
 func TestWave3SecurityIntelHTMLExtractorsAndFixtures(t *testing.T) {

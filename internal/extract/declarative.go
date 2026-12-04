@@ -1212,6 +1212,12 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 		}
 		return validateValueAgainstReflectTypeGo(v, reflect.TypeOf(DeclarativeParamSegment{}), pathLabel)
 	}
+	if t == reflect.TypeOf(dsl.RecordTypeSpec{}) {
+		// `recordTypes: {k: bool}` shorthand (dsl.RecordTypeSpec.UnmarshalJSON); the object form is checked strictly below.
+		if _, isStr := v.(string); isStr {
+			return nil
+		}
+	}
 	if t == reflect.TypeOf(DeclarativeExactSegments{}) {
 		switch v.(type) {
 		case bool, float64:

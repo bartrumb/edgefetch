@@ -1,0 +1,13 @@
+{
+  "adapterId": "bgp-asn",
+  "mode": "twin",
+  "inputUrl": "https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS64500",
+  "expectedFetchUrl": "https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS64500",
+  "mockPayload": "{\"status\":\"ok\",\"data\":{\"resource\":\"64500\",\"prefixes\":[{\"prefix\":\"192.0.2.0/24\"},{\"prefix\":\"\"},\"bad\",{\"prefix\":\"2001:db8::/32\"}]}}",
+  "expectTitleIncludes": "64500",
+  "expectMarkdownIncludes": [
+    "Announced Prefixes",
+    "192.0.2.0/24",
+    "2001:db8::/32"
+  ]
+}

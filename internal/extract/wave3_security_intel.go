@@ -131,8 +131,7 @@ func IsWave3SecurityIntelJSONMode(mode string) bool {
 		"vendor_csaf_json",
 		"cert_transparency_json",
 		"rdap_bootstrap_json",
-		"rdap_json",
-		"bgp_asn_ripe_json":
+		"rdap_json":
 		return true
 	default:
 		return false
@@ -182,7 +181,7 @@ func wave3SecDefaultExtractorID(mode string) string {
 		return "certificate-transparency"
 	case "rdap_bootstrap_json", "rdap_json":
 		return "rdap"
-	case "bgp_he_html", "bgp_asn_ripe_json":
+	case "bgp_he_html":
 		return "bgp-asn"
 	default:
 		return ""
@@ -300,8 +299,6 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 		doc, handled = wave3SecFormatRDAPBootstrapJSON(parsed, origURL)
 	case "rdap_json":
 		doc, handled = wave3SecFormatRDAPJSON(parsed, origURL)
-	case "bgp_asn_ripe_json":
-		doc, handled = wave3SecFormatBGPASNRipeJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -3080,108 +3077,6 @@ func wave3SecFormatRDAPJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 }
 
 // ── #326 BGP & ASN (RIPEstat JSON + bgp.he.net <= 1 MiB HTML) ────────────────────────────────────
-
-func wave3SecFormatBGPASNRipeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
-		return nil, false
-	}
-	if st := strings.ToLower(wave3SecPlain(obj["status"], 24)); st != "" && st != "ok" {
-		return nil, false
-	}
-	data, okD := obj["data"].(map[string]any)
-	if !okD || len(data) == 0 {
-		return nil, false
-	}
-
-	resource := wave3SecPlain(data["resource"], 64)
-	holder := wave3SecPlain(data["holder"], 180)
-	asType := wave3SecPlain(data["type"], 32)
-	announced := wave3SecPlain(data["announced"], 16)
-	blockMap, _ := data["block"].(map[string]any)
-	blockRes := wave3SecPlain(blockMap["resource"], 64)
-	blockName := wave3SecPlain(blockMap["name"], 120)
-	blockDesc := wave3SecPlain(blockMap["desc"], 160)
-
-	var records []map[string]any
-	var prefixRows [][]string
-	if prefixes, okP := data["prefixes"].([]any); okP && len(prefixes) > 0 {
-		for _, rp := range prefixes {
-			if len(records) >= wave3SecMaxRecords {
-				break
-			}
-			pm, okPM := rp.(map[string]any)
-			if !okPM {
-				continue
-			}
-			pfx := wave3SecPlain(pm["prefix"], 64)
-			if pfx == "" {
-				continue
-			}
-			records = append(records, map[string]any{
-				"resource": resource,
-				"prefix":   pfx,
-			})
-			prefixRows = append(prefixRows, []string{"`" + pfx + "`"})
-		}
-	}
-
-	if len(records) == 0 && (resource != "" || holder != "") {
-		rec := map[string]any{
-			"resource": resource,
-			"holder":   holder,
-		}
-		if announced != "" {
-			rec["announced"] = announced == "true"
-		}
-		if blockName != "" {
-			rec["rir"] = blockName
-		}
-		records = append(records, rec)
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	asnLabel := resource
-	if asnLabel != "" && !strings.HasPrefix(strings.ToUpper(asnLabel), "AS") && asType == "as" {
-		asnLabel = "AS" + asnLabel
-	}
-	title := wave3SecFirstNonEmpty(asnLabel, "RIPEstat BGP ASN")
-	if holder != "" {
-		title = fmt.Sprintf("%s — %s", title, holder)
-	}
-
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	if resource != "" {
-		md.WriteString("- **Resource**: `" + asnLabel + "`\n")
-	}
-	if holder != "" {
-		md.WriteString("- **Holder**: " + holder + "\n")
-	}
-	if announced != "" {
-		md.WriteString("- **Announced**: `" + announced + "`\n")
-	}
-	if blockName != "" || blockRes != "" {
-		md.WriteString("- **Allocation Block**: " + wave3SecFirstNonEmpty(blockName, blockRes))
-		if blockDesc != "" {
-			md.WriteString(" (" + blockDesc + ")")
-		}
-		md.WriteString("\n")
-	}
-	if len(prefixRows) > 0 {
-		md.WriteString("\n## Announced Prefixes\n\n" + formatDeclarativeGFMTable([]string{"Prefix"}, prefixRows))
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md.String(),
-		Records:  records,
-		Total:    wave3SecIntPtr(len(records)),
-		Returned: wave3SecIntPtr(len(records)),
-	}, true
-}
 
 func wave3SecIsASCIIAlphaNum(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')

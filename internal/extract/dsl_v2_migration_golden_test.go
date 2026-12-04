@@ -14,6 +14,10 @@ import (
 //
 // Regenerate only on purpose: UPDATE_DSLV2_MIGRATION_GOLDEN=1 go test ./internal/extract -run TestDSLV2MigrationGolden
 var dslV2MigrationGoldenAdapters = []string{
+	// P1 typed record fields (recordTypes)
+	"commerce-social/musicbrainz-coverart",
+	"commerce-social/podcasts-apple-lookup",
+	"developer/bgp-asn",
 	// P4 per-element mapping (`each`)
 	"public-records/cpsc-ebike-incidents",
 	"developer/sourceforge-launchpad",

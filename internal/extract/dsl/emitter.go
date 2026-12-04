@@ -498,7 +498,6 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		sliced := rawArr[:lim]
 
 		secItemVarKeys := sortedMapKeys(sec.ItemVars)
-		secRecordKeys := sortedMapKeys(sec.RecordFields)
 		evalRowMap := func(itemObj map[string]any, idx int) (map[string]string, map[string]bool) {
 			if len(secItemVarKeys) == 0 {
 				return map[string]string{"index1": strconv.Itoa(idx + 1)}, nil
@@ -573,15 +572,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				for _, lv := range sec.CollectLinkVars {
 					pushLink(rowLookup(lv))
 				}
-				if len(secRecordKeys) > 0 {
-					rec := make(map[string]any, len(secRecordKeys))
-					for _, rk := range secRecordKeys {
-						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], rowLookup))
-						if val != "" || sec.KeepEmptyRecordFields {
-							rec[rk] = val
-						}
-					}
-					if len(rec) > 0 {
+				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -656,15 +648,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						for _, lv := range sec.CollectLinkVars {
 							pushLink(rowLookup(lv))
 						}
-						if len(secRecordKeys) > 0 {
-							rec := make(map[string]any, len(secRecordKeys))
-							for _, rk := range secRecordKeys {
-								val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], rowLookup))
-								if val != "" || sec.KeepEmptyRecordFields {
-									rec[rk] = val
-								}
-							}
-							if len(rec) > 0 {
+						if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+							if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj); rec != nil {
 								collectedRecords = append(collectedRecords, rec)
 							}
 						}
@@ -805,15 +790,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				for _, lv := range sec.CollectLinkVars {
 					pushLink(baseRowLookup(lv))
 				}
-				if len(sec.RecordFields) > 0 {
-					rec := make(map[string]any, len(sec.RecordFields))
-					for _, rk := range sortedMapKeys(sec.RecordFields) {
-						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], baseRowLookup))
-						if val != "" || sec.KeepEmptyRecordFields {
-							rec[rk] = val
-						}
-					}
-					if len(rec) > 0 {
+				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -891,15 +869,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				for _, lv := range sec.CollectLinkVars {
 					pushLink(baseRowLookup(lv))
 				}
-				if len(sec.RecordFields) > 0 {
-					rec := make(map[string]any, len(sec.RecordFields))
-					for _, rk := range sortedMapKeys(sec.RecordFields) {
-						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], baseRowLookup))
-						if val != "" || sec.KeepEmptyRecordFields {
-							rec[rk] = val
-						}
-					}
-					if len(rec) > 0 {
+				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -941,15 +912,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 	}
 
-	if len(emit.RecordFields) > 0 && len(collectedRecords) == 0 {
-		rec := make(map[string]any, len(emit.RecordFields))
-		for _, rk := range sortedMapKeys(emit.RecordFields) {
-			val := strings.TrimSpace(expandPlainTemplate(emit.RecordFields[rk], lookup))
-			if val != "" || emit.KeepEmptyRecordFields {
-				rec[rk] = val
-			}
-		}
-		if len(rec) > 0 {
+	if (len(emit.RecordFields) > 0 || len(emit.RecordTypes) > 0) && len(collectedRecords) == 0 {
+		if rec := buildRecord(emit.RecordFields, emit.RecordTypes, emit.KeepEmptyRecordFields, lookup, rootObj); rec != nil {
 			collectedRecords = append(collectedRecords, rec)
 		}
 	}
@@ -1359,6 +1323,10 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		var totalVal any
 		if pag.TotalPath != "" {
 			totalVal = GetByDotPath(rootObj, pag.TotalPath)
+			if arr, isArr := totalVal.([]any); isArr {
+				// An array at totalPath contributes its length (e.g. `results` when no count field exists).
+				totalVal = len(arr)
+			}
 		} else if s := strings.TrimSpace(lookup(pag.TotalVar)); s != "" {
 			// PRIMITIVES-RFC P2: a computed total (e.g. `math max` over a meta total and `lenOf`).
 			totalVal = s
@@ -2278,6 +2246,13 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 					delete(rec, k)
 				} else {
 					rec[k] = cleaned
+				}
+			}
+			if arr, ok := v.([]any); ok {
+				if cleaned := sanitizeRecordArray(arr); len(cleaned) > 0 {
+					rec[k] = cleaned
+				} else {
+					delete(rec, k)
 				}
 			}
 		}

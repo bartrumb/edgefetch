@@ -1,0 +1,90 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cover Art Archive Release Images",
+      "markdown": "# Cover Art Archive Release Images\n\n- **Release**: https://musicbrainz.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd\n- **Images**: 1\n\n| ID | Types | Front | Approved | Image URL |\n| --- | --- | --- | --- | --- |\n| 1234567890 | Front | true | true | https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd/1234567890.jpg |",
+      "links": [
+        "https://musicbrainz.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+        "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd/1234567890.jpg"
+      ],
+      "records": [
+        {
+          "comment": "Front cover",
+          "front": true,
+          "id": "1234567890",
+          "image": "https://coverartarchive.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd/1234567890.jpg",
+          "release": "https://musicbrainz.org/release/76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+          "types": [
+            "Front"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:pow-meb-verify-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cover Art Archive Release Images",
+      "markdown": "# Cover Art Archive Release Images\n\n- **Release**: https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002\n- **Images**: 3\n\n| ID | Types | Front | Approved | Image URL |\n| --- | --- | --- | --- | --- |\n| 111 | Front, Booklet | true | true | https://coverartarchive.org/release/00000000-0000-4000-8000-000000000002/111.jpg |\n| 222 | - | false | false | - |\n| 333 | - | - | - | - |",
+      "links": [
+        "https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002",
+        "https://coverartarchive.org/release/00000000-0000-4000-8000-000000000002/111.jpg"
+      ],
+      "records": [
+        {
+          "front": true,
+          "id": "111",
+          "image": "https://coverartarchive.org/release/00000000-0000-4000-8000-000000000002/111.jpg",
+          "release": "https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002",
+          "types": [
+            "Front",
+            "Booklet"
+          ]
+        },
+        {
+          "front": false,
+          "id": "222",
+          "release": "https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002",
+          "types": null
+        },
+        {
+          "comment": "No image [draft]",
+          "front": false,
+          "id": "333",
+          "release": "https://musicbrainz.org/release/00000000-0000-4000-8000-000000000002",
+          "types": null
+        }
+      ]
+    }
+  }
+]

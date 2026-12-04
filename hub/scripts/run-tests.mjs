@@ -82,6 +82,7 @@ const suiteSpecs = [
   ['test/sweep-fixes.test.ts', 'sweep-fixes.test.mjs'],
   ['test/scrape-budget-fidelity.test.ts', 'scrape-budget-fidelity.test.mjs'],
   ['test/scrape-jsonfilter-cache.test.ts', 'scrape-jsonfilter-cache.test.mjs'],
+  ['test/scrape-chunks-inline-cap.test.ts', 'scrape-chunks-inline-cap.test.mjs'],
   ['test/m2-adapters.test.ts', 'm2-adapters.test.mjs'],
   ['test/m3-adapters.test.ts', 'm3-adapters.test.mjs'],
   ['test/m4-adapters.test.ts', 'm4-adapters.test.mjs'],

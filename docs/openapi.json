@@ -4436,7 +4436,7 @@
             "type": "integer",
             "minimum": 500,
             "maximum": 500000,
-            "description": "Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact)."
+            "description": "Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact). The chunks array gets the same budget: whole chunks in order, with chunksTruncated/chunksReturned/chunksTotal/chunksHint when some are dropped."
           },
           "allowLarge": {
             "type": "boolean",
@@ -6345,6 +6345,31 @@
           "markdown": {
             "type": "string"
           },
+          "chunks": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Query-ranked passages (`queryFiltered`) or JSON record chunks. Capped to the same inline budget as `markdown` (maxChars; 40000 on MCP unless allowLarge:true): whole chunks, in order."
+          },
+          "chunksTruncated": {
+            "type": "boolean",
+            "description": "Present (true) when `chunks` was trimmed to fit maxChars; see `chunksReturned` / `chunksTotal` / `chunksHint`."
+          },
+          "chunksReturned": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Chunks returned inline when `chunksTruncated`."
+          },
+          "chunksTotal": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Chunks before trimming when `chunksTruncated`."
+          },
+          "chunksHint": {
+            "type": "string",
+            "description": "How to get the dropped chunks: page the full content with read_artifact(markdownArtifactId or artifactId), raise maxChars, or pass allowLarge:true on MCP."
+          },
           "json": {
             "type": "object"
           },
@@ -7149,7 +7174,7 @@
             "type": "integer",
             "minimum": 500,
             "maximum": 500000,
-            "description": "Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact)."
+            "description": "Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact). The chunks array gets the same budget: whole chunks in order, with chunksTruncated/chunksReturned/chunksTotal/chunksHint when some are dropped."
           },
           "allowLarge": {
             "type": "boolean",

@@ -25,3 +25,26 @@ func ClampMCPInlineChars(requested, fallback, hardMax int, allowLarge bool) (cha
 	}
 	return chars, false
 }
+
+// CapInlineChunks resolves how many leading chunks of a scrape response fit the same inline character budget the
+// Markdown got (the already-clamped maxChars), so the chunks array cannot carry a second, uncapped copy of the page
+// past the MCP inline cap.
+//
+// lengths holds each chunk's inline size in characters, in response order. budget <= 0 means no budget: every chunk
+// is kept. Otherwise chunks are kept whole and in order until the next one would push the running total over budget;
+// a later, smaller chunk is never pulled forward, so the kept set is always a prefix the caller can resume from.
+// truncated reports whether any chunk was dropped.
+func CapInlineChunks(lengths []int, budget int) (keep int, truncated bool) {
+	if budget <= 0 {
+		return len(lengths), false
+	}
+	used := 0
+	for i, n := range lengths {
+		n = max(0, n)
+		if n > budget-used {
+			return i, true
+		}
+		used += n
+	}
+	return len(lengths), false
+}

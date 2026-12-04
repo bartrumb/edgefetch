@@ -9831,10 +9831,14 @@ export async function executeScrapeCall(params: {
   const activePackSeq = getActiveAdapterPackSeq(params.env as unknown as PackEnvFlags);
   setActiveSpanAttribute('edgefetch.pack_seq', activePackSeq, activeTracer ?? undefined);
   const recordsBudget = resolveScrapeMaxChars(params.payload);
-  const budgetedResult =
-    recordsBudget !== undefined && (Array.isArray(rawScrapeResult.body.records) || Array.isArray(rawScrapeResult.body.jobs))
-      ? { ...rawScrapeResult, body: capInlineRecordsToBudget(rawScrapeResult.body, recordsBudget) }
-      : rawScrapeResult;
+  let budgetedBody = rawScrapeResult.body;
+  if (recordsBudget !== undefined) {
+    if (Array.isArray(budgetedBody.records) || Array.isArray(budgetedBody.jobs)) {
+      budgetedBody = capInlineRecordsToBudget(budgetedBody, recordsBudget);
+    }
+    if (Array.isArray(budgetedBody.chunks)) budgetedBody = capInlineChunksToBudget(budgetedBody, recordsBudget);
+  }
+  const budgetedResult = budgetedBody === rawScrapeResult.body ? rawScrapeResult : { ...rawScrapeResult, body: budgetedBody };
   const resolvedPackSeq =
     typeof budgetedResult.body.packSeq === 'number' ? budgetedResult.body.packSeq : activePackSeq;
   const mergedTrace =
@@ -9898,6 +9902,45 @@ function capInlineArrayToBudget(body: Record<string, unknown>, key: 'records' | 
     [`${key}Hint`]:
       `${key}[] trimmed to ${kept.length} of ${records.length} to fit maxChars ${budgetChars}. ` +
       'Raise maxChars (up to 500000), follow pagination when present, or page the raw response with read_artifact(artifactId).',
+  };
+}
+
+/**
+ * K1 follow-up: keeps the scrape `chunks[]` (query-ranked passages, JSON record chunks) within the same inline budget
+ * as `markdown`, so a large record array cannot carry a second, uncapped copy of the page past the MCP inline cap.
+ * The policy (whole chunks, in order) is Go `extract.CapInlineChunks` via the `mcp_cap_inline_chunks` WASM op; this
+ * only passes each chunk's heading + text size and reports the drop with a read_artifact pointer.
+ */
+function capInlineChunksToBudget(body: Record<string, unknown>, budgetChars: number): Record<string, unknown> {
+  const chunks = body.chunks;
+  if (!Array.isArray(chunks) || chunks.length === 0) return body;
+  const lengths = chunks.map((c) => {
+    if (!c || typeof c !== 'object') return JSON.stringify(c ?? null).length;
+    const { heading, text } = c as { heading?: unknown; text?: unknown };
+    return (typeof heading === 'string' ? heading.length : 0) + (typeof text === 'string' ? text.length : 0);
+  });
+  const { keep, truncated } = callCoreWasm<{ keep: number; truncated: boolean }>('mcp_cap_inline_chunks', {
+    lengths,
+    budget: budgetChars,
+  });
+  if (!truncated) return body;
+  const pointer =
+    typeof body.markdownArtifactId === 'string' && body.markdownArtifactId
+      ? body.markdownArtifactId
+      : typeof body.artifactId === 'string' && body.artifactId
+        ? body.artifactId
+        : undefined;
+  return {
+    ...body,
+    chunks: chunks.slice(0, keep),
+    chunksTruncated: true,
+    chunksReturned: keep,
+    chunksTotal: chunks.length,
+    chunksHint:
+      `chunks[] trimmed to ${keep} of ${chunks.length} to fit maxChars ${budgetChars}. ` +
+      (pointer
+        ? `Page the full content with read_artifact({ artifactId: "${pointer}" }), raise maxChars, or pass allowLarge:true on MCP.`
+        : 'Raise maxChars, pass allowLarge:true on MCP, or narrow the query / jsonFilter.'),
   };
 }
 

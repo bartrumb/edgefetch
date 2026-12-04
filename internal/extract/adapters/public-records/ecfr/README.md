@@ -19,8 +19,8 @@ Public eCFR Versioner and Search API adapter enforcing strict robots.txt politen
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ecfr#twin-0` | equals: `/api/versioner/v1/titles.json, /api/search/v1/results, /api/admin/v1/agencies.json` \| prefix: `/api/versioner/v1/structure/` \| prefix: `/api/versioner/v1/ancestry/` \| prefix: `/api/versioner/v1/versions/` | `legacy/ecfr_api_json` ([wave2cLawFormatECFRJSON](../../../wave2c_law.go#L1558-L1582)) | `needs-code:complex-graph-or-state-machine` — Walks recursive CFR title/chapter/part/section JSON hierarchy trees and 6 versioner/search shapes in wave2cLawFormatECFRJSON. |
-| `twin` | `ecfr#twin-1` | `/current/{title}` | `legacy/ecfr_api_json` ([wave2cLawFormatECFRJSON](../../../wave2c_law.go#L1558-L1582)) | `needs-code:complex-graph-or-state-machine` — Walks recursive CFR title/chapter/part/section JSON hierarchy trees and 6 versioner/search shapes in wave2cLawFormatECFRJSON. |
+| `twin` | `ecfr#twin-0` | equals: `/api/versioner/v1/titles.json, /api/search/v1/results, /api/admin/v1/agencies.json` \| prefix: `/api/versioner/v1/structure/` \| prefix: `/api/versioner/v1/ancestry/` \| prefix: `/api/versioner/v1/versions/` | `legacy/ecfr_api_json` ([wave2cLawFormatECFRJSON](../../../wave2c_law.go#L1555-L1579)) | `needs-code:complex-graph-or-state-machine` — Walks recursive CFR title/chapter/part/section JSON hierarchy trees and 6 versioner/search shapes in wave2cLawFormatECFRJSON. |
+| `twin` | `ecfr#twin-1` | `/current/{title}` | `legacy/ecfr_api_json` ([wave2cLawFormatECFRJSON](../../../wave2c_law.go#L1555-L1579)) | `needs-code:complex-graph-or-state-machine` — Walks recursive CFR title/chapter/part/section JSON hierarchy trees and 6 versioner/search shapes in wave2cLawFormatECFRJSON. |
 
 ## Fixtures & Testing
 

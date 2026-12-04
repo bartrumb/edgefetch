@@ -18,13 +18,15 @@ Digital Public Library of America (DPLA) API v2 adapter with HTML fallback and 2
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `dpla#twin-0` | hosts: `api.dp.la`, prefix: `/v2/` | `legacy/dpla_json` ([wave2cIpFormatDplaJSON](../../../wave2c_ip_archives.go#L1654-L1798)) | Migrate me: `needs-primitive:date-format` — Requires DPLA API key across items/collections endpoints and normalizes nested sourceResource Dublin Core arrays; 1 route lacks fixture. |
+| `twin` | `dpla#twin-0` | hosts: `api.dp.la`, prefix: `/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `dpla#twin-1` | hosts: `dp.la, www.dp.la`, `/item/{itemId}` | `legacy/dpla_json` ([wave2cIpFormatDplaJSON](../../../wave2c_ip_archives.go#L1654-L1798)) | Migrate me: `needs-primitive:date-format` — Requires DPLA API key across items/collections endpoints and normalizes nested sourceResource Dublin Core arrays; 1 route lacks fixture. |
 | `html` | `dpla` | hosts: `dp.la, www.dp.la` | `legacy/dpla_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2291-L2400)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests DPLA API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/item-object.json`](./fixtures/item-object.json)
+- [`fixtures/multi.json`](./fixtures/multi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- dpla

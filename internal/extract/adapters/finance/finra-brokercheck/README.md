@@ -27,6 +27,7 @@ Extracts FINRA BrokerCheck individual broker and firm registration, employment, 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/firm-summary.json`](./fixtures/firm-summary.json)
 
 ```bash
 npm --prefix hub run adapter:test -- finra-brokercheck

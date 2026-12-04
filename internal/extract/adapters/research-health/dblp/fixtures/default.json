@@ -3,11 +3,11 @@
   "mode": "twin",
   "inputUrl": "https://dblp.org/search/publ/api?q=attention+is+all+you+need&format=json&h=2",
   "expectedFetchUrl": "https://dblp.org/search/publ/api?q=attention+is+all+you+need&format=json&h=2",
-  "mockPayload": "{\"result\":{\"hits\":{\"@total\":\"1\",\"hit\":[{\"info\":{\"title\":\"Attention Is All You Need.\",\"authors\":{\"author\":[{\"text\":\"Ashish Vaswani\"},{\"text\":\"Noam Shazeer\"}]},\"venue\":\"NIPS\",\"year\":\"2017\",\"key\":\"conf/nips/VaswaniSPUJGKP17\",\"ee\":\"https://proceedings.neurips.cc/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html\",\"url\":\"https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17\"}}]}}}",
+  "mockPayload": "{\"result\":{\"hits\":{\"@total\":\"1\",\"hit\":[{\"info\":{\"title\":\"Attention Is All You Need.\",\"authors\":{\"author\":[{\"text\":\"Author Example\"},{\"text\":\"Author Sample\"}]},\"venue\":\"NIPS\",\"year\":\"2017\",\"key\":\"conf/nips/VaswaniSPUJGKP17\",\"ee\":\"https://proceedings.neurips.cc/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html\",\"url\":\"https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17\"}}]}}}",
   "expectTitleIncludes": "DBLP Search Results",
   "expectMarkdownIncludes": [
     "Attention Is All You Need",
-    "Ashish Vaswani",
+    "Author Example",
     "NIPS",
     "2017"
   ],

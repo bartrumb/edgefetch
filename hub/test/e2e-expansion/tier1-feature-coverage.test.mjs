@@ -1858,7 +1858,7 @@ describe('Tier 4 — ATS Hardening, Public APIs & Log-Mined Adapters (F21–F23,
     });
     assert.equal(res.status, 200);
     assert.equal(res.body.extractorId, 'bicycleretailer');
-    assert.equal(res.body.metadata?.author, 'Marc Sani');
+    assert.equal(res.body.metadata?.author, 'Author Two');
   });
 
   test('F33.5: bicycleretailer.com never requests disallowed /admin/ path', async () => {

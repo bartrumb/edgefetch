@@ -2,10 +2,10 @@
   "adapterId": "townnews-blox",
   "mode": "html",
   "inputUrl": "https://lancasteronline.com/sports/highschool/football/district-3-gold-piaa-glory-up-for-grabs-for-4-l-l-league-football-teams/article_a6f1fede-b459-44f2-a5cd-8224c48f76a8.html",
-  "mockPayload": "<!doctype html><html><head><title>District 3 gold, PIAA glory up for grabs for 4 L-L League football teams</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"District 3 gold, PIAA glory up for grabs for 4 L-L League football teams\",\"datePublished\":\"2026-11-27T11:00:00-05:00\",\"author\":{\"@type\":\"Person\",\"name\":\"Jeff Reinhart\"},\"articleBody\":\"Four Lancaster-Lebanon League teams take the field this weekend for District 3 championship matchups.\"}</script></head><body class=\"tncms-template-article\"><article id=\"asset-a6f1fede\" class=\"tncms-article\"><h1>District 3 gold, PIAA glory up for grabs for 4 L-L League football teams</h1><p class=\"tncms-byline\">By Jeff Reinhart</p><p>Four Lancaster-Lebanon League teams take the field this weekend for District 3 championship matchups.</p></article></body></html>",
+  "mockPayload": "<!doctype html><html><head><title>District 3 gold, PIAA glory up for grabs for 4 L-L League football teams</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"NewsArticle\",\"headline\":\"District 3 gold, PIAA glory up for grabs for 4 L-L League football teams\",\"datePublished\":\"2026-11-27T11:00:00-05:00\",\"author\":{\"@type\":\"Person\",\"name\":\"Author One\"},\"articleBody\":\"Four Lancaster-Lebanon League teams take the field this weekend for District 3 championship matchups.\"}</script></head><body class=\"tncms-template-article\"><article id=\"asset-a6f1fede\" class=\"tncms-article\"><h1>District 3 gold, PIAA glory up for grabs for 4 L-L League football teams</h1><p class=\"tncms-byline\">By Author One</p><p>Four Lancaster-Lebanon League teams take the field this weekend for District 3 championship matchups.</p></article></body></html>",
   "expectTitleIncludes": "District 3 gold",
   "expectMarkdownIncludes": [
-    "Jeff Reinhart",
+    "Author One",
     "Lancaster-Lebanon League"
   ],
   "negativeCases": [

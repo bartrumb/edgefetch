@@ -4,6 +4,8 @@
 
 `scripts` contains the POSIX shell container entrypoint (`all-in-one-entrypoint.sh`) for the all-in-one EdgeFetch image (`Dockerfile.all-in-one`). It bootstraps the Pure-Go Hub server (`/usr/local/bin/edgefetch --mode=hub` as UID `1000:1000`, with `EDGEFETCH_DISABLE_FALLBACK_CRAWLER=1` when the worker is active) alongside an optional sandboxed local Go agent (`/usr/local/bin/edgefetch --mode=agent` as UID `65532:65532`) with `env -i` secret isolation and signal forwarding.
 
+It also holds `private-names-guard.sh`, the CI check (job `private-names` in `.github/workflows/ci.yml`) that fails a pull request or push adding text that matches a maintainer-held pattern list.
+
 ## Interface
 
 - `[all-in-one-entrypoint.sh:#!/bin/sh]` — POSIX shell container entrypoint script (`/bin/sh`).
@@ -18,6 +20,8 @@
 - `[all-in-one-entrypoint.sh:OTEL_EXPORTER_OTLP_ENDPOINT]` — OTLP telemetry endpoint passed through to the local agent (default `""`).
 - `[all-in-one-entrypoint.sh:--mode=agent]` — Launches `/usr/local/bin/edgefetch --mode=agent` targeting `http://127.0.0.1:${PORT}` with `EDGEFETCH_ALLOW_INSECURE_HUB=1`.
 - `[all-in-one-entrypoint.sh:cleanup]` — `INT` and `TERM` trap handler forwarding `SIGTERM` to `HUB_PID` and `AGENT_PID` before waiting.
+- `[private-names-guard.sh:<base> <head>]` — Checks lines added between `merge-base(<base>, <head>)` and `<head>`, changed file paths, and the messages of commits in `<base>..<head>`.
+- `[private-names-guard.sh:PRIVATE_NAME_PATTERNS]` — Newline-separated extended regexes, matched case-insensitively (CI: the repository secret of the same name). Blank and `#` lines are ignored; unset or empty exits 0 with a notice (fork pull requests get no secrets).
 
 ## Invariants
 
@@ -26,6 +30,7 @@
 - `[all-in-one-entrypoint.sh:env -i]` — H9 Security Invariant: launches `/usr/local/bin/edgefetch --mode=agent` under `env -i` with an explicit variable allowlist (`PATH`, `HOME=/tmp`, `TMPDIR=/tmp`, `EDGEFETCH_CHROME_BIN`, `GOMEMLIMIT`, `EDGEFETCH_ALLOW_INSECURE_HUB=1`, `EDGEFETCH_HUB_URL`, `EDGEFETCH_AGENT_TOKEN`, `EDGEFETCH_SITE_ID`, `OTEL_EXPORTER_OTLP_ENDPOINT`) so Hub secrets (`CALLER_TOKEN`, LLM keys, `BOT_SIGNING_PRIVATE_KEY`, `TURSO_AUTH_TOKEN`, S3 keys) never enter the worker or Chromium process environment.
 - `[all-in-one-entrypoint.sh:HUB_PID]` — Blocks in the foreground on `wait "$HUB_PID"`, binding container lifecycle to the Hub server process.
 - `[all-in-one-entrypoint.sh:cleanup]` — Ensures `INT` and `TERM` traps send `SIGTERM` to both `HUB_PID` and `AGENT_PID` (when running) and `wait` before exiting.
+- `[private-names-guard.sh:match_lines]` — Never prints the patterns or matching text: reports only `file:line`, paths and commit SHAs. Exit 1 on a match, 2 on a grep error such as an invalid pattern.
 
 ## Side Effects
 
@@ -39,3 +44,4 @@
 ## Verification
 
 - Run: `make test`
+- `private-names-guard.sh`: `PRIVATE_NAME_PATTERNS=$'name1\nname2' bash scripts/private-names-guard.sh origin/main HEAD`

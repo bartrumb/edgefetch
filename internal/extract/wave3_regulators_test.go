@@ -95,7 +95,7 @@ func TestWave3RegulatorsManifestsOnDisk(t *testing.T) {
 			t.Fatalf("fcc-ecfs.yaml must NOT claim apps.fcc.gov")
 		}
 	}
-	if tm, ok := wave3K1ResolveManifest(t, ecfs, "https://publicapi.fcc.gov/ecfs/filings?limit=2"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "fcc_ecfs_json" {
+	if tm, ok := wave3K1ResolveManifest(t, ecfs, "https://publicapi.fcc.gov/ecfs/filings?limit=2"); !ok || tm.AuthMode != "key" || tm.route.DSLV2 == nil { // gitleaks:allow
 		t.Fatalf("fcc-ecfs API route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 
@@ -109,8 +109,12 @@ func TestWave3RegulatorsManifestsOnDisk(t *testing.T) {
 			t.Fatalf("fcc-uls.yaml must NOT claim %q", d)
 		}
 	}
+	// The Socrata /resource/ rows route is dsl: 2; the catalog, views and
+	// license-view routes stay on the legacy fcc_uls_json formatter.
+	if tm, ok := wave3K1ResolveManifest(t, uls, "https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=2"); !ok || tm.route.DSLV2 == nil {
+		t.Fatalf("fcc-uls /resource/ route must resolve to a dslV2 spec: ok=%v tm=%+v", ok, tm)
+	}
 	for _, u := range []string{
-		"https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=2",
 		"https://opendata.fcc.gov/api/catalog/v1?q=ULS&limit=3",
 		"https://opendata.fcc.gov/api/views/dpvg-tvcx.json",
 		"https://data.fcc.gov/api/license-view/basicSearch/getLicenses?searchValue=Verizon&format=json",
@@ -254,7 +258,7 @@ func TestWave3RegulatorsHTMLExtractorsAndGuardrails(t *testing.T) {
 }
 
 func TestWave3RegulatorsJSONFormattersAndFixtures(t *testing.T) {
-	for _, m := range []string{"dol_enforcement_json", "fcc_ecfs_json", "fcc_uls_json"} {
+	for _, m := range []string{"dol_enforcement_json", "fcc_uls_json"} {
 		if !IsWave3RegulatorsJSONMode(m) {
 			t.Fatalf("IsWave3RegulatorsJSONMode(%q) = false", m)
 		}
@@ -285,7 +289,7 @@ func TestWave3RegulatorsJSONFormattersAndFixtures(t *testing.T) {
 		t.Fatalf("fcc_uls_json must reject Errors.Err")
 	}
 
-	// 3. Validate all 10 JSON fixtures on disk
+	// 3. Validate the fixtures on disk (fcc-ecfs is `dsl: 2`, covered by the batch-1 goldens)
 	type fixtureNeg struct {
 		Name     string `json:"name"`
 		Status   int    `json:"status"`
@@ -313,7 +317,6 @@ func TestWave3RegulatorsJSONFormattersAndFixtures(t *testing.T) {
 		{"nlrb-cases", "nlrb_cases_html", false},
 		{"eeoc-litigation", "eeoc_litigation_html", false},
 		{"ftc-cases", "ftc_cases_html", false},
-		{"fcc-ecfs", "fcc_ecfs_json", true},
 		{"fcc-uls", "fcc_uls_json", true},
 		{"ferc-nrc-dockets", "ferc_nrc_dockets_html", false},
 		{"financial-regulators-enforcement", "financial_regulators_html", false},

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	stdhtml "html"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 )
@@ -149,7 +148,6 @@ func RunWave3RegulatorsHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 func IsWave3RegulatorsJSONMode(mode string) bool {
 	switch mode {
 	case "dol_enforcement_json",
-		"fcc_ecfs_json",
 		"fcc_uls_json":
 		return true
 	default:
@@ -176,8 +174,6 @@ func FormatWave3RegulatorsJSONDoc(mode string, raw []byte, params map[string]str
 	switch mode {
 	case "dol_enforcement_json":
 		doc, handled = wave3K1FormatDOLJSON(parsed, origURL)
-	case "fcc_ecfs_json":
-		doc, handled = wave3K1FormatFCCECFSJSON(parsed, origURL)
 	case "fcc_uls_json":
 		doc, handled = wave3K1FormatFCCULSJSON(parsed, origURL)
 	}
@@ -1255,179 +1251,6 @@ func wave3K1ExtractFTCHTML(rawHTML, baseURL, extractorID string) *DeclarativePos
 }
 
 // ── #284 FCC ECFS JSON & HTML ────────────────────────────────────────────────────────────────────
-
-func wave3K1FormatFCCECFSJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var rawFilings []any
-	totalCount := 0
-	if obj := waveCommonAsMap(parsed); obj != nil {
-		if waveCommonIsJSONError(obj, &wave3K1JSONErrOpts) {
-			return nil, false
-		}
-		if f := wave3K1Slice(obj["filing"]); f != nil {
-			rawFilings = f
-		} else if f := wave3K1Slice(obj["filings"]); f != nil {
-			rawFilings = f
-		} else if obj["id_submission"] != nil {
-			rawFilings = []any{obj}
-		}
-		if agg := waveCommonAsMap(obj["aggregations"]); agg != nil {
-			if t, ok := wave3K1FloatVal(agg["total"]); ok && t > 0 {
-				totalCount = int(t)
-			}
-		}
-		if totalCount == 0 {
-			if t, ok := wave3K1FloatVal(obj["total"]); ok && t > 0 {
-				totalCount = int(t)
-			}
-		}
-	} else if arr := wave3K1Slice(parsed); arr != nil {
-		rawFilings = arr
-	}
-	if len(rawFilings) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-	var latestDate string
-
-	for _, el := range rawFilings {
-		m := waveCommonAsMap(el)
-		if m == nil {
-			continue
-		}
-		subID := wave3K1Plain(m["id_submission"], 48)
-		if subID == "" {
-			continue
-		}
-		subType := ""
-		if st := waveCommonAsMap(m["submissiontype"]); st != nil {
-			subType = wave3K1Plain(wave3K1FirstNonEmpty(wave3K1StringVal(st["description"]), wave3K1StringVal(st["short"])), 64)
-		}
-		status := ""
-		if fs := waveCommonAsMap(m["filingstatus"]); fs != nil {
-			status = wave3K1Plain(fs["description"], 48)
-		}
-		var filerNames []string
-		for _, fl := range wave3K1Slice(m["filers"]) {
-			if fm := waveCommonAsMap(fl); fm != nil {
-				if n := wave3K1Plain(fm["name"], 100); n != "" {
-					filerNames = append(filerNames, n)
-				}
-			}
-		}
-		var procNames []string
-		var procDesc string
-		var bureau string
-		for _, pr := range wave3K1Slice(m["proceedings"]) {
-			if pm := waveCommonAsMap(pr); pm != nil {
-				if pn := wave3K1Plain(pm["name"], 32); pn != "" {
-					procNames = append(procNames, pn)
-				}
-				if procDesc == "" {
-					procDesc = wave3K1Plain(wave3K1FirstNonEmpty(wave3K1StringVal(pm["description_display"]), wave3K1StringVal(pm["description"])), 200)
-				}
-				if bureau == "" {
-					bureau = wave3K1Plain(pm["bureau_name"], 80)
-				}
-			}
-		}
-		dateStr := wave3K1PickISODate(wave3K1FirstNonEmpty(
-			wave3K1StringVal(m["date_disseminated"]),
-			wave3K1StringVal(m["date_submission"]),
-			wave3K1StringVal(m["date_received"]),
-		))
-		if dateStr != "" && dateStr > latestDate {
-			latestDate = dateStr
-		}
-		textExcerpt := wave3K1Plain(m["text_data"], 220)
-		for _, dm := range wave3K1Slice(m["documents"]) {
-			if docObj := waveCommonAsMap(dm); docObj != nil {
-				wave3K1AddLink(&links, seen, wave3K1StringVal(docObj["src"]), "https://www.fcc.gov")
-			}
-		}
-		filingURL := "https://www.fcc.gov/ecfs/filing/" + url.PathEscape(subID)
-		wave3K1AddLink(&links, seen, filingURL, "")
-
-		rec := map[string]any{
-			"source":       "fcc-ecfs",
-			"submissionId": subID,
-			"url":          filingURL,
-		}
-		if subType != "" {
-			rec["submissionType"] = subType
-		}
-		if status != "" {
-			rec["status"] = status
-		}
-		if len(filerNames) > 0 {
-			rec["filers"] = strings.Join(filerNames, "; ")
-		}
-		if len(procNames) > 0 {
-			rec["proceedings"] = strings.Join(procNames, ", ")
-		}
-		if bureau != "" {
-			rec["bureau"] = bureau
-		}
-		if dateStr != "" {
-			rec["date"] = dateStr
-		}
-		if textExcerpt != "" {
-			rec["excerpt"] = textExcerpt
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	if totalCount < len(recs) {
-		totalCount = len(recs)
-	}
-	capped, totalPtr, retPtr, truncPtr := wave3K1CapRecords(recs, totalCount)
-
-	title := "FCC ECFS Filings"
-	if p := wave3K1StringVal(capped[0]["proceedings"]); p != "" {
-		title += " — Docket " + p
-	}
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n- **Source**: FCC Electronic Comment Filing System (`publicapi.fcc.gov`)\n")
-	if latestDate != "" {
-		md.WriteString("- **Latest Disseminated Date**: ")
-		md.WriteString(latestDate)
-		md.WriteByte('\n')
-	}
-	md.WriteString("\n| Submission ID | Type | Proceeding(s) | Filer(s) | Date | Excerpt |\n|---|---|---|---|---|---|\n")
-	for _, r := range capped {
-		md.WriteString("| `")
-		md.WriteString(wave3K1MDCell(wave3K1StringVal(r["submissionId"])))
-		md.WriteString("` | ")
-		md.WriteString(wave3K1MDCell(wave3K1FirstNonEmpty(wave3K1StringVal(r["submissionType"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3K1MDCell(wave3K1FirstNonEmpty(wave3K1StringVal(r["proceedings"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3K1MDCell(wave3K1FirstNonEmpty(wave3K1StringVal(r["filers"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3K1MDCell(wave3K1FirstNonEmpty(wave3K1StringVal(r["date"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3K1MDCell(wave3K1FirstNonEmpty(wave3K1StringVal(r["excerpt"]), "-")))
-		md.WriteString(" |\n")
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   "FCC ECFS public filings (" + strconv.Itoa(len(capped)) + " shown).",
-		PublishedTime: latestDate,
-		Markdown:      md.String(),
-		Links:         links,
-		Records:       capped,
-		Total:         totalPtr,
-		Returned:      retPtr,
-		Truncated:     truncPtr,
-	}, true
-}
 
 func wave3K1ExtractFCCECFSHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	h1 := waveCommonExtractH1(rawHTML)

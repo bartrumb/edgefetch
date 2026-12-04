@@ -1,0 +1,12 @@
+{
+  "adapterId": "grants-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.grants.gov/search-results-detail/357999",
+  "expectedFetchUrl": "https://api.grants.gov/v1/api/fetchOpportunity",
+  "mockPayload": "{\"id\":\"357999\",\"title\":\"Rural Business Development Grants\",\"summary\":\"Supports rural small businesses.\",\"updatedAt\":\"2026-11-02T08:30:00Z\"}",
+  "expectTitleIncludes": "Rural Business Development Grants",
+  "expectMarkdownIncludes": [
+    "- **Record ID**: `357999`",
+    "Supports rural small businesses."
+  ]
+}

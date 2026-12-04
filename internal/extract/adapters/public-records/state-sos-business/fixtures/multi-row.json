@@ -1,0 +1,13 @@
+{
+  "adapterId": "state-sos-business",
+  "mode": "twin",
+  "inputUrl": "https://bizfileonline.sos.ca.gov/search/business/8600002",
+  "expectedFetchUrl": "https://bizfileonline.sos.ca.gov/api/Records/businesssearch/8600002",
+  "mockPayload": "{\"rows\":{\"b2\":{\"TITLE\":[],\"NAME\":\"Second Co [West]\",\"STATUS\":\"\",\"FILING_DATE\":\"\",\"JURISDICTION\":\"\"},\"a1\":{\"ENTITY_NUM\":\"C1\",\"TITLE\":[\"Alpha  Inc\"],\"STATUS\":\"Suspended\",\"FILING_DATE\":\"01/05/2020\",\"JURISDICTION\":\"Delaware\"},\"c3\":{\"ENTITY_NUM\":\"C3\"},\"d4\":\"not-an-object\"}}",
+  "expectTitleIncludes": "State SOS Business Search Results",
+  "expectMarkdownIncludes": [
+    "Alpha Inc",
+    "2020-01-05",
+    "b2"
+  ]
+}

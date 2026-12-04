@@ -25,7 +25,6 @@ func TestWave2dMediaVideoModePredicates(t *testing.T) {
 		"nyt_api_json",
 		"medium_json",
 		"newsletter_ghost_json",
-		"apple_podcast_lookup_json",
 		"twitch_kick_json",
 		"rumble_odysee_json",
 	}
@@ -255,11 +254,7 @@ func TestWave2dMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 		t.Fatalf("newsletter_ghost_json failed: ok=%v d=%+v", ok, d)
 	}
 
-	// #156 apple_podcast_lookup_json
-	itunesPayload := `{"resultCount":1,"results":[{"collectionId":1200361736,"collectionName":"The Daily","artistName":"The New York Times","feedUrl":"https://feeds.simplecast.com/54nAGcIl","collectionViewUrl":"https://podcasts.apple.com/us/podcast/the-daily/id1200361736","primaryGenreName":"News","trackCount":2400,"releaseDate":"2026-11-28T10:45:00Z"}]}`
-	if d, ok := FormatWave2dMediaVideoJSONDoc("apple_podcast_lookup_json", []byte(itunesPayload), nil, "https://itunes.apple.com/lookup?id=1200361736&entity=podcast"); !ok || !strings.Contains(d.Markdown, "The Daily") {
-		t.Fatalf("apple_podcast_lookup_json failed: ok=%v d=%+v", ok, d)
-	}
+	// #156 apple_podcast_lookup_json migrated to dsl: 2 (TestDSLV2MigrationGolden).
 
 	// #157 vimeo dsl:2
 	vimeoManifest := loadManifest("vimeo")

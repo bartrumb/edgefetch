@@ -17,6 +17,10 @@ var dslV2MigrationGoldenAdapters = []string{
 	// P3 ConditionSpec everywhere (variant when.condition lenEq, guard.rejectWhen lenGte / any-contains, step matches)
 	"research-health/nsf-awards",
 	"developer/confluence-public",
+	// P1 typed record fields (recordTypes)
+	"commerce-social/musicbrainz-coverart",
+	"commerce-social/podcasts-apple-lookup",
+	"developer/bgp-asn",
 }
 
 type dslV2MigrationGoldenCase struct {

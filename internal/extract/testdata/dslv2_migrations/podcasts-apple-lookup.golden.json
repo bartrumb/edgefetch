@@ -1,0 +1,90 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The Daily",
+      "author": "The New York Times",
+      "publishedTime": "2026-11-28T10:45:00Z",
+      "markdown": "# The Daily\n\n- **Publisher**: The New York Times\n- **Genre**: News\n- **Updated**: 2026-11-28T10:45:00Z\n- **Feed URL**: https://feeds.simplecast.com/54nAGcIl\n- **Apple Podcasts URL**: https://podcasts.apple.com/us/podcast/the-daily/id1200361736?uo=4",
+      "links": [
+        "https://feeds.simplecast.com/54nAGcIl",
+        "https://podcasts.apple.com/us/podcast/the-daily/id1200361736?uo=4"
+      ],
+      "records": [
+        {
+          "author": "The New York Times",
+          "episodeCount": 2400,
+          "feedUrl": "https://feeds.simplecast.com/54nAGcIl",
+          "genre": "News",
+          "id": "1200361736",
+          "publishedAt": "2026-11-28T10:45:00Z",
+          "source": "podcasts-apple-lookup",
+          "title": "The Daily",
+          "url": "https://podcasts.apple.com/us/podcast/the-daily/id1200361736?uo=4"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-results-json",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Synthetic Show One",
+      "author": "Example Audio Studio",
+      "publishedTime": "2026-10-01T08:00:00Z",
+      "markdown": "# Synthetic Show One\n\n- **Publisher**: Example Audio Studio\n- **Genre**: Science\n- **Updated**: 2026-10-01T08:00:00Z\n- **Apple Podcasts URL**: https://podcasts.apple.com/us/podcast/id100000001\n\n| Title | Publisher | Genre | URL |\n| --- | --- | --- | --- |\n| Synthetic Show One | Example Audio Studio | Science | https://podcasts.apple.com/us/podcast/id100000001 |\n| Synthetic Show Two | - | - | https://feeds.example.org/two.xml |",
+      "links": [
+        "https://podcasts.apple.com/us/podcast/id100000001",
+        "https://feeds.example.org/two.xml"
+      ],
+      "records": [
+        {
+          "author": "Example Audio Studio",
+          "episodeCount": 12,
+          "genre": "Science",
+          "id": "100000001",
+          "publishedAt": "2026-10-01T08:00:00Z",
+          "source": "podcasts-apple-lookup",
+          "title": "Synthetic Show One",
+          "url": "https://podcasts.apple.com/us/podcast/id100000001"
+        },
+        {
+          "feedUrl": "https://feeds.example.org/two.xml",
+          "id": "100000002",
+          "source": "podcasts-apple-lookup",
+          "title": "Synthetic Show Two"
+        }
+      ],
+      "total": 3,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  }
+]

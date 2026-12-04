@@ -1,0 +1,128 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC ULS Licensing Records",
+      "description": "FCC ULS licensing \u0026 dataset records (1 shown).",
+      "publishedTime": "2017-04-07",
+      "markdown": "# FCC ULS Licensing Records\n\n- **Source**: FCC Universal Licensing System / Open Data (`opendata.fcc.gov`)\n- **Latest Date**: 2017-04-07\n\n| Call Sign | Licensee | FRN | Status | Service / Location |\n|---|---|---|---|---|\n| `WQVF475` | ELECTRONIC INNOVATIONS, INC | 24248098 | Accepted | WAUSAU, WI |",
+      "records": [
+        {
+          "callSign": "WQVF475",
+          "date": "2017-04-07",
+          "frn": "24248098",
+          "licensee": "ELECTRONIC INNOVATIONS, INC",
+          "location": "WAUSAU, WI",
+          "source": "fcc-uls",
+          "status": "Accepted"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-socrata-array",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC ULS Licensing Records",
+      "description": "FCC ULS licensing \u0026 dataset records (4 shown).",
+      "publishedTime": "2026-02-01",
+      "markdown": "# FCC ULS Licensing Records\n\n- **Source**: FCC Universal Licensing System / Open Data (`opendata.fcc.gov`)\n- **Latest Date**: 2026-02-01\n\n| Call Sign | Licensee | FRN | Status | Service / Location |\n|---|---|---|---|---|\n| `WQAB123` | COUNTY OF EXAMPLE | 0001234567 | Active | SPRINGFIELD, IL |\n| `KA1234` | Example Utility \\| Co | 0007654321 | Expired | OH |\n| `-` | Only Licensee Name | - | - | DAYTON |\n| `WXYZ999` | Third Licensee | - | Active | - |",
+      "records": [
+        {
+          "callSign": "WQAB123",
+          "date": "2025-03-01",
+          "frn": "0001234567",
+          "licensee": "COUNTY OF EXAMPLE",
+          "location": "SPRINGFIELD, IL",
+          "source": "fcc-uls",
+          "status": "Active"
+        },
+        {
+          "callSign": "KA1234",
+          "date": "2026-01-15",
+          "frn": "0007654321",
+          "licensee": "Example Utility | Co",
+          "location": "OH",
+          "source": "fcc-uls",
+          "status": "Expired"
+        },
+        {
+          "licensee": "Only Licensee Name",
+          "location": "DAYTON",
+          "source": "fcc-uls"
+        },
+        {
+          "callSign": "WXYZ999",
+          "date": "2024-12-31",
+          "licensee": "Third Licensee",
+          "source": "fcc-uls",
+          "status": "Active"
+        }
+      ],
+      "total": 4,
+      "returned": 4
+    }
+  },
+  {
+    "fixture": "plain-fields.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC ULS Licensing Records",
+      "description": "FCC ULS licensing \u0026 dataset records (3 shown).",
+      "publishedTime": "2023-06-30",
+      "markdown": "# FCC ULS Licensing Records\n\n- **Source**: FCC Universal Licensing System / Open Data (`opendata.fcc.gov`)\n- **Latest Date**: 2023-06-30\n\n| Call Sign | Licensee | FRN | Status | Service / Location |\n|---|---|---|---|---|\n| `KB5555` | Harbor Marine Services | 0011223344 | Active | MOBILE, AL |\n| `KC7777` | Valley Radio Club | - | Cancelled | NM |\n| `-` | No Call Sign Holder | 0099887766 | - | - |",
+      "records": [
+        {
+          "callSign": "KB5555",
+          "date": "2023-06-30",
+          "frn": "0011223344",
+          "licensee": "Harbor Marine Services",
+          "location": "MOBILE, AL",
+          "source": "fcc-uls",
+          "status": "Active"
+        },
+        {
+          "callSign": "KC7777",
+          "date": "2021-02-11",
+          "licensee": "Valley Radio Club",
+          "location": "NM",
+          "source": "fcc-uls",
+          "status": "Cancelled"
+        },
+        {
+          "frn": "0099887766",
+          "licensee": "No Call Sign Holder",
+          "source": "fcc-uls"
+        }
+      ],
+      "total": 3,
+      "returned": 3
+    }
+  }
+]

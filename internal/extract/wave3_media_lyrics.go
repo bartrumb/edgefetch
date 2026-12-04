@@ -211,7 +211,6 @@ func IsWave3MediaLyricsJSONMode(mode string) bool {
 	case "tmdb_json",
 		"tvmaze_json",
 		"musicbrainz_json",
-		"coverart_archive_json",
 		"discogs_json",
 		"podcast_index_json",
 		"spotify_api_json",
@@ -238,7 +237,7 @@ func wave3MediaDefaultExtractorID(mode string) string {
 		return "imdb-datasets"
 	case "tvmaze_json":
 		return "tvmaze"
-	case "musicbrainz_html", "musicbrainz_json", "coverart_archive_json":
+	case "musicbrainz_html", "musicbrainz_json":
 		return "musicbrainz-coverart"
 	case "discogs_html", "discogs_json":
 		return "discogs"
@@ -360,8 +359,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave3MediaFormatTVmazeJSON(parsed, origURL)
 	case "musicbrainz_json":
 		doc, handled = wave3MediaFormatMusicBrainzJSON(parsed, origURL)
-	case "coverart_archive_json":
-		doc, handled = wave3MediaFormatCoverArtJSON(parsed, origURL)
 	case "discogs_json":
 		doc, handled = wave3MediaFormatDiscogsJSON(parsed, origURL)
 	case "podcast_index_json":
@@ -1588,86 +1585,6 @@ func wave3MediaFormatMusicBrainzJSON(parsed any, origURL string) (*DeclarativeFo
 		PublishedTime: date,
 		Markdown:      strings.Join(blocks, "\n\n"),
 		Records:       []map[string]any{rec},
-	}, true
-}
-
-func wave3MediaFormatCoverArtJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-	images, okI := obj["images"].([]any)
-	if !okI || len(images) == 0 {
-		return nil, false
-	}
-
-	releaseURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(obj["release"]), origURL)
-	var links []string
-	seen := make(map[string]bool)
-	wave3MediaAddLink(&links, seen, releaseURL, origURL)
-
-	var recs []map[string]any
-	var rows [][]string
-	for _, rawImg := range images {
-		if len(recs) >= wave3MediaMaxRecords {
-			break
-		}
-		im, okIM := rawImg.(map[string]any)
-		if !okIM {
-			continue
-		}
-		imgID := wave3MediaPlain(im["id"], 48)
-		imgURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(im["image"]), origURL)
-		var types []string
-		if tArr, okT := im["types"].([]any); okT {
-			types = wave3MediaJoinNamesArray(tArr, "", 6)
-		}
-		front := wave3MediaPlain(im["front"], 12)
-		approved := wave3MediaPlain(im["approved"], 12)
-		comment := wave3MediaPlain(im["comment"], 120)
-		wave3MediaAddLink(&links, seen, imgURL, origURL)
-
-		typesDisp := wave3MediaFirstNonEmpty(strings.Join(types, ", "), "-")
-		rows = append(rows, []string{
-			wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(imgID), "-"),
-			escapeDeclMarkdownBrackets(typesDisp),
-			wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(front), "-"),
-			wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(approved), "-"),
-			wave3MediaFirstNonEmpty(imgURL, "-"),
-		})
-		rec := map[string]any{
-			"id":    imgID,
-			"types": types,
-			"front": front == "true",
-		}
-		if imgURL != "" {
-			rec["image"] = imgURL
-		}
-		if comment != "" {
-			rec["comment"] = comment
-		}
-		if releaseURL != "" {
-			rec["release"] = releaseURL
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "Cover Art Archive Release Images"
-	var bullets []string
-	if releaseURL != "" {
-		bullets = append(bullets, "- **Release**: "+releaseURL)
-	}
-	bullets = append(bullets, fmt.Sprintf("- **Images**: %d", len(images)))
-
-	md := "# " + title + "\n\n" + strings.Join(bullets, "\n") + "\n\n" + formatDeclarativeGFMTable([]string{"ID", "Types", "Front", "Approved", "Image URL"}, rows)
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Links:    links,
-		Records:  recs,
 	}, true
 }
 

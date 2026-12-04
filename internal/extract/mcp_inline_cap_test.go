@@ -31,3 +31,33 @@ func TestClampMCPInlineChars(t *testing.T) {
 		})
 	}
 }
+
+func TestCapInlineChunks(t *testing.T) {
+	cases := []struct {
+		name          string
+		lengths       []int
+		budget        int
+		wantKeep      int
+		wantTruncated bool
+	}{
+		{"no chunks", nil, 40000, 0, false},
+		{"no budget keeps all", []int{50000, 50000}, 0, 2, false},
+		{"negative budget keeps all", []int{50000}, -1, 1, false},
+		{"all fit", []int{10000, 10000, 10000}, 40000, 3, false},
+		{"exact fit", []int{20000, 20000}, 40000, 2, false},
+		{"drops tail past budget", []int{15000, 15000, 15000, 15000, 5000}, 40000, 2, true},
+		{"stops at first overflow, never skips ahead", []int{30000, 20000, 100}, 40000, 1, true},
+		{"first chunk alone too big", []int{40001, 10}, 40000, 0, true},
+		{"zero-length chunks are free", []int{0, 40000, 0}, 40000, 3, false},
+		{"negative length treated as zero", []int{-5, 40000}, 40000, 2, false},
+		{"65K of records under 40K cap", []int{6500, 6500, 6500, 6500, 6500, 6500, 6500, 6500, 6500, 6500}, MCPSafeInlineChars, 6, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			keep, truncated := CapInlineChunks(tc.lengths, tc.budget)
+			if keep != tc.wantKeep || truncated != tc.wantTruncated {
+				t.Fatalf("CapInlineChunks(%v, %d) = (%d,%v), want (%d,%v)", tc.lengths, tc.budget, keep, truncated, tc.wantKeep, tc.wantTruncated)
+			}
+		})
+	}
+}

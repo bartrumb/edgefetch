@@ -518,7 +518,6 @@ export type DeclarativeJsonMode =
   | 'etsy_json'
   | 'kroger_json'
   | 'wp_vip_posts_json'
-  | 'nyt_api_json'
   | 'medium_json'
   | 'newsletter_ghost_json'
   | 'apple_podcast_lookup_json'

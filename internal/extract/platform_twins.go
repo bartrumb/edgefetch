@@ -440,6 +440,11 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 	if !isSafePublicHostnameWithSelfSchemaGo(pageHost, in.SelfHost) {
 		return PlatformTwinCandidate{}
 	}
+	// An archived page carries the archived site's platform markers, but its host is the replay host: same-origin
+	// candidates would target web.archive.org with the archived path stripped.
+	if IsWaybackReplayHost(pageHost) {
+		return PlatformTwinCandidate{}
+	}
 	if rawHTML == "" && len(in.Headers) == 0 {
 		return PlatformTwinCandidate{}
 	}

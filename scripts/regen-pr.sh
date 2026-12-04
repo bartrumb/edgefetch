@@ -3,6 +3,8 @@
 #
 #   bash scripts/regen-pr.sh
 #
+# Run it in the same OS environment that created the repo's worktrees (Git Bash on Windows, not WSL): git resolves
+# worktree paths per environment, and a mismatch makes live worktrees look missing.
 # Run by the maintainer's merge loop after merges, or when the "Report stale generated files" workflow warns. Needs Go,
 # Node/npm, and `gh` authenticated as the maintainer (bartrumb): CI's Generated Files Guard admits generated-file
 # changes only from a chore/regen- branch opened by that account, and the go job then checks that regenerating on top
@@ -35,8 +37,13 @@ fi
 wt="$(mktemp -d "${TMPDIR:-/tmp}/edgefetch-regen.XXXXXX")"
 cleanup() {
   cd "$repo"
-  git worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
-  git worktree prune
+  # Never run a global `git worktree prune` here: it unregisters other live worktrees (for example Windows worktrees seen from WSL).
+  # `worktree remove` deregisters this temp worktree; if it fails, drop only its own admin dir and leave any other prune to the user.
+  if ! git worktree remove --force "$wt" >/dev/null 2>&1; then
+    admin="$(git rev-parse --git-path "worktrees/$(basename "$wt")" 2>/dev/null || true)"
+    rm -rf "$wt"
+    if [ -n "$admin" ] && [ -d "$admin" ]; then rm -rf "$admin"; fi
+  fi
   git branch -D "$branch" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT

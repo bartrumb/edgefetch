@@ -1192,13 +1192,29 @@ func wave2cEconExtractFredHTML(rawHTML, baseURL, extractorID string) *Declarativ
 			bullets = append(bullets, "- **"+escapeDeclMarkdownBrackets(k)+"**: "+v)
 		}
 	}
+	// The "Explore Our Apps" waffle menu (rendered twice: desktop + mobile) and the hidden graph copyright note are
+	// site chrome; skip their paragraphs so they neither leak into the body nor consume the 12-paragraph budget.
+	chrome := doc.Select("#switch-prod-list, .switch-products-list, .copyright-note", 16)
 	var paras []string
-	for _, p := range doc.Select("main p, article p, p", 12) {
-		if txt := SanitizeSchemaPlainField(p.Text(), 800); len(txt) >= 20 {
+	seenPara := make(map[string]bool)
+	considered := 0
+	for _, p := range doc.Select("main p, article p, p", 64) {
+		if wave2cEconFredIsChrome(p, chrome) {
+			continue
+		}
+		considered++
+		if considered > 12 {
+			break
+		}
+		if txt := SanitizeSchemaPlainField(p.Text(), 800); len(txt) >= 20 && !seenPara[txt] {
+			seenPara[txt] = true
 			paras = append(paras, txt)
 		}
 	}
-	tableMD, _ := waveCommonExtractTableBlock(doc, "table", wave2cEconMaxRecords, false)
+	tableMD := wave2cEconFredObservationsTable(doc)
+	if tableMD == "" {
+		tableMD, _ = waveCommonExtractTableBlock(doc, "table", wave2cEconMaxRecords, false)
+	}
 	if len(bullets) == 0 && desc == "" && len(paras) == 0 && tableMD == "" {
 		return nil
 	}
@@ -1234,6 +1250,40 @@ func wave2cEconExtractFredHTML(rawHTML, baseURL, extractorID string) *Declarativ
 		Returned:    wave2cEconIntPtr(1),
 		Truncated:   wave2cEconBoolPtr(false),
 	}
+}
+
+// wave2cEconFredIsChrome reports whether p is (or sits inside) one of the FRED site-chrome nodes.
+func wave2cEconFredIsChrome(p *HTMLNode, chrome []*HTMLNode) bool {
+	for _, c := range chrome {
+		if p.SameNode(c) || p.IsDescendantOf(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// wave2cEconFredObservationsTable renders FRED's header-less `#recent-obs` table ("Q3 2026:" | "33,056.203" | "")
+// as a named "Period | Value" table, skipping the trailing single-cell "View All" navigation row.
+func wave2cEconFredObservationsTable(doc *HTMLDoc) string {
+	var rows [][]string
+	for _, r := range doc.TableRows("#recent-obs") {
+		if len(r) < 2 {
+			continue
+		}
+		period := strings.TrimSpace(strings.TrimSuffix(SanitizeSchemaPlainField(r[0], 48), ":"))
+		value := SanitizeSchemaPlainField(r[1], 48)
+		if period == "" || value == "" {
+			continue
+		}
+		rows = append(rows, []string{period, value})
+		if len(rows) >= wave2cEconMaxRecords {
+			break
+		}
+	}
+	if len(rows) == 0 {
+		return ""
+	}
+	return formatDeclarativeGFMTable([]string{"Period", "Value"}, rows)
 }
 
 func wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {

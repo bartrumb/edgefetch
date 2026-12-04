@@ -1189,7 +1189,9 @@ test('Security Audit Regressions (HIGH-1..HIGH-4, MEDIUM-1..MEDIUM-3, LOW-1..LOW
   });
   assert.equal(rscShortKeysRes.status, 403, 'NEW-HIGH-1c: 4,500 short RSC keys must not exhaust escape-decoding budget');
 
-  // [ROUND3-HIGH-1] 2,000,000 backslashes + 'db40' and 400,000 '&amp;' + '#e00' MUST run in strictly linear O(N) time (< 40 ms)!
+  // [ROUND3-HIGH-1] 2,000,000 backslashes + 'db40' and 400,000 '&amp;' + '#e00' MUST run in strictly linear O(N) time (< 150 ms).
+  // The linear scan takes ~20-55 ms depending on the machine (53.6 ms seen on a CI runner). A quadratic or
+  // backtracking regression over 4M chars costs seconds, so 3x headroom still catches it without flaking.
   const backslashRun = `${'\\'.repeat(2_000_000)}db40_e001`;
   const ampRun = `${'&amp;'.repeat(400_000)}#not_tag`;
   const tTag0 = performance.now();
@@ -1200,8 +1202,8 @@ test('Security Audit Regressions (HIGH-1..HIGH-4, MEDIUM-1..MEDIUM-3, LOW-1..LOW
   assert.equal(hasRawOrEncodedUnicodeTagLinear('&amp;#xE0069;'), true);
   const tagElapsed = performance.now() - tTag0;
   assert.ok(
-    tagElapsed < 50,
-    `ROUND3-HIGH-1 regression: hasRawOrEncodedUnicodeTagLinear took ${tagElapsed.toFixed(2)}ms on 2M backslashes + 2M &amp; chars (expected < 50ms)`,
+    tagElapsed < 150,
+    `ROUND3-HIGH-1 regression: hasRawOrEncodedUnicodeTagLinear took ${tagElapsed.toFixed(2)}ms on 2M backslashes + 2M &amp; chars (expected < 150ms)`,
   );
 });
 

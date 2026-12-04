@@ -568,6 +568,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		if sec.Limit < 0 || sec.Limit > dsl.MaxCollectionItems {
 			return fmt.Errorf("%s.emit.sections[%d].limit (%d) out of range 0..%d", scope, i, sec.Limit, dsl.MaxCollectionItems)
 		}
+		if sec.TableSeparator != "" && sec.TableSeparator != dsl.TableSeparatorCompact {
+			return fmt.Errorf("%s.emit.sections[%d].tableSeparator (%q) must be empty or %q", scope, i, sec.TableSeparator, dsl.TableSeparatorCompact)
+		}
 		if sec.GroupBy != nil && (sec.GroupBy.MaxGroups < 0 || sec.GroupBy.MaxGroups > dsl.MaxGroups) {
 			return fmt.Errorf("%s.emit.sections[%d].groupBy.maxGroups (%d) out of range 0..%d", scope, i, sec.GroupBy.MaxGroups, dsl.MaxGroups)
 		}

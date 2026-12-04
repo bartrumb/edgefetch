@@ -26,19 +26,19 @@ type SummaryMetrics struct {
 	AdaptersWithGoCodePct      float64               `json:"adaptersWithGoCodePct"`
 	DistinctEntryPoints        EntryPointKindCounts  `json:"distinctEntryPoints"`
 	UniqueGoExtractorFunctions int                   `json:"uniqueGoExtractorFunctions"`
-	ExtractPackageStats        PackageCodeStats      `json:"extractPackageStats"`
-	CatalogPackageStats        PackageCodeStats      `json:"catalogPackageStats"`
-	WaveFilesStats             WaveCodeStats         `json:"waveFilesStats"`
+	ExtractPackageStats        PackageCodeStats      `json:"extractPackageStats,omitzero"`
+	CatalogPackageStats        PackageCodeStats      `json:"catalogPackageStats,omitzero"`
+	WaveFilesStats             WaveCodeStats         `json:"waveFilesStats,omitzero"`
 	WaveGuardHelperTotalCopies int                   `json:"waveGuardHelperTotalCopies"`
-	WaveGuardHelperTotalLOC    int                   `json:"waveGuardHelperTotalLoc"`
+	WaveGuardHelperTotalLOC    int                   `json:"waveGuardHelperTotalLoc,omitempty"`
 	DuplicateClusterCounts     map[string]int        `json:"duplicateClusterCounts"`
 	TotalDuplicateClusters     int                   `json:"totalDuplicateClusters"`
 	TotalRemovableFunctions    int                   `json:"totalRemovableFunctions"`
-	TotalRemovableLoc          int                   `json:"totalRemovableLoc"`
+	TotalRemovableLoc          int                   `json:"totalRemovableLoc,omitempty"`
 	HelperIslandRemovableFuncs int                   `json:"helperIslandRemovableFunctions"`
-	HelperIslandRemovableLoc   int                   `json:"helperIslandRemovableLoc"`
+	HelperIslandRemovableLoc   int                   `json:"helperIslandRemovableLoc,omitempty"`
 	FormatterRemovableFuncs    int                   `json:"formatterRemovableFunctions"`
-	FormatterRemovableLoc      int                   `json:"formatterRemovableLoc"`
+	FormatterRemovableLoc      int                   `json:"formatterRemovableLoc,omitempty"`
 	Expressibility             ExpressibilitySummary `json:"expressibility"`
 	FixturesTotalFiles         int                   `json:"fixturesTotalFiles"`
 	FixturesVerifiedCases      int                   `json:"fixturesVerifiedCases"`
@@ -135,8 +135,8 @@ type WaveGuardRoleDiff struct {
 	Kind                  string                 `json:"kind"` // "regex" | "guard-func"
 	CopyCount             int                    `json:"copyCount"`
 	DistinctVariants      int                    `json:"distinctVariants"`
-	TotalLOC              int                    `json:"totalLoc"`
-	RemovableLOC          int                    `json:"removableLoc"`
+	TotalLOC              int                    `json:"totalLoc,omitempty"`
+	RemovableLOC          int                    `json:"removableLoc,omitempty"`
 	CommonTokens          []string               `json:"commonTokens"`
 	DeltaTokensByVariant  []WaveGuardVariantDiff `json:"variants"`
 	AdapterSpecificTokens []string               `json:"adapterSpecificTokens,omitempty"`
@@ -170,7 +170,7 @@ type ClassifierAuditSample struct {
 	Function          string   `json:"function"`
 	Kind              string   `json:"kind"`
 	File              string   `json:"file"`
-	Lines             string   `json:"lines"`
+	Lines             string   `json:"lines,omitempty"`
 	EmittedLabel      string   `json:"emittedLabel"`
 	MissingPrimitives []string `json:"missingPrimitives"`
 	ManualVerdict     string   `json:"manualVerdict"`
@@ -189,10 +189,10 @@ type EntryPoint struct {
 	InlineInSwitch    bool              `json:"inlineInSwitch,omitempty"`
 	NoOpCompanionStub bool              `json:"noOpCompanionStub,omitempty"`
 	File              string            `json:"file"`
-	StartLine         int               `json:"startLine"`
-	EndLine           int               `json:"endLine"`
-	LOC               int               `json:"loc"`
-	ReachableLOC      int               `json:"reachableLoc"`
+	StartLine         int               `json:"startLine,omitempty"`
+	EndLine           int               `json:"endLine,omitempty"`
+	LOC               int               `json:"loc,omitempty"`
+	ReachableLOC      int               `json:"reachableLoc,omitempty"`
 	ModeHelpers       []string          `json:"modeHelpers,omitempty"`
 	DocComment        string            `json:"docComment"`
 	HasDocComment     bool              `json:"hasDocComment"`
@@ -261,7 +261,7 @@ type DuplicateCluster struct {
 	AdapterCount            int                     `json:"adapterCount,omitempty"`
 	RouteCount              int                     `json:"routeCount,omitempty"`
 	RemovableFunctions      int                     `json:"removableFunctions"`
-	RemovableLOC            int                     `json:"removableLoc"`
+	RemovableLOC            int                     `json:"removableLoc,omitempty"`
 	DifferencesSummary      string                  `json:"differencesSummary"`
 	ProposedSharedFormatter ProposedSharedFormatter `json:"proposedSharedFormatter"`
 }

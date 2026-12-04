@@ -184,6 +184,8 @@ export interface JobsToolPayload {
   exclude?: unknown;
   target?: unknown;
   site?: unknown;
+  /** J4 opt-in: on `coverage: none`, run one web search and return its hits as `unverifiedLeads` (default false). */
+  fallbackSearch?: unknown;
 }
 
 export interface AtsPostingIdentity {
@@ -3288,6 +3290,32 @@ export async function executeJobsCall(params: {
     const coverageReasons = (coverageOut.reasons ?? []).filter((r) => !notes.includes(r));
     if (coverageReasons.length > 0) notes.unshift(...coverageReasons);
 
+    // J4 (opt-in): Go plans the fallback search and shapes its hits into `unverifiedLeads`; this is only the search call.
+    let unverifiedLeads: unknown[] | undefined;
+    const jobsWarnings: string[] = [];
+    const fallbackPlan = callCoreWasm<{ run: boolean; query?: string; limit?: number }>('jobs_fallback_search_plan', {
+      enabled: payload.fallbackSearch === true,
+      coverage: coverageOut.coverage,
+      company: companyFilter,
+      query,
+      domains: domainsInput,
+    });
+    if (fallbackPlan.run && fallbackPlan.query) {
+      const sr = await params
+        .executeSearch({ query: fallbackPlan.query, maxResults: fallbackPlan.limit ?? 10 })
+        .catch(() => ({ status: 500, body: {} as Record<string, unknown> }));
+      const srResults = Array.isArray(sr.body?.results) ? (sr.body.results as unknown[]) : [];
+      const srProviderErrors = Array.isArray(sr.body?.providerErrors) ? (sr.body.providerErrors as unknown[]) : [];
+      if (sr.status !== 200 || sr.body?.ok === false || (srResults.length === 0 && srProviderErrors.length > 0)) {
+        jobsWarnings.push('search_backend_unavailable');
+        unverifiedLeads = [];
+      } else {
+        unverifiedLeads =
+          callCoreWasm<{ leads: unknown[] | null }>('jobs_unverified_leads', { hits: srResults, limit: fallbackPlan.limit ?? 10 })
+            .leads ?? [];
+      }
+    }
+
     const boardSource = hasCompanyOrDomainScope
       ? callCoreWasm<{ boardSource: string }>('jobs_board_source', {
           boards: discoveredBoards,
@@ -3342,6 +3370,8 @@ export async function executeJobsCall(params: {
         candidatesChecked: candidateUrls.size,
         postingsEvaluated: collected.length,
         jobs: finalJobs,
+        ...(unverifiedLeads !== undefined ? { unverifiedLeads } : {}),
+        ...(jobsWarnings.length > 0 ? { warnings: jobsWarnings } : {}),
         ...(notes.length > 0 ? { notes } : {}),
       },
     };

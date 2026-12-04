@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { isMap, isPair, isScalar, isSeq } from 'yaml';
+import { loadGoEntrySpans } from './go-entry-spans.mjs';
 
 export const PURE_DATA_HTML_MODES = new Set([
   'dom',
@@ -342,7 +343,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
     'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'emptyText', 'failIfEmptyRows',
-    'itemVars', 'requireItemVar', 'columns', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
+    'itemVars', 'requireItemVar', 'columns', 'tableSeparator', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
     'collectLinkVars', 'recordFields', 'keepEmptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
     'subsectionBodyVar', 'subsectionSubkeys',
@@ -1138,6 +1139,9 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
     if (sec.limit !== undefined && (!Number.isInteger(sec.limit) || sec.limit < 0 || sec.limit > 2000)) {
       throw new Error(`${secPath}.limit: must be 0..2000`);
     }
+    if (sec.tableSeparator !== undefined && sec.tableSeparator !== 'compact') {
+      throw new Error(`${secPath}.tableSeparator: must be "compact" when set`);
+    }
     if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
     if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
     if (sec.objectEntries !== undefined) assertKeysFn(sec.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${secPath}.objectEntries`);
@@ -1304,14 +1308,20 @@ export function loadInventoryIndex(repoRoot) {
   if (!repoRoot) return { byKey, byMode };
   const invPath = join(repoRoot, 'docs', 'adapters', 'INVENTORY.json');
   if (!existsSync(invPath)) return { byKey, byMode };
+  let parsed;
   try {
-    const parsed = JSON.parse(readFileSync(invPath, 'utf8'));
-    for (const ep of parsed.entryPoints ?? []) {
-      byKey.set(ep.id, ep);
-      if (!byMode.has(ep.mode)) byMode.set(ep.mode, ep);
-    }
+    parsed = JSON.parse(readFileSync(invPath, 'utf8'));
   } catch {
-    // Ignore missing or unreadable inventory in minimal environments
+    // Ignore unreadable inventory in minimal environments
+    return { byKey, byMode };
+  }
+  // INVENTORY.json no longer stores line spans; Go supplies them for README `#Lstart-Lend` links.
+  const spans = loadGoEntrySpans(repoRoot);
+  for (const ep of parsed.entryPoints ?? []) {
+    const span = spans.get(ep.id);
+    if (span) Object.assign(ep, { startLine: span.startLine, endLine: span.endLine });
+    byKey.set(ep.id, ep);
+    if (!byMode.has(ep.mode)) byMode.set(ep.mode, ep);
   }
   return { byKey, byMode };
 }
@@ -2214,6 +2224,7 @@ export function generateAdapterSchemaObject({
                     filter: { $ref: '#/$defs/DslV2Filter' },
                     itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/DslV2Var' } },
                     limit: { type: 'integer', minimum: 0, maximum: 2000 },
+                    tableSeparator: { type: 'string', enum: ['compact'] },
                   }),
                 },
               },

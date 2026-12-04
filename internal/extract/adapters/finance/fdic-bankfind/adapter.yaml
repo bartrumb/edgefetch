@@ -102,17 +102,31 @@ routes:
                     assetStr:
                       paths: [ data.ASSET, ASSET ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
                     depStr:
                       paths: [ data.DEP, DEP ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
-                    webAddr:
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
+                    webHost:
                       paths: [ data.WEBADDR, WEBADDR ]
+                      sliceMax: 240
+                      steps:
+                        - op: trim
+                        - op: trimPrefix
+                          prefix: "https://"
+                          ignoreCase: true
+                        - op: trimPrefix
+                          prefix: "http://"
+                          ignoreCase: true
+                    webAddr:
+                      template: "https://{webHost}"
+                      whenVars: [ webHost ]
                       steps:
                         - op: resolveUrl
                   columns:
@@ -213,17 +227,31 @@ routes:
                     assetStr:
                       paths: [ data.ASSET, ASSET ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
                     depStr:
                       paths: [ data.DEP, DEP ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
-                    webAddr:
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
+                    webHost:
                       paths: [ data.WEBADDR, WEBADDR ]
+                      sliceMax: 240
+                      steps:
+                        - op: trim
+                        - op: trimPrefix
+                          prefix: "https://"
+                          ignoreCase: true
+                        - op: trimPrefix
+                          prefix: "http://"
+                          ignoreCase: true
+                    webAddr:
+                      template: "https://{webHost}"
+                      whenVars: [ webHost ]
                       steps:
                         - op: resolveUrl
                   columns:
@@ -342,17 +370,31 @@ routes:
                     assetStr:
                       paths: [ data.ASSET, ASSET ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
                     depStr:
                       paths: [ data.DEP, DEP ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
-                    webAddr:
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
+                    webHost:
                       paths: [ data.WEBADDR, WEBADDR ]
+                      sliceMax: 240
+                      steps:
+                        - op: trim
+                        - op: trimPrefix
+                          prefix: "https://"
+                          ignoreCase: true
+                        - op: trimPrefix
+                          prefix: "http://"
+                          ignoreCase: true
+                    webAddr:
+                      template: "https://{webHost}"
+                      whenVars: [ webHost ]
                       steps:
                         - op: resolveUrl
                   columns:
@@ -525,17 +567,31 @@ routes:
                     assetStr:
                       paths: [ data.ASSET, ASSET ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
                     depStr:
                       paths: [ data.DEP, DEP ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
-                    webAddr:
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
+                    webHost:
                       paths: [ data.WEBADDR, WEBADDR ]
+                      sliceMax: 240
+                      steps:
+                        - op: trim
+                        - op: trimPrefix
+                          prefix: "https://"
+                          ignoreCase: true
+                        - op: trimPrefix
+                          prefix: "http://"
+                          ignoreCase: true
+                    webAddr:
+                      template: "https://{webHost}"
+                      whenVars: [ webHost ]
                       steps:
                         - op: resolveUrl
                   columns:
@@ -636,17 +692,31 @@ routes:
                     assetStr:
                       paths: [ data.ASSET, ASSET ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
                     depStr:
                       paths: [ data.DEP, DEP ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
-                    webAddr:
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
+                    webHost:
                       paths: [ data.WEBADDR, WEBADDR ]
+                      sliceMax: 240
+                      steps:
+                        - op: trim
+                        - op: trimPrefix
+                          prefix: "https://"
+                          ignoreCase: true
+                        - op: trimPrefix
+                          prefix: "http://"
+                          ignoreCase: true
+                    webAddr:
+                      template: "https://{webHost}"
+                      whenVars: [ webHost ]
                       steps:
                         - op: resolveUrl
                   columns:
@@ -765,17 +835,31 @@ routes:
                     assetStr:
                       paths: [ data.ASSET, ASSET ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
                     depStr:
                       paths: [ data.DEP, DEP ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
-                    webAddr:
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
+                    webHost:
                       paths: [ data.WEBADDR, WEBADDR ]
+                      sliceMax: 240
+                      steps:
+                        - op: trim
+                        - op: trimPrefix
+                          prefix: "https://"
+                          ignoreCase: true
+                        - op: trimPrefix
+                          prefix: "http://"
+                          ignoreCase: true
+                    webAddr:
+                      template: "https://{webHost}"
+                      whenVars: [ webHost ]
                       steps:
                         - op: resolveUrl
                   columns:
@@ -942,17 +1026,31 @@ routes:
                     assetStr:
                       paths: [ data.ASSET, ASSET ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
                     depStr:
                       paths: [ data.DEP, DEP ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
-                    webAddr:
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
+                    webHost:
                       paths: [ data.WEBADDR, WEBADDR ]
+                      sliceMax: 240
+                      steps:
+                        - op: trim
+                        - op: trimPrefix
+                          prefix: "https://"
+                          ignoreCase: true
+                        - op: trimPrefix
+                          prefix: "http://"
+                          ignoreCase: true
+                    webAddr:
+                      template: "https://{webHost}"
+                      whenVars: [ webHost ]
                       steps:
                         - op: resolveUrl
                   columns:
@@ -1071,17 +1169,31 @@ routes:
                     assetStr:
                       paths: [ data.ASSET, ASSET ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
                     depStr:
                       paths: [ data.DEP, DEP ]
                       steps:
-                        - op: formatCurrency
-                          currency:
-                            currency: USD
-                    webAddr:
+                        - op: formatNumber
+                          number:
+                            decimals: 0
+                            thousandsSep: ","
+                    webHost:
                       paths: [ data.WEBADDR, WEBADDR ]
+                      sliceMax: 240
+                      steps:
+                        - op: trim
+                        - op: trimPrefix
+                          prefix: "https://"
+                          ignoreCase: true
+                        - op: trimPrefix
+                          prefix: "http://"
+                          ignoreCase: true
+                    webAddr:
+                      template: "https://{webHost}"
+                      whenVars: [ webHost ]
                       steps:
                         - op: resolveUrl
                   columns:

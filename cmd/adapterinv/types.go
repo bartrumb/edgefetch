@@ -5,6 +5,7 @@ type InventoryReport struct {
 	SchemaVersion         int                   `json:"schemaVersion"`
 	Summary               SummaryMetrics        `json:"summary"`
 	TopMissingDSLPrims    []PrimitiveUnlockRank `json:"topMissingPrimitives"`
+	DSLV2Migration        DSLV2MigrationReport  `json:"dslV2Migration"`
 	WaveGuardRegexDiffs   []WaveGuardRoleDiff   `json:"waveGuardRegexDiffs"`
 	DuplicateClusters     []DuplicateCluster    `json:"duplicateClusters"`
 	ClassifierManualAudit ClassifierManualAudit `json:"classifierManualAudit"`
@@ -105,6 +106,10 @@ type ExpressibilitySummary struct {
 	NeedsCodeRoutes               int            `json:"needsCodeRoutes"`
 	ByClassEntryPoints            map[string]int `json:"byClassEntryPoints"`
 	ByClassRoutes                 map[string]int `json:"byClassRoutes"`
+	NeedsMigrationEntryPoints     int            `json:"needsMigrationEntryPoints"`
+	NeedsMigrationRoutes          int            `json:"needsMigrationRoutes"`
+	NeedsNewPrimitiveEntryPoints  int            `json:"needsNewPrimitiveEntryPoints"`
+	NeedsNewPrimitiveRoutes       int            `json:"needsNewPrimitiveRoutes"`
 }
 
 // PrimitiveUnlockRank ranks a missing cross-compatible DSL primitive by individual and cumulative unlock impact.
@@ -202,6 +207,10 @@ type EntryPoint struct {
 	BehavioralSig     string            `json:"behavioralSignature"`
 	Expressibility    string            `json:"expressibility"`
 	MissingPrimitives []string          `json:"missingPrimitives"`
+	// MigrationStatus is `needs-migration`, `needs-new-primitive`, or `needs-code` against DSL v2 (`dsl: 2`);
+	// UncoveredPrimitives lists the capabilities DSL v2 still lacks for this entry point.
+	MigrationStatus     string   `json:"migrationStatus"`
+	UncoveredPrimitives []string `json:"uncoveredPrimitives"`
 }
 
 // EntryAdapterRef links an entry point to a manifest in compiled.json.
@@ -271,4 +280,36 @@ type PureDataAdapterRef struct {
 	HTMLRoutes      int      `json:"htmlRoutes"`
 	Modes           []string `json:"modes"`
 	UniversalEngine bool     `json:"universalEngine"`
+}
+
+// DSLV2MigrationReport ranks what stands between the Go entry points and DSL v2 (`dsl: 2`).
+type DSLV2MigrationReport struct {
+	CoveredPrimitives    int                    `json:"coveredPrimitives"`
+	ClassifierPrimitives int                    `json:"classifierPrimitives"`
+	TopBlockers          []MigrationBlockerRank `json:"topBlockers"`
+	TopMigrationTargets  []MigrationTargetRef   `json:"topMigrationTargets"`
+}
+
+// MigrationBlockerRank is a capability DSL v2 lacks (`new-primitive`) or a `needs-code:*` class (`code`), with the
+// Go entry points and routes it keeps out of DSL v2.
+type MigrationBlockerRank struct {
+	Rank               int      `json:"rank"`
+	Blocker            string   `json:"blocker"`
+	Kind               string   `json:"kind"`
+	Description        string   `json:"description"`
+	EntryPoints        int      `json:"entryPoints"`
+	Routes             int      `json:"routes"`
+	ExampleEntryPoints []string `json:"exampleEntryPoints"`
+}
+
+// MigrationTargetRef is a Go entry point DSL v2 can already express, with the DSL v2 features it would use.
+type MigrationTargetRef struct {
+	Rank           int      `json:"rank"`
+	EntryPointID   string   `json:"entryPointId"`
+	Function       string   `json:"function"`
+	Kind           string   `json:"kind"`
+	Routes         int      `json:"routes"`
+	Adapters       int      `json:"adapters"`
+	Expressibility string   `json:"expressibility"`
+	DSLV2Features  []string `json:"dslV2Features"`
 }

@@ -1,0 +1,11 @@
+{
+  "adapterId": "bluesky-thread",
+  "mode": "twin",
+  "inputUrl": "https://bsky.app/profile/golang.org/post/3mzyghkrmjh2y",
+  "expectedFetchUrl": "https://public.api.bsky.app/xrpc/app.bsky.feed.getPostThread?uri=at%3A%2F%2Fgolang.org%2Fapp.bsky.feed.post%2F3mzyghkrmjh2y&depth=6",
+  "mockPayload": "{\"thread\":{\"post\":{\"uri\":\"at://did:plc:wjk44wlnvy2rz2qq47ctzdkv/app.bsky.feed.post/3mzyghkrmjh2y\",\"cid\":\"bafyreictpc7euvzct2adsxdktyhxant7ny2puzglhj3pmo3mc2ri2tnd5u\",\"author\":{\"did\":\"did:plc:wjk44wlnvy2rz2qq47ctzdkv\",\"handle\":\"golang.org\",\"displayName\":\"Go\",\"avatar\":\"https://cdn.bsky.app/img/avatar/plain/did:plc:wjk44wlnvy2rz2qq47ctzdkv/bafkreidmrsynmjhhg7maar33fa2q7u4mkrgeixjsywox3yxum5mjzseanq\",\"associated\":{\"chat\":{\"allowIncoming\":\"none\"},\"activitySubscription\":{\"allowSubscriptions\":\"followers\"}},\"labels\":[],\"createdAt\":\"2024-11-05T20:57:49.178Z\",\"verification\":{\"verifications\":[{\"issuer\":\"did:plc:z72i7hdynmk6r22z27h6tvur\",\"issuerDisplayName\":\"Bluesky\",\"issuerHandle\":\"bsky.app\",\"uri\":\"at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.graph.verification/3mybuaqzi5k2n\",\"isValid\":true,\"createdAt\":\"2026-10-20T05:03:34.000Z\"}],\"verifiedStatus\":\"valid\",\"trustedVerifierStatus\":\"none\"}},\"record\":{\"$type\":\"app.bsky.feed.post\",\"createdAt\":\"2026-11-10T21:53:15Z\",\"facets\":[{\"features\":[{\"$type\":\"app.bsky.richtext.facet#link\",\"uri\":\"https://go.dev/blog/17years\"}],\"index\":{\"byteEnd\":85,\"byteStart\":58}},{\"features\":[{\"$type\":\"app.bsky.richtext.facet#tag\",\"tag\":\"golang\"}],\"index\":{\"byteEnd\":94,\"byteStart\":87}}],\"langs\":[\"en\"],\"text\":\"“Go Turns 17” by Austin Clements, for the Go team — https://go.dev/blog/17years\\n\\n#golang\"},\"bookmarkCount\":1,\"replyCount\":0,\"repostCount\":12,\"likeCount\":47,\"quoteCount\":3,\"indexedAt\":\"2026-11-10T21:53:16.088Z\",\"labels\":[]},\"replies\":[],\"threadContext\":{},\"$type\":\"app.bsky.feed.defs#threadViewPost\"}}",
+  "expectTitleIncludes": "Go (@golang.org) on Bluesky",
+  "expectMarkdownIncludes": [
+    "# Go (@golang.org) on Bluesky"
+  ]
+}

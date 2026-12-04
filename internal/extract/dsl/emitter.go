@@ -2487,7 +2487,8 @@ func decodeSafeProseEntitiesPreservingLt(s string) string {
 }
 
 // stripInvisibleSmugglingChars removes NUL bytes, ASCII control chars (except \t/\r/\n), ANSI CSI escape
-// sequences (`\x1b[...]`), Unicode BiDi overrides, zero-width / Variation Selector / Tag smuggling runes in O(n).
+// sequences (`\x1b[...]`), Unicode BiDi overrides, zero-width / supplementary Variation Selector / Tag smuggling runes
+// in O(n).
 func stripInvisibleSmugglingChars(s string) string {
 	if s == "" {
 		return ""
@@ -2557,6 +2558,10 @@ func stripInvisibleSmugglingChars(s string) string {
 	return sb.String()
 }
 
+// isSmugglingOrInvisibleRune reports runes the v2 emitter drops. BMP variation selectors U+FE00..U+FE0F are kept, as
+// in the v1 sanitizer (`stripInvisibleSmugglingCharsGo`): they select emoji vs text presentation (`⚠️` is
+// U+26A0 U+FE0F), and dropping them made `dsl: 2` output differ from `dsl: 1` on live pages. The supplementary
+// selectors U+E0100..U+E01EF are still dropped below.
 func isSmugglingOrInvisibleRune(r rune) bool {
 	if r == 0x00AD || r == 0x034F || r == 0x061C ||
 		r == 0x115F || r == 0x1160 || r == 0x3164 || r == 0xFFA0 ||
@@ -2565,7 +2570,6 @@ func isSmugglingOrInvisibleRune(r rune) bool {
 		(r >= 0x202A && r <= 0x202E) ||
 		(r >= 0x2060 && r <= 0x206F) ||
 		r == 0xFEFF ||
-		(r >= 0xFE00 && r <= 0xFE0F) ||
 		(r >= 0xFFF9 && r <= 0xFFFB) ||
 		(r >= 0xE0000 && r <= 0xE01EF) {
 		return true

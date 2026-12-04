@@ -39,9 +39,9 @@
     "uniqueGoExtractorFunctions": 536,
     "extractPackageStats": {
       "files": 85,
-      "functions": 2938,
-      "loc": 166738,
-      "bytes": 5028894
+      "functions": 2939,
+      "loc": 166750,
+      "bytes": 5029252
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,9 +51,9 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1612,
-      "extractWaveLoc": 93570,
-      "extractWaveBytes": 2871742,
+      "extractWaveFunctions": 1613,
+      "extractWaveLoc": 93582,
+      "extractWaveBytes": 2872100,
       "extractRound2Files": 5,
       "extractRound2Functions": 61,
       "extractRound2Loc": 2577,
@@ -239,9 +239,9 @@
         },
         {
           "file": "internal/extract/wave3_dev_infra.go",
-          "functions": 60,
-          "loc": 2916,
-          "bytes": 91106
+          "functions": 61,
+          "loc": 2928,
+          "bytes": 91464
         },
         {
           "file": "internal/extract/wave3_edu.go",
@@ -13704,8 +13704,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2886,
-      "endLine": 2916,
+      "startLine": 2898,
+      "endLine": 2928,
       "loc": 31,
       "reachableLoc": 31,
       "docComment": "",
@@ -71255,8 +71255,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2766,
-      "endLine": 2829,
+      "startLine": 2778,
+      "endLine": 2841,
       "loc": 64,
       "reachableLoc": 107,
       "modeHelpers": [
@@ -76346,12 +76346,13 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2641,
-      "endLine": 2762,
+      "startLine": 2653,
+      "endLine": 2774,
       "loc": 122,
-      "reachableLoc": 137,
+      "reachableLoc": 146,
       "modeHelpers": [
-        "wave3DevFormatEOLExtract"
+        "wave3DevFormatEOLExtract",
+        "wave3DevFormatLTSExtract"
       ],
       "docComment": "",
       "hasDocComment": false,
@@ -76403,6 +76404,7 @@
         "wave3DevAddLink",
         "wave3DevFirstNonEmpty",
         "wave3DevFormatEOLExtract",
+        "wave3DevFormatLTSExtract",
         "wave3DevIntPtr",
         "wave3DevNestedMap",
         "wave3DevNormalizeISODate",
@@ -76475,7 +76477,7 @@
           "url": "https://endoflife.date/python"
         }
       ],
-      "astNormalizedHash": "247708eda2e1473bb173170045f7f0a790709458708ffec267dc8f9ce417aa5e",
+      "astNormalizedHash": "656e2234c1522a9ce96d4cfa79086dcb3efe87a5cd40f2c2766ec55110dd32a7",
       "behavioralSignature": "jsonMode:json->title+bullets+table+links+records",
       "expressibility": "needs-primitive:multi-shape-dispatch",
       "missingPrimitives": [
@@ -87007,8 +87009,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2831,
-      "endLine": 2884,
+      "startLine": 2843,
+      "endLine": 2896,
       "loc": 54,
       "reachableLoc": 97,
       "modeHelpers": [

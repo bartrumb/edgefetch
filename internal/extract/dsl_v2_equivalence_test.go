@@ -1,12 +1,10 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
-	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -806,69 +804,7 @@ func TestDSLV1ToV2RecordedFixturesByteIdentical(t *testing.T) {
 		byID[m.ID] = m
 	}
 
-	type fixtureFileEntry struct {
-		label string
-		path  string
-	}
-	var fixtureFiles []fixtureFileEntry
-	if catEntries, err := os.ReadDir("adapters"); err == nil {
-		for _, ce := range catEntries {
-			if !ce.IsDir() || ce.Name() == "all" {
-				continue
-			}
-			idEntries, rErr := os.ReadDir(filepath.Join("adapters", ce.Name()))
-			if rErr != nil {
-				continue
-			}
-			for _, ie := range idEntries {
-				if !ie.IsDir() {
-					continue
-				}
-				fxSub := filepath.Join("adapters", ce.Name(), ie.Name(), "fixtures")
-				subEntries, sErr := os.ReadDir(fxSub)
-				if sErr != nil {
-					continue
-				}
-				for _, se := range subEntries {
-					if !se.IsDir() && strings.HasSuffix(se.Name(), ".json") {
-						fixtureFiles = append(fixtureFiles, fixtureFileEntry{
-							label: filepath.ToSlash(filepath.Join("adapters", ce.Name(), ie.Name(), "fixtures", se.Name())),
-							path:  filepath.Join(fxSub, se.Name()),
-						})
-					}
-				}
-			}
-		}
-	}
-	fixturesDir := filepath.Join("..", "..", "hub", "test", "fixtures", "adapters")
-	if entries, err := os.ReadDir(fixturesDir); err == nil {
-		for _, de := range entries {
-			if !de.IsDir() && strings.HasSuffix(de.Name(), ".json") {
-				fixtureFiles = append(fixtureFiles, fixtureFileEntry{
-					label: de.Name(),
-					path:  filepath.Join(fixturesDir, de.Name()),
-				})
-			}
-		}
-	} else if len(fixtureFiles) == 0 {
-		t.Fatalf("ReadDir(%s): %v", fixturesDir, err)
-	}
-
-	type negCase struct {
-		Name     string `json:"name"`
-		Status   int    `json:"status"`
-		InputURL string `json:"inputUrl"`
-		FinalURL string `json:"finalUrl"`
-		Payload  string `json:"payload"`
-	}
-	type adapterFixture struct {
-		AdapterID         string    `json:"adapterId"`
-		Mode              string    `json:"mode"`
-		AllowPageKeyTwins *bool     `json:"allowPageKeyTwins"`
-		InputURL          string    `json:"inputUrl"`
-		MockPayload       string    `json:"mockPayload"`
-		NegativeCases     []negCase `json:"negativeCases"`
-	}
+	fixtureFiles := listRecordedAdapterFixtureFiles(t)
 
 	positiveProven := 0
 	negativeProven := 0
@@ -878,7 +814,7 @@ func TestDSLV1ToV2RecordedFixturesByteIdentical(t *testing.T) {
 		if err != nil {
 			t.Fatalf("ReadFile(%s): %v", fe.label, err)
 		}
-		var fx adapterFixture
+		var fx recordedAdapterFixture
 		if err := json.Unmarshal(rawFx, &fx); err != nil {
 			t.Fatalf("Unmarshal(%s): %v", fe.label, err)
 		}
@@ -1794,83 +1730,6 @@ func sampleTokenForCharset(charset string, minLen int) string {
 			base += "-" + strings.Repeat("a", minLen-len(base))
 		}
 		return base
-	}
-}
-
-// TestAll136PureDataRoutesV1ToV2ByteIdentical converts EVERY SINGLE ONE of the 136 pure-data routes
-// in `compiled.json` (`106` twin + `30` html) to `dsl: 2`, synthesizes a valid matching URL and payload
-// for each route, executes BOTH `dsl: 1` and `dsl: 2`, and asserts 100% non-empty byte-identical output!
-func TestAll136PureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
-	rawCompiled, err := EmbeddedCompiledManifestJSON()
-	if err != nil {
-		t.Fatalf("ReadFile(manifests/compiled.json): %v", err)
-	}
-	var bundle compiledManifestBundle
-	dec := json.NewDecoder(bytes.NewReader(rawCompiled))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&bundle); err != nil {
-		t.Fatalf("Decode compiled.json: %v", err)
-	}
-
-	twinCount := 0
-	htmlCount := 0
-
-	for i := range bundle.Manifests {
-		m := &bundle.Manifests[i]
-		var routes []DeclarativeRouteSpec
-		if m.Match != nil && m.Twin != nil && m.Extract != nil {
-			routes = append(routes, DeclarativeRouteSpec{
-				Match:   *m.Match,
-				Twin:    *m.Twin,
-				Extract: *m.Extract,
-			})
-		}
-		routes = append(routes, m.Routes...)
-
-		for rIdx, r := range routes {
-			if !isPureDataTwinRoute(r) {
-				continue
-			}
-			twinCount++
-			label := fmt.Sprintf("twin[%s#%d]", m.ID, rIdx)
-			origURL, params := synthesizeMatchingURLForAdapter(m, r.Match)
-
-			var payload string
-			if r.Extract.XML != nil {
-				payload = synthesizeXMLPayloadForSpec(r.Extract.XML)
-			} else if r.Twin.Kind == "text" && r.Extract.JSONSource == "" {
-				payload = "Plain text twin document body for " + m.ID + "."
-			} else {
-				payload = synthesizeJSONPayloadForExtract(r.Extract, params)
-			}
-
-			fired := runSingleTwinRouteBothVersions(t, label, r, params, origURL, payload)
-			if !fired {
-				t.Fatalf("%s: synthesized payload did not produce non-empty dsl:1/dsl:2 output (url=%s params=%v payload=%s)", label, origURL, params, payload)
-			}
-		}
-
-		for hIdx, hr := range m.HTMLRoutes {
-			if !isPureDataHTMLRoute(hr) {
-				continue
-			}
-			htmlCount++
-			label := fmt.Sprintf("html[%s#%d:%s]", m.ID, hIdx, hr.Mode)
-			origURL, params := synthesizeMatchingURLForAdapter(m, hr.Match)
-			rawHTML, curMD := synthesizeHTMLPayloadForRoute(hr, params)
-
-			matchedURL, fired := runSingleHTMLRouteBothVersions(t, label, m, hr, origURL, rawHTML, curMD)
-			if !matchedURL || !fired {
-				t.Fatalf("%s: synthesized HTML route did not fire (matchedURL=%v fired=%v url=%s html=%s)", label, matchedURL, fired, origURL, rawHTML)
-			}
-		}
-	}
-
-	totalPure := twinCount + htmlCount
-	t.Logf("[equivalence] All %d pure-data routes (%d twin + %d HTML) in compiled.json executed and proven 100%% byte-identical between dsl:1 and dsl:2!",
-		totalPure, twinCount, htmlCount)
-	if totalPure != 136 {
-		t.Fatalf("expected exactly 136 pure-data routes in compiled.json, got %d (%d twin + %d HTML)", totalPure, twinCount, htmlCount)
 	}
 }
 

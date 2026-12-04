@@ -26,6 +26,7 @@ Extracts Q4 Investor Relations /feed/PressRelease.svc and /feed/Event.svc JSON e
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/event-list.json`](./fixtures/event-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- q4-ir

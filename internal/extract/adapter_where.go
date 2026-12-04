@@ -254,7 +254,16 @@ func buildWhereMetadataIndex(opts AdapterWhereOptions) *whereMetadataIndex {
 		var bundle inventoryLiteBundle
 		if json.Unmarshal(invBytes, &bundle) == nil && len(bundle.EntryPoints) > 0 {
 			idx.hasInventory = true
+			spans := newGoEntrySpanResolver(repoRoot)
 			for _, ep := range bundle.EntryPoints {
+				// The committed INVENTORY.json carries no line spans; derive them from the Go source when available.
+				if ep.StartLine <= 0 {
+					ep.StartLine, ep.EndLine = spans.resolve(ep.File, ep.Function)
+				}
+				location := ep.File
+				if ep.StartLine > 0 {
+					location = fmt.Sprintf("%s:%d-%d", ep.File, ep.StartLine, ep.EndLine)
+				}
 				sym := WhereGoSymbol{
 					EntryID:        ep.ID,
 					Kind:           ep.Kind,
@@ -263,7 +272,7 @@ func buildWhereMetadataIndex(opts AdapterWhereOptions) *whereMetadataIndex {
 					File:           ep.File,
 					StartLine:      ep.StartLine,
 					EndLine:        ep.EndLine,
-					Location:       fmt.Sprintf("%s:%d-%d", ep.File, ep.StartLine, ep.EndLine),
+					Location:       location,
 					Expressibility: ep.Expressibility,
 				}
 				idx.byEntryID[ep.ID] = sym

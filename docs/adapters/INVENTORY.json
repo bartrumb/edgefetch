@@ -74230,7 +74230,8 @@
       ],
       "file": "internal/extract/wave3_dev_infra.go",
       "modeHelpers": [
-        "wave3DevFormatEOLExtract"
+        "wave3DevFormatEOLExtract",
+        "wave3DevFormatLTSExtract"
       ],
       "docComment": "",
       "hasDocComment": false,
@@ -74282,6 +74283,7 @@
         "wave3DevAddLink",
         "wave3DevFirstNonEmpty",
         "wave3DevFormatEOLExtract",
+        "wave3DevFormatLTSExtract",
         "wave3DevIntPtr",
         "wave3DevNestedMap",
         "wave3DevNormalizeISODate",
@@ -74354,7 +74356,7 @@
           "url": "https://endoflife.date/python"
         }
       ],
-      "astNormalizedHash": "247708eda2e1473bb173170045f7f0a790709458708ffec267dc8f9ce417aa5e",
+      "astNormalizedHash": "656e2234c1522a9ce96d4cfa79086dcb3efe87a5cd40f2c2766ec55110dd32a7",
       "behavioralSignature": "jsonMode:json->title+bullets+table+links+records",
       "expressibility": "needs-primitive:multi-shape-dispatch",
       "missingPrimitives": [

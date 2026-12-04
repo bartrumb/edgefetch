@@ -2638,6 +2638,18 @@ func wave3DevFormatEOLExtract(v any) string {
 	}
 }
 
+// wave3DevFormatLTSExtract renders endoflife.date's `lts` field (boolean, or the date the cycle became LTS) for the
+// LTS column: true -> "Yes", false -> "No", dates/strings as for the EOL column.
+func wave3DevFormatLTSExtract(v any) string {
+	if b, ok := v.(bool); ok {
+		if b {
+			return "Yes"
+		}
+		return "No"
+	}
+	return wave3DevFormatEOLExtract(v)
+}
+
 func wave3DevFormatEndOfLifeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	// 1. Legacy endpoint: /api/<product>.json -> array of release cycle objects
 	if arr, isArr := parsed.([]any); isArr {
@@ -2661,7 +2673,7 @@ func wave3DevFormatEndOfLifeJSON(parsed any, origURL string) (*DeclarativeFormat
 			relDate := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(cm["releaseDate"])), "-")
 			eol := wave3DevFirstNonEmpty(wave3DevFormatEOLExtract(cm["eol"]), "-")
 			latest := wave3DevFirstNonEmpty(wave3DevValidVersion(wave3DevStringVal(cm["latest"])), wave3DevPlain(cm["latest"], 48), "-")
-			lts := wave3DevFirstNonEmpty(wave3DevFormatEOLExtract(cm["lts"]), "-")
+			lts := wave3DevFirstNonEmpty(wave3DevFormatLTSExtract(cm["lts"]), "-")
 			rows = append(rows, []string{cycle, relDate, eol, latest, lts})
 			recs = append(recs, map[string]any{
 				"cycle":       cycle,

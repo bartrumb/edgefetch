@@ -140,6 +140,8 @@ export interface StructuredJobRecord {
   locations: string[];
   pay: NormalizedPay | null;
   payUnknown?: boolean;
+  /** `false` when `strictPay` kept a matching posting whose pay was never checked (past the enrichment limit). */
+  payVerified?: false;
   matchedOn?: 'phrase' | 'all_tokens' | 'company_filter';
   postedAt: string | null;
   postedLabel?: string;
@@ -2602,7 +2604,8 @@ export async function executeJobsCall(params: {
       return true;
     };
 
-    const smartRecruitersPostingsToEnrich: StructuredJobRecord[] = [];
+    // Board rows that could be enriched from their detail page; Go `jobs.PlanDetailEnrichment` picks which.
+    const detailEnrichCandidates: Array<{ rec: StructuredJobRecord; group: string; kind?: 'smartrecruiters' }> = [];
     const unverifiedPayUrls = new Set<string>();
     const verifiedBoardJobUrls = new Set<string>();
     let anyBoardTruncated = false;
@@ -2818,33 +2821,12 @@ export async function executeJobsCall(params: {
                 reqIds,
               });
             }
-            {
-              const seenDetailDedup = new Set<string>();
-              const detailCandidates: Array<{ rec: StructuredJobRecord; rank: number }> = [];
-              for (const r of boardJobs) {
-                const isWorkdayNeedsPay = r.source === 'workday' && r.pay === null && /\/job\//i.test(r.url);
-                const isLiteGhNeedsDetail = r.source === 'greenhouse' && !r.snippet && /\/jobs\/\d+/i.test(r.url);
-                if (!isWorkdayNeedsPay && !isLiteGhNeedsDetail) continue;
-                if (!matchesPreEnrichJobFilters(r)) continue;
-                const dk = canonicalJobKey(r.company, r.title);
-                if (seenDetailDedup.has(dk)) continue;
-                seenDetailDedup.add(dk);
-                const rel = query ? matchesJobQueryRelevance(r.title, r.snippet, query) : 'company_filter';
-                const rank = rel === 'phrase' ? 0 : rel === 'all_tokens' ? 1 : 2;
-                detailCandidates.push({ rec: r, rank });
-              }
-              if (detailCandidates.length > 0) {
-                detailCandidates.sort((a, b) => a.rank - b.rank);
-                const maxDetailPerCall = minBase !== undefined ? 6 : 5;
-                const remainingEnrichSlots = Math.max(0, 10 - smartRecruitersPostingsToEnrich.length);
-                const detailCap = Math.min(limit, maxDetailPerCall, remainingEnrichSlots);
-                for (const { rec: dRec } of detailCandidates.slice(0, detailCap)) {
-                  smartRecruitersPostingsToEnrich.push(dRec);
-                }
-                for (const { rec: skippedRec } of detailCandidates.slice(detailCap)) {
-                  if (skippedRec.pay === null) unverifiedPayUrls.add(skippedRec.url.toLowerCase());
-                }
-              }
+            for (const r of boardJobs) {
+              const isWorkdayNeedsPay = r.source === 'workday' && r.pay === null && /\/job\//i.test(r.url);
+              const isLiteGhNeedsDetail = r.source === 'greenhouse' && !r.snippet && /\/jobs\/\d+/i.test(r.url);
+              if (!isWorkdayNeedsPay && !isLiteGhNeedsDetail) continue;
+              if (!matchesPreEnrichJobFilters(r)) continue;
+              detailEnrichCandidates.push({ rec: r, group: origU });
             }
             continue;
           }
@@ -2865,16 +2847,7 @@ export async function executeJobsCall(params: {
             if (srRecords.length > 0) {
               sourcesUsed.add('ats:smartrecruiters');
               resolvedAdapterIds.add('smartrecruiters');
-              const matchingSr = query
-                ? srRecords.filter((r) => matchesJobQueryRelevance(r.title, r.snippet, query) !== null)
-                : srRecords;
-              const srCap = Math.min(limit, 8, Math.max(0, 10 - smartRecruitersPostingsToEnrich.length));
-              for (const r of matchingSr.slice(0, srCap)) smartRecruitersPostingsToEnrich.push(r);
-              for (const r of matchingSr.slice(srCap)) {
-                if (r.pay === null && matchesPreEnrichJobFilters(r)) {
-                  unverifiedPayUrls.add(r.url.toLowerCase());
-                }
-              }
+              for (const r of srRecords) detailEnrichCandidates.push({ rec: r, group: origU, kind: 'smartrecruiters' });
               for (const r of srRecords) collected.push(r);
             }
             continue;
@@ -3061,6 +3034,31 @@ export async function executeJobsCall(params: {
       }
     }
 
+    // Go spends the enrichment limit on matching postings first; matches that do not fit stay unverified (payVerified:false).
+    const enrichPlan =
+      detailEnrichCandidates.length > 0
+        ? callCoreWasm<{ enrich: number[] | null; unverified: string[] | null }>('jobs_plan_detail_enrichment', {
+            candidates: detailEnrichCandidates.map(({ rec, group, kind }) => ({
+              group,
+              ...(kind ? { kind } : {}),
+              url: rec.url,
+              title: rec.title,
+              company: rec.company,
+              ...(rec.snippet ? { snippet: rec.snippet } : {}),
+              payMissing: rec.pay === null,
+              passesFilters: matchesPreEnrichJobFilters(rec),
+            })),
+            query,
+            limit,
+            minBaseSet: minBase !== undefined,
+          })
+        : { enrich: [], unverified: [] };
+    for (const u of enrichPlan.unverified ?? []) unverifiedPayUrls.add(u);
+    const smartRecruitersPostingsToEnrich = (enrichPlan.enrich ?? []).map((i) => detailEnrichCandidates[i]!.rec);
+    const markPayUnverified = (rec: StructuredJobRecord): void => {
+      const live = collected.find((c) => c.url.toLowerCase() === rec.url.toLowerCase());
+      if (live && live.pay === null) unverifiedPayUrls.add(live.url.toLowerCase());
+    };
     if (smartRecruitersPostingsToEnrich.length > 0 && !budgetExhausted) {
       for (let i = 0; i < smartRecruitersPostingsToEnrich.length; i += MAX_JOBS_CONCURRENT_SCRAPES) {
         const batch = smartRecruitersPostingsToEnrich.slice(i, i + MAX_JOBS_CONCURRENT_SCRAPES);
@@ -3081,16 +3079,21 @@ export async function executeJobsCall(params: {
         for (let j = 0; j < batch.length; j++) {
           const srRec = batch[j]!;
           const det = outs[j];
-          if (!det) continue;
+          if (!det) {
+            markPayUnverified(srRec);
+            continue;
+          }
           const detState = typeof det.body?.contentState === 'string' ? det.body.contentState : undefined;
           if (detState === 'closed_posting' || (det.status === 200 && detState === 'soft_404')) {
             const dropIdx = collected.findIndex((c) => c.url.toLowerCase() === srRec.url.toLowerCase());
             if (dropIdx >= 0) collected.splice(dropIdx, 1);
             continue;
           }
-          // Keep the listing, but don't enrich it from a maintenance page.
-          if (detState === 'temporarily_unavailable') continue;
-          if (det.status !== 200 || det.body?.ok !== true) continue;
+          // Keep the listing, but don't enrich it from a maintenance page; its pay stays unverified.
+          if (detState === 'temporarily_unavailable' || det.status !== 200 || det.body?.ok !== true) {
+            markPayUnverified(srRec);
+            continue;
+          }
           const detHtml =
             typeof det.body.rawHtml === 'string' ? det.body.rawHtml : typeof det.body.html === 'string' ? det.body.html : '';
           const detMd = typeof det.body.markdown === 'string' ? det.body.markdown : '';
@@ -3115,9 +3118,7 @@ export async function executeJobsCall(params: {
         }
       }
     } else if (smartRecruitersPostingsToEnrich.length > 0 && budgetExhausted) {
-      for (const unenriched of smartRecruitersPostingsToEnrich) {
-        if (unenriched.pay === null) unverifiedPayUrls.add(unenriched.url.toLowerCase());
-      }
+      for (const unenriched of smartRecruitersPostingsToEnrich) markPayUnverified(unenriched);
     }
 
     const allowedCompanyTokens = new Set<string>();
@@ -3158,9 +3159,15 @@ export async function executeJobsCall(params: {
     ];
 
     const rankOut = callCoreWasm<{
-      finalIndices: Array<{ index: number; matchedOn: 'phrase' | 'all_tokens' | 'company_filter'; payUnknown?: boolean }>;
+      finalIndices: Array<{
+        index: number;
+        matchedOn: 'phrase' | 'all_tokens' | 'company_filter';
+        payUnknown?: boolean;
+        payVerified?: boolean;
+      }>;
       matchedTotal: number;
       payUnknownCount?: number;
+      payUnverifiedCount?: number;
     }>('jobs_filter_and_rank', {
       collected,
       query,
@@ -3173,6 +3180,7 @@ export async function executeJobsCall(params: {
       ...(minBase !== undefined ? { minBase } : {}),
       minBaseMode,
       strictPay,
+      payUnverifiedUrls: [...unverifiedPayUrls],
       ...(postedWithinDays !== undefined ? { postedWithinDays } : {}),
       limit,
       nowMs: Date.now(),
@@ -3182,12 +3190,10 @@ export async function executeJobsCall(params: {
       ...collected[ri.index]!,
       matchedOn: ri.matchedOn,
       ...(ri.payUnknown ? { payUnknown: true } : {}),
+      ...(ri.payVerified === false ? { payVerified: false } : {}),
     }));
     const payUnknownCount = minBase !== undefined ? (rankOut.payUnknownCount ?? 0) : undefined;
-    const payUnverifiedCount =
-      minBase !== undefined && strictPay
-        ? collected.filter((c) => c.pay === null && unverifiedPayUrls.has(c.url.toLowerCase())).length
-        : 0;
+    const payUnverifiedCount = minBase !== undefined && strictPay ? (rankOut.payUnverifiedCount ?? 0) : 0;
     const responseTruncated = anyBoardTruncated || rankOut.matchedTotal > limit;
     const resolvedTopCursor = primaryNextCursor;
 
@@ -3215,7 +3221,8 @@ export async function executeJobsCall(params: {
     }
     if (payUnverifiedCount > 0 && !notes.some((n) => n.includes('pay not verified'))) {
       notes.push(
-        `${payUnverifiedCount} matching posting(s) past the detail enrichment limit had pay not verified and were excluded under \`strictPay\`.`,
+        `${payUnverifiedCount} matching posting(s) past the detail enrichment limit had pay not verified; ` +
+          'they are returned with `payVerified: false` under `strictPay`.',
       );
     }
     if (candidateUrls.size === 0 && collected.length === 0 && domainsInput.length === 0) {

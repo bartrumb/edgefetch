@@ -653,6 +653,43 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
   }
   if (depth === 0) {
     validateDslV2SpecTemplateLiteralsJs(spec, ctxPath, 0);
+    validateDslV2PathExprs(spec, ctxPath, false);
+  }
+}
+
+// PRIMITIVES-RFC P5 path bounds (mirror of dsl.ValidatePathExpr / validateDSLV2PathsGo in Go).
+export const DSL_V2_MAX_PATH_FAN_OUTS = 2;
+
+// Field names that hold dot-path expressions: `path`, `paths`, `*Path`, `*Paths`, `lenOf`.
+export function isDslV2PathKey(key) {
+  return key === 'path' || key === 'paths' || key === 'lenOf' || key.endsWith('Path') || key.endsWith('Paths');
+}
+
+export function validateDslV2PathExpr(p, ctxPath) {
+  const fanOuts = p.split('[*]').length - 1;
+  if (fanOuts > DSL_V2_MAX_PATH_FAN_OUTS) {
+    throw new Error(`${ctxPath}: path "${p}" has ${fanOuts} [*] fan-outs (max ${DSL_V2_MAX_PATH_FAN_OUTS})`);
+  }
+  if (p.includes('[*][*]')) {
+    throw new Error(`${ctxPath}: path "${p}" chains [*][*]; use one [*] per segment`);
+  }
+}
+
+function validateDslV2PathExprs(v, ctxPath, inPath) {
+  if (typeof v === 'string') {
+    if (inPath) validateDslV2PathExpr(v, ctxPath);
+    return;
+  }
+  if (Array.isArray(v)) {
+    v.forEach((el, i) => validateDslV2PathExprs(el, `${ctxPath}[${i}]`, inPath));
+    return;
+  }
+  if (v && typeof v === 'object') {
+    for (const [k, child] of Object.entries(v)) {
+      // Map-valued fields keep the parent's path-ness only through arrays; object keys decide afresh,
+      // except under a path-ish map (e.g. `{ fieldPaths: { a: "x[*].y" } }`).
+      validateDslV2PathExprs(child, `${ctxPath}.${k}`, isDslV2PathKey(k) || (inPath && typeof child === 'string'));
+    }
   }
 }
 

@@ -72,6 +72,11 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 	if !ok || parsed == nil {
 		return nil, false
 	}
+	if mode == "usgs_water_json" && wave2cScienceUsgsIsNWISPayload(parsed) {
+		// PRIMITIVES-RFC P5 / P10: NWIS IV JSON runs the adapter's dslV2 route; the legacy mode name stays
+		// compiled in for the OGC API route, whose shapes remain in Go.
+		return formatAdapterDSLV2HostRouteJSON("usgs-water", "waterservices.usgs.gov", []byte(trimmed), origURL)
+	}
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
@@ -1108,6 +1113,26 @@ func wave2cScienceFormatNoaaTidesJSON(parsed any, origURL string) (*DeclarativeF
 
 // ── #105 USGS Water JSON & RDB Formatters ─────────────────────────────────────────────────────────
 
+// wave2cScienceUsgsIsNWISPayload reports whether parsed is an NWIS WaterServices response rather than one of
+// the OGC API shapes (features, collections list, single collection) that wave2cScienceFormatUsgsWaterJSON keeps.
+func wave2cScienceUsgsIsNWISPayload(parsed any) bool {
+	obj, ok := parsed.(map[string]any)
+	if !ok {
+		return false
+	}
+	if features, hasFeat := obj["features"].([]any); hasFeat && len(features) > 0 {
+		return false
+	}
+	if cols, hasCols := obj["collections"].([]any); hasCols && len(cols) > 0 {
+		return false
+	}
+	if wave2cSciencePlain(obj["id"], 80) != "" && obj["links"] != nil {
+		return false
+	}
+	_, hasValue := obj["value"].(map[string]any)
+	return hasValue
+}
+
 func wave2cScienceFormatUsgsWaterJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
 	if !ok || wave2cScienceIsGenericError(obj) {
@@ -1379,153 +1404,9 @@ func wave2cScienceFormatUsgsWaterJSON(parsed any, origURL string) (*DeclarativeF
 		}, true
 	}
 
-	// 2. NWIS WaterServices JSON (value.timeSeries[])
-	valObj, okVal := obj["value"].(map[string]any)
-	if !okVal || valObj == nil {
-		return nil, false
-	}
-	tsArr, okTS := valObj["timeSeries"].([]any)
-	if !okTS || len(tsArr) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	firstSiteName := ""
-	firstSiteCode := ""
-
-	for _, item := range tsArr {
-		if len(recs) >= wave2cScienceMaxRecords {
-			break
-		}
-		tsm, okTM := item.(map[string]any)
-		if !okTM {
-			continue
-		}
-		siteName := ""
-		siteCode := ""
-		var latOut, lonOut float64
-		hasCoords := false
-		if si, okSI := tsm["sourceInfo"].(map[string]any); okSI {
-			siteName = wave2cSciencePlain(si["siteName"], 200)
-			if scArr, okSC := si["siteCode"].([]any); okSC && len(scArr) > 0 {
-				if sc0, ok0 := scArr[0].(map[string]any); ok0 {
-					siteCode = wave2cSciencePlain(sc0["value"], 32)
-				}
-			}
-			if gl, okGL := si["geoLocation"].(map[string]any); okGL {
-				if gg, okGG := gl["geogLocation"].(map[string]any); okGG {
-					latOut, lonOut, hasCoords = wave2cScienceValidateCoords(gg["latitude"], gg["longitude"])
-				}
-			}
-		}
-		if firstSiteName == "" && siteName != "" {
-			firstSiteName = siteName
-			firstSiteCode = siteCode
-		}
-		varCode := ""
-		varName := ""
-		unitCode := ""
-		if vr, okVR := tsm["variable"].(map[string]any); okVR {
-			varName = wave2cSciencePlain(vr["variableName"], 160)
-			if vcArr, okVC := vr["variableCode"].([]any); okVC && len(vcArr) > 0 {
-				if vc0, ok0 := vcArr[0].(map[string]any); ok0 {
-					varCode = wave2cSciencePlain(vc0["value"], 32)
-				}
-			}
-			if un, okUN := vr["unit"].(map[string]any); okUN {
-				unitCode = wave2cSciencePlain(un["unitCode"], 32)
-			}
-		}
-		valsOuter, _ := tsm["values"].([]any)
-		var valStr, dtStr string
-		var numVal float64
-		hasNum := false
-		if len(valsOuter) > 0 {
-			if vBlock, okVB := valsOuter[0].(map[string]any); okVB {
-				if vInner, okVI := vBlock["value"].([]any); okVI && len(vInner) > 0 {
-					// Take most recent reading (last entry in series)
-					if lastObs, okLO := vInner[len(vInner)-1].(map[string]any); okLO {
-						dtStr = wave2cScienceNormalizeDate(jsonScalarToString(lastObs["dateTime"]))
-						if nv, okNV := wave2cScienceParseFloat(lastObs["value"]); okNV && nv > -999990 {
-							numVal = nv
-							hasNum = true
-							valStr = wave2cSciencePlain(lastObs["value"], 32)
-						}
-					}
-				}
-			}
-		}
-		if siteCode == "" && varCode == "" && valStr == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "usgs-water",
-			"kind":   "timeseries",
-		}
-		if siteCode != "" {
-			rec["siteCode"] = siteCode
-		}
-		if siteName != "" {
-			rec["siteName"] = siteName
-		}
-		if varCode != "" {
-			rec["parameterCode"] = varCode
-		}
-		if varName != "" {
-			rec["parameter"] = varName
-		}
-		if unitCode != "" {
-			rec["unit"] = unitCode
-		}
-		if hasNum {
-			rec["value"] = numVal
-		}
-		if dtStr != "" {
-			rec["dateTime"] = dtStr
-		}
-		if hasCoords {
-			rec["lat"] = latOut
-			rec["lon"] = lonOut
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2cScienceFirstNonEmpty(siteCode, "-"),
-			wave2cScienceFirstNonEmpty(varCode, varName, "-"),
-			wave2cScienceFirstNonEmpty(valStr, "-"),
-			wave2cScienceFirstNonEmpty(unitCode, "-"),
-			wave2cScienceFirstNonEmpty(dtStr, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "USGS Water Services Observations"
-	if firstSiteName != "" {
-		title = firstSiteName
-		if firstSiteCode != "" {
-			title = fmt.Sprintf("%s (USGS %s)", firstSiteName, firstSiteCode)
-		}
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Time Series**: %d of %d", len(recs), len(tsArr)),
-		"## Latest Readings\n\n" + formatDeclarativeGFMTable([]string{"Site", "Parameter", "Value", "Unit", "Observed"}, rows),
-	}
-	truncated := len(tsArr) > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Records:   recs,
-		Total:     wave2cScienceIntPtr(len(tsArr)),
-		Returned:  wave2cScienceIntPtr(len(recs)),
-		Truncated: wave2cScienceBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
+	// 2. NWIS WaterServices JSON (value.timeSeries[]) is served by the adapter's dslV2 route (PRIMITIVES-RFC P5);
+	// FormatWave2cScienceJSONDoc dispatches it before reaching this OGC-only formatter.
+	return nil, false
 }
 
 func wave2cScienceFormatUsgsWaterRDB(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {

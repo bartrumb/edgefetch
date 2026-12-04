@@ -25,8 +25,72 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/steam_store_json
-    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
+    dslV2:
+      source: { kind: json }
+      guard:
+        # P5: `*` unwraps the dynamic app-id key of `{"620": {"success": true, "data": {...}}}`.
+        requireWhen: [ { field: "*.success", op: equals, value: "true" } ]
+        requireVars: [ name ]
+      vars:
+        name: { paths: [ "*.data.name" ], steps: [ { op: stripTags } ], sliceMax: 240 }
+        appidData: { paths: [ "*.data.steam_appid" ], sliceMax: 24 }
+        appKey: { paths: [ "." ], format: object_keys, limit: 1, sliceMax: 24 }
+        appid: { coalesceVars: [ appidData, appKey ] }
+        appType: { paths: [ "*.data.type" ], steps: [ { op: stripTags } ], sliceMax: 32 }
+        devs:
+          paths: [ "*.data.developers" ]
+          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          dedupe: {}
+          limit: 6
+          join: ", "
+        pubs:
+          paths: [ "*.data.publishers" ]
+          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          dedupe: {}
+          limit: 6
+          join: ", "
+        # P5: `[*]` fans out over the genre objects; `each` keeps the whole list for dedupe / limit / join.
+        genres:
+          paths: [ "*.data.genres[*].description" ]
+          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          dedupe: {}
+          limit: 8
+          join: ", "
+        relDate: { paths: [ "*.data.release_date.date" ], steps: [ { op: stripTags } ], sliceMax: 48 }
+        freeLabel: { paths: [ "*.data.is_free" ], steps: [ { op: lookup, map: { "true": Free }, default: "" } ] }
+        priceFormatted: { paths: [ "*.data.price_overview.final_formatted" ], steps: [ { op: stripTags } ], sliceMax: 40 }
+        priceFinal: { paths: [ "*.data.price_overview.final" ], steps: [ { op: math, fn: div, args: [ ".", "100" ], decimals: 2 } ] }
+        priceCur: { paths: [ "*.data.price_overview.currency" ], steps: [ { op: stripTags } ], sliceMax: 8 }
+        priceCalc: { template: "{priceFinal} {priceCur}", whenVars: [ priceFinal ] }
+        price: { coalesceVars: [ freeLabel, priceFormatted, priceCalc ] }
+        metacritic: { paths: [ "*.data.metacritic.score" ], sliceMax: 16 }
+        desc: { paths: [ "*.data.short_description" ], steps: [ { op: stripTags } ], sliceMax: 1200 }
+        descShort: { coalesceVars: [ desc ], sliceMax: 260 }
+      emit:
+        titleTemplate: "{name}"
+        authorVar: devs
+        publishedTimeVar: relDate
+        descriptionVar: descShort
+        bullets:
+          - { label: Steam App ID, template: "{appid}" }
+          - { label: Type, template: "{appType}", whenVar: appType }
+          - { label: Developers, template: "{devs}", whenVar: devs }
+          - { label: Publishers, template: "{pubs}", whenVar: pubs }
+          - { label: Release Date, template: "{relDate}", whenVar: relDate }
+          - { label: Price, template: "{price}", whenVar: price }
+          - { label: Genres, template: "{genres}", whenVar: genres }
+          - { label: Metacritic, template: "{metacritic}", whenVar: metacritic }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+        recordFields:
+          appid: "{appid}"
+          title: "{name}"
+          price: "{price}"
+          developers: "{devs}"
+          genres: "{genres}"
+        recordTypes:
+          developers: { type: array, sep: ", " }
+          genres: { type: array, sep: ", " }
 
   - match:
       hosts:
@@ -43,8 +107,72 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/steam_store_json
-    justification: "Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records."
+    dslV2:
+      source: { kind: json }
+      guard:
+        # P5: `*` unwraps the dynamic app-id key of `{"620": {"success": true, "data": {...}}}`.
+        requireWhen: [ { field: "*.success", op: equals, value: "true" } ]
+        requireVars: [ name ]
+      vars:
+        name: { paths: [ "*.data.name" ], steps: [ { op: stripTags } ], sliceMax: 240 }
+        appidData: { paths: [ "*.data.steam_appid" ], sliceMax: 24 }
+        appKey: { paths: [ "." ], format: object_keys, limit: 1, sliceMax: 24 }
+        appid: { coalesceVars: [ appidData, appKey ] }
+        appType: { paths: [ "*.data.type" ], steps: [ { op: stripTags } ], sliceMax: 32 }
+        devs:
+          paths: [ "*.data.developers" ]
+          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          dedupe: {}
+          limit: 6
+          join: ", "
+        pubs:
+          paths: [ "*.data.publishers" ]
+          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          dedupe: {}
+          limit: 6
+          join: ", "
+        # P5: `[*]` fans out over the genre objects; `each` keeps the whole list for dedupe / limit / join.
+        genres:
+          paths: [ "*.data.genres[*].description" ]
+          each: { paths: [ _value ], steps: [ { op: stripTags } ], sliceMax: 100 }
+          dedupe: {}
+          limit: 8
+          join: ", "
+        relDate: { paths: [ "*.data.release_date.date" ], steps: [ { op: stripTags } ], sliceMax: 48 }
+        freeLabel: { paths: [ "*.data.is_free" ], steps: [ { op: lookup, map: { "true": Free }, default: "" } ] }
+        priceFormatted: { paths: [ "*.data.price_overview.final_formatted" ], steps: [ { op: stripTags } ], sliceMax: 40 }
+        priceFinal: { paths: [ "*.data.price_overview.final" ], steps: [ { op: math, fn: div, args: [ ".", "100" ], decimals: 2 } ] }
+        priceCur: { paths: [ "*.data.price_overview.currency" ], steps: [ { op: stripTags } ], sliceMax: 8 }
+        priceCalc: { template: "{priceFinal} {priceCur}", whenVars: [ priceFinal ] }
+        price: { coalesceVars: [ freeLabel, priceFormatted, priceCalc ] }
+        metacritic: { paths: [ "*.data.metacritic.score" ], sliceMax: 16 }
+        desc: { paths: [ "*.data.short_description" ], steps: [ { op: stripTags } ], sliceMax: 1200 }
+        descShort: { coalesceVars: [ desc ], sliceMax: 260 }
+      emit:
+        titleTemplate: "{name}"
+        authorVar: devs
+        publishedTimeVar: relDate
+        descriptionVar: descShort
+        bullets:
+          - { label: Steam App ID, template: "{appid}" }
+          - { label: Type, template: "{appType}", whenVar: appType }
+          - { label: Developers, template: "{devs}", whenVar: devs }
+          - { label: Publishers, template: "{pubs}", whenVar: pubs }
+          - { label: Release Date, template: "{relDate}", whenVar: relDate }
+          - { label: Price, template: "{price}", whenVar: price }
+          - { label: Genres, template: "{genres}", whenVar: genres }
+          - { label: Metacritic, template: "{metacritic}", whenVar: metacritic }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+        recordFields:
+          appid: "{appid}"
+          title: "{name}"
+          price: "{price}"
+          developers: "{devs}"
+          genres: "{genres}"
+        recordTypes:
+          developers: { type: array, sep: ", " }
+          genres: { type: array, sep: ", " }
 
   - match:
       hosts:

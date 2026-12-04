@@ -2,6 +2,7 @@ package dsl
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"sort"
 	"strconv"
@@ -900,11 +901,107 @@ type PaginationSpec struct {
 
 // ── Shared Bounded Value Navigation Helpers ─────────────────────────────────────────────────────
 
+// PRIMITIVES-RFC P5 path bounds.
+const (
+	// MaxPathFanOuts caps the number of `[*]` fan-outs in one path.
+	MaxPathFanOuts = 2
+	// MaxPathFanOutResults caps the flattened result list of a fan-out path.
+	MaxPathFanOutResults = MaxCollectionItems
+)
+
+// PathHasFanOut reports whether p contains a `[*]` fan-out (PRIMITIVES-RFC P5).
+func PathHasFanOut(p string) bool {
+	return strings.Contains(p, "[*]")
+}
+
+// ValidatePathExpr checks the PRIMITIVES-RFC P5 bounds of one path expression: at most
+// MaxPathFanOuts `[*]` fan-outs, and at most one `[*]` per segment chain (`[*][*]` is rejected).
+// It mirrors validateDslV2PathExpr in hub/scripts/adapter-schema-and-docs.mjs.
+func ValidatePathExpr(p string) error {
+	if n := strings.Count(p, "[*]"); n > MaxPathFanOuts {
+		return fmt.Errorf("path %q has %d [*] fan-outs (max %d)", p, n, MaxPathFanOuts)
+	}
+	if strings.Contains(p, "[*][*]") {
+		return fmt.Errorf("path %q chains [*][*]; use one [*] per segment", p)
+	}
+	return nil
+}
+
+// FirstNonEmptyPathValue returns v unchanged unless it is a fan-out list, in which case it returns the
+// first element that is a non-blank scalar or a non-empty object/array (PRIMITIVES-RFC P5 `paths` rule).
+func FirstNonEmptyPathValue(v any) any {
+	arr, ok := v.([]any)
+	if !ok {
+		return v
+	}
+	for _, el := range arr {
+		switch t := el.(type) {
+		case nil:
+			continue
+		case map[string]any:
+			if len(t) > 0 {
+				return el
+			}
+		case []any:
+			if len(t) > 0 {
+				return el
+			}
+		default:
+			if strings.TrimSpace(ScalarToString(el)) != "" {
+				return el
+			}
+		}
+	}
+	return nil
+}
+
+// resolvePathIndex parses an array index segment; negative indices count from the end (P5 `[-1]` / `.-1`).
+func resolvePathIndex(s string, n int) (int, bool) {
+	idx, err := strconv.Atoi(s)
+	if err != nil {
+		return 0, false
+	}
+	if idx < 0 {
+		idx += n
+	}
+	if idx < 0 || idx >= n {
+		return 0, false
+	}
+	return idx, true
+}
+
+// firstSortedKeyValue returns the value of the lexically smallest key without allocating (P5 `*` segment).
+func firstSortedKeyValue(m map[string]any) any {
+	first := ""
+	found := false
+	for k := range m {
+		if !found || k < first {
+			first, found = k, true
+		}
+	}
+	if !found {
+		return nil
+	}
+	return m[first]
+}
+
 // GetByDotPath navigates nested `map[string]any` and `[]any` values using dot-separated segments
 // AND bracket indices (both `items.0.title` and `items[0].title` or `[0].title` are supported in O(pathLen)).
 // Keys containing literal `.` (e.g. `"01. symbol"`) are resolved via direct map lookup when the remaining
 // suffix matches an existing property on the current object.
+//
+// PRIMITIVES-RFC P5 extensions:
+//   - `[-1]` / `.-1`: negative indices count from the end.
+//   - `[*]`: fans out over every array element, resolves the rest of the path per element, and flattens
+//     one level (an element result that is itself an array contributes its elements). Nil results are
+//     dropped; the list is capped at MaxPathFanOutResults; an empty fan-out yields nil. At most
+//     MaxPathFanOuts fan-outs are honoured per path (deeper ones yield nil).
+//   - `*` as a map segment: the value of the first key in sorted order (a literal `"*"` key wins).
 func GetByDotPath(root any, dotPath string) any {
+	return getByDotPath(root, dotPath, 0)
+}
+
+func getByDotPath(root any, dotPath string, fanOuts int) any {
 	if dotPath == "" || root == nil {
 		return root
 	}
@@ -932,8 +1029,11 @@ func GetByDotPath(root any, dotPath string) any {
 			if !ok {
 				return nil
 			}
-			idx, err := strconv.Atoi(idxStr)
-			if err != nil || idx < 0 || idx >= len(arr) {
+			if idxStr == "*" {
+				return fanOutPath(arr, dotPath[i:], fanOuts)
+			}
+			idx, okIdx := resolvePathIndex(idxStr, len(arr))
+			if !okIdx {
 				return nil
 			}
 			cur = arr[idx]
@@ -946,10 +1046,14 @@ func GetByDotPath(root any, dotPath string) any {
 		seg := dotPath[segStart:i]
 		switch typed := cur.(type) {
 		case map[string]any:
-			cur = typed[seg]
+			if v, has := typed[seg]; has || seg != "*" {
+				cur = v
+			} else {
+				cur = firstSortedKeyValue(typed)
+			}
 		case []any:
-			idx, err := strconv.Atoi(seg)
-			if err != nil || idx < 0 || idx >= len(typed) {
+			idx, okIdx := resolvePathIndex(seg, len(typed))
+			if !okIdx {
 				return nil
 			}
 			cur = typed[idx]
@@ -958,6 +1062,39 @@ func GetByDotPath(root any, dotPath string) any {
 		}
 	}
 	return cur
+}
+
+// fanOutPath resolves rest against every element of arr and flattens one level (PRIMITIVES-RFC P5 `[*]`).
+func fanOutPath(arr []any, rest string, fanOuts int) any {
+	if fanOuts >= MaxPathFanOuts {
+		return nil
+	}
+	var out []any
+	for _, el := range arr {
+		if len(out) >= MaxPathFanOutResults {
+			break
+		}
+		v := getByDotPath(el, rest, fanOuts+1)
+		if v == nil {
+			continue
+		}
+		if sub, isArr := v.([]any); isArr {
+			for _, sv := range sub {
+				if len(out) >= MaxPathFanOutResults {
+					break
+				}
+				if sv != nil {
+					out = append(out, sv)
+				}
+			}
+			continue
+		}
+		out = append(out, v)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // ScalarToString converts a normalized JSON/DSL scalar (`string`, `json.Number`, `float64`, `int`, `int64`, `bool`) to string.

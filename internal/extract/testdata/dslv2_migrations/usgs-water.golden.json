@@ -1,0 +1,444 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "POTOMAC RIVER NEAR WASH, DC LITTLE FALLS PUMP STA (USGS 01646500)",
+      "markdown": "# POTOMAC RIVER NEAR WASH, DC LITTLE FALLS PUMP STA (USGS 01646500)\n\n- **Time Series**: 1 of 1\n\n## Latest Readings\n\n| Site | Parameter | Value | Unit | Observed |\n| --- | --- | --- | --- | --- |\n| 01646500 | 00060 | 4820 | ft3/s | 2026-11-28T05:30:00.000-05:00 |",
+      "records": [
+        {
+          "dateTime": "2026-11-28T05:30:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 38.94977778,
+          "lon": -77.12763889,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01646500",
+          "siteName": "POTOMAC RIVER NEAR WASH, DC LITTLE FALLS PUMP STA",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 4820
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudfront-403-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-timeseries",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "nwis-site-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SAMPLE CREEK [EAST FORK] NEAR TESTVILLE, ST (USGS 09380000)",
+      "markdown": "# SAMPLE CREEK \\[EAST FORK\\] NEAR TESTVILLE, ST (USGS 09380000)\n\n- **Time Series**: 3 of 4\n\n## Latest Readings\n\n| Site | Parameter | Value | Unit | Observed |\n| --- | --- | --- | --- | --- |\n| 09380000 | 00060 | 1250.5 | ft3/s | 2026-11-28T05:30:00.000-07:00 |\n| 09380000 | 00065 | - | ft | 2026-11-28T05:30:00.000-07:00 |\n| 09402500 | Temperature, water, °C | 0 | deg C | 2026-11-28T06:00:00.000-07:00 |",
+      "records": [
+        {
+          "dateTime": "2026-11-28T05:30:00.000-07:00",
+          "kind": "timeseries",
+          "lat": 36.86472,
+          "lon": -111.58806,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "09380000",
+          "siteName": "SAMPLE CREEK [EAST FORK] NEAR TESTVILLE, ST",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 1250.5
+        },
+        {
+          "dateTime": "2026-11-28T05:30:00.000-07:00",
+          "kind": "timeseries",
+          "lat": 36.86472,
+          "lon": -111.58806,
+          "parameter": "Gage height, ft",
+          "parameterCode": "00065",
+          "siteCode": "09380000",
+          "siteName": "SAMPLE CREEK [EAST FORK] NEAR TESTVILLE, ST",
+          "source": "usgs-water",
+          "unit": "ft"
+        },
+        {
+          "dateTime": "2026-11-28T06:00:00.000-07:00",
+          "kind": "timeseries",
+          "parameter": "Temperature, water, °C",
+          "siteCode": "09402500",
+          "siteName": "EXAMPLE RIVER BELOW DEMO DAM",
+          "source": "usgs-water",
+          "unit": "deg C",
+          "value": 0
+        }
+      ],
+      "total": 4,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "nwis-site-multi.json",
+    "case": "negative:http-500-error-json",
+    "ok": false
+  },
+  {
+    "fixture": "nwis-truncated.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DEMO BROOK SITE 00 (USGS 01000000)",
+      "markdown": "# DEMO BROOK SITE 00 (USGS 01000000)\n\n- **Time Series**: 25 of 27\n\n## Latest Readings\n\n| Site | Parameter | Value | Unit | Observed |\n| --- | --- | --- | --- | --- |\n| 01000000 | 00060 | 100 | ft3/s | 2026-11-28T00:00:00.000-05:00 |\n| 01000001 | 00060 | 101 | ft3/s | 2026-11-28T01:00:00.000-05:00 |\n| 01000002 | 00060 | 102 | ft3/s | 2026-11-28T02:00:00.000-05:00 |\n| 01000003 | 00060 | 103 | ft3/s | 2026-11-28T03:00:00.000-05:00 |\n| 01000004 | 00060 | 104 | ft3/s | 2026-11-28T04:00:00.000-05:00 |\n| 01000005 | 00060 | 105 | ft3/s | 2026-11-28T05:00:00.000-05:00 |\n| 01000006 | 00060 | 106 | ft3/s | 2026-11-28T06:00:00.000-05:00 |\n| 01000007 | 00060 | 107 | ft3/s | 2026-11-28T07:00:00.000-05:00 |\n| 01000008 | 00060 | 108 | ft3/s | 2026-11-28T08:00:00.000-05:00 |\n| 01000009 | 00060 | 109 | ft3/s | 2026-11-28T09:00:00.000-05:00 |\n| 01000010 | 00060 | 110 | ft3/s | 2026-11-28T00:00:00.000-05:00 |\n| 01000011 | 00060 | 111 | ft3/s | 2026-11-28T01:00:00.000-05:00 |\n| 01000012 | 00060 | 112 | ft3/s | 2026-11-28T02:00:00.000-05:00 |\n| 01000013 | 00060 | 113 | ft3/s | 2026-11-28T03:00:00.000-05:00 |\n| 01000014 | 00060 | 114 | ft3/s | 2026-11-28T04:00:00.000-05:00 |\n| 01000015 | 00060 | 115 | ft3/s | 2026-11-28T05:00:00.000-05:00 |\n| 01000016 | 00060 | 116 | ft3/s | 2026-11-28T06:00:00.000-05:00 |\n| 01000017 | 00060 | 117 | ft3/s | 2026-11-28T07:00:00.000-05:00 |\n| 01000018 | 00060 | 118 | ft3/s | 2026-11-28T08:00:00.000-05:00 |\n| 01000019 | 00060 | 119 | ft3/s | 2026-11-28T09:00:00.000-05:00 |\n| 01000020 | 00060 | 120 | ft3/s | 2026-11-28T00:00:00.000-05:00 |\n| 01000021 | 00060 | 121 | ft3/s | 2026-11-28T01:00:00.000-05:00 |\n| 01000022 | 00060 | 122 | ft3/s | 2026-11-28T02:00:00.000-05:00 |\n| 01000023 | 00060 | 123 | ft3/s | 2026-11-28T03:00:00.000-05:00 |\n| 01000024 | 00060 | 124 | ft3/s | 2026-11-28T04:00:00.000-05:00 |",
+      "records": [
+        {
+          "dateTime": "2026-11-28T00:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40,
+          "lon": -75,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000000",
+          "siteName": "DEMO BROOK SITE 00",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 100
+        },
+        {
+          "dateTime": "2026-11-28T01:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.01,
+          "lon": -75.01,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000001",
+          "siteName": "DEMO BROOK SITE 01",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 101
+        },
+        {
+          "dateTime": "2026-11-28T02:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.02,
+          "lon": -75.02,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000002",
+          "siteName": "DEMO BROOK SITE 02",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 102
+        },
+        {
+          "dateTime": "2026-11-28T03:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.03,
+          "lon": -75.03,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000003",
+          "siteName": "DEMO BROOK SITE 03",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 103
+        },
+        {
+          "dateTime": "2026-11-28T04:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.04,
+          "lon": -75.04,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000004",
+          "siteName": "DEMO BROOK SITE 04",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 104
+        },
+        {
+          "dateTime": "2026-11-28T05:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.05,
+          "lon": -75.05,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000005",
+          "siteName": "DEMO BROOK SITE 05",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 105
+        },
+        {
+          "dateTime": "2026-11-28T06:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.06,
+          "lon": -75.06,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000006",
+          "siteName": "DEMO BROOK SITE 06",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 106
+        },
+        {
+          "dateTime": "2026-11-28T07:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.07,
+          "lon": -75.07,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000007",
+          "siteName": "DEMO BROOK SITE 07",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 107
+        },
+        {
+          "dateTime": "2026-11-28T08:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.08,
+          "lon": -75.08,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000008",
+          "siteName": "DEMO BROOK SITE 08",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 108
+        },
+        {
+          "dateTime": "2026-11-28T09:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.09,
+          "lon": -75.09,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000009",
+          "siteName": "DEMO BROOK SITE 09",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 109
+        },
+        {
+          "dateTime": "2026-11-28T00:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.1,
+          "lon": -75.1,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000010",
+          "siteName": "DEMO BROOK SITE 10",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 110
+        },
+        {
+          "dateTime": "2026-11-28T01:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.11,
+          "lon": -75.11,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000011",
+          "siteName": "DEMO BROOK SITE 11",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 111
+        },
+        {
+          "dateTime": "2026-11-28T02:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.12,
+          "lon": -75.12,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000012",
+          "siteName": "DEMO BROOK SITE 12",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 112
+        },
+        {
+          "dateTime": "2026-11-28T03:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.13,
+          "lon": -75.13,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000013",
+          "siteName": "DEMO BROOK SITE 13",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 113
+        },
+        {
+          "dateTime": "2026-11-28T04:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.14,
+          "lon": -75.14,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000014",
+          "siteName": "DEMO BROOK SITE 14",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 114
+        },
+        {
+          "dateTime": "2026-11-28T05:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.15,
+          "lon": -75.15,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000015",
+          "siteName": "DEMO BROOK SITE 15",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 115
+        },
+        {
+          "dateTime": "2026-11-28T06:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.16,
+          "lon": -75.16,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000016",
+          "siteName": "DEMO BROOK SITE 16",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 116
+        },
+        {
+          "dateTime": "2026-11-28T07:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.17,
+          "lon": -75.17,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000017",
+          "siteName": "DEMO BROOK SITE 17",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 117
+        },
+        {
+          "dateTime": "2026-11-28T08:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.18,
+          "lon": -75.18,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000018",
+          "siteName": "DEMO BROOK SITE 18",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 118
+        },
+        {
+          "dateTime": "2026-11-28T09:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.19,
+          "lon": -75.19,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000019",
+          "siteName": "DEMO BROOK SITE 19",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 119
+        },
+        {
+          "dateTime": "2026-11-28T00:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.2,
+          "lon": -75.2,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000020",
+          "siteName": "DEMO BROOK SITE 20",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 120
+        },
+        {
+          "dateTime": "2026-11-28T01:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.21,
+          "lon": -75.21,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000021",
+          "siteName": "DEMO BROOK SITE 21",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 121
+        },
+        {
+          "dateTime": "2026-11-28T02:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.22,
+          "lon": -75.22,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000022",
+          "siteName": "DEMO BROOK SITE 22",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 122
+        },
+        {
+          "dateTime": "2026-11-28T03:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.23,
+          "lon": -75.23,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000023",
+          "siteName": "DEMO BROOK SITE 23",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 123
+        },
+        {
+          "dateTime": "2026-11-28T04:00:00.000-05:00",
+          "kind": "timeseries",
+          "lat": 40.24,
+          "lon": -75.24,
+          "parameter": "Streamflow, ft³/s",
+          "parameterCode": "00060",
+          "siteCode": "01000024",
+          "siteName": "DEMO BROOK SITE 24",
+          "source": "usgs-water",
+          "unit": "ft3/s",
+          "value": 124
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  }
+]

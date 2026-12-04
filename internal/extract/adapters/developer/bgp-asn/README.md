@@ -19,7 +19,7 @@ Extracts BGP ASN overview and prefix announcements from RIPEstat JSON APIs and H
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `bgp-asn` | hosts: `stat.ripe.net`, prefix: `/data/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bgp-asn` | hosts: `bgp.he.net` | `legacy/bgp_he_html` ([wave3SecExtractBGPHEHTML](../../../wave3_security_intel.go#L3108-L3168)) | Migrate me: `needs-primitive:html-table-kv` — Slices >4 MiB bgp.he.net HTML under 50ms and enforces full-document word-boundary Invalid AS rejection past 64 KiB. |
+| `html` | `bgp-asn` | hosts: `bgp.he.net` | `legacy/bgp_he_html` ([wave3SecExtractBGPHEHTML](../../../wave3_security_intel.go#L3213-L3273)) | Migrate me: `needs-primitive:html-table-kv` — Slices >4 MiB bgp.he.net HTML under 50ms and enforces full-document word-boundary Invalid AS rejection past 64 KiB. |
 
 ## Fixtures & Testing
 

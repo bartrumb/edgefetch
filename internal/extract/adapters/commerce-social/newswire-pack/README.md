@@ -18,8 +18,8 @@ Extracts PR Newswire, Business Wire, and GlobeNewswire RSS feeds and NewsArticle
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `newswire-pack` | prefix: `/rss/` \| prefix: `/RssFeed/` \| prefix: `/feed/` \| `*` | `legacy/newswire_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L195-L220)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml and npr_pbs_rss_xml routes (0 Go LOC removable). |
-| `html` | `newswire-pack` | `*` | `legacy/newswire_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1572-L1704)) | Migrate me: `needs-primitive:html-select-all` — Delegates PR Newswire, Business Wire, and GlobeNewswire release bodies to Go Readability engine. |
+| `twin` | `newswire-pack` | prefix: `/rss/` \| prefix: `/RssFeed/` \| prefix: `/feed/` \| `*` | `legacy/newswire_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L198-L223)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml and npr_pbs_rss_xml routes (0 Go LOC removable). |
+| `html` | `newswire-pack` | `*` | `legacy/newswire_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1698-L1830)) | Migrate me: `needs-primitive:html-select-all` — Delegates PR Newswire, Business Wire, and GlobeNewswire release bodies to Go Readability engine. |
 
 ## Fixtures & Testing
 

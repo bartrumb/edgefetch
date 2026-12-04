@@ -10019,6 +10019,42 @@ async function storeScreenshotArtifactIfEnabled(params: {
   }
 }
 
+function sniffScreenshotMimeType(bytes: Uint8Array): 'image/png' | 'image/jpeg' {
+  return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? 'image/jpeg' : 'image/png';
+}
+
+/**
+ * Stores each per-action screenshot (PNG, or JPEG for annotated `observe` captures) as a transient private R2 artifact,
+ * like `screenshotBase64`, so MCP can return refs instead of megabytes of inline base64. The refs keep the order of
+ * `shots`; when any one fails to store, no refs are returned and callers keep the inline screenshots.
+ */
+async function storeActionScreenshotArtifacts(params: {
+  shots: string[];
+  bucket?: R2Bucket;
+  userId: string;
+}): Promise<Array<{ artifactId: string; mimeType: 'image/png' | 'image/jpeg'; bytes: number }> | undefined> {
+  const { shots, bucket, userId } = params;
+  if (!bucket || shots.length === 0) return undefined;
+  const refs: Array<{ artifactId: string; mimeType: 'image/png' | 'image/jpeg'; bytes: number }> = [];
+  for (const shot of shots) {
+    const trimmed = shot.trim();
+    if (!trimmed || trimmed.length > Math.ceil((MAX_ARTIFACT_CONTENT_BYTES * 4) / 3) + 16) return undefined;
+    try {
+      const bin = atob(trimmed);
+      if (bin.length === 0 || bin.length > MAX_ARTIFACT_CONTENT_BYTES) return undefined;
+      const imgBytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        imgBytes[i] = bin.charCodeAt(i);
+      }
+      const stored = await writeArtifactToR2({ bucket, rawBytes: imgBytes, retention: 'transient', userId, privateOnly: true });
+      refs.push({ artifactId: stored.blobSha256, mimeType: sniffScreenshotMimeType(imgBytes), bytes: imgBytes.byteLength });
+    } catch {
+      return undefined;
+    }
+  }
+  return refs;
+}
+
 const MAX_ACTION_SCREENSHOTS = 16;
 const MAX_SINGLE_ACTION_SCREENSHOT_CHARS = 4 * 1024 * 1024;
 const MAX_TOTAL_ACTION_SCREENSHOTS_CHARS = 8 * 1024 * 1024;
@@ -10580,6 +10616,11 @@ export async function executeInteractCall(params: {
           privateOnly: true,
         })
       : undefined;
+  const interactActionScreenshots = includeScreenshots ? capActionScreenshots(item.actionScreenshots) : [];
+  const interactActionScreenshotArtifacts =
+    interactActionScreenshots.length > 0 && env.ARTIFACTS
+      ? await storeActionScreenshotArtifacts({ shots: interactActionScreenshots, bucket: env.ARTIFACTS, userId })
+      : undefined;
 
   const interactBlockedTrackers =
     typeof item.blockedTrackers === 'number' && Number.isFinite(item.blockedTrackers)
@@ -10623,12 +10664,8 @@ export async function executeInteractCall(params: {
             ...(interactScreenshotArtifact ?? {}),
           }
         : {}),
-      ...(includeScreenshots && Array.isArray(item.actionScreenshots)
-        ? (() => {
-            const capped = capActionScreenshots(item.actionScreenshots);
-            return capped.length > 0 ? { actionScreenshots: capped } : {};
-          })()
-        : {}),
+      ...(interactActionScreenshots.length > 0 ? { actionScreenshots: interactActionScreenshots } : {}),
+      ...(interactActionScreenshotArtifacts ? { actionScreenshotArtifacts: interactActionScreenshotArtifacts } : {}),
       metadata: {
         title: sanitizeScrapedMetadataField(
           extracted?.title || (typeof item.title === 'string' && item.title ? decodeHtmlEntities(item.title) : undefined) || fallbackTitle,

@@ -99,6 +99,19 @@ interface ActiveJsPackRecord {
   expiresAtMs: number;
   manifestCount: number;
   warnedExpired: boolean;
+  testNarrowingBaselineManifests?: CompiledManifestBundle['manifests'];
+}
+
+export interface PackLoadOptions {
+  now?: Date | string;
+  engineVersion?: string;
+  env?: PackEnvFlags;
+  /**
+   * Test-only: the baseline Go's narrow-only and match-capture gates compare this load against, in place of the
+   * embedded compiled.json (`extract.SetPackNarrowingBaselineForTests`). Lets the frozen cross-language
+   * `pack_vectors.json` activate in the hub exactly as it does in Go.
+   */
+  testNarrowingBaselineManifests?: CompiledManifestBundle['manifests'];
 }
 
 const utf8Encoder = new TextEncoder();
@@ -145,6 +158,9 @@ function ensureWasmInitHookRegistered(): void {
       {
         envelope: activeJsPack.envelope,
         nowRFC3339: activeJsPack.envelope.issuedAt,
+        ...(activeJsPack.testNarrowingBaselineManifests
+          ? { testNarrowingBaselineManifests: activeJsPack.testNarrowingBaselineManifests }
+          : {}),
       },
       activeJsPack.verifiedJsonBytes,
     );
@@ -910,7 +926,11 @@ export async function verifyPackGzipCryptographic(
   return { ok: true, status: '', rawJson: gzRes.raw, envelope: env };
 }
 
-function activateVerifiedPackInJsMirror(rawJsonBytes: Uint8Array, env: PackEnvelope): void {
+function activateVerifiedPackInJsMirror(
+  rawJsonBytes: Uint8Array,
+  env: PackEnvelope,
+  testNarrowingBaselineManifests?: CompiledManifestBundle['manifests'],
+): void {
   const bundle = JSON.parse(utf8Decoder.decode(rawJsonBytes)) as CompiledManifestBundle;
   const manifests = Array.isArray(bundle.manifests) ? bundle.manifests : [];
   swapRegisteredDeclarativeAdaptersFromPack(manifests);
@@ -923,6 +943,7 @@ function activateVerifiedPackInJsMirror(rawJsonBytes: Uint8Array, env: PackEnvel
     expiresAtMs: Date.parse(env.expiresAt),
     manifestCount: manifests.length,
     warnedExpired: false,
+    ...(testNarrowingBaselineManifests ? { testNarrowingBaselineManifests } : {}),
   };
   ensureWasmInitHookRegistered();
 }
@@ -934,7 +955,7 @@ function activateVerifiedPackInJsMirror(rawJsonBytes: Uint8Array, env: PackEnvel
 export function loadVerifiedAdapterPackBytes(
   verifiedJsonBytes: Uint8Array,
   envelope: PackEnvelope,
-  opts?: { now?: Date | string; engineVersion?: string; env?: PackEnvFlags },
+  opts?: PackLoadOptions,
 ): PackLoadResult {
   if (isRemotePacksKillSwitchActive(opts?.env)) {
     revertJsAndWasmPackToBaseline();
@@ -962,11 +983,14 @@ export function loadVerifiedAdapterPackBytes(
       hasEnvOverrides,
       disableRemotePacks: opts?.env?.EDGEFETCH_DISABLE_REMOTE_PACKS ?? '',
       enableRemotePacks: opts?.env?.EDGEFETCH_ENABLE_REMOTE_PACKS ?? '',
+      ...(opts?.testNarrowingBaselineManifests
+        ? { testNarrowingBaselineManifests: opts.testNarrowingBaselineManifests }
+        : {}),
     },
     verifiedJsonBytes,
   );
   if (res.ok && res.status === 'activated') {
-    activateVerifiedPackInJsMirror(verifiedJsonBytes, envelope);
+    activateVerifiedPackInJsMirror(verifiedJsonBytes, envelope, opts?.testNarrowingBaselineManifests);
   }
   return res;
 }
@@ -977,7 +1001,7 @@ export function loadVerifiedAdapterPackBytes(
 export async function verifyAndLoadAdapterPack(
   gzPayload: Uint8Array,
   rawSigJson: string | Uint8Array,
-  opts?: { now?: Date | string; engineVersion?: string; env?: PackEnvFlags },
+  opts?: PackLoadOptions,
 ): Promise<PackLoadResult> {
   const cryptoRes = await verifyPackGzipCryptographic(gzPayload, rawSigJson, opts?.env);
   if (!cryptoRes.ok || !cryptoRes.rawJson || !cryptoRes.envelope) {

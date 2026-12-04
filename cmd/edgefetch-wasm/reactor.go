@@ -932,9 +932,19 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			DisableRemotePacks string               `json:"disableRemotePacks"`
 			EnableRemotePacks  string               `json:"enableRemotePacks"`
 			HasEnvOverrides    bool                 `json:"hasEnvOverrides"`
+			// TestNarrowingBaselineManifests swaps the narrow-only/match-capture baseline for this call only, so the
+			// hub runs the frozen pack_vectors.json against the same frozen baseline as Go (test-only).
+			TestNarrowingBaselineManifests []extract.DeclarativeAdapterManifest `json:"testNarrowingBaselineManifests"`
 		}
 		if err := json.Unmarshal(env.Meta, &p); err != nil {
 			return nil, err
+		}
+		if len(p.TestNarrowingBaselineManifests) > 0 {
+			restoreBase, bErr := extract.SetPackNarrowingBaselineForTests(p.TestNarrowingBaselineManifests)
+			if bErr != nil {
+				return nil, bErr
+			}
+			defer restoreBase()
 		}
 		now := time.Now().UTC()
 		if strings.TrimSpace(p.NowRFC3339) != "" {

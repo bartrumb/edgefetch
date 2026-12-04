@@ -21,7 +21,7 @@
 | `internal/catalog/wave*.go` Footprint | 4586 LOC | 2 files · 56 functions · 146,714 bytes |
 | `wave*` Guard/Regex Copies Audited | 16 | 624 total LOC across 15 guard & regex roles |
 | Duplicate Clusters Detected | 57 | 8 removable functions · 733 removable LOC (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 505 | 511 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 515 | 521 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 
@@ -62,6 +62,44 @@
 | `needs-primitive:lookup-switch` | 1 | 1 |
 | `needs-primitive:number-format` | 1 | 1 |
 | `needs-primitive:slug-case-format` | 1 | 1 |
+
+### DSL v2 Migration Status
+
+> DSL v2 (`dsl: 2`) already implements 21 of the 21 classifier primitives above (see `cmd/adapterinv/dslv2_coverage.go`). An entry point is `needs-migration` when every primitive it needs exists in DSL v2, and `needs-new-primitive` when it needs a capability DSL v2 lacks (an uncovered primitive, or a gap from `docs/dsl/PRIMITIVES-RFC.md` detected in its Go code).
+
+| Migration Status | Go Entry Points | % of Entry Points | Go-Backed Routes | % of Go-Backed Routes |
+| --- | ---: | ---: | ---: | ---: |
+| `needs-migration` (expressible in DSL v2 today) | 443 | 68.79% | 558 | 65.03% |
+| `needs-new-primitive` (DSL v2 lacks a capability) | 154 | 23.91% | 259 | 30.19% |
+| `needs-code` (irreducible procedural Go) | 47 | 7.30% | 41 | 4.78% |
+
+#### Top Migration Blockers (by Go-backed routes)
+
+| Rank | Blocker | Kind | Entry Points | Routes | Description | Examples |
+| ---: | --- | --- | ---: | ---: | --- | --- |
+| 1 | `typed-record-fields` | new-primitive | 143 | 242 | Structured Records with number, bool, array, or object values; DSL v2 `recordFields` are string templates only (RFC P1) | `htmlMode:auto_dealer_html`, `htmlMode:auto_parts_fitment_html`, `htmlMode:bandcamp_html`, `htmlMode:bicycle_brake_docs_html` |
+| 2 | `regex-capture-step` | new-primitive | 10 | 15 | Regex capture or replace on a JSON/text/XML value; DSL v2 `regexExtract` reads the raw HTML body only (RFC P2 `regex`) | `commerceMode:saleor_graphql`, `jsonMode:irs_teos_json`, `jsonMode:nps_json`, `jsonMode:propublica_nonprofit_json` |
+| 3 | `arithmetic-step` | new-primitive | 5 | 9 | Arithmetic between two computed numbers (ratios, differences, sums); DSL v2 formatters only scale by a constant (RFC P2 `math`) | `jsonMode:bestbuy_json`, `jsonMode:ebay_json`, `jsonMode:etsy_json`, `jsonMode:okendo_reviews` |
+| 4 | `needs-code:complex-graph-or-state-machine` | code | 28 | 29 | Recursive tree walks, schema-agnostic auto-renderers, or multi-pass state machines | `htmlMode:bosch_help_html`, `htmlMode:civitai_html`, `htmlMode:helpscout_docs_html`, `htmlMode:intercom_help_html` |
+| 5 | `needs-code:streaming-partial-json` | code | 5 | 7 | Streaming JSON token decoding of bodies larger than the DSL JSON byte cap | `htmlMode:puppet_forge_html`, `jsonMode:cms_mrf_json`, `jsonMode:sec_xbrl_frames_json`, `textMode:apis_guru_list_bounded` |
+| 6 | `needs-code:custom-markup-parser` | code | 12 | 4 | Hand-written line or markup-dialect parsers (security.txt, BBCode, KML) | `textMode:boarddocs_text`, `textMode:cms_hpt_txt`, `textMode:opengtindb_text`, `textMode:security_txt_text` |
+| 7 | `needs-code:cryptographic-or-checksum` | code | 1 | 1 | Check-digit or checksum math (GTIN/GS1); RFC P8 would cover the GTIN case | `htmlMode:used_bikes_shopify_html` |
+| 8 | `needs-code:binary-or-pdf` | code | 1 | 0 | Binary formats (PDF, zip/gzip sniffing) decoded in Go | `universalEngine:universal_pdf_text` |
+
+#### Top Migration Targets (expressible in DSL v2 today, by routes)
+
+| Rank | Entry Point | Function | Kind | Routes | Adapters | DSL v2 Features |
+| ---: | --- | --- | --- | ---: | ---: | --- |
+| 1 | `jsonMode:headless_cms_doc` | `formatHeadlessCMSDoc` | jsonMode | 6 | 1 | `fallback`, `op:case`, `op:formatDate`, `op:slugToTitle`, `variants[].when` |
+| 2 | `textMode:edge_cloud_changelog_xml` | `wave2dDevFormatChangelogFeedXML` | textMode | 6 | 1 | `op:case`, `op:formatDate`, `op:lookup`, `op:slugToTitle`, `op:when`, `source.xml.fields`, `source.xml.namespaces` |
+| 3 | `jsonMode:lemmy_json` | `wave3CommFormatLemmyJSON` | jsonMode | 5 | 1 | `fallback`, `op:formatDate`, `variants[].when` |
+| 4 | `jsonMode:sam_gov_json` | `wave2cMoneyFormatSAMGovJSON` | jsonMode | 5 | 1 | `fallback`, `op:formatCurrency`, `op:formatDate`, `variants[].when` |
+| 5 | `textMode:newsletter_rss_xml` | `FormatWave2dMediaVideoTextDoc` | textMode | 5 | 1 | `fallback`, `op:case`, `op:formatDate`, `op:lookup`, `op:slugToTitle`, `op:when`, `source.xml.fields`, `source.xml.namespaces`, `variants[].when` |
+| 6 | `jsonMode:fcc_uls_json` | `wave3K1FormatFCCULSJSON` | jsonMode | 4 | 1 | `op:formatDate`, `op:formatNumber` |
+| 7 | `jsonMode:ncaa_espn_json` | `wave2UpgradedFormatNcaaEspnJSON` | jsonMode | 4 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
+| 8 | `jsonMode:uspto_patentsview_json` | `wave2cIpFormatPatentsViewJSON` | jsonMode | 4 | 1 | `fallback`, `op:formatDate`, `variants[].when` |
+| 9 | `commerceMode:shopify_catalog_page` | `formatCommerceTwinGo[case:shopify_catalog_page]` | commerceMode | 3 | 2 | `op:formatDate` |
+| 10 | `commerceMode:oracle_commerce_product` | `catalog.FormatOracleCommerceProductJSON` | commerceMode | 3 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
 
 ## 3. Top 20 Missing Cross-Compatible DSL Primitives & Cumulative Unlock Curve
 

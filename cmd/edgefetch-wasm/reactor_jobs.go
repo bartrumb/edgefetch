@@ -84,6 +84,16 @@ func handlePhase2JobsRawRPC(op string, meta json.RawMessage, rawStr string) (any
 			}),
 		}, true, nil
 
+	case "jobs_filter_json_records_raw":
+		// K2 (R8): scrape format "json" keeps JSON as JSON (jsonFilter returns matching records as a JSON array).
+		var m struct {
+			JSONFilter string `json:"jsonFilter"`
+		}
+		if len(meta) > 0 {
+			_ = json.Unmarshal(meta, &m)
+		}
+		return map[string]any{"result": jobs.FilterJSONRecordsRaw(rawStr, m.JSONFilter)}, true, nil
+
 	case "jobs_has_executable_script":
 		return map[string]any{
 			"hasScript": jobs.HasExecutableScriptTag(rawStr),

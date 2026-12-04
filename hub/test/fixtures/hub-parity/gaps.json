@@ -2,13 +2,9 @@
   "about": "Differences between the node's answers (cmd/edgefetch/hub_parity_test.go) and the Cloudflare hub's (golden.json). Generated; do not edit by hand. Phase 2 is done when this is empty.",
   "gaps": {
     "mcp tools/list": [
-      "extra $[] \"call_connected_mcp\"",
-      "extra $[] \"discover_mcp_servers\"",
       "extra $[] \"read_artifact\"",
       "extra $[] \"search_collection\"",
       "missing $[] \"company\"",
-      "missing $[] \"discover_mcps\"",
-      "missing $[] \"query_mcp\"",
       "missing $[] \"salaries\""
     ],
     "openapi operations": [

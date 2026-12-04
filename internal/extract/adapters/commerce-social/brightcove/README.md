@@ -19,7 +19,7 @@ Opt-in page-key adapter for Brightcove Playback API v1; defaults OFF and falls b
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `brightcove` | hosts: `edge.api.brightcove.com`, `/playback/v1/accounts/{accountId}/videos/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `brightcove` | `*` | `legacy/brightcove_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L2115-L2211)) | Migrate me: `needs-primitive:date-format` — Page-key Brightcove adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `brightcove` | `*` | `legacy/brightcove_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L1989-L2085)) | Migrate me: `needs-primitive:date-format` — Page-key Brightcove adapter lacking a recorded HTML fixture for standalone HTML migration. |
 
 ## Fixtures & Testing
 

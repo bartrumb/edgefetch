@@ -1,0 +1,13 @@
+{
+  "adapterId": "mitre-cwe-capec",
+  "mode": "twin",
+  "inputUrl": "https://cwe.mitre.org/data/definitions/9001.html",
+  "expectedFetchUrl": "https://cwe-api.mitre.org/api/v1/cwe/weakness/9001",
+  "mockPayload": "{\"Weaknesses\":[],\"Categories\":[{\"ID\":\"9001\",\"Name\":\"Synthetic Category\",\"Status\":\"Draft\",\"Description\":\"A synthetic category used for formatter tests.\",\"ExtendedDescription\":\"Extended synthetic text.\",\"PotentialMitigations\":[{\"Phase\":[\"Architecture and Design\",\"\",\"Implementation\"],\"Description\":\"First mitigation.\"},{\"Description\":\"Second mitigation without a phase.\"},{\"Phase\":[\"Testing\"],\"Description\":\"\"},\"not an object\",{\"Phase\":[],\"Description\":\"Third mitigation.\"}]}]}",
+  "expectTitleIncludes": "CWE-9001: Synthetic Category",
+  "expectMarkdownIncludes": [
+    "CWE Category",
+    "Extended synthetic text.",
+    "Architecture and Design, Implementation"
+  ]
+}

@@ -34,6 +34,11 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/stockist",
 	"commerce-social/storemapper",
 	"commerce-social/storerocket",
+	// Batch 2: developer security-intel JSON twins (wave3_security_intel.go)
+	"developer/first-epss",
+	"developer/cisa-kev",
+	"developer/certificate-transparency",
+	"developer/mitre-cwe-capec",
 }
 
 type dslV2MigrationGoldenCase struct {

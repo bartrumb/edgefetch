@@ -1,0 +1,74 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FIRST EPSS — CVE-2024-3094",
+      "publishedTime": "2026-11-28",
+      "markdown": "# FIRST EPSS — CVE-2024-3094\n\n- **Score Date**: 2026-11-28\n\n| CVE | EPSS Score | Percentile | Date |\n| --- | --- | --- | --- |\n| `CVE-2024-3094` | 0.94210 (94.21%) | 99.95% | 2026-11-28 |",
+      "records": [
+        {
+          "cve": "CVE-2024-3094",
+          "date": "2026-11-28",
+          "epss": 0.9421,
+          "percentile": 0.9995
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-epss-data",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FIRST EPSS Exploit Prediction Scores",
+      "publishedTime": "2099-01-02",
+      "markdown": "# FIRST EPSS Exploit Prediction Scores\n\n- **Model Version**: `v2099.01.01`\n- **Score Date**: 2099-01-02\n\n| CVE | EPSS Score | Percentile | Date |\n| --- | --- | --- | --- |\n| `CVE-2099-0001` | 0.00012 (0.01%) | 5.10% | - |\n| `CVE-2099-0002` | 0.25000 (25.00%) | 50.00% | 2099-01-02 |\n| `CVE-2099-0003` | - | - | 2099-01-03 |",
+      "records": [
+        {
+          "cve": "CVE-2099-0001",
+          "date": "",
+          "epss": 0.00012345,
+          "percentile": 0.051
+        },
+        {
+          "cve": "CVE-2099-0002",
+          "date": "2099-01-02",
+          "epss": 0.25,
+          "percentile": 0.5
+        },
+        {
+          "cve": "CVE-2099-0003",
+          "date": "2099-01-03"
+        }
+      ],
+      "total": 5,
+      "returned": 3,
+      "truncated": true
+    }
+  }
+]

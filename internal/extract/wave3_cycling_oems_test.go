@@ -114,7 +114,7 @@ func TestWave3CyclingOEMsManifestsAndDisjointness(t *testing.T) {
 	}
 	incM := byID["cpsc-ebike-incidents"]
 
-	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.ExtractMode() != "cpsc_ebike_incidents_json" {
+	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.DSLV2 == nil {
 		t.Fatalf("cpsc-ebike-incidents ProductType route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3CyclingResolveManifest(t, incM, "https://www.saferproducts.gov/RestWebServices/Recall?ProductDescription=ebike"); !ok || tm.FetchURL != "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=ebike" {
@@ -217,18 +217,15 @@ func TestWave3CyclingOEMsModesAndExtractors(t *testing.T) {
 		})
 	}
 	rawBig, _ := json.Marshal(items)
-	rawDoc, ok := FormatWave3CyclingOEMsJSONMode("cpsc_ebike_incidents_json", rawBig, nil, "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle")
+	const cpscRecallURL = "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"
+	doc, ok := wave3CyclingCPSCTwinFormat(t, cpscRecallURL, string(rawBig))
 	if !ok {
-		t.Fatalf("cpsc_ebike_incidents_json failed on 30-item array")
-	}
-	var doc DeclarativeFormattedDoc
-	if err := json.Unmarshal([]byte(rawDoc), &doc); err != nil {
-		t.Fatalf("unmarshal doc: %v", err)
+		t.Fatalf("cpsc-ebike-incidents dsl:2 twin failed on 30-item array")
 	}
 	if len(doc.Records) != 25 || doc.Total == nil || *doc.Total != 30 || doc.Truncated == nil || !*doc.Truncated || doc.NextCursor != "25" {
 		t.Fatalf("cpsc_ebike_incidents_json pagination mismatch: total=%v returned=%v truncated=%v cursor=%q len=%d", doc.Total, doc.Returned, doc.Truncated, doc.NextCursor, len(doc.Records))
 	}
-	if _, negOK := FormatWave3CyclingOEMsJSONMode("cpsc_ebike_incidents_json", []byte(`{"Message":"No HTTP resource was found."}`), nil, "https://www.saferproducts.gov/RestWebServices/Incident"); negOK {
+	if _, negOK := wave3CyclingCPSCTwinFormat(t, cpscRecallURL, `{"Message":"No HTTP resource was found."}`); negOK {
 		t.Fatalf("cpsc_ebike_incidents_json must reject error object")
 	}
 	if r := Wave3CyclingOEMsRunHTML("cpsc_ebike_incidents_html", `<html><head><title>Search Result - SaferProducts</title></head><body><form id="searchResult"><div id="tableResultsRefresh">Refreshing table results. Please wait.</div></form></body></html>`, "https://www.saferproducts.gov/PublicSearch?Term=Hoverboards", "cpsc-ebike-incidents"); r != nil {
@@ -268,7 +265,7 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 		"sheldon-brown":          "sheldon_brown_html",
 		"ul-product-iq":          "ul_product_iq_html",
 		"e-bike-state-laws":      "e_bike_state_laws_html",
-		"cpsc-ebike-incidents":   "cpsc_ebike_incidents_json",
+		"cpsc-ebike-incidents":   "dsl_v2_twin",
 	}
 
 	loadO2Manifest := func(slug string) *DeclarativeAdapterManifest {
@@ -317,13 +314,9 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 
 		start := time.Now()
 		if fx.Mode == "twin" {
-			rawDoc, ok := FormatWave3CyclingOEMsJSONMode(mode, []byte(fx.MockPayload), nil, fx.InputURL)
+			doc, ok := wave3CyclingCPSCTwinFormat(t, fx.InputURL, fx.MockPayload)
 			if !ok {
-				t.Fatalf("%s golden JSON mode failed", id)
-			}
-			var doc DeclarativeFormattedDoc
-			if err := json.Unmarshal([]byte(rawDoc), &doc); err != nil {
-				t.Fatalf("%s unmarshal golden doc: %v", id, err)
+				t.Fatalf("%s golden dsl:2 twin failed", id)
 			}
 			if fx.ExpectTitleIncludes != "" && !strings.Contains(doc.Title, fx.ExpectTitleIncludes) {
 				t.Fatalf("%s title %q missing %q", id, doc.Title, fx.ExpectTitleIncludes)
@@ -334,14 +327,8 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 				}
 			}
 			for _, nc := range fx.NegativeCases {
-				ncURL := nc.FinalURL
-				if ncURL == "" {
-					ncURL = nc.InputURL
-				}
-				if ncURL == "" {
-					ncURL = fx.InputURL
-				}
-				if _, negOK := FormatWave3CyclingOEMsJSONMode(mode, []byte(nc.Payload), nil, ncURL); negOK {
+				// The twin route is resolved from the request URL; redirect targets only change the body.
+				if _, negOK := wave3CyclingCPSCTwinFormat(t, fx.InputURL, nc.Payload); negOK {
 					t.Fatalf("%s negativeCase %q must not succeed", id, nc.Name)
 				}
 			}
@@ -561,4 +548,15 @@ func TestWave3CyclingOEMsM7RegressionsAndPerfBudget(t *testing.T) {
 	if rmElapsed > 75*time.Millisecond*time.Duration(extractRaceSlowdown) {
 		t.Fatalf("r-m.de ~588KB bloated HTML took %v (>75ms budget)", rmElapsed)
 	}
+}
+
+// wave3CyclingCPSCTwinFormat formats a SaferProducts REST payload through the cpsc-ebike-incidents
+// dsl:2 twin route (P4 `each` migration of the former cpsc_ebike_incidents_json Go formatter).
+func wave3CyclingCPSCTwinFormat(t *testing.T, rawURL, payload string) (*DeclarativeFormattedDoc, bool) {
+	t.Helper()
+	tm, ok := ResolveDeclarativeTwinWithOptions(rawURL, DeclarativeResolveOptions{})
+	if !ok || tm == nil || tm.AdapterID != "cpsc-ebike-incidents" {
+		t.Fatalf("no cpsc-ebike-incidents twin for %s", rawURL)
+	}
+	return tm.Format(payload)
 }

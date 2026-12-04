@@ -121,7 +121,7 @@ export const VALID_JSON_MODES = new Set([
   'cert_transparency_json', 'changelog_roadmap_json', 'chronicling_america_json',
   'cisa_kev_json', 'civicclerk_json', 'cms_data_json', 'cms_mrf_json', 'college_scorecard_json',
   'confluence_public', 'congress_gov_json', 'constructor_io', 'copyright_office_json', 'core_ac_json',
-  'coursedog_json', 'courtlistener_v4_json', 'coveo', 'cpsc_ebike_incidents_json',
+  'coursedog_json', 'courtlistener_v4_json', 'coveo',
   'cve_org_json', 'dailymed_list_json', 'datacite_json', 'dblp_json', 'dealer_locator_pack', 'deps_dev_json',
   'discogs_json', 'dkan_datastore_json', 'dkan_metastore_json', 'doe_osti_json', 'dol_enforcement_json',
   'dpla_json', 'ebay_json', 'ecfr_api_json', 'eia_json', 'eightfold_board_json',
@@ -151,7 +151,7 @@ export const VALID_JSON_MODES = new Set([
   'rxnorm_json', 'sam_gov_json', 'samhsa_locator_json', 'sba_dkan_json', 'searchspring_search',
   'sec_xbrl_frames_json', 'semantic_scholar_json', 'senate_lda_json', 'setlist_fm_json',
   'shopify_filter_apps_json', 'shopify_storefront_graphql_json', 'small_search', 'smb_ats_json',
-  'smithery_registry_json', 'smithsonian_open_access_json', 'snapcraft_json', 'sourceforge_json',
+  'smithery_registry_json', 'smithsonian_open_access_json', 'snapcraft_json',
   'spotify_api_json', 'spotify_oembed_json', 'staffing_ats_json',
   'stamped_loox_junip_reviews', 'state_legislatures_json', 'state_sos_json', 'status_page_pack',
   'statuspage_v2', 'steam_store_json', 'stockist_locations', 'storemapper_locations', 'storerocket_locations',
@@ -240,6 +240,51 @@ export const DSL_V2_CONDITION_OPS = new Set([
   'gt', 'gte', 'lt', 'lte', 'exists', 'truthy',
 ]);
 
+// P4 `each` bounds (mirror internal/extract/dsl/each.go).
+export const DSL_V2_EACH_MAX_DEPTH = 2;
+const DSL_V2_EACH_CONFLICT_KEYS = ['subField', 'subFieldsJoin', 'domObjectScalar', 'preferWhere', 'firstNonMatchingKey', 'nestedSubValues'];
+export const DSL_V2_EACH_VALUE_FORMATS = new Set([
+  'raw_scalar', 'int_comma', 'usd_compact', 'usd_per_million_tokens', 'date_parts',
+  'array_len', 'array_len_comma', 'object_keys', 'epoch_sec_date', 'epoch_ms_date',
+  'bytes_human', 'inverted_abstract', 'gitlab_blob_html', 'html_to_md', 'se_markdown',
+  'fiscal_mmdd', 'bool_map', 'pubchem_toc',
+]);
+const DSL_V2_EACH_RAW_STEP_OPS = new Set(['parseJson', 'count', 'sum', 'path']);
+const DSL_V2_EACH_PAGE_SCOPED_KEYS = [
+  'embeddedPaths', 'jsonLdPaths', 'allMetaKey', 'metaKeys', 'cssText', 'cssAttr', 'cssAllText',
+  'cssHtmlToMd', 'regexExtract', 'queryParams', 'urlPathSegment', 'tocHeading',
+];
+
+function hasEachKeyValue(v, k) {
+  const x = v[k];
+  if (x === undefined || x === null || x === false || x === '') return false;
+  if (Array.isArray(x)) return x.length > 0;
+  return true;
+}
+
+// Mirrors dsl.ValidateEachSpec: returns a reason string, or '' when valid.
+export function validateEachSpecV2(v, depth = 0) {
+  if (!v || typeof v !== 'object') return '';
+  if (depth > 0) {
+    const k = DSL_V2_EACH_PAGE_SCOPED_KEYS.find((key) => hasEachKeyValue(v, key));
+    if (k) return `each: page-scoped selector ${k} is not allowed inside an element scope`;
+  }
+  if (v.each === undefined || v.each === null) {
+    if (v.dedupe !== undefined && v.dedupe !== null) return 'dedupe requires each';
+    return '';
+  }
+  if (depth + 1 > DSL_V2_EACH_MAX_DEPTH) return `each: nesting exceeds MaxEachDepth (${DSL_V2_EACH_MAX_DEPTH})`;
+  if (!['paths', 'embeddedPaths', 'jsonLdPaths'].some((k) => hasEachKeyValue(v, k))) {
+    return 'each requires paths, embeddedPaths or jsonLdPaths';
+  }
+  const conflict = DSL_V2_EACH_CONFLICT_KEYS.find((k) => hasEachKeyValue(v, k));
+  if (conflict) return `each cannot be combined with ${conflict}`;
+  if (typeof v.format === 'string' && DSL_V2_EACH_VALUE_FORMATS.has(v.format)) return `each cannot be combined with format:${v.format}`;
+  const st0 = Array.isArray(v.steps) ? v.steps[0] : undefined;
+  if (st0 && DSL_V2_EACH_RAW_STEP_OPS.has(st0.op)) return `each cannot be combined with steps[0].op:${st0.op}`;
+  return validateEachSpecV2(v.each, depth + 1);
+}
+
 export const DSL_V2_SCHEMA_KEYS = {
   spec: new Set(['dsl', 'defaults', 'guard', 'variants', 'source', 'collections', 'vars', 'emit', 'fallback']),
   defaults: new Set(['guard', 'source', 'collections', 'vars', 'emit', 'section']),
@@ -309,8 +354,9 @@ export const DSL_V2_SCHEMA_KEYS = {
     'format', 'currencyVar', 'trueValue', 'falseValue', 'stripFrontmatter', 'stripPrefix', 'stripSuffix',
     'stripIgnoreCase', 'replaceFrom', 'replaceTo', 'hasReplace', 'trim', 'upper', 'lower',
     'requireHttps', 'requireHttpPrefix', 'minLen', 'sliceMax',
-    'steps', 'markdownFormatted',
+    'steps', 'markdownFormatted', 'each', 'dedupe',
   ]),
+  eachDedupe: new Set(['ignoreCase']),
   dynamicKeyPath: new Set(['base', 'keyVar', 'subPath']),
   subFieldsJoin: new Set(['fields', 'sep', 'fallbackField']),
   nestedSubValues: new Set(['arrayPath', 'subArrayField', 'valueField', 'excludeValues', 'limit', 'join']),
@@ -879,6 +925,7 @@ function scanDslV2VarLiteralsJs(sc, scope, v) {
   if (v.subFieldsJoin) sc.scanLiteral(`${scope}.subFieldsJoin.sep`, v.subFieldsJoin.sep);
   if (v.nestedSubValues) sc.scanLiteral(`${scope}.nestedSubValues.join`, v.nestedSubValues.join);
   if (v.cssAllText) sc.scanLiteral(`${scope}.cssAllText.join`, v.cssAllText.join);
+  if (v.each && typeof v.each === 'object') scanDslV2VarLiteralsJs(sc, `${scope}.each`, v.each);
   for (const [si, st] of (v.steps ?? []).entries()) {
     const sScope = `${scope}.steps[${si}]`;
     for (const k of ['sep', 'to', 'ellipsis', 'default', 'trueValue', 'falseValue']) {
@@ -1103,7 +1150,15 @@ function validateFilterV2(flt, ctxPath, assertKeysFn, meta) {
 }
 
 function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
+  const eachReason = validateEachSpecV2(v, 0);
+  if (eachReason) throw new Error(`${ctxPath}: ${eachReason}`);
+  validateDslV2VarBody(v, ctxPath, assertKeysFn, meta);
+}
+
+function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   assertKeysFn(v, DSL_V2_SCHEMA_KEYS.varSpec, ctxPath);
+  if (v.dedupe !== undefined) assertKeysFn(v.dedupe, DSL_V2_SCHEMA_KEYS.eachDedupe, `${ctxPath}.dedupe`);
+  if (v.each !== undefined) validateDslV2VarBody(v.each, `${ctxPath}.each`, assertKeysFn, meta);
   if (v.lenOf !== undefined) {
     if (typeof v.lenOf !== 'string' || v.lenOf.length === 0 || v.lenOf.length > 256) {
       throw new Error(`${ctxPath}.lenOf: must be a dot-path of 1..256 chars`);
@@ -2430,6 +2485,12 @@ export function generateAdapterSchemaObject({
         type: 'object',
         additionalProperties: false,
         properties: propsFromSet(DSL_V2_SCHEMA_KEYS.varSpec, {
+          each: { $ref: '#/$defs/DslV2Var' },
+          dedupe: {
+            type: 'object',
+            additionalProperties: false,
+            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.eachDedupe, { ignoreCase: { type: 'boolean' } }),
+          },
           steps: {
             type: 'array',
             maxItems: 16,

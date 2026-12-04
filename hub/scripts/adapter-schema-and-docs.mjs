@@ -474,7 +474,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'pagination',
   ]),
   bullet: new Set(['label', 'template', 'whenVar', 'unlessVar', 'colonInsideBold']),
-  recordType: new Set(['type', 'path', 'sep', 'keepEmpty']),
+  recordType: new Set(['type', 'path', 'sep', 'keepEmpty', 'omitEmpty']),
   kvTable: new Set([
     'heading', 'path', 'keyHeader', 'valueHeader', 'allowKeys', 'labels', 'includeRest', 'boldKeys', 'whenVar',
   ]),
@@ -1297,7 +1297,7 @@ export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn) {
     const v = rt[k];
     const spec = typeof v === 'string' ? { type: v } : v;
     if (spec === null || typeof spec !== 'object' || Array.isArray(spec)) {
-      throw new Error(`${ctxPath}.${k}: must be a type string or { type, path, sep, keepEmpty }`);
+      throw new Error(`${ctxPath}.${k}: must be a type string or { type, path, sep, keepEmpty, omitEmpty }`);
     }
     assertKeysFn(spec, DSL_V2_SCHEMA_KEYS.recordType, `${ctxPath}.${k}`);
     if (spec.type !== undefined && !DSL_V2_RECORD_TYPES.has(spec.type)) {
@@ -1312,6 +1312,12 @@ export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn) {
     }
     if (spec.keepEmpty !== undefined && typeof spec.keepEmpty !== 'boolean') {
       throw new Error(`${ctxPath}.${k}.keepEmpty: must be a boolean`);
+    }
+    if (spec.omitEmpty !== undefined && typeof spec.omitEmpty !== 'boolean') {
+      throw new Error(`${ctxPath}.${k}.omitEmpty: must be a boolean`);
+    }
+    if (spec.keepEmpty === true && spec.omitEmpty === true) {
+      throw new Error(`${ctxPath}.${k}: keepEmpty and omitEmpty are mutually exclusive`);
     }
   }
 }
@@ -2567,6 +2573,7 @@ export function generateAdapterSchemaObject({
               path: { type: 'string', maxLength: 256 },
               sep: { type: 'string', maxLength: 16 },
               keepEmpty: { type: 'boolean' },
+              omitEmpty: { type: 'boolean' },
             },
           },
         ],

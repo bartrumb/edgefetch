@@ -388,6 +388,9 @@ func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) 
 		if len(ts.Sep) > 16 {
 			return fmt.Errorf("%s.%s.sep must be <= 16 chars", scope, k)
 		}
+		if ts.KeepEmpty && ts.OmitEmpty {
+			return fmt.Errorf("%s.%s: keepEmpty and omitEmpty are mutually exclusive", scope, k)
+		}
 	}
 	return nil
 }

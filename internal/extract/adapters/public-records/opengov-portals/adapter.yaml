@@ -23,8 +23,46 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/opengov_json
-    justification: "Coalesces 5 dynamic OpenGov array envelopes and emits compact GFM table separators (|---|---|) in wave3GovFormatOpenGovJSON."
+    # P6 collection sources: the first non-empty `data|results|items|reports|datasets` array, else the root
+    # object itself (`.` + `asArray`) when nothing else matched. Rows without a title or name are dropped,
+    # but the total still counts every source row (legacy wave3GovCapRecords).
+    dslV2:
+      source: { kind: json }
+      guard: { rejectJsonError: true }
+      collections:
+        listRows:
+          arrayPaths: [ data, results, items, reports, datasets ]
+        sourceRows:
+          arrayPaths: [ listRows, "." ]
+          asArray: true
+        rows:
+          arrayPath: sourceRows
+          filter: { any: [ { field: title, op: truthy }, { field: name, op: truthy } ] }
+      vars:
+        sourceCount: { steps: [ { op: count, path: sourceRows } ] }
+        rowCount: { steps: [ { op: count, path: rows } ] }
+        total: { steps: [ { op: math, fn: max, args: [ "{sourceCount}", "{rowCount}" ] } ] }
+      emit:
+        titleTemplate: "OpenGov Transparency ({host})"
+        sections:
+          - arrayPath: rows
+            limit: 25
+            failIfEmptyRows: true
+            requireItemVar: title
+            tableSeparator: compact
+            itemVars:
+              title: { paths: [ title, name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 200, markdownFormatted: true }
+              id: { paths: [ id ], steps: [ { op: stripTags } ], trim: true, sliceMax: 64, markdownFormatted: true }
+              description: { paths: [ description ], steps: [ { op: stripTags } ], trim: true, sliceMax: 260 }
+            columns:
+              - { header: Title, template: "{title}" }
+              - { header: ID, template: "{id}" }
+            recordFields:
+              source: opengov-portals
+              title: "{title}"
+              id: "{id}"
+              description: "{description}"
+        pagination: { totalVar: total, omitFalseTruncated: true }
 
 htmlRoutes:
   - id: opengov-portals

@@ -151,6 +151,45 @@ func TestRecordTypeKeepEmptyPerField(t *testing.T) {
 	}
 }
 
+func TestRecordTypeOmitEmptyOverridesScopeKeepEmpty(t *testing.T) {
+	lookup := func(name string) string {
+		if name == "name" {
+			return "Sample"
+		}
+		return ""
+	}
+	cases := []struct {
+		name      string
+		keepScope bool
+		ts        RecordTypeSpec
+		wantHas   bool
+	}{
+		{"scope keep emits null", true, RecordTypeSpec{Type: "string"}, true},
+		{"omitEmpty drops under scope keep", true, RecordTypeSpec{Type: "string", OmitEmpty: true}, false},
+		{"omitEmpty without scope keep", false, RecordTypeSpec{Type: "string", OmitEmpty: true}, false},
+		{"per-field keepEmpty wins", false, RecordTypeSpec{Type: "string", KeepEmpty: true}, true},
+	}
+	for _, tc := range cases {
+		rec := buildRecord(map[string]string{"code": "{code}", "name": "{name}", "desc": "{desc}"},
+			map[string]RecordTypeSpec{"desc": tc.ts}, tc.keepScope, lookup, nil)
+		if _, has := rec["desc"]; has != tc.wantHas {
+			t.Errorf("%s: desc present=%v, want %v (%#v)", tc.name, has, tc.wantHas, rec)
+		}
+		if tc.keepScope {
+			if v, has := rec["code"]; !has || v != "" {
+				t.Errorf("%s: untyped empty field must stay \"\" under scope keep, got %#v", tc.name, rec)
+			}
+		}
+		if rec["name"] != "Sample" {
+			t.Errorf("%s: name = %#v", tc.name, rec["name"])
+		}
+	}
+	var ts RecordTypeSpec
+	if err := ts.UnmarshalJSON([]byte(`{"type":"string","omitEmpty":true}`)); err != nil || !ts.OmitEmpty {
+		t.Fatalf("omitEmpty must decode: %v %#v", err, ts)
+	}
+}
+
 func TestPaginationTotalPathCountsArrays(t *testing.T) {
 	spec := Spec{
 		Source: SourceSpec{Kind: "json"},

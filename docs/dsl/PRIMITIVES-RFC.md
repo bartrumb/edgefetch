@@ -88,7 +88,7 @@ recordTypes:
   - `int` / `number` parse numeric strings and JSON numbers. `NaN`/`Inf` and out-of-range values count as invalid.
   - `bool` accepts JSON bools and the literal strings `true`/`false`.
   - `array` keeps scalar elements of a JSON array (objects, nested arrays and nulls dropped), or splits a string on `sep`, dropping empty parts.
-- A value that cannot be coerced is omitted. It emits `null` instead with a per-field `keepEmpty`, or with scope-wide `keepEmptyRecordFields`.
+- A value that cannot be coerced is omitted. It emits `null` instead with a per-field `keepEmpty`, or with scope-wide `keepEmptyRecordFields`. A per-field `omitEmpty: true` (added with P6) drops it even under scope-wide `keepEmptyRecordFields`, so one record can keep `""` for some untyped fields and omit others; `keepEmpty` and `omitEmpty` are mutually exclusive.
 - `pagination.totalPath` may point at an array; its length becomes the total.
 - YAML anchors and merge keys are rejected by the manifest compiler. Variants that share typed records can put them in P10 `defaults`.
 
@@ -303,6 +303,20 @@ sections:
 Go and the compiler share one case table (`internal/extract/dsl/testdata/collection_validation_cases.json`), so both return identical messages. The fuzz target is `FuzzDSLCollectionSources`.
 
 The `yext-locator` twin is migrated. The `yext_locator` jsonMode name stays compiled in and runs the same `dslV2` spec (`formatAdapterDSLV2CompanionJSON`), so its Wave 2A platform companion twin and older packs keep working. The `stockist`, `storemapper` and `storerocket` locators moved to dslV2 with P10 (#329).
+
+Two more twins are migrated byte-identically. Their goldens were captured from the legacy Go formatter on synthetic fixtures before the switch. Their mode names (`opengov_json`, `coursedog_json`) stay compiled in and dispatch to the dslV2 route (P10 policy):
+
+- **`opengov-portals` (`/api/v1|v2/`, `/transparency/api/`):** `arrayPaths: [data, results, items, reports, datasets]`, then a second collection `arrayPaths: [listRows, "."]` with `asArray`. That collection is the root object when no envelope array matched. A filter keeps rows with a `title` or `name`. The total counts every source row (`math max`), so dropped rows still make the page `truncated`, as in legacy.
+- **`coursedog` (`app.coursedog.com/api/v1/`):** `wrapRootArrayAs: data`, the same envelope-then-root pattern, and a count var with a `lookup` step feeding `titleWhenVar`. One course gives `code — name`; several give `Coursedog Catalog (N courses)`, without P3 conditions.
+  - Legacy records keep `code`/`name` as `""` but omit empty `credits`/`description`. To express that, this PR adds `recordTypes[*].omitEmpty: true`, which drops a typed field when it has no value even under scope-wide `keepEmptyRecordFields`.
+
+Deliberate differences, which only show up off the fixtures:
+
+- **Non-object array elements:** they no longer count toward the OpenGov total.
+- **Empty earlier envelope keys:** an empty earlier key (`"data": []` next to a non-empty `results`) falls through to the next candidate. Legacy stopped at the first array key and rejected the page.
+- **Coursedog table cells:** a `|` in a name is now escaped. Legacy wrote it raw and broke the row.
+
+`bls` was evaluated and left on Go. Its per-series catalog lines are bullets with data-driven labels inside the fixed bullet list, which the emitter cannot express byte-identically.
 
 ---
 

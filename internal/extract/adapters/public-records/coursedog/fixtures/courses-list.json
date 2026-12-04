@@ -1,0 +1,31 @@
+{
+  "adapterId": "coursedog",
+  "mode": "twin",
+  "inputUrl": "https://app.coursedog.com/api/v1/cm/demo/courses/search",
+  "expectedFetchUrl": "https://app.coursedog.com/api/v1/cm/demo/courses/search",
+  "mockPayload": "{\"data\":[{\"code\":\"SYN-101\",\"longName\":\"Synthetic Foundations [Studio]\",\"name\":\"Synthetic Foundations\",\"credits\":{\"creditHours\":{\"min\":3,\"max\":4}},\"description\":\"A synthetic <b>introductory</b> course for fixture coverage.\"},{\"subjectCode\":\"EXM\",\"courseNumber\":\"220\",\"name\":\"Example Methods\",\"credits\":{\"value\":4}},{\"title\":\"Placeholder Seminar\",\"credits\":\"2\"},{\"description\":\"No code and no name: skipped by both formatters.\"}]}",
+  "expectTitleIncludes": "Coursedog Catalog (3 courses)",
+  "expectMarkdownIncludes": [
+    "SYN-101",
+    "EXM 220",
+    "Placeholder Seminar",
+    "Example Methods"
+  ],
+  "negativeCases": [
+    {
+      "name": "error-message",
+      "status": 200,
+      "payload": "{\"error\":\"Unauthorized\"}"
+    },
+    {
+      "name": "status-code-404",
+      "status": 200,
+      "payload": "{\"statusCode\":404,\"message\":\"Not Found\",\"code\":\"X\"}"
+    },
+    {
+      "name": "empty-data",
+      "status": 200,
+      "payload": "{\"data\":[]}"
+    }
+  ]
+}

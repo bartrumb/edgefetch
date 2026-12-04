@@ -22,6 +22,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"apple_podcast_lookup_json", "commerce-social/podcasts-apple-lookup", []string{"default.json", "multi.json"}, FormatWave2dMediaVideoJSONDoc},
 		{"bgp_asn_ripe_json", "developer/bgp-asn", []string{"default.json", "prefixes.json"}, FormatWave3SecurityIntelJSONDoc},
 		{"coverart_archive_json", "commerce-social/musicbrainz-coverart", []string{"default.json", "multi.json"}, FormatWave3MediaLyricsJSONDoc},
+		{"opengov_json", "public-records/opengov-portals", []string{"api-reports.json", "api-dataset-object.json", "transparency-results-truncated.json"}, FormatWave3GovJSONDoc},
+		{"coursedog_json", "public-records/coursedog", []string{"courses-list.json", "root-array.json", "self-object.json", "single-course.json"}, FormatWave3EduJSONDoc},
 		{"yext_locator", "commerce-social/yext-locator", []string{"answers-modules.json"}, func(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatWave2aJSONPublic(mode, raw, origURL, nil)
 		}},

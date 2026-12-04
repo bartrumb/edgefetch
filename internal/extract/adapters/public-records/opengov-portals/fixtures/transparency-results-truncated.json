@@ -1,0 +1,19 @@
+{
+  "adapterId": "opengov-portals",
+  "mode": "twin",
+  "inputUrl": "https://demo-county.opengov.com/transparency/api/reports?page=1",
+  "expectedFetchUrl": "https://demo-county.opengov.com/transparency/api/reports?page=1",
+  "mockPayload": "{\"results\":[{\"id\":\"rpt-001\",\"title\":\"Monthly Expenditure Report 1\"},{\"id\":\"rpt-002\",\"title\":\"Monthly Expenditure Report 2\"},{\"id\":\"rpt-003\",\"title\":\"Monthly Expenditure Report 3\"},{\"id\":\"rpt-004\",\"title\":\"Monthly Expenditure Report 4\"},{\"id\":\"rpt-005\",\"title\":\"Monthly Expenditure Report 5\"},{\"id\":\"rpt-006\",\"title\":\"Monthly Expenditure Report 6\"},{\"id\":\"rpt-007\",\"title\":\"Monthly Expenditure Report 7\"},{\"id\":\"rpt-008\",\"title\":\"Monthly Expenditure Report 8\"},{\"id\":\"rpt-009\",\"title\":\"Monthly Expenditure Report 9\"},{\"id\":\"rpt-010\",\"title\":\"Monthly Expenditure Report 10\"},{\"id\":\"rpt-011\",\"title\":\"Monthly Expenditure Report 11\"},{\"id\":\"rpt-012\",\"title\":\"Monthly Expenditure Report 12\"},{\"id\":\"rpt-013\",\"title\":\"Monthly Expenditure Report 13\"},{\"id\":\"rpt-014\",\"title\":\"Monthly Expenditure Report 14\"},{\"id\":\"rpt-015\",\"title\":\"Monthly Expenditure Report 15\"},{\"id\":\"rpt-016\",\"title\":\"Monthly Expenditure Report 16\"},{\"id\":\"rpt-017\",\"title\":\"Monthly Expenditure Report 17\"},{\"id\":\"rpt-018\",\"title\":\"Monthly Expenditure Report 18\"},{\"id\":\"rpt-019\",\"title\":\"Monthly Expenditure Report 19\"},{\"id\":\"rpt-020\",\"title\":\"Monthly Expenditure Report 20\"},{\"id\":\"rpt-021\",\"title\":\"Monthly Expenditure Report 21\"},{\"id\":\"rpt-022\",\"title\":\"Monthly Expenditure Report 22\"},{\"id\":\"rpt-023\",\"title\":\"Monthly Expenditure Report 23\"},{\"id\":\"rpt-024\",\"title\":\"Monthly Expenditure Report 24\"},{\"id\":\"rpt-025\",\"title\":\"Monthly Expenditure Report 25\"},{\"id\":\"rpt-026\",\"title\":\"Monthly Expenditure Report 26\"},{\"id\":\"rpt-027\",\"title\":\"Monthly Expenditure Report 27\"},{\"id\":\"rpt-028\",\"title\":\"Monthly Expenditure Report 28\"},{\"id\":\"rpt-029\",\"title\":\"Monthly Expenditure Report 29\"},{\"id\":\"rpt-030\",\"title\":\"Monthly Expenditure Report 30\"}],\"count\":30}",
+  "expectTitleIncludes": "demo-county.opengov.com",
+  "expectMarkdownIncludes": [
+    "Monthly Expenditure Report 1",
+    "rpt-025"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"error\",\"message\":\"Report not found\"}"
+    }
+  ]
+}

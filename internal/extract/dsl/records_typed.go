@@ -26,6 +26,10 @@ type RecordTypeSpec struct {
 	Sep string `json:"sep,omitempty"`
 	// KeepEmpty emits JSON null for this field when it has no valid value (instead of omitting it).
 	KeepEmpty bool `json:"keepEmpty,omitempty"`
+	// OmitEmpty drops this field when it has no valid value even under scope-wide `keepEmptyRecordFields`
+	// (PRIMITIVES-RFC P6: legacy records that keep some empty strings but omit other empty fields).
+	// It cannot be combined with KeepEmpty.
+	OmitEmpty bool `json:"omitEmpty,omitempty"`
 }
 
 // UnmarshalJSON accepts either a bare type string or a full object.
@@ -38,7 +42,7 @@ func (r *RecordTypeSpec) UnmarshalJSON(b []byte) error {
 	type plain RecordTypeSpec
 	var p plain
 	if err := json.Unmarshal(b, &p); err != nil {
-		return fmt.Errorf("recordTypes entry must be a type string or {type, path, sep, keepEmpty}: %w", err)
+		return fmt.Errorf("recordTypes entry must be a type string or {type, path, sep, keepEmpty, omitEmpty}: %w", err)
 	}
 	*r = RecordTypeSpec(p)
 	return nil
@@ -82,7 +86,7 @@ func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keep
 		}
 		if v, ok := coerceRecordValue(src, ts); ok {
 			rec[rk] = v
-		} else if keepEmpty || ts.KeepEmpty {
+		} else if (keepEmpty && !ts.OmitEmpty) || ts.KeepEmpty {
 			rec[rk] = nil
 		}
 	}

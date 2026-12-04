@@ -18,7 +18,7 @@ Extracts public municipal solicitations and RFPs from BidNet Direct, Bonfire, an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `public-bid-portals` | `*` | `legacy/public_bid_html` ([wave3GovExtractPublicBidHTML](../../../wave3_gov.go#L2022-L2200)) | Migrate me: `needs-primitive:html-select-all` — Strips header .loginWindow password forms before login-wall detection and scans nested balanced .mets-field solicitation pairs. |
+| `html` | `public-bid-portals` | `*` | `legacy/public_bid_html` ([wave3GovExtractPublicBidHTML](../../../wave3_gov.go#L1925-L2103)) | Migrate me: `needs-primitive:html-select-all` — Strips header .loginWindow password forms before login-wall detection and scans nested balanced .mets-field solicitation pairs. |
 
 ## Fixtures & Testing
 

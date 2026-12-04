@@ -19,9 +19,9 @@ Extracts product release cycles, EOL dates, LTS windows, and latest versions fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `endoflife-date#twin-0` | hosts: `endoflife.date`, prefix: `/api/v1/products/` | `legacy/endoflife_json` ([wave3DevFormatEndOfLifeJSON](../../../wave3_dev_infra.go#L2653-L2774)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays. |
-| `twin` | `endoflife-date#twin-1` | hosts: `endoflife.date`, prefix: `/api/` | `legacy/endoflife_json` ([wave3DevFormatEndOfLifeJSON](../../../wave3_dev_infra.go#L2653-L2774)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on root release cycle arrays. |
-| `twin` | `endoflife-date#twin-2` | hosts: `endoflife.date`, `/{product}` | `legacy/endoflife_json` ([wave3DevFormatEndOfLifeJSON](../../../wave3_dev_infra.go#L2653-L2774)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays. |
+| `twin` | `endoflife-date#twin-0` | hosts: `endoflife.date`, prefix: `/api/v1/products/` | `legacy/endoflife_json` ([wave3DevFormatEndOfLifeJSON](../../../wave3_dev_infra.go#L2557-L2678)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays. |
+| `twin` | `endoflife-date#twin-1` | hosts: `endoflife.date`, prefix: `/api/` | `legacy/endoflife_json` ([wave3DevFormatEndOfLifeJSON](../../../wave3_dev_infra.go#L2557-L2678)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on root release cycle arrays. |
+| `twin` | `endoflife-date#twin-2` | hosts: `endoflife.date`, `/{product}` | `legacy/endoflife_json` ([wave3DevFormatEndOfLifeJSON](../../../wave3_dev_infra.go#L2557-L2678)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays. |
 | `html` | `endoflife-date` | hosts: `endoflife.date` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

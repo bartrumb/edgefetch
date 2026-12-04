@@ -1112,10 +1112,15 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 	fallbackTitle := strings.TrimSpace(expandPlainTemplate(emit.TitleTemplate, func(k string) string { return input.Params[k] }))
 	safeHeadingTitle := escapeMarkdownBrackets(sanitizeMetaField(fallbackTitle, hooks))
 	cleanRaw := stripInvisibleSmugglingChars(rawBody)
+	// Markdown bodies may opt in to a blank line before paragraph-interrupting fences; code bodies never change.
+	mdRaw := cleanRaw
+	if ts.BlankLineBeforeFences {
+		mdRaw = normalizeBlankLineBeforeFences(cleanRaw)
+	}
 
 	switch ts.Mode {
 	case "yaml_frontmatter_card":
-		card := formatYAMLFrontmatterCard(cleanRaw, fallbackTitle, hooks)
+		card := formatYAMLFrontmatterCard(mdRaw, fallbackTitle, hooks)
 		if card == nil || strings.TrimSpace(card.Markdown) == "" {
 			return nil, false
 		}
@@ -1125,7 +1130,7 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 		filePath := input.Params[ts.PathParam]
 		lang, isMd := detectFenceLang(filePath)
 		if isMd {
-			card := formatYAMLFrontmatterCard(cleanRaw, fallbackTitle, hooks)
+			card := formatYAMLFrontmatterCard(mdRaw, fallbackTitle, hooks)
 			if card == nil || strings.TrimSpace(card.Markdown) == "" {
 				return nil, false
 			}
@@ -1140,7 +1145,7 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 		}, true
 
 	default:
-		sanitized := sanitizeMarkdownBody(cleanRaw, hooks)
+		sanitized := sanitizeMarkdownBody(mdRaw, hooks)
 		trimmed := strings.TrimSpace(sanitized)
 		if trimmed == "" {
 			return nil, false

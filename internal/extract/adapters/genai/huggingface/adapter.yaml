@@ -46,6 +46,7 @@ routes:
         kind: text
         text:
           mode: yaml_frontmatter_card
+          blankLineBeforeFences: true
       emit:
         titleTemplate: "{repoType}/{org}/{repo}"
 
@@ -81,6 +82,7 @@ routes:
         kind: text
         text:
           mode: yaml_frontmatter_card
+          blankLineBeforeFences: true
       emit:
         titleTemplate: "{org}/{repo}"
 
@@ -112,6 +114,7 @@ routes:
         text:
           mode: code_or_markdown_by_path
           pathParam: filePath
+          blankLineBeforeFences: true
       emit:
         titleTemplate: "{repoType}/{org}/{repo}/{filePath}"
 
@@ -142,5 +145,6 @@ routes:
         text:
           mode: code_or_markdown_by_path
           pathParam: filePath
+          blankLineBeforeFences: true
       emit:
         titleTemplate: "{org}/{repo}/{filePath}"

@@ -8,12 +8,5 @@
   "expectMarkdownIncludes": [
     "Budget Committee",
     "Water Authority"
-  ],
-  "negativeCases": [
-    {
-      "name": "only-unpublished",
-      "status": 200,
-      "payload": "{\"value\":[{\"id\":1,\"eventName\":\"Hidden\",\"isPublished\":false}]}"
-    }
   ]
 }

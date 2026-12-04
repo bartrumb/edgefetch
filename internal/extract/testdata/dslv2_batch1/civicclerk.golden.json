@@ -86,11 +86,6 @@
     }
   },
   {
-    "fixture": "multi.json",
-    "case": "negative:only-unpublished",
-    "ok": false
-  },
-  {
     "fixture": "single-event.json",
     "case": "positive",
     "ok": true,

@@ -131,6 +131,15 @@ func TestWave3GovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 	if tm, ok := wave3GovResolveManifest(t, cc, "https://mauicounty.portal.civicclerk.com/event/1023/overview"); !ok || tm.FetchURL != "https://mauicounty.api.civicclerk.com/v1/Events/1023" {
 		t.Fatalf("civicclerk event twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
+	// The dsl: 2 events-list spec drops unpublished events, so a page holding
+	// only unpublished events must not render (legacy civicclerk_json parity).
+	// This lives here rather than as a fixture negativeCase: the hub's
+	// raw-payload content classifier rightly reads a named event as active.
+	if tm, ok := wave3GovResolveManifest(t, cc, "https://mauicounty.portal.civicclerk.com/events"); !ok || tm.route.DSLV2 == nil {
+		t.Fatalf("civicclerk events list must resolve to a dslV2 spec: ok=%v tm=%+v", ok, tm)
+	} else if doc, ok := tm.Format(`{"value":[{"id":1,"eventName":"Hidden","isPublished":false}]}`); ok {
+		t.Fatalf("civicclerk events list rendered an only-unpublished page: %+v", doc)
+	}
 
 	// #213 arcgis-hub sparse fields[datasets] defaultQueryParams & 4 MiB maxBytes
 	ah := byID["arcgis-hub"]

@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { isMap, isPair, isScalar, isSeq } from 'yaml';
+import { resolveGoEntrySpan } from './go-entry-span.mjs';
 
 export const PURE_DATA_HTML_MODES = new Set([
   'dom',
@@ -115,7 +116,7 @@ export const VALID_JSON_MODES = new Set([
   'artifact_hub_json', 'aur_json', 'barcodelookup_json', 'bazaarvoice_reviews', 'beehiiv_api_json',
   'bestbuy_json', 'bgp_asn_ripe_json', 'bike_index_json', 'bikereg_json', 'biorxiv_medrxiv_json',
   'bitbucket_json', 'bloomreach_discovery', 'bls_json', 'bosch_ebike_error_code_json', 'brightcove_playback_json',
-  'bts_transtats_json', 'bugzilla_json', 'bullhorn_joborder_json', 'bundlephobia_json', 'calendly_booking_json',
+  'bts_transtats_json', 'bugzilla_json', 'bullhorn_joborder_json', 'bundlephobia_json',
   'canvas_course_json', 'carrier_tracking_json', 'cbp_cross_json', 'cdc_healthdata_json', 'census_json',
   'cert_transparency_json', 'changelog_roadmap_json', 'chronicling_america_json',
   'cisa_kev_json', 'civicclerk_json', 'cms_data_json', 'cms_mrf_json', 'college_scorecard_json',
@@ -143,7 +144,7 @@ export const VALID_JSON_MODES = new Set([
   'nuget_registration', 'nyt_api_json', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
   'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
   'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',
-  'peertube_json', 'podcast_index_json', 'powerreviews_reviews', 'primegov_json', 'product_hunt_json',
+  'podcast_index_json', 'powerreviews_reviews', 'primegov_json', 'product_hunt_json',
   'propublica_nonprofit_json', 'pubdev_json', 'puppet_forge_json', 'rdap_bootstrap_json',
   'rdap_json', 'rebuy_searchanise_json', 'regulations_gov_json', 'repology_json', 'research_repo_pack_json',
   'reverb_listing_json', 'reverb_search_json', 'ridb_json', 'ror_json', 'rumble_odysee_json', 'runsignup_json',
@@ -151,7 +152,7 @@ export const VALID_JSON_MODES = new Set([
   'sec_xbrl_frames_json', 'semantic_scholar_json', 'senate_lda_json', 'setlist_fm_json',
   'shopify_filter_apps_json', 'shopify_storefront_graphql_json', 'small_search', 'smb_ats_json',
   'smithery_registry_json', 'smithsonian_open_access_json', 'snapcraft_json',
-  'speakerdeck_oembed_json', 'spotify_api_json', 'spotify_oembed_json', 'staffing_ats_json',
+  'spotify_api_json', 'spotify_oembed_json', 'staffing_ats_json',
   'stamped_loox_junip_reviews', 'state_legislatures_json', 'state_sos_json', 'status_page_pack',
   'statuspage_v2', 'steam_store_json', 'stockist_locations', 'storemapper_locations', 'storerocket_locations',
   'strava_segments_json', 'taleo_searchjobs_json', 'threads_api_json', 'ticketmaster_json', 'tmdb_json',
@@ -170,7 +171,7 @@ export const VALID_TEXT_MODES = new Set([
   'cisa_kev_csv', 'cms_hpt_txt', 'cms_mrf_csv', 'code_by_path', 'code_or_markdown_by_path',
   'company_newsroom_rss_xml', 'dailymed_spl_xml', 'dblp_xml', 'edge_cloud_changelog_xml', 'everycrs_csv',
   'exploit_db_csv', 'exploit_db_rss', 'fed_h15_csv', 'fhfa_hpi_csv', 'fpds_atom_xml', 'frontmatter_card',
-  'fueleconomy_xml', 'gao_rss_xml', 'gerrit_json', 'git_patch', 'google_shopping_feed_xml', 'html_document',
+  'gao_rss_xml', 'gerrit_json', 'git_patch', 'google_shopping_feed_xml', 'html_document',
   'icimsPortal', 'ietf_rfc', 'imdb_datasets_tsv', 'javadoc_element_list_text',
   'kml_placemarks', 'medium_rss_xml', 'medium_xssi_json', 'medlineplus_xml', 'mitre_attack_stix_bundle',
   'newsletter_rss_xml', 'newswire_rss_xml', 'npr_pbs_rss_xml', 'ofac_sdn_xml', 'opengtindb_text',
@@ -314,7 +315,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
-  condition: new Set(['field', 'var', 'op', 'value', 'values', 'num', 'ignoreCase']),
+  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase']),
   fieldPrefixFilter: new Set(['field', 'prefix']),
   fieldSuffixesFilter: new Set(['field', 'suffixes']),
   tagFilterParam: new Set(['param', 'skipIfEquals', 'tagsField']),
@@ -1303,6 +1304,9 @@ export function loadInventoryIndex(repoRoot) {
   try {
     const parsed = JSON.parse(readFileSync(invPath, 'utf8'));
     for (const ep of parsed.entryPoints ?? []) {
+      // INVENTORY.json no longer stores line spans; derive them from the Go source for README `#Lstart-Lend` links.
+      const span = resolveGoEntrySpan(repoRoot, ep);
+      if (span) Object.assign(ep, span);
       byKey.set(ep.id, ep);
       if (!byMode.has(ep.mode)) byMode.set(ep.mode, ep);
     }

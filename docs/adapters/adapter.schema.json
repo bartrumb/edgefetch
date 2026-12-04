@@ -1218,6 +1218,7 @@
             "legacy/jsonMode:notion_public_site",
             "legacy/jsonMode:nppes_npi_json",
             "legacy/jsonMode:nps_json",
+            "legacy/jsonMode:nsf_awards_json",
             "legacy/jsonMode:nuget_registration",
             "legacy/jsonMode:nyt_api_json",
             "legacy/jsonMode:okendo_reviews",
@@ -1423,6 +1424,7 @@
             "legacy/nps_html",
             "legacy/nps_json",
             "legacy/nsf_awards_html",
+            "legacy/nsf_awards_json",
             "legacy/nuget_registration",
             "legacy/nyt_api_json",
             "legacy/nyt_html",
@@ -2115,6 +2117,7 @@
             "legacy/jsonMode:notion_public_site",
             "legacy/jsonMode:nppes_npi_json",
             "legacy/jsonMode:nps_json",
+            "legacy/jsonMode:nsf_awards_json",
             "legacy/jsonMode:nuget_registration",
             "legacy/jsonMode:nyt_api_json",
             "legacy/jsonMode:okendo_reviews",
@@ -2272,6 +2275,7 @@
             "legacy/nppes_npi_json",
             "legacy/npr_pbs_rss_xml",
             "legacy/nps_json",
+            "legacy/nsf_awards_json",
             "legacy/nuget_registration",
             "legacy/nyt_api_json",
             "legacy/ofac_sdn_xml",
@@ -4165,6 +4169,7 @@
             "notion_public_site",
             "nppes_npi_json",
             "nps_json",
+            "nsf_awards_json",
             "nuget_registration",
             "nyt_api_json",
             "okendo_reviews",
@@ -5278,25 +5283,13 @@
             "rejectIfFieldTruthy": {},
             "rejectJsonError": {},
             "rejectNegativeShell": {},
-            "rejectWhen": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/DslV2Condition"
-              }
-            },
             "requireAnyFields": {},
             "requireAnyProbe": {},
             "requireArrayItemField": {},
             "requireBulletsOrVars": {},
             "requireFieldEquals": {},
             "requireFields": {},
-            "requireVars": {},
-            "requireWhen": {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/DslV2Condition"
-              }
-            }
+            "requireVars": {}
           }
         },
         "source": {
@@ -5434,9 +5427,6 @@
                 "additionalProperties": false,
                 "properties": {
                   "checkRootArray": {},
-                  "condition": {
-                    "$ref": "#/$defs/DslV2Condition"
-                  },
                   "cssExists": {},
                   "hasAnyPath": {},
                   "hasPath": {},
@@ -5489,43 +5479,12 @@
     "DslV2Condition": {
       "type": "object",
       "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "op"
-          ]
-        },
-        {
-          "required": [
-            "all"
-          ]
-        },
-        {
-          "required": [
-            "any"
-          ]
-        }
+      "required": [
+        "op"
       ],
       "properties": {
-        "all": {
-          "type": "array",
-          "maxItems": 16,
-          "items": {
-            "$ref": "#/$defs/DslV2Condition"
-          }
-        },
-        "any": {
-          "type": "array",
-          "maxItems": 16,
-          "items": {
-            "$ref": "#/$defs/DslV2Condition"
-          }
-        },
         "field": {},
         "ignoreCase": {},
-        "not": {
-          "type": "boolean"
-        },
         "num": {},
         "op": {
           "type": "string",
@@ -5536,12 +5495,8 @@
             "gt",
             "gte",
             "in",
-            "lenEq",
-            "lenGte",
-            "lenLte",
             "lt",
             "lte",
-            "matches",
             "notEquals",
             "notIn",
             "notPrefix",
@@ -5553,9 +5508,7 @@
         },
         "value": {},
         "values": {},
-        "valueVar": {
-          "type": "string"
-        },
+        "valueVar": {},
         "var": {}
       }
     },

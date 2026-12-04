@@ -17,9 +17,9 @@ Resolves scholarly DOI open-access status, licenses, best OA PDF locations, and 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `unpaywall#twin-0` | hosts: `api.unpaywall.org`, equals: `/v2/search` | `legacy/unpaywall_json` ([wave3ScholarlyFormatUnpaywallJSON](../../../wave3_scholarly.go#L1046-L1279)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured. |
-| `twin` | `unpaywall#twin-1` | hosts: `api.unpaywall.org`, `/v2/{doi...}` | `legacy/unpaywall_json` ([wave3ScholarlyFormatUnpaywallJSON](../../../wave3_scholarly.go#L1046-L1279)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured. |
-| `html` | `unpaywall` | hosts: `unpaywall.org, www.unpaywall.org` | `legacy/unpaywall_html` ([wave3ScholarlyExtractInfoPageHTML](../../../wave3_scholarly.go#L2905-L2949)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured. |
+| `twin` | `unpaywall#twin-0` | hosts: `api.unpaywall.org`, equals: `/v2/search` | `legacy/unpaywall_json` ([wave3ScholarlyFormatUnpaywallJSON](../../../wave3_scholarly.go#L1049-L1282)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured. |
+| `twin` | `unpaywall#twin-1` | hosts: `api.unpaywall.org`, `/v2/{doi...}` | `legacy/unpaywall_json` ([wave3ScholarlyFormatUnpaywallJSON](../../../wave3_scholarly.go#L1049-L1282)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured. |
+| `html` | `unpaywall` | hosts: `unpaywall.org, www.unpaywall.org` | `legacy/unpaywall_html` ([wave3ScholarlyExtractInfoPageHTML](../../../wave3_scholarly.go#L3070-L3114)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: api.unpaywall.org/v2/search returns HTTP 410 Gone so secondary route cannot be fixtured. |
 
 ## Fixtures & Testing
 

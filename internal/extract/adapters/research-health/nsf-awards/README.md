@@ -19,14 +19,12 @@ Extracts NSF grant awards, PIs, institutions, obligated amounts, and abstracts f
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nsf-awards#twin-0` | hosts: `api.nsf.gov`, prefix: `/services/v1/awards` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `nsf-awards#twin-1` | hosts: `www.nsf.gov, nsf.gov`, equals: `/awardsearch/showAward, /awardsearch/showAward/, /awardsearch/show-award, /awardsearch/show-award/`, query: `AWD_ID` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `nsf-awards#twin-0` | hosts: `api.nsf.gov`, prefix: `/services/v1/awards` | `legacy/nsf_awards_json` ([wave3ScholarlyFormatNSFAwardsJSON](../../../wave3_scholarly.go#L2378-L2538)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: NSF Awards API formatter where DSL v2 WASM latency exceeded the 2.0x Part A gate (2.51x) and HTML lacks fixture. |
+| `twin` | `nsf-awards#twin-1` | hosts: `www.nsf.gov, nsf.gov`, equals: `/awardsearch/showAward, /awardsearch/showAward/, /awardsearch/show-award, /awardsearch/show-award/`, query: `AWD_ID` | `legacy/nsf_awards_json` ([wave3ScholarlyFormatNSFAwardsJSON](../../../wave3_scholarly.go#L2378-L2538)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: NSF Awards API formatter where DSL v2 WASM latency exceeded the 2.0x Part A gate (2.51x) and HTML lacks fixture. |
 | `html` | `nsf-awards` | hosts: `www.nsf.gov, nsf.gov`, prefix: `/awardsearch/` | `legacy/nsf_awards_html` ([wave3ScholarlyExtractGrantAwardHTML](../../../wave3_scholarly.go#L103-L137)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: NSF Awards API formatter where DSL v2 WASM latency exceeded the 2.0x Part A gate (2.51x) and HTML lacks fixture. |
 
 ## Fixtures & Testing
 
-- [`fixtures/award-single-parts.json`](./fixtures/award-single-parts.json)
-- [`fixtures/awards-list.json`](./fixtures/awards-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

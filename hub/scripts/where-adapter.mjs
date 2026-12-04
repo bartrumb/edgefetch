@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseDocument } from 'yaml';
 import { discoverManifestFiles } from './adapter-schema-and-docs.mjs';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
+import { resolveGoEntrySpan } from './go-entry-span.mjs';
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const defaultHubRoot = process.env.EDGEFETCH_HUB_ROOT
@@ -121,17 +122,21 @@ function loadCompactInventoryJson(repoRoot) {
   try {
     const full = JSON.parse(readFileSync(invPath, 'utf8'));
     const compact = {
-      entryPoints: (full.entryPoints ?? []).map((ep) => ({
-        id: ep.id,
-        kind: ep.kind,
-        mode: ep.mode,
-        function: ep.function,
-        file: ep.file,
-        startLine: ep.startLine,
-        endLine: ep.endLine,
-        expressibility: ep.expressibility,
-        adapters: (ep.adapters ?? []).map((a) => ({ adapterId: a.adapterId })),
-      })),
+      entryPoints: (full.entryPoints ?? []).map((ep) => {
+        // INVENTORY.json no longer stores line spans; derive them from the Go source.
+        const span = resolveGoEntrySpan(repoRoot, ep);
+        return {
+          id: ep.id,
+          kind: ep.kind,
+          mode: ep.mode,
+          function: ep.function,
+          file: ep.file,
+          startLine: span?.startLine ?? 0,
+          endLine: span?.endLine ?? 0,
+          expressibility: ep.expressibility,
+          adapters: (ep.adapters ?? []).map((a) => ({ adapterId: a.adapterId })),
+        };
+      }),
     };
     return JSON.stringify(compact);
   } catch {

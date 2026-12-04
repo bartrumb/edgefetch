@@ -44,8 +44,473 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/transitland_json
-    justification: "Requires Transitland v2 API key across feeds/routes/stops endpoints; secondary route lacks a committed twin fixture."
+    dslV2:
+      variants:
+        # The first of these keys holding an array wins (an empty array is rejected, like legacy).
+        - when:
+            isArray: feeds
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ name0 ]
+            source:
+              kind: json
+            collections:
+              valid:
+                arrayPath: feeds
+                filter:
+                  any:
+                    - { field: name, op: exists }
+                    - { field: route_long_name, op: exists }
+                    - { field: route_short_name, op: exists }
+                    - { field: stop_name, op: exists }
+                    - { field: agency_name, op: exists }
+                    - { field: onestop_id, op: exists }
+                    - { field: sha1, op: exists }
+                    - { field: id, op: exists }
+            vars:
+              # A single formatted record titles the document with its name and adds a Static GTFS line.
+              single: { paths: [ valid ], steps: [ { op: count }, { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+              os0a: { paths: [ valid.0.onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+              os0b: { paths: [ valid.0.sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              os0c: { paths: [ valid.0.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0a: { paths: [ valid.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0b: { paths: [ valid.0.route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0c: { paths: [ valid.0.route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0d: { paths: [ valid.0.stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0e: { paths: [ valid.0.agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              name0: { coalesceVars: [ n0a, n0b, n0c, n0d, n0e, os0a, os0b, os0c ] }
+              stat0: { paths: [ valid.0.urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+              statLine: { template: "- **Static GTFS**: {stat0}", whenVars: [ single, stat0 ], markdownFormatted: true }
+            emit:
+              titleWhenVar: single
+              titleTemplate: "{name0}"
+              titleFallbackTemplate: "Transitland Feeds"
+              sections:
+                - arrayPath: feeds
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: name
+                  itemVars:
+                    osA: { paths: [ onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    osB: { paths: [ sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    osC: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    # Legacy table cells are not bracket-escaped.
+                    onestop: { coalesceVars: [ osA, osB, osC ], markdownFormatted: true }
+                    nA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nB: { paths: [ route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nC: { paths: [ route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    nD: { paths: [ stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nE: { paths: [ agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    name: { coalesceVars: [ nA, nB, nC, nD, nE, onestop ], markdownFormatted: true }
+                    spec: { paths: [ spec ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
+                    kindLit: { literal: feeds }
+                    specOrKind: { coalesceVars: [ spec, kindLit ], markdownFormatted: true }
+                    feedUrl: { template: "https://www.transit.land/data/feeds/{onestop}", whenVars: [ onestop ] }
+                    stat: { paths: [ urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+                  columns:
+                    - { header: ID, template: "{onestop}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Spec / Kind, template: "{specOrKind}" }
+                  collectLinkVars: [ feedUrl, stat ]
+                  recordFields:
+                    source: transitland-gtfs
+                    kind: feeds
+                    name: "{name}"
+                    onestopId: "{onestop}"
+                    url: "{feedUrl}"
+                    spec: "{spec}"
+                    staticCurrentUrl: "{stat}"
+                - textVar: statLine
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+        - when:
+            isArray: operators
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ name0 ]
+            source:
+              kind: json
+            collections:
+              valid:
+                arrayPath: operators
+                filter:
+                  any:
+                    - { field: name, op: exists }
+                    - { field: route_long_name, op: exists }
+                    - { field: route_short_name, op: exists }
+                    - { field: stop_name, op: exists }
+                    - { field: agency_name, op: exists }
+                    - { field: onestop_id, op: exists }
+                    - { field: sha1, op: exists }
+                    - { field: id, op: exists }
+            vars:
+              # A single formatted record titles the document with its name and adds a Static GTFS line.
+              single: { paths: [ valid ], steps: [ { op: count }, { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+              os0a: { paths: [ valid.0.onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+              os0b: { paths: [ valid.0.sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              os0c: { paths: [ valid.0.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0a: { paths: [ valid.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0b: { paths: [ valid.0.route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0c: { paths: [ valid.0.route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0d: { paths: [ valid.0.stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0e: { paths: [ valid.0.agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              name0: { coalesceVars: [ n0a, n0b, n0c, n0d, n0e, os0a, os0b, os0c ] }
+              stat0: { paths: [ valid.0.urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+              statLine: { template: "- **Static GTFS**: {stat0}", whenVars: [ single, stat0 ], markdownFormatted: true }
+            emit:
+              titleWhenVar: single
+              titleTemplate: "{name0}"
+              titleFallbackTemplate: "Transitland Operators"
+              sections:
+                - arrayPath: operators
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: name
+                  itemVars:
+                    osA: { paths: [ onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    osB: { paths: [ sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    osC: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    # Legacy table cells are not bracket-escaped.
+                    onestop: { coalesceVars: [ osA, osB, osC ], markdownFormatted: true }
+                    nA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nB: { paths: [ route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nC: { paths: [ route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    nD: { paths: [ stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nE: { paths: [ agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    name: { coalesceVars: [ nA, nB, nC, nD, nE, onestop ], markdownFormatted: true }
+                    spec: { paths: [ spec ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
+                    kindLit: { literal: operators }
+                    specOrKind: { coalesceVars: [ spec, kindLit ], markdownFormatted: true }
+                    stat: { paths: [ urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+                  columns:
+                    - { header: ID, template: "{onestop}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Spec / Kind, template: "{specOrKind}" }
+                  collectLinkVars: [ stat ]
+                  recordFields:
+                    source: transitland-gtfs
+                    kind: operators
+                    name: "{name}"
+                    onestopId: "{onestop}"
+                    spec: "{spec}"
+                    staticCurrentUrl: "{stat}"
+                - textVar: statLine
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+        - when:
+            isArray: routes
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ name0 ]
+            source:
+              kind: json
+            collections:
+              valid:
+                arrayPath: routes
+                filter:
+                  any:
+                    - { field: name, op: exists }
+                    - { field: route_long_name, op: exists }
+                    - { field: route_short_name, op: exists }
+                    - { field: stop_name, op: exists }
+                    - { field: agency_name, op: exists }
+                    - { field: onestop_id, op: exists }
+                    - { field: sha1, op: exists }
+                    - { field: id, op: exists }
+            vars:
+              # A single formatted record titles the document with its name and adds a Static GTFS line.
+              single: { paths: [ valid ], steps: [ { op: count }, { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+              os0a: { paths: [ valid.0.onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+              os0b: { paths: [ valid.0.sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              os0c: { paths: [ valid.0.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0a: { paths: [ valid.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0b: { paths: [ valid.0.route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0c: { paths: [ valid.0.route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0d: { paths: [ valid.0.stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0e: { paths: [ valid.0.agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              name0: { coalesceVars: [ n0a, n0b, n0c, n0d, n0e, os0a, os0b, os0c ] }
+              stat0: { paths: [ valid.0.urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+              statLine: { template: "- **Static GTFS**: {stat0}", whenVars: [ single, stat0 ], markdownFormatted: true }
+            emit:
+              titleWhenVar: single
+              titleTemplate: "{name0}"
+              titleFallbackTemplate: "Transitland Routes"
+              sections:
+                - arrayPath: routes
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: name
+                  itemVars:
+                    osA: { paths: [ onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    osB: { paths: [ sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    osC: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    # Legacy table cells are not bracket-escaped.
+                    onestop: { coalesceVars: [ osA, osB, osC ], markdownFormatted: true }
+                    nA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nB: { paths: [ route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nC: { paths: [ route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    nD: { paths: [ stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nE: { paths: [ agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    name: { coalesceVars: [ nA, nB, nC, nD, nE, onestop ], markdownFormatted: true }
+                    spec: { paths: [ spec ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
+                    kindLit: { literal: routes }
+                    specOrKind: { coalesceVars: [ spec, kindLit ], markdownFormatted: true }
+                    stat: { paths: [ urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+                  columns:
+                    - { header: ID, template: "{onestop}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Spec / Kind, template: "{specOrKind}" }
+                  collectLinkVars: [ stat ]
+                  recordFields:
+                    source: transitland-gtfs
+                    kind: routes
+                    name: "{name}"
+                    onestopId: "{onestop}"
+                    spec: "{spec}"
+                    staticCurrentUrl: "{stat}"
+                - textVar: statLine
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+        - when:
+            isArray: stops
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ name0 ]
+            source:
+              kind: json
+            collections:
+              valid:
+                arrayPath: stops
+                filter:
+                  any:
+                    - { field: name, op: exists }
+                    - { field: route_long_name, op: exists }
+                    - { field: route_short_name, op: exists }
+                    - { field: stop_name, op: exists }
+                    - { field: agency_name, op: exists }
+                    - { field: onestop_id, op: exists }
+                    - { field: sha1, op: exists }
+                    - { field: id, op: exists }
+            vars:
+              # A single formatted record titles the document with its name and adds a Static GTFS line.
+              single: { paths: [ valid ], steps: [ { op: count }, { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+              os0a: { paths: [ valid.0.onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+              os0b: { paths: [ valid.0.sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              os0c: { paths: [ valid.0.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0a: { paths: [ valid.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0b: { paths: [ valid.0.route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0c: { paths: [ valid.0.route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0d: { paths: [ valid.0.stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0e: { paths: [ valid.0.agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              name0: { coalesceVars: [ n0a, n0b, n0c, n0d, n0e, os0a, os0b, os0c ] }
+              stat0: { paths: [ valid.0.urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+              statLine: { template: "- **Static GTFS**: {stat0}", whenVars: [ single, stat0 ], markdownFormatted: true }
+            emit:
+              titleWhenVar: single
+              titleTemplate: "{name0}"
+              titleFallbackTemplate: "Transitland Stops"
+              sections:
+                - arrayPath: stops
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: name
+                  itemVars:
+                    osA: { paths: [ onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    osB: { paths: [ sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    osC: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    # Legacy table cells are not bracket-escaped.
+                    onestop: { coalesceVars: [ osA, osB, osC ], markdownFormatted: true }
+                    nA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nB: { paths: [ route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nC: { paths: [ route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    nD: { paths: [ stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nE: { paths: [ agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    name: { coalesceVars: [ nA, nB, nC, nD, nE, onestop ], markdownFormatted: true }
+                    spec: { paths: [ spec ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
+                    kindLit: { literal: stops }
+                    specOrKind: { coalesceVars: [ spec, kindLit ], markdownFormatted: true }
+                    stat: { paths: [ urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+                  columns:
+                    - { header: ID, template: "{onestop}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Spec / Kind, template: "{specOrKind}" }
+                  collectLinkVars: [ stat ]
+                  recordFields:
+                    source: transitland-gtfs
+                    kind: stops
+                    name: "{name}"
+                    onestopId: "{onestop}"
+                    spec: "{spec}"
+                    staticCurrentUrl: "{stat}"
+                - textVar: statLine
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+        - when:
+            isArray: agencies
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ name0 ]
+            source:
+              kind: json
+            collections:
+              valid:
+                arrayPath: agencies
+                filter:
+                  any:
+                    - { field: name, op: exists }
+                    - { field: route_long_name, op: exists }
+                    - { field: route_short_name, op: exists }
+                    - { field: stop_name, op: exists }
+                    - { field: agency_name, op: exists }
+                    - { field: onestop_id, op: exists }
+                    - { field: sha1, op: exists }
+                    - { field: id, op: exists }
+            vars:
+              # A single formatted record titles the document with its name and adds a Static GTFS line.
+              single: { paths: [ valid ], steps: [ { op: count }, { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+              os0a: { paths: [ valid.0.onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+              os0b: { paths: [ valid.0.sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              os0c: { paths: [ valid.0.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0a: { paths: [ valid.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0b: { paths: [ valid.0.route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0c: { paths: [ valid.0.route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0d: { paths: [ valid.0.stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0e: { paths: [ valid.0.agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              name0: { coalesceVars: [ n0a, n0b, n0c, n0d, n0e, os0a, os0b, os0c ] }
+              stat0: { paths: [ valid.0.urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+              statLine: { template: "- **Static GTFS**: {stat0}", whenVars: [ single, stat0 ], markdownFormatted: true }
+            emit:
+              titleWhenVar: single
+              titleTemplate: "{name0}"
+              titleFallbackTemplate: "Transitland Agencies"
+              sections:
+                - arrayPath: agencies
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: name
+                  itemVars:
+                    osA: { paths: [ onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    osB: { paths: [ sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    osC: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    # Legacy table cells are not bracket-escaped.
+                    onestop: { coalesceVars: [ osA, osB, osC ], markdownFormatted: true }
+                    nA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nB: { paths: [ route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nC: { paths: [ route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    nD: { paths: [ stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nE: { paths: [ agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    name: { coalesceVars: [ nA, nB, nC, nD, nE, onestop ], markdownFormatted: true }
+                    spec: { paths: [ spec ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
+                    kindLit: { literal: agencies }
+                    specOrKind: { coalesceVars: [ spec, kindLit ], markdownFormatted: true }
+                    stat: { paths: [ urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+                  columns:
+                    - { header: ID, template: "{onestop}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Spec / Kind, template: "{specOrKind}" }
+                  collectLinkVars: [ stat ]
+                  recordFields:
+                    source: transitland-gtfs
+                    kind: agencies
+                    name: "{name}"
+                    onestopId: "{onestop}"
+                    spec: "{spec}"
+                    staticCurrentUrl: "{stat}"
+                - textVar: statLine
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
+        - when:
+            isArray: feed_versions
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ name0 ]
+            source:
+              kind: json
+            collections:
+              valid:
+                arrayPath: feed_versions
+                filter:
+                  any:
+                    - { field: name, op: exists }
+                    - { field: route_long_name, op: exists }
+                    - { field: route_short_name, op: exists }
+                    - { field: stop_name, op: exists }
+                    - { field: agency_name, op: exists }
+                    - { field: onestop_id, op: exists }
+                    - { field: sha1, op: exists }
+                    - { field: id, op: exists }
+            vars:
+              # A single formatted record titles the document with its name and adds a Static GTFS line.
+              single: { paths: [ valid ], steps: [ { op: count }, { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+              os0a: { paths: [ valid.0.onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+              os0b: { paths: [ valid.0.sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              os0c: { paths: [ valid.0.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0a: { paths: [ valid.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0b: { paths: [ valid.0.route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0c: { paths: [ valid.0.route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              n0d: { paths: [ valid.0.stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              n0e: { paths: [ valid.0.agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              name0: { coalesceVars: [ n0a, n0b, n0c, n0d, n0e, os0a, os0b, os0c ] }
+              stat0: { paths: [ valid.0.urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+              statLine: { template: "- **Static GTFS**: {stat0}", whenVars: [ single, stat0 ], markdownFormatted: true }
+            emit:
+              titleWhenVar: single
+              titleTemplate: "{name0}"
+              titleFallbackTemplate: "Transitland Feed_versions"
+              sections:
+                - arrayPath: feed_versions
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: name
+                  itemVars:
+                    osA: { paths: [ onestop_id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    osB: { paths: [ sha1 ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    osC: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    # Legacy table cells are not bracket-escaped.
+                    onestop: { coalesceVars: [ osA, osB, osC ], markdownFormatted: true }
+                    nA: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nB: { paths: [ route_long_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nC: { paths: [ route_short_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    nD: { paths: [ stop_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    nE: { paths: [ agency_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+                    name: { coalesceVars: [ nA, nB, nC, nD, nE, onestop ], markdownFormatted: true }
+                    spec: { paths: [ spec ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32, markdownFormatted: true }
+                    kindLit: { literal: feed_versions }
+                    specOrKind: { coalesceVars: [ spec, kindLit ], markdownFormatted: true }
+                    stat: { paths: [ urls.static_current ], steps: [ { op: trim }, { op: resolveUrl } ] }
+                  columns:
+                    - { header: ID, template: "{onestop}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Spec / Kind, template: "{specOrKind}" }
+                  collectLinkVars: [ stat ]
+                  recordFields:
+                    source: transitland-gtfs
+                    kind: feed_versions
+                    name: "{name}"
+                    onestopId: "{onestop}"
+                    spec: "{spec}"
+                    staticCurrentUrl: "{stat}"
+                - textVar: statLine
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
 
 htmlRoutes:
   - id: transitland-gtfs

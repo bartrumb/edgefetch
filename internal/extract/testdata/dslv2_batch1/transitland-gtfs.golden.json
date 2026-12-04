@@ -50,5 +50,72 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "multi-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Transitland Feeds",
+      "markdown": "# Transitland Feeds\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| f-9q9-caltrain | Caltrain | gtfs |\n| f-9q9-actransit | f-9q9-actransit | gtfs-rt |",
+      "links": [
+        "https://www.transit.land/data/feeds/f-9q9-caltrain",
+        "https://www.caltrain.com/gtfs/caltrain.zip",
+        "https://www.transit.land/data/feeds/f-9q9-actransit"
+      ],
+      "records": [
+        {
+          "kind": "feeds",
+          "name": "Caltrain",
+          "onestopId": "f-9q9-caltrain",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "staticCurrentUrl": "https://www.caltrain.com/gtfs/caltrain.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-caltrain"
+        },
+        {
+          "kind": "feeds",
+          "name": "f-9q9-actransit",
+          "onestopId": "f-9q9-actransit",
+          "source": "transitland-gtfs",
+          "spec": "gtfs-rt",
+          "url": "https://www.transit.land/data/feeds/f-9q9-actransit"
+        }
+      ],
+      "total": 4,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "multi-feed.json",
+    "case": "negative:feeds-empty-before-operators",
+    "ok": false
+  },
+  {
+    "fixture": "multi-feed.json",
+    "case": "negative:feeds-all-nameless",
+    "ok": false
+  },
+  {
+    "fixture": "operator-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BART [Operator]",
+      "markdown": "# BART \\[Operator\\]\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| o-9q9-bart | BART [Operator] | operators |",
+      "records": [
+        {
+          "kind": "operators",
+          "name": "BART [Operator]",
+          "onestopId": "o-9q9-bart",
+          "source": "transitland-gtfs"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
   }
 ]

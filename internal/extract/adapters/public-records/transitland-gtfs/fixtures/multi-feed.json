@@ -1,0 +1,24 @@
+{
+  "adapterId": "transitland-gtfs",
+  "mode": "twin",
+  "inputUrl": "https://www.transit.land/data/feeds/f-9q9-caltrain",
+  "expectedFetchUrl": "https://transit.land/api/v2/rest/feeds/f-9q9-caltrain",
+  "mockPayload": "{\"feeds\":[{\"onestop_id\":\"f-9q9-caltrain\",\"name\":\"Caltrain\",\"spec\":\"gtfs\",\"urls\":{\"static_current\":\"https://www.caltrain.com/gtfs/caltrain.zip\"}},{\"onestop_id\":\"f-9q9-actransit\",\"spec\":\"gtfs-rt\"},{\"name\":\"\"},7]}",
+  "expectTitleIncludes": "Transitland Feeds",
+  "expectMarkdownIncludes": [
+    "f-9q9-caltrain",
+    "Caltrain"
+  ],
+  "negativeCases": [
+    {
+      "name": "feeds-empty-before-operators",
+      "status": 200,
+      "payload": "{\"operators\":[{\"onestop_id\":\"o-x\",\"name\":\"X\"}],\"feeds\":[]}"
+    },
+    {
+      "name": "feeds-all-nameless",
+      "status": 200,
+      "payload": "{\"feeds\":[{\"spec\":\"gtfs\"},\"x\"]}"
+    }
+  ]
+}

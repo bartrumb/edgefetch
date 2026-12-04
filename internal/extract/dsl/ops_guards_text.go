@@ -771,6 +771,13 @@ func EvalCondition(cond ConditionSpec, currentVal any, activeObj map[string]any,
 	strVal := ScalarToString(target)
 	cmpStr := strVal
 	wantStr := cond.Value
+	if cond.ValueVar != "" {
+		// An unset or empty comparison variable never matches prefix/suffix/contains (they require wantStr != "").
+		wantStr = ""
+		if varLookup != nil {
+			wantStr = varLookup(cond.ValueVar)
+		}
+	}
 	if cond.IgnoreCase {
 		cmpStr = strings.ToLower(cmpStr)
 		wantStr = strings.ToLower(wantStr)

@@ -18,9 +18,9 @@ Official keyed NASA ADS API adapter (NASA_ADS_API_KEY via Authorization: Bearer)
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nasa-ads#twin-0` | hosts: `api.adsabs.harvard.edu`, prefix: `/v1/` | `legacy/nasa_ads_json` ([wave3ScholarlyFormatNASAADSJSON](../../../wave3_scholarly.go#L2024-L2184)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback. |
-| `twin` | `nasa-ads#twin-1` | hosts: `ui.adsabs.harvard.edu`, `/abs/{bibcode}` | `legacy/nasa_ads_json` ([wave3ScholarlyFormatNASAADSJSON](../../../wave3_scholarly.go#L2024-L2184)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback. |
-| `html` | `nasa-ads` | hosts: `ui.adsabs.harvard.edu` | `legacy/nasa_ads_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2923-L3068)) | Migrate me: `needs-primitive:date-format` — Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback. |
+| `twin` | `nasa-ads#twin-0` | hosts: `api.adsabs.harvard.edu`, prefix: `/v1/` | `legacy/nasa_ads_json` ([wave3ScholarlyFormatNASAADSJSON](../../../wave3_scholarly.go#L2027-L2187)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback. |
+| `twin` | `nasa-ads#twin-1` | hosts: `ui.adsabs.harvard.edu`, `/abs/{bibcode}` | `legacy/nasa_ads_json` ([wave3ScholarlyFormatNASAADSJSON](../../../wave3_scholarly.go#L2027-L2187)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback. |
+| `html` | `nasa-ads` | hosts: `ui.adsabs.harvard.edu` | `legacy/nasa_ads_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2764-L2909)) | Migrate me: `needs-primitive:date-format` — Held on Go: keyed NASA ADS Bearer API (ADS_API_TOKEN) and unfixtured HTML fallback. |
 
 ## Fixtures & Testing
 

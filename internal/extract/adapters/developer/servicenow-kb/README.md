@@ -18,7 +18,7 @@ Extracts public ServiceNow Knowledge Base articles from TechArticle JSON-LD and 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `servicenow-kb` | `*` | `legacy/servicenow_kb_html` ([runServiceNowKBHTML](../../../wave2b_help_centers.go#L1710-L1867)) | `needs-code:complex-graph-or-state-machine` — Combines ServiceNow Angular Portal TechArticle JSON-LD metadata with KB widget DOM body and portal soft-404 guards. |
+| `html` | `servicenow-kb` | `*` | `legacy/servicenow_kb_html` ([runServiceNowKBHTML](../../../wave2b_help_centers.go#L1708-L1865)) | `needs-code:complex-graph-or-state-machine` — Combines ServiceNow Angular Portal TechArticle JSON-LD metadata with KB widget DOM body and portal soft-404 guards. |
 
 ## Fixtures & Testing
 

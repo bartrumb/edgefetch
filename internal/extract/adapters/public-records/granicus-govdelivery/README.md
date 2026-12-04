@@ -18,7 +18,7 @@ Extracts public government bulletins and optional RSS feeds from Granicus GovDel
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `granicus-govdelivery` | prefix: `/accounts/` | Pure Data (`DSL v1`, `text` twin) | - |
-| `html` | `granicus-govdelivery` | `*` | `legacy/govdelivery_html` ([wave3GovExtractGovDeliveryHTML](../../../wave3_gov.go#L807-L894)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `granicus-govdelivery` | `*` | `legacy/govdelivery_html` ([wave3GovExtractGovDeliveryHTML](../../../wave3_gov.go#L810-L897)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

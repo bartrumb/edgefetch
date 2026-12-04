@@ -23,7 +23,7 @@ Extracts open-source project metadata, categories, licenses, and release details
 | `twin` | `sourceforge-launchpad#twin-0` | hosts: `sourceforge.net`, prefix: `/rest/p/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `sourceforge-launchpad#twin-1` | hosts: `sourceforge.net`, `/projects/{proj}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `sourceforge-launchpad#twin-2` | hosts: `api.launchpad.net`, prefix: `/1.0/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `sourceforge-launchpad` | hosts: `sourceforge.net, launchpad.net` | `legacy/sourceforge_launchpad_html` ([wave3DevExtractSourceForgeLaunchpadHTML](../../../wave3_dev_infra.go#L709-L750)) | Migrate me: `needs-primitive:negative-shell-guard` — Blocked by Content-Signal ai-input=no on launchpad.net/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate. |
+| `html` | `sourceforge-launchpad` | hosts: `sourceforge.net, launchpad.net` | `legacy/sourceforge_launchpad_html` ([wave3DevExtractSourceForgeLaunchpadHTML](../../../wave3_dev_infra.go#L713-L754)) | Migrate me: `needs-primitive:negative-shell-guard` — Blocked by Content-Signal ai-input=no on launchpad.net/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate. |
 
 ## Fixtures & Testing
 

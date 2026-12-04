@@ -20,7 +20,7 @@ Extracts repository, pull request, and issue metadata from Bitbucket Cloud REST 
 |---|---|---|---|---|
 | `twin` | `bitbucket-cloud#twin-0` | hosts: `api.bitbucket.org`, prefix: `/2.0/repositories/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `bitbucket-cloud#twin-1` | hosts: `bitbucket.org`, `/{ws}/{repo}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bitbucket-cloud` | hosts: `bitbucket.org` | `legacy/bitbucket_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L663-L707)) | Migrate me: `needs-primitive:negative-shell-guard` — Live bitbucket.org serves a CSR SPA shell without extractable SSR HTML; kept on Go shared doc-prose fallback per fixture gate. |
+| `html` | `bitbucket-cloud` | hosts: `bitbucket.org` | `legacy/bitbucket_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L667-L711)) | Migrate me: `needs-primitive:negative-shell-guard` — Live bitbucket.org serves a CSR SPA shell without extractable SSR HTML; kept on Go shared doc-prose fallback per fixture gate. |
 
 ## Fixtures & Testing
 

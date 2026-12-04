@@ -502,7 +502,6 @@
             "legacy/commerceMode:woocommerce_product",
             "legacy/company_newsroom_rss_xml",
             "legacy/company_newsrooms_html",
-            "legacy/confluence_public",
             "legacy/confluence_public_html",
             "legacy/congress_gov_html",
             "legacy/congress_gov_json",
@@ -1106,7 +1105,6 @@
             "legacy/jsonMode:cms_data_json",
             "legacy/jsonMode:cms_mrf_json",
             "legacy/jsonMode:college_scorecard_json",
-            "legacy/jsonMode:confluence_public",
             "legacy/jsonMode:congress_gov_json",
             "legacy/jsonMode:constructor_io",
             "legacy/jsonMode:copyright_office_json",
@@ -1205,7 +1203,6 @@
             "legacy/jsonMode:notion_public_site",
             "legacy/jsonMode:nppes_npi_json",
             "legacy/jsonMode:nps_json",
-            "legacy/jsonMode:nsf_awards_json",
             "legacy/jsonMode:nuget_registration",
             "legacy/jsonMode:nyt_api_json",
             "legacy/jsonMode:okendo_reviews",
@@ -1226,7 +1223,6 @@
             "legacy/jsonMode:product_hunt_json",
             "legacy/jsonMode:propublica_nonprofit_json",
             "legacy/jsonMode:pubdev_json",
-            "legacy/jsonMode:puppet_forge_json",
             "legacy/jsonMode:rdap_bootstrap_json",
             "legacy/jsonMode:rdap_json",
             "legacy/jsonMode:rebuy_searchanise_json",
@@ -1407,7 +1403,6 @@
             "legacy/nps_html",
             "legacy/nps_json",
             "legacy/nsf_awards_html",
-            "legacy/nsf_awards_json",
             "legacy/nuget_registration",
             "legacy/nyt_api_json",
             "legacy/nyt_html",
@@ -1464,7 +1459,6 @@
             "legacy/public_share_csv",
             "legacy/public_share_html",
             "legacy/puppet_forge_html",
-            "legacy/puppet_forge_json",
             "legacy/q4_ir_html",
             "legacy/qbp_frame_brands_html",
             "legacy/rdap_bootstrap_json",
@@ -1863,7 +1857,6 @@
             "legacy/commerceMode:woocommerce_catalog_page",
             "legacy/commerceMode:woocommerce_product",
             "legacy/company_newsroom_rss_xml",
-            "legacy/confluence_public",
             "legacy/congress_gov_json",
             "legacy/constructor_io",
             "legacy/copyright_office_json",
@@ -1985,7 +1978,6 @@
             "legacy/jsonMode:cms_data_json",
             "legacy/jsonMode:cms_mrf_json",
             "legacy/jsonMode:college_scorecard_json",
-            "legacy/jsonMode:confluence_public",
             "legacy/jsonMode:congress_gov_json",
             "legacy/jsonMode:constructor_io",
             "legacy/jsonMode:copyright_office_json",
@@ -2084,7 +2076,6 @@
             "legacy/jsonMode:notion_public_site",
             "legacy/jsonMode:nppes_npi_json",
             "legacy/jsonMode:nps_json",
-            "legacy/jsonMode:nsf_awards_json",
             "legacy/jsonMode:nuget_registration",
             "legacy/jsonMode:nyt_api_json",
             "legacy/jsonMode:okendo_reviews",
@@ -2105,7 +2096,6 @@
             "legacy/jsonMode:product_hunt_json",
             "legacy/jsonMode:propublica_nonprofit_json",
             "legacy/jsonMode:pubdev_json",
-            "legacy/jsonMode:puppet_forge_json",
             "legacy/jsonMode:rdap_bootstrap_json",
             "legacy/jsonMode:rdap_json",
             "legacy/jsonMode:rebuy_searchanise_json",
@@ -2238,7 +2228,6 @@
             "legacy/nppes_npi_json",
             "legacy/npr_pbs_rss_xml",
             "legacy/nps_json",
-            "legacy/nsf_awards_json",
             "legacy/nuget_registration",
             "legacy/nyt_api_json",
             "legacy/ofac_sdn_xml",
@@ -2266,7 +2255,6 @@
             "legacy/propublica_nonprofit_json",
             "legacy/pubdev_json",
             "legacy/public_share_csv",
-            "legacy/puppet_forge_json",
             "legacy/rdap_bootstrap_json",
             "legacy/rdap_json",
             "legacy/rebuy_searchanise_json",
@@ -4023,7 +4011,6 @@
             "cms_data_json",
             "cms_mrf_json",
             "college_scorecard_json",
-            "confluence_public",
             "congress_gov_json",
             "constructor_io",
             "copyright_office_json",
@@ -4122,7 +4109,6 @@
             "notion_public_site",
             "nppes_npi_json",
             "nps_json",
-            "nsf_awards_json",
             "nuget_registration",
             "nyt_api_json",
             "okendo_reviews",
@@ -4143,7 +4129,6 @@
             "product_hunt_json",
             "propublica_nonprofit_json",
             "pubdev_json",
-            "puppet_forge_json",
             "rdap_bootstrap_json",
             "rdap_json",
             "rebuy_searchanise_json",
@@ -5058,6 +5043,25 @@
             "additionalProperties": false,
             "properties": {
               "arrayPath": {},
+              "arrayPaths": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "asArray": {
+                "type": "boolean"
+              },
+              "concat": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
               "dedupeBy": {},
               "filter": {
                 "$ref": "#/$defs/DslV2Filter"
@@ -5069,7 +5073,35 @@
               },
               "objectEntries": {},
               "parallelArrays": {},
-              "sort": {}
+              "sort": {},
+              "unnest": {
+                "type": "array",
+                "maxItems": 2,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "childPath"
+                  ],
+                  "properties": {
+                    "childPath": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "keyField": {
+                      "type": "string"
+                    },
+                    "parentFields": {
+                      "type": "object",
+                      "maxProperties": 16,
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -5121,6 +5153,7 @@
                 "$ref": "#/$defs/DslV2BulletSpec"
               }
             },
+            "bulletsAsBlocks": {},
             "codeByPath": {},
             "descriptionTemplate": {},
             "descriptionVar": {},
@@ -5192,6 +5225,13 @@
                   "collectLinkVars": {},
                   "columns": {},
                   "dedupeBy": {},
+                  "emptyRecordFields": {
+                    "type": "object",
+                    "maxProperties": 32,
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
                   "emptyText": {},
                   "failIfEmptyRows": {},
                   "filter": {
@@ -5272,13 +5312,25 @@
             "rejectIfFieldTruthy": {},
             "rejectJsonError": {},
             "rejectNegativeShell": {},
+            "rejectWhen": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DslV2Condition"
+              }
+            },
             "requireAnyFields": {},
             "requireAnyProbe": {},
             "requireArrayItemField": {},
             "requireBulletsOrVars": {},
             "requireFieldEquals": {},
             "requireFields": {},
-            "requireVars": {}
+            "requireVars": {},
+            "requireWhen": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DslV2Condition"
+              }
+            }
           }
         },
         "source": {
@@ -5414,6 +5466,9 @@
                 "additionalProperties": false,
                 "properties": {
                   "checkRootArray": {},
+                  "condition": {
+                    "$ref": "#/$defs/DslV2Condition"
+                  },
                   "cssExists": {},
                   "hasAnyPath": {},
                   "hasPath": {},
@@ -5475,6 +5530,9 @@
             },
             "keepEmpty": {
               "type": "boolean"
+            },
+            "omitEmpty": {
+              "type": "boolean"
             }
           }
         }
@@ -5507,12 +5565,43 @@
     "DslV2Condition": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "op"
+      "anyOf": [
+        {
+          "required": [
+            "op"
+          ]
+        },
+        {
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "required": [
+            "any"
+          ]
+        }
       ],
       "properties": {
+        "all": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/DslV2Condition"
+          }
+        },
+        "any": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/DslV2Condition"
+          }
+        },
         "field": {},
         "ignoreCase": {},
+        "not": {
+          "type": "boolean"
+        },
         "num": {},
         "op": {
           "type": "string",
@@ -5523,8 +5612,12 @@
             "gt",
             "gte",
             "in",
+            "lenEq",
+            "lenGte",
+            "lenLte",
             "lt",
             "lte",
+            "matches",
             "notEquals",
             "notIn",
             "notPrefix",
@@ -5536,7 +5629,9 @@
         },
         "value": {},
         "values": {},
-        "valueVar": {},
+        "valueVar": {
+          "type": "string"
+        },
         "var": {}
       }
     },
@@ -5568,6 +5663,7 @@
       "properties": {
         "allMetaKey": {},
         "coalesceVars": {},
+        "collectLinks": {},
         "cssAllText": {},
         "cssAttr": {},
         "cssHtmlToMd": {},

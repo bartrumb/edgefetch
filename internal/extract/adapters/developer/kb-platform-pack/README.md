@@ -19,7 +19,7 @@ Extracts public knowledge base articles and categories across Document360, Helpj
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `kb-platform-pack` | `*` | `legacy/kb_platform_pack_html` ([runKBPlatformPackHTML](../../../wave2b_help_centers.go#L1411-L1707)) | Migrate me: `needs-primitive:html-select-all` — Unified multi-vendor KB HTML extractor (Document360, GitBook, ReadMe, KnowledgeOwl) with portal-wrapper soft-404 heuristics. |
+| `html` | `kb-platform-pack` | `*` | `legacy/kb_platform_pack_html` ([runKBPlatformPackHTML](../../../wave2b_help_centers.go#L1409-L1705)) | Migrate me: `needs-primitive:html-select-all` — Unified multi-vendor KB HTML extractor (Document360, GitBook, ReadMe, KnowledgeOwl) with portal-wrapper soft-404 heuristics. |
 
 ## Fixtures & Testing
 

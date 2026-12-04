@@ -18,9 +18,9 @@ Extracts public Notion site pages (*.notion.site and www.notion.so) via POST /ap
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `notion-public-site#twin-0` | host: `*.notion.site`, scan: `{pageUuid}` | `legacy/notion_public_site` ([formatNotionPublicSiteJSON](../../../wave2b_help_centers.go#L2594-L2671)) | Migrate me: `needs-primitive:kv-object-table` — Recursively traverses Notion recordMap.block DAG (unwrap value.value, rich-text annotations, code fences, bookmarks, child pages). |
-| `twin` | `notion-public-site#twin-1` | hosts: `www.notion.so, notion.so`, scan: `{pageUuid}` | `legacy/notion_public_site` ([formatNotionPublicSiteJSON](../../../wave2b_help_centers.go#L2594-L2671)) | Migrate me: `needs-primitive:kv-object-table` — Recursively traverses Notion recordMap.block DAG (unwrap value.value, rich-text annotations, code fences, bookmarks, child pages). |
-| `html` | `notion-public-site` | `*` | `legacy/notion_public_site_html` ([runNotionPublicSiteHTML](../../../wave2b_help_centers.go#L2673-L2751)) | Migrate me: `already-expressible` — Fail-closed Notion CSR shell guard rejecting unhydrated Notion pages so twin POST /api/v3/loadCachedPageChunk handles public pages. |
+| `twin` | `notion-public-site#twin-0` | host: `*.notion.site`, scan: `{pageUuid}` | `legacy/notion_public_site` ([formatNotionPublicSiteJSON](../../../wave2b_help_centers.go#L2463-L2540)) | Migrate me: `needs-primitive:kv-object-table` — Recursively traverses Notion recordMap.block DAG (unwrap value.value, rich-text annotations, code fences, bookmarks, child pages). |
+| `twin` | `notion-public-site#twin-1` | hosts: `www.notion.so, notion.so`, scan: `{pageUuid}` | `legacy/notion_public_site` ([formatNotionPublicSiteJSON](../../../wave2b_help_centers.go#L2463-L2540)) | Migrate me: `needs-primitive:kv-object-table` — Recursively traverses Notion recordMap.block DAG (unwrap value.value, rich-text annotations, code fences, bookmarks, child pages). |
+| `html` | `notion-public-site` | `*` | `legacy/notion_public_site_html` ([runNotionPublicSiteHTML](../../../wave2b_help_centers.go#L2542-L2620)) | Migrate me: `already-expressible` — Fail-closed Notion CSR shell guard rejecting unhydrated Notion pages so twin POST /api/v3/loadCachedPageChunk handles public pages. |
 
 ## Fixtures & Testing
 

@@ -10,7 +10,8 @@ import (
 type JobsCoverage string
 
 const (
-	// CoverageNone means no postings were evaluated: a zero count says nothing about open roles.
+	// CoverageNone means no postings were evaluated, or only those of an unverified guessed board (see
+	// GuessedBoardMinPostings): a zero count says nothing about open roles.
 	CoverageNone JobsCoverage = "none"
 	// CoveragePartial means some boards or candidates were checked but others were skipped, failed, or cut short.
 	CoveragePartial JobsCoverage = "partial"
@@ -29,7 +30,16 @@ type JobsCoverageInput struct {
 	BoardTruncated      bool             `json:"boardTruncated"`
 	// SearchBackendUnavailable is set when every job-board web search the call needed failed or had no provider.
 	SearchBackendUnavailable bool `json:"searchBackendUnavailable"`
+	// BoardSource is the scoped search's `boardSource` (ClassifyBoardSource): "discovered", "guess", or "".
+	BoardSource string `json:"boardSource,omitempty"`
+	// BoardVerified is set when a guessed board's slug was confirmed against the company's own domain.
+	BoardVerified bool `json:"boardVerified,omitempty"`
 }
+
+// GuessedBoardMinPostings is how many postings an unverified guessed board must yield before its result can count
+// toward coverage. A slug guess (boards.greenhouse.io/<name>) that hits a tiny board often belongs to an unrelated
+// company with the same slug, so a count of 0 from it says nothing about the company that was asked for.
+const GuessedBoardMinPostings = 5
 
 // SearchBackendUnavailableError is the error code for a jobs search that needed web search and had none.
 const SearchBackendUnavailableError = "search_backend_unavailable"
@@ -62,7 +72,9 @@ func isFailedBoardStatus(st ATSBoardStatus) bool {
 // AssessJobsCoverage decides whether a jobs result is `none`, `partial`, or `full`.
 //
 // A search that evaluated zero postings, or whose only boards were not_found / wrong_slug / blocked_or_down, has
-// coverage `none`: its `count: 0` must not be read as "this company has no matching roles". `complete` is true only
+// coverage `none`: its `count: 0` must not be read as "this company has no matching roles". The same holds for a
+// search whose board came only from a slug guess (BoardSource "guess") that is unverified and yielded fewer than
+// GuessedBoardMinPostings postings. `complete` is true only
 // for `full` coverage, so callers can stop searching only when nothing was skipped.
 func AssessJobsCoverage(in JobsCoverageInput) JobsCoverageResult {
 	failed := map[ATSBoardStatus]int{}
@@ -117,6 +129,10 @@ func AssessJobsCoverage(in JobsCoverageInput) JobsCoverageResult {
 		if in.CandidatesChecked <= 0 && len(in.BoardStatuses) == 0 {
 			lead = "Coverage none: no job board was found or checked, so count 0 does not mean there are no matching roles."
 		}
+		return JobsCoverageResult{Coverage: CoverageNone, Complete: false, Reasons: append([]string{lead}, reasons...)}
+	}
+	if in.BoardSource == BoardSourceGuess && !in.BoardVerified && in.PostingsEvaluated < GuessedBoardMinPostings {
+		lead := fmt.Sprintf("Coverage none: the only job board was guessed from the company name and yielded %d posting(s); it could not be confirmed as this company's board, so count 0 does not mean there are no matching roles. Pass `domains` with the company's website to check its own careers page.", in.PostingsEvaluated)
 		return JobsCoverageResult{Coverage: CoverageNone, Complete: false, Reasons: append([]string{lead}, reasons...)}
 	}
 	if len(reasons) > 0 {

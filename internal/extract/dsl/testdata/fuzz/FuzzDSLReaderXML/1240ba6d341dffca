@@ -1,0 +1,2 @@
+go test fuzz v1
+string("<ChAnnel<title>0000</title><item><title>000</title><link>000000000000000000000</link><dC:CreAtor>00000000</dC:CreAtor><CAtegorY>0</CAtegorY></item><item><title><![CDATA[000 <A>0000<A>0]0</title><link>0000000000000000000</link></item>0")

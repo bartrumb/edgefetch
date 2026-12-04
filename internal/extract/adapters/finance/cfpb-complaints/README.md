@@ -24,6 +24,7 @@ Upgrades consumerfinance.gov complaint detail URLs to keyless CFPB Consumer Comp
 
 ## Fixtures & Testing
 
+- [`fixtures/api-direct.json`](./fixtures/api-direct.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

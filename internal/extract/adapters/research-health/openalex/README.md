@@ -22,7 +22,7 @@ Upgrades openalex.org work URLs to api.openalex.org JSON with reconstructed abst
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- openalex

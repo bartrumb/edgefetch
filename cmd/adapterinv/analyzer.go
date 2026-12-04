@@ -199,6 +199,7 @@ func AnalyzeAllEntryPoints(idx *CodebaseIndex, res *ManifestResolutionResult) (f
 		t := res.Targets[ep.ID]
 		nodes, pkgs, varRefs := gatherEntryASTScope(idx, ep, t, perEntryReachable[ep.ID], helperEntryReachCount)
 		ep.Expressibility, ep.MissingPrimitives = classifyEntryExpressibility(idx, ep, t, nodes, pkgs, varRefs)
+		ep.MigrationStatus, ep.UncoveredPrimitives = classifyMigrationStatus(ep.Expressibility, ep.MissingPrimitives, detectDSLV2Gaps(ep, nodes, pkgs))
 		ep.BehavioralSig = computeBehavioralSignature(ep)
 	}
 

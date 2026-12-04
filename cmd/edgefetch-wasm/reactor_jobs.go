@@ -451,6 +451,13 @@ func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) 
 		}
 		return jobs.FilterAndRankJobs(p), true, nil
 
+	case "jobs_coverage":
+		var p jobs.JobsCoverageInput
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return jobs.AssessJobsCoverage(p), true, nil
+
 	default:
 		return nil, false, nil
 	}

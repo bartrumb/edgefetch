@@ -1202,7 +1202,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'jobs',
       description:
-        'Searches official company job boards (Greenhouse, Ashby, Lever, Workday, Workable, Gem, Rippling, SmartRecruiters, company-domain career page discovery, and Built In) or batch-verifies saved job URLs, returning normalized compensation, workplaceType, locations, and posting status.',
+        'Searches official company job boards (Greenhouse, Ashby, Lever, Workday, Workable, Gem, Rippling, SmartRecruiters, company-domain career page discovery, and Built In) or batch-verifies saved job URLs, returning normalized compensation, workplaceType, locations, and posting status. Search results include `coverage` ("none" | "partial" | "full") and `complete`: count 0 with coverage "none" means no board could be read (not that no roles exist), and complete:false means candidates remain or a board failed.',
       annotations: {
         title: 'Search & Verify Structured Job Postings',
         readOnlyHint: true,

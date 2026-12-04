@@ -5,7 +5,7 @@
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
     "version": "2.8.44",
-    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 49+ keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
+    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 422 keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
       "url": "https://edgefetch.dev"
@@ -361,7 +361,7 @@
         ],
         "operationId": "listExtractors",
         "summary": "List built-in keyless site and API adapters",
-        "description": "Lists EdgeFetch’s 49+ built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).",
+        "description": "Lists EdgeFetch’s 422 built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).",
         "security": [
           {
             "bearerAuth": []
@@ -2795,7 +2795,7 @@
         ],
         "operationId": "runAgent",
         "summary": "Run autonomous multi-step web research and structured JSON extraction",
-        "description": "Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all 49+ keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention.",
+        "description": "Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all 422 keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention.",
         "security": [
           {
             "bearerAuth": []
@@ -5044,7 +5044,7 @@
           "strictPay": {
             "type": "boolean",
             "default": false,
-            "description": "When true and minBase is set, exclude postings that do not list compensation."
+            "description": "When true and minBase is set, exclude postings that do not list compensation. Matching postings whose pay could not be checked (past the detail-enrichment limit) are returned with payVerified: false and counted in payUnverifiedCount."
           },
           "postedWithinDays": {
             "type": "integer",
@@ -7906,7 +7906,7 @@
           "strictPay": {
             "type": "boolean",
             "default": false,
-            "description": "When true and minBase is set, exclude postings that do not list compensation."
+            "description": "When true and minBase is set, exclude postings that do not list compensation. Matching postings whose pay could not be checked (past the detail-enrichment limit) are returned with payVerified: false and counted in payUnverifiedCount."
           },
           "postedWithinDays": {
             "type": "integer",

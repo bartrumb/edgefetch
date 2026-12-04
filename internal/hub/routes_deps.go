@@ -59,6 +59,10 @@ type ArtifactSlicePage struct {
 	Offset        int    `json:"offset"`
 	Truncated     bool   `json:"truncated"`
 	NextOffset    *int   `json:"nextOffset,omitempty"`
+	// LimitClamped is set by the MCP read_artifact tool when the requested limit was lowered to
+	// extract.MCPSafeInlineChars because the caller did not pass allowLarge:true.
+	LimitClamped bool   `json:"limitClamped,omitempty"`
+	Hint         string `json:"hint,omitempty"`
 }
 
 type HostTelemetryEvent struct {

@@ -80,6 +80,37 @@ Because **Stage 2** operates on normalized bounded values (`null | bool | number
 | **Logic & Lookup** (`#10`, 76 routes) | `coalesce`, `lookup` (`map` + `default`), `when` (`equals`, `in`, `contains`, `gt`, `lt`, `exists`) | Replaces hardcoded status-code / enum-to-label Go `switch` blocks with declarative lookup tables (`<= 256` entries) and typed comparisons. |
 | **Typed Formatters** (`#2`, `#5`, `#11`, `#16`, 626 routes) | `formatDate` (explicit layout list -> `isoDate` / `isoDateTime` / `MMM D, YYYY`), `formatCurrency` (`currencyPath` or symbol -> `$1,299.00` / ISO), `formatNumber` (`decimals`, `thousandsSep`, `scale`), `formatBytes`, `formatDuration`, `formatUnit` | Deterministic locale-independent Go formatters; invalid numbers/dates fall back cleanly to raw trimmed text or empty per `onInvalid: keep\|empty`. |
 | **Collection / Array Ops** (`#7`, `#13`, `#19`, `#20`, 194 routes) | `filter`, `dedupeBy` (key paths + `mergeFields` / `orBoolFields`), `sort` (`field`, `dir: asc\|desc`, `type: str\|num\|date\|bool`), `limit`, `groupBy` (`field`, `maxGroups <= 50`), `count`, `sum` | Bounded to `maxInputItems = 2000` (`O(n log n)` max for `sort`, `O(n)` for `filter` / `dedupeBy` / `groupBy` / `count` / `sum`). |
+| **Scalar step family** ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P2) | `regex`, `math`, `joinNonEmpty`, `urlEncode` / `urlDecode`; var `lenOf`; `pagination.totalVar` | See §3.2.1. RE2 only, every input, output and argument list is capped. |
+
+#### 3.2.1 Scalar step family (`regex`, `math`, `joinNonEmpty`, `urlEncode`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P2)
+
+Four step ops that work on the current scalar value and compose with every other step:
+
+```yaml
+vars:
+  itemsLen: { lenOf: results }                     # element count of an array, key count of an object, else ""
+  total:                                           # total = max(len(results), num_results)
+    lenOf: results
+    steps: [ { op: math, fn: max, args: [ ".", "{numResults}" ] } ]
+  doi: { paths: [ doi ], steps: [ { op: regex, pattern: '^10\.\d{4,9}/\S+$' } ] }          # match (default)
+  day: { paths: [ date ], steps: [ { op: regex, pattern: '\d{4}-\d{2}-\d{2}', mode: capture } ] }
+  pct: { paths: [ score ], steps: [ { op: math, fn: mul, args: [ ".", "100" ], decimals: 2 } ] }
+  where: { steps: [ { op: joinNonEmpty, values: [ "{city}", "{state}", "{zip}" ], sep: ", " } ] }
+  q: { paths: [ name ], steps: [ { op: urlEncode, mode: query } ] }
+emit:
+  pagination: { totalVar: total, cursorMode: offset }
+```
+
+| Op | Keys | Behavior and bounds |
+| --- | --- | --- |
+| `regex` | `pattern`, `mode` (`match` default, `capture`, `replace`), `group` (capture, default 0), `to` (replace, `$1` / `${name}` expansion), `ignoreCase` | RE2 only (linear time; no lookaround or backreferences, rejected at compile time). Pattern 1..512 bytes; `to` <= 256 bytes; input over 64 KiB yields `""`; `replace` rewrites at most 4096 matches; output capped at 64 KiB. `match` keeps the value or yields `""`; `capture` yields `""` without a match. `group` is checked against the pattern's group count at compile time. |
+| `math` | `fn` (`max`, `min`, `add`, `sub`, `mul`, `div`, `round`, `abs`), `args` (<= 8 templates, `"."` is the current value), `decimals` (0..6) | Folds left over the numeric operands; with no `args` the current value is the only operand. The current value is the subject: when it is not numeric the step yields `""`, so `mul(".", 100)` never turns a missing field into `100`. Other empty or non-numeric args are skipped. NaN and Inf are never accepted or emitted, overflow and `div` by zero yield `""`, `-0` becomes `0`. `round` is half away from zero at `decimals`. Output is `strconv.FormatFloat(v, 'f', -1)`, or exactly `decimals` fraction digits (identical to `fmt` `%.Nf`). |
+| `joinNonEmpty` | `values` (1..16 templates), `sep` (<= 16 bytes, default `" "`) | Joins the trimmed, non-empty expanded values. |
+| `urlEncode` / `urlDecode` | `mode` (`query` default: `url.QueryEscape`; `path`: `url.PathEscape`) | Invalid escapes, and escapes that decode to invalid UTF-8, decode to `""`. |
+
+- **`lenOf: <path>`** is a var source like `paths`; it cannot be combined with `paths`, `literal`, `template` or `coalesceVars`, and its `steps` run on the count.
+- **`pagination.totalVar: <var>`** takes the total from a computed var instead of a payload path. It is mutually exclusive with `totalPath`; a non-numeric or infinite value sets no total.
+- **Agreement:** `dsl.ValidateScalarStep` is the single Go validator; the JS schema generator mirrors it, and `TestDSLV2ScalarOpsSchemaAndCompilerAgree` pins the op list, modes, functions, limits and key sets together. `FuzzDSLScalarOps` checks bounds, finiteness, `decimals` width, capture/match shape, `joinNonEmpty` output and encode/decode round-trips.
 
 ### 3.3 Stage 3 — Shared Document & Record Emitter (Mandatory Sanitization)
 - **Presentation blocks:** `title`, `subtitle` / `blockquote`, `metaLine`, `bullets`, **`kvTable`** (`#14`, 37 routes: renders an object as a 2-column `| Field | Value |` GFM table using an explicit ordered `allowKeys` + `labels` map), **nested `sections`** (`##` -> `###` via `groupBy` or `subsections`, prose, bullet lists, or GFM `columns` sub-tables), `records` (`RecordFields` mapping), `links`, and `pagination`.

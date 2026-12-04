@@ -60,7 +60,65 @@ func marshalCompactJSON(t *testing.T, v any) string {
 	return strings.TrimRight(buf.String(), "\n")
 }
 
-func buildCrossLanguageVectorsFixture(t *testing.T) PackVectorsFixture {
+// packVectorDemoAdapterID is the test-only manifest the `valid` vector adds on top of the baseline.
+const packVectorDemoAdapterID = "pack-vector-demo"
+
+// frozenPackVectorBaseline returns the baseline compiled manifest that pack_vectors.json was generated from.
+//
+// The vectors embed a full compiled manifest, so building them from the live `EmbeddedCompiledManifestJSON()`
+// made every adapter change turn pack_vectors.json stale and break CI on every open PR. Instead the baseline
+// is frozen inside the fixture itself: it is recovered from the `valid` vector's payload minus the demo
+// adapter. The byte-equality check below still catches any change to the pack builder, envelope or
+// signing format, and the per-vector subtests still prove the frozen pack loads against the live engine
+// (narrow-only and match-capture gates included). Regenerating with EDGEFETCH_GENERATE_PACK_VECTORS=1
+// re-snapshots the live manifest.
+func frozenPackVectorBaseline(t *testing.T, vectorsPath string) []byte {
+	t.Helper()
+	if os.Getenv("EDGEFETCH_GENERATE_PACK_VECTORS") == "1" {
+		rawBase, err := extract.EmbeddedCompiledManifestJSON()
+		if err != nil {
+			t.Fatalf("EmbeddedCompiledManifestJSON: %v", err)
+		}
+		return rawBase
+	}
+	diskBytes, err := os.ReadFile(vectorsPath)
+	if err != nil {
+		t.Fatalf("read %s (run with EDGEFETCH_GENERATE_PACK_VECTORS=1 to generate): %v", vectorsPath, err)
+	}
+	var fx PackVectorsFixture
+	if err := json.Unmarshal(diskBytes, &fx); err != nil {
+		t.Fatalf("decode %s: %v", vectorsPath, err)
+	}
+	for _, vec := range fx.Vectors {
+		if vec.ID != "valid" {
+			continue
+		}
+		gz, err := base64.StdEncoding.DecodeString(vec.PayloadGzipBase64)
+		if err != nil {
+			t.Fatalf("decode valid payload: %v", err)
+		}
+		raw, _, err := DecompressPackGzipBounded(gz, extract.MaxAdapterPackPayloadBytes)
+		if err != nil {
+			t.Fatalf("decompress valid payload: %v", err)
+		}
+		var bundle rawBundleForBuild
+		if err := json.Unmarshal(raw, &bundle); err != nil {
+			t.Fatalf("decode valid payload bundle: %v", err)
+		}
+		kept := bundle.Manifests[:0]
+		for _, m := range bundle.Manifests {
+			if m.ID != packVectorDemoAdapterID {
+				kept = append(kept, m)
+			}
+		}
+		bundle.Manifests = kept
+		return []byte(marshalCompactJSON(t, bundle))
+	}
+	t.Fatalf("%s has no `valid` vector to recover the frozen baseline from", vectorsPath)
+	return nil
+}
+
+func buildCrossLanguageVectorsFixture(t *testing.T, rawBase []byte) PackVectorsFixture {
 	t.Helper()
 
 	activePub, activePriv := deterministicTestKeypair("edgefetch-test-only-adapter-pack-ed25519-seed-active-v1")
@@ -83,10 +141,6 @@ func buildCrossLanguageVectorsFixture(t *testing.T) PackVectorsFixture {
 		},
 	}
 
-	rawBase, err := extract.EmbeddedCompiledManifestJSON()
-	if err != nil {
-		t.Fatalf("EmbeddedCompiledManifestJSON: %v", err)
-	}
 	var baseBundle rawBundleForBuild
 	if err := json.Unmarshal(rawBase, &baseBundle); err != nil {
 		t.Fatalf("Unmarshal baseline compiled.json: %v", err)
@@ -382,7 +436,7 @@ dslV2:
 
 func TestSharedCrossLanguagePackVectors(t *testing.T) {
 	vectorsPath := filepath.Join("testdata", "pack_vectors.json")
-	expectedFixture := buildCrossLanguageVectorsFixture(t)
+	expectedFixture := buildCrossLanguageVectorsFixture(t, frozenPackVectorBaseline(t, vectorsPath))
 
 	var expectedBuf bytes.Buffer
 	enc := json.NewEncoder(&expectedBuf)

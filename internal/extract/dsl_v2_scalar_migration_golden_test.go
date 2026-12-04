@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -71,6 +72,40 @@ func runDSLV2ScalarGoldenCases(t *testing.T, adapterDir string) []dslV2ScalarGol
 		}
 	}
 	return out
+}
+
+// TestNYTAPIModeUsesAdapterDSL: the legacy `nyt_api_json` mode name stays (packs and manifests may still name
+// it) and must produce exactly what the adapter's dslV2 route produces.
+func TestNYTAPIModeUsesAdapterDSL(t *testing.T) {
+	if !IsCompiledInFormatterID("legacy/nyt_api_json") {
+		t.Fatal("legacy/nyt_api_json must stay a compiled-in formatter")
+	}
+	files, _ := filepath.Glob(filepath.Join("adapters", "commerce-social", "nyt-api", "fixtures", "*.json"))
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fx struct {
+			InputURL    string `json:"inputUrl"`
+			MockPayload string `json:"mockPayload"`
+		}
+		if err := json.Unmarshal(raw, &fx); err != nil {
+			t.Fatal(err)
+		}
+		tm, ok := ResolveDeclarativeTwinWithOptions(fx.InputURL, DeclarativeResolveOptions{})
+		if !ok {
+			t.Fatalf("%s: twin not resolved", f)
+		}
+		want, okWant := tm.Format(fx.MockPayload)
+		got, okGot := FormatWave2dMediaVideoJSONDoc("nyt_api_json", []byte(fx.MockPayload), nil, fx.InputURL)
+		if !okWant || !okGot || !reflect.DeepEqual(want, got) {
+			t.Errorf("%s: nyt_api_json output differs from the adapter route (okWant=%v okGot=%v)", f, okWant, okGot)
+		}
+	}
+	if _, ok := FormatWave2dMediaVideoJSONDoc("nyt_api_json", []byte(`{"fault":{"faultstring":"Invalid ApiKey"}}`), nil, "https://api.nytimes.com/svc/topstories/v2/home.json"); ok {
+		t.Error("nyt_api_json accepted a fault envelope")
+	}
 }
 
 func TestDSLV2ScalarMigrationGolden(t *testing.T) {

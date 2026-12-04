@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"unicode/utf8"
 )
 
 // PRIMITIVES-RFC P2 scalar step family: `regex`, `math`, `joinNonEmpty`, `urlEncode` / `urlDecode`.
@@ -180,27 +181,32 @@ func parseMathOperand(s string) (float64, bool) {
 	return f, true
 }
 
-// evalMathStep applies a `math` step. Operands are the expanded `args` ("." is the current value), or the
-// current value when `args` is empty. Empty and non-numeric operands are skipped; NaN/Inf are never accepted
-// or emitted, and division by zero yields "".
+// evalMathStep applies a `math` step. Operands are the expanded `args`, or the current value when `args` is
+// empty. The current value ("." in `args`) is the step's subject: when it is not numeric the result is "", so
+// `mul(".", 100)` never turns a missing field into 100. Other empty and non-numeric operands are skipped.
+// NaN/Inf are never accepted or emitted, and division by zero yields "".
 func evalMathStep(cur string, st StepSpec, varLookup func(string) string) string {
 	var ops []float64
 	if len(st.Args) == 0 {
-		if f, ok := parseMathOperand(cur); ok {
-			ops = append(ops, f)
+		f, ok := parseMathOperand(cur)
+		if !ok {
+			return ""
 		}
+		ops = append(ops, f)
 	}
 	for i, a := range st.Args {
 		if i >= MaxMathArgs {
 			break
 		}
-		var s string
 		if strings.TrimSpace(a) == "." {
-			s = cur
-		} else {
-			s = expandPlainTemplate(a, varLookup)
+			f, ok := parseMathOperand(cur)
+			if !ok {
+				return ""
+			}
+			ops = append(ops, f)
+			continue
 		}
-		if f, ok := parseMathOperand(s); ok {
+		if f, ok := parseMathOperand(expandPlainTemplate(a, varLookup)); ok {
 			ops = append(ops, f)
 		}
 	}
@@ -287,7 +293,8 @@ func evalJoinNonEmptyStep(st StepSpec, varLookup func(string) string) string {
 	return capScalarOutput(strings.Join(parts, sep))
 }
 
-// evalURLEscapeStep applies urlEncode / urlDecode (`mode: query` (default) or `path`). Invalid escapes decode to "".
+// evalURLEscapeStep applies urlEncode / urlDecode (`mode: query` (default) or `path`). Invalid escapes, and
+// escapes that decode to invalid UTF-8, decode to "".
 func evalURLEscapeStep(in string, st StepSpec) string {
 	if st.Op == "urlEncode" {
 		if st.Mode == "path" {
@@ -302,7 +309,7 @@ func evalURLEscapeStep(in string, st StepSpec) string {
 	} else {
 		out, err = url.QueryUnescape(in)
 	}
-	if err != nil {
+	if err != nil || !utf8.ValidString(out) {
 		return ""
 	}
 	return capScalarOutput(out)

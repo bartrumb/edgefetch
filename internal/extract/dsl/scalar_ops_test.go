@@ -40,6 +40,8 @@ func TestScalarOpsTable(t *testing.T) {
 		{"math round decimals", "2.375", StepSpec{Op: "math", Fn: "round", Decimals: intp(2)}, "2.38"},
 		{"math round half away from zero", "-2.5", StepSpec{Op: "math", Fn: "round"}, "-3"},
 		{"math abs current value", "-4", StepSpec{Op: "math", Fn: "abs"}, "4"},
+		{"math missing subject is empty", "", StepSpec{Op: "math", Fn: "mul", Args: []string{".", "100"}}, ""},
+		{"math non-numeric subject is empty", "n/a", StepSpec{Op: "math", Fn: "add"}, ""},
 		{"math NaN arg rejected", "", StepSpec{Op: "math", Fn: "max", Args: []string{"{nan}", "{inf}"}}, ""},
 		{"math overflow rejected", "", StepSpec{Op: "math", Fn: "mul", Args: []string{"1e308", "10"}}, ""},
 		{"math no operands", "", StepSpec{Op: "math", Fn: "max", Args: []string{"{state}"}}, ""},
@@ -55,6 +57,8 @@ func TestScalarOpsTable(t *testing.T) {
 		{"urlDecode query", "a+b%26c", StepSpec{Op: "urlDecode"}, "a b&c"},
 		{"urlDecode path keeps plus", "a+b%20c", StepSpec{Op: "urlDecode", Mode: "path"}, "a+b c"},
 		{"urlDecode invalid is empty", "%zz", StepSpec{Op: "urlDecode"}, ""},
+		{"urlDecode invalid UTF-8 is empty", "a%85b", StepSpec{Op: "urlDecode"}, ""},
+		{"urlDecode UTF-8", "caf%C3%A9", StepSpec{Op: "urlDecode"}, "café"},
 	}
 	for _, tc := range cases {
 		got := ScalarToString(runStepPipeline(tc.in, []StepSpec{tc.st}, nil, lookup, "https://example.com/", ExecuteOptions{}))

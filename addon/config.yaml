@@ -1,5 +1,5 @@
 name: "EdgeFetch"
-version: "2.8.44"
+version: "2.8.45"
 slug: "edgefetch"
 image: "ghcr.io/bartrumb/edgefetch-addon-{arch}"
 description: "Go HTTP/2 web extraction add-on for Home Assistant OS: run as an outbound-only EdgeFetch worker (default) or a local self-hosted EdgeFetch Hub on the internal Supervisor network (Headless Chromium + Poppler PDF, AppArmor confined)."

@@ -96,6 +96,8 @@ A single committed JSON fixture file (`internal/packverify/testdata/pack_vectors
 5. `oversized` — gzip stream exceeding `8 MiB` uncompressed cap -> aborted at streaming byte cap (`rejected_oversized`);
 6. `rollback` — `packSeq <= highestSeenPackSeq` -> rejected (`rejected_rollback`).
 
+The vectors are built on a frozen synthetic baseline (`internal/packverify/testdata/pack_vectors_baseline.json`), never the live `compiled.json`, so adapter changes do not invalidate them. Every consumer installs that snapshot as the narrow-only / match-capture baseline before loading a vector (`extract.SetPackNarrowingBaselineForTests` in Go; `testNarrowingBaselineManifests` on the hub's pack-load options, forwarded to WASM). `TestLiveManifestPackActivatesAgainstEmbeddedBaseline` separately builds and signs a pack from the live manifest at test time and checks that it activates against the real embedded baseline with every required formatter compiled in.
+
 ---
 
 ## 4. Canary Promotion Pipeline (Linked to [`PHASE-4-RFC.md`](./PHASE-4-RFC.md))

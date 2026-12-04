@@ -14,6 +14,7 @@ Extracts Reverb musical instrument listings and catalog search results via api.r
 - `https://reverb.com/item/36356670-fender-stratocaster-knob-set-black`
 - `https://api.reverb.com/api/listings/36356670`
 - `https://api.reverb.com/api/listings?query=fender+stratocaster&per_page=2`
+- `https://reverb.com/marketplace?query=fender+stratocaster`
 
 ## Routes
 
@@ -22,12 +23,14 @@ Extracts Reverb musical instrument listings and catalog search results via api.r
 | `twin` | `reverb#twin-0` | hosts: `reverb.com, www.reverb.com`, `/item/{listingId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `reverb#twin-1` | hosts: `api.reverb.com`, `/api/listings/{listingId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `reverb#twin-2` | hosts: `api.reverb.com`, equals: `/api/listings` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `reverb#twin-3` | hosts: `reverb.com, www.reverb.com`, equals: `/marketplace`, query: `query` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/route-1.json`](./fixtures/route-1.json)
 - [`fixtures/route-2.json`](./fixtures/route-2.json)
+- [`fixtures/route-3.json`](./fixtures/route-3.json)
 
 ```bash
 npm --prefix hub run adapter:test -- reverb

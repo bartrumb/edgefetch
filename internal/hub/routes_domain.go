@@ -72,12 +72,14 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	var discoveredBoards []jobs.DiscoveredATSBoard
 	var singlePosting *jobs.StructuredJobPosting
 	adapterID := ""
+	candidatesChecked := 0
 
 	fetchJobsURL := func(targetURL string) (crawl.Result, string, bool) {
 		u, err := url.Parse(strings.TrimSpace(targetURL))
 		if err != nil || h.allowURL(u) != nil || h.deps.DispatchFetch == nil {
 			return crawl.Result{}, "", false
 		}
+		candidatesChecked++
 		if spec := jobs.ResolveATSPreFetchSpec(targetURL); spec != nil {
 			if fu, fErr := url.Parse(spec.FetchURL); fErr == nil && h.allowURL(fu) == nil {
 				rep, _, _, dErr := h.deps.DispatchFetch(ctx, crawl.FetchCall{
@@ -124,12 +126,18 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 				boards := jobs.DiscoverATSBoardsFromHTML(jobs.DiscoverBoardsParams{
 					RawHTML: bodyStr, Links: res.Links, FinalURL: firstNonEmpty(res.FinalURL, rawURL), SourceURL: rawURL,
 				})
-				discoveredBoards = append(discoveredBoards, boards...)
 				for i := 0; i < len(boards) && i < 3; i++ {
-					if _, _, okB := fetchJobsURL(boards[i].BoardURL); okB && adapterID == "" {
+					_, _, okB := fetchJobsURL(boards[i].BoardURL)
+					if okB && adapterID == "" {
 						adapterID = boards[i].Platform
 					}
+					if okB {
+						boards[i].BoardStatus = jobs.BoardStatusOK
+					} else {
+						boards[i].BoardStatus = jobs.BoardStatusBlockedOrDown
+					}
 				}
+				discoveredBoards = append(discoveredBoards, boards...)
 				if jp := jobs.ExtractJobPostingJSONLD(bodyStr, firstNonEmpty(res.FinalURL, rawURL), res.Markdown); jp != nil {
 					singlePosting = jp
 					if len(collected) == 0 && jp.Title != "" {
@@ -169,10 +177,26 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 		GeoLocationsFilter: stringSliceField(payload["locations"]), MinBase: minBase, Limit: limit,
 	})
 	_ = ownerID
-	return map[string]any{
-		"ok": true, "query": query, "total": ranked.MatchedTotal, "returned": len(ranked.FinalJobs),
+	boardStatuses := make([]jobs.ATSBoardStatus, 0, len(discoveredBoards))
+	for _, b := range discoveredBoards {
+		if b.BoardStatus != "" {
+			boardStatuses = append(boardStatuses, b.BoardStatus)
+		}
+	}
+	cov := jobs.AssessJobsCoverage(jobs.JobsCoverageInput{
+		PostingsEvaluated: len(collected),
+		CandidatesChecked: candidatesChecked,
+		BoardStatuses:     boardStatuses,
+	})
+	out := map[string]any{
+		"ok": true, "query": query, "total": ranked.MatchedTotal, "returned": len(ranked.FinalJobs), "count": len(ranked.FinalJobs),
 		"jobs": ranked.FinalJobs, "boards": discoveredBoards, "adapterId": adapterID, "singlePost": singlePosting,
-	}, http.StatusOK
+		"coverage": string(cov.Coverage), "complete": cov.Complete, "postingsEvaluated": len(collected), "candidatesChecked": candidatesChecked,
+	}
+	if len(cov.Reasons) > 0 {
+		out["notes"] = cov.Reasons
+	}
+	return out, http.StatusOK
 }
 
 func firstNonEmptyAny(vals ...any) any {

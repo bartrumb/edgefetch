@@ -3186,6 +3186,23 @@ export async function executeJobsCall(params: {
       );
     }
 
+    // Honest coverage (Go `jobs.AssessJobsCoverage`): a zero count from boards that could not be read is `none`, not "no roles".
+    const remainingCandidateCount = remainingContinuation ? remainingContinuation.b.length + remainingContinuation.p.length : 0;
+    const coverageOut = callCoreWasm<{ coverage: 'none' | 'partial' | 'full'; complete: boolean; reasons: string[] | null }>(
+      'jobs_coverage',
+      {
+        postingsEvaluated: collected.length,
+        candidatesChecked: candidateUrls.size,
+        remainingCandidates: remainingCandidateCount,
+        boardStatuses: discoveredBoards.map((b) => b.boardStatus).filter((s): s is AtsBoardStatus => Boolean(s)),
+        timeBudgetExhausted,
+        budgetExhausted,
+        boardTruncated: anyBoardTruncated,
+      },
+    );
+    const coverageReasons = (coverageOut.reasons ?? []).filter((r) => !notes.includes(r));
+    if (coverageReasons.length > 0) notes.unshift(...coverageReasons);
+
     const boardsDiscoveredCount = discoveredBoards.filter((b) => b.boardStatus !== 'not_found' && Boolean(b.boardUrl)).length;
     activeTracer?.setAttribute('edgefetch.jobs.mode', 'search');
     activeTracer?.setAttribute('edgefetch.jobs.boards_discovered', boardsDiscoveredCount);
@@ -3226,6 +3243,8 @@ export async function executeJobsCall(params: {
             }
           : {}),
         sourcesUsed: [...sourcesUsed],
+        coverage: coverageOut.coverage,
+        complete: coverageOut.complete,
         count: finalJobs.length,
         candidatesChecked: candidateUrls.size,
         postingsEvaluated: collected.length,

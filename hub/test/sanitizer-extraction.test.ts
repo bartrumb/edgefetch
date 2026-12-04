@@ -2672,12 +2672,14 @@ test('Round 8 (H3, H8 & Pre-Ship #3): Linear O(N) CPU budgets + 3 Prompt-Injecti
   assert.equal(hiddenAttack.detected, true);
   assert.ok(hiddenAttack.triggers.includes('hidden_css_instruction_injection'));
 
-  // 4. Pre-Ship #3: `'['.repeat(2_097_152)` in detectPromptInjection without `[A-Za-z]` precheck (< 35 ms)
+  // 4. Pre-Ship #3: `'['.repeat(2_097_152)` in detectPromptInjection without `[A-Za-z]` precheck (< 105 ms).
+  // Best-of-5 measured 24-42 ms here against the old 35 ms (x1.5) budget, so slower machines failed it. 3x headroom
+  // still catches the regression: a quadratic scan of 2M '[' would take far longer than 105 ms.
   const brackets2m = '['.repeat(2_097_152);
   const msPiBrackets = bestMs(() => {
     assert.equal(detectPromptInjection({ markdown: brackets2m, rawHtml: '' }).detected, false);
   });
-  assert.ok(msPiBrackets < 35 * covMult, `expected 2MiB '[' in detectPromptInjection < ${35 * covMult}ms, got ${msPiBrackets.toFixed(2)}ms`);
+  assert.ok(msPiBrackets < 105 * covMult, `expected 2MiB '[' in detectPromptInjection < ${105 * covMult}ms, got ${msPiBrackets.toFixed(2)}ms`);
 
   // 5. H8 TS benchmarks (`brackets7m`, `bracketParens35m`, `lt2m`):
   //    With `MAX_WASM_INPUT_BYTES = 4 MiB`, a 6.68 MiB input (`brackets7m`, `bracketParens35m`) MUST come back

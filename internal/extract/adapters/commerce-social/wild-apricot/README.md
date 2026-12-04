@@ -20,7 +20,7 @@ Extracts public Wild Apricot association event details, upcoming event schedules
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `wild-apricot` | `*` | `legacy/wild_apricot_html` ([wave3CommExtractWildApricotHTML](../../../wave3_community.go#L708-L814)) | Migrate me: `needs-primitive:html-table-kv` — Skips Wild Apricot Wrong-document-context banner <h1>s and gates member-only WaGadgetLoginButton shells. |
+| `html` | `wild-apricot` | `*` | `legacy/wild_apricot_html` ([wave3CommExtractWildApricotHTML](../../../wave3_community.go#L693-L799)) | Migrate me: `needs-primitive:html-table-kv` — Skips Wild Apricot Wrong-document-context banner <h1>s and gates member-only WaGadgetLoginButton shells. |
 
 ## Fixtures & Testing
 

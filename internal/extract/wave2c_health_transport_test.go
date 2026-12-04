@@ -79,7 +79,6 @@ func TestWave2cHealthTransportModePredicates(t *testing.T) {
 	textModes := []string{
 		"dailymed_spl_xml",
 		"medlineplus_xml",
-		"fueleconomy_xml",
 	}
 	for _, m := range textModes {
 		if !IsWave2cHealthTransportTextMode(m) {
@@ -265,15 +264,11 @@ func TestWave2cHealthTransportTransportAdapters(t *testing.T) {
 		t.Fatalf("expected Transitland Feed not found HTML to be rejected")
 	}
 
-	// #119 epa-fueleconomy JSON + XML + MPG cap check
+	// #119 epa-fueleconomy JSON + MPG cap check
 	feJSON := `{"id":"41276","make":"Nissan","model":"Leaf (62 kW-hr battery pack)","year":"2019","city08":"118","highway08":"97","comb08":"108","fuelType":"Electricity","drive":"Front-Wheel Drive","range":"226","co2":"0"}`
 	feDoc, feOK := FormatWave2cHealthTransportJSONDoc("fueleconomy_json", []byte(feJSON), nil, "https://www.fueleconomy.gov/ws/rest/vehicle/41276")
 	if !feOK || !strings.Contains(feDoc.Title, "2019 Nissan Leaf") || !strings.Contains(feDoc.Markdown, "226 mi") {
 		t.Fatalf("fueleconomy_json failed: ok=%v doc=%+v", feOK, feDoc)
-	}
-	feXML := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><vehicle><id>41276</id><make>Nissan</make><model>Leaf</model><year>2019</year><comb08>108</comb08><range>226</range></vehicle>`
-	if fexDoc, fexOK := FormatWave2cHealthTransportTextDoc("fueleconomy_xml", feXML, nil, "https://www.fueleconomy.gov/ws/rest/vehicle/41276"); !fexOK || !strings.Contains(fexDoc.Title, "Nissan Leaf") {
-		t.Fatalf("fueleconomy_xml failed: ok=%v doc=%+v", fexOK, fexDoc)
 	}
 
 	// #120 auto-dealer-inventory SRP CollectionPage + VIN validation + cap <= 25

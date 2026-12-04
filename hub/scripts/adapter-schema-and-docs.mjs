@@ -269,7 +269,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
-  condition: new Set(['field', 'var', 'op', 'value', 'values', 'num', 'ignoreCase']),
+  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase']),
   fieldPrefixFilter: new Set(['field', 'prefix']),
   fieldSuffixesFilter: new Set(['field', 'suffixes']),
   tagFilterParam: new Set(['param', 'skipIfEquals', 'tagsField']),

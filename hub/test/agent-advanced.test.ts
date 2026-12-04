@@ -6024,6 +6024,109 @@ test('R22: ATS JSON-API fetches go to the Cloudflare edge, fall back to the norm
   assert.ok(seen.filter((c) => c.url.startsWith(board)).every((c) => c.target === 'agent'));
 });
 
+test('R22b: a deterministic 4xx (Workday unknown-site 422) is never re-run on another executor, and a guess is fetched once per call', async () => {
+  const seen: Array<{ url: string; target: unknown }> = [];
+  const executeScrape = async (args: Record<string, unknown>) => {
+    const u = String(args.url);
+    seen.push({ url: u, target: args.target });
+    if (/\.myworkdayjobs\.com\//.test(u)) {
+      // What the scrape route answered for a Workday guess before the fix: an origin 422 reported as a 422 failure.
+      return { status: 422, body: { ok: false, url: u, outcome: 'error', status: 422, problem: 'HTTP 422' } };
+    }
+    return { status: 404, body: { ok: false, status: 404 } };
+  };
+  const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
+
+  // Two domains with the same brand produce the same Workday guesses (`synthco.wd5/External`, ...).
+  resetJobsCacheForTests();
+  await executeJobsCall({
+    payload: { query: 'Platform Engineer', domains: ['synthco.com', 'synthco.io'], includeBuiltIn: false, limit: 5 },
+    env: {} as never,
+    executeSearch,
+    executeScrape,
+  });
+  const wdCalls = seen.filter((c) => /\.myworkdayjobs\.com\//.test(c.url));
+  assert.ok(wdCalls.length > 0, 'Workday site guesses are probed');
+  assert.ok(
+    wdCalls.every((c) => c.target === 'container'),
+    `a 422 guess is not retried through the normal route: ${JSON.stringify(wdCalls)}`,
+  );
+  const perUrl = new Map<string, number>();
+  for (const c of wdCalls) perUrl.set(c.url, (perUrl.get(c.url) ?? 0) + 1);
+  for (const [u, n] of perUrl) assert.equal(n, 1, `${u} fetched ${n} times in one call`);
+});
+
+test('R22c: edge-routed ATS retry policy comes from Go: origin 5xx and transport failures still fail over, 4xx do not', async () => {
+  const board = 'https://boards.greenhouse.io/retryco';
+  const job = { title: 'Platform Engineer', url: 'https://boards.greenhouse.io/retryco/jobs/1', company: 'retryco', locations: ['Remote'] };
+  const payload = { query: 'Platform Engineer', company: 'retryco', includeBuiltIn: false, limit: 5 };
+  const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
+  for (const [label, edgeReply, wantRetry] of [
+    ['origin 500', { status: 422, body: { ok: false, outcome: 'error', status: 500 } }, true],
+    ['transport', { status: 422, body: { ok: false, outcome: 'error', status: 0 } }, true],
+    ['origin 429', { status: 429, body: { ok: false, outcome: 'rate_limited', status: 429 } }, true],
+    ['origin 422', { status: 422, body: { ok: false, outcome: 'error', status: 422 } }, false],
+    ['origin 403', { status: 403, body: { ok: false, outcome: 'stop', status: 403 } }, false],
+    ['definitive not_found', { status: 404, body: { ok: false, outcome: 'not_found', status: 404, upstreamStatus: 422 } }, false],
+    ['challenge', { status: 403, body: { ok: false, outcome: 'challenge', status: 503 } }, false],
+  ] as const) {
+    const targets: unknown[] = [];
+    const executeScrape = async (args: Record<string, unknown>) => {
+      if (String(args.url).startsWith(board)) {
+        targets.push(args.target);
+        if (args.target === 'container') return edgeReply as { status: number; body: Record<string, unknown> };
+        return { status: 200, body: { ok: true, extractorId: 'greenhouse-board', total: 1, jobs: [job], links: [job.url] } };
+      }
+      return { status: 404, body: { ok: false, status: 404 } };
+    };
+    resetJobsCacheForTests();
+    await executeJobsCall({ payload, env: {} as never, executeSearch, executeScrape });
+    assert.deepEqual(targets.slice(0, 2), wantRetry ? ['container', undefined] : ['container'], label);
+  }
+});
+
+test('R22d: an explicit Workday tenant domain probes known-good boards from jobs_known_boards before guessing site names', async () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'ef-wd-known-'));
+  const metaDb = new NodeSqliteD1Database(join(workDir, 'meta.sqlite'), [resolve('migrations/meta/0001_tracking.sql')]);
+  try {
+    const env = { META: metaDb } as never;
+    const knownBoard = 'https://synthwd.wd5.myworkdayjobs.com/SynthCareers';
+    const job = { title: 'Platform Engineer', url: `${knownBoard}/job/Remote/Platform-Engineer_R1`, company: 'synthwd', locations: ['Remote'] };
+    const seen: string[] = [];
+    const executeScrape = async (args: Record<string, unknown>) => {
+      const u = String(args.url);
+      seen.push(u);
+      if (u === knownBoard) return { status: 200, body: { ok: true, extractorId: 'workday-board', total: 1, jobs: [job], links: [job.url] } };
+      return { status: 404, body: { ok: false, outcome: 'not_found', status: 404 } };
+    };
+    const executeSearch = async () => ({ status: 200, body: { ok: true, results: [] } });
+    await metaDb
+      .prepare(
+        'CREATE TABLE IF NOT EXISTS jobs_known_boards (company_key TEXT NOT NULL, board_url TEXT NOT NULL, platform TEXT NOT NULL, ' +
+          'hits INTEGER NOT NULL DEFAULT 1, last_ok_at INTEGER NOT NULL, PRIMARY KEY (company_key, board_url))',
+      )
+      .run();
+    await metaDb
+      .prepare('INSERT INTO jobs_known_boards (company_key, board_url, platform, hits, last_ok_at) VALUES (?, ?, ?, 1, ?)')
+      .bind(jobsKnownBoardCompanyKey('synthwd'), knownBoard, 'workday', Date.now())
+      .run();
+
+    resetJobsCacheForTests();
+    await executeJobsCall({
+      payload: { query: 'Platform Engineer', domains: ['synthwd.wd5.myworkdayjobs.com'], includeBuiltIn: false, limit: 5 },
+      env,
+      executeSearch,
+      executeScrape,
+    });
+    const wdSeen = seen.filter((u) => u.includes('.myworkdayjobs.com/'));
+    assert.equal(wdSeen[0], knownBoard, `known-good board is probed first: ${JSON.stringify(wdSeen)}`);
+    assert.ok(!wdSeen.some((u) => u.endsWith('/External')), 'no site-name guessing once a known board answers');
+  } finally {
+    metaDb.close();
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
 test('R23: edge-routed ATS API hosts allow JOBS_ATS_API_HOST_CONCURRENCY parallel fetches; other hosts stay serial', async () => {
   resetJobsCacheForTests();
   const activeByHost = new Map<string, number>();

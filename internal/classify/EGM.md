@@ -13,6 +13,7 @@ Package `classify` maps HTTP status codes, response headers, and payload bytes i
 - `[classify.go:AcceptFor]`: `func AcceptFor(kind Kind, requested string) (string, error)`.
 - `[waf.go:WAFMatch]`: `type WAFMatch struct { Vendor, Category string; Confidence float64; Signals []string; Summary string }`.
 - `[waf.go:ClassifyWAF]`: `func ClassifyWAF(status int, header http.Header, body []byte) *WAFMatch`.
+- `[failover.go:IsDeterministicClientError]`, `[failover.go:RetryOnAnotherExecutor]`: `func IsDeterministicClientError(status int) bool` and `func RetryOnAnotherExecutor(status int, outcome string) bool` — the single failover policy the hub (via WASM `jobs_probe_policy`) applies before re-sending a failed fetch through another executor.
 
 ## Invariants
 - `[classify.go:Classify]`, `[waf.go:ClassifyWAF]`: Evaluates `ClassifyWAF` first (`OutcomeChallenge`), followed immediately by HTTP `402` (`OutcomePaymentRequired`, `"http 402 payment required"`).
@@ -21,6 +22,8 @@ Package `classify` maps HTTP status codes, response headers, and payload bytes i
 - `[classify.go:StopsHost]`: Returns `true` iff `o` is `OutcomeChallenge`, `OutcomePaymentRequired`, `OutcomeRateLimited`, or `OutcomeStop`, or `o == OutcomeError` with `kind` in `{KindFeed, KindJSON, KindCatalog}`.
 - `[classify.go:AcceptFor]`: Sends `DefaultAgentPageAccept` (`text/markdown` first) for `KindPage` and default `KindScrape`, honors caller `requested` overrides on `KindScrape` and `KindBinary`, restricts `KindText` to an explicit MIME allowlist (including `text/markdown` and `text/x-markdown`), and errors on unknown `Kind`.
 - `[waf.go:ClassifyWAF]`, `[waf.go:hasStructuralContentVeto]`: Authoritative mitigation headers (`cf-mitigated`, `x-amzn-waf-action`, `x-vercel-mitigated`, `x-datadome`, `x-dd-b`, `x-kpsdk-ct`, `x-px-blocked`) yield `Confidence: 1.0`; DOM body inspection skips HTTP `2xx` bodies `> 48 KiB` or `>= 120` visible words, caps inspection at `96 KiB`, vetoes rich Schema.org / `<main>` / `<article>` / heading / `<nav>` documents on `2xx`, and strips `<script>`, `<pre>`, `<code>`, `<blockquote>`, `<textarea>`, `<svg>`, and `<style>` blocks before matching vendor signatures.
+
+- `[failover.go:RetryOnAnotherExecutor]`: Never fails over on a definitive answer: `2xx`/`3xx`, HTTP `402`, any `4xx` except `408`/`425`/`429`, or outcome `ok`/`not_found`/`gone`/`challenge`/`payment_required`/`dns_not_found`/`blocked_ssrf`/`blocked`/`robots_disallowed`/`content_signal_disallowed`. Transport failures (`status 0`), `5xx`, `408`, `425` and `429` stay eligible (callers still apply budget and Retry-After checks).
 
 ## Side Effects
 - None (`[classify.go:Classify]`, `[waf.go:ClassifyWAF]` are pure in-memory functions).

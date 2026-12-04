@@ -109,6 +109,11 @@ var (
 	activePackPtr      atomic.Pointer[activePackRecord]
 	highestSeenPackSeq uint64 // protected by packLoadMu (read via snapshot helper)
 
+	// packNarrowingBaselineOverride, when set, replaces the embedded compiled.json as the baseline for the
+	// narrow-only (§2.2) and match-capture (§2.4) gates. Test-only: it lets the frozen cross-language vectors in
+	// internal/packverify/testdata activate without depending on the live adapter manifest.
+	packNarrowingBaselineOverride atomic.Pointer[declarativeRegistry]
+
 	packEnvMu            sync.RWMutex
 	packEngineVersion    = DefaultEngineVersion
 	packGetenvOverride   func(string) string
@@ -223,6 +228,19 @@ func ResetAdapterPackStateForTests() {
 	activePackPtr.Store(nil)
 	activeRegPtr.Store(base)
 	packLoadMu.Unlock()
+}
+
+// SetPackNarrowingBaselineForTests makes `manifests` the baseline that LoadVerifiedAdapterPackJSON compares
+// candidate packs against in the narrow-only and match-capture gates, instead of the embedded compiled.json.
+// Every other gate, and the registry that the kill-switch and resets fall back to, is unchanged. It returns
+// a callback that restores the previous baseline.
+func SetPackNarrowingBaselineForTests(manifests []DeclarativeAdapterManifest) (restore func(), err error) {
+	reg, err := buildDeclarativeRegistryFromSlice(manifests)
+	if err != nil {
+		return nil, fmt.Errorf("build pack narrowing baseline: %w", err)
+	}
+	prev := packNarrowingBaselineOverride.Swap(reg)
+	return func() { packNarrowingBaselineOverride.Store(prev) }, nil
 }
 
 // SetHighestSeenPackSeqForTests sets highestSeenPackSeq directly for deterministic anti-rollback vector tests.
@@ -541,7 +559,11 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 	}
 
 	// 9. Narrow-Only Policy Gate (`VerifyPackDoesNotWidenBaseline`, `PACKS-RFC` §2.2).
-	baselineManifests := derefManifestSlice(baseReg.manifests)
+	narrowReg := baseReg
+	if override := packNarrowingBaselineOverride.Load(); override != nil {
+		narrowReg = override
+	}
+	baselineManifests := derefManifestSlice(narrowReg.manifests)
 	if err := VerifyPackDoesNotWidenBaseline(baselineManifests, bundle.Manifests); err != nil {
 		return reject("rejected_widens_baseline", err.Error())
 	}
@@ -553,7 +575,7 @@ func LoadVerifiedAdapterPackJSON(rawCompiledJSON []byte, env PackEnvelope, now t
 	}
 
 	// 10. Match-Capture Guard (`VerifyPackMatchCaptureDiff`, `PACKS-RFC` §2.4).
-	unapprovedDiffs, matchErr := verifyPackMatchCaptureDiffWithRegistries(baseReg, candReg, env.ApprovedHostMatchChanges)
+	unapprovedDiffs, matchErr := verifyPackMatchCaptureDiffWithRegistries(narrowReg, candReg, env.ApprovedHostMatchChanges)
 	if matchErr != nil {
 		res := reject("rejected_unapproved_host_match_change", matchErr.Error())
 		res.HostMatchDiffs = unapprovedDiffs

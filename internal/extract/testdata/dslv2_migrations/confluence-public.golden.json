@@ -1,0 +1,104 @@
+[
+  {
+    "fixture": "api-v2-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Synthetic [Guide] \u0026 Setup",
+      "author": "Fixture Author [Docs]",
+      "publishedTime": "2026-03-04T05:06:07Z",
+      "markdown": "# Synthetic \\[Guide\\] \u0026 Setup\n\n- **Space**: SYN\n\n- **Path**: Level 1 \u003e Level 2 \u003e Level 3 \u003e Level 4 \u003e Level 5 \u003e Level 6 \u003e Level 7 \u003e Level 8 \u003e Level 9 \u003e Level 10\n\n- **Version**: 7\n\n- **Author**: Fixture Author \\[Docs\\]\n\n- **Updated**: 2026-03-04T05:06:07Z\n\n## Install\n\nSee [the install guide](https://docs.example.com/install), [the overview](https://ecosystem.atlassian.net/wiki/spaces/SYN/pages/1/Overview), [an insecure mirror](http://insecure.example.com/x), a script link and [the guide again](https://docs.example.com/install).\n\n- Step one\n- Step [two]",
+      "links": [
+        "https://docs.example.com/install",
+        "https://ecosystem.atlassian.net/wiki/spaces/SYN/pages/1/Overview"
+      ],
+      "records": [
+        {
+          "id": "424242",
+          "source": "confluence-public",
+          "spaceKey": "SYN",
+          "title": "Synthetic [Guide] \u0026 Setup",
+          "updatedAt": "2026-03-04T05:06:07Z",
+          "version": "7"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-v2-page.json",
+    "case": "negative:not-permitted-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Reporting Module",
+      "author": "Documentation Contributor",
+      "publishedTime": "2017-12-17T01:19:15.000Z",
+      "markdown": "# Reporting Module\n\n- **Space**: Documentation (docs)\n\n- **Path**: OpenMRS Documentation \u003e Reporting\n\n- **Version**: 14\n\n- **Author**: Documentation Contributor\n\n- **Updated**: 2017-12-17T01:19:15.000Z\n\nThe Reporting Module lets administrators build cohort queries and scheduled patient reports.",
+      "records": [
+        {
+          "id": "25462110",
+          "source": "confluence-public",
+          "spaceKey": "docs",
+          "spaceName": "Documentation",
+          "title": "Reporting Module",
+          "updatedAt": "2017-12-17T01:19:15.000Z",
+          "version": "14"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-private-space",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "rest-storage-body.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Placeholder Release Notes",
+      "author": "Sample Editor",
+      "publishedTime": "2025-11-30T23:59:59.123Z",
+      "markdown": "# Placeholder Release Notes\n\n- **Space**: Example Space\n\n- **Author**: Sample Editor\n\n- **Updated**: 2025-11-30T23:59:59.123Z\n\nRelease notes for the **synthetic** build. Contact the team.",
+      "records": [
+        {
+          "id": "515151",
+          "source": "confluence-public",
+          "spaceName": "Example Space",
+          "title": "Placeholder Release Notes",
+          "updatedAt": "2025-11-30T23:59:59.123Z"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "rest-storage-body.json",
+    "case": "negative:status-code-500",
+    "ok": false
+  }
+]

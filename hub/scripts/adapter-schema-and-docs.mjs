@@ -120,7 +120,7 @@ export const VALID_JSON_MODES = new Set([
   'canvas_course_json', 'carrier_tracking_json', 'cbp_cross_json', 'cdc_healthdata_json', 'census_json',
   'cert_transparency_json', 'changelog_roadmap_json', 'chronicling_america_json',
   'cisa_kev_json', 'civicclerk_json', 'cms_data_json', 'cms_mrf_json', 'college_scorecard_json',
-  'confluence_public', 'congress_gov_json', 'constructor_io', 'copyright_office_json', 'core_ac_json',
+  'congress_gov_json', 'constructor_io', 'copyright_office_json', 'core_ac_json',
   'coursedog_json', 'courtlistener_v4_json', 'coveo', 'coverart_archive_json', 'cpsc_ebike_incidents_json',
   'cve_org_json', 'dailymed_list_json', 'datacite_json', 'dblp_json', 'dealer_locator_pack', 'deps_dev_json',
   'discogs_json', 'dkan_datastore_json', 'dkan_metastore_json', 'doe_osti_json', 'dol_enforcement_json',
@@ -313,7 +313,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'format', 'currencyVar', 'trueValue', 'falseValue', 'stripFrontmatter', 'stripPrefix', 'stripSuffix',
     'stripIgnoreCase', 'replaceFrom', 'replaceTo', 'hasReplace', 'trim', 'upper', 'lower',
     'requireHttps', 'requireHttpPrefix', 'minLen', 'sliceMax',
-    'steps', 'markdownFormatted',
+    'steps', 'markdownFormatted', 'collectLinks',
   ]),
   dynamicKeyPath: new Set(['base', 'keyVar', 'subPath']),
   subFieldsJoin: new Set(['fields', 'sep', 'fallbackField']),
@@ -339,7 +339,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   emit: new Set([
     'titleTemplate', 'titleWhenVar', 'titleFallbackTemplate', 'allowEmptyTitle',
     'descriptionVar', 'descriptionTemplate', 'authorVar', 'authorTemplate', 'publishedTimeVar',
-    'templateMode', 'blockOrder',
+    'templateMode', 'blockOrder', 'bulletsAsBlocks',
     'metaLine', 'metaLineItalic', 'metaItalicTemplate', 'metaItalicWhenVar',
     'blockquoteTemplate', 'blockquoteWhenVar', 'introVar', 'bullets', 'objectLinksPath',
     'kvTables', 'bodyVar', 'bodyFallbackHeading', 'footerItalicTemplate', 'footerItalicWhenVar',
@@ -1100,6 +1100,15 @@ function validateFilterV2(flt, ctxPath, assertKeysFn, meta) {
 
 function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
   assertKeysFn(v, DSL_V2_SCHEMA_KEYS.varSpec, ctxPath);
+  if (v.collectLinks !== undefined) {
+    if (typeof v.collectLinks !== 'boolean') {
+      throw new Error(`${ctxPath}.collectLinks: must be a boolean`);
+    }
+    const convertsHtml = v.format === 'html_to_md' || (Array.isArray(v.steps) && v.steps.some((st) => st && st.op === 'htmlToMd'));
+    if (v.collectLinks && !convertsHtml) {
+      throw new Error(`${ctxPath}.collectLinks: requires format html_to_md or an htmlToMd step`);
+    }
+  }
   if (v.lenOf !== undefined) {
     if (typeof v.lenOf !== 'string' || v.lenOf.length === 0 || v.lenOf.length > 256) {
       throw new Error(`${ctxPath}.lenOf: must be a dot-path of 1..256 chars`);
@@ -1186,6 +1195,9 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
       }
     }
     for (const [ivk, ivv] of Object.entries(sec.itemVars ?? {})) {
+      if (ivv && ivv.collectLinks === true) {
+        throw new Error(`${secPath}.itemVars.${ivk}.collectLinks: only allowed on top-level vars`);
+      }
       validateDslV2Var(ivv, `${secPath}.itemVars.${ivk}`, assertKeysFn, meta);
     }
     for (const [ci, col] of (sec.columns ?? []).entries()) {

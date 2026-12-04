@@ -1028,6 +1028,10 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			}
 		}
 	}
+	bulletSep := "\n"
+	if emit.BulletsAsBlocks {
+		bulletSep = "\n\n"
+	}
 
 	if spec.Guard != nil && len(spec.Guard.RequireBulletsOrVars) > 0 && len(bulletLines) == 0 {
 		hasAnyVar := false
@@ -1118,7 +1122,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			blocks = append(blocks, intro)
 		}
 		if len(bulletLines) > 0 {
-			blocks = append(blocks, strings.Join(bulletLines, "\n"))
+			blocks = append(blocks, strings.Join(bulletLines, bulletSep))
 		}
 		blocks = append(blocks, kvBlocks...)
 		if bodyText != "" {
@@ -1172,7 +1176,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			blocks = append(blocks, intro)
 		}
 		if len(bulletLines) > 0 {
-			blocks = append(blocks, strings.Join(bulletLines, "\n"))
+			blocks = append(blocks, strings.Join(bulletLines, bulletSep))
 		}
 		blocks = append(blocks, kvBlocks...)
 		if bodyText != "" {
@@ -1192,6 +1196,9 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		for _, l := range s1.htmlCtx.bodyLinksByVar[emit.PreserveBodyLinksFromVar] {
 			pushLink(l)
 		}
+	}
+	for _, l := range s1.varLinks {
+		pushLink(l)
 	}
 	for _, lv := range emit.LinksVars {
 		pushLink(lookup(lv))

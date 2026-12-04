@@ -16,6 +16,7 @@ import (
 var dslV2MigrationGoldenAdapters = []string{
 	// P3 ConditionSpec everywhere (variant when.condition lenEq, guard.rejectWhen lenGte / any-contains, step matches)
 	"research-health/nsf-awards",
+	"developer/confluence-public",
 }
 
 type dslV2MigrationGoldenCase struct {
@@ -142,6 +143,42 @@ func TestDSLV2NSFAwardsFormatterOnlyRejects(t *testing.T) {
 		`{"response":{"serviceNotification":[{"notificationType":"ERROR"}],"award":[` + award + `,` + award + `]}}`,
 		`{"response":{"award":[{"id":"2400103","agency":"NSF","title":"","awardeeName":"Skipped University"}]}}`,
 		`{"response":{"award":[{"id":"2400103","title":""},{"id":"","title":"No Id"}]}}`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
+		}
+	}
+}
+
+// TestDSLV2ConfluencePublicFormatterOnlyRejects covers confluence-public rejections that still carry page
+// data, so they cannot be hub fixture negativeCases: an error message beside a page, a trashed/deleted
+// status (guard.rejectWhen), and a missing title or blank body (guard.requireVars). It also pins
+// collectLinks: only https, deduplicated body links reach doc.Links.
+func TestDSLV2ConfluencePublicFormatterOnlyRejects(t *testing.T) {
+	const u = "https://ecosystem.atlassian.net/wiki/api/v2/pages/424242"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no confluence-public twin for %s", u)
+	}
+	page := func(extra string) string {
+		return `{"id":"1","title":"Synthetic Page"` + extra + `,"body":{"view":{"value":"<p>Body <a href=\"https://docs.example.com/a\">a</a> <a href=\"http://x.example.com/\">b</a> <a href=\"https://docs.example.com/a\">c</a></p>"}}}`
+	}
+	doc, ok := tm.Format(page(""))
+	if !ok {
+		t.Fatal("control: a plain page must format")
+	}
+	if len(doc.Links) != 1 || doc.Links[0] != "https://docs.example.com/a" {
+		t.Errorf("collectLinks: got %q, want one https link", doc.Links)
+	}
+	for _, body := range []string{
+		page(`,"message":"NotFoundException: page"`),
+		page(`,"message":"Forbidden"`),
+		page(`,"message":"You cannot access Confluence content"`),
+		page(`,"status":"TRASHED"`),
+		page(`,"status":"deleted"`),
+		`{"id":"1","title":"","body":{"view":{"value":"<p>Body</p>"}}}`,
+		`{"id":"1","title":"Synthetic Page","body":{"view":{"value":"   "}}}`,
+		`{"id":"1","title":"Synthetic Page"}`,
 	} {
 		if doc, ok := tm.Format(body); ok {
 			t.Errorf("must reject, got title %q for %s", doc.Title, body)

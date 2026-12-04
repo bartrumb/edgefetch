@@ -184,6 +184,15 @@ Needs a `len` source, added in the same PR: a var option `lenOf: <path>` returns
 ### P3. One `ConditionSpec` everywhere
 
 > **Implemented** as specified. `matches` ships with its own bounded RE2 cache (pattern ≤ 512 B, subject ≤ 64 KiB) so P2 can reuse it. Reference: [DSL-V2-RFC §3.2.1](../adapters/DSL-V2-RFC.md). Route migrations land separately (the `nyt-api` twin routes that use `guard.rejectWhen` ship with P2, #337).
+>
+> **Migrated with P3**. Legacy goldens were captured first and outputs are byte-identical:
+> - **`nsf-awards`:** `rejectWhen` on `serviceNotification` with `lenGte`; the single/list layout is chosen with `lenEq`. Deviation: the single/list choice counts raw `award` entries, not entries after the untitled ones are filtered out.
+> - **`confluence-public`** (all 3 twin routes): `rejectWhen` uses `any` message-contains rules plus `status in [trashed, deleted]`; `version.number` must match an integer pattern. Two general emitter options were added for this route (see [DSL-V2-RFC §3.3](../adapters/DSL-V2-RFC.md)): `collectLinks` and `bulletsAsBlocks`. Deviations:
+>   - The ancestor path is capped at 10 raw ancestors, with no per-title truncation at 120 characters.
+>   - Non-ISO `updated` dates are dropped; legacy re-formatted them.
+>   - Bodies with no HTML tags go through the shared Markdown body sanitizer rather than `SanitizeSchemaPlainField(8000)`.
+>
+> Rejections that still look like live data are tested in Go (`TestDSLV2*FormatterOnlyRejects`), not as hub fixture negatives, because the hub harness requires every 2xx negative to be non-active for the content classifier.
 
 **Changes**
 

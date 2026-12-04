@@ -1,0 +1,19 @@
+{
+  "adapterId": "confluence-public",
+  "mode": "twin",
+  "inputUrl": "https://openmrs.atlassian.net/wiki/rest/api/content/515151",
+  "expectedFetchUrl": "https://openmrs.atlassian.net/wiki/rest/api/content/515151?expand=body.view%2Cspace%2Cversion%2Cancestors",
+  "mockPayload": "{\"id\":\"515151\",\"type\":\"page\",\"status\":\"current\",\"title\":\"Placeholder Release Notes\",\"space\":{\"name\":\"Example Space\"},\"version\":{\"number\":\"7b\",\"by\":{\"publicName\":\"Sample Editor\"}},\"createdAt\":\"2025-11-30T23:59:59.123Z\",\"body\":{\"storage\":{\"value\":\"<p>Release notes for the <strong>synthetic</strong> build. Contact <a href=\\\"mailto:team@example.com\\\">the team</a>.</p>\"}}}",
+  "expectTitleIncludes": "Placeholder Release Notes",
+  "expectMarkdownIncludes": [
+    "**Space**: Example Space",
+    "Release notes for the"
+  ],
+  "negativeCases": [
+    {
+      "name": "status-code-500",
+      "status": 500,
+      "payload": "{\"statusCode\":500,\"message\":\"Internal server error\"}"
+    }
+  ]
+}

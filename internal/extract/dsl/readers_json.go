@@ -16,6 +16,7 @@ type stage1Result struct {
 	usedFindIn   bool
 	htmlCtx      *htmlReadContext
 	directDoc    *Document // populated by specialized XML/text/preset readers that emit directly
+	varLinks     []string  // links from top-level `collectLinks` vars' HTML-to-Markdown conversion, in order
 }
 
 // capJSONArraysAndCheckLimitsLinear verifies max nesting depth and (when maxKeys > 0) max object key count

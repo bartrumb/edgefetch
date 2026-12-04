@@ -469,6 +469,12 @@ type VarSpec struct {
 
 	// Marks variable output as pre-composed Markdown (e.g. html_to_md, cssHtmlToMd, inline code wrap).
 	MarkdownFormatted bool `json:"markdownFormatted,omitempty"`
+
+	// CollectLinks emits the hyperlinks found while converting this var's HTML to Markdown (`format: html_to_md`
+	// or an `htmlToMd` step) into doc.Links, using the same HTML extractor as the legacy Go formatters. Links pass
+	// the emitter's link gate (absolute https only, no whitespace, deduped, capped at MaxEmittedLinks) and come
+	// before linksVars / linkTemplates. Top-level vars only.
+	CollectLinks bool `json:"collectLinks,omitempty"`
 }
 
 // StepSpec represents one composable Stage 2 transformation step (`max 16` per pipeline).
@@ -704,6 +710,9 @@ type EmitSpec struct {
 	// BlockOrder selects block ordering ("standard" default: Title, MetaLine, Blockquote, Intro, Bullets, KVTable, Body, FooterItalic, Sections
 	// vs "dom": Title/Blockquote, MetaItalic, Intro, Bullets, KVTable, Body, Sections, AppendCurrentMdDelta).
 	BlockOrder string `json:"blockOrder,omitempty"`
+	// BulletsAsBlocks separates bullet lines with a blank line ("\n\n") instead of "\n", for legacy formatters that
+	// emitted each bullet as its own Markdown block.
+	BulletsAsBlocks bool `json:"bulletsAsBlocks,omitempty"`
 
 	MetaLine             []BulletSpec  `json:"metaLine,omitempty"`
 	MetaLineItalic       bool          `json:"metaLineItalic,omitempty"`

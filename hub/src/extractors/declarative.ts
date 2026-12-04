@@ -454,7 +454,6 @@ export type DeclarativeJsonMode =
   | 'dealer_locator_pack'
   | 'bike_index_json'
   | 'trailforks_api_json'
-  | 'confluence_public'
   | 'notion_public_site'
   | 'vanilla_forums'
   | 'status_page_pack'

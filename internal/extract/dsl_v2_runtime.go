@@ -325,7 +325,24 @@ func validateRouteUsesFieldsGo(scope, uses string, params map[string]string, jus
 	return nil
 }
 
+// dslVarConvertsHTML reports whether a var runs the HTML-to-Markdown converter (`format: html_to_md` or an
+// `htmlToMd` step), the only conversions whose links `collectLinks` can capture.
+func dslVarConvertsHTML(v dsl.VarSpec) bool {
+	if v.Format == "html_to_md" {
+		return true
+	}
+	for _, st := range v.Steps {
+		if st.Op == "htmlToMd" {
+			return true
+		}
+	}
+	return false
+}
+
 func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
+	if v.CollectLinks && !dslVarConvertsHTML(v) {
+		return fmt.Errorf("%s.collectLinks requires format html_to_md or an htmlToMd step", scope)
+	}
 	if len(v.Steps) > dsl.MaxPipelineSteps {
 		return fmt.Errorf("%s.steps exceeds MaxPipelineSteps (%d)", scope, dsl.MaxPipelineSteps)
 	}
@@ -595,6 +612,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.emit.sections[%d].groupBy.maxGroups (%d) out of range 0..%d", scope, i, sec.GroupBy.MaxGroups, dsl.MaxGroups)
 		}
 		for ivk, ivs := range sec.ItemVars {
+			if ivs.CollectLinks {
+				return fmt.Errorf("%s.emit.sections[%d].itemVars.%s.collectLinks is only allowed on top-level vars", scope, i, ivk)
+			}
 			if err := validateDSLV2VarGo(fmt.Sprintf("%s.emit.sections[%d].itemVars.%s", scope, i, ivk), ivs); err != nil {
 				return err
 			}

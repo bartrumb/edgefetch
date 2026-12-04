@@ -119,6 +119,8 @@ emit:
   2. GFM table-cell pipe/newline/control-character escaping on every table header and cell;
   3. `escapeDangerousRawHTMLOutsideFences` and dangerous URL scheme stripping (`javascript:`, `vbscript:`, `data:`, `file:`, `blob:`) on all Markdown and `Links[]`.
   No adapter or primitive can opt out of Stage 3 sanitization.
+- **Links from converted HTML (`vars.<name>.collectLinks: true`):** a top-level var that converts HTML (`format: html_to_md` or an `htmlToMd` step) can also emit the hyperlinks found during that conversion into `doc.Links`. The links come from the same `ExtractHTMLDocumentFull` pass the legacy Go formatters used, so they are resolved against the page URL in the same way. Each link then passes the shared link gate: https only, no whitespace, deduplicated, capped at `MaxEmittedLinks`. Links from a conversion that produced empty Markdown are dropped. Collected links come after `preserveBodyLinksFromVar` and before `linksVars`; several collecting vars contribute in sorted var-name order. Both compilers reject `collectLinks` without an HTML conversion, and on `itemVars`. A shared case table (`dsl/testdata/collect_links_validation_cases.json`) is checked by Go and by the hub compiler.
+- **`emit.bulletsAsBlocks: true`:** joins bullet lines with a blank line instead of a newline, so each `**Label**: value` line is its own Markdown paragraph. Legacy formatters that built `mdParts` joined with `"\n\n"` produce this layout.
 
 #### 3.2.1 Structured conditions everywhere (`ConditionSpec`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P3)
 

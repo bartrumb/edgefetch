@@ -26,6 +26,7 @@ Federal Reserve Economic Data (FRED) API v1 JSON observations/series adapter wit
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/series-html.json`](./fixtures/series-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fred

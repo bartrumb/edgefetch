@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -82,9 +83,11 @@ func TestPlanDetailEnrichment_GlobalAndBoardCaps(t *testing.T) {
 	}
 }
 
-// TestFilterAndRank_StrictPayKeepsUnverifiedMatches is the R5 regression: 11 matching postings past the
-// detail-enrichment limit used to be excluded under strictPay, so the call answered count 0.
-func TestFilterAndRank_StrictPayKeepsUnverifiedMatches(t *testing.T) {
+// TestFilterAndRank_StrictPayExcludesUnknownPayAndSaysHowMany: under strictPay a posting whose pay is unknown is
+// never returned, whether its detail page was checked and lists no pay or it was past the detail-enrichment limit.
+// The v2.8.45 live test (strictPay, minBase 150000) returned 5 jobs that were all payUnknown/payVerified:false. A
+// count 0 is not silent, though: the result counts the dropped postings and Notes says how many were excluded.
+func TestFilterAndRank_StrictPayExcludesUnknownPayAndSaysHowMany(t *testing.T) {
 	cands := append(syntheticBoard("boarda", "Board A Synthetic", 15, 100), syntheticBoard("boardb", "Board B Synthetic", 6, 200)...)
 	plan := PlanDetailEnrichment(DetailEnrichPlanParams{Candidates: cands, Query: "Staff Platform Engineer", Limit: 50, MinBaseSet: true})
 
@@ -104,38 +107,69 @@ func TestFilterAndRank_StrictPayKeepsUnverifiedMatches(t *testing.T) {
 		PayUnverifiedURLs: plan.Unverified,
 		Limit:             50,
 	})
-	if len(res.FinalJobs) != 11 {
-		t.Fatalf("strictPay returned %d jobs, want the 11 unverified matches (not 0)", len(res.FinalJobs))
+	if len(res.FinalJobs) != 0 || res.MatchedTotal != 0 {
+		t.Fatalf("strictPay returned %d jobs (matched %d), want 0: every posting's pay is unknown", len(res.FinalJobs), res.MatchedTotal)
+	}
+	if res.PayUnknownExcludedCount != len(cands) {
+		t.Fatalf("PayUnknownExcludedCount = %d, want %d (all matching postings)", res.PayUnknownExcludedCount, len(cands))
 	}
 	if res.PayUnverifiedCount != 11 {
-		t.Fatalf("PayUnverifiedCount = %d, want 11", res.PayUnverifiedCount)
+		t.Fatalf("PayUnverifiedCount = %d, want the 11 excluded postings past the enrichment limit", res.PayUnverifiedCount)
 	}
-	for _, j := range res.FinalJobs {
-		if j.PayVerified == nil || *j.PayVerified {
-			t.Fatalf("%s: payVerified = %v, want false", j.URL, j.PayVerified)
-		}
+	if res.PayUnknownCount == nil || *res.PayUnknownCount != 0 {
+		t.Fatalf("PayUnknownCount = %v, want 0 returned pay-unknown postings", res.PayUnknownCount)
 	}
-	for i, ri := range res.FinalIndices {
-		if ri.PayVerified == nil || *ri.PayVerified {
-			t.Fatalf("finalIndices[%d].payVerified = %v, want false", i, ri.PayVerified)
-		}
+	note := strings.Join(res.Notes, " ")
+	if !strings.Contains(note, fmt.Sprintf("excluded %d matching posting(s)", len(cands))) || !strings.Contains(note, "11 of them") {
+		t.Fatalf("notes %q must say how many postings strictPay excluded and how many were past the enrichment limit", res.Notes)
 	}
 
-	// Verified postings with qualifying pay rank ahead and carry no payVerified flag.
+	// A verified posting with qualifying pay is the only one returned, unflagged.
 	collected[0].Pay = &NormalizedPay{Min: f64(190_000), Max: f64(230_000), Currency: "USD", Basis: PayBasisBase, Period: "year"}
 	res = FilterAndRankJobs(FilterAndRankParams{
 		Collected: collected, Query: "Staff Platform Engineer", MinBase: f64(180_000), StrictPay: true,
 		PayUnverifiedURLs: plan.Unverified, Limit: 50,
 	})
-	if len(res.FinalJobs) != 12 || res.FinalJobs[0].URL != collected[0].URL || res.FinalJobs[0].PayVerified != nil {
-		t.Fatalf("want 12 jobs with the verified posting first and unflagged; got %d, first %+v", len(res.FinalJobs), res.FinalJobs[0])
+	if len(res.FinalJobs) != 1 || res.FinalJobs[0].URL != collected[0].URL || res.FinalJobs[0].PayUnknown || res.FinalJobs[0].PayVerified != nil {
+		t.Fatalf("want only the verified posting, unflagged; got %d jobs: %+v", len(res.FinalJobs), res.FinalJobs)
+	}
+	if res.PayUnknownExcludedCount != len(cands)-1 {
+		t.Fatalf("PayUnknownExcludedCount = %d, want %d", res.PayUnknownExcludedCount, len(cands)-1)
 	}
 
-	// Without the unverified set (old behaviour), strictPay still excludes pay-less postings.
+	// Without strictPay, pay-unknown postings are still returned flagged payUnknown and no exclusion note is made.
 	res = FilterAndRankJobs(FilterAndRankParams{
-		Collected: collected[1:], Query: "Staff Platform Engineer", MinBase: f64(180_000), StrictPay: true, Limit: 50,
+		Collected: collected, Query: "Staff Platform Engineer", MinBase: f64(180_000), PayUnverifiedURLs: plan.Unverified, Limit: 50,
 	})
-	if len(res.FinalJobs) != 0 || res.PayUnverifiedCount != 0 {
-		t.Fatalf("checked postings with no pay must stay excluded under strictPay; got %d", len(res.FinalJobs))
+	if len(res.FinalJobs) != len(cands) || res.PayUnknownExcludedCount != 0 || len(res.Notes) != 0 {
+		t.Fatalf("non-strict: got %d jobs, excluded %d, notes %v; want %d, 0, none", len(res.FinalJobs), res.PayUnknownExcludedCount, res.Notes, len(cands))
+	}
+}
+
+// Live v2.8.45 shape: postings that are payUnknown (no pay listed) plus non-USD pay are all excluded under strictPay.
+func TestFilterAndRank_StrictPayExcludesNonUSDAndMissingPay(t *testing.T) {
+	collected := []StructuredJobRecord{
+		{Title: "Senior Engineer", Company: "SynthGrid", URL: "https://boards.example-ats.test/synthgrid/jobs/1"},
+		{Title: "Staff Engineer", Company: "SynthGrid", URL: "https://boards.example-ats.test/synthgrid/jobs/2",
+			Pay: &NormalizedPay{Min: f64(170_000), Max: f64(200_000), Currency: "EUR", Basis: PayBasisBase, Period: "year"}},
+		{Title: "Principal Engineer", Company: "SynthGrid", URL: "https://boards.example-ats.test/synthgrid/jobs/3",
+			Pay: &NormalizedPay{Min: f64(160_000), Max: f64(210_000), Currency: "USD", Basis: PayBasisBase, Period: "year"}},
+	}
+	res := FilterAndRankJobs(FilterAndRankParams{
+		Collected: collected, Query: "Engineer", MinBase: f64(150_000), StrictPay: true, Limit: 20,
+	})
+	if len(res.FinalJobs) != 1 || res.FinalJobs[0].URL != collected[2].URL {
+		t.Fatalf("want only the USD-verified posting, got %+v", res.FinalJobs)
+	}
+	for _, j := range res.FinalJobs {
+		if j.PayUnknown || (j.PayVerified != nil && !*j.PayVerified) {
+			t.Fatalf("strictPay returned a pay-unknown posting: %+v", j)
+		}
+	}
+	if res.PayUnknownExcludedCount != 2 || res.PayUnverifiedCount != 0 {
+		t.Fatalf("excluded = %d, unverified = %d; want 2, 0", res.PayUnknownExcludedCount, res.PayUnverifiedCount)
+	}
+	if !strings.Contains(strings.Join(res.Notes, " "), "excluded 2 matching posting(s)") {
+		t.Fatalf("notes %q must say 2 postings were excluded", res.Notes)
 	}
 }

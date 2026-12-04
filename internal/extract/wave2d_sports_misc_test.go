@@ -308,7 +308,7 @@ func TestWave2dSportsMiscJSONTextCapsAndGuards(t *testing.T) {
 		t.Fatalf("parse slide-decks.yaml: %v", errSDM)
 	}
 	sdURL := "https://speakerdeck.com/csswizardry/well-thats-weird"
-	if docSD, okSD := FormatTwinOnManifest(sdManifest, sdURL, `{"title":"Well, That's Weird","author_name":"Harry Roberts","author_url":"https://speakerdeck.com/csswizardry","provider_name":"Speaker Deck","width":710,"height":399,"ratio":1.77,"html":"<iframe src=\"https://speakerdeck.com/player/abc\"></iframe>"}`, sdURL); !okSD || docSD == nil || !strings.Contains(docSD.Markdown, "710x399") {
+	if docSD, okSD := FormatTwinOnManifest(sdManifest, sdURL, `{"title":"Well, That's Weird","author_name":"Author One","author_url":"https://speakerdeck.com/csswizardry","provider_name":"Speaker Deck","width":710,"height":399,"ratio":1.77,"html":"<iframe src=\"https://speakerdeck.com/player/abc\"></iframe>"}`, sdURL); !okSD || docSD == nil || !strings.Contains(docSD.Markdown, "710x399") {
 		t.Fatalf("slide-decks dsl:2 failed: ok=%v doc=%+v", okSD, docSD)
 	}
 }

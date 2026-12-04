@@ -1,0 +1,14 @@
+{
+  "adapterId": "sourceforge-launchpad",
+  "mode": "twin",
+  "inputUrl": "https://sourceforge.net/rest/p/exampletool",
+  "expectedFetchUrl": "https://sourceforge.net/rest/p/exampletool",
+  "mockPayload": "{\"shortname\":\"exampletool\",\"name\":\"Example Tool\",\"summary\":\"A synthetic command-line utility used as a test fixture for the SourceForge REST route.\",\"creation_date\":\"2011-06-30\",\"status\":\"active\",\"url\":\"https://sourceforge.net/p/exampletool/\",\"external_homepage\":\"https://exampletool.example.org/\",\"categories\":{\"topic\":[{\"fullname\":\"Archiving\"},{\"shortname\":\"compression\"}],\"license\":[{\"fullname\":\"MIT License\",\"shortname\":\"mit\"}],\"os\":[{\"fullname\":\"Linux\"},{\"fullname\":\"\"},{\"fullname\":\"Windows\"}],\"language\":[{\"fullname\":\"C++\"}],\"database\":[{\"fullname\":\"Ignored category\"}]},\"developers\":[{\"name\":\"Example Maintainer\",\"username\":\"examplemaint\"},{\"name\":\"\",\"username\":\"secondmaint\"},{\"username\":\"\"},\"not-an-object\"]}",
+  "expectTitleIncludes": "Example Tool",
+  "expectMarkdownIncludes": [
+    "Archiving, compression, MIT License, Linux, Windows, C++",
+    "Example Maintainer, secondmaint",
+    "https://exampletool.example.org/"
+  ],
+  "negativeCases": []
+}

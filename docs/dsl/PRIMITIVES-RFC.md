@@ -233,6 +233,8 @@ Needs a `len` source, added in the same PR: a var option `lenOf: <path>` returns
 
 ### P4. Per-element mapping: `each`
 
+> **Implemented** as specified, plus: a lone non-array value is a one-element list; element keys shadow outer vars of the same name; `limit` counts kept items (after blank-drop and dedupe). Reference: [DSL-V2-RFC §3.2.2](../adapters/DSL-V2-RFC.md). First migrations: `cpsc-ebike-incidents` (2 twin routes) and `sourceforge-launchpad` (2 twin routes).
+
 **Shape**
 
 ```yaml

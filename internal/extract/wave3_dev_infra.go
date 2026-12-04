@@ -164,8 +164,7 @@ func IsWave3DevInfraJSONMode(mode string) bool {
 
 func isWave3DevInfraJSONMode(mode string) bool {
 	switch mode {
-	case "sourceforge_json",
-		"jira_public_json",
+	case "jira_public_json",
 		"wordpress_plugin_json",
 		"artifact_hub_json",
 		"puppet_forge_json", // runs the ansible-puppet-forge forgeapi dslV2 route (PRIMITIVES-RFC P3)
@@ -201,7 +200,7 @@ func wave3DevDefaultExtractorID(mode string) string {
 	switch mode {
 	case "bitbucket_html":
 		return "bitbucket-cloud"
-	case "sourceforge_launchpad_html", "sourceforge_json":
+	case "sourceforge_launchpad_html":
 		return "sourceforge-launchpad"
 	case "gerrit_json":
 		return "gerrit"
@@ -333,8 +332,6 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "sourceforge_json":
-		doc, handled = wave3DevFormatSourceForgeJSON(parsed, origURL)
 	case "jira_public_json":
 		doc, handled = wave3DevFormatJiraJSON(parsed, origURL)
 	case "wordpress_plugin_json":
@@ -711,99 +708,6 @@ func wave3DevExtractDocProseHTML(mode, rawHTML, baseURL, extractorID string) *De
 		Description: outDesc,
 		Markdown:    strings.Join(blocks, "\n\n"),
 	}
-}
-
-func wave3DevFormatSourceForgeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	name := wave3DevFirstNonEmpty(wave3DevPlain(obj["name"], 180), wave3DevPlain(obj["shortname"], 120))
-	shortname := wave3DevPlain(obj["shortname"], 120)
-	if name == "" || shortname == "" {
-		return nil, false
-	}
-	summary := wave3DevFirstNonEmpty(wave3DevPlain(obj["short_description"], 1200), wave3DevPlain(obj["summary"], 1200))
-	created := wave3DevNormalizeISODate(wave3DevStringVal(obj["creation_date"]))
-	status := wave3DevPlain(obj["status"], 64)
-	var links []string
-	seen := make(map[string]bool)
-	projURL := SanitizeSchemaHTTPSURL(wave3DevStringVal(obj["url"]), origURL)
-	extHome := SanitizeSchemaHTTPSURL(wave3DevStringVal(obj["external_homepage"]), origURL)
-	wave3DevAddLink(&links, seen, projURL, origURL)
-	wave3DevAddLink(&links, seen, extHome, origURL)
-
-	var cats []string
-	if catMap := wave3DevNestedMap(obj, "categories"); catMap != nil {
-		for _, ck := range []string{"topic", "license", "os", "language"} {
-			if arr, isArr := catMap[ck].([]any); isArr {
-				for _, item := range arr {
-					if cm, okCM := item.(map[string]any); okCM {
-						if lbl := wave3DevFirstNonEmpty(wave3DevPlain(cm["fullname"], 80), wave3DevPlain(cm["shortname"], 60)); lbl != "" {
-							cats = append(cats, lbl)
-							if len(cats) >= 8 {
-								break
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-	var devs []string
-	if devArr, isD := obj["developers"].([]any); isD {
-		for i, rd := range devArr {
-			if i >= 10 {
-				break
-			}
-			if dm, okDM := rd.(map[string]any); okDM {
-				if dn := wave3DevFirstNonEmpty(wave3DevPlain(dm["name"], 80), wave3DevPlain(dm["username"], 80)); dn != "" {
-					devs = append(devs, dn)
-				}
-			}
-		}
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **SourceForge Project**: `"+shortname+"`")
-	if status != "" {
-		bullets = append(bullets, "- **Status**: "+status)
-	}
-	if created != "" {
-		bullets = append(bullets, "- **Created**: "+created)
-	}
-	if len(cats) > 0 {
-		bullets = append(bullets, "- **Categories / Licenses**: "+strings.Join(cats, ", "))
-	}
-	if len(devs) > 0 {
-		bullets = append(bullets, "- **Maintainers**: "+strings.Join(devs, ", "))
-	}
-	if extHome != "" {
-		bullets = append(bullets, "- **Homepage**: "+extHome)
-	}
-	if projURL != "" {
-		bullets = append(bullets, "- **Project URL**: "+projURL)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(name), strings.Join(bullets, "\n")}
-	if summary != "" {
-		blocks = append(blocks, "## Summary\n\n"+summary)
-	}
-	rec := map[string]any{"shortname": shortname, "name": name}
-	if status != "" {
-		rec["status"] = status
-	}
-	if created != "" {
-		rec["created"] = created
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         name,
-		Description:   sliceRunesMax(summary, 260),
-		PublishedTime: created,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
 }
 
 func wave3DevExtractSourceForgeLaunchpadHTML(rawHTML, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {

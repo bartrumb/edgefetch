@@ -124,7 +124,7 @@ func isKnownJSONModeGo(mode string) bool {
 		IsWave3JobsPublicJSONMode(mode) || IsWave3CommunityJSONMode(mode) ||
 		IsWave3StoreAddonsJSONMode(mode) || IsWave3TradeJSONMode(mode) || IsWave3RegulatorsJSONMode(mode) ||
 		IsWave3RegulatorsHealthJSONMode(mode) || IsWave3ScholarlyJSONMode(mode) || isWave3SecurityIntelJSONMode(mode) ||
-		IsWave3DevInfraJSONMode(mode) || IsWave3CyclingComponentsJSONMode(mode) || IsWave3CyclingOEMsJSONMode(mode) ||
+		IsWave3DevInfraJSONMode(mode) || IsWave3CyclingComponentsJSONMode(mode) ||
 		IsWave3GTINIdentityJSONMode(mode) || IsWave3MediaLyricsJSONMode(mode) ||
 		IsWave3FinanceJSONMode(mode) || IsWave3SocialCreatorJSONMode(mode)
 }
@@ -340,6 +340,19 @@ func dslVarConvertsHTML(v dsl.VarSpec) bool {
 }
 
 func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
+	if reason := dsl.ValidateEachSpec(v, 0); reason != "" {
+		return fmt.Errorf("%s: %s", scope, reason)
+	}
+	return validateDSLV2VarBodyGo(scope, v)
+}
+
+// validateDSLV2VarBodyGo checks one var and, recursively, the element var of its `each`.
+func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
+	if v.Each != nil {
+		if err := validateDSLV2VarBodyGo(scope+".each", *v.Each); err != nil {
+			return err
+		}
+	}
 	if v.CollectLinks && !dslVarConvertsHTML(v) {
 		return fmt.Errorf("%s.collectLinks requires format html_to_md or an htmlToMd step", scope)
 	}

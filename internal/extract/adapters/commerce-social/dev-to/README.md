@@ -21,7 +21,7 @@ Upgrades dev.to/<author>/<slug> articles to dev.to/api/articles raw body_markdow
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- dev-to

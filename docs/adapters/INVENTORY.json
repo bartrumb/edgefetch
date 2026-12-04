@@ -4,11 +4,11 @@
     "totalAdapters": 491,
     "universalEngineAdapters": 160,
     "twinRoutes": {
-      "total": 695,
-      "pureData": 193,
-      "pureDataPct": 27.77,
+      "total": 696,
+      "pureData": 194,
+      "pureDataPct": 27.87,
       "goBacked": 502,
-      "goBackedPct": 72.23
+      "goBackedPct": 72.13
     },
     "htmlRoutes": {
       "total": 425,
@@ -18,11 +18,11 @@
       "goBackedPct": 83.06
     },
     "combinedRoutes": {
-      "total": 1120,
-      "pureData": 265,
-      "pureDataPct": 23.66,
+      "total": 1121,
+      "pureData": 266,
+      "pureDataPct": 23.73,
       "goBacked": 855,
-      "goBackedPct": 76.34
+      "goBackedPct": 76.27
     },
     "adaptersPureDataOnly": 97,
     "adaptersPureDataOnlyPct": 19.76,
@@ -427,8 +427,8 @@
       "needsNewPrimitiveEntryPoints": 151,
       "needsNewPrimitiveRoutes": 256
     },
-    "fixturesTotalFiles": 545,
-    "fixturesVerifiedCases": 551
+    "fixturesTotalFiles": 546,
+    "fixturesVerifiedCases": 552
   },
   "topMissingPrimitives": [
     {
@@ -442,8 +442,8 @@
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 80,
       "cumulativeUnlockedFormatterPct": 12.48,
-      "cumulativeUnlockedRoutes": 390,
-      "cumulativeUnlockedRoutePct": 34.82,
+      "cumulativeUnlockedRoutes": 391,
+      "cumulativeUnlockedRoutePct": 34.88,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -462,8 +462,8 @@
       "cumulativeStep": 2,
       "cumulativeUnlockedFormatters": 132,
       "cumulativeUnlockedFormatterPct": 20.59,
-      "cumulativeUnlockedRoutes": 504,
-      "cumulativeUnlockedRoutePct": 45,
+      "cumulativeUnlockedRoutes": 505,
+      "cumulativeUnlockedRoutePct": 45.05,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "commerceMode:shopify_catalog_page",
@@ -482,8 +482,8 @@
       "cumulativeStep": 3,
       "cumulativeUnlockedFormatters": 183,
       "cumulativeUnlockedFormatterPct": 28.55,
-      "cumulativeUnlockedRoutes": 555,
-      "cumulativeUnlockedRoutePct": 49.55,
+      "cumulativeUnlockedRoutes": 556,
+      "cumulativeUnlockedRoutePct": 49.6,
       "exampleEntryPoints": [
         "htmlMode:acalog_html",
         "htmlMode:accela_html",
@@ -502,8 +502,8 @@
       "cumulativeStep": 4,
       "cumulativeUnlockedFormatters": 209,
       "cumulativeUnlockedFormatterPct": 32.61,
-      "cumulativeUnlockedRoutes": 581,
-      "cumulativeUnlockedRoutePct": 51.88,
+      "cumulativeUnlockedRoutes": 582,
+      "cumulativeUnlockedRoutePct": 51.92,
       "exampleEntryPoints": [
         "htmlMode:accela_html",
         "htmlMode:aftership_tracking_html",
@@ -522,8 +522,8 @@
       "cumulativeStep": 5,
       "cumulativeUnlockedFormatters": 249,
       "cumulativeUnlockedFormatterPct": 38.85,
-      "cumulativeUnlockedRoutes": 646,
-      "cumulativeUnlockedRoutePct": 57.68,
+      "cumulativeUnlockedRoutes": 647,
+      "cumulativeUnlockedRoutePct": 57.72,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:ecwid_v3_json",
@@ -542,8 +542,8 @@
       "cumulativeStep": 6,
       "cumulativeUnlockedFormatters": 288,
       "cumulativeUnlockedFormatterPct": 44.93,
-      "cumulativeUnlockedRoutes": 686,
-      "cumulativeUnlockedRoutePct": 61.25,
+      "cumulativeUnlockedRoutes": 687,
+      "cumulativeUnlockedRoutePct": 61.28,
       "exampleEntryPoints": [
         "htmlMode:agenda_portal_html",
         "htmlMode:airnow_html",
@@ -562,8 +562,8 @@
       "cumulativeStep": 7,
       "cumulativeUnlockedFormatters": 336,
       "cumulativeUnlockedFormatterPct": 52.42,
-      "cumulativeUnlockedRoutes": 739,
-      "cumulativeUnlockedRoutePct": 65.98,
+      "cumulativeUnlockedRoutes": 740,
+      "cumulativeUnlockedRoutePct": 66.01,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -582,8 +582,8 @@
       "cumulativeStep": 8,
       "cumulativeUnlockedFormatters": 367,
       "cumulativeUnlockedFormatterPct": 57.25,
-      "cumulativeUnlockedRoutes": 785,
-      "cumulativeUnlockedRoutePct": 70.09,
+      "cumulativeUnlockedRoutes": 786,
+      "cumulativeUnlockedRoutePct": 70.12,
       "exampleEntryPoints": [
         "htmlMode:brightcove_html",
         "htmlMode:brightspot_html",
@@ -602,8 +602,8 @@
       "cumulativeStep": 9,
       "cumulativeUnlockedFormatters": 375,
       "cumulativeUnlockedFormatterPct": 58.5,
-      "cumulativeUnlockedRoutes": 796,
-      "cumulativeUnlockedRoutePct": 71.07,
+      "cumulativeUnlockedRoutes": 797,
+      "cumulativeUnlockedRoutePct": 71.1,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -622,8 +622,8 @@
       "cumulativeStep": 10,
       "cumulativeUnlockedFormatters": 412,
       "cumulativeUnlockedFormatterPct": 64.27,
-      "cumulativeUnlockedRoutes": 838,
-      "cumulativeUnlockedRoutePct": 74.82,
+      "cumulativeUnlockedRoutes": 839,
+      "cumulativeUnlockedRoutePct": 74.84,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -642,8 +642,8 @@
       "cumulativeStep": 11,
       "cumulativeUnlockedFormatters": 455,
       "cumulativeUnlockedFormatterPct": 70.98,
-      "cumulativeUnlockedRoutes": 901,
-      "cumulativeUnlockedRoutePct": 80.45,
+      "cumulativeUnlockedRoutes": 902,
+      "cumulativeUnlockedRoutePct": 80.46,
       "exampleEntryPoints": [
         "commerceMode:medusa_product",
         "htmlMode:auto_dealer_html",
@@ -662,8 +662,8 @@
       "cumulativeStep": 12,
       "cumulativeUnlockedFormatters": 495,
       "cumulativeUnlockedFormatterPct": 77.22,
-      "cumulativeUnlockedRoutes": 941,
-      "cumulativeUnlockedRoutePct": 84.02,
+      "cumulativeUnlockedRoutes": 942,
+      "cumulativeUnlockedRoutePct": 84.03,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:arc_xp_html",
@@ -682,8 +682,8 @@
       "cumulativeStep": 13,
       "cumulativeUnlockedFormatters": 518,
       "cumulativeUnlockedFormatterPct": 80.81,
-      "cumulativeUnlockedRoutes": 973,
-      "cumulativeUnlockedRoutePct": 86.88,
+      "cumulativeUnlockedRoutes": 974,
+      "cumulativeUnlockedRoutePct": 86.89,
       "exampleEntryPoints": [
         "htmlMode:agenda_portal_html",
         "htmlMode:auto_parts_fitment_html",
@@ -702,7 +702,7 @@
       "cumulativeStep": 14,
       "cumulativeUnlockedFormatters": 540,
       "cumulativeUnlockedFormatterPct": 84.24,
-      "cumulativeUnlockedRoutes": 1001,
+      "cumulativeUnlockedRoutes": 1002,
       "cumulativeUnlockedRoutePct": 89.38,
       "exampleEntryPoints": [
         "htmlMode:bicycle_brake_docs_html",
@@ -722,8 +722,8 @@
       "cumulativeStep": 15,
       "cumulativeUnlockedFormatters": 556,
       "cumulativeUnlockedFormatterPct": 86.74,
-      "cumulativeUnlockedRoutes": 1030,
-      "cumulativeUnlockedRoutePct": 91.96,
+      "cumulativeUnlockedRoutes": 1031,
+      "cumulativeUnlockedRoutePct": 91.97,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "textMode:cbo_rss_xml",
@@ -742,8 +742,8 @@
       "cumulativeStep": 16,
       "cumulativeUnlockedFormatters": 563,
       "cumulativeUnlockedFormatterPct": 87.83,
-      "cumulativeUnlockedRoutes": 1045,
-      "cumulativeUnlockedRoutePct": 93.3,
+      "cumulativeUnlockedRoutes": 1046,
+      "cumulativeUnlockedRoutePct": 93.31,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "jsonMode:chronicling_america_json",
@@ -762,7 +762,7 @@
       "cumulativeStep": 17,
       "cumulativeUnlockedFormatters": 574,
       "cumulativeUnlockedFormatterPct": 89.55,
-      "cumulativeUnlockedRoutes": 1057,
+      "cumulativeUnlockedRoutes": 1058,
       "cumulativeUnlockedRoutePct": 94.38,
       "exampleEntryPoints": [
         "htmlMode:paylocity_html",
@@ -782,7 +782,7 @@
       "cumulativeStep": 18,
       "cumulativeUnlockedFormatters": 580,
       "cumulativeUnlockedFormatterPct": 90.48,
-      "cumulativeUnlockedRoutes": 1068,
+      "cumulativeUnlockedRoutes": 1069,
       "cumulativeUnlockedRoutePct": 95.36,
       "exampleEntryPoints": [
         "htmlMode:stackexchange_html",
@@ -802,8 +802,8 @@
       "cumulativeStep": 19,
       "cumulativeUnlockedFormatters": 588,
       "cumulativeUnlockedFormatterPct": 91.73,
-      "cumulativeUnlockedRoutes": 1073,
-      "cumulativeUnlockedRoutePct": 95.8,
+      "cumulativeUnlockedRoutes": 1074,
+      "cumulativeUnlockedRoutePct": 95.81,
       "exampleEntryPoints": [
         "htmlMode:bicycle_tire_specs_html",
         "jsonMode:bundlephobia_json",
@@ -822,7 +822,7 @@
       "cumulativeStep": 20,
       "cumulativeUnlockedFormatters": 593,
       "cumulativeUnlockedFormatterPct": 92.51,
-      "cumulativeUnlockedRoutes": 1078,
+      "cumulativeUnlockedRoutes": 1079,
       "cumulativeUnlockedRoutePct": 96.25,
       "exampleEntryPoints": [
         "htmlMode:bicycle_brake_docs_html",
@@ -105633,7 +105633,7 @@
     {
       "adapterId": "reverb",
       "category": "commerce-social",
-      "twinRoutes": 3,
+      "twinRoutes": 4,
       "htmlRoutes": 0,
       "modes": [
         "dsl_v2"

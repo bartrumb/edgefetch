@@ -9160,6 +9160,9 @@ export async function executeScrapeCall(params: {
   let markdownArtifactId: string | undefined;
   // K2 (R8): a JSON response keeps its raw body as its own artifact, so callers get both ids (raw `artifactId` and
   // `markdownArtifactId`). A node's R2 sink already stores one; the hub/container fetch path did not.
+  // Kept apart from `art` on purpose: `art` means "the ingest workflow owns this body" (it gates hub-side FTS5
+  // indexing and cache keys), and a hub-written raw blob has no ingest manifest behind it.
+  let hubRawJsonArt: { blobSha256: string; contentSha256: string } | undefined;
   if (
     !isPrivateScrape &&
     !art?.blobSha256 &&
@@ -9175,7 +9178,7 @@ export async function executeScrapeCall(params: {
         rawBytes: new TextEncoder().encode(rawBodyStr),
         retention: 'transient',
       });
-      art = { blobSha256: storedRaw.blobSha256, contentSha256: storedRaw.contentSha256 };
+      hubRawJsonArt = { blobSha256: storedRaw.blobSha256, contentSha256: storedRaw.contentSha256 };
     } catch {
       // Non-fatal: the scrape still returns Markdown.
     }
@@ -9619,7 +9622,7 @@ export async function executeScrapeCall(params: {
       if (jsonBudget === undefined || rawJson.json.length <= jsonBudget) {
         jsonTextOut = { jsonText: rawJson.json, ...counts };
       } else {
-        let jsonArtifactId = !rawJson.filterApplied ? art?.blobSha256 : undefined;
+        let jsonArtifactId = !rawJson.filterApplied ? (art?.blobSha256 ?? hubRawJsonArt?.blobSha256) : undefined;
         if (!jsonArtifactId && env.ARTIFACTS && payload.ephemeral !== true) {
           try {
             jsonArtifactId = (
@@ -9685,8 +9688,8 @@ export async function executeScrapeCall(params: {
     ...(adapterRecordsBudgeted.returned !== undefined ? { returned: adapterRecordsBudgeted.returned } : {}),
     ...(adapterRecordsBudgeted.truncated !== undefined ? { truncated: adapterRecordsBudgeted.truncated } : {}),
     ...(adapterNextCursorOut !== undefined ? { nextCursor: adapterNextCursorOut } : {}),
-    ...(art?.contentSha256 ? { contentSha256: art.contentSha256 } : {}),
-    ...(art?.blobSha256 ? { artifactId: art.blobSha256 } : {}),
+    ...((art ?? hubRawJsonArt)?.contentSha256 ? { contentSha256: (art ?? hubRawJsonArt)!.contentSha256 } : {}),
+    ...((art ?? hubRawJsonArt)?.blobSha256 ? { artifactId: (art ?? hubRawJsonArt)!.blobSha256 } : {}),
     ...(markdownArtifactId ? { markdownArtifactId } : {}),
     ...(stringFormats.has('markdown') ? { markdown } : {}),
     ...(stringFormats.has('text') ? { text: textOut } : {}),

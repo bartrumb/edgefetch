@@ -14,6 +14,8 @@ import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
+import search0001Sql from '../migrations/search/0001_fts.sql';
+import { D1FtsSearchIndex } from '../src/search-index';
 import { executeIngestPipeline, sha256HexString, writeJobManifestToR2 } from '../src/ingest';
 import { executeScrapeCall } from '../src/scrape';
 import { r2ArtifactKey, readArtifactPage } from '../src/storage';
@@ -574,4 +576,37 @@ test('K2 (R8): a JSON scrape stores the raw body as its own artifact; paging it 
   assert.equal(jsonRes.body.jsonTruncated, true);
   assert.equal(jsonRes.body.jsonText, undefined);
   assert.equal(jsonRes.body.jsonArtifactId, rawId);
+});
+
+test('K2 (R8): a JSON scrape into a collection still indexes its readable Markdown into FTS5 (raw artifact must not suppress it)', async (t) => {
+  const dirs: string[] = [];
+  const searchDb = new NodeSqliteD1Database(':memory:', [{ name: 'search/0001_fts.sql', sql: search0001Sql }]);
+  t.after(() => {
+    searchDb.close();
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  });
+  const { bucket } = recordingBucket(dirs);
+  const url = 'https://api.example.com/k2-fitment.json';
+  const body = JSON.stringify([
+    { sku: 'ZZ7731', title: 'Synthetic brake rotor', fitment: 'Quokkamobile 2019' },
+    { sku: 'ZZ7732', title: 'Synthetic brake pad', fitment: 'Quokkamobile 2020' },
+  ]);
+
+  const res = await executeScrapeCall({
+    payload: { url, collectionId: 'k2-json-coll', discoverLlmsTxt: false },
+    env: { ARTIFACTS: bucket, SEARCH: searchDb as unknown as D1Database },
+    now: 1_800_000_300_000,
+    executeHubFetch: jsonOriginStub(url, body),
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.body).slice(0, 300));
+  assert.match(String(res.body.artifactId ?? ''), /^[0-9a-f]{64}$/, 'the raw JSON artifact is still returned');
+
+  const hits = await new D1FtsSearchIndex(searchDb as unknown as D1Database).searchCollection({
+    collectionId: 'k2-json-coll',
+    query: 'Quokkamobile ZZ7731',
+  });
+  assert.ok(
+    hits.some((h) => /ZZ7731|Quokkamobile/i.test(JSON.stringify(h))),
+    `collection FTS5 must index the JSON scrape; got ${hits.length} hits`,
+  );
 });

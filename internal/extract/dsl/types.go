@@ -69,6 +69,11 @@ type Input struct {
 type ExecuteOptions struct {
 	HTMLToMarkdown HTMLToMarkdownFunc
 	Sanitizer      *SanitizerHooks
+
+	// eachLeft / eachDepth carry the P4 `each` budget into nested element scopes. They are
+	// unexported, so callers cannot set them; nil means "start a fresh per-var budget".
+	eachLeft  *int
+	eachDepth int
 }
 
 // Document is the unconditionally sanitized Stage 3 output of Execute.
@@ -352,6 +357,12 @@ type SubFieldsJoinSpec struct {
 	FallbackField string   `json:"fallbackField,omitempty"`
 }
 
+// EachDedupe drops repeated per-element results produced by `VarSpec.Each`. Its presence enables
+// dedupe; IgnoreCase compares the strings.ToLower forms. The first spelling seen wins.
+type EachDedupe struct {
+	IgnoreCase bool `json:"ignoreCase,omitempty"`
+}
+
 // NestedSubValuesSpec collects unique values across nested sub-arrays.
 type NestedSubValuesSpec struct {
 	ArrayPath     string   `json:"arrayPath"`
@@ -458,6 +469,14 @@ type VarSpec struct {
 
 	// Chained Stage 2 pipeline steps (`<= 16` steps, `<= 64 KiB` scalar cap):
 	Steps []StepSpec `json:"steps,omitempty"`
+
+	// Per-element mapping (P4). When set, the value selected by `paths` / `embeddedPaths` /
+	// `jsonLdPaths` is treated as a list (a lone value is a one-element list) and `Each` is
+	// evaluated once per element with that element as the active object. Empty results are
+	// dropped, then `Dedupe`, `Limit`, `ItemWrap` and `Join` apply. ValidateEachSpec (each.go)
+	// holds the compile-time rules and bounds.
+	Each   *VarSpec    `json:"each,omitempty"`
+	Dedupe *EachDedupe `json:"dedupe,omitempty"`
 
 	// Marks variable output as pre-composed Markdown (e.g. html_to_md, cssHtmlToMd, inline code wrap).
 	MarkdownFormatted bool `json:"markdownFormatted,omitempty"`

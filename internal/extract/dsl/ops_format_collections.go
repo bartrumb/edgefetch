@@ -2091,6 +2091,18 @@ func evalStage2Var(
 		}
 	} else {
 		// 1. Standard JSON/Map paths (when Steps begins with non-scalar ops like parseJson/count/sum, pass raw value directly!)
+		// selectValue renders one selected raw value: P4 `each` maps it per element, otherwise the
+		// classic array/scalar projection in formatExtractedValue applies.
+		selectValue := func(raw any, fs VarSpec) string {
+			if spec.Each != nil {
+				got, comp := evalEachValue(raw, spec, varLookup, origURL, opts)
+				if comp && got != "" {
+					composed = true
+				}
+				return got
+			}
+			return formatExtractedValue(raw, fs, origURL, opts)
+		}
 		var rawSelected any
 		hasRawSelected := false
 		if len(spec.FirstMatchingObjectKey) > 0 {
@@ -2128,7 +2140,7 @@ func evalStage2Var(
 					}
 					continue
 				}
-				formatted := formatExtractedValue(raw, spec, origURL, opts)
+				formatted := selectValue(raw, spec)
 				if spec.ExcludeEquals != "" && formatted == spec.ExcludeEquals {
 					continue
 				}
@@ -2182,7 +2194,7 @@ func evalStage2Var(
 
 			if val == "" && hctx.embeddedObj != nil && len(spec.EmbeddedPaths) > 0 {
 				for _, ep := range spec.EmbeddedPaths {
-					got := strings.TrimSpace(formatExtractedValue(GetByDotPath(hctx.embeddedObj, ep), domSpec, origURL, opts))
+					got := strings.TrimSpace(selectValue(GetByDotPath(hctx.embeddedObj, ep), domSpec))
 					if got != "" {
 						val = got
 						break
@@ -2191,7 +2203,7 @@ func evalStage2Var(
 			}
 			if val == "" && hctx.ldObj != nil && len(spec.JSONLdPaths) > 0 && len(spec.CSSHTMLToMd) == 0 {
 				for _, lp := range spec.JSONLdPaths {
-					got := strings.TrimSpace(formatExtractedValue(GetByDotPath(hctx.ldObj, lp), domSpec, origURL, opts))
+					got := strings.TrimSpace(selectValue(GetByDotPath(hctx.ldObj, lp), domSpec))
 					if got != "" {
 						val = got
 						break
@@ -2324,7 +2336,7 @@ func evalStage2Var(
 				}
 			} else if val == "" && hctx.ldObj != nil && len(spec.JSONLdPaths) > 0 {
 				for _, lp := range spec.JSONLdPaths {
-					got := strings.TrimSpace(formatExtractedValue(GetByDotPath(hctx.ldObj, lp), domSpec, origURL, opts))
+					got := strings.TrimSpace(selectValue(GetByDotPath(hctx.ldObj, lp), domSpec))
 					if got != "" {
 						val = got
 						break

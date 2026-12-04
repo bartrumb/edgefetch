@@ -24,7 +24,8 @@ Upgrades PubMed & PMC URLs to robots.txt-allowed Europe PMC REST JSON/JATS XML (
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/pmc-fulltext.json`](./fixtures/pmc-fulltext.json)
 
 ```bash
 npm --prefix hub run adapter:test -- pubmed-pmc

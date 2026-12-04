@@ -703,6 +703,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
                     'screenshot',
                     'changes',
                     'changeTracking',
+                    'json',
                   ],
                 },
                 {
@@ -737,7 +738,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
             },
             default: ['markdown'],
             description:
-              'Desired output formats (e.g. ["markdown", "links"] or [{ type: "json", schema }]). Note: keyless { type: "json", schema } extraction is structural/heuristic; prefer agent for semantic extraction.',
+              'Desired output formats (e.g. ["markdown", "links"] or [{ type: "json", schema }]). "json" on a JSON response returns jsonText: the body as JSON (or the records matching jsonFilter as a JSON array), never Markdown; when too large it returns jsonArtifactId to page with read_artifact format "raw". Note: keyless { type: "json", schema } extraction is structural/heuristic; prefer agent for semantic extraction.',
           },
           renderMode: {
             type: 'string',
@@ -776,7 +777,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
             minimum: 500,
             maximum: 500000,
             description:
-              'Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact).',
+              'Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact). The chunks array gets the same budget: whole chunks in order, with chunksTruncated/chunksReturned/chunksTotal/chunksHint when some are dropped.',
           },
           allowLarge: ALLOW_LARGE_SCHEMA,
           discoverLlmsTxt: { type: 'boolean', default: true, description: 'Check /llms.txt and prefer publisher-provided companion .md files when available.' },
@@ -814,7 +815,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
           query: { type: 'string', description: 'Optional focus query to surface only the most relevant passages.' },
           jsonFilter: {
             type: 'string',
-            description: 'Optional filter for JSON array responses (e.g. `title~"Engineer"` or `id=abc123`), emitting one chunk per matching record.',
+            description:
+              'Optional filter for JSON array responses (e.g. `title~"Engineer"` or `id=abc123`), emitting one chunk per matching record (with formats ["json"], the matching records as a JSON array instead).',
           },
           collectionId: { type: 'string', description: 'Optional collection ID to index the extracted Markdown into for search_collection.' },
           visibility: {
@@ -1125,7 +1127,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'interact',
       description:
-        'Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.',
+        'Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.',
       annotations: {
         title: 'Interact with Page in Sandboxed Headless Browser',
         readOnlyHint: false,
@@ -1140,13 +1142,22 @@ export function buildCanonicalMcpToolSchemas(options?: {
           sessionId: { type: 'string', description: 'Session token returned from a prior interact call with keepSession=true.' },
           keepSession: { type: 'boolean', default: false, description: 'Keep the isolated browser tab open for follow-up interact calls.' },
           closeSession: { type: 'boolean', default: false, description: 'Close an open browser session after this call.' },
+          includeScreenshots: {
+            type: 'boolean',
+            default: false,
+            description:
+              'Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: "raw" }).',
+          },
           actions: {
             type: 'array',
             maxItems: 25,
             items: {
               type: 'object',
               properties: {
-                type: { type: 'string', enum: ['observe', 'click', 'fill', 'type', 'press', 'wait', 'scroll', 'select', 'hover', 'navigate'] },
+                type: {
+                  type: 'string',
+                  enum: ['observe', 'click', 'fill', 'type', 'press', 'wait', 'scroll', 'select', 'hover', 'navigate', 'screenshot'],
+                },
                 selector: { type: 'string' },
                 ref: {
                   type: 'integer',
@@ -1157,8 +1168,18 @@ export function buildCanonicalMcpToolSchemas(options?: {
                 },
                 value: { type: 'string' },
                 key: { type: 'string' },
+                direction: { type: 'string', enum: ['down', 'up'], description: 'On a scroll action, scroll down (default) or up.' },
                 url: { type: 'string' },
                 waitMs: { type: 'integer', minimum: 0, maximum: 15000 },
+                screenshot: {
+                  type: 'boolean',
+                  description:
+                    'On an observe action, also capture a JPEG screenshot annotated with the element refs (returned in actionScreenshots when includeScreenshots is true).',
+                },
+                fullPage: {
+                  type: 'boolean',
+                  description: 'On a screenshot action, capture the full scrollable page instead of the viewport.',
+                },
               },
               required: ['type'],
               additionalProperties: false,
@@ -1222,7 +1243,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
           format: {
             type: 'string',
             enum: ['raw', 'markdown'],
-            description: 'Optional output format ("raw" default for raw artifacts; "markdown" reads derived clean Markdown when available).',
+            description:
+              'Optional output format ("raw" default for raw artifacts: the stored bytes as-is, no Markdown fence, so joined pages reproduce a JSON body exactly; "markdown" reads derived clean Markdown when available).',
           },
           retention: { type: 'string', enum: ['transient', 'stored'], description: 'Optional retention tier hint.' },
           offset: { type: 'integer', minimum: 0, default: 0, description: 'Character offset to start reading from.' },
@@ -1897,15 +1919,28 @@ export function truncateResultBodies(
 }
 
 function compactMcpScreenshotBody(body: Record<string, unknown>): Record<string, unknown> {
-  if (typeof body.screenshotArtifactId !== 'string' || !body.screenshotArtifactId) {
+  const hasPageShotRef = typeof body.screenshotArtifactId === 'string' && Boolean(body.screenshotArtifactId);
+  // Inline per-action screenshots are dropped only when every one has an R2 ref (same order), so none go missing.
+  const hasActionShotRefs =
+    Array.isArray(body.actionScreenshots) &&
+    Array.isArray(body.actionScreenshotArtifacts) &&
+    body.actionScreenshotArtifacts.length === body.actionScreenshots.length;
+  if (!hasPageShotRef && !hasActionShotRefs) {
     return body;
   }
   const copy: Record<string, unknown> = { ...body };
-  delete copy.screenshotBase64;
-  delete copy.screenshot;
-  if (!copy.screenshotNote) {
-    copy.screenshotNote =
-      'PNG screenshot stored as an R2 artifact; call read_artifact({ artifactId: screenshotArtifactId, format: "raw" }) on demand.';
+  if (hasPageShotRef) {
+    delete copy.screenshotBase64;
+    delete copy.screenshot;
+    if (!copy.screenshotNote) {
+      copy.screenshotNote =
+        'PNG screenshot stored as an R2 artifact; call read_artifact({ artifactId: screenshotArtifactId, format: "raw" }) on demand.';
+    }
+  }
+  if (hasActionShotRefs) {
+    delete copy.actionScreenshots;
+    copy.actionScreenshotsNote =
+      'Per-action screenshots stored as artifacts; call read_artifact({ artifactId: actionScreenshotArtifacts[i].artifactId, format: "raw" }) on demand.';
   }
   return copy;
 }

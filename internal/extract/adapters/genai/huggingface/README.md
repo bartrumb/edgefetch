@@ -24,7 +24,10 @@ Upgrades Hugging Face model/dataset/space pages and file blobs to raw README.md 
 
 ## Fixtures & Testing
 
+- [`fixtures/dataset-blob.json`](./fixtures/dataset-blob.json)
+- [`fixtures/dataset-card.json`](./fixtures/dataset-card.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/model-blob.json`](./fixtures/model-blob.json)
 
 ```bash
 npm --prefix hub run adapter:test -- huggingface

@@ -1,0 +1,11 @@
+{
+  "adapterId": "huggingface",
+  "mode": "twin",
+  "inputUrl": "https://huggingface.co/example-org/tiny-model/blob/main/config.json",
+  "expectedFetchUrl": "https://huggingface.co/example-org/tiny-model/raw/main/config.json",
+  "mockPayload": "{\n  \"architectures\": [\"TinyForCausalLM\"],\n  \"hidden_size\": 64,\n  \"num_hidden_layers\": 2,\n  \"vocab_size\": 1000\n}\n",
+  "expectTitleIncludes": "config.json",
+  "expectMarkdownIncludes": [
+    "\"hidden_size\": 64"
+  ]
+}

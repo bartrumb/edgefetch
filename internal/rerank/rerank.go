@@ -54,10 +54,34 @@ var allowedModels = map[string]bool{
 	"mongodb/rerank-2.5-lite": true,
 }
 
-// AllowedModel reports whether model is a supported rerank model ID.
-func AllowedModel(model string) bool { return allowedModels[strings.TrimSpace(model)] }
+// modelAliases map the names Voyage AI publishes its rerankers under to the slugs OpenRouter serves them as. OpenRouter
+// lists Voyage's models under the mongodb/ prefix, so "voyage/rerank-2.5" would otherwise be rejected as unknown.
+var modelAliases = map[string]string{
+	"voyage/rerank-2.5":        "mongodb/rerank-2.5",
+	"voyage/rerank-2.5-lite":   "mongodb/rerank-2.5-lite",
+	"voyageai/rerank-2.5":      "mongodb/rerank-2.5",
+	"voyageai/rerank-2.5-lite": "mongodb/rerank-2.5-lite",
+}
 
-// AllowedModels returns the supported model IDs, sorted.
+// CanonicalModel returns the OpenRouter slug for model: aliases (voyage/ and voyageai/ rerank-2.5 and -lite) map to
+// their mongodb/ slug and known IDs match case-insensitively. Anything else is returned trimmed but unchanged, so an
+// unknown name is still reported as the caller gave it.
+func CanonicalModel(model string) string {
+	model = strings.TrimSpace(model)
+	key := strings.ToLower(model)
+	if c, ok := modelAliases[key]; ok {
+		return c
+	}
+	if allowedModels[key] {
+		return key
+	}
+	return model
+}
+
+// AllowedModel reports whether model is a supported rerank model ID or an alias of one.
+func AllowedModel(model string) bool { return allowedModels[CanonicalModel(model)] }
+
+// AllowedModels returns the supported (canonical) model IDs, sorted.
 func AllowedModels() []string {
 	out := make([]string, 0, len(allowedModels))
 	for m := range allowedModels {
@@ -79,9 +103,10 @@ type Choice struct {
 // raw JSON because callers send it loosely: MCP clients that do not know the field pass `false` as the string
 // "false". Absent or null uses the operator default; false, "false", "off", "no", "none" and "0" turn it off; true,
 // "true", "on", "yes" and "1" use the operator default or DefaultModel; any other string names a model (validated
-// later by BuildRequest, so an unknown name is reported, not silently swapped).
+// later by BuildRequest, so an unknown name is reported, not silently swapped). Model names, the operator default
+// included, are canonicalized (see CanonicalModel).
 func Choose(option json.RawMessage, operatorDefault string) Choice {
-	operatorDefault = strings.TrimSpace(operatorDefault)
+	operatorDefault = CanonicalModel(operatorDefault)
 	raw := strings.TrimSpace(string(option))
 	if raw == "" || raw == "null" {
 		return Choice{Model: operatorDefault}
@@ -114,7 +139,7 @@ func Choose(option json.RawMessage, operatorDefault string) Choice {
 		case "true", "on", "yes", "1":
 			return on()
 		default:
-			return Choice{Model: s, Explicit: true}
+			return Choice{Model: CanonicalModel(s), Explicit: true}
 		}
 	}
 	return Choice{Model: operatorDefault}
@@ -170,7 +195,7 @@ func Head(n int) int { return min(n, MaxCandidates) }
 
 // BuildRequest returns the JSON body for a rerank call over the first Head(len(cands)) candidates.
 func BuildRequest(model, query string, cands []Candidate) ([]byte, error) {
-	model = strings.TrimSpace(model)
+	model = CanonicalModel(model)
 	if !AllowedModel(model) {
 		return nil, fmt.Errorf("rerank: unsupported model %q", model)
 	}

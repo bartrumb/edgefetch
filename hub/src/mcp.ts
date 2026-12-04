@@ -1037,7 +1037,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
           },
           rerank: {
             type: ['boolean', 'string'],
-            description: 'Rerank results: false, true (operator default) or a model such as "cohere/rerank-5-fast".',
+            description:
+              'Rerank results: false, true (operator default) or a model: "cohere/rerank-5-fast", "cohere/rerank-5-pro", "cohere/rerank-4-fast", "cohere/rerank-4-pro", "cohere/rerank-v3.5", "mongodb/rerank-2.5" or "mongodb/rerank-2.5-lite" ("voyage/" and "voyageai/" rerank-2.5 names are accepted as aliases).',
           },
           detail: {
             type: 'string',

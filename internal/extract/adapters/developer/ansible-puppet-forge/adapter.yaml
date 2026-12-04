@@ -100,8 +100,94 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/puppet_forge_json
-    justification: "Disallowed by forgeapi.puppet.com/robots.txt so no live fixture can be recorded; kept on Go legacy formatter per fixture gate."
+    # P3: slug/name/version validity and the owner-name title rule are ConditionSpec `matches` checks in `when` steps.
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ titleBase ] }
+      source: { kind: json }
+      vars:
+        name:
+          paths: [ name ]
+          sliceMax: 200
+          trim: true
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: when, when: { op: matches, value: "^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$" }, else: "" }
+        slug:
+          paths: [ slug ]
+          sliceMax: 200
+          trim: true
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: when, when: { op: matches, value: "^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$" }, else: "" }
+        owner: { paths: [ owner.username ], sliceMax: 120, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        titleBase: { coalesceVars: [ slug, name ] }
+        ownerName: { template: "{owner}-{name}", whenVars: [ owner, name ] }
+        title:
+          coalesceVars: [ titleBase ]
+          steps:
+            - op: when
+              when:
+                all:
+                  - { op: matches, value: "^[^-/]*$" }
+                  - { var: ownerName, op: truthy }
+              then: "{ownerName}"
+              else: "{titleBase}"
+        downloads: { paths: [ downloads ], sliceMax: 32, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        score: { paths: [ feedback_score ], sliceMax: 24, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        endorsement: { paths: [ endorsement ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        supported:
+          paths: [ supported ]
+          steps: [ { op: when, when: { op: matches, value: "^(true|false)$" }, else: "" } ]
+        updatedAt:
+          paths: [ updated_at ]
+          sliceMax: 48
+          trim: true
+          steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ]
+        createdAt:
+          paths: [ current_release.created_at ]
+          sliceMax: 48
+          trim: true
+          steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ]
+        updated: { coalesceVars: [ updatedAt, createdAt ] }
+        ver:
+          paths: [ current_release.version ]
+          sliceMax: 64
+          trim: true
+          steps:
+            - { op: stripTags }
+            - { op: trim }
+            - { op: when, when: { op: matches, value: "^[vV]?\\d+(?:\\.\\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$" }, else: "" }
+        summary: { paths: [ current_release.metadata.summary ], sliceMax: 1200, trim: true, markdownFormatted: true, steps: [ { op: stripTags }, { op: trim } ] }
+        descMeta: { template: "{summary}", steps: [ { op: truncate, maxChars: 260 } ] }
+        lic: { paths: [ current_release.metadata.license ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+        homepage: { paths: [ homepage_url ], trim: true }
+        src: { paths: [ current_release.metadata.source ], trim: true }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: descMeta
+        authorVar: owner
+        publishedTimeVar: updated
+        bullets:
+          - { label: Module, template: "`{title}`" }
+          - { label: Owner, template: "{owner}", whenVar: owner }
+          - { label: Version, template: "`{ver}`", whenVar: ver }
+          - { label: Endorsement, template: "{endorsement}", whenVar: endorsement }
+          - { label: Supported, template: "{supported}", whenVar: supported }
+          - { label: Downloads, template: "{downloads}", whenVar: downloads }
+          - { label: Feedback Score, template: "{score}", whenVar: score }
+          - { label: License, template: "{lic}", whenVar: lic }
+          - { label: Updated, template: "{updated}", whenVar: updated }
+        sections:
+          - { heading: Summary, textVar: summary, whenVar: summary }
+        linksVars: [ homepage, src ]
+        recordFields:
+          slug: "{title}"
+          version: "{ver}"
+          downloads: "{downloads}"
+          license: "{lic}"
+        keepEmptyRecordFields: true
 
 htmlRoutes:
   - id: ansible-puppet-forge

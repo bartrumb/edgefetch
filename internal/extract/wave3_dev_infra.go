@@ -168,7 +168,6 @@ func isWave3DevInfraJSONMode(mode string) bool {
 		"jira_public_json",
 		"wordpress_plugin_json",
 		"artifact_hub_json",
-		"puppet_forge_json",
 		"apis_guru_json",
 		"endoflife_json",
 		"web_compat_json",
@@ -217,7 +216,7 @@ func wave3DevDefaultExtractorID(mode string) string {
 		return "browser-addons-amo-cws"
 	case "artifact_hub_html", "artifact_hub_json":
 		return "artifact-hub"
-	case "puppet_forge_html", "puppet_forge_json":
+	case "puppet_forge_html":
 		return "ansible-puppet-forge"
 	case "apis_guru_html", "apis_guru_json", "apis_guru_list_bounded":
 		return "apis-guru"
@@ -335,8 +334,6 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 		doc, handled = wave3DevFormatWordPressPluginJSON(parsed, origURL)
 	case "artifact_hub_json":
 		doc, handled = wave3DevFormatArtifactHubJSON(parsed, origURL)
-	case "puppet_forge_json":
-		doc, handled = wave3DevFormatPuppetForgeJSON(parsed, origURL)
 	case "apis_guru_json":
 		doc, handled = wave3DevFormatAPIsGuruJSON(parsed, origURL)
 	case "endoflife_json":

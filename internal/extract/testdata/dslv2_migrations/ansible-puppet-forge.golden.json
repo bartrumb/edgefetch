@@ -1,0 +1,124 @@
+[
+  {
+    "fixture": "ansible-galaxy.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "community.general",
+      "author": "community",
+      "publishedTime": "2026-11-30",
+      "markdown": "# community.general\n\n- **Collection**: `community.general`\n- **Version**: `14.1.0`\n- **Downloads**: 291439285\n- **Deprecated**: false\n- **Created**: 2023-05-08\n- **Updated**: 2026-11-30",
+      "links": [
+        "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/"
+      ],
+      "records": [
+        {
+          "collection": "community.general",
+          "downloads": "291439285",
+          "name": "general",
+          "namespace": "community",
+          "version": "14.1.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "puppetlabs-stdlib",
+      "description": "Standard library of resources for Puppet modules.",
+      "author": "puppetlabs",
+      "publishedTime": "2026-10-18",
+      "markdown": "# puppetlabs-stdlib\n\n- **Module**: `puppetlabs-stdlib`\n- **Owner**: puppetlabs\n- **Version**: `9.6.0`\n- **Endorsement**: supported\n- **Supported**: true\n- **Downloads**: 185000000\n- **Feedback Score**: 92\n- **License**: Apache-2.0\n- **Updated**: 2026-10-18\n\n## Summary\n\nStandard library of resources for Puppet modules.",
+      "links": [
+        "https://github.com/puppetlabs/puppetlabs-stdlib"
+      ],
+      "records": [
+        {
+          "downloads": "185000000",
+          "license": "Apache-2.0",
+          "slug": "puppetlabs-stdlib",
+          "version": "9.6.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-next-shell",
+    "ok": false
+  },
+  {
+    "fixture": "forgeapi-module.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "examplecorp-synthmod",
+      "description": "Synthetic module for [testing] \u0026 fixtures - manages example resources.",
+      "author": "examplecorp",
+      "publishedTime": "2026-05-06",
+      "markdown": "# examplecorp-synthmod\n\n- **Module**: `examplecorp-synthmod`\n- **Owner**: examplecorp\n- **Version**: `3.2.1-rc.1`\n- **Endorsement**: approved\n- **Supported**: true\n- **Downloads**: 1234567\n- **Feedback Score**: 87.5\n- **License**: Apache-2.0\n- **Updated**: 2026-05-06\n\n## Summary\n\nSynthetic module for [testing] \u0026 fixtures - manages example resources.",
+      "links": [
+        "https://docs.example.com/synthmod",
+        "https://git.example.com/examplecorp/synthmod"
+      ],
+      "records": [
+        {
+          "downloads": "1234567",
+          "license": "Apache-2.0",
+          "slug": "examplecorp-synthmod",
+          "version": "3.2.1-rc.1"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "forgeapi-module.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "forgeapi-sparse.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sample Owner-sampletool",
+      "author": "Sample Owner",
+      "publishedTime": "2025-12-31",
+      "markdown": "# Sample Owner-sampletool\n\n- **Module**: `Sample Owner-sampletool`\n- **Owner**: Sample Owner\n- **Supported**: false\n- **Downloads**: 0\n- **Updated**: 2025-12-31",
+      "links": [
+        "https://git.example.com/sample/sampletool"
+      ],
+      "records": [
+        {
+          "downloads": "0",
+          "license": "",
+          "slug": "Sample Owner-sampletool",
+          "version": ""
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "forgeapi-sparse.json",
+    "case": "negative:status-code-500",
+    "ok": false
+  }
+]

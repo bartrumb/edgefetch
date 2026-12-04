@@ -620,7 +620,6 @@ export type DeclarativeJsonMode =
   | 'amo_addon_json'
   | 'artifact_hub_json'
   | 'ansible_galaxy_json'
-  | 'puppet_forge_json'
   | 'apis_guru_json'
   | 'endoflife_json'
   | 'web_compat_json'

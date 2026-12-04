@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -17,6 +18,7 @@ var dslV2MigrationGoldenAdapters = []string{
 	// P3 ConditionSpec everywhere (variant when.condition lenEq, guard.rejectWhen lenGte / any-contains, step matches)
 	"research-health/nsf-awards",
 	"developer/confluence-public",
+	"developer/ansible-puppet-forge",
 	// P1 typed record fields (recordTypes)
 	"commerce-social/musicbrainz-coverart",
 	"commerce-social/podcasts-apple-lookup",
@@ -183,6 +185,44 @@ func TestDSLV2ConfluencePublicFormatterOnlyRejects(t *testing.T) {
 		`{"id":"1","title":"","body":{"view":{"value":"<p>Body</p>"}}}`,
 		`{"id":"1","title":"Synthetic Page","body":{"view":{"value":"   "}}}`,
 		`{"id":"1","title":"Synthetic Page"}`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
+		}
+	}
+}
+
+// TestDSLV2PuppetForgeConditionRules pins the forgeapi.puppet.com twin's ConditionSpec rules: slug and name must
+// be valid package identifiers (`matches`), a hyphen-free title becomes "<owner>-<name>" (`all` of `matches` and
+// `truthy`), invalid versions are dropped, and a module with neither a valid slug nor a valid name is rejected.
+func TestDSLV2PuppetForgeConditionRules(t *testing.T) {
+	const u = "https://forgeapi.puppet.com/v3/modules/examplecorp-synthmod"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no ansible-puppet-forge twin for %s", u)
+	}
+	for _, tc := range []struct{ body, title, notIn string }{
+		{`{"slug":"examplecorp-synthmod","name":"synthmod","owner":{"username":"examplecorp"}}`, "examplecorp-synthmod", ""},
+		{`{"slug":"synthmod","name":"synthmod","owner":{"username":"examplecorp"}}`, "examplecorp-synthmod", ""},
+		{`{"slug":"synthmod","name":"synthmod"}`, "synthmod", ""},
+		{`{"slug":"not valid","name":"tool","current_release":{"version":"1.x"}}`, "tool", "**Version**"},
+		{`{"name":"tool","supported":"yes"}`, "tool", "**Supported**"},
+	} {
+		doc, ok := tm.Format(tc.body)
+		if !ok {
+			t.Errorf("must format %s", tc.body)
+			continue
+		}
+		if doc.Title != tc.title {
+			t.Errorf("title %q, want %q for %s", doc.Title, tc.title, tc.body)
+		}
+		if tc.notIn != "" && strings.Contains(doc.Markdown, tc.notIn) {
+			t.Errorf("markdown must not contain %q for %s", tc.notIn, tc.body)
+		}
+	}
+	for _, body := range []string{
+		`{"slug":"bad slug","name":"bad name","owner":{"username":"examplecorp"}}`,
+		`{"owner":{"username":"examplecorp"}}`,
 	} {
 		if doc, ok := tm.Format(body); ok {
 			t.Errorf("must reject, got title %q for %s", doc.Title, body)

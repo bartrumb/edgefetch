@@ -200,8 +200,11 @@ Needs a `len` source, added in the same PR: a var option `lenOf: <path>` returns
 >   - The ancestor path is capped at 10 raw ancestors, with no per-title truncation at 120 characters.
 >   - Non-ISO `updated` dates are dropped; legacy re-formatted them.
 >   - Bodies with no HTML tags go through the shared Markdown body sanitizer rather than `SanitizeSchemaPlainField(8000)`.
+> - **`ansible-puppet-forge`** (the `forgeapi.puppet.com` twin route): `matches` conditions validate slug, name and version, and select the owner-name title (`all` of `matches` and `truthy`). `supported` must be `true` or `false`. The `puppet_forge_json` jsonMode is removed; the HTML route still uses the Go formatter. Deviations:
+>   - The summary decodes every HTML entity (via `stripTags`), where legacy decoded only numeric entities plus `nbsp`, `amp`, `lt`, `gt` and `quot`. Decoded `<` and `>` are escaped by Stage 3 rather than re-encoded as entities.
+>   - A `supported` string of `"true"` or `"false"` is shown; legacy showed only JSON booleans.
 >
-> Rejections that still look like live data are tested in Go (`TestDSLV2*FormatterOnlyRejects`), not as hub fixture negatives, because the hub harness requires every 2xx negative to be non-active for the content classifier.
+> Rejections that still look like live data, and rules that the fixtures cannot express, are tested in Go (`TestDSLV2*FormatterOnlyRejects`, `TestDSLV2PuppetForgeConditionRules`), not as hub fixture negatives, because the hub harness requires every 2xx negative to be non-active for the content classifier.
 
 **Changes**
 

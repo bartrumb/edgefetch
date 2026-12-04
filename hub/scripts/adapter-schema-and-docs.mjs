@@ -145,7 +145,7 @@ export const VALID_JSON_MODES = new Set([
   'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
   'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',
   'podcast_index_json', 'powerreviews_reviews', 'product_hunt_json',
-  'propublica_nonprofit_json', 'pubdev_json', 'puppet_forge_json', 'rdap_bootstrap_json',
+  'propublica_nonprofit_json', 'pubdev_json', 'rdap_bootstrap_json',
   'rdap_json', 'rebuy_searchanise_json', 'regulations_gov_json', 'repology_json', 'research_repo_pack_json',
   'reverb_listing_json', 'reverb_search_json', 'ridb_json', 'ror_json', 'rumble_odysee_json', 'runsignup_json',
   'rxnorm_json', 'sam_gov_json', 'samhsa_locator_json', 'sba_dkan_json', 'searchspring_search',

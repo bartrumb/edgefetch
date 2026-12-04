@@ -104,7 +104,7 @@ func TestWave2bReviewsAndTrustpilot(t *testing.T) {
 	}
 
 	// 3. Stamped / Loox / Junip (#28)
-	stampedDoc, okSt := FormatWave2aJSONPublic("stamped_loox_junip_reviews", []byte(`{"total":4,"rating":5,"data":[{"id":155,"author":"Henrique M.","reviewTitle":"Great!","reviewMessage":"Great product.","reviewRating":5,"reviewDate":"2025/11/28","productName":"Soap Brush"}]}`), "https://stamped.io/api/widget/reviews", nil)
+	stampedDoc, okSt := FormatWave2aJSONPublic("stamped_loox_junip_reviews", []byte(`{"total":4,"rating":5,"data":[{"id":155,"author":"Reviewer A.","reviewTitle":"Great!","reviewMessage":"Great product.","reviewRating":5,"reviewDate":"2025/11/28","productName":"Soap Brush"}]}`), "https://stamped.io/api/widget/reviews", nil)
 	if !okSt || stampedDoc == nil || stampedDoc.Records[0]["date"] != "2025-11-28" || !strings.Contains(stampedDoc.Markdown, "Soap Brush") {
 		t.Fatalf("stamped failed: ok=%v doc=%+v", okSt, stampedDoc)
 	}

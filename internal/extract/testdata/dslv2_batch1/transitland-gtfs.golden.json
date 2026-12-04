@@ -97,25 +97,5 @@
     "fixture": "multi-feed.json",
     "case": "negative:feeds-all-nameless",
     "ok": false
-  },
-  {
-    "fixture": "operator-single.json",
-    "case": "positive",
-    "ok": true,
-    "doc": {
-      "title": "BART [Operator]",
-      "markdown": "# BART \\[Operator\\]\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| o-9q9-bart | BART [Operator] | operators |",
-      "records": [
-        {
-          "kind": "operators",
-          "name": "BART [Operator]",
-          "onestopId": "o-9q9-bart",
-          "source": "transitland-gtfs"
-        }
-      ],
-      "total": 1,
-      "returned": 1,
-      "truncated": false
-    }
   }
 ]

@@ -90,6 +90,7 @@ New adapters live in [`internal/extract/adapters/<category>/<id>/`](../internal/
    npm run adapter:test -- my-registry https://registry.example.org/pkg/edgefetch --record
    npm run adapter:check
    ```
+   Compiling rewrites generated files (`compiled.json`, the schema, adapter READMEs and the inventory). Commit only your `adapter.yaml` and fixtures: CI regenerates the rest, and a bot commits it to main after merge, so adapter pull requests don't conflict with each other. See [Generated files](#generated-files).
 
 ---
 
@@ -185,6 +186,14 @@ htmlRoutes:
 ---
 
 ## 4. Compile, Inventory & Bulkhead Fuzz Commands
+
+### Generated files
+
+`bash scripts/generate.sh --list` names the generated files: `compiled.json(.gz)`, the search-provider `compiled.json`, `adapter.schema.json`, `INVENTORY.{json,md}` and every adapter `README.md`. Pull requests must not change them; the *Generated Files Guard* check fails if they do. CI runs `bash scripts/generate.sh` (compile and inventory to a fixed point) before testing, and the *Regenerate generated files* workflow commits fresh copies to main after each merge. Run `bash scripts/generate.sh` locally to test, then drop the results before committing:
+
+```bash
+git fetch origin main && git restore --source=origin/main --staged --worktree -- $(bash scripts/generate.sh --list)
+```
 
 ```bash
 # Regenerate or verify AST Go entry-point inventory (docs/adapters/INVENTORY.{json,md}):

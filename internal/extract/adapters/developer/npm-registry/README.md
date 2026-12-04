@@ -25,7 +25,8 @@ Upgrades npmjs.com package pages to registry.npmjs.org metadata: version, descri
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/unscoped-version.json`](./fixtures/unscoped-version.json)
 
 ```bash
 npm --prefix hub run adapter:test -- npm-registry

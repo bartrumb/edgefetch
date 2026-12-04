@@ -21,7 +21,7 @@ Upgrades archive.org/details/<id> pages to the official /metadata/<id> JSON feed
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- internet-archive

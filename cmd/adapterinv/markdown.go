@@ -7,14 +7,30 @@ import (
 	"strings"
 )
 
-// RenderInventoryMarkdown produces the deterministic Markdown document written to docs/adapters/INVENTORY.md.
+// RenderInventoryMarkdown produces the deterministic, committed docs/adapters/INVENTORY.md: the stable view without
+// source positions or code-size metrics (see stableInventoryView).
 // All line endings are normalized to '\n' with zero timestamps or host-specific paths.
 func RenderInventoryMarkdown(rep *InventoryReport) []byte {
+	return renderInventoryMarkdown(stableInventoryView(rep), false)
+}
+
+// RenderFullInventoryMarkdown produces the git-ignored docs/adapters/INVENTORY.full.md, including line spans and
+// LOC / byte / function-count metrics.
+func RenderFullInventoryMarkdown(rep *InventoryReport) []byte {
+	return renderInventoryMarkdown(rep, true)
+}
+
+func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 	var b bytes.Buffer
 	s := rep.Summary
 
 	b.WriteString("# EdgeFetch Adapter & Extractor Inventory\n\n")
 	b.WriteString("> **Generated deterministically by `go run ./cmd/adapterinv`** (verified in CI via `go run ./cmd/adapterinv --check`). Do not edit by hand.\n\n")
+	if full {
+		b.WriteString("> Full local view with source line spans and code-size metrics. Not committed: `docs/adapters/INVENTORY.md` is the checked-in, merge-friendly view.\n\n")
+	} else {
+		b.WriteString("> Line spans and LOC / byte / function-count metrics are omitted so unrelated Go edits do not churn this file; `go run ./cmd/adapterinv` also writes them to the git-ignored `docs/adapters/INVENTORY.full.{json,md}`.\n\n")
+	}
 
 	// 1. Executive Summary
 	b.WriteString("## 1. Executive Summary Metrics\n\n")
@@ -37,20 +53,27 @@ func RenderInventoryMarkdown(rep *InventoryReport) []byte {
 		s.DistinctEntryPoints.TextMode, s.DistinctEntryPoints.CommerceMode, s.DistinctEntryPoints.UniversalEngine)
 	fmt.Fprintf(&b, "| Unique Go Extractor/Formatter Functions | %d | Deduplicated across multi-mode entry points |\n",
 		s.UniqueGoExtractorFunctions)
-	fmt.Fprintf(&b, "| `internal/extract` Non-Test Go Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-		s.ExtractPackageStats.LOC, s.ExtractPackageStats.Files, s.ExtractPackageStats.Functions, formatCommaInt(s.ExtractPackageStats.Bytes))
-	fmt.Fprintf(&b, "| `internal/catalog` Non-Test Go Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-		s.CatalogPackageStats.LOC, s.CatalogPackageStats.Files, s.CatalogPackageStats.Functions, formatCommaInt(s.CatalogPackageStats.Bytes))
-	fmt.Fprintf(&b, "| `internal/extract/wave*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-		s.WaveFilesStats.ExtractWaveLOC, s.WaveFilesStats.ExtractWaveFiles, s.WaveFilesStats.ExtractWaveFunctions, formatCommaInt(s.WaveFilesStats.ExtractWaveBytes))
-	fmt.Fprintf(&b, "| `internal/extract/round2_*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-		s.WaveFilesStats.ExtractRound2LOC, s.WaveFilesStats.ExtractRound2Files, s.WaveFilesStats.ExtractRound2Funcs, formatCommaInt(s.WaveFilesStats.ExtractRound2Bytes))
-	fmt.Fprintf(&b, "| `internal/catalog/wave*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
-		s.WaveFilesStats.CatalogWaveLOC, s.WaveFilesStats.CatalogWaveFiles, s.WaveFilesStats.CatalogWaveFunctions, formatCommaInt(s.WaveFilesStats.CatalogWaveBytes))
-	fmt.Fprintf(&b, "| `wave*` Guard/Regex Copies Audited | %d | %d total LOC across 15 guard & regex roles |\n",
-		s.WaveGuardHelperTotalCopies, s.WaveGuardHelperTotalLOC)
-	fmt.Fprintf(&b, "| Duplicate Clusters Detected | %d | %d removable functions · %d removable LOC (AST clones + helper islands) |\n",
-		s.TotalDuplicateClusters, s.TotalRemovableFunctions, s.TotalRemovableLoc)
+	if full {
+		fmt.Fprintf(&b, "| `internal/extract` Non-Test Go Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
+			s.ExtractPackageStats.LOC, s.ExtractPackageStats.Files, s.ExtractPackageStats.Functions, formatCommaInt(s.ExtractPackageStats.Bytes))
+		fmt.Fprintf(&b, "| `internal/catalog` Non-Test Go Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
+			s.CatalogPackageStats.LOC, s.CatalogPackageStats.Files, s.CatalogPackageStats.Functions, formatCommaInt(s.CatalogPackageStats.Bytes))
+		fmt.Fprintf(&b, "| `internal/extract/wave*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
+			s.WaveFilesStats.ExtractWaveLOC, s.WaveFilesStats.ExtractWaveFiles, s.WaveFilesStats.ExtractWaveFunctions, formatCommaInt(s.WaveFilesStats.ExtractWaveBytes))
+		fmt.Fprintf(&b, "| `internal/extract/round2_*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
+			s.WaveFilesStats.ExtractRound2LOC, s.WaveFilesStats.ExtractRound2Files, s.WaveFilesStats.ExtractRound2Funcs, formatCommaInt(s.WaveFilesStats.ExtractRound2Bytes))
+		fmt.Fprintf(&b, "| `internal/catalog/wave*.go` Footprint | %d LOC | %d files · %d functions · %s bytes |\n",
+			s.WaveFilesStats.CatalogWaveLOC, s.WaveFilesStats.CatalogWaveFiles, s.WaveFilesStats.CatalogWaveFunctions, formatCommaInt(s.WaveFilesStats.CatalogWaveBytes))
+		fmt.Fprintf(&b, "| `wave*` Guard/Regex Copies Audited | %d | %d total LOC across 15 guard & regex roles |\n",
+			s.WaveGuardHelperTotalCopies, s.WaveGuardHelperTotalLOC)
+		fmt.Fprintf(&b, "| Duplicate Clusters Detected | %d | %d removable functions · %d removable LOC (AST clones + helper islands) |\n",
+			s.TotalDuplicateClusters, s.TotalRemovableFunctions, s.TotalRemovableLoc)
+	} else {
+		fmt.Fprintf(&b, "| `wave*` Guard/Regex Copies Audited | %d | across 15 guard & regex roles |\n",
+			s.WaveGuardHelperTotalCopies)
+		fmt.Fprintf(&b, "| Duplicate Clusters Detected | %d | %d removable functions (AST clones + helper islands) |\n",
+			s.TotalDuplicateClusters, s.TotalRemovableFunctions)
+	}
 	fmt.Fprintf(&b, "| Adapter Fixture Files (`hub/test/fixtures/adapters`) | %d | %d positive fixture cases executed & verified |\n\n",
 		s.FixturesTotalFiles, s.FixturesVerifiedCases)
 
@@ -114,17 +137,31 @@ func RenderInventoryMarkdown(rep *InventoryReport) []byte {
 	// 4. Phase 1.4 Wave* Guard & Regex Helper Audit
 	b.WriteString("## 4. Phase 1.4 `wave*` Guard & Regex Helper Diff Audit\n\n")
 	b.WriteString("### Summary by Guard / Regex Role\n\n")
-	b.WriteString("| Role | Kind | Copies | Distinct Variants | Total LOC | Removable LOC | Common Core Tokens | Adapter-Specific Tokens |\n")
-	b.WriteString("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+	if full {
+		b.WriteString("| Role | Kind | Copies | Distinct Variants | Total LOC | Removable LOC | Common Core Tokens | Adapter-Specific Tokens |\n")
+		b.WriteString("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
+	} else {
+		b.WriteString("| Role | Kind | Copies | Distinct Variants | Common Core Tokens | Adapter-Specific Tokens |\n")
+		b.WriteString("| --- | --- | ---: | ---: | ---: | ---: |\n")
+	}
 	for _, g := range rep.WaveGuardRegexDiffs {
-		fmt.Fprintf(&b, "| `%s` | `%s` | %d | %d | %d | %d | %d | %d |\n",
-			g.Role, g.Kind, g.CopyCount, g.DistinctVariants, g.TotalLOC, g.RemovableLOC,
-			len(g.CommonTokens), len(g.AdapterSpecificTokens))
+		if full {
+			fmt.Fprintf(&b, "| `%s` | `%s` | %d | %d | %d | %d | %d | %d |\n",
+				g.Role, g.Kind, g.CopyCount, g.DistinctVariants, g.TotalLOC, g.RemovableLOC,
+				len(g.CommonTokens), len(g.AdapterSpecificTokens))
+		} else {
+			fmt.Fprintf(&b, "| `%s` | `%s` | %d | %d | %d | %d |\n",
+				g.Role, g.Kind, g.CopyCount, g.DistinctVariants, len(g.CommonTokens), len(g.AdapterSpecificTokens))
+		}
 	}
 	b.WriteString("\n")
 
 	for _, g := range rep.WaveGuardRegexDiffs {
-		fmt.Fprintf(&b, "### `%s` (%d copies, %d variants, -%d LOC)\n\n", g.Role, g.CopyCount, g.DistinctVariants, g.RemovableLOC)
+		if full {
+			fmt.Fprintf(&b, "### `%s` (%d copies, %d variants, -%d LOC)\n\n", g.Role, g.CopyCount, g.DistinctVariants, g.RemovableLOC)
+		} else {
+			fmt.Fprintf(&b, "### `%s` (%d copies, %d variants)\n\n", g.Role, g.CopyCount, g.DistinctVariants)
+		}
 		fmt.Fprintf(&b, "- **Phase 1.4 Guidance**: %s\n", g.ConsolidationNotes)
 		fmt.Fprintf(&b, "- **Proposed Strictest Safe Union**: `%s`\n", strings.ReplaceAll(g.ProposedUnionSpec, "`", "'"))
 		if len(g.CommonTokens) > 0 {
@@ -166,7 +203,11 @@ func RenderInventoryMarkdown(rep *InventoryReport) []byte {
 	b.WriteString("## 5. Classifier Manual Audit (20 Stratified Seeded Random Samples)\n\n")
 	fmt.Fprintf(&b, "- **Deterministic Seed**: `%s`\n", aud.Seed)
 	fmt.Fprintf(&b, "- **Manual Source-Code Agreement**: **%d / %d (%.2f%%)**\n\n", aud.AgreeCount, aud.SampleSize, aud.AccuracyPct)
-	b.WriteString("| # | Entry Point | Function | File:Lines | Emitted Label | Missing Primitives | Manual Verdict | Match | Manual Code Inspection Notes |\n")
+	fileHeader := "File"
+	if full {
+		fileHeader = "File:Lines"
+	}
+	b.WriteString("| # | Entry Point | Function | " + fileHeader + " | Emitted Label | Missing Primitives | Manual Verdict | Match | Manual Code Inspection Notes |\n")
 	b.WriteString("| ---: | --- | --- | --- | --- | --- | --- | :---: | --- |\n")
 	for _, sm := range aud.Samples {
 		prims := "-"
@@ -177,8 +218,12 @@ func RenderInventoryMarkdown(rep *InventoryReport) []byte {
 		if !sm.Matches {
 			matchStr = "NO"
 		}
-		fmt.Fprintf(&b, "| %d | `%s` | `%s` | `%s:%s` | `%s` | %s | `%s` | %s | %s |\n",
-			sm.Index, sm.EntryID, sm.Function, sm.File, sm.Lines,
+		where := sm.File
+		if sm.Lines != "" {
+			where += ":" + sm.Lines
+		}
+		fmt.Fprintf(&b, "| %d | `%s` | `%s` | `%s` | `%s` | %s | `%s` | %s | %s |\n",
+			sm.Index, sm.EntryID, sm.Function, where,
 			sm.EmittedLabel, prims, sm.ManualVerdict, matchStr, escapeMDCell(sm.AuditNotes))
 	}
 	b.WriteString("\n")
@@ -186,8 +231,13 @@ func RenderInventoryMarkdown(rep *InventoryReport) []byte {
 	// 6. Duplicate Clusters
 	b.WriteString("## 6. Duplicate & Behavioral Clusters\n\n")
 	b.WriteString("### Cluster Summary by Kind\n\n")
-	b.WriteString("| Cluster Kind | Clusters | Removable Functions | Removable LOC | Notes |\n")
-	b.WriteString("| --- | ---: | ---: | ---: | --- |\n")
+	if full {
+		b.WriteString("| Cluster Kind | Clusters | Removable Functions | Removable LOC | Notes |\n")
+		b.WriteString("| --- | ---: | ---: | ---: | --- |\n")
+	} else {
+		b.WriteString("| Cluster Kind | Clusters | Removable Functions | Notes |\n")
+		b.WriteString("| --- | ---: | ---: | --- |\n")
+	}
 	kindMeta := []struct {
 		kind string
 		note string
@@ -207,31 +257,54 @@ func RenderInventoryMarkdown(rep *InventoryReport) []byte {
 				rl += c.RemovableLOC
 			}
 		}
-		fmt.Fprintf(&b, "| `%s` | %d | %d | %d | %s |\n", km.kind, cnt, rf, rl, km.note)
+		if full {
+			fmt.Fprintf(&b, "| `%s` | %d | %d | %d | %s |\n", km.kind, cnt, rf, rl, km.note)
+		} else {
+			fmt.Fprintf(&b, "| `%s` | %d | %d | %s |\n", km.kind, cnt, rf, km.note)
+		}
 	}
-	fmt.Fprintf(&b, "| **Net Deduplicated Removable (`ast-*` + `helper-island`)** | **%d** | **%d** | **%d** | **Formatter clones: -%d funcs / -%d LOC; Helper islands: -%d funcs / -%d LOC** |\n\n",
-		s.DuplicateClusterCounts["ast-exact"]+s.DuplicateClusterCounts["ast-near"]+s.DuplicateClusterCounts["duplicate-helper-island"],
-		s.TotalRemovableFunctions, s.TotalRemovableLoc,
-		s.FormatterRemovableFuncs, s.FormatterRemovableLoc,
-		s.HelperIslandRemovableFuncs, s.HelperIslandRemovableLoc)
+	netClusters := s.DuplicateClusterCounts["ast-exact"] + s.DuplicateClusterCounts["ast-near"] + s.DuplicateClusterCounts["duplicate-helper-island"]
+	if full {
+		fmt.Fprintf(&b, "| **Net Deduplicated Removable (`ast-*` + `helper-island`)** | **%d** | **%d** | **%d** | **Formatter clones: -%d funcs / -%d LOC; Helper islands: -%d funcs / -%d LOC** |\n\n",
+			netClusters,
+			s.TotalRemovableFunctions, s.TotalRemovableLoc,
+			s.FormatterRemovableFuncs, s.FormatterRemovableLoc,
+			s.HelperIslandRemovableFuncs, s.HelperIslandRemovableLoc)
+	} else {
+		fmt.Fprintf(&b, "| **Net Deduplicated Removable (`ast-*` + `helper-island`)** | **%d** | **%d** | **Formatter clones: -%d funcs; Helper islands: -%d funcs** |\n\n",
+			netClusters, s.TotalRemovableFunctions, s.FormatterRemovableFuncs, s.HelperIslandRemovableFuncs)
+	}
 
 	b.WriteString("### All Clusters\n\n")
-	b.WriteString("| Cluster ID | Kind | Members | Removable Funcs | Removable LOC | Proposed Shared Target | Summary |\n")
-	b.WriteString("| --- | --- | ---: | ---: | ---: | --- | --- |\n")
+	if full {
+		b.WriteString("| Cluster ID | Kind | Members | Removable Funcs | Removable LOC | Proposed Shared Target | Summary |\n")
+		b.WriteString("| --- | --- | ---: | ---: | ---: | --- | --- |\n")
+	} else {
+		b.WriteString("| Cluster ID | Kind | Members | Removable Funcs | Proposed Shared Target | Summary |\n")
+		b.WriteString("| --- | --- | ---: | ---: | --- | --- |\n")
+	}
 	for _, c := range rep.DuplicateClusters {
-		fmt.Fprintf(&b, "| `%s` | `%s` | %d | %d | %d | `%s(%s)` | %s |\n",
-			c.ClusterID, c.ClusterKind, len(c.Members), c.RemovableFunctions, c.RemovableLOC,
-			c.ProposedSharedFormatter.Name, strings.Join(c.ProposedSharedFormatter.Params, ", "),
-			escapeMDCell(c.DifferencesSummary))
+		target := fmt.Sprintf("`%s(%s)`", c.ProposedSharedFormatter.Name, strings.Join(c.ProposedSharedFormatter.Params, ", "))
+		if full {
+			fmt.Fprintf(&b, "| `%s` | `%s` | %d | %d | %d | %s | %s |\n",
+				c.ClusterID, c.ClusterKind, len(c.Members), c.RemovableFunctions, c.RemovableLOC, target, escapeMDCell(c.DifferencesSummary))
+		} else {
+			fmt.Fprintf(&b, "| `%s` | `%s` | %d | %d | %s | %s |\n",
+				c.ClusterID, c.ClusterKind, len(c.Members), c.RemovableFunctions, target, escapeMDCell(c.DifferencesSummary))
+		}
 	}
 	b.WriteString("\n")
 
 	// 7. Wave*.go & Round2_*.go File Inventory
 	b.WriteString("## 7. `wave*.go` & `round2_*.go` File Footprint\n\n")
-	b.WriteString("| File | Functions | LOC | Bytes |\n")
-	b.WriteString("| --- | ---: | ---: | ---: |\n")
-	for _, wf := range s.WaveFilesStats.PerFile {
-		fmt.Fprintf(&b, "| `%s` | %d | %d | %s |\n", wf.File, wf.Functions, wf.LOC, formatCommaInt(wf.Bytes))
+	if full {
+		b.WriteString("| File | Functions | LOC | Bytes |\n")
+		b.WriteString("| --- | ---: | ---: | ---: |\n")
+		for _, wf := range s.WaveFilesStats.PerFile {
+			fmt.Fprintf(&b, "| `%s` | %d | %d | %s |\n", wf.File, wf.Functions, wf.LOC, formatCommaInt(wf.Bytes))
+		}
+	} else {
+		b.WriteString("Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVENTORY.full.md` (run `go run ./cmd/adapterinv`).\n")
 	}
 	b.WriteString("\n")
 
@@ -251,17 +324,28 @@ func RenderInventoryMarkdown(rep *InventoryReport) []byte {
 
 	// 9. Complete Go Entry Points Catalog
 	b.WriteString("## 9. Complete Go Entry Points Inventory\n\n")
-	b.WriteString("| Entry Point ID | Go Function | Location | LOC (Reachable) | Adapters / Routes | Fixtures | Behavioral Shape | Expressibility | Missing Primitives |\n")
-	b.WriteString("| --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |\n")
+	if full {
+		b.WriteString("| Entry Point ID | Go Function | Location | LOC (Reachable) | Adapters / Routes | Fixtures | Behavioral Shape | Expressibility | Missing Primitives |\n")
+		b.WriteString("| --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |\n")
+	} else {
+		b.WriteString("| Entry Point ID | Go Function | File | Adapters / Routes | Fixtures | Behavioral Shape | Expressibility | Missing Primitives |\n")
+		b.WriteString("| --- | --- | --- | ---: | ---: | --- | --- | --- |\n")
+	}
 	for _, ep := range rep.EntryPoints {
 		prims := "-"
 		if len(ep.MissingPrimitives) > 0 {
 			prims = "`" + strings.Join(ep.MissingPrimitives, "`, `") + "`"
 		}
-		fmt.Fprintf(&b, "| `%s` | `%s` | `%s:%d-%d` | %d (%d) | %d / %d | %d | `%s` | `%s` | %s |\n",
-			ep.ID, ep.Function, ep.File, ep.StartLine, ep.EndLine,
-			ep.LOC, ep.ReachableLOC, ep.AdapterCount, ep.RouteCount, len(ep.Fixtures),
-			ep.BehavioralSig, ep.Expressibility, prims)
+		if full {
+			fmt.Fprintf(&b, "| `%s` | `%s` | `%s:%d-%d` | %d (%d) | %d / %d | %d | `%s` | `%s` | %s |\n",
+				ep.ID, ep.Function, ep.File, ep.StartLine, ep.EndLine,
+				ep.LOC, ep.ReachableLOC, ep.AdapterCount, ep.RouteCount, len(ep.Fixtures),
+				ep.BehavioralSig, ep.Expressibility, prims)
+		} else {
+			fmt.Fprintf(&b, "| `%s` | `%s` | `%s` | %d / %d | %d | `%s` | `%s` | %s |\n",
+				ep.ID, ep.Function, ep.File, ep.AdapterCount, ep.RouteCount, len(ep.Fixtures),
+				ep.BehavioralSig, ep.Expressibility, prims)
+		}
 	}
 
 	out := bytes.ReplaceAll(b.Bytes(), []byte("\r\n"), []byte("\n"))

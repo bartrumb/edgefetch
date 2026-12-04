@@ -17,7 +17,7 @@ export const KEYLESS_ADAPTER_COUNT = (
 ).filter((m) => m.auth_mode !== 'key').length;
 
 export const DEFAULT_OPENAPI_ORIGIN = 'https://edgefetch.dev';
-export const DEFAULT_OPENAPI_VERSION = '2.8.44';
+export const DEFAULT_OPENAPI_VERSION = '2.8.45';
 
 export interface BuildOpenApiOptions {
   origin?: string;
@@ -2194,6 +2194,27 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             nextCursor: { type: 'string' },
             jobs: { type: 'array', items: { type: 'object', additionalProperties: true } },
             discoveredBoards: { type: 'array', items: { type: 'object', additionalProperties: true } },
+            unverifiedLeads: {
+              type: 'array',
+              description:
+                'Only with `fallbackSearch: true` and `coverage: "none"`: web-search hits for `<company> <query> careers`. No posting was read from them; they are never counted in `count` or mixed into `jobs`.',
+              items: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string' },
+                  url: { type: 'string', format: 'uri' },
+                  snippet: { type: 'string' },
+                  source: { type: 'string', enum: ['web_search'] },
+                  verified: { type: 'boolean', enum: [false] },
+                },
+                required: ['title', 'url', 'source', 'verified'],
+              },
+            },
+            warnings: {
+              type: 'array',
+              items: { type: 'string', enum: ['search_backend_unavailable'] },
+              description: 'Non-fatal problems. `search_backend_unavailable`: the opted-in fallback search had no working search backend.',
+            },
             notes: { type: 'array', items: { type: 'string' } },
           },
           additionalProperties: true,

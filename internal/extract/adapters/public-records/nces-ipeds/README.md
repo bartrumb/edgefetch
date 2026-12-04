@@ -19,7 +19,7 @@ NCES IPEDS and Digest of Education Statistics HTML adapter with Urban Institute 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `nces-ipeds` | hosts: `educationdata.urban.org`, prefix: `/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `nces-ipeds` | hosts: `nces.ed.gov, educationdata.urban.org` | `legacy/nces_ipeds_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1239-L1300)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Urban Institute Education Data API twin); shares wave2cEconExtractSpaGuardedHTML fallback. |
+| `html` | `nces-ipeds` | hosts: `nces.ed.gov, educationdata.urban.org` | `legacy/nces_ipeds_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1289-L1350)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Urban Institute Education Data API twin); shares wave2cEconExtractSpaGuardedHTML fallback. |
 
 ## Fixtures & Testing
 

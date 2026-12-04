@@ -5,10 +5,10 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 695,
-      "pureData": 190,
-      "pureDataPct": 27.34,
-      "goBacked": 505,
-      "goBackedPct": 72.66
+      "pureData": 194,
+      "pureDataPct": 27.91,
+      "goBacked": 501,
+      "goBackedPct": 72.09
     },
     "htmlRoutes": {
       "total": 425,
@@ -19,29 +19,29 @@
     },
     "combinedRoutes": {
       "total": 1120,
-      "pureData": 262,
-      "pureDataPct": 23.39,
-      "goBacked": 858,
-      "goBackedPct": 76.61
+      "pureData": 266,
+      "pureDataPct": 23.75,
+      "goBacked": 854,
+      "goBackedPct": 76.25
     },
     "adaptersPureDataOnly": 97,
     "adaptersPureDataOnlyPct": 19.76,
     "adaptersWithGoCode": 394,
     "adaptersWithGoCodePct": 80.24,
     "distinctEntryPoints": {
-      "total": 644,
+      "total": 642,
       "htmlMode": 348,
-      "jsonMode": 220,
+      "jsonMode": 218,
       "textMode": 38,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 536,
+    "uniqueGoExtractorFunctions": 534,
     "extractPackageStats": {
       "files": 85,
-      "functions": 2938,
-      "loc": 166738,
-      "bytes": 5028894
+      "functions": 2931,
+      "loc": 166478,
+      "bytes": 5020584
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,9 +51,9 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1612,
-      "extractWaveLoc": 93570,
-      "extractWaveBytes": 2871742,
+      "extractWaveFunctions": 1604,
+      "extractWaveLoc": 93300,
+      "extractWaveBytes": 2863184,
       "extractRound2Files": 5,
       "extractRound2Functions": 61,
       "extractRound2Loc": 2577,
@@ -233,15 +233,15 @@
         },
         {
           "file": "internal/extract/wave3_cycling_oems.go",
-          "functions": 38,
-          "loc": 1878,
-          "bytes": 57109
+          "functions": 31,
+          "loc": 1704,
+          "bytes": 51725
         },
         {
           "file": "internal/extract/wave3_dev_infra.go",
-          "functions": 60,
-          "loc": 2916,
-          "bytes": 91106
+          "functions": 59,
+          "loc": 2820,
+          "bytes": 87932
         },
         {
           "file": "internal/extract/wave3_edu.go",
@@ -364,8 +364,8 @@
     "expressibility": {
       "alreadyExpressibleEntryPoints": 46,
       "alreadyExpressibleRoutes": 60,
-      "needsPrimitiveEntryPoints": 551,
-      "needsPrimitiveRoutes": 757,
+      "needsPrimitiveEntryPoints": 549,
+      "needsPrimitiveRoutes": 753,
       "needsCodeEntryPoints": 47,
       "needsCodeRoutes": 41,
       "byClassEntryPoints": {
@@ -375,7 +375,7 @@
         "needs-code:cryptographic-or-checksum": 1,
         "needs-code:custom-markup-parser": 12,
         "needs-code:streaming-partial-json": 5,
-        "needs-primitive:array-dedupe-merge": 7,
+        "needs-primitive:array-dedupe-merge": 6,
         "needs-primitive:array-filter": 4,
         "needs-primitive:array-sort": 2,
         "needs-primitive:csv-tsv-table": 11,
@@ -386,7 +386,7 @@
         "needs-primitive:hydration-balanced-json": 50,
         "needs-primitive:kv-object-table": 3,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 152,
+        "needs-primitive:multi-shape-dispatch": 151,
         "needs-primitive:negative-shell-guard": 35,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 7,
@@ -402,7 +402,7 @@
         "needs-code:cryptographic-or-checksum": 1,
         "needs-code:custom-markup-parser": 4,
         "needs-code:streaming-partial-json": 7,
-        "needs-primitive:array-dedupe-merge": 10,
+        "needs-primitive:array-dedupe-merge": 8,
         "needs-primitive:array-filter": 5,
         "needs-primitive:array-sort": 4,
         "needs-primitive:csv-tsv-table": 12,
@@ -413,7 +413,7 @@
         "needs-primitive:hydration-balanced-json": 50,
         "needs-primitive:kv-object-table": 5,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 299,
+        "needs-primitive:multi-shape-dispatch": 297,
         "needs-primitive:negative-shell-guard": 35,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 15,
@@ -422,28 +422,28 @@
         "needs-primitive:unit-bytes-duration": 3,
         "needs-primitive:xml-feed-namespaces": 30
       },
-      "needsMigrationEntryPoints": 443,
-      "needsMigrationRoutes": 558,
+      "needsMigrationEntryPoints": 441,
+      "needsMigrationRoutes": 554,
       "needsNewPrimitiveEntryPoints": 154,
       "needsNewPrimitiveRoutes": 259
     },
-    "fixturesTotalFiles": 529,
-    "fixturesVerifiedCases": 535
+    "fixturesTotalFiles": 531,
+    "fixturesVerifiedCases": 537
   },
   "topMissingPrimitives": [
     {
       "rank": 1,
       "primitive": "multi-shape-dispatch",
       "description": "Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack)",
-      "formattersRequiring": 217,
-      "routesRequiring": 375,
+      "formattersRequiring": 216,
+      "routesRequiring": 373,
       "soloUnlockFormatters": 36,
       "soloUnlockRoutes": 67,
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 82,
-      "cumulativeUnlockedFormatterPct": 12.73,
-      "cumulativeUnlockedRoutes": 389,
-      "cumulativeUnlockedRoutePct": 34.73,
+      "cumulativeUnlockedFormatterPct": 12.77,
+      "cumulativeUnlockedRoutes": 393,
+      "cumulativeUnlockedRoutePct": 35.09,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -455,15 +455,15 @@
       "rank": 2,
       "primitive": "date-format",
       "description": "Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch)",
-      "formattersRequiring": 205,
-      "routesRequiring": 341,
+      "formattersRequiring": 203,
+      "routesRequiring": 337,
       "soloUnlockFormatters": 24,
       "soloUnlockRoutes": 45,
       "cumulativeStep": 2,
-      "cumulativeUnlockedFormatters": 134,
-      "cumulativeUnlockedFormatterPct": 20.81,
-      "cumulativeUnlockedRoutes": 503,
-      "cumulativeUnlockedRoutePct": 44.91,
+      "cumulativeUnlockedFormatters": 133,
+      "cumulativeUnlockedFormatterPct": 20.72,
+      "cumulativeUnlockedRoutes": 505,
+      "cumulativeUnlockedRoutePct": 45.09,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "commerceMode:shopify_catalog_page",
@@ -480,10 +480,10 @@
       "soloUnlockFormatters": 35,
       "soloUnlockRoutes": 35,
       "cumulativeStep": 3,
-      "cumulativeUnlockedFormatters": 185,
-      "cumulativeUnlockedFormatterPct": 28.73,
-      "cumulativeUnlockedRoutes": 554,
-      "cumulativeUnlockedRoutePct": 49.46,
+      "cumulativeUnlockedFormatters": 184,
+      "cumulativeUnlockedFormatterPct": 28.66,
+      "cumulativeUnlockedRoutes": 556,
+      "cumulativeUnlockedRoutePct": 49.64,
       "exampleEntryPoints": [
         "htmlMode:acalog_html",
         "htmlMode:accela_html",
@@ -500,10 +500,10 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
-      "cumulativeUnlockedFormatters": 211,
-      "cumulativeUnlockedFormatterPct": 32.76,
-      "cumulativeUnlockedRoutes": 580,
-      "cumulativeUnlockedRoutePct": 51.79,
+      "cumulativeUnlockedFormatters": 210,
+      "cumulativeUnlockedFormatterPct": 32.71,
+      "cumulativeUnlockedRoutes": 582,
+      "cumulativeUnlockedRoutePct": 51.96,
       "exampleEntryPoints": [
         "htmlMode:accela_html",
         "htmlMode:aftership_tracking_html",
@@ -520,10 +520,10 @@
       "soloUnlockFormatters": 7,
       "soloUnlockRoutes": 8,
       "cumulativeStep": 5,
-      "cumulativeUnlockedFormatters": 251,
-      "cumulativeUnlockedFormatterPct": 38.98,
-      "cumulativeUnlockedRoutes": 645,
-      "cumulativeUnlockedRoutePct": 57.59,
+      "cumulativeUnlockedFormatters": 250,
+      "cumulativeUnlockedFormatterPct": 38.94,
+      "cumulativeUnlockedRoutes": 647,
+      "cumulativeUnlockedRoutePct": 57.77,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:ecwid_v3_json",
@@ -540,10 +540,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 6,
-      "cumulativeUnlockedFormatters": 290,
-      "cumulativeUnlockedFormatterPct": 45.03,
-      "cumulativeUnlockedRoutes": 685,
-      "cumulativeUnlockedRoutePct": 61.16,
+      "cumulativeUnlockedFormatters": 289,
+      "cumulativeUnlockedFormatterPct": 45.02,
+      "cumulativeUnlockedRoutes": 687,
+      "cumulativeUnlockedRoutePct": 61.34,
       "exampleEntryPoints": [
         "htmlMode:agenda_portal_html",
         "htmlMode:airnow_html",
@@ -555,15 +555,15 @@
       "rank": 7,
       "primitive": "array-dedupe-merge",
       "description": "Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys",
-      "formattersRequiring": 102,
-      "routesRequiring": 117,
+      "formattersRequiring": 101,
+      "routesRequiring": 115,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 7,
-      "cumulativeUnlockedFormatters": 338,
-      "cumulativeUnlockedFormatterPct": 52.48,
-      "cumulativeUnlockedRoutes": 738,
-      "cumulativeUnlockedRoutePct": 65.89,
+      "cumulativeUnlockedFormatters": 337,
+      "cumulativeUnlockedFormatterPct": 52.49,
+      "cumulativeUnlockedRoutes": 740,
+      "cumulativeUnlockedRoutePct": 66.07,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -580,10 +580,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 369,
-      "cumulativeUnlockedFormatterPct": 57.3,
-      "cumulativeUnlockedRoutes": 784,
-      "cumulativeUnlockedRoutePct": 70,
+      "cumulativeUnlockedFormatters": 368,
+      "cumulativeUnlockedFormatterPct": 57.32,
+      "cumulativeUnlockedRoutes": 786,
+      "cumulativeUnlockedRoutePct": 70.18,
       "exampleEntryPoints": [
         "htmlMode:brightcove_html",
         "htmlMode:brightspot_html",
@@ -600,10 +600,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 377,
-      "cumulativeUnlockedFormatterPct": 58.54,
-      "cumulativeUnlockedRoutes": 795,
-      "cumulativeUnlockedRoutePct": 70.98,
+      "cumulativeUnlockedFormatters": 376,
+      "cumulativeUnlockedFormatterPct": 58.57,
+      "cumulativeUnlockedRoutes": 797,
+      "cumulativeUnlockedRoutePct": 71.16,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -620,10 +620,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 414,
-      "cumulativeUnlockedFormatterPct": 64.29,
-      "cumulativeUnlockedRoutes": 837,
-      "cumulativeUnlockedRoutePct": 74.73,
+      "cumulativeUnlockedFormatters": 413,
+      "cumulativeUnlockedFormatterPct": 64.33,
+      "cumulativeUnlockedRoutes": 839,
+      "cumulativeUnlockedRoutePct": 74.91,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -635,13 +635,13 @@
       "rank": 11,
       "primitive": "number-format",
       "description": "Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting",
-      "formattersRequiring": 53,
-      "routesRequiring": 74,
+      "formattersRequiring": 52,
+      "routesRequiring": 72,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 457,
-      "cumulativeUnlockedFormatterPct": 70.96,
+      "cumulativeUnlockedFormatters": 455,
+      "cumulativeUnlockedFormatterPct": 70.87,
       "cumulativeUnlockedRoutes": 900,
       "cumulativeUnlockedRoutePct": 80.36,
       "exampleEntryPoints": [
@@ -660,8 +660,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 497,
-      "cumulativeUnlockedFormatterPct": 77.17,
+      "cumulativeUnlockedFormatters": 495,
+      "cumulativeUnlockedFormatterPct": 77.1,
       "cumulativeUnlockedRoutes": 940,
       "cumulativeUnlockedRoutePct": 83.93,
       "exampleEntryPoints": [
@@ -680,8 +680,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 521,
-      "cumulativeUnlockedFormatterPct": 80.9,
+      "cumulativeUnlockedFormatters": 519,
+      "cumulativeUnlockedFormatterPct": 80.84,
       "cumulativeUnlockedRoutes": 973,
       "cumulativeUnlockedRoutePct": 86.88,
       "exampleEntryPoints": [
@@ -700,8 +700,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 543,
-      "cumulativeUnlockedFormatterPct": 84.32,
+      "cumulativeUnlockedFormatters": 541,
+      "cumulativeUnlockedFormatterPct": 84.27,
       "cumulativeUnlockedRoutes": 1001,
       "cumulativeUnlockedRoutePct": 89.38,
       "exampleEntryPoints": [
@@ -720,8 +720,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 559,
-      "cumulativeUnlockedFormatterPct": 86.8,
+      "cumulativeUnlockedFormatters": 557,
+      "cumulativeUnlockedFormatterPct": 86.76,
       "cumulativeUnlockedRoutes": 1030,
       "cumulativeUnlockedRoutePct": 91.96,
       "exampleEntryPoints": [
@@ -740,8 +740,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 566,
-      "cumulativeUnlockedFormatterPct": 87.89,
+      "cumulativeUnlockedFormatters": 564,
+      "cumulativeUnlockedFormatterPct": 87.85,
       "cumulativeUnlockedRoutes": 1045,
       "cumulativeUnlockedRoutePct": 93.3,
       "exampleEntryPoints": [
@@ -760,8 +760,8 @@
       "soloUnlockFormatters": 3,
       "soloUnlockRoutes": 4,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 577,
-      "cumulativeUnlockedFormatterPct": 89.6,
+      "cumulativeUnlockedFormatters": 575,
+      "cumulativeUnlockedFormatterPct": 89.56,
       "cumulativeUnlockedRoutes": 1057,
       "cumulativeUnlockedRoutePct": 94.38,
       "exampleEntryPoints": [
@@ -780,8 +780,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 583,
-      "cumulativeUnlockedFormatterPct": 90.53,
+      "cumulativeUnlockedFormatters": 581,
+      "cumulativeUnlockedFormatterPct": 90.5,
       "cumulativeUnlockedRoutes": 1068,
       "cumulativeUnlockedRoutePct": 95.36,
       "exampleEntryPoints": [
@@ -800,8 +800,8 @@
       "soloUnlockFormatters": 4,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 591,
-      "cumulativeUnlockedFormatterPct": 91.77,
+      "cumulativeUnlockedFormatters": 589,
+      "cumulativeUnlockedFormatterPct": 91.74,
       "cumulativeUnlockedRoutes": 1073,
       "cumulativeUnlockedRoutePct": 95.8,
       "exampleEntryPoints": [
@@ -820,8 +820,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 596,
-      "cumulativeUnlockedFormatterPct": 92.55,
+      "cumulativeUnlockedFormatters": 594,
+      "cumulativeUnlockedFormatterPct": 92.52,
       "cumulativeUnlockedRoutes": 1078,
       "cumulativeUnlockedRoutePct": 96.25,
       "exampleEntryPoints": [
@@ -1801,8 +1801,8 @@
         "internal/extract/wave2d_local.go:2120-2180 (wave2dLocalExtractEventFromJSONLD, 61 LOC)",
         "internal/extract/wave2d_local.go:2182-2266 (wave2dLocalExtractEventFromNextData, 85 LOC)",
         "internal/extract/wave3_cycling_components.go:531-596 (wave3CycExtractProductJSONLD, 66 LOC)",
-        "internal/extract/wave3_cycling_oems.go:426-485 (wave3CyclingExtractProductJSONLD, 60 LOC)",
-        "internal/extract/wave3_dev_infra.go:1724-1849 (wave3DevStreamPuppetForgeModuleFromNextData, 126 LOC)",
+        "internal/extract/wave3_cycling_oems.go:379-438 (wave3CyclingExtractProductJSONLD, 60 LOC)",
+        "internal/extract/wave3_dev_infra.go:1628-1753 (wave3DevStreamPuppetForgeModuleFromNextData, 126 LOC)",
         "internal/extract/wave3_prop_rest_ir.go:1006-1147 (wave3PRIRCollectMenuJSONLD, 142 LOC)",
         "internal/extract/wave3_resale.go:422-434 (wave3ResaleExtractJSONLDProduct, 13 LOC)",
         "internal/extract/wave3_trade.go:542-548 (wave3TradeExtractMetaDesc, 7 LOC)"
@@ -2394,7 +2394,6 @@
         "jsonMode:adp_wfn_json",
         "jsonMode:arcgis_hub_json",
         "jsonMode:civicclerk_json",
-        "jsonMode:cpsc_ebike_incidents_json",
         "jsonMode:eightfold_board_json",
         "jsonMode:farcaster_hub_json",
         "jsonMode:fcc_test_report_json",
@@ -2409,11 +2408,11 @@
         "jsonMode:smithery_registry_json",
         "jsonMode:wikidata_gtin_sparql_json"
       ],
-      "adapterCount": 17,
-      "routeCount": 32,
-      "removableFunctions": 17,
-      "removableLoc": 1880,
-      "differencesSummary": "17 entry points (32 routes, 1880 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 16,
+      "routeCount": 30,
+      "removableFunctions": 16,
+      "removableLoc": 1778,
+      "differencesSummary": "16 entry points (30 routes, 1778 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_table_links_records",
         "params": [
@@ -2468,41 +2467,6 @@
       "clusterId": "behavioral-family-14",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:arc_xp_ans",
-        "jsonMode:artifact_hub_json",
-        "jsonMode:bundlephobia_json",
-        "jsonMode:eightfold_job_json",
-        "jsonMode:fediverse_pack_json",
-        "jsonMode:grants_gov_json",
-        "jsonMode:ifixit_json",
-        "jsonMode:laserfiche_doc_json",
-        "jsonMode:lemmy_json",
-        "jsonMode:puppet_forge_json",
-        "jsonMode:research_repo_pack_json",
-        "jsonMode:sourceforge_json",
-        "jsonMode:spotify_api_json",
-        "jsonMode:wordpress_plugin_json"
-      ],
-      "adapterCount": 14,
-      "routeCount": 30,
-      "removableFunctions": 14,
-      "removableLoc": 1674,
-      "differencesSummary": "14 entry points (30 routes, 1674 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_sections_links_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "bullets",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-15",
-      "clusterKind": "behavioral-family",
-      "members": [
         "jsonMode:apis_guru_json",
         "jsonMode:coverart_archive_json",
         "jsonMode:endoflife_json",
@@ -2531,6 +2495,40 @@
           "bullets",
           "arrayOrRowSelector",
           "columns",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-15",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:arc_xp_ans",
+        "jsonMode:artifact_hub_json",
+        "jsonMode:bundlephobia_json",
+        "jsonMode:eightfold_job_json",
+        "jsonMode:fediverse_pack_json",
+        "jsonMode:grants_gov_json",
+        "jsonMode:ifixit_json",
+        "jsonMode:laserfiche_doc_json",
+        "jsonMode:lemmy_json",
+        "jsonMode:puppet_forge_json",
+        "jsonMode:research_repo_pack_json",
+        "jsonMode:spotify_api_json",
+        "jsonMode:wordpress_plugin_json"
+      ],
+      "adapterCount": 13,
+      "routeCount": 28,
+      "removableFunctions": 13,
+      "removableLoc": 1582,
+      "differencesSummary": "13 entry points (28 routes, 1582 LOC) share behavioral signature \"jsonMode:json->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_sections_links_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
+          "bullets",
           "recordFields"
         ]
       }
@@ -7896,8 +7894,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 666,
-      "endLine": 710,
+      "startLine": 663,
+      "endLine": 707,
       "loc": 45,
       "reachableLoc": 45,
       "docComment": "",
@@ -8430,8 +8428,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 666,
-      "endLine": 710,
+      "startLine": 663,
+      "endLine": 707,
       "loc": 45,
       "reachableLoc": 45,
       "docComment": "",
@@ -11754,8 +11752,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 666,
-      "endLine": 710,
+      "startLine": 663,
+      "endLine": 707,
       "loc": 45,
       "reachableLoc": 45,
       "docComment": "",
@@ -13303,8 +13301,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 1027,
-      "endLine": 1081,
+      "startLine": 931,
+      "endLine": 985,
       "loc": 55,
       "reachableLoc": 55,
       "docComment": "",
@@ -13704,8 +13702,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2886,
-      "endLine": 2916,
+      "startLine": 2790,
+      "endLine": 2820,
       "loc": 31,
       "reachableLoc": 31,
       "docComment": "",
@@ -15452,8 +15450,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 1462,
-      "endLine": 1520,
+      "startLine": 1366,
+      "endLine": 1424,
       "loc": 59,
       "reachableLoc": 109,
       "modeHelpers": [
@@ -19949,8 +19947,8 @@
         "Wave3CyclingOEMsRunHTML"
       ],
       "file": "internal/extract/wave3_cycling_oems.go",
-      "startLine": 1811,
-      "endLine": 1878,
+      "startLine": 1637,
+      "endLine": 1704,
       "loc": 68,
       "reachableLoc": 68,
       "docComment": "",
@@ -21955,8 +21953,8 @@
         "Wave3CyclingOEMsRunHTML"
       ],
       "file": "internal/extract/wave3_cycling_oems.go",
-      "startLine": 1573,
-      "endLine": 1680,
+      "startLine": 1526,
+      "endLine": 1633,
       "loc": 108,
       "reachableLoc": 221,
       "modeHelpers": [
@@ -29292,8 +29290,8 @@
         "Wave3CyclingOEMsRunHTML"
       ],
       "file": "internal/extract/wave3_cycling_oems.go",
-      "startLine": 1054,
-      "endLine": 1244,
+      "startLine": 1007,
+      "endLine": 1197,
       "loc": 191,
       "reachableLoc": 205,
       "modeHelpers": [
@@ -40272,8 +40270,8 @@
         "Wave3CyclingOEMsRunHTML"
       ],
       "file": "internal/extract/wave3_cycling_oems.go",
-      "startLine": 936,
-      "endLine": 1050,
+      "startLine": 889,
+      "endLine": 1003,
       "loc": 115,
       "reachableLoc": 278,
       "modeHelpers": [
@@ -49268,8 +49266,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 1851,
-      "endLine": 1895,
+      "startLine": 1755,
+      "endLine": 1799,
       "loc": 45,
       "reachableLoc": 196,
       "modeHelpers": [
@@ -49587,8 +49585,8 @@
         "Wave3CyclingOEMsRunHTML"
       ],
       "file": "internal/extract/wave3_cycling_oems.go",
-      "startLine": 672,
-      "endLine": 774,
+      "startLine": 625,
+      "endLine": 727,
       "loc": 103,
       "reachableLoc": 103,
       "docComment": "",
@@ -54917,8 +54915,8 @@
         "Wave3CyclingOEMsRunHTML"
       ],
       "file": "internal/extract/wave3_cycling_oems.go",
-      "startLine": 1248,
-      "endLine": 1331,
+      "startLine": 1201,
+      "endLine": 1284,
       "loc": 84,
       "reachableLoc": 84,
       "docComment": "",
@@ -56873,8 +56871,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 805,
-      "endLine": 846,
+      "startLine": 709,
+      "endLine": 750,
       "loc": 42,
       "reachableLoc": 42,
       "docComment": "",
@@ -63350,8 +63348,8 @@
         "Wave3CyclingOEMsRunHTML"
       ],
       "file": "internal/extract/wave3_cycling_oems.go",
-      "startLine": 1335,
-      "endLine": 1462,
+      "startLine": 1288,
+      "endLine": 1415,
       "loc": 128,
       "reachableLoc": 128,
       "docComment": "",
@@ -66290,8 +66288,8 @@
         "Wave3DevInfraRunHTML"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 1325,
-      "endLine": 1406,
+      "startLine": 1229,
+      "endLine": 1310,
       "loc": 82,
       "reachableLoc": 82,
       "docComment": "",
@@ -68781,8 +68779,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 1899,
-      "endLine": 1999,
+      "startLine": 1803,
+      "endLine": 1903,
       "loc": 101,
       "reachableLoc": 101,
       "docComment": "",
@@ -69351,8 +69349,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 1524,
-      "endLine": 1606,
+      "startLine": 1428,
+      "endLine": 1510,
       "loc": 83,
       "reachableLoc": 83,
       "docComment": "",
@@ -71255,8 +71253,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2766,
-      "endLine": 2829,
+      "startLine": 2670,
+      "endLine": 2733,
       "loc": 64,
       "reachableLoc": 107,
       "modeHelpers": [
@@ -74005,134 +74003,6 @@
       ]
     },
     {
-      "id": "jsonMode:cpsc_ebike_incidents_json",
-      "mode": "cpsc_ebike_incidents_json",
-      "function": "wave3CyclingFormatCPSCIncidentsJSON",
-      "name": "cpsc_ebike_incidents_json (wave3CyclingFormatCPSCIncidentsJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3CyclingOEMsJSONDoc",
-        "formatWave3CyclingOEMsJSON"
-      ],
-      "file": "internal/extract/wave3_cycling_oems.go",
-      "startLine": 1708,
-      "endLine": 1809,
-      "loc": 102,
-      "reachableLoc": 137,
-      "modeHelpers": [
-        "wave3CyclingBoolPtr",
-        "wave3CyclingIntPtr",
-        "wave3CyclingJoinSubField",
-        "wave3CyclingNormalizeISODate"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "cpsc-ebike-incidents",
-          "category": "public-records",
-          "routeIds": [
-            "cpsc-ebike-incidents#twin-0",
-            "cpsc-ebike-incidents#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3CyclingAddLink",
-        "wave3CyclingBoolPtr",
-        "wave3CyclingFirstNonEmpty",
-        "wave3CyclingIntPtr",
-        "wave3CyclingJoinSubField",
-        "wave3CyclingNormalizeISODate",
-        "wave3CyclingPlain",
-        "wave3CyclingStringVal",
-        "waveCommonMatchISODatePrefix"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "Description",
-          "Hazards",
-          "Injuries",
-          "LastPublishDate",
-          "Manufacturers",
-          "Products",
-          "RecallDate",
-          "RecallID",
-          "RecallNumber",
-          "Title",
-          "URL",
-          "hazards",
-          "injuries",
-          "manufacturers",
-          "products",
-          "url"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/public-records/cpsc-ebike-incidents/fixtures/default.json",
-          "adapterId": "cpsc-ebike-incidents",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"
-        }
-      ],
-      "astNormalizedHash": "1c796ee9ebd2e85078792dc84b4d57aca45e777ac4287867e5cab2d50d6d774e",
-      "behavioralSignature": "jsonMode:json->title+table+links+records",
-      "expressibility": "needs-primitive:array-dedupe-merge",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "date-format",
-        "number-format"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "jsonMode:cve_org_json",
       "mode": "cve_org_json",
       "function": "wave3SecFormatCVEOrgJSON",
@@ -76346,8 +76216,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2641,
-      "endLine": 2762,
+      "startLine": 2545,
+      "endLine": 2666,
       "loc": 122,
       "reachableLoc": 137,
       "modeHelpers": [
@@ -80460,8 +80330,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 1117,
-      "endLine": 1238,
+      "startLine": 1021,
+      "endLine": 1142,
       "loc": 122,
       "reachableLoc": 153,
       "modeHelpers": [
@@ -87007,8 +86877,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2831,
-      "endLine": 2884,
+      "startLine": 2735,
+      "endLine": 2788,
       "loc": 54,
       "reachableLoc": 97,
       "modeHelpers": [
@@ -87952,8 +87822,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 1610,
-      "endLine": 1696,
+      "startLine": 1514,
+      "endLine": 1600,
       "loc": 87,
       "reachableLoc": 87,
       "docComment": "",
@@ -91378,131 +91248,6 @@
         "array-sort",
         "date-format",
         "lookup-switch"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "jsonMode:sourceforge_json",
-      "mode": "sourceforge_json",
-      "function": "wave3DevFormatSourceForgeJSON",
-      "name": "sourceforge_json (wave3DevFormatSourceForgeJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3DevInfraJSONDoc",
-        "formatWave3DevInfraJSON"
-      ],
-      "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 712,
-      "endLine": 803,
-      "loc": 92,
-      "reachableLoc": 92,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "sourceforge-launchpad",
-          "category": "developer",
-          "routeIds": [
-            "sourceforge-launchpad#twin-0",
-            "sourceforge-launchpad#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3DevAddLink",
-        "wave3DevFirstNonEmpty",
-        "wave3DevNestedMap",
-        "wave3DevNormalizeISODate",
-        "wave3DevPlain",
-        "wave3DevStringVal",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchISODatePrefix",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "categories",
-          "created",
-          "creation_date",
-          "developers",
-          "external_homepage",
-          "fullname",
-          "name",
-          "short_description",
-          "shortname",
-          "status",
-          "summary",
-          "url",
-          "username"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/developer/sourceforge-launchpad/fixtures/default.json",
-          "adapterId": "sourceforge-launchpad",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://sourceforge.net/projects/sevenzip/"
-        }
-      ],
-      "astNormalizedHash": "f0ab7284a8266f3052a7ea404dbe75d6e62e8580c95a3e696f6454154f58474b",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+sections+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "date-format",
-        "multi-shape-dispatch"
       ],
       "migrationStatus": "needs-migration",
       "uncoveredPrimitives": []
@@ -96725,8 +96470,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2366,
-      "endLine": 2621,
+      "startLine": 2270,
+      "endLine": 2525,
       "loc": 256,
       "reachableLoc": 256,
       "docComment": "",
@@ -97090,8 +96835,8 @@
         "formatWave3DevInfraJSON"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 1242,
-      "endLine": 1321,
+      "startLine": 1146,
+      "endLine": 1225,
       "loc": 80,
       "reachableLoc": 80,
       "docComment": "",
@@ -97741,8 +97486,8 @@
         "formatWave3DevInfraText"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2002,
-      "endLine": 2180,
+      "startLine": 1906,
+      "endLine": 2084,
       "loc": 179,
       "reachableLoc": 180,
       "modeHelpers": [
@@ -99849,8 +99594,8 @@
         "formatWave3DevInfraText"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 860,
-      "endLine": 1023,
+      "startLine": 764,
+      "endLine": 927,
       "loc": 164,
       "reachableLoc": 173,
       "modeHelpers": [
@@ -102566,8 +102311,8 @@
         "formatWave3DevInfraText"
       ],
       "file": "internal/extract/wave3_dev_infra.go",
-      "startLine": 2195,
-      "endLine": 2364,
+      "startLine": 2099,
+      "endLine": 2268,
       "loc": 170,
       "reachableLoc": 196,
       "modeHelpers": [

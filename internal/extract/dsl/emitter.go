@@ -219,17 +219,27 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 
 	// 6. Stage 3: Shared Document & Record Emitter.
 	emit := spec.Emit
+	// `{_returned}` / `{_total}` are only known after the sections render, so the title keeps them
+	// as literal placeholders here and fills them in once pagination is resolved (see below).
+	titleLookup := func(name string) string {
+		if name == "_returned" || name == "_total" {
+			if _, isVar := spec.Vars[name]; !isVar {
+				return "{" + name + "}"
+			}
+		}
+		return lookup(name)
+	}
 	title := ""
 	if emit.TitleWhenVar != "" {
 		if lookup(emit.TitleWhenVar) != "" {
-			title = expandPlainTemplate(emit.TitleTemplate, lookup)
+			title = expandPlainTemplate(emit.TitleTemplate, titleLookup)
 		} else {
-			title = expandPlainTemplate(emit.TitleFallbackTemplate, lookup)
+			title = expandPlainTemplate(emit.TitleFallbackTemplate, titleLookup)
 		}
 	} else {
-		title = expandPlainTemplate(emit.TitleTemplate, lookup)
+		title = expandPlainTemplate(emit.TitleTemplate, titleLookup)
 		if strings.TrimSpace(title) == "" && emit.TitleFallbackTemplate != "" {
-			title = expandPlainTemplate(emit.TitleFallbackTemplate, lookup)
+			title = expandPlainTemplate(emit.TitleFallbackTemplate, titleLookup)
 		}
 	}
 	title = sanitizeMetaField(title, opts.Sanitizer)

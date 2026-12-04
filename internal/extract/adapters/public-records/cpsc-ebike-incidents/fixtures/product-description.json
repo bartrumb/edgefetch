@@ -1,0 +1,15 @@
+{
+  "adapterId": "cpsc-ebike-incidents",
+  "mode": "twin",
+  "inputUrl": "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=scooter",
+  "expectedFetchUrl": "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductDescription=scooter",
+  "mockPayload": "[{\"RecallID\":90001,\"RecallNumber\":\"25-900\",\"RecallDate\":\"2024-11-05T00:00:00\",\"LastPublishDate\":\"2024-11-06T00:00:00\",\"Title\":\"Example Scooter Battery Pack Recall\",\"Description\":\"Battery packs can overheat.\",\"URL\":\"https://www.cpsc.gov/Recalls/2024/Example-Scooter-Battery-Pack-Recall\",\"Products\":[{\"Name\":\"Example Folding E-Scooter\"},{\"Name\":\"Example Folding E-Scooter\"},{\"Name\":\"Example Commuter E-Scooter\"}],\"Hazards\":[{\"Name\":\"Fire hazard\"},{\"Name\":\"\"},{\"Name\":\"Fire hazard\"},{\"Name\":\"Burn hazard\"},{\"Name\":\"Fall hazard\"},{\"Name\":\"Laceration hazard\"},{\"Name\":\"Shock hazard\"}],\"Injuries\":[],\"Manufacturers\":[\"not-an-object\",{\"Name\":\"Sample Mobility Co.\"},{\"Name\":\"Sample Mobility Co.\"}]},{\"RecallID\":90002,\"RecallNumber\":\"25-001\",\"RecallDate\":\"\",\"LastPublishDate\":\"2025-01-15T08:30:00\",\"Title\":\"Demo Charger Recall\",\"Description\":\"Charger may short circuit.\",\"URL\":\"\",\"Products\":[{\"Name\":\"Demo Kids E-Bike Charger\"}],\"Hazards\":[],\"Injuries\":[{\"Name\":\"One minor burn reported\"}],\"Manufacturers\":[]},\"stray\",{\"RecallID\":\"\",\"RecallNumber\":\"\",\"Title\":\"\",\"Description\":\"orphan\"}]",
+  "expectTitleIncludes": "CPSC SaferProducts Micromobility & E-Bike Reports (2 of 4)",
+  "expectMarkdownIncludes": [
+    "Fire hazard; Burn hazard; Fall hazard; Laceration hazard",
+    "Sample Mobility Co.",
+    "25-001",
+    "One minor burn reported"
+  ],
+  "negativeCases": []
+}

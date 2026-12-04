@@ -6368,9 +6368,6 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 	if IsWave3CyclingComponentsJSONMode(ext.JSONMode) {
 		return FormatWave3CyclingComponentsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}
-	if IsWave3CyclingOEMsJSONMode(ext.JSONMode) {
-		return FormatWave3CyclingOEMsJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
-	}
 	if IsWave3GTINIdentityJSONMode(ext.JSONMode) {
 		return FormatWave3GTINIdentityJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)
 	}

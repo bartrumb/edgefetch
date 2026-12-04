@@ -1,0 +1,91 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "7-Zip",
+      "description": "A free file archiver for extremely high compression.",
+      "publishedTime": "2002-02-27",
+      "markdown": "# 7-Zip\n\n- **SourceForge Project**: `sevenzip`\n- **Status**: active\n- **Created**: 2002-02-27\n- **Categories / Licenses**: Archiving, GNU Library or Lesser General Public License version 2.0 (LGPLv2)\n- **Maintainers**: Igor Pavlov\n- **Homepage**: https://www.7-zip.org/\n- **Project URL**: https://sourceforge.net/projects/sevenzip/\n\n## Summary\n\nA free file archiver for extremely high compression.",
+      "links": [
+        "https://sourceforge.net/projects/sevenzip/",
+        "https://www.7-zip.org/"
+      ],
+      "records": [
+        {
+          "created": "2002-02-27",
+          "name": "7-Zip",
+          "shortname": "sevenzip",
+          "status": "active"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "launchpad-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ubuntu",
+      "description": "Ubuntu is a complete Linux-based operating system, freely available with both community and professional support.",
+      "publishedTime": "2005-12-31",
+      "markdown": "# Ubuntu\n\n- **Identifier**: `ubuntu`\n- **Active**: true\n- **Created**: 2005-12-31\n- **Launchpad URL**: https://launchpad.net/ubuntu\n\n## Summary\n\nUbuntu is a complete Linux-based operating system, freely available with both community and professional support.",
+      "links": [
+        "https://launchpad.net/ubuntu",
+        "https://api.launchpad.net/1.0/ubuntu"
+      ],
+      "records": [
+        {
+          "created": "2005-12-31",
+          "name": "ubuntu",
+          "title": "Ubuntu",
+          "url": "https://launchpad.net/ubuntu"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "rest-project.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Tool",
+      "description": "A synthetic command-line utility used as a test fixture for the SourceForge REST route.",
+      "publishedTime": "2011-06-30",
+      "markdown": "# Example Tool\n\n- **SourceForge Project**: `exampletool`\n- **Status**: active\n- **Created**: 2011-06-30\n- **Categories / Licenses**: Archiving, compression, MIT License, Linux, Windows, C++\n- **Maintainers**: Example Maintainer, secondmaint\n- **Homepage**: https://exampletool.example.org/\n- **Project URL**: https://sourceforge.net/p/exampletool/\n\n## Summary\n\nA synthetic command-line utility used as a test fixture for the SourceForge REST route.",
+      "links": [
+        "https://sourceforge.net/p/exampletool/",
+        "https://exampletool.example.org/"
+      ],
+      "records": [
+        {
+          "created": "2011-06-30",
+          "name": "Example Tool",
+          "shortname": "exampletool",
+          "status": "active"
+        }
+      ]
+    }
+  }
+]

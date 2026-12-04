@@ -124,7 +124,7 @@ func isKnownJSONModeGo(mode string) bool {
 		IsWave3JobsPublicJSONMode(mode) || IsWave3CommunityJSONMode(mode) ||
 		IsWave3StoreAddonsJSONMode(mode) || IsWave3TradeJSONMode(mode) || IsWave3RegulatorsJSONMode(mode) ||
 		IsWave3RegulatorsHealthJSONMode(mode) || IsWave3ScholarlyJSONMode(mode) || isWave3SecurityIntelJSONMode(mode) ||
-		IsWave3DevInfraJSONMode(mode) || IsWave3CyclingComponentsJSONMode(mode) || IsWave3CyclingOEMsJSONMode(mode) ||
+		IsWave3DevInfraJSONMode(mode) || IsWave3CyclingComponentsJSONMode(mode) ||
 		IsWave3GTINIdentityJSONMode(mode) || IsWave3MediaLyricsJSONMode(mode) ||
 		IsWave3FinanceJSONMode(mode) || IsWave3SocialCreatorJSONMode(mode)
 }

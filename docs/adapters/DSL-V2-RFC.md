@@ -81,6 +81,29 @@ Because **Stage 2** operates on normalized bounded values (`null | bool | number
 | **Typed Formatters** (`#2`, `#5`, `#11`, `#16`, 626 routes) | `formatDate` (explicit layout list -> `isoDate` / `isoDateTime` / `MMM D, YYYY`), `formatCurrency` (`currencyPath` or symbol -> `$1,299.00` / ISO), `formatNumber` (`decimals`, `thousandsSep`, `scale`), `formatBytes`, `formatDuration`, `formatUnit` | Deterministic locale-independent Go formatters; invalid numbers/dates fall back cleanly to raw trimmed text or empty per `onInvalid: keep\|empty`. |
 | **Collection / Array Ops** (`#7`, `#13`, `#19`, `#20`, 194 routes) | `filter`, `dedupeBy` (key paths + `mergeFields` / `orBoolFields`), `sort` (`field`, `dir: asc\|desc`, `type: str\|num\|date\|bool`), `limit`, `groupBy` (`field`, `maxGroups <= 50`), `count`, `sum` | Bounded to `maxInputItems = 2000` (`O(n log n)` max for `sort`, `O(n)` for `filter` / `dedupeBy` / `groupBy` / `count` / `sum`). |
 
+#### 3.2.2 Per-element mapping: `each` (PRIMITIVES-RFC P4)
+
+A var can map a nested var over the elements of the value it selects:
+
+```yaml
+labels:
+  paths: [ labels ]              # also embeddedPaths / jsonLdPaths
+  each:                          # a VarSpec, evaluated once per element
+    template: "{name} ({catno})"
+    whenVars: [ name ]
+  dedupe: { ignoreCase: true }   # optional; `dedupe: {}` is exact-case
+  limit: 8
+  join: "; "
+```
+
+- **Elements.** An array is mapped element by element. A lone value (object, string, number, bool) is a one-element list, and `null` / missing yields nothing. The first entry of `paths` that produces a non-empty result wins, as for any other var.
+- **Element scope.** An object element is the active object for `paths`, `steps`, etc. A scalar element is exposed as `{_value}`. In `template`, `whenVars`, `coalesceVars` and `fallbackVar`, a key present on the element shadows the outer var of the same name; other names read the outer vars. The element scope never writes vars back.
+- **Order of operations.** Blank results are dropped, then `dedupe` (first spelling wins), then `limit` counts the kept items, then `itemWrap` and `join`. With no `join`, `defaultArrayJoin` is used; with neither, the first kept result is returned. Var-level post-processing (`fallbackVar`, `default`, `trim`, `sliceMax`, scalar `steps`, …) then applies to the joined string.
+- **Bounds.** Nesting depth 2 (an `each` inside an `each`); 2,000 elements per level; 4,000 element evaluations per var across all levels; at most 500 joined items. Each element result goes through the same 64 KiB scalar cap and invisible-character strip as any var, and the joined output still leaves only through the Stage 3 sanitizer.
+- **Compile-time rules** (`dsl.ValidateEachSpec` in Go, `validateEachSpecV2` in the hub compiler, kept in step by `TestDSLV2EachSchemaAndCompilerAgree`): `each` needs `paths`, `embeddedPaths` or `jsonLdPaths`; it cannot be combined with `subField`, `subFieldsJoin`, `domObjectScalar`, `preferWhere`, `firstNonMatchingKey`, `nestedSubValues`, a value-selecting `format` (`array_len`, `object_keys`, `int_comma`, …) or a raw first step (`parseJson`, `count`, `sum`, `path`); page-scoped selectors (CSS, meta, JSON-LD, `regexExtract`, `queryParams`, `urlPathSegment`, `tocHeading`) are rejected inside an element scope; `dedupe` requires `each`.
+
+`{_returned}` / `{_total}` in `titleTemplate` are now kept as placeholders until pagination is resolved (previously they expanded to empty strings).
+
 ### 3.3 Stage 3 — Shared Document & Record Emitter (Mandatory Sanitization)
 - **Presentation blocks:** `title`, `subtitle` / `blockquote`, `metaLine`, `bullets`, **`kvTable`** (`#14`, 37 routes: renders an object as a 2-column `| Field | Value |` GFM table using an explicit ordered `allowKeys` + `labels` map), **nested `sections`** (`##` -> `###` via `groupBy` or `subsections`, prose, bullet lists, or GFM `columns` sub-tables), `records` (`RecordFields` mapping), `links`, and `pagination`.
 - **Non-Negotiable Sanitizer Gate:** Stage 3 is the **sole output exit** of `internal/extract/dsl/`. Every emitted document unconditionally passes through:

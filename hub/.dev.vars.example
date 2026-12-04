@@ -12,6 +12,10 @@ AGENT_TOKENS={"site-1":"replace-with-32-char-random-secret"}
 # TAVILY_API_KEY=
 # SEARXNG_URL=
 
+# Optional: your own contact email for the company tool's SEC EDGAR requests (appended to the User-Agent;
+# SEC's fair-access policy asks for one). Use an address you operate, not the project's.
+# SEC_CONTACT=ops@example.com
+
 # Optional: Multi-User Sign in with GitHub (/admin & /oauth/authorize)
 # GITHUB_CLIENT_ID=
 # GITHUB_CLIENT_SECRET=

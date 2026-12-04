@@ -295,6 +295,11 @@ func scanDSLV2VarLiteralsGo(sc *branchLiteralScannerGo, scope string, v dsl.VarS
 				return err
 			}
 		}
+		for ai, arg := range st.Args {
+			if err := sc.scanTemplate(fmt.Sprintf("%s.args[%d]", stScope, ai), arg); err != nil {
+				return err
+			}
+		}
 		for _, mk := range sortedStringKeysGo(st.Map) {
 			if err := sc.scanLiteral(stScope+".map["+mk+"]", st.Map[mk]); err != nil {
 				return err

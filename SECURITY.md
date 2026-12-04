@@ -2,6 +2,15 @@
 
 EdgeFetch is designed to run inside private networks (such as Home Assistant OS servers, homelabs, or branch offices) with zero inbound ports and layered SSRF/privilege controls. Because browser-enabled (`browser-v1`) and PDF-enabled (`pdf-v1`) worker nodes execute untrusted web JavaScript and C/C++ document parsers on your hardware, operators running browser/PDF nodes on home networks should also place those nodes on an **isolated VLAN or guest subnet** (and a dedicated standard non-admin account on Windows/macOS) so a hypothetical zero-day browser renderer escape cannot reach LAN devices.
 
+## Reporting a Vulnerability
+
+Please do not report security problems in public issues, discussions or pull requests. Report them privately in either of these ways:
+
+- **GitHub private vulnerability reporting:** open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/bartrumb/edgefetch/security/advisories/new)).
+- **Email:** [bot@edgefetch.dev](mailto:bot@edgefetch.dev).
+
+Include the affected version or commit, the component (Go worker, Go hub, Cloudflare hub, Home Assistant add-on or SDK), steps to reproduce and the impact you expect. We acknowledge reports within 7 days and keep you updated until a fix or advisory is published.
+
 ## Threat Model & Defense-in-Depth Controls
 
 ### 1. Zero Inbound Attack Surface
@@ -62,7 +71,3 @@ Even if a caller token were compromised, an agent cannot be used to probe local 
 1. Generate tokens with at least 32 bytes of cryptographic randomness (`openssl rand -hex 32`).
 2. Use per-site `AGENT_TOKENS` JSON so a decommissioned device can be revoked individually without rotating other sites.
 3. Set `allowed_hosts` in your Home Assistant Add-on configuration whenever your workload targets a known set of domains.
-
-## Reporting a Vulnerability
-
-Please report security issues privately via [GitHub Security Advisories](https://github.com/bartrumb/edgefetch/security/advisories/new) rather than opening a public issue. Reports are acknowledged within 7 days.

@@ -412,6 +412,10 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if spec.DSL != 0 && spec.DSL != dsl.Version2 {
 		return fmt.Errorf("%s.dsl (%d) must be 2 when set", scope, spec.DSL)
 	}
+	if spec.Defaults != nil {
+		// PRIMITIVES-RFC P10: dsl.Spec.UnmarshalJSON merges `defaults` into the branches validated below.
+		return fmt.Errorf("%s.defaults must be resolved by decoding the spec from JSON", scope)
+	}
 	if len(spec.Variants) > dsl.MaxVariants {
 		return fmt.Errorf("%s.variants (%d) exceeds MaxVariants (%d)", scope, len(spec.Variants), dsl.MaxVariants)
 	}

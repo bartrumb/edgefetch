@@ -1,0 +1,12 @@
+{
+  "adapterId": "fpds-sam-contract-awards",
+  "mode": "twin",
+  "inputUrl": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q=PIID:47QSWA26F0001",
+  "expectedFetchUrl": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q=PIID:47QSWA26F0001",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><entry><id>urn:fpds:award:47QSWA26F0001</id><title>MODIFICATION 2 TO CONTRACT 47QSWA26F0001</title><updated>2026-06-26T08:30:00Z</updated><summary>Office supplies (GSA schedule)</summary><content type=\"application/xml\" xmlns:ns1=\"https://www.fpds.gov/FPDS\"><ns1:award><ns1:awardID><ns1:awardContractID><ns1:agencyID>4732</ns1:agencyID></ns1:awardContractID></ns1:awardID></ns1:award></content></entry><entry><title>AWARD 36C10X26C0099</title><link rel=\"alternate\" href=\"https://www.fpds.gov/ezsearch/search.do?q=36C10X26C0099\"/><content type=\"application/xml\" xmlns:ns1=\"https://www.fpds.gov/FPDS\"><ns1:award><ns1:awardID><ns1:awardContractID><ns1:agencyID name=\"VETERANS AFFAIRS, DEPARTMENT OF\">3600</ns1:agencyID><ns1:PIID>36C10X26C0099</ns1:PIID></ns1:awardContractID></ns1:awardID><ns1:relevantContractDates><ns1:signedDate>2026-06-24</ns1:signedDate></ns1:relevantContractDates><ns1:dollarValues><ns1:obligatedAmount>-1234567.5</ns1:obligatedAmount></ns1:dollarValues></ns1:award></content></entry><entry><summary>no title, no id</summary></entry></feed>",
+  "expectTitleIncludes": "FPDS",
+  "expectMarkdownIncludes": [
+    "47QSWA26F0001",
+    "36C10X26C0099"
+  ]
+}

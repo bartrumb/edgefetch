@@ -124,9 +124,9 @@ export const VALID_JSON_MODES = new Set([
   'coursedog_json', 'courtlistener_v4_json', 'coveo',
   'cve_org_json', 'dailymed_list_json', 'datacite_json', 'dblp_json', 'dealer_locator_pack', 'deps_dev_json',
   'discogs_json', 'dkan_datastore_json', 'dkan_metastore_json', 'doe_osti_json', 'dol_enforcement_json',
-  'dpla_json', 'ebay_json', 'ecfr_api_json', 'edx_course_json', 'eia_json', 'eightfold_board_json',
+  'dpla_json', 'ebay_json', 'ecfr_api_json', 'eia_json', 'eightfold_board_json',
   'eightfold_job_json', 'endoflife_json', 'energy_star_json', 'epa_envirofacts_json', 'etsy_json',
-  'eventbrite_json', 'everycrs_json', 'farcaster_hub_json', 'fcc_ecfs_json', 'fcc_test_report_json',
+  'eventbrite_json', 'everycrs_json', 'farcaster_hub_json', 'fcc_test_report_json',
   'fcc_uls_json', 'fec_json', 'fediverse_pack_json', 'fema_openfema_json',
   'ffiec_cdr_json', 'fhfa_hpi_json', 'finra_brokercheck_json', 'first_epss_json', 'flathub_json',
   'fmcsa_safer_json', 'foursquare_places_json', 'fpds_sam_awards_json', 'fueleconomy_json',
@@ -137,14 +137,14 @@ export const VALID_JSON_MODES = new Set([
   'laserfiche_folder_json', 'lastfm_json', 'launchpad_json', 'lemmy_json', 'libraries_io_json', 'loc_gov_json',
   'manatal_jobs_json', 'mcp_registry_json', 'medicaid_nadac_json',
   'medlineplus_connect_json', 'medium_json', 'mitre_attack_index_json', 'mitre_cwe_json', 'mlb_statsapi_json',
-  'municode_json', 'musicbrainz_json', 'nasa_ads_json', 'nasa_apis_json', 'nasdaq_data_link_json',
+  'musicbrainz_json', 'nasa_ads_json', 'nasa_apis_json', 'nasdaq_data_link_json',
   'national_archives_json', 'ncaa_espn_json', 'nces_ipeds_json', 'neogov_json',
   'newsletter_ghost_json', 'nhl_api_json', 'nih_reporter_json', 'noaa_ncei_cdo_json', 'noaa_tides_json',
   'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json', 'nsf_awards_json',
   'nuget_registration', 'nyt_api_json', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
   'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
   'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',
-  'podcast_index_json', 'powerreviews_reviews', 'primegov_json', 'product_hunt_json',
+  'podcast_index_json', 'powerreviews_reviews', 'product_hunt_json',
   'propublica_nonprofit_json', 'pubdev_json', 'puppet_forge_json', 'rdap_bootstrap_json',
   'rdap_json', 'rebuy_searchanise_json', 'regulations_gov_json', 'repology_json', 'research_repo_pack_json',
   'reverb_listing_json', 'reverb_search_json', 'ridb_json', 'ror_json', 'rumble_odysee_json', 'runsignup_json',
@@ -159,7 +159,7 @@ export const VALID_JSON_MODES = new Set([
   'townnews_blox_json', 'trade_gov_csl_json', 'trailforks_api_json', 'transitland_json', 'treasury_fiscal_json',
   'tumblr_api_json', 'tvmaze_json', 'twitch_kick_json', 'tyler_energov_json', 'typeform_json', 'unpaywall_json',
   'upcitemdb_json', 'usajobs_json', 'usda_fdc_json', 'usda_nass_json', 'usfs_blm_trails_json',
-  'usgs_earthquakes_json', 'usgs_water_json', 'usitc_hts_json', 'usps_addresses_json',
+  'usgs_earthquakes_json', 'usgs_water_json', 'usitc_hts_json',
   'uspto_patentsview_json', 'uspto_tsdr_json', 'va_facilities_json', 'vanilla_forums', 'vendor_csaf_json',
   'vimeo_oembed_json', 'walmart_json', 'weather_gov_json', 'web_compat_json', 'wikidata_gtin_sparql_json',
   'winget_json', 'wistia_media_json', 'wordpress_plugin_json', 'wp_vip_posts_json', 'yelp_fusion_json',
@@ -286,7 +286,8 @@ export function validateEachSpecV2(v, depth = 0) {
 }
 
 export const DSL_V2_SCHEMA_KEYS = {
-  spec: new Set(['dsl', 'guard', 'variants', 'source', 'collections', 'vars', 'emit', 'fallback']),
+  spec: new Set(['dsl', 'defaults', 'guard', 'variants', 'source', 'collections', 'vars', 'emit', 'fallback']),
+  defaults: new Set(['guard', 'source', 'collections', 'vars', 'emit', 'section']),
   variant: new Set(['when', 'extract']),
   shapePredicate: new Set([
     'hasPath', 'hasAnyPath', 'nonEmptyObjectPaths', 'pathEquals', 'isArray', 'checkRootArray', 'nonEmptyArray',
@@ -577,7 +578,7 @@ function isAsciiPrintableStr(s) {
 /**
  * Validates a `dsl: 2` (`dslV2`) Spec object against exact `internal/extract/dsl/types.go` keys and bounds.
  */
-export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta = null) {
+export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta = null, inherited = null) {
   if (depth > 2) {
     throw new Error(`${ctxPath}: dslV2 fallback/variant nesting exceeds max depth 2`);
   }
@@ -586,14 +587,18 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
     throw new Error(`${ctxPath}.dsl: must be 2 when specified inside dslV2`);
   }
 
+  // PRIMITIVES-RFC P10: `defaults` is merged into every branch by the Go decoder (dsl.Spec.UnmarshalJSON),
+  // which then validates the merged branches. Here we only check the block's keys and relax the
+  // per-branch `source` / `emit` requirements that the block can satisfy.
+  const inh = { source: Boolean(inherited?.source), emit: Boolean(inherited?.emit) };
+  if (spec.defaults !== undefined) {
+    validateDslV2Defaults(spec.defaults, `${ctxPath}.defaults`, assertKeysFn, meta);
+    if (spec.defaults.source !== undefined) inh.source = true;
+    if (spec.defaults.emit !== undefined) inh.emit = true;
+  }
+
   if (spec.guard !== undefined) {
-    assertKeysFn(spec.guard, DSL_V2_SCHEMA_KEYS.guard, `${ctxPath}.guard`);
-    if (spec.guard.requireFieldEquals !== undefined) {
-      assertKeysFn(spec.guard.requireFieldEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.guard.requireFieldEquals`);
-    }
-    if (spec.guard.requireArrayItemField !== undefined) {
-      assertKeysFn(spec.guard.requireArrayItemField, DSL_V2_SCHEMA_KEYS.arrayFieldGate, `${ctxPath}.guard.requireArrayItemField`);
-    }
+    validateDslV2Guard(spec.guard, `${ctxPath}.guard`, assertKeysFn);
   }
 
   if (spec.variants !== undefined) {
@@ -609,14 +614,98 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
       if (v.when.paramEquals !== undefined) {
         assertKeysFn(v.when.paramEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.variants[${vi}].when.paramEquals`);
       }
-      validateDslV2Spec(v.extract, `${ctxPath}.variants[${vi}].extract`, assertKeysFn, depth + 1, meta);
+      validateDslV2Spec(v.extract, `${ctxPath}.variants[${vi}].extract`, assertKeysFn, depth + 1, meta, inh);
     }
   }
 
   const hasVariants = Array.isArray(spec.variants) && spec.variants.length > 0;
-  if (!hasVariants || (spec.source && spec.source.kind)) {
+  if (spec.source !== undefined || (!hasVariants && !inh.source)) {
+    validateDslV2Source(spec.source, ctxPath, assertKeysFn, meta, inh.source || (hasVariants && !spec.source?.kind));
+  }
+
+  if (spec.collections !== undefined) {
+    validateDslV2Collections(spec.collections, ctxPath, assertKeysFn, meta);
+  }
+
+  if (spec.vars !== undefined) {
+    for (const [vk, vv] of Object.entries(spec.vars)) {
+      validateDslV2Var(vv, `${ctxPath}.vars.${vk}`, assertKeysFn, meta);
+    }
+  }
+
+  if (spec.emit !== undefined) {
+    validateDslV2Emit(spec.emit, `${ctxPath}.emit`, assertKeysFn, meta);
+  } else if (!hasVariants && !inh.emit) {
+    throw new Error(`${ctxPath}.emit: required when variants is empty`);
+  }
+
+  if (spec.fallback !== undefined) {
+    validateDslV2Spec(spec.fallback, `${ctxPath}.fallback`, assertKeysFn, depth + 1, meta, inh);
+  }
+  if (depth === 0) {
+    validateDslV2SpecTemplateLiteralsJs(spec, ctxPath, 0);
+  }
+}
+
+// PRIMITIVES-RFC P10: `defaults: { guard, source, collections, vars, emit, section }`.
+function validateDslV2Defaults(d, ctxPath, assertKeysFn, meta) {
+  if (d === null || typeof d !== 'object' || Array.isArray(d)) {
+    throw new Error(`${ctxPath}: must be an object of { guard, source, collections, vars, emit, section }`);
+  }
+  assertKeysFn(d, DSL_V2_SCHEMA_KEYS.defaults, ctxPath);
+  for (const k of Object.keys(d)) {
+    if (d[k] === null || typeof d[k] !== 'object' || Array.isArray(d[k])) {
+      throw new Error(`${ctxPath}.${k}: must be an object`);
+    }
+  }
+  if (d.guard !== undefined) validateDslV2Guard(d.guard, `${ctxPath}.guard`, assertKeysFn);
+  if (d.source !== undefined) validateDslV2Source(d.source, ctxPath, assertKeysFn, meta, true);
+  if (d.collections !== undefined) validateDslV2Collections(d.collections, ctxPath, assertKeysFn, meta);
+  for (const [vk, vv] of Object.entries(d.vars ?? {})) {
+    validateDslV2Var(vv, `${ctxPath}.vars.${vk}`, assertKeysFn, meta);
+  }
+  if (d.emit !== undefined) validateDslV2Emit(d.emit, `${ctxPath}.emit`, assertKeysFn, meta);
+  if (d.section !== undefined) validateDslV2Section(d.section, `${ctxPath}.section`, assertKeysFn, meta);
+}
+
+function validateDslV2Guard(guard, ctxPath, assertKeysFn) {
+  assertKeysFn(guard, DSL_V2_SCHEMA_KEYS.guard, ctxPath);
+  if (guard.requireFieldEquals !== undefined) {
+    assertKeysFn(guard.requireFieldEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.requireFieldEquals`);
+  }
+  if (guard.requireArrayItemField !== undefined) {
+    assertKeysFn(guard.requireArrayItemField, DSL_V2_SCHEMA_KEYS.arrayFieldGate, `${ctxPath}.requireArrayItemField`);
+  }
+}
+
+function validateDslV2Collections(collections, ctxPath, assertKeysFn, meta) {
+  for (const [ck, cv] of Object.entries(collections)) {
+    assertKeysFn(cv, DSL_V2_SCHEMA_KEYS.collection, `${ctxPath}.collections.${ck}`);
+    if (cv.limit !== undefined && (!Number.isInteger(cv.limit) || cv.limit < 0 || cv.limit > 2000)) {
+      throw new Error(`${ctxPath}.collections.${ck}.limit: must be 0..2000`);
+    }
+    if (cv.objectEntries !== undefined) {
+      assertKeysFn(cv.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${ctxPath}.collections.${ck}.objectEntries`);
+    }
+    if (cv.parallelArrays !== undefined) {
+      validateParallelArraysV2(cv.parallelArrays, `${ctxPath}.collections.${ck}.parallelArrays`, assertKeysFn);
+    }
+    if (cv.filter !== undefined) validateFilterV2(cv.filter, `${ctxPath}.collections.${ck}.filter`, assertKeysFn, meta);
+    if (cv.dedupeBy !== undefined) assertKeysFn(cv.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${ctxPath}.collections.${ck}.dedupeBy`);
+    for (const [si, sk] of (cv.sort ?? []).entries()) {
+      assertKeysFn(sk, DSL_V2_SCHEMA_KEYS.sortKey, `${ctxPath}.collections.${ck}.sort[${si}]`);
+    }
+  }
+}
+
+// Validates `<ctxPath>.source`. `kindOptional` is set when the kind can come from an inherited `defaults.source`.
+function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional = false) {
+  {
+    const spec = { source };
     assertKeysFn(spec.source, DSL_V2_SCHEMA_KEYS.source, `${ctxPath}.source`);
-    if (typeof spec.source.kind !== 'string' || !DSL_V2_SOURCE_KINDS.has(spec.source.kind)) {
+    if (kindOptional && spec.source.kind === undefined) {
+      // kind is inherited from defaults.source; Go validates the merged branch.
+    } else if (typeof spec.source.kind !== 'string' || !DSL_V2_SOURCE_KINDS.has(spec.source.kind)) {
       const hint = formatDidYouMean(spec.source?.kind, DSL_V2_SOURCE_KINDS);
       const pfx = meta ? formatLocPrefix(meta.fileLabel, `${ctxPath}.source`, meta.locIndex, 'kind', true) : `${ctxPath}.source.kind`;
       throw new Error(
@@ -691,45 +780,6 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
     if (spec.source.text !== undefined) {
       assertKeysFn(spec.source.text, DSL_V2_SCHEMA_KEYS.textSource, `${ctxPath}.source.text`);
     }
-  }
-
-  if (spec.collections !== undefined) {
-    for (const [ck, cv] of Object.entries(spec.collections)) {
-      assertKeysFn(cv, DSL_V2_SCHEMA_KEYS.collection, `${ctxPath}.collections.${ck}`);
-      if (cv.limit !== undefined && (!Number.isInteger(cv.limit) || cv.limit < 0 || cv.limit > 2000)) {
-        throw new Error(`${ctxPath}.collections.${ck}.limit: must be 0..2000`);
-      }
-      if (cv.objectEntries !== undefined) {
-        assertKeysFn(cv.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${ctxPath}.collections.${ck}.objectEntries`);
-      }
-      if (cv.parallelArrays !== undefined) {
-        validateParallelArraysV2(cv.parallelArrays, `${ctxPath}.collections.${ck}.parallelArrays`, assertKeysFn);
-      }
-      if (cv.filter !== undefined) validateFilterV2(cv.filter, `${ctxPath}.collections.${ck}.filter`, assertKeysFn, meta);
-      if (cv.dedupeBy !== undefined) assertKeysFn(cv.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${ctxPath}.collections.${ck}.dedupeBy`);
-      for (const [si, sk] of (cv.sort ?? []).entries()) {
-        assertKeysFn(sk, DSL_V2_SCHEMA_KEYS.sortKey, `${ctxPath}.collections.${ck}.sort[${si}]`);
-      }
-    }
-  }
-
-  if (spec.vars !== undefined) {
-    for (const [vk, vv] of Object.entries(spec.vars)) {
-      validateDslV2Var(vv, `${ctxPath}.vars.${vk}`, assertKeysFn, meta);
-    }
-  }
-
-  if (spec.emit !== undefined) {
-    validateDslV2Emit(spec.emit, `${ctxPath}.emit`, assertKeysFn, meta);
-  } else if (!hasVariants) {
-    throw new Error(`${ctxPath}.emit: required when variants is empty`);
-  }
-
-  if (spec.fallback !== undefined) {
-    validateDslV2Spec(spec.fallback, `${ctxPath}.fallback`, assertKeysFn, depth + 1, meta);
-  }
-  if (depth === 0) {
-    validateDslV2SpecTemplateLiteralsJs(spec, ctxPath, 0);
   }
 }
 
@@ -912,6 +962,17 @@ function scanDslV2KvTableLiteralsJs(sc, scope, kv) {
 
 export function validateDslV2SpecTemplateLiteralsJs(spec, scope, depth = 0) {
   if (!spec || typeof spec !== 'object' || depth > 5) return;
+  if (spec.defaults && typeof spec.defaults === 'object') {
+    // Scan the shared block as its own branch. Go re-checks every merged branch against the per-branch cap.
+    const d = spec.defaults;
+    const asSpec = {
+      source: d.source,
+      collections: d.collections,
+      vars: d.vars,
+      emit: { ...(d.emit ?? {}), sections: [...(d.emit?.sections ?? []), ...(d.section ? [d.section] : [])] },
+    };
+    validateDslV2SpecTemplateLiteralsJs(asSpec, `${scope}.defaults`, depth + 1);
+  }
   for (const [vi, vr] of (spec.variants ?? []).entries()) {
     validateDslV2SpecTemplateLiteralsJs(vr?.extract, `${scope}.variants[${vi}].extract`, depth + 1);
   }
@@ -1173,6 +1234,38 @@ export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn) {
   }
 }
 
+function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
+  assertKeysFn(sec, DSL_V2_SCHEMA_KEYS.section, secPath);
+  validateDslV2RecordTypes(sec.recordTypes, `${secPath}.recordTypes`, assertKeysFn);
+  if (sec.limit !== undefined && (!Number.isInteger(sec.limit) || sec.limit < 0 || sec.limit > 2000)) {
+    throw new Error(`${secPath}.limit: must be 0..2000`);
+  }
+  if (sec.tableSeparator !== undefined && sec.tableSeparator !== 'compact') {
+    throw new Error(`${secPath}.tableSeparator: must be "compact" when set`);
+  }
+  if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
+  if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
+  if (sec.objectEntries !== undefined) assertKeysFn(sec.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${secPath}.objectEntries`);
+  if (sec.parallelArrays !== undefined) validateParallelArraysV2(sec.parallelArrays, `${secPath}.parallelArrays`, assertKeysFn);
+  if (sec.filter !== undefined) validateFilterV2(sec.filter, `${secPath}.filter`, assertKeysFn, meta);
+  if (sec.dedupeBy !== undefined) assertKeysFn(sec.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${secPath}.dedupeBy`);
+  for (const [si, sk] of (sec.sort ?? []).entries()) {
+    assertKeysFn(sk, DSL_V2_SCHEMA_KEYS.sortKey, `${secPath}.sort[${si}]`);
+  }
+  if (sec.groupBy !== undefined) {
+    assertKeysFn(sec.groupBy, DSL_V2_SCHEMA_KEYS.groupBy, `${secPath}.groupBy`);
+    if (sec.groupBy.maxGroups !== undefined && (!Number.isInteger(sec.groupBy.maxGroups) || sec.groupBy.maxGroups < 0 || sec.groupBy.maxGroups > 50)) {
+      throw new Error(`${secPath}.groupBy.maxGroups: must be 0..50`);
+    }
+  }
+  for (const [ivk, ivv] of Object.entries(sec.itemVars ?? {})) {
+    validateDslV2Var(ivv, `${secPath}.itemVars.${ivk}`, assertKeysFn, meta);
+  }
+  for (const [ci, col] of (sec.columns ?? []).entries()) {
+    assertKeysFn(col, DSL_V2_SCHEMA_KEYS.tableColumn, `${secPath}.columns[${ci}]`);
+  }
+}
+
 function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
   assertKeysFn(emit, DSL_V2_SCHEMA_KEYS.emit, ctxPath);
   validateDslV2RecordTypes(emit.recordTypes, `${ctxPath}.recordTypes`, assertKeysFn);
@@ -1192,36 +1285,7 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
     assertKeysFn(kv, DSL_V2_SCHEMA_KEYS.kvTable, `${ctxPath}.kvTables[${i}]`);
   }
   for (const [i, sec] of (emit.sections ?? []).entries()) {
-    const secPath = `${ctxPath}.sections[${i}]`;
-    assertKeysFn(sec, DSL_V2_SCHEMA_KEYS.section, secPath);
-    validateDslV2RecordTypes(sec.recordTypes, `${secPath}.recordTypes`, assertKeysFn);
-    if (sec.limit !== undefined && (!Number.isInteger(sec.limit) || sec.limit < 0 || sec.limit > 2000)) {
-      throw new Error(`${secPath}.limit: must be 0..2000`);
-    }
-    if (sec.tableSeparator !== undefined && sec.tableSeparator !== 'compact') {
-      throw new Error(`${secPath}.tableSeparator: must be "compact" when set`);
-    }
-    if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
-    if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
-    if (sec.objectEntries !== undefined) assertKeysFn(sec.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${secPath}.objectEntries`);
-    if (sec.parallelArrays !== undefined) validateParallelArraysV2(sec.parallelArrays, `${secPath}.parallelArrays`, assertKeysFn);
-    if (sec.filter !== undefined) validateFilterV2(sec.filter, `${secPath}.filter`, assertKeysFn, meta);
-    if (sec.dedupeBy !== undefined) assertKeysFn(sec.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${secPath}.dedupeBy`);
-    for (const [si, sk] of (sec.sort ?? []).entries()) {
-      assertKeysFn(sk, DSL_V2_SCHEMA_KEYS.sortKey, `${secPath}.sort[${si}]`);
-    }
-    if (sec.groupBy !== undefined) {
-      assertKeysFn(sec.groupBy, DSL_V2_SCHEMA_KEYS.groupBy, `${secPath}.groupBy`);
-      if (sec.groupBy.maxGroups !== undefined && (!Number.isInteger(sec.groupBy.maxGroups) || sec.groupBy.maxGroups < 0 || sec.groupBy.maxGroups > 50)) {
-        throw new Error(`${secPath}.groupBy.maxGroups: must be 0..50`);
-      }
-    }
-    for (const [ivk, ivv] of Object.entries(sec.itemVars ?? {})) {
-      validateDslV2Var(ivv, `${secPath}.itemVars.${ivk}`, assertKeysFn, meta);
-    }
-    for (const [ci, col] of (sec.columns ?? []).entries()) {
-      assertKeysFn(col, DSL_V2_SCHEMA_KEYS.tableColumn, `${secPath}.columns[${ci}]`);
-    }
+    validateDslV2Section(sec, `${ctxPath}.sections[${i}]`, assertKeysFn, meta);
   }
   if (emit.appendCurrentMdDelta !== undefined) {
     assertKeysFn(emit.appendCurrentMdDelta, DSL_V2_SCHEMA_KEYS.appendDelta, `${ctxPath}.appendCurrentMdDelta`);
@@ -2237,6 +2301,21 @@ export function generateAdapterSchemaObject({
         additionalProperties: false,
         properties: propsFromSet(DSL_V2_SCHEMA_KEYS.spec, {
           dsl: { type: 'integer', const: 2 },
+          defaults: {
+            description:
+              'PRIMITIVES-RFC P10: shared definitions merged into every branch (variants[].extract, fallback, own body). ' +
+              'Branch keys win; collections/vars/recordFields/recordTypes/itemVars merge by entry; lists are replaced.',
+            type: 'object',
+            additionalProperties: false,
+            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.defaults, {
+              guard: { $ref: '#/$defs/DslV2Spec/properties/guard' },
+              source: { $ref: '#/$defs/DslV2Spec/properties/source' },
+              collections: { $ref: '#/$defs/DslV2Spec/properties/collections' },
+              vars: { $ref: '#/$defs/DslV2Spec/properties/vars' },
+              emit: { $ref: '#/$defs/DslV2Spec/properties/emit' },
+              section: { $ref: '#/$defs/DslV2Spec/properties/emit/properties/sections/items' },
+            }),
+          },
           guard: {
             type: 'object',
             additionalProperties: false,
@@ -2260,9 +2339,9 @@ export function generateAdapterSchemaObject({
             },
           },
           source: {
+            // `kind` may be inherited from `defaults.source`; the compilers require it on every merged branch.
             type: 'object',
             additionalProperties: false,
-            required: ['kind'],
             properties: propsFromSet(DSL_V2_SCHEMA_KEYS.source, {
               kind: { type: 'string', enum: [...DSL_V2_SOURCE_KINDS].sort((a, b) => a.localeCompare(b)) },
               json: {

@@ -89,7 +89,7 @@ func IsWave3EduHTMLMode(mode string) bool {
 
 // IsWave3EduJSONMode reports whether mode is handled by Category B Education JSON formatters (#222-#224).
 func IsWave3EduJSONMode(mode string) bool {
-	return mode == "coursedog_json" || mode == "edx_course_json"
+	return mode == "coursedog_json"
 }
 
 func wave3EduDefaultExtractorID(mode string) string {
@@ -106,7 +106,7 @@ func wave3EduDefaultExtractorID(mode string) string {
 		return "coursedog"
 	case "canvas_public_html":
 		return "canvas-public-courses"
-	case "edx_coursera_html", "edx_course_json":
+	case "edx_coursera_html":
 		return "edx-coursera"
 	case "schema_course_html":
 		return "schema-course"
@@ -212,8 +212,6 @@ func FormatWave3EduJSONDoc(mode string, raw []byte, params map[string]string, or
 	switch mode {
 	case "coursedog_json":
 		doc, handled = wave3EduFormatCoursedogJSON(parsed, origURL)
-	case "edx_course_json":
-		doc, handled = wave3EduFormatEdxCourseJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1578,111 +1576,6 @@ func wave3EduExtractCanvasPublicHTML(rawHTML, baseURL, extractorID string) *Decl
 }
 
 // ── #224 edX & Coursera JSON & HTML Extractor ─────────────────────────────────────────────────────
-
-func wave3EduFormatEdxCourseJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	if m["detail"] != nil || m["error_code"] != nil {
-		return nil, false
-	}
-	var items []map[string]any
-	if arr, ok := m["results"].([]any); ok {
-		for _, el := range arr {
-			if cm, ok := el.(map[string]any); ok {
-				items = append(items, cm)
-			}
-		}
-	} else if m["name"] != nil || m["id"] != nil {
-		items = append(items, m)
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-
-	var records []map[string]any
-	var sections []string
-	for _, c := range items {
-		name := wave3EduPlain(c["name"], 200)
-		if name == "" {
-			continue
-		}
-		cid := wave3EduPlain(c["id"], 120)
-		org := wave3EduPlain(c["org"], 80)
-		num := wave3EduPlain(c["number"], 60)
-		effort := wave3EduPlain(c["effort"], 80)
-		pacing := wave3EduPlain(c["pacing"], 40)
-		start := wave3EduValidateISODate(wave3EduPlain(c["start"], 64))
-		end := wave3EduValidateISODate(wave3EduPlain(c["end"], 64))
-		shortDesc := wave3EduPlain(c["short_description"], 800)
-
-		rec := map[string]any{"name": name}
-		if cid != "" {
-			rec["courseId"] = cid
-		}
-		if org != "" {
-			rec["org"] = org
-		}
-		if num != "" {
-			rec["courseNumber"] = num
-		}
-		if start != "" {
-			rec["start"] = start
-		}
-		if end != "" {
-			rec["end"] = end
-		}
-		if len(records) < wave3EduMaxRecords {
-			records = append(records, rec)
-		}
-
-		var sb strings.Builder
-		if len(items) > 1 {
-			sb.WriteString("### " + escapeDeclMarkdownBrackets(name) + "\n\n")
-		}
-		if cid != "" {
-			sb.WriteString("- **Course ID**: `" + cid + "`\n")
-		}
-		if org != "" {
-			sb.WriteString("- **Organization**: " + escapeDeclMarkdownBrackets(org) + "\n")
-		}
-		if num != "" {
-			sb.WriteString("- **Number**: `" + num + "`\n")
-		}
-		if pacing != "" {
-			sb.WriteString("- **Pacing**: " + pacing + "\n")
-		}
-		if effort != "" {
-			sb.WriteString("- **Effort**: " + effort + "\n")
-		}
-		if start != "" {
-			sb.WriteString("- **Start**: " + start + "\n")
-		}
-		if shortDesc != "" {
-			sb.WriteString("\n" + shortDesc + "\n")
-		}
-		sections = append(sections, strings.TrimSpace(sb.String()))
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-	title := wave3EduPlain(items[0]["name"], 200)
-	if len(items) > 1 {
-		title = fmt.Sprintf("edX Courses (%d)", len(items))
-	}
-	bullets := []string{"- **Platform**: edX"}
-	if origURL != "" {
-		bullets = append(bullets, "- **Source**: "+origURL)
-	}
-	md := wave3EduRenderBulletsAndSections(title, bullets, sections)
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: wave3EduPlain(items[0]["short_description"], 300),
-		Markdown:    md,
-		Records:     records,
-	}, true
-}
 
 func wave3EduExtractEdxCourseraHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	lowerProbe := wave3EduLowerProbe(rawHTML, 180_000)

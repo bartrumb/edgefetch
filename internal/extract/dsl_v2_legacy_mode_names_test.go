@@ -1,0 +1,56 @@
+package extract
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+// TestMigratedLegacyModeNamesStayCompiledIn: a PRIMITIVES-RFC migration deletes the Go formatter but keeps the
+// legacy mode name, dispatching it to the adapter's dslV2 route. Signed packs (including the frozen
+// pack_vectors.json baseline) and older manifests still say `uses: legacy/<mode>`, so removing the name would
+// make the pack loader reject them with skipped_missing_formatter / "unknown legacy twin formatter mode".
+func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
+	type formatFn func(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool)
+	cases := []struct {
+		mode, adapterDir string
+		fixtures         []string
+		format           formatFn
+	}{
+		{"apple_podcast_lookup_json", "commerce-social/podcasts-apple-lookup", []string{"default.json", "multi.json"}, FormatWave2dMediaVideoJSONDoc},
+		{"bgp_asn_ripe_json", "developer/bgp-asn", []string{"default.json", "prefixes.json"}, FormatWave3SecurityIntelJSONDoc},
+		{"coverart_archive_json", "commerce-social/musicbrainz-coverart", []string{"default.json", "multi.json"}, FormatWave3MediaLyricsJSONDoc},
+	}
+	for _, tc := range cases {
+		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
+			t.Errorf("legacy/%s is no longer a compiled-in formatter; packs that name it would be rejected", tc.mode)
+		}
+		for _, fxName := range tc.fixtures {
+			raw, err := os.ReadFile(filepath.Join("adapters", tc.adapterDir, "fixtures", fxName))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fx struct {
+				InputURL    string `json:"inputUrl"`
+				MockPayload string `json:"mockPayload"`
+			}
+			if err := json.Unmarshal(raw, &fx); err != nil {
+				t.Fatal(err)
+			}
+			tm, ok := ResolveDeclarativeTwinWithOptions(fx.InputURL, DeclarativeResolveOptions{})
+			if !ok {
+				t.Fatalf("%s/%s: twin not resolved", tc.adapterDir, fxName)
+			}
+			want, okWant := tm.Format(fx.MockPayload)
+			got, okGot := tc.format(tc.mode, []byte(fx.MockPayload), nil, fx.InputURL)
+			if !okWant || !okGot || !reflect.DeepEqual(want, got) {
+				t.Errorf("%s on %s/%s: mode output differs from the adapter's dslV2 route (okWant=%v okGot=%v)", tc.mode, tc.adapterDir, fxName, okWant, okGot)
+			}
+		}
+		if _, ok := tc.format(tc.mode, []byte(`{"error":"not found"}`), nil, "https://example.com/"); ok {
+			t.Errorf("%s accepted an error envelope", tc.mode)
+		}
+	}
+}

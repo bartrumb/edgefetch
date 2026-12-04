@@ -1,0 +1,11 @@
+{
+  "adapterId": "opencorporates",
+  "mode": "twin",
+  "inputUrl": "https://opencorporates.com/companies/us_ca/C0000001",
+  "expectedFetchUrl": "https://api.opencorporates.com/v0.4/companies/us_ca/C0000001",
+  "mockPayload": "{\"id\":\"us_ca/C0000001\",\"title\":\"Golden State Widgets\",\"updatedAt\":\"2022-11-30\"}",
+  "expectTitleIncludes": "Golden State Widgets",
+  "expectMarkdownIncludes": [
+    "us_ca/C0000001"
+  ]
+}

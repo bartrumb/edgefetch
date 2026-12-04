@@ -1,0 +1,6 @@
+# gitleaks fingerprints to skip (read from the repo root by `gitleaks git ... .` in the CI secret-scan job).
+# Format: <commit>:<file>:<rule-id>:<line>. Only known false positives; never a real secret.
+#
+# The Go expression `tm.AuthMode != "key" || tm.route.DSLV2 == nil` matched generic-api-key in this historical
+# #345 commit; the line now carries `// gitleaks:allow`.
+2e359dfdd3bc827a39bf67f8b031da0aa8e1db53:internal/extract/wave3_regulators_test.go:generic-api-key:98

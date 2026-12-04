@@ -211,6 +211,7 @@ func IsWave3MediaLyricsJSONMode(mode string) bool {
 	case "tmdb_json",
 		"tvmaze_json",
 		"musicbrainz_json",
+		"coverart_archive_json", // runs the musicbrainz-coverart adapter's dslV2 route (PRIMITIVES-RFC P1)
 		"discogs_json",
 		"podcast_index_json",
 		"spotify_api_json",
@@ -341,6 +342,11 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
+	}
+	if mode == "coverart_archive_json" {
+		// Migrated to the musicbrainz-coverart adapter's dslV2 spec (PRIMITIVES-RFC P1). The mode name stays so
+		// packs and manifests that still say `uses: legacy/coverart_archive_json` (the frozen pack baseline) validate.
+		return formatAdapterDSLV2CompanionJSON("musicbrainz-coverart", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {

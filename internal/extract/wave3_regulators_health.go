@@ -134,7 +134,6 @@ func IsWave3RegulatorsHealthJSONMode(mode string) bool {
 	case "healthcare_marketplace_json",
 		"cms_mrf_json",
 		"medicaid_nadac_json",
-		"usps_addresses_json",
 		"carrier_tracking_json",
 		"sba_dkan_json":
 		return true
@@ -177,7 +176,7 @@ func wave3K2DefaultExtractorID(mode string) string {
 		return "cms-price-transparency"
 	case "medicaid_nadac_html", "medicaid_nadac_json":
 		return "medicaid-nadac"
-	case "usps_docs_html", "usps_addresses_json":
+	case "usps_docs_html":
 		return "usps-addresses"
 	case "carrier_tracking_json":
 		return "carrier-tracking-official"
@@ -297,8 +296,6 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 		doc, handled = wave3K2FormatHealthcareMarketplaceJSON(parsed, origURL)
 	case "medicaid_nadac_json":
 		doc, handled = wave3K2FormatMedicaidDKANJSON(parsed, origURL, "Medicaid NADAC Data")
-	case "usps_addresses_json":
-		doc, handled = wave3K2FormatUSPSAddressesJSON(parsed, origURL)
 	case "carrier_tracking_json":
 		doc, handled = wave3K2FormatCarrierTrackingJSON(parsed, origURL)
 	case "sba_dkan_json":
@@ -2205,79 +2202,6 @@ func wave3K2ExtractSBADSBSHTML(rawHTML, probeLower, baseURL, urlLower, extractor
 }
 
 // ── #298 USPS Addresses v3 & #299 Official Carrier Tracking ─────────────────────────────────────
-
-func wave3K2FormatUSPSAddressesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := waveCommonAsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
-		return nil, false
-	}
-
-	if addr := waveCommonAsMap(obj["address"]); addr != nil {
-		street := wave3K2Plain(addr["streetAddress"], 140)
-		sec := wave3K2Plain(addr["secondaryAddress"], 80)
-		city := wave3K2Plain(addr["city"], 80)
-		state := wave3K2Plain(addr["state"], 16)
-		zip := wave3K2Plain(addr["ZIPCode"], 16)
-		zip4 := wave3K2Plain(addr["ZIPPlus4"], 16)
-		if street == "" && city == "" && zip == "" {
-			return nil, false
-		}
-		fullZip := zip
-		if zip4 != "" {
-			fullZip = zip + "-" + zip4
-		}
-		fullLine := strings.TrimSpace(strings.Join([]string{street, sec, city, state, fullZip}, " "))
-		var bullets []string
-		bullets = append(bullets, "- **Street**: "+escapeDeclMarkdownBrackets(wave3K2FirstNonEmpty(strings.TrimSpace(street+" "+sec), "-")))
-		bullets = append(bullets, "- **City / State**: "+escapeDeclMarkdownBrackets(strings.Trim(city+", "+state, ", ")))
-		if fullZip != "" {
-			bullets = append(bullets, "- **ZIP**: `"+sanitizeDeclInlineCodeVal(fullZip)+"`")
-		}
-		if add := waveCommonAsMap(obj["additionalInfo"]); add != nil {
-			if dpv := wave3K2Plain(add["DPVConfirmation"], 16); dpv != "" {
-				bullets = append(bullets, "- **DPV Confirmation**: `"+sanitizeDeclInlineCodeVal(dpv)+"`")
-			}
-			if cr := wave3K2Plain(add["carrierRoute"], 16); cr != "" {
-				bullets = append(bullets, "- **Carrier Route**: `"+sanitizeDeclInlineCodeVal(cr)+"`")
-			}
-			if biz := wave3K2Plain(add["business"], 16); biz != "" {
-				bullets = append(bullets, "- **Business**: "+biz)
-			}
-		}
-		title := "USPS Standardized Address: " + fullLine
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + wave3K2JoinBullets(bullets),
-			Records: []map[string]any{{
-				"streetAddress":    street,
-				"secondaryAddress": sec,
-				"city":             city,
-				"state":            state,
-				"zipCode":          zip,
-				"zipPlus4":         zip4,
-			}},
-		}, true
-	}
-
-	// /addresses/v3/city-state
-	city := wave3K2Plain(obj["city"], 80)
-	state := wave3K2Plain(obj["state"], 16)
-	zip := wave3K2Plain(obj["ZIPCode"], 16)
-	if city == "" && state == "" && zip == "" {
-		return nil, false
-	}
-	title := fmt.Sprintf("USPS City/State Lookup: %s, %s %s", city, state, zip)
-	bullets := []string{
-		"- **City**: " + escapeDeclMarkdownBrackets(city),
-		"- **State**: " + escapeDeclMarkdownBrackets(state),
-		"- **ZIP Code**: `" + sanitizeDeclInlineCodeVal(zip) + "`",
-	}
-	return &DeclarativeFormattedDoc{
-		Title:    strings.TrimSpace(title),
-		Markdown: "# " + escapeDeclMarkdownBrackets(strings.TrimSpace(title)) + "\n\n" + wave3K2JoinBullets(bullets),
-		Records:  []map[string]any{{"city": city, "state": state, "zipCode": zip}},
-	}, true
-}
 
 func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj := waveCommonAsMap(parsed)

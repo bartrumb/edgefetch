@@ -34,8 +34,140 @@ routes:
       requestBody: "{\"opportunityId\":{oppId}}"
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/grants_gov_json
-    justification: "Unifies POST search2 and fetchOpportunity envelopes with floor/ceiling currency range synthesis; GET route lacks committed fixture."
+    dslV2:
+      variants:
+        # fetchOpportunity envelope: { errorcode, msg, data: { ...opportunity, synopsis: { ... } } }.
+        - when:
+            nonEmptyObjectPaths: [ data ]
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ errorcode ]
+              requireVars: [ oppId, title ]
+            source:
+              kind: json
+            vars:
+              oppId: { paths: [ data.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              oppNum: { paths: [ data.opportunityNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              title: { paths: [ data.opportunityTitle ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+              # Legacy bullets print these values unescaped, so they are inserted as-is (markdownFormatted).
+              agencyCode: { paths: [ data.owningAgencyCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40, markdownFormatted: true }
+              category: { paths: [ data.opportunityCategory.description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+              agencyName: { paths: [ data.synopsis.agencyName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
+              contact: { paths: [ data.synopsis.agencyContactEmail ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+              postDate: { paths: [ data.synopsis.postingDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+              respDate: { paths: [ data.synopsis.responseDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+              synDesc: { paths: [ data.synopsis.synopsisDesc ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 2400, markdownFormatted: true }
+              descMeta: { paths: [ data.synopsis.synopsisDesc ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 280 }
+              ceiling: { paths: [ data.synopsis.awardCeiling ], steps: [ { op: formatCurrency, currency: { currency: USD } } ] }
+              floor: { paths: [ data.synopsis.awardFloor ], steps: [ { op: formatCurrency, currency: { currency: USD } } ] }
+              estFund: { paths: [ data.synopsis.estimatedFunding ], steps: [ { op: formatCurrency, currency: { currency: USD } } ] }
+              bothFC: { template: "{floor}{ceiling}", whenVars: [ floor, ceiling ] }
+              agencyCodeRec: { template: "{agencyCode}", steps: [ { op: when, when: { var: agencyName, op: equals, value: "" }, then: "{agencyCode}", else: "" } ] }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: descMeta
+              publishedTimeVar: postDate
+              bullets:
+                - label: Opportunity ID
+                  template: "`{oppId}`"
+                - label: Opportunity Number
+                  template: "`{oppNum}`"
+                  whenVar: oppNum
+                - label: Agency
+                  template: "{agencyName}"
+                  whenVar: agencyName
+                - label: Agency Code
+                  template: "{agencyCode}"
+                  whenVar: agencyCode
+                  unlessVar: agencyName
+                - label: Category
+                  template: "{category}"
+                  whenVar: category
+                - label: Posted
+                  template: "{postDate}"
+                  whenVar: postDate
+                - label: Close Date
+                  template: "{respDate}"
+                  whenVar: respDate
+                - label: Estimated Funding
+                  template: "{estFund}"
+                  whenVar: estFund
+                - label: Award Range
+                  template: "{floor} to {ceiling}"
+                  whenVar: bothFC
+                - label: Award Ceiling
+                  template: "{ceiling}"
+                  whenVar: ceiling
+                  unlessVar: floor
+                - label: Award Floor
+                  template: "{floor}"
+                  whenVar: floor
+                  unlessVar: ceiling
+                - label: Contact
+                  template: "{contact}"
+                  whenVar: contact
+                - label: URL
+                  template: "[{title}](https://www.grants.gov/search-results-detail/{oppId})"
+              sections:
+                - heading: Synopsis
+                  textVar: synDesc
+              linkTemplates:
+                - "https://www.grants.gov/search-results-detail/{oppId}"
+              recordFields:
+                source: grants-gov
+                id: "{oppId}"
+                title: "{title}"
+                url: "https://www.grants.gov/search-results-detail/{oppId}"
+                opportunityNumber: "{oppNum}"
+                agencyName: "{agencyName}"
+                agencyCode: "{agencyCodeRec}"
+                category: "{category}"
+                postingDate: "{postDate}"
+                responseDate: "{respDate}"
+                awardCeiling: "{ceiling}"
+                awardFloor: "{floor}"
+                estimatedFunding: "{estFund}"
+              pagination:
+                defaultTotal: 1
+        # Canonical summary envelope ({ id, title, summary, updatedAt }) when no data object is present.
+        - when:
+            hasAnyPath: [ id, title ]
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ errorcode ]
+              requireVars: [ id, title ]
+            source:
+              kind: json
+            vars:
+              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000, markdownFormatted: true }
+              descMeta: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 280 }
+              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: descMeta
+              publishedTimeVar: updatedAt
+              bullets:
+                - label: Record ID
+                  template: "`{id}`"
+                - label: Updated
+                  template: "{updatedAt}"
+                  whenVar: updatedAt
+              bodyVar: summary
+              linkTemplates:
+                - "{requestUrl}"
+              recordFields:
+                source: grants-gov
+                id: "{id}"
+                title: "{title}"
+                summary: "{summary}"
+                updatedAt: "{updatedAt}"
+                url: "{requestUrl}"
+              pagination:
+                defaultTotal: 1
 
   - match:
       hosts:

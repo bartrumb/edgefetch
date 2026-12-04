@@ -1,0 +1,103 @@
+[
+  {
+    "fixture": "canonical-summary.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Harbor [Point] Holdings",
+      "description": "Registered agent filing.",
+      "publishedTime": "2023-07-04",
+      "markdown": "# Harbor \\[Point\\] Holdings\n\n- **Record ID**: `C8600003`\n- **Updated**: 2023-07-04\n\nRegistered agent filing.",
+      "links": [
+        "https://bizfileonline.sos.ca.gov/search/business/8600003"
+      ],
+      "records": [
+        {
+          "id": "C8600003",
+          "source": "state-sos-business",
+          "summary": "Registered agent filing.",
+          "title": "Harbor [Point] Holdings",
+          "updatedAt": "2023-07-04",
+          "url": "https://bizfileonline.sos.ca.gov/search/business/8600003"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "State SOS Business Search Results",
+      "markdown": "# State SOS Business Search Results\n\n## Entities\n\n| Entity # | Name | Status | Filing Date | Jurisdiction |\n| --- | --- | --- | --- | --- |\n| C8600001 | PACIFIC TRAIL WORKS LLC | Active | 2024-03-15 | California |",
+      "records": [
+        {
+          "entityNumber": "C8600001",
+          "filingDate": "2024-03-15",
+          "jurisdiction": "California",
+          "name": "PACIFIC TRAIL WORKS LLC",
+          "source": "state-sos-business",
+          "status": "Active"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:incapsula-challenge-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-403-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rows-object",
+    "ok": false
+  },
+  {
+    "fixture": "multi-row.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "State SOS Business Search Results",
+      "markdown": "# State SOS Business Search Results\n\n## Entities\n\n| Entity # | Name | Status | Filing Date | Jurisdiction |\n| --- | --- | --- | --- | --- |\n| C1 | Alpha Inc | Suspended | 2020-01-05 | Delaware |\n| b2 | Second Co \\[West\\] | - | - | - |",
+      "records": [
+        {
+          "entityNumber": "C1",
+          "filingDate": "2020-01-05",
+          "jurisdiction": "Delaware",
+          "name": "Alpha Inc",
+          "source": "state-sos-business",
+          "status": "Suspended"
+        },
+        {
+          "entityNumber": "b2",
+          "name": "Second Co [West]",
+          "source": "state-sos-business"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

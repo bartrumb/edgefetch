@@ -131,7 +131,8 @@ func IsWave3SecurityIntelJSONMode(mode string) bool {
 		"vendor_csaf_json",
 		"cert_transparency_json",
 		"rdap_bootstrap_json",
-		"rdap_json":
+		"rdap_json",
+		"bgp_asn_ripe_json": // runs the bgp-asn adapter's dslV2 route (PRIMITIVES-RFC P1)
 		return true
 	default:
 		return false
@@ -274,6 +275,11 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
+	}
+	if mode == "bgp_asn_ripe_json" {
+		// Migrated to the bgp-asn adapter's dslV2 spec (PRIMITIVES-RFC P1). The mode name stays so packs and
+		// manifests that still say `uses: legacy/bgp_asn_ripe_json` (the frozen pack baseline) keep validating.
+		return formatAdapterDSLV2CompanionJSON("bgp-asn", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {

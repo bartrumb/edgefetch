@@ -266,6 +266,7 @@ import {
   r2DerivedKey,
   r2PrivateDerivedKey,
   readArtifactPage,
+  storeMissingReplyArtifacts,
   sanitizeStorageUserId,
   writePrivateArtifactToR2,
   type ArtifactRetention,
@@ -1875,7 +1876,13 @@ export default {
                 const queueWait = parseQueueWaitHeader(res.headers.get(QUEUE_WAIT_HEADER));
                 const retryAfter = res.headers.get('retry-after');
                 const rawCompletedBody = await res.text();
-                let bodyText = rawCompletedBody;
+                // K2 (R8): the container/overflow path stores no artifact itself; keep each body pageable for the
+                // caller only. Ingest still sees the untouched reply so no etag-less cache record shadows a real one.
+                const callerReplyBody =
+                  res.status === 200 && !isPrivateTenant && env.ARTIFACTS && artifactPolicy
+                    ? await storeMissingReplyArtifacts(rawCompletedBody, env.ARTIFACTS, artifactPolicy.retention)
+                    : rawCompletedBody;
+                let bodyText = callerReplyBody;
                 let hydrateR2Ms = 0;
                 if (res.status === 200 && isPrivateTenant && env.ARTIFACTS && resolvedRetention) {
                   try {
@@ -1930,7 +1937,7 @@ export default {
                 } else if (res.status === 200 && env.ARTIFACTS && wantsIncludeBody && hydrateInline) {
                   const hydStart = Date.now();
                   bodyText = await hydrateReplyBodiesFromR2(
-                    rawCompletedBody,
+                    callerReplyBody,
                     env.ARTIFACTS,
                     undefined,
                     maxInlineBodyBytesOpt,

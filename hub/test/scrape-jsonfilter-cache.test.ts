@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import { executeIngestPipeline, sha256HexString, writeJobManifestToR2 } from '../src/ingest';
 import { executeScrapeCall } from '../src/scrape';
-import { r2ArtifactKey } from '../src/storage';
+import { r2ArtifactKey, readArtifactPage } from '../src/storage';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks';
 
 // `scrapeOptionsHash` of a default `{ url, maxAgeMs }` markdown scrape (unchanged since v2.8.2 except the pipeline v35..v42 bumps).
@@ -472,4 +472,106 @@ test('TS-6: ocrMode and pdfParserOpts affect scrapeOptionsHash and do not collid
   assert.ok(bHit.markdown?.includes('<!-- page 2 -->'), 'cache hit must preserve page 2 marker');
   assert.equal(Array.isArray(bHit.pages), true);
   assert.equal(bHit.pages?.length, 2);
+});
+
+// K2 (R8): JSON stays JSON.
+function jsonOriginStub(url: string, body: string) {
+  return async (_target: string, rawCall: string) => {
+    const parsed = JSON.parse(rawCall) as { requests: Array<{ id?: string }> };
+    const id = parsed.requests[0]?.id ?? 'scrape-1';
+    return {
+      status: 200,
+      via: 'container',
+      bodyText: JSON.stringify({
+        results: [{ id, url, finalUrl: url, status: 200, outcome: 'ok', contentType: 'application/json', body, bodyEncoding: 'utf-8' }],
+      }),
+    };
+  };
+}
+
+test('K2 (R8): scrape formats ["json"] returns JSON (jsonFilter keeps JSON), never Markdown', async (t) => {
+  const dirs: string[] = [];
+  t.after(() => {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  });
+  const { bucket } = recordingBucket(dirs);
+  // Pretty-printed with decimals that JSON.parse/stringify would rewrite (1.50), so byte-exactness is meaningful.
+  const body = '[\n  {"id": "r1", "team": "Platform", "pay": 1.50},\n  {"id": "r2", "team": "Sales", "pay": 2.00},\n  {"id": "r3", "team": "Sales", "pay": 3.25}\n]';
+  const url = 'https://api.example.com/k2-roles.json';
+
+  const unfiltered = await executeScrapeCall({
+    payload: { url, formats: ['json'], discoverLlmsTxt: false },
+    env: { ARTIFACTS: bucket },
+    now: 1_800_000_100_000,
+    executeHubFetch: jsonOriginStub(url, body),
+  });
+  assert.equal(unfiltered.status, 200, JSON.stringify(unfiltered.body).slice(0, 300));
+  assert.equal(unfiltered.body.jsonText, body, 'unfiltered jsonText must be the body byte for byte');
+  assert.equal(unfiltered.body.markdown, undefined, 'formats ["json"] alone must not return Markdown');
+
+  const filtered = await executeScrapeCall({
+    payload: { url, formats: ['json'], jsonFilter: 'team=Sales', discoverLlmsTxt: false },
+    env: { ARTIFACTS: bucket },
+    now: 1_800_000_100_001,
+    executeHubFetch: jsonOriginStub(url, body),
+  });
+  assert.equal(filtered.status, 200);
+  assert.equal(filtered.body.jsonText, '[{"id": "r2", "team": "Sales", "pay": 2.00},{"id": "r3", "team": "Sales", "pay": 3.25}]');
+  assert.deepEqual(
+    (JSON.parse(String(filtered.body.jsonText)) as Array<{ id: string }>).map((r) => r.id),
+    ['r2', 'r3'],
+  );
+  assert.equal(filtered.body.recordCount, 2);
+  assert.equal(filtered.body.totalRecords, 3);
+  assert.equal(filtered.body.chunks, undefined, 'Markdown record chunks are not returned with formats ["json"]');
+});
+
+test('K2 (R8): a JSON scrape stores the raw body as its own artifact; paging it raw and joining reproduces the bytes exactly', async (t) => {
+  const dirs: string[] = [];
+  t.after(() => {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  });
+  const { bucket } = recordingBucket(dirs);
+  const url = 'https://api.example.com/k2-big.json';
+  const recs = Array.from({ length: 400 }, (_, i) => `{"id":"r${i}","title":"Synthetic role ${i} café \u{1F600}","pay":${i}.50}`);
+  const body = `[\n${recs.join(',\n')}\n]`;
+
+  const res = await executeScrapeCall({
+    payload: { url, maxChars: 2000, discoverLlmsTxt: false },
+    env: { ARTIFACTS: bucket },
+    now: 1_800_000_200_000,
+    executeHubFetch: jsonOriginStub(url, body),
+  });
+  assert.equal(res.status, 200, JSON.stringify(res.body).slice(0, 300));
+  const rawId = String(res.body.artifactId ?? '');
+  assert.match(rawId, /^[0-9a-f]{64}$/, `JSON scrape must return the raw artifactId; got keys ${Object.keys(res.body).join(',')}`);
+  assert.match(String(res.body.markdownArtifactId ?? ''), /^md:[0-9a-f]{64}$/, 'truncated JSON scrape also returns markdownArtifactId');
+
+  // Odd page size so page edges land inside multi-byte and surrogate-pair characters.
+  let joined = '';
+  let offset: number | null = 0;
+  let pages = 0;
+  while (offset !== null) {
+    const pg = await readArtifactPage({ bucket, blobSha256: rawId, offset, limit: 997 });
+    assert.equal(pg.ok, true);
+    if (!pg.ok) break;
+    assert.equal(pg.page.format, 'raw');
+    assert.equal(pg.page.bodyEncoding, 'utf-8');
+    joined += pg.page.content;
+    offset = pg.page.nextOffset;
+    pages++;
+  }
+  assert.ok(pages > 5);
+  assert.equal(joined, body, 'joined raw pages must equal the original JSON');
+
+  // formats ["json"] over budget points at the same raw artifact.
+  const jsonRes = await executeScrapeCall({
+    payload: { url, formats: ['json'], maxChars: 2000, discoverLlmsTxt: false },
+    env: { ARTIFACTS: bucket },
+    now: 1_800_000_200_001,
+    executeHubFetch: jsonOriginStub(url, body),
+  });
+  assert.equal(jsonRes.body.jsonTruncated, true);
+  assert.equal(jsonRes.body.jsonText, undefined);
+  assert.equal(jsonRes.body.jsonArtifactId, rawId);
 });

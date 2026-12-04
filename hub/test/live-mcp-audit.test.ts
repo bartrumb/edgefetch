@@ -1164,3 +1164,59 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.8
     assert.equal(legacyKey in searchSchema.properties, false, `Legacy alias "${legacyKey}" must be removed from search inputSchema`);
   }
 });
+
+test('K2 (R8): owner fetch_batch kind:"json" over the container path stores an artifact whose raw pages join to the exact body', async () => {
+  const bucket = createMemoryR2Bucket();
+  const recs = Array.from({ length: 300 }, (_, i) => `{"id":"r${i}","name":"Synthetic item ${i} café \u{1F600}","price":${i}.10}`);
+  const jsonBody = `{"items":[\n${recs.join(',\n')}\n]}`;
+  const env = {
+    AGENT_HUB: new LocalAgentHubCoordinator(':memory:').asNamespace() as never,
+    CALLER_TOKEN: 'owner-secret-token-for-k2-json-artifact-1234',
+    META: createSqliteD1(META_SQL),
+    ARTIFACTS: bucket,
+    EDGEFETCH_DISABLE_UPDATE_CHECK: '1',
+    SAFE_PUBLIC_FETCH: (async (u: RequestInfo | URL) => {
+      const s = String(u instanceof Request ? u.url : u);
+      if (s.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+      return new Response(jsonBody, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+    }) as typeof fetch,
+  };
+  const ctx = { waitUntil() {}, passThroughOnException() {} } as never;
+  const callTool = async (name: string, args: Record<string, unknown>) => {
+    const res = await hubWorker.fetch(
+      new Request('https://hub.example.com/mcp', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.CALLER_TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+      }),
+      env as never,
+      ctx,
+    );
+    assert.equal(res.status, 200);
+    const rpc = (await res.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+    assert.notEqual(rpc.result.isError, true, rpc.result.content[0]?.text);
+    return JSON.parse(rpc.result.content[0]!.text) as Record<string, unknown>;
+  };
+
+  const batch = await callTool('fetch_batch', {
+    urls: ['https://api.example.org/k2/items.json'],
+    kind: 'json',
+    target: 'container',
+    pauseMs: 0,
+    pauseJitterMs: 0,
+  });
+  const r0 = (batch.results as Array<Record<string, unknown>>)[0]!;
+  assert.equal(r0.outcome, 'ok', JSON.stringify(r0).slice(0, 400));
+  const artifactId = String(r0.artifactId ?? '');
+  assert.match(artifactId, /^[0-9a-f]{64}$/, `fetch_batch kind:"json" must store an artifact; got ${JSON.stringify(r0).slice(0, 400)}`);
+
+  let joined = '';
+  let offset: number | null = 0;
+  while (offset !== null) {
+    const pg = await callTool('read_artifact', { artifactId, offset, limit: 4093 });
+    assert.equal(pg.format, 'raw');
+    joined += String(pg.content);
+    offset = pg.nextOffset as number | null;
+  }
+  assert.equal(joined, jsonBody);
+});

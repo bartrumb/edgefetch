@@ -4290,7 +4290,8 @@
                     "llmsTxt",
                     "screenshot",
                     "changes",
-                    "changeTracking"
+                    "changeTracking",
+                    "json"
                   ]
                 },
                 {
@@ -4358,7 +4359,7 @@
             "default": [
               "markdown"
             ],
-            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
+            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). \"json\" on a JSON response returns jsonText: the body as JSON (or the records matching jsonFilter as a JSON array), never Markdown; when too large it returns jsonArtifactId to page with read_artifact format \"raw\". Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
           },
           "renderMode": {
             "type": "string",
@@ -4500,7 +4501,7 @@
           },
           "jsonFilter": {
             "type": "string",
-            "description": "Optional filter for JSON array responses (e.g. `title~\"Engineer\"` or `id=abc123`), emitting one chunk per matching record."
+            "description": "Optional filter for JSON array responses (e.g. `title~\"Engineer\"` or `id=abc123`), emitting one chunk per matching record (with formats [\"json\"], the matching records as a JSON array instead)."
           },
           "collectionId": {
             "type": "string",
@@ -5358,7 +5359,8 @@
                     "llmsTxt",
                     "screenshot",
                     "changes",
-                    "changeTracking"
+                    "changeTracking",
+                    "json"
                   ]
                 },
                 {
@@ -5426,7 +5428,7 @@
             "default": [
               "markdown"
             ],
-            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
+            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). \"json\" on a JSON response returns jsonText: the body as JSON (or the records matching jsonFilter as a JSON array), never Markdown; when too large it returns jsonArtifactId to page with read_artifact format \"raw\". Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
           },
           "renderMode": {
             "type": "string",
@@ -6982,7 +6984,8 @@
                     "llmsTxt",
                     "screenshot",
                     "changes",
-                    "changeTracking"
+                    "changeTracking",
+                    "json"
                   ]
                 },
                 {
@@ -7050,7 +7053,7 @@
             "default": [
               "markdown"
             ],
-            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
+            "description": "Desired output formats (e.g. [\"markdown\", \"links\"] or [{ type: \"json\", schema }]). \"json\" on a JSON response returns jsonText: the body as JSON (or the records matching jsonFilter as a JSON array), never Markdown; when too large it returns jsonArtifactId to page with read_artifact format \"raw\". Note: keyless { type: \"json\", schema } extraction is structural/heuristic; prefer agent for semantic extraction."
           },
           "renderMode": {
             "type": "string",
@@ -7192,7 +7195,7 @@
           },
           "jsonFilter": {
             "type": "string",
-            "description": "Optional filter for JSON array responses (e.g. `title~\"Engineer\"` or `id=abc123`), emitting one chunk per matching record."
+            "description": "Optional filter for JSON array responses (e.g. `title~\"Engineer\"` or `id=abc123`), emitting one chunk per matching record (with formats [\"json\"], the matching records as a JSON array instead)."
           },
           "collectionId": {
             "type": "string",
@@ -7813,7 +7816,7 @@
               "raw",
               "markdown"
             ],
-            "description": "Optional output format (\"raw\" default for raw artifacts; \"markdown\" reads derived clean Markdown when available)."
+            "description": "Optional output format (\"raw\" default for raw artifacts: the stored bytes as-is, no Markdown fence, so joined pages reproduce a JSON body exactly; \"markdown\" reads derived clean Markdown when available)."
           },
           "retention": {
             "type": "string",

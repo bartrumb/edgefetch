@@ -118,6 +118,7 @@ import {
   analyzeUrlRedirect,
   buildBlockedInfo,
   chunkJsonRecords,
+  filterJsonRecordsRaw,
   detectWorkdayRedirectStub,
   extractJobPostingJsonLd,
   formatJobPostingHeaderMarkdown,
@@ -1727,6 +1728,7 @@ export type ScrapeFormatInput =
   | 'llmsTxt'
   | 'screenshot'
   | 'changes'
+  | 'json'
   | { type: 'json'; prompt?: string; schema?: Record<string, unknown> }
   | { type: 'attributes'; selectors: Array<{ selector: string; attribute: string }> }
   | { type: 'screenshot'; fullPage?: boolean; quality?: number; viewport?: { width?: number; height?: number } }
@@ -9156,6 +9158,28 @@ export async function executeScrapeCall(params: {
   const writeNow = params.now ?? Date.now();
   let art = !isPrivateScrape ? (item.artifact as { blobSha256?: string; contentSha256?: string } | undefined) : undefined;
   let markdownArtifactId: string | undefined;
+  // K2 (R8): a JSON response keeps its raw body as its own artifact, so callers get both ids (raw `artifactId` and
+  // `markdownArtifactId`). A node's R2 sink already stores one; the hub/container fetch path did not.
+  if (
+    !isPrivateScrape &&
+    !art?.blobSha256 &&
+    env.ARTIFACTS &&
+    payload.ephemeral !== true &&
+    item.truncated !== true &&
+    rawBodyStr &&
+    (jsonFormatted || jsonRecordsFormatted)
+  ) {
+    try {
+      const storedRaw = await writeArtifactToR2({
+        bucket: env.ARTIFACTS,
+        rawBytes: new TextEncoder().encode(rawBodyStr),
+        retention: 'transient',
+      });
+      art = { blobSha256: storedRaw.blobSha256, contentSha256: storedRaw.contentSha256 };
+    } catch {
+      // Non-fatal: the scrape still returns Markdown.
+    }
+  }
   if (isPrivateScrape && payload.ephemeral !== true && rawCleanMarkdown) {
     if (env.ARTIFACTS && !Boolean(payload.noCache) && item.truncated !== true) {
       try {
@@ -9573,6 +9597,59 @@ export async function executeScrapeCall(params: {
         })
       : undefined;
 
+  // K2 (R8): `formats: ["json"]` keeps a JSON response as JSON. Selection (incl. `jsonFilter`) is Go
+  // `jobs.FilterJSONRecordsRaw`; here we only budget it and, when it is too big to inline, point at an artifact whose
+  // raw `read_artifact` pages join back to the exact text.
+  let jsonTextOut: Record<string, unknown> | undefined;
+  if (stringFormats.has('json')) {
+    const ctIsJson = typeof item.contentType === 'string' && item.contentType.toLowerCase().includes('json');
+    const rawJson =
+      (ctIsJson || jsonFormatted || jsonRecordsFormatted) && rawBodyStr ? filterJsonRecordsRaw(rawBodyStr, jsonFilterStr) : null;
+    if (rawJson && redactPii) rawJson.json = redactPiiText(rawJson.json);
+    if (!rawJson) {
+      scrapeWarnings.push(
+        'formats ["json"] applies to JSON responses only; this response is not JSON. Use { type: "json", schema } to extract JSON from a page.',
+      );
+    } else {
+      if (jsonFilterStr && !rawJson.filterApplied) {
+        scrapeWarnings.push('jsonFilter applies to JSON record arrays only; returned the JSON body unfiltered.');
+      }
+      const jsonBudget = resolveScrapeMaxChars(payload);
+      const counts = rawJson.totalRecords > 0 ? { recordCount: rawJson.matchedRecords, totalRecords: rawJson.totalRecords } : {};
+      if (jsonBudget === undefined || rawJson.json.length <= jsonBudget) {
+        jsonTextOut = { jsonText: rawJson.json, ...counts };
+      } else {
+        let jsonArtifactId = !rawJson.filterApplied ? art?.blobSha256 : undefined;
+        if (!jsonArtifactId && env.ARTIFACTS && payload.ephemeral !== true) {
+          try {
+            jsonArtifactId = (
+              await writeArtifactToR2({
+                bucket: env.ARTIFACTS,
+                rawBytes: new TextEncoder().encode(rawJson.json),
+                retention: 'transient',
+                userId,
+                privateOnly: isPrivateScrape,
+              })
+            ).blobSha256;
+          } catch {
+            jsonArtifactId = undefined;
+          }
+        }
+        jsonTextOut = {
+          jsonTruncated: true,
+          jsonChars: rawJson.json.length,
+          ...(jsonArtifactId ? { jsonArtifactId } : {}),
+          ...counts,
+        };
+        scrapeWarnings.push(
+          jsonArtifactId
+            ? `JSON (${rawJson.json.length} chars) is larger than maxChars; page it with read_artifact({ artifactId: jsonArtifactId, format: "raw" }) and join the pages.`
+            : `JSON (${rawJson.json.length} chars) is larger than maxChars and could not be stored; raise maxChars or narrow jsonFilter.`,
+        );
+      }
+    }
+  }
+
   const finalItemTrace = getItemTrace(item);
   const out: Record<string, unknown> = {
     ok: true,
@@ -9619,9 +9696,10 @@ export async function executeScrapeCall(params: {
     ...(rawBase64Out ? { rawBase64: rawBase64Out } : {}),
     ...(pdfPagesArray ? { pages: pdfPagesArray } : {}),
     ...(actionOutputsObj && Object.keys(actionOutputsObj).length > 0 ? { actions: actionOutputsObj } : {}),
+    ...(jsonTextOut ?? {}),
     ...(focused.queryFiltered
       ? { queryFiltered: true, chunks: redactPii ? redactPiiDeep(focused.chunks) : focused.chunks }
-      : jsonRecordsFormatted
+      : jsonRecordsFormatted && !jsonTextOut
         ? {
             chunks: redactPii ? redactPiiDeep(jsonRecordsFormatted.chunks) : jsonRecordsFormatted.chunks,
             recordCount: jsonRecordsFormatted.matchedRecords,

@@ -1,0 +1,24 @@
+{
+  "adapterId": "opencorporates",
+  "mode": "twin",
+  "inputUrl": "https://opencorporates.com/companies/gb/01234567",
+  "expectedFetchUrl": "https://api.opencorporates.com/v0.4/companies/gb/01234567",
+  "mockPayload": "{\"results\":{\"company\":{\"name\":\"Acme [UK] Ltd\",\"company_number\":\"01234567\",\"registry_url\":\"https://find-and-update.company-information.service.gov.uk/company/01234567\"}}}",
+  "expectTitleIncludes": "Acme",
+  "expectMarkdownIncludes": [
+    "01234567",
+    "Registry Record"
+  ],
+  "negativeCases": [
+    {
+      "name": "company-missing-number",
+      "status": 200,
+      "payload": "{\"results\":{\"company\":{\"name\":\"Nameless\"}}}"
+    },
+    {
+      "name": "empty-company",
+      "status": 200,
+      "payload": "{\"results\":{\"company\":{}}}"
+    }
+  ]
+}

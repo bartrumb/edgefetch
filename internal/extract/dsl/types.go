@@ -524,6 +524,7 @@ type ConditionSpec struct {
 	Var        string   `json:"var,omitempty"`   // variable name to test instead of current value
 	Op         string   `json:"op"`              // "equals", "notEquals", "in", "notIn", "contains", "prefix", "notPrefix", "suffix", "notSuffix", "gt", "gte", "lt", "lte", "exists", "truthy"
 	Value      string   `json:"value,omitempty"`
+	ValueVar   string   `json:"valueVar,omitempty"` // compare against this variable's value instead of the literal `value`
 	Values     []string `json:"values,omitempty"`
 	Num        *float64 `json:"num,omitempty"`
 	IgnoreCase bool     `json:"ignoreCase,omitempty"`

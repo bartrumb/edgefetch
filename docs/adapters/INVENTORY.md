@@ -18,7 +18,7 @@
 | Unique Go Extractor/Formatter Functions | 531 | Deduplicated across multi-mode entry points |
 | `wave*` Guard/Regex Copies Audited | 16 | across 15 guard & regex roles |
 | Duplicate Clusters Detected | 57 | 8 removable functions (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 587 | 593 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 588 | 594 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 
@@ -110,13 +110,13 @@
 | 4 | `html-select-all` | 177 | 184 | 2 | 2 | 207 (32.39%) | 588 (52.45%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
 | 5 | `currency-format` | 99 | 136 | 7 | 8 | 247 (38.65%) | 649 (57.89%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
 | 6 | `html-table-kv` | 124 | 126 | 0 | 0 | 286 (44.76%) | 689 (61.46%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
-| 7 | `array-dedupe-merge` | 102 | 117 | 1 | 1 | 334 (52.27%) | 742 (66.19%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
+| 7 | `array-dedupe-merge` | 103 | 118 | 1 | 1 | 334 (52.27%) | 742 (66.19%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
 | 8 | `slug-case-format` | 59 | 93 | 1 | 1 | 365 (57.12%) | 788 (70.29%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
 | 9 | `lookup-switch` | 56 | 81 | 1 | 1 | 373 (58.37%) | 799 (71.28%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
-| 10 | `string-split-join` | 72 | 80 | 0 | 0 | 410 (64.16%) | 841 (75.02%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
-| 11 | `number-format` | 52 | 72 | 1 | 1 | 452 (70.74%) | 902 (80.46%) | Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting |
-| 12 | `hydration-balanced-json` | 52 | 52 | 0 | 0 | 492 (77.00%) | 942 (84.03%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
-| 13 | `array-filter` | 35 | 45 | 1 | 2 | 516 (80.75%) | 975 (86.98%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
+| 10 | `string-split-join` | 72 | 80 | 0 | 0 | 409 (64.01%) | 840 (74.93%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
+| 11 | `number-format` | 52 | 72 | 1 | 1 | 451 (70.58%) | 901 (80.37%) | Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting |
+| 12 | `hydration-balanced-json` | 52 | 52 | 0 | 0 | 491 (76.84%) | 941 (83.94%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
+| 13 | `array-filter` | 36 | 46 | 1 | 2 | 516 (80.75%) | 975 (86.98%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
 | 14 | `kv-object-table` | 28 | 34 | 1 | 1 | 538 (84.19%) | 1003 (89.47%) | Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections |
 | 15 | `xml-feed-namespaces` | 18 | 30 | 0 | 0 | 554 (86.70%) | 1031 (91.97%) | Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table |
 | 16 | `parse-json-in-string` | 7 | 15 | 0 | 0 | 561 (87.79%) | 1046 (93.31%) | Secondary JSON decoding of stringified JSON fields, anti-XSSI prefixed responses, JSONP, or HTML data-* attributes |
@@ -314,7 +314,7 @@
 | `ast-exact` | 0 | 0 | 100% identical canonicalized AST SHA-256 structure |
 | `ast-near` | 0 | 0 | Near-clone AST token sequences (Levenshtein similarity >= 0.78) |
 | `duplicate-helper-island` | 3 | 8 | Duplicated wave* guard, regex, JSON getter, URL, and table helper islands |
-| `behavioral-family` | 49 | 523 | Identical (kind, inputKind, outputShape) transformation signature (deduped from removable totals) |
+| `behavioral-family` | 49 | 522 | Identical (kind, inputKind, outputShape) transformation signature (deduped from removable totals) |
 | **Net Deduplicated Removable (`ast-*` + `helper-island`)** | **3** | **8** | **Formatter clones: -0 funcs; Helper islands: -8 funcs** |
 
 ### All Clusters
@@ -331,7 +331,7 @@
 | `duplicate-helper-island-03` | `duplicate-helper-island` | 8 | 0 | `shared_wave_guard_regex_bank(extraNotFoundPatterns, extraGenericTitles)` | 10 duplicated wave* newLazyRegexp package vars across 10 guard/utility regex roles; consolidating to shared compiled regexes + linear scanners removes 2 LOC and ~2 redundant regexp automata |
 | `behavioral-family-01` | `behavioral-family` | 60 | 60 | `dsl_v2_jsonMode_json_to_title_meta_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 60 entry points (130 routes) share behavioral signature "jsonMode:json->title+meta+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-02` | `behavioral-family` | 34 | 34 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_sections_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 34 entry points (34 routes) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-03` | `behavioral-family` | 33 | 33 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 33 entry points (33 routes) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-03` | `behavioral-family` | 32 | 32 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 32 entry points (32 routes) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-04` | `behavioral-family` | 29 | 29 | `dsl_v2_htmlMode_html_dom_to_title_meta_links_records(titleTemplate, selectors, negativeShellGuard, recordFields)` | 29 entry points (29 routes) share behavioral signature "htmlMode:html[dom]->title+meta+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-05` | `behavioral-family` | 28 | 28 | `dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 28 entry points (48 routes) share behavioral signature "jsonMode:json->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-06` | `behavioral-family` | 22 | 22 | `dsl_v2_htmlMode_html_dom_to_prose(titleTemplate, selectors, negativeShellGuard)` | 22 entry points (22 routes) share behavioral signature "htmlMode:html[dom]->prose"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
@@ -630,7 +630,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `htmlMode:fmcsa_safer_html` | `wave2cHTExtractFMCSASaferHTML` | `internal/extract/wave2c_health_transport.go` | 1 / 1 | 0 | `htmlMode:html[dom]->title+bullets+links+records` | `needs-primitive:html-table-kv` | `date-format`, `html-select-all`, `html-table-kv`, `lookup-switch`, `negative-shell-guard` |
 | `htmlMode:fox_ridefox_html` | `wave3CycExtractFoxRidefoxHTML` | `internal/extract/wave3_cycling_components.go` | 1 / 1 | 1 | `htmlMode:html[jsonld+dom]->title+meta+bullets+table+sections+links+records` | `needs-primitive:html-table-kv` | `html-table-kv`, `negative-shell-guard`, `string-split-join` |
 | `htmlMode:fpds_sam_awards_html` | `wave2cMoneyRunGenericGovHTML` | `internal/extract/wave2c_money.go` | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+bullets+links+records` | `needs-primitive:html-table-kv` | `currency-format`, `html-select-all`, `html-table-kv`, `negative-shell-guard` |
-| `htmlMode:fred_html` | `wave2cEconExtractFredHTML` | `internal/extract/wave2c_econ.go` | 1 / 1 | 0 | `htmlMode:html[dom]->title+meta+bullets+links+records` | `needs-primitive:html-table-kv` | `html-select-all`, `html-table-kv`, `negative-shell-guard`, `string-split-join` |
+| `htmlMode:fred_html` | `wave2cEconExtractFredHTML` | `internal/extract/wave2c_econ.go` | 1 / 1 | 1 | `htmlMode:html[dom]->title+meta+bullets+table+links+records` | `needs-primitive:html-table-kv` | `array-dedupe-merge`, `array-filter`, `html-select-all`, `html-table-kv`, `negative-shell-guard`, `string-split-join` |
 | `htmlMode:freshdesk_portal_html` | `runFreshdeskPortalHTML` | `internal/extract/wave2b_help_centers.go` | 1 / 1 | 1 | `htmlMode:html[jsonld+dom]->title+meta+bullets+table+links+records` | `needs-primitive:html-select-all` | `array-filter`, `date-format`, `html-select-all`, `multi-shape-dispatch` |
 | `htmlMode:ftc_cases_html` | `wave3K1ExtractFTCHTML` | `internal/extract/wave3_regulators.go` | 1 / 1 | 1 | `htmlMode:html[dom]->title+meta+bullets+links+records` | `needs-primitive:html-select-all` | `html-select-all`, `negative-shell-guard`, `string-split-join` |
 | `htmlMode:gao_reports_html` | `wave3K2ExtractGAOHTML` | `internal/extract/wave3_regulators_health.go` | 1 / 1 | 1 | `htmlMode:html[dom]->title+meta+bullets+sections+links+records` | `needs-primitive:html-select-all` | `array-dedupe-merge`, `date-format`, `html-select-all`, `negative-shell-guard` |

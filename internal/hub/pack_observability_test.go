@@ -46,6 +46,23 @@ func TestGoHubPackSeqHealthOpenAPIAndScrapeTraces(t *testing.T) {
 	restoreKeys := extract.SetTestAdapterPackKeys(fixture.TestKeys)
 	defer restoreKeys()
 
+	// pack_vectors.json is signed against a frozen baseline, not the live compiled.json; use it for narrowing.
+	rawBaseline, err := os.ReadFile(filepath.Join("..", "packverify", "testdata", "pack_vectors_baseline.json"))
+	if err != nil {
+		t.Fatalf("read pack_vectors_baseline.json: %v", err)
+	}
+	var baseline struct {
+		Manifests []extract.DeclarativeAdapterManifest `json:"manifests"`
+	}
+	if err := json.Unmarshal(rawBaseline, &baseline); err != nil {
+		t.Fatalf("unmarshal pack_vectors_baseline.json: %v", err)
+	}
+	restoreBase, err := extract.SetPackNarrowingBaselineForTests(baseline.Manifests)
+	if err != nil {
+		t.Fatalf("SetPackNarrowingBaselineForTests: %v", err)
+	}
+	defer restoreBase()
+
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 
 	var otlpMu sync.Mutex

@@ -8,11 +8,10 @@ import (
 )
 
 // GoEntrySpanResolver derives `file:start-end` spans for INVENTORY.json entry points from gofmt-formatted Go source.
-// The committed docs/adapters/INVENTORY.json omits line spans (they churned on every unrelated Go edit), so
-// consumers read them from the source instead: a top-level `func` spans from its `func` line to the first
-// following column-0 `}`, and an inline `Fn[case:mode]` entry point spans its `case "mode"` clause (or
-// `if ... == "mode" {` block) inside Fn. This is the single implementation: `adapter:where` uses it directly, and
-// the hub's README `#L` link tooling gets the same spans from `go run ./cmd/adapterinv --spans-json`.
+// It is adapter-where's fallback for inventory input without spans (the stable docs/adapters/INVENTORY.json view):
+// a top-level `func` spans from its `func` line to the first following column-0 `}`, and an inline `Fn[case:mode]`
+// entry point spans its `case "mode"` clause (or `if ... == "mode" {` block) inside Fn. cmd/adapterinv tests assert
+// it agrees with the AST spans that `go run ./cmd/adapterinv --print-json` reports for every entry point.
 type GoEntrySpanResolver struct {
 	repoRoot string
 	lines    map[string][]string

@@ -85,12 +85,12 @@ step that fails, saying why.
    npm run adapter:test
    npm run adapter:check
    node --test --test-force-exit test/e2e-expansion/*.test.mjs
-   If you changed Go or the cross-domain allowlist: go run ./cmd/adapterinv && go test ./internal/extract/... and
+   If you changed Go or the cross-domain allowlist: go run ./cmd/adapterinv --check && go test ./internal/extract/... and
    node scripts/build-wasm.mjs.
 
 5. Deliver a pull request; never merge it.
    - Branch adapter/<id>. Stage only `internal/extract/adapters/<category>/<id>/` (`adapter.yaml`, `README.md`,
-     `fixtures/`), `internal/extract/manifests/compiled.json`, and (if changed) the allowlist / inventory files.
+     `fixtures/`), `internal/extract/manifests/compiled.json`, and (if changed) the allowlist. The adapter inventory is generated and git-ignored; never commit it.
    - git commit -s.
    - Pull request body: the source and why; the robots.txt result; a before/after sample (HTML extraction vs adapter);
      the test results; risks (rate limits, likely upstream changes).

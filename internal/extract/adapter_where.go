@@ -13,9 +13,11 @@ import (
 // AdapterWhereOptions configures filesystem/inventory enrichment for WhereAdapter.
 type AdapterWhereOptions struct {
 	// RepoRoot is an optional path to the EdgeFetch repository root used to resolve
-	// exact manifest paths on disk and Go `file:startLine-endLine` spans from `docs/adapters/INVENTORY.json`.
+	// exact manifest paths on disk and Go `file:startLine-endLine` spans from the locally generated (git-ignored)
+	// `docs/adapters/INVENTORY{.full,}.json`, when present.
 	RepoRoot string
-	// InventoryJSON optionally supplies raw `docs/adapters/INVENTORY.json` bytes (used by WASM/CLI callers).
+	// InventoryJSON optionally supplies adapter inventory bytes, e.g. `go run ./cmd/adapterinv --print-json` output
+	// (used by WASM/CLI callers and tests; the inventory is not committed).
 	InventoryJSON []byte
 	// ManifestPaths optionally supplies pre-discovered `adapterId -> relative manifest YAML path` mappings.
 	ManifestPaths map[string]string
@@ -246,8 +248,11 @@ func buildWhereMetadataIndex(opts AdapterWhereOptions) *whereMetadataIndex {
 
 	invBytes := opts.InventoryJSON
 	if len(invBytes) == 0 && repoRoot != "" {
-		if b, err := os.ReadFile(filepath.Join(repoRoot, "docs", "adapters", "INVENTORY.json")); err == nil {
-			invBytes = b
+		for _, name := range []string{"INVENTORY.full.json", "INVENTORY.json"} {
+			if b, err := os.ReadFile(filepath.Join(repoRoot, "docs", "adapters", name)); err == nil {
+				invBytes = b
+				break
+			}
 		}
 	}
 	if len(invBytes) > 0 {
@@ -256,7 +261,7 @@ func buildWhereMetadataIndex(opts AdapterWhereOptions) *whereMetadataIndex {
 			idx.hasInventory = true
 			spans := NewGoEntrySpanResolver(repoRoot)
 			for _, ep := range bundle.EntryPoints {
-				// The committed INVENTORY.json carries no line spans; derive them from the Go source when available.
+				// The stable INVENTORY.json view carries no line spans; derive them from the Go source when available.
 				if ep.StartLine <= 0 {
 					ep.StartLine, ep.EndLine = spans.Resolve(ep.File, ep.Function)
 				}

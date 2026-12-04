@@ -2,10 +2,10 @@ package main
 
 import "regexp"
 
-// The committed docs/adapters/INVENTORY.{json,md} hold only facts that change when adapters, routes, fixtures or
+// docs/adapters/INVENTORY.{json,md} hold the stable view: only facts that change when adapters, routes, fixtures or
 // classifications change. Source positions and code-size metrics (line spans, LOC, bytes, function counts) change on
-// every unrelated Go edit and used to make two independent branches conflict on the inventory, so they live only in
-// the generated, git-ignored docs/adapters/INVENTORY.full.{json,md}.
+// every unrelated Go edit, so they live only in docs/adapters/INVENTORY.full.{json,md} and --print-json. All four
+// files are generated and git-ignored.
 
 var (
 	goFileLineRe = regexp.MustCompile(`(\.go):\d+(?:-\d+)?`)

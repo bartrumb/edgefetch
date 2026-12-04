@@ -26,6 +26,9 @@ release-extra/
 __pycache__/
 *.py[cod]
 
-# Local adapter inventory with Go line spans and code-size metrics (go run ./cmd/adapterinv); the committed view is docs/adapters/INVENTORY.{json,md}
+# Adapter inventory is generated output, never committed (go run ./cmd/adapterinv; tooling uses --print-json, CI
+# enforces gates with --check and uploads the files as the `adapter-inventory` artifact).
+docs/adapters/INVENTORY.json
+docs/adapters/INVENTORY.md
 docs/adapters/INVENTORY.full.json
 docs/adapters/INVENTORY.full.md

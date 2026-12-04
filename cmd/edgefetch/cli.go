@@ -1146,6 +1146,10 @@ func runAdapterWhereCLI(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "adapter-where: %v\n", err)
 		return 1
 	}
+	if !rep.InventorySymbolsLoaded {
+		// The adapter inventory is generated, not committed; without it Go-backed rows lack file:line symbols.
+		_, _ = fmt.Fprintln(stderr, "adapter-where: no Go symbol inventory found; run `go run ./cmd/adapterinv` in the repository (or use `npm run adapter:where` in hub/) for file:line locations")
+	}
 
 	if wantJSON {
 		enc := json.NewEncoder(stdout)

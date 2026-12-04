@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// RenderInventoryMarkdown produces the deterministic, committed docs/adapters/INVENTORY.md: the stable view without
+// RenderInventoryMarkdown produces the deterministic docs/adapters/INVENTORY.md: the stable view without
 // source positions or code-size metrics (see stableInventoryView).
 // All line endings are normalized to '\n' with zero timestamps or host-specific paths.
 func RenderInventoryMarkdown(rep *InventoryReport) []byte {
@@ -27,9 +27,9 @@ func renderInventoryMarkdown(rep *InventoryReport, full bool) []byte {
 	b.WriteString("# EdgeFetch Adapter & Extractor Inventory\n\n")
 	b.WriteString("> **Generated deterministically by `go run ./cmd/adapterinv`** (verified in CI via `go run ./cmd/adapterinv --check`). Do not edit by hand.\n\n")
 	if full {
-		b.WriteString("> Full local view with source line spans and code-size metrics. Not committed: `docs/adapters/INVENTORY.md` is the checked-in, merge-friendly view.\n\n")
+		b.WriteString("> Full view with source line spans and code-size metrics (generated, git-ignored; `docs/adapters/INVENTORY.md` is the stable view).\n\n")
 	} else {
-		b.WriteString("> Line spans and LOC / byte / function-count metrics are omitted so unrelated Go edits do not churn this file; `go run ./cmd/adapterinv` also writes them to the git-ignored `docs/adapters/INVENTORY.full.{json,md}`.\n\n")
+		b.WriteString("> Line spans and LOC / byte / function-count metrics are omitted from this stable view; `go run ./cmd/adapterinv` also writes them to the git-ignored `docs/adapters/INVENTORY.full.{json,md}`.\n\n")
 	}
 
 	// 1. Executive Summary

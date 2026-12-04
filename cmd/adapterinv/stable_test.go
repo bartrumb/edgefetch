@@ -74,16 +74,16 @@ func TestStableInventoryViewIgnoresSourcePositionsAndSizes(t *testing.T) {
 	}
 	if !bytes.Equal(jsonA, jsonB) {
 		line, detail := firstDiffLine(jsonA, jsonB)
-		t.Fatalf("committed INVENTORY.json changed on a line/size-only edit (line %d: %s)", line, detail)
+		t.Fatalf("stable INVENTORY.json changed on a line/size-only edit (line %d: %s)", line, detail)
 	}
 	if md1, md2 := RenderInventoryMarkdown(a), RenderInventoryMarkdown(b); !bytes.Equal(md1, md2) {
 		line, detail := firstDiffLine(md1, md2)
-		t.Fatalf("committed INVENTORY.md changed on a line/size-only edit (line %d: %s)", line, detail)
+		t.Fatalf("stable INVENTORY.md changed on a line/size-only edit (line %d: %s)", line, detail)
 	}
 
 	for _, banned := range []string{`"startLine"`, `"endLine"`, `"loc"`, `"reachableLoc"`, `"lines"`, `"removableLoc"`, `"totalLoc"`, `"extractPackageStats"`, `"waveFilesStats"`, `wave1.go:17`} {
 		if bytes.Contains(jsonA, []byte(banned)) {
-			t.Errorf("committed INVENTORY.json still contains %s", banned)
+			t.Errorf("stable INVENTORY.json still contains %s", banned)
 		}
 	}
 	if !bytes.Contains(jsonA, []byte(`"internal/extract/a.go (helperA)"`)) {

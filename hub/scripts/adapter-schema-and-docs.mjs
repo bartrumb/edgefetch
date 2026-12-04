@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { isMap, isPair, isScalar, isSeq } from 'yaml';
-import { loadGoEntrySpans } from './go-entry-spans.mjs';
+import { loadGoInventory } from './go-inventory.mjs';
 
 export const PURE_DATA_HTML_MODES = new Set([
   'dom',
@@ -1241,26 +1241,15 @@ export function validateRouteUsesSpec({
 }
 
 /**
- * Loads Go entry-point metadata from `docs/adapters/INVENTORY.json` indexed by `${kind}:${mode}` and `${mode}`.
+ * Loads Go entry-point metadata (line spans included, for README `#Lstart-Lend` links) from the Go-generated adapter
+ * inventory, indexed by `${kind}:${mode}` and `${mode}`.
  */
 export function loadInventoryIndex(repoRoot) {
   const byKey = new Map();
   const byMode = new Map();
   if (!repoRoot) return { byKey, byMode };
-  const invPath = join(repoRoot, 'docs', 'adapters', 'INVENTORY.json');
-  if (!existsSync(invPath)) return { byKey, byMode };
-  let parsed;
-  try {
-    parsed = JSON.parse(readFileSync(invPath, 'utf8'));
-  } catch {
-    // Ignore unreadable inventory in minimal environments
-    return { byKey, byMode };
-  }
-  // INVENTORY.json no longer stores line spans; Go supplies them for README `#Lstart-Lend` links.
-  const spans = loadGoEntrySpans(repoRoot);
-  for (const ep of parsed.entryPoints ?? []) {
-    const span = spans.get(ep.id);
-    if (span) Object.assign(ep, { startLine: span.startLine, endLine: span.endLine });
+  const parsed = loadGoInventory(repoRoot);
+  for (const ep of parsed?.entryPoints ?? []) {
     byKey.set(ep.id, ep);
     if (!byMode.has(ep.mode)) byMode.set(ep.mode, ep);
   }

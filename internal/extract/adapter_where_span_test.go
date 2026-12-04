@@ -2,20 +2,16 @@ package extract
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// TestGoEntrySpanResolverLocatesEveryInventoryEntryPoint checks that every Go entry point listed in the committed
-// docs/adapters/INVENTORY.json (which carries no line spans) resolves to a span whose first line declares it.
+// TestGoEntrySpanResolverLocatesEveryInventoryEntryPoint checks that every Go entry point in the generated adapter
+// inventory resolves to a span whose first line declares it (adapter-where's fallback for span-free input).
 func TestGoEntrySpanResolverLocatesEveryInventoryEntryPoint(t *testing.T) {
 	repoRoot := filepath.Join("..", "..")
-	raw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "adapters", "INVENTORY.json"))
-	if err != nil {
-		t.Fatalf("ReadFile(INVENTORY.json): %v", err)
-	}
+	raw := generatedInventory(t)
 	var inv struct {
 		EntryPoints []struct {
 			ID       string `json:"id"`

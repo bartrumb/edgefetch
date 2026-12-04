@@ -102,7 +102,7 @@ Site adapters sit in **Ring 1** of EdgeFetch's security model (see **[docs/SECUR
    - Enforces hard compile-time and runtime resource caps (`<= 4 MiB` JSON / `<= 2 MiB` HTML & CSV, `<= 16` pipeline steps per variable, `<= 2,000` collection rows, linear-time RE2 NFAs only, zero network access inside formatters, and fail-closed Markdown/URL sanitization).
 2. **Tier 2 — Compiled-In Go Formatters & Universal Engines (Route-Level `uses:`):**
    - When an upstream source genuinely requires procedural parsing (e.g. stateful recursive AST walks, binary/custom wire formats, or universal engines), the route declares its compiled-in Go entry point directly via `uses:` (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>` with required `justification:`, or transitional `legacy/<mode>`).
-   - `uses:` is the **single source of truth** on a route (mutually exclusive with `extract`, `dslV2`, and HTML `mode`). Every Go entry point is AST-inventoried by `go run ./cmd/adapterinv` in **[docs/adapters/INVENTORY.md](adapters/INVENTORY.md)** with its Go file and expressibility classification (line spans and LOC are left out of the committed file so unrelated Go edits do not churn it; `go run ./cmd/adapterinv` also writes them to the git-ignored `docs/adapters/INVENTORY.full.{json,md}`, and adapter READMEs get their `file#L<start>-L<end>` links from `go run ./cmd/adapterinv --spans-json`).
+   - `uses:` is the **single source of truth** on a route (mutually exclusive with `extract`, `dslV2`, and HTML `mode`). Every Go entry point is AST-inventoried by `go run ./cmd/adapterinv` with its Go file, line span and expressibility classification. The inventory is generated, never committed (a committed copy conflicted on nearly every main merge): run it locally to write the git-ignored `docs/adapters/INVENTORY{,.full}.{json,md}`, or download the `adapter-inventory` artifact from any CI run. Adapter READMEs get their `file#L<start>-L<end>` links, and `adapter:where` its Go symbols, from `go run ./cmd/adapterinv --print-json`.
 3. **Schema-Checked Compiler with Exact `line:col` + Typo Hints (`compile-manifests.mjs`):**
    - `npm run adapter:compile` validates every manifest under strict YAML 1.2 Core rules (`maxAliasCount: 0, merge: false, uniqueKeys: true`), emits exact `file:line:col` errors with bounded Levenshtein `"did you mean ...?"` suggestions, and regenerates [`docs/adapters/adapter.schema.json`](adapters/adapter.schema.json) plus per-adapter `README.md` files.
    - Duplicate manifest `id`s, cross-manifest domain collisions, and Public Suffix List (PSL) broad wildcards (`*`, `*.com`, `*.co.uk`) are rejected at compile time; all resolved `fetchUrl` targets must be public `https://:443` URLs.
@@ -187,9 +187,10 @@ htmlRoutes:
 ## 4. Compile, Inventory & Bulkhead Fuzz Commands
 
 ```bash
-# Regenerate or verify AST Go entry-point inventory (docs/adapters/INVENTORY.{json,md}):
-go run ./cmd/adapterinv
-go run ./cmd/adapterinv --check
+# AST Go entry-point inventory (generated, git-ignored; CI uploads it as the `adapter-inventory` artifact):
+go run ./cmd/adapterinv                 # writes docs/adapters/INVENTORY{,.full}.{json,md} locally
+go run ./cmd/adapterinv --print-json    # full inventory (with line spans) on stdout, no files written
+go run ./cmd/adapterinv --check --min-pure-data-pct=23.0   # CI gates only; reads and writes nothing
 
 # Compile & validate all manifests + docs/adapters/adapter.schema.json + per-adapter README.md files:
 npm --prefix hub run adapter:compile

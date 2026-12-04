@@ -20,12 +20,12 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("adapterinv", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 
-	checkOnly := fs.Bool("check", false, "verify docs/adapters/INVENTORY.{json,md} match generated output byte-for-byte")
+	checkOnly := fs.Bool("check", false, "build the inventory and enforce its gates (e.g. --min-pure-data-pct) without reading or writing any file")
 	minPureDataPct := fs.Float64("min-pure-data-pct", 0, "fail when summary.combinedRoutes.pureDataPct is below this threshold")
 	repoRootFlag := fs.String("repo-root", "", "repository root path (auto-detected when empty)")
 	jsonOutFlag := fs.String("json-out", "", "custom path for INVENTORY.json (defaults to <repo-root>/docs/adapters/INVENTORY.json)")
 	mdOutFlag := fs.String("md-out", "", "custom path for INVENTORY.md (defaults to <repo-root>/docs/adapters/INVENTORY.md)")
-	spansJSONFlag := fs.Bool("spans-json", false, "print Go entry-point line spans for the committed INVENTORY.json as JSON on stdout and exit (no inventory build)")
+	printJSONFlag := fs.Bool("print-json", false, "print the full inventory (line spans included) as JSON on stdout and exit without writing files")
 
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -54,34 +54,40 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		mdPath = filepath.Join(repoRoot, "docs", "adapters", "INVENTORY.md")
 	}
 
-	if *spansJSONFlag {
-		if err := writeEntrySpansJSON(repoRoot, jsonPath, stdout, stderr); err != nil {
-			fmt.Fprintf(stderr, "adapterinv: --spans-json: %v\n", err)
-			return 1
-		}
-		return 0
-	}
-
 	rep, err := BuildInventoryReport(repoRoot)
 	if err != nil {
 		fmt.Fprintf(stderr, "adapterinv: build inventory failed: %v\n", err)
 		return 1
 	}
 
-	// The committed files hold the stable view; line spans and code-size metrics go to the git-ignored *.full.* files.
+	// The inventory is generated output and is not committed (a committed copy conflicted on nearly every main merge
+	// because adapter migrations change per-entry content). Tooling reads it from --print-json; CI enforces the gates
+	// with --check and uploads the generated files as an artifact.
+	if *printJSONFlag {
+		fullJSON, err := marshalDeterministicJSON(rep)
+		if err != nil {
+			fmt.Fprintf(stderr, "adapterinv: marshal full json failed: %v\n", err)
+			return 1
+		}
+		if _, err := stdout.Write(fullJSON); err != nil {
+			fmt.Fprintf(stderr, "adapterinv: --print-json: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+
+	if *checkOnly {
+		return checkInventoryGates(stdout, stderr, rep, *minPureDataPct)
+	}
+
+	// INVENTORY.{json,md} hold the stable view; line spans and code-size metrics go to the *.full.* files. All four
+	// are git-ignored local output.
 	wantJSON, err := marshalDeterministicJSON(stableInventoryView(rep))
 	if err != nil {
 		fmt.Fprintf(stderr, "adapterinv: marshal json failed: %v\n", err)
 		return 1
 	}
 	wantMD := RenderInventoryMarkdown(rep)
-
-	if *checkOnly {
-		if code := checkInventoryFiles(jsonPath, mdPath, wantJSON, wantMD, stdout, stderr, rep, *minPureDataPct); code != 0 {
-			return code
-		}
-		return 0
-	}
 
 	if *minPureDataPct > 0 && rep.Summary.CombinedRoutes.PureDataPct < *minPureDataPct {
 		fmt.Fprintf(stderr, "adapterinv: pure-data route share %.2f%% (%d/%d) is below --min-pure-data-pct=%.2f%%\n",
@@ -136,18 +142,9 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func checkInventoryFiles(jsonPath, mdPath string, wantJSON, wantMD []byte, stdout, stderr io.Writer, rep *InventoryReport, minPureDataPct float64) int {
-	stale := false
-	if err := verifyFileBytes(jsonPath, wantJSON, "docs/adapters/INVENTORY.json", stderr); err != nil {
-		stale = true
-	}
-	if err := verifyFileBytes(mdPath, wantMD, "docs/adapters/INVENTORY.md", stderr); err != nil {
-		stale = true
-	}
-	if stale {
-		fmt.Fprintln(stderr, "adapterinv --check FAILED: run `go run ./cmd/adapterinv` to regenerate inventory artifacts.")
-		return 1
-	}
+// checkInventoryGates enforces the inventory's CI gates on a freshly built report. There is no committed file to
+// compare against, so it reads and writes nothing.
+func checkInventoryGates(stdout, stderr io.Writer, rep *InventoryReport, minPureDataPct float64) int {
 	if minPureDataPct > 0 && rep.Summary.CombinedRoutes.PureDataPct < minPureDataPct {
 		fmt.Fprintf(stderr, "adapterinv --check FAILED: pure-data route share %.2f%% (%d/%d) is below --min-pure-data-pct=%.2f%%\n",
 			rep.Summary.CombinedRoutes.PureDataPct,
@@ -157,7 +154,7 @@ func checkInventoryFiles(jsonPath, mdPath string, wantJSON, wantMD []byte, stdou
 		)
 		return 1
 	}
-	fmt.Fprintf(stdout, "OK: adapter inventory is fresh (%d adapters, %d routes, %d Go entry points).\n",
+	fmt.Fprintf(stdout, "OK: adapter inventory gates pass (%d adapters, %d routes, %d Go entry points).\n",
 		rep.Summary.TotalAdapters, rep.Summary.CombinedRoutes.Total, rep.Summary.DistinctEntryPoints.Total)
 	return 0
 }
@@ -171,21 +168,6 @@ func marshalDeterministicJSON(v any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.ReplaceAll(buf.Bytes(), []byte("\r\n"), []byte("\n")), nil
-}
-
-func verifyFileBytes(path string, want []byte, label string, stderr io.Writer) error {
-	got, err := os.ReadFile(path)
-	if err != nil {
-		fmt.Fprintf(stderr, "STALE: %s cannot be read: %v\n", label, err)
-		return err
-	}
-	if bytes.Equal(got, want) {
-		return nil
-	}
-	line, detail := firstDiffLine(got, want)
-	fmt.Fprintf(stderr, "STALE: %s differs from generated output at line %d (%s; got %d bytes, want %d bytes)\n",
-		label, line, detail, len(got), len(want))
-	return fmt.Errorf("%s is stale", label)
 }
 
 func firstDiffLine(a, b []byte) (int, string) {
@@ -226,7 +208,7 @@ func detectRepoRoot(start string) (string, error) {
 	return "", fmt.Errorf("could not locate internal/extract/manifests/compiled.json from %s", abs)
 }
 
-// fullInventoryPath maps INVENTORY.json -> INVENTORY.full.json (and .md likewise) next to the committed file.
+// fullInventoryPath maps INVENTORY.json -> INVENTORY.full.json (and .md likewise) next to the stable file.
 func fullInventoryPath(p string) string {
 	ext := filepath.Ext(p)
 	return strings.TrimSuffix(p, ext) + ".full" + ext

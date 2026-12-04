@@ -10,9 +10,11 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	t.Parallel()
 
 	repoRoot := filepath.Join("..", "..")
+	// The inventory is generated, not committed, so the Go-symbol enrichment gets it from adapterinv.
+	inv := generatedInventory(t)
 
 	// 1. Pure-data URL trace: rubygems.org
-	rubyRep, err := WhereAdapter("https://rubygems.org/gems/rails", AdapterWhereOptions{RepoRoot: repoRoot})
+	rubyRep, err := WhereAdapter("https://rubygems.org/gems/rails", AdapterWhereOptions{RepoRoot: repoRoot, InventoryJSON: inv})
 	if err != nil {
 		t.Fatalf("WhereAdapter(rubygems URL): %v", err)
 	}
@@ -35,7 +37,7 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	}
 
 	// 2. Legacy filename != manifest.id check: npmjs.com -> npm-registry -> adapter.yaml or manifests/npm.yaml
-	npmRep, err := WhereAdapter("https://www.npmjs.com/package/react", AdapterWhereOptions{RepoRoot: repoRoot})
+	npmRep, err := WhereAdapter("https://www.npmjs.com/package/react", AdapterWhereOptions{RepoRoot: repoRoot, InventoryJSON: inv})
 	if err != nil {
 		t.Fatalf("WhereAdapter(npmjs URL): %v", err)
 	}
@@ -48,7 +50,7 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	}
 
 	// 3. Go-backed URL trace with INVENTORY.json Go symbol resolution
-	congressRep, err := WhereAdapter("https://www.congress.gov/bill/118th-congress/house-bill/50", AdapterWhereOptions{RepoRoot: repoRoot})
+	congressRep, err := WhereAdapter("https://www.congress.gov/bill/118th-congress/house-bill/50", AdapterWhereOptions{RepoRoot: repoRoot, InventoryJSON: inv})
 	if err != nil {
 		t.Fatalf("WhereAdapter(congress URL): %v", err)
 	}
@@ -65,7 +67,7 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	}
 
 	// 4. Skipped route reason trace on non-matching path under claimed host
-	skipRep, err := WhereAdapter("https://rubygems.org/", AdapterWhereOptions{RepoRoot: repoRoot})
+	skipRep, err := WhereAdapter("https://rubygems.org/", AdapterWhereOptions{RepoRoot: repoRoot, InventoryJSON: inv})
 	if err != nil {
 		t.Fatalf("WhereAdapter(rubygems root): %v", err)
 	}
@@ -77,7 +79,7 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	}
 
 	// 5. Identifier lookup by mode name and Go function name
-	modeRep, err := WhereAdapter("congress_gov_json", AdapterWhereOptions{RepoRoot: repoRoot})
+	modeRep, err := WhereAdapter("congress_gov_json", AdapterWhereOptions{RepoRoot: repoRoot, InventoryJSON: inv})
 	if err != nil {
 		t.Fatalf("WhereAdapter(congress_gov_json): %v", err)
 	}
@@ -88,7 +90,7 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 		t.Fatalf("expected congress_gov_json in text output:\n%s", FormatAdapterWhereText(modeRep))
 	}
 
-	fnRep, err := WhereAdapter("FormatBigCartelJSON", AdapterWhereOptions{RepoRoot: repoRoot})
+	fnRep, err := WhereAdapter("FormatBigCartelJSON", AdapterWhereOptions{RepoRoot: repoRoot, InventoryJSON: inv})
 	if err != nil {
 		t.Fatalf("WhereAdapter(FormatBigCartelJSON): %v", err)
 	}
@@ -97,7 +99,7 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 	}
 
 	// 6. Unknown identifier returns clean error
-	if _, err := WhereAdapter("nonexistent_formatter_xyz_999", AdapterWhereOptions{RepoRoot: repoRoot}); err == nil {
+	if _, err := WhereAdapter("nonexistent_formatter_xyz_999", AdapterWhereOptions{RepoRoot: repoRoot, InventoryJSON: inv}); err == nil {
 		t.Fatal("expected error for unknown formatter/adapter identifier")
 	}
 }

@@ -82,8 +82,20 @@ jobs:
           CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go vet ./...
           CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go vet ./...
 
-      - name: Verify Adapter Inventory Freshness
+      # The adapter inventory is generated, never committed (a committed copy conflicted on nearly every main merge).
+      # CI enforces its gates, then publishes the generated INVENTORY{,.full}.{json,md} as a downloadable artifact.
+      - name: Adapter inventory gates
         run: go run ./cmd/adapterinv --check --min-pure-data-pct=23.0
+
+      - name: Generate adapter inventory
+        run: go run ./cmd/adapterinv
+
+      - name: Upload adapter inventory
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: adapter-inventory
+          path: docs/adapters/INVENTORY*
+          if-no-files-found: error
 
       - name: Run staticcheck & govulncheck (pinned Go 1.27-compatible versions)
         run: |

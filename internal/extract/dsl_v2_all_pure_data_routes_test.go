@@ -266,7 +266,7 @@ var dslV2RoutesWithoutRecordedPayload = map[string]string{
 }
 
 // TestAllPureDataRoutesV1ToV2ByteIdentical covers EVERY pure-data route in `compiled.json`, computed with the same
-// rules as `cmd/adapterinv` (so the total must equal `docs/adapters/INVENTORY.json` summary.combinedRoutes.pureData):
+// rules as `cmd/adapterinv` (so the total must equal the generated inventory's summary.combinedRoutes.pureData):
 //
 //   - DSL v1 pure-data routes (twin + html): translated to `dsl: 2`, run on a synthesized matching URL and payload
 //     through BOTH engines, and asserted non-empty and byte-identical.
@@ -490,7 +490,7 @@ func TestAllPureDataRoutesV1ToV2ByteIdentical(t *testing.T) {
 
 	want := inventoryPureDataRouteCount(t)
 	if total != want {
-		t.Fatalf("pure-data route count %d (dsl:1 %d twin + %d html, dsl:2 %d twin + %d html) != docs/adapters/INVENTORY.json summary.combinedRoutes.pureData %d; regenerate with `go run ./cmd/adapterinv` or align the pure-data rules",
+		t.Fatalf("pure-data route count %d (dsl:1 %d twin + %d html, dsl:2 %d twin + %d html) != adapterinv summary.combinedRoutes.pureData %d; align the pure-data rules with cmd/adapterinv",
 			total, v1Twin, v1HTML, v2Twin, v2HTML, want)
 	}
 }
@@ -519,10 +519,7 @@ func dslV2TwinRouteIndex(t *testing.T, label string, m *DeclarativeAdapterManife
 
 func inventoryPureDataRouteCount(t *testing.T) int {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", "adapters", "INVENTORY.json"))
-	if err != nil {
-		t.Fatalf("ReadFile(docs/adapters/INVENTORY.json): %v", err)
-	}
+	raw := generatedInventory(t)
 	var inv struct {
 		Summary struct {
 			CombinedRoutes struct {
@@ -531,10 +528,10 @@ func inventoryPureDataRouteCount(t *testing.T) int {
 		} `json:"summary"`
 	}
 	if err := json.Unmarshal(raw, &inv); err != nil {
-		t.Fatalf("Unmarshal(docs/adapters/INVENTORY.json): %v", err)
+		t.Fatalf("Unmarshal(adapterinv --print-json): %v", err)
 	}
 	if inv.Summary.CombinedRoutes.PureData == nil {
-		t.Fatalf("docs/adapters/INVENTORY.json has no summary.combinedRoutes.pureData")
+		t.Fatalf("adapterinv --print-json has no summary.combinedRoutes.pureData")
 	}
 	return *inv.Summary.CombinedRoutes.PureData
 }

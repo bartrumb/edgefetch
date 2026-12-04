@@ -20,7 +20,7 @@ Extracts K-12 school district news feeds, events, and announcements from Edlio (
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `edlio-thrillshare` | `*` | `legacy/edlio_thrillshare_html` ([wave3EduExtractEdlioThrillshareHTML](../../../wave3_edu.go#L1000-L1119)) | Migrate me: `needs-primitive:array-filter` — Linear <script>/<style>/<svg> stripper + balanced multi-class card scanner required to meet <25ms latency budget on 1.5 MiB district HTML. |
+| `html` | `edlio-thrillshare` | `*` | `legacy/edlio_thrillshare_html` ([wave3EduExtractEdlioThrillshareHTML](../../../wave3_edu.go#L998-L1117)) | Migrate me: `needs-primitive:array-filter` — Linear <script>/<style>/<svg> stripper + balanced multi-class card scanner required to meet <25ms latency budget on 1.5 MiB district HTML. |
 
 ## Fixtures & Testing
 

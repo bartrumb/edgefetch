@@ -17,7 +17,7 @@ Extracts Council of the Inspectors General on Integrity and Efficiency (CIGIE) I
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `oversight-gov` | `*` | `legacy/oversight_gov_html` ([wave3K1ExtractOversightHTML](../../../wave3_regulators.go#L2009-L2096)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `oversight-gov` | `*` | `legacy/oversight_gov_html` ([wave3K1ExtractOversightHTML](../../../wave3_regulators.go#L1832-L1919)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

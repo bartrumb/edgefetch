@@ -18,7 +18,7 @@ USPTO Open Data Portal (api.uspto.gov) patent application and PatentsView API JS
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `uspto-patentsview#twin-0` | hosts: `api.uspto.gov`, prefix: `/api/v1/patent/` | `legacy/uspto_patentsview_json` ([wave2cIpFormatPatentsViewJSON](../../../wave2c_ip_archives.go#L485-L737)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures. |
+| `twin` | `uspto-patentsview#twin-0` | hosts: `api.uspto.gov`, prefix: `/api/v1/patent/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `uspto-patentsview#twin-1` | hosts: `api.patentsview.org`, prefix: `/api/v1/` | `legacy/uspto_patentsview_json` ([wave2cIpFormatPatentsViewJSON](../../../wave2c_ip_archives.go#L485-L737)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures. |
 | `twin` | `uspto-patentsview#twin-2` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patent/{patentId}` | `legacy/uspto_patentsview_json` ([wave2cIpFormatPatentsViewJSON](../../../wave2c_ip_archives.go#L485-L737)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures. |
 | `twin` | `uspto-patentsview#twin-3` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patents/{patentId}` | `legacy/uspto_patentsview_json` ([wave2cIpFormatPatentsViewJSON](../../../wave2c_ip_archives.go#L485-L737)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures. |
@@ -27,6 +27,7 @@ USPTO Open Data Portal (api.uspto.gov) patent application and PatentsView API JS
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/multi-application.json`](./fixtures/multi-application.json)
 
 ```bash
 npm --prefix hub run adapter:test -- uspto-patentsview

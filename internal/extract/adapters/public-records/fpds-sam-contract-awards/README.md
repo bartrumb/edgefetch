@@ -19,7 +19,7 @@ Extracts keyless FPDS Atom XML contract award feeds (FEEDNAME=PUBLIC) and key-au
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fpds-sam-contract-awards#twin-0` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/FEEDS/ATOM` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L123-L128)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds. |
+| `twin` | `fpds-sam-contract-awards#twin-0` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/FEEDS/ATOM` | Pure Data (`DSL v2`, `text` twin) | - |
 | `twin` | `fpds-sam-contract-awards#twin-1` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `q` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L123-L128)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds. |
 | `twin` | `fpds-sam-contract-awards#twin-2` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `s` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L123-L128)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds. |
 | `twin` | `fpds-sam-contract-awards#twin-3` | hosts: `api.sam.gov`, prefix: `/contract-awards` | `legacy/fpds_sam_awards_json` ([wave2cMoneyFormatSAMAwardsJSON](../../../wave2c_money.go#L1470-L1565)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.sam.gov API key for /contract-awards/v1/search; route has no committed twin fixture. |
@@ -28,6 +28,7 @@ Extracts keyless FPDS Atom XML contract award feeds (FEEDNAME=PUBLIC) and key-au
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/multi-entry.json`](./fixtures/multi-entry.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fpds-sam-contract-awards

@@ -19,7 +19,7 @@ Extracts FTC Legal Library cases, proceedings, matter numbers, and Hart-Scott-Ro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ftc-cases` | `*` | `legacy/ftc_cases_html` ([wave3K1ExtractFTCHTML](../../../wave3_regulators.go#L1176-L1255)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `ftc-cases` | `*` | `legacy/ftc_cases_html` ([wave3K1ExtractFTCHTML](../../../wave3_regulators.go#L1172-L1251)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

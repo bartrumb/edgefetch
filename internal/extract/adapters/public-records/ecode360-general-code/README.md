@@ -18,7 +18,7 @@ HTML extractor for General Code eCode360 municipal ordinances, chapters, and sta
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ecode360-general-code` | `*` | `legacy/ecode360_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L3297-L3384)) | Migrate me: `needs-primitive:html-select-all` — Shares 88-line wave2cLawExtractMunicipalCodeHTML helper across 3 municipal-code adapters (YAML replacement exceeds Go lines). |
+| `html` | `ecode360-general-code` | `*` | `legacy/ecode360_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L3077-L3164)) | Migrate me: `needs-primitive:html-select-all` — Shares 88-line wave2cLawExtractMunicipalCodeHTML helper across 3 municipal-code adapters (YAML replacement exceeds Go lines). |
 
 ## Fixtures & Testing
 

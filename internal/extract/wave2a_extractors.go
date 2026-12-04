@@ -190,11 +190,11 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 	case "yotpo_reviews":
 		return formatYotpoReviewsJSON(parsed, origURL)
 	case "stockist_locations":
-		return formatLocatorEnvelopeJSON(parsed, origURL, "locations", "stores")
+		return formatAdapterDSLV2CompanionJSON("stockist", rawBytes, origURL)
 	case "storemapper_locations":
-		return formatLocatorEnvelopeJSON(parsed, origURL, "stores", "locations")
+		return formatAdapterDSLV2CompanionJSON("storemapper", rawBytes, origURL)
 	case "storerocket_locations":
-		return formatStoreRocketLocationsJSON(parsed, origURL)
+		return formatAdapterDSLV2CompanionJSON("storerocket", rawBytes, origURL)
 	case "yext_locator":
 		return formatYextLocatorJSON(parsed, origURL)
 	case "khoros_message":
@@ -874,33 +874,21 @@ func formatLocationsCommon(rawLocs []any, origURL string) (*DeclarativeFormatted
 	return outDoc, true
 }
 
-func formatLocatorEnvelopeJSON(parsed any, origURL, primaryKey, secondaryKey string) (*DeclarativeFormattedDoc, bool) {
-	switch v := parsed.(type) {
-	case []any:
-		return formatLocationsCommon(v, origURL)
-	case map[string]any:
-		if items, ok := v[primaryKey].([]any); ok {
-			return formatLocationsCommon(items, origURL)
-		}
-		if items, ok := v[secondaryKey].([]any); ok {
-			return formatLocationsCommon(items, origURL)
-		}
+// formatAdapterDSLV2CompanionJSON runs the first `dslV2` twin route of a registered adapter. Platform
+// companion modes (and the WASM format_wave2a_json entry) use it so they share one DSL spec with the
+// adapter's own routes instead of a duplicate Go formatter.
+func formatAdapterDSLV2CompanionJSON(adapterID string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
 	}
-	return nil, false
-}
-
-func formatStoreRocketLocationsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch v := parsed.(type) {
-	case []any:
-		return formatLocationsCommon(v, origURL)
-	case map[string]any:
-		if res, okR := v["results"].(map[string]any); okR {
-			if locs, okL := res["locations"].([]any); okL {
-				return formatLocationsCommon(locs, origURL)
-			}
-		}
-		if locs, okL := v["locations"].([]any); okL {
-			return formatLocationsCommon(locs, origURL)
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		if spec := m.Routes[i].DSLV2; spec != nil {
+			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
 		}
 	}
 	return nil, false

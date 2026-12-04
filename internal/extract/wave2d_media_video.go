@@ -101,6 +101,7 @@ func IsWave2dMediaVideoJSONMode(mode string) bool {
 	case "nyt_api_json",
 		"medium_json",
 		"newsletter_ghost_json",
+		"apple_podcast_lookup_json", // runs the podcasts-apple-lookup adapter's dslV2 route (PRIMITIVES-RFC P1)
 		"twitch_kick_json",
 		"rumble_odysee_json":
 		return true
@@ -166,10 +167,15 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 		}
 	}
 
+	if mode == "apple_podcast_lookup_json" {
+		// Migrated to the podcasts-apple-lookup adapter's dslV2 spec (PRIMITIVES-RFC P1). The mode name stays so packs
+		// and manifests that still say `uses: legacy/apple_podcast_lookup_json` (the frozen pack baseline) validate.
+		return formatAdapterDSLV2CompanionJSON("podcasts-apple-lookup", payload, origURL)
+	}
 	if mode == "nyt_api_json" {
 		// Migrated to the nyt-api adapter's dslV2 spec (PRIMITIVES-RFC P2). The mode name stays so packs and
 		// manifests that still say `uses: legacy/nyt_api_json` keep validating.
-		return wave2dAdapterDSLV2Doc("nyt-api", payload, origURL)
+		return formatAdapterDSLV2CompanionJSON("nyt-api", payload, origURL)
 	}
 
 	parsed, ok := decodeJSONWithNumbers(payload)
@@ -587,26 +593,6 @@ func wave2dHostMatchesAny(host string, targets ...string) bool {
 }
 
 // ── #150 NYT API JSON ───────────────────────────────────────────────────────────────────────────
-
-// wave2dAdapterDSLV2Doc runs the first `dslV2` twin route of a registered adapter, so a migrated legacy mode
-// shares one DSL spec with the adapter's own routes instead of a duplicate Go formatter (PRIMITIVES-RFC P2).
-// TODO(dsl-p10): fold into formatAdapterDSLV2CompanionJSON once #329 lands; it is the same lookup.
-func wave2dAdapterDSLV2Doc(adapterID string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
-	reg := loadRegistry()
-	if reg == nil || reg.byID == nil {
-		return nil, false
-	}
-	m := reg.byID[adapterID]
-	if m == nil {
-		return nil, false
-	}
-	for i := range m.Routes {
-		if spec := m.Routes[i].DSLV2; spec != nil {
-			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
-		}
-	}
-	return nil, false
-}
 
 // ── #153 Medium JSON (after linear anti-XSSI strip) ─────────────────────────────────────────────
 

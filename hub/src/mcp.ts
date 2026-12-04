@@ -1242,7 +1242,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
           strictPay: {
             type: 'boolean',
             default: false,
-            description: 'When true and minBase is set, exclude postings that do not list compensation.',
+            description:
+              'When true and minBase is set, exclude postings that do not list compensation. Matching postings whose pay could not be checked (past the detail-enrichment limit) are returned with payVerified: false and counted in payUnverifiedCount.',
           },
           postedWithinDays: { type: 'integer', minimum: 1, maximum: 365, description: 'Keep postings published within the last N days.' },
           limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },

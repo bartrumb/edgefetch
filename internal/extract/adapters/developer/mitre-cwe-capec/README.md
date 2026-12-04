@@ -19,9 +19,9 @@ Extracts Common Weakness Enumeration (CWE) JSON from cwe-api.mitre.org and XHTML
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `mitre-cwe-capec#twin-0` | hosts: `cwe-api.mitre.org`, prefix: `/api/v1/` | `legacy/mitre_cwe_json` ([wave3SecFormatMitreCWEJSON](../../../wave3_security_intel.go#L1453-L1603)) | Migrate me: `needs-primitive:multi-shape-dispatch` — cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate. |
-| `twin` | `mitre-cwe-capec#twin-1` | hosts: `cwe.mitre.org`, `/data/definitions/{cweId}` | `legacy/mitre_cwe_json` ([wave3SecFormatMitreCWEJSON](../../../wave3_security_intel.go#L1453-L1603)) | Migrate me: `needs-primitive:multi-shape-dispatch` — cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate. |
-| `html` | `mitre-cwe-capec` | hosts: `cwe.mitre.org, capec.mitre.org` | `legacy/mitre_cwe_capec_html` ([wave3SecExtractMitreCWECAPECHTML](../../../wave3_security_intel.go#L1605-L1652)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts MITRE CWE/CAPEC sections with IncludeImages=false to strip expand/collapse UI icons and diagram images. |
+| `twin` | `mitre-cwe-capec#twin-0` | hosts: `cwe-api.mitre.org`, prefix: `/api/v1/` | `legacy/mitre_cwe_json` ([wave3SecFormatMitreCWEJSON](../../../wave3_security_intel.go#L1459-L1609)) | Migrate me: `needs-primitive:multi-shape-dispatch` — cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate. |
+| `twin` | `mitre-cwe-capec#twin-1` | hosts: `cwe.mitre.org`, `/data/definitions/{cweId}` | `legacy/mitre_cwe_json` ([wave3SecFormatMitreCWEJSON](../../../wave3_security_intel.go#L1459-L1609)) | Migrate me: `needs-primitive:multi-shape-dispatch` — cwe-api.mitre.org/robots.txt is unreachable preventing secondary route fixture recording; kept on Go legacy formatter per fixture gate. |
+| `html` | `mitre-cwe-capec` | hosts: `cwe.mitre.org, capec.mitre.org` | `legacy/mitre_cwe_capec_html` ([wave3SecExtractMitreCWECAPECHTML](../../../wave3_security_intel.go#L1611-L1658)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts MITRE CWE/CAPEC sections with IncludeImages=false to strip expand/collapse UI icons and diagram images. |
 
 ## Fixtures & Testing
 

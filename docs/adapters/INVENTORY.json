@@ -40,8 +40,8 @@
     "extractPackageStats": {
       "files": 85,
       "functions": 2935,
-      "loc": 166447,
-      "bytes": 5020998
+      "loc": 166466,
+      "bytes": 5022357
     },
     "catalogPackageStats": {
       "files": 20,
@@ -52,8 +52,8 @@
     "waveFilesStats": {
       "extractWaveFiles": 40,
       "extractWaveFunctions": 1608,
-      "extractWaveLoc": 93244,
-      "extractWaveBytes": 2862456,
+      "extractWaveLoc": 93263,
+      "extractWaveBytes": 2863815,
       "extractRound2Files": 5,
       "extractRound2Functions": 61,
       "extractRound2Loc": 2577,
@@ -204,8 +204,8 @@
         {
           "file": "internal/extract/wave2d_media_video.go",
           "functions": 48,
-          "loc": 2220,
-          "bytes": 66568
+          "loc": 2227,
+          "bytes": 67031
         },
         {
           "file": "internal/extract/wave2d_retail.go",
@@ -276,8 +276,8 @@
         {
           "file": "internal/extract/wave3_media_lyrics.go",
           "functions": 47,
-          "loc": 3464,
-          "bytes": 113528
+          "loc": 3470,
+          "bytes": 114000
         },
         {
           "file": "internal/extract/wave3_prop_rest_ir.go",
@@ -318,8 +318,8 @@
         {
           "file": "internal/extract/wave3_security_intel.go",
           "functions": 59,
-          "loc": 3175,
-          "bytes": 94068
+          "loc": 3181,
+          "bytes": 94492
         },
         {
           "file": "internal/extract/wave3_social_creator.go",
@@ -435,8 +435,8 @@
       "rank": 1,
       "primitive": "multi-shape-dispatch",
       "description": "Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack)",
-      "formattersRequiring": 214,
-      "routesRequiring": 371,
+      "formattersRequiring": 215,
+      "routesRequiring": 374,
       "soloUnlockFormatters": 36,
       "soloUnlockRoutes": 67,
       "cumulativeStep": 1,
@@ -3440,7 +3440,7 @@
         "function": "wave3SecExtractCISAKEVHTML",
         "kind": "htmlMode",
         "file": "internal/extract/wave3_security_intel.go",
-        "lines": "838-909",
+        "lines": "844-915",
         "emittedLabel": "needs-primitive:negative-shell-guard",
         "missingPrimitives": [
           "negative-shell-guard"
@@ -3689,7 +3689,7 @@
         "function": "wave3SecFormatExploitDBCSV",
         "kind": "textMode",
         "file": "internal/extract/wave3_security_intel.go",
-        "lines": "2501-2600",
+        "lines": "2507-2606",
         "emittedLabel": "needs-primitive:csv-tsv-table",
         "missingPrimitives": [
           "csv-tsv-table",
@@ -9168,8 +9168,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2884,
-      "endLine": 3090,
+      "startLine": 2890,
+      "endLine": 3096,
       "loc": 207,
       "reachableLoc": 207,
       "docComment": "",
@@ -9726,8 +9726,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 3108,
-      "endLine": 3168,
+      "startLine": 3114,
+      "endLine": 3174,
       "loc": 61,
       "reachableLoc": 106,
       "modeHelpers": [
@@ -12857,8 +12857,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1989,
-      "endLine": 2085,
+      "startLine": 1996,
+      "endLine": 2092,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -13010,8 +13010,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1572,
-      "endLine": 1704,
+      "startLine": 1579,
+      "endLine": 1711,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -14701,8 +14701,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2795,
-      "endLine": 2813,
+      "startLine": 2801,
+      "endLine": 2819,
       "loc": 19,
       "reachableLoc": 19,
       "docComment": "",
@@ -15740,8 +15740,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2060,
-      "endLine": 2109,
+      "startLine": 2066,
+      "endLine": 2115,
       "loc": 50,
       "reachableLoc": 50,
       "docComment": "",
@@ -16053,8 +16053,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 838,
-      "endLine": 909,
+      "startLine": 844,
+      "endLine": 915,
       "loc": 72,
       "reachableLoc": 72,
       "docComment": "",
@@ -20219,8 +20219,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1849,
-      "endLine": 1879,
+      "startLine": 1855,
+      "endLine": 1885,
       "loc": 31,
       "reachableLoc": 31,
       "docComment": "",
@@ -21124,8 +21124,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1831,
-      "endLine": 1880,
+      "startLine": 1837,
+      "endLine": 1886,
       "loc": 50,
       "reachableLoc": 50,
       "docComment": "",
@@ -25023,8 +25023,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2602,
-      "endLine": 2667,
+      "startLine": 2608,
+      "endLine": 2673,
       "loc": 66,
       "reachableLoc": 72,
       "modeHelpers": [
@@ -29065,8 +29065,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 3132,
-      "endLine": 3464,
+      "startLine": 3138,
+      "endLine": 3470,
       "loc": 333,
       "reachableLoc": 405,
       "modeHelpers": [
@@ -34472,8 +34472,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1100,
-      "endLine": 1197,
+      "startLine": 1106,
+      "endLine": 1203,
       "loc": 98,
       "reachableLoc": 98,
       "docComment": "",
@@ -35996,8 +35996,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1989,
-      "endLine": 2085,
+      "startLine": 1996,
+      "endLine": 2092,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -38117,8 +38117,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1572,
-      "endLine": 1704,
+      "startLine": 1579,
+      "endLine": 1711,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -38924,8 +38924,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1397,
-      "endLine": 1449,
+      "startLine": 1403,
+      "endLine": 1455,
       "loc": 53,
       "reachableLoc": 53,
       "docComment": "",
@@ -39248,8 +39248,8 @@
         "Wave3SecurityIntelRunHTML"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1605,
-      "endLine": 1652,
+      "startLine": 1611,
+      "endLine": 1658,
       "loc": 48,
       "reachableLoc": 62,
       "modeHelpers": [
@@ -41120,8 +41120,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1591,
-      "endLine": 1639,
+      "startLine": 1597,
+      "endLine": 1645,
       "loc": 49,
       "reachableLoc": 49,
       "docComment": "",
@@ -42370,8 +42370,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1572,
-      "endLine": 1704,
+      "startLine": 1579,
+      "endLine": 1711,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -42519,8 +42519,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1572,
-      "endLine": 1704,
+      "startLine": 1579,
+      "endLine": 1711,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -43988,8 +43988,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1572,
-      "endLine": 1704,
+      "startLine": 1579,
+      "endLine": 1711,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -44373,8 +44373,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1572,
-      "endLine": 1704,
+      "startLine": 1579,
+      "endLine": 1711,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -47593,8 +47593,8 @@
         "Wave2dMediaVideoRunHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1799,
-      "endLine": 1983,
+      "startLine": 1806,
+      "endLine": 1990,
       "loc": 185,
       "reachableLoc": 235,
       "modeHelpers": [
@@ -51082,8 +51082,8 @@
         "Wave2dMediaVideoRunHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2215,
-      "endLine": 2220,
+      "startLine": 2222,
+      "endLine": 2227,
       "loc": 6,
       "reachableLoc": 12,
       "modeHelpers": [
@@ -54615,8 +54615,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2447,
-      "endLine": 2530,
+      "startLine": 2453,
+      "endLine": 2536,
       "loc": 84,
       "reachableLoc": 84,
       "docComment": "",
@@ -57618,8 +57618,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2128,
-      "endLine": 2210,
+      "startLine": 2134,
+      "endLine": 2216,
       "loc": 83,
       "reachableLoc": 83,
       "docComment": "",
@@ -61803,8 +61803,8 @@
         "Wave3MediaLyricsRunHTML"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 895,
-      "endLine": 1002,
+      "startLine": 901,
+      "endLine": 1008,
       "loc": 108,
       "reachableLoc": 108,
       "docComment": "",
@@ -62678,8 +62678,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1989,
-      "endLine": 2085,
+      "startLine": 1996,
+      "endLine": 2092,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -66133,8 +66133,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1989,
-      "endLine": 2085,
+      "startLine": 1996,
+      "endLine": 2092,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -67226,8 +67226,8 @@
         "Wave2dMediaVideoRunHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2087,
-      "endLine": 2095,
+      "startLine": 2094,
+      "endLine": 2102,
       "loc": 9,
       "reachableLoc": 18,
       "modeHelpers": [
@@ -67618,8 +67618,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1572,
-      "endLine": 1704,
+      "startLine": 1579,
+      "endLine": 1711,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -71687,8 +71687,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2678,
-      "endLine": 2793,
+      "startLine": 2684,
+      "endLine": 2799,
       "loc": 116,
       "reachableLoc": 116,
       "docComment": "",
@@ -72095,8 +72095,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 592,
-      "endLine": 727,
+      "startLine": 598,
+      "endLine": 733,
       "loc": 136,
       "reachableLoc": 151,
       "modeHelpers": [
@@ -73788,8 +73788,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1656,
-      "endLine": 1847,
+      "startLine": 1662,
+      "endLine": 1853,
       "loc": 192,
       "reachableLoc": 192,
       "docComment": "",
@@ -74343,8 +74343,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1643,
-      "endLine": 1829,
+      "startLine": 1649,
+      "endLine": 1835,
       "loc": 187,
       "reachableLoc": 187,
       "docComment": "",
@@ -77909,8 +77909,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 913,
-      "endLine": 1011,
+      "startLine": 919,
+      "endLine": 1017,
       "loc": 99,
       "reachableLoc": 99,
       "docComment": "",
@@ -79853,8 +79853,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2756,
-      "endLine": 2880,
+      "startLine": 2762,
+      "endLine": 2886,
       "loc": 125,
       "reachableLoc": 125,
       "docComment": "",
@@ -81353,8 +81353,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2364,
-      "endLine": 2445,
+      "startLine": 2370,
+      "endLine": 2451,
       "loc": 82,
       "reachableLoc": 82,
       "docComment": "",
@@ -82498,8 +82498,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1453,
-      "endLine": 1603,
+      "startLine": 1459,
+      "endLine": 1609,
       "loc": 151,
       "reachableLoc": 151,
       "docComment": "",
@@ -82996,8 +82996,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1401,
-      "endLine": 1589,
+      "startLine": 1407,
+      "endLine": 1595,
       "loc": 189,
       "reachableLoc": 189,
       "docComment": "",
@@ -83826,8 +83826,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 860,
-      "endLine": 980,
+      "startLine": 867,
+      "endLine": 987,
       "loc": 121,
       "reachableLoc": 121,
       "docComment": "",
@@ -85424,8 +85424,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 587,
-      "endLine": 693,
+      "startLine": 594,
+      "endLine": 700,
       "loc": 107,
       "reachableLoc": 107,
       "docComment": "",
@@ -86982,8 +86982,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1884,
-      "endLine": 2017,
+      "startLine": 1890,
+      "endLine": 2023,
       "loc": 134,
       "reachableLoc": 134,
       "docComment": "",
@@ -87717,8 +87717,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2817,
-      "endLine": 2894,
+      "startLine": 2823,
+      "endLine": 2900,
       "loc": 78,
       "reachableLoc": 78,
       "docComment": "",
@@ -87826,8 +87826,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2922,
-      "endLine": 3077,
+      "startLine": 2928,
+      "endLine": 3083,
       "loc": 156,
       "reachableLoc": 181,
       "modeHelpers": [
@@ -88780,8 +88780,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1142,
-      "endLine": 1278,
+      "startLine": 1149,
+      "endLine": 1285,
       "loc": 137,
       "reachableLoc": 151,
       "modeHelpers": [
@@ -90043,8 +90043,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2214,
-      "endLine": 2362,
+      "startLine": 2220,
+      "endLine": 2368,
       "loc": 149,
       "reachableLoc": 149,
       "docComment": "",
@@ -91162,8 +91162,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2021,
-      "endLine": 2126,
+      "startLine": 2027,
+      "endLine": 2132,
       "loc": 106,
       "reachableLoc": 106,
       "docComment": "",
@@ -92059,8 +92059,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 2534,
-      "endLine": 2752,
+      "startLine": 2540,
+      "endLine": 2758,
       "loc": 219,
       "reachableLoc": 219,
       "docComment": "",
@@ -92609,8 +92609,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 697,
-      "endLine": 893,
+      "startLine": 703,
+      "endLine": 899,
       "loc": 197,
       "reachableLoc": 197,
       "docComment": "",
@@ -93587,8 +93587,8 @@
         "FormatWave3MediaLyricsJSONDoc"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 1201,
-      "endLine": 1397,
+      "startLine": 1207,
+      "endLine": 1403,
       "loc": 197,
       "reachableLoc": 197,
       "docComment": "",
@@ -93716,8 +93716,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 986,
-      "endLine": 1138,
+      "startLine": 993,
+      "endLine": 1145,
       "loc": 153,
       "reachableLoc": 153,
       "docComment": "",
@@ -95571,8 +95571,8 @@
         "FormatWave3SecurityIntelJSONDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2113,
-      "endLine": 2354,
+      "startLine": 2119,
+      "endLine": 2360,
       "loc": 242,
       "reachableLoc": 242,
       "docComment": "",
@@ -97546,8 +97546,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1928,
-      "endLine": 2058,
+      "startLine": 1934,
+      "endLine": 2064,
       "loc": 131,
       "reachableLoc": 175,
       "modeHelpers": [
@@ -97669,8 +97669,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 729,
-      "endLine": 836,
+      "startLine": 735,
+      "endLine": 842,
       "loc": 108,
       "reachableLoc": 123,
       "modeHelpers": [
@@ -98446,8 +98446,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2501,
-      "endLine": 2600,
+      "startLine": 2507,
+      "endLine": 2606,
       "loc": 100,
       "reachableLoc": 100,
       "docComment": "",
@@ -98530,8 +98530,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1928,
-      "endLine": 2058,
+      "startLine": 1934,
+      "endLine": 2064,
       "loc": 131,
       "reachableLoc": 175,
       "modeHelpers": [
@@ -99987,8 +99987,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave3_media_lyrics.go",
-      "startLine": 397,
-      "endLine": 409,
+      "startLine": 403,
+      "endLine": 415,
       "loc": 13,
       "reachableLoc": 109,
       "modeHelpers": [
@@ -100333,8 +100333,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 195,
-      "endLine": 220,
+      "startLine": 202,
+      "endLine": 227,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -100375,6 +100375,8 @@
         "escapeDangerousRawHTMLOutsideFencesDeclGo",
         "escapeDeclMarkdownBrackets",
         "escapeDeclarativeGFMCell",
+        "formatAdapterDSLV2CompanionJSON",
+        "formatDSLV2TwinRouteGo",
         "formatDeclarativeGFMTable",
         "hasBackslashInAuthoritySchemaGo",
         "hasDisallowedURLSchemePrefixSchemaGo",
@@ -100382,6 +100384,7 @@
         "isSafePublicHTTPSFeedURL",
         "jsonScalarToString",
         "jsonValueToFloat",
+        "loadRegistry",
         "neutralizeAllUnsafeMarkdownLinksLinearGo",
         "normalizeAndValidatePublicHTTPSURLSchemaGo",
         "normalizeMarkdownLineEndings",
@@ -100470,10 +100473,10 @@
         "FormatWave2dMediaVideoTextDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 150,
-      "endLine": 192,
-      "loc": 43,
-      "reachableLoc": 243,
+      "startLine": 151,
+      "endLine": 199,
+      "loc": 49,
+      "reachableLoc": 250,
       "modeHelpers": [
         "IsWave2dMediaVideoJSONMode",
         "wave2dFormatMediumJSON",
@@ -100511,18 +100514,24 @@
         "decodeBasicEntitiesSchemaGo",
         "decodeJSONWithNumbers",
         "decodeMarkdownProseEntitiesPreservingLinksAndLtGo",
+        "dslSpecHasNonJatsXMLSource",
         "escapeAllResidualLtInProseLinearGo",
         "escapeDangerousRawHTMLInLineDeclGo",
         "escapeDangerousRawHTMLOutsideFencesDeclGo",
         "escapeDeclMarkdownBrackets",
         "escapeDeclarativeGFMCell",
+        "formatAdapterDSLV2CompanionJSON",
+        "formatDSLV2TwinRouteGo",
         "formatDeclarativeGFMTable",
         "hasBackslashInAuthoritySchemaGo",
         "hasDisallowedURLSchemePrefixSchemaGo",
         "isBlankASCIILineGo",
+        "isRemotePacksKillSwitchActiveEnv",
         "isSafePublicHTTPSFeedURL",
         "jsonScalarToString",
         "jsonValueToFloat",
+        "loadBaselineRegistry",
+        "loadRegistry",
         "neutralizeAllUnsafeMarkdownLinksLinearGo",
         "normalizeAndValidatePublicHTTPSURLSchemaGo",
         "normalizeMarkdownLineEndings",
@@ -100569,6 +100578,7 @@
           "name",
           "paragraphs",
           "payload",
+          "podcasts-apple-lookup",
           "post",
           "publishedAt",
           "readingTime",
@@ -100606,13 +100616,14 @@
           "url": "https://medium.com/p/62edea66ffa4?format=json"
         }
       ],
-      "astNormalizedHash": "a3bb8a732df5d21dc630360c8693e99071a7bcd9f0172d6922795f9881a57d47",
+      "astNormalizedHash": "41d50c4e3eff072d1f76ad5c1f26f9d1e8ef8d5bcb4192a490d07020e4eb1e90",
       "behavioralSignature": "textMode:json->title+meta+bullets+sections+links+records",
       "expressibility": "needs-primitive:parse-json-in-string",
       "missingPrimitives": [
         "date-format",
         "kv-object-table",
         "lookup-switch",
+        "multi-shape-dispatch",
         "parse-json-in-string"
       ],
       "migrationStatus": "needs-migration",
@@ -100742,8 +100753,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 1146,
-      "endLine": 1395,
+      "startLine": 1152,
+      "endLine": 1401,
       "loc": 250,
       "reachableLoc": 377,
       "modeHelpers": [
@@ -100860,8 +100871,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 195,
-      "endLine": 220,
+      "startLine": 202,
+      "endLine": 227,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -100906,6 +100917,8 @@
         "escapeDangerousRawHTMLOutsideFencesDeclGo",
         "escapeDeclMarkdownBrackets",
         "escapeDeclarativeGFMCell",
+        "formatAdapterDSLV2CompanionJSON",
+        "formatDSLV2TwinRouteGo",
         "formatDeclarativeGFMTable",
         "hasBackslashInAuthoritySchemaGo",
         "hasDisallowedURLSchemePrefixSchemaGo",
@@ -100913,6 +100926,7 @@
         "isSafePublicHTTPSFeedURL",
         "jsonScalarToString",
         "jsonValueToFloat",
+        "loadRegistry",
         "neutralizeAllUnsafeMarkdownLinksLinearGo",
         "normalizeAndValidatePublicHTTPSURLSchemaGo",
         "normalizeMarkdownLineEndings",
@@ -101009,8 +101023,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 195,
-      "endLine": 220,
+      "startLine": 202,
+      "endLine": 227,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -101051,6 +101065,8 @@
         "escapeDangerousRawHTMLOutsideFencesDeclGo",
         "escapeDeclMarkdownBrackets",
         "escapeDeclarativeGFMCell",
+        "formatAdapterDSLV2CompanionJSON",
+        "formatDSLV2TwinRouteGo",
         "formatDeclarativeGFMTable",
         "hasBackslashInAuthoritySchemaGo",
         "hasDisallowedURLSchemePrefixSchemaGo",
@@ -101058,6 +101074,7 @@
         "isSafePublicHTTPSFeedURL",
         "jsonScalarToString",
         "jsonValueToFloat",
+        "loadRegistry",
         "neutralizeAllUnsafeMarkdownLinksLinearGo",
         "normalizeAndValidatePublicHTTPSURLSchemaGo",
         "normalizeMarkdownLineEndings",
@@ -101154,8 +101171,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 195,
-      "endLine": 220,
+      "startLine": 202,
+      "endLine": 227,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -101197,6 +101214,8 @@
         "escapeDangerousRawHTMLOutsideFencesDeclGo",
         "escapeDeclMarkdownBrackets",
         "escapeDeclarativeGFMCell",
+        "formatAdapterDSLV2CompanionJSON",
+        "formatDSLV2TwinRouteGo",
         "formatDeclarativeGFMTable",
         "hasBackslashInAuthoritySchemaGo",
         "hasDisallowedURLSchemePrefixSchemaGo",
@@ -101204,6 +101223,7 @@
         "isSafePublicHTTPSFeedURL",
         "jsonScalarToString",
         "jsonValueToFloat",
+        "loadRegistry",
         "neutralizeAllUnsafeMarkdownLinksLinearGo",
         "normalizeAndValidatePublicHTTPSURLSchemaGo",
         "normalizeMarkdownLineEndings",
@@ -101657,8 +101677,8 @@
         "FormatWave3SecurityIntelTextDoc"
       ],
       "file": "internal/extract/wave3_security_intel.go",
-      "startLine": 2358,
-      "endLine": 2497,
+      "startLine": 2364,
+      "endLine": 2503,
       "loc": 140,
       "reachableLoc": 140,
       "docComment": "",

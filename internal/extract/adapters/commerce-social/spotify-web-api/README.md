@@ -19,9 +19,9 @@ Official keyed Spotify Web API v1 adapter (SPOTIFY_ACCESS_TOKEN) plus public ope
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `spotify-web-api#twin-0` | hosts: `api.spotify.com`, prefix: `/v1/` | `legacy/spotify_api_json` ([wave3MediaFormatSpotifyAPIJSON](../../../wave3_media_lyrics.go#L2021-L2126)) | Migrate me: `already-expressible` — Keyed OAuth Bearer API (SPOTIFY_ACCESS_TOKEN) without committed live fixture and emits typed []string artists in records. |
+| `twin` | `spotify-web-api#twin-0` | hosts: `api.spotify.com`, prefix: `/v1/` | `legacy/spotify_api_json` ([wave3MediaFormatSpotifyAPIJSON](../../../wave3_media_lyrics.go#L2027-L2132)) | Migrate me: `already-expressible` — Keyed OAuth Bearer API (SPOTIFY_ACCESS_TOKEN) without committed live fixture and emits typed []string artists in records. |
 | `twin` | `spotify-web-api#twin-1` | hosts: `open.spotify.com`, equals: `/oembed` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `spotify-web-api` | hosts: `open.spotify.com` | `legacy/spotify_html` ([wave3MediaExtractSpotifyHTML](../../../wave3_media_lyrics.go#L2128-L2210)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Spotify adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `spotify-web-api` | hosts: `open.spotify.com` | `legacy/spotify_html` ([wave3MediaExtractSpotifyHTML](../../../wave3_media_lyrics.go#L2134-L2216)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Spotify adapter lacking a recorded HTML fixture for standalone HTML migration. |
 
 ## Fixtures & Testing
 

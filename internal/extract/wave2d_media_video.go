@@ -101,6 +101,7 @@ func IsWave2dMediaVideoJSONMode(mode string) bool {
 	case "nyt_api_json",
 		"medium_json",
 		"newsletter_ghost_json",
+		"apple_podcast_lookup_json", // runs the podcasts-apple-lookup adapter's dslV2 route (PRIMITIVES-RFC P1)
 		"twitch_kick_json",
 		"rumble_odysee_json":
 		return true
@@ -164,6 +165,12 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 		if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 			return nil, false
 		}
+	}
+
+	if mode == "apple_podcast_lookup_json" {
+		// Migrated to the podcasts-apple-lookup adapter's dslV2 spec (PRIMITIVES-RFC P1). The mode name stays so packs
+		// and manifests that still say `uses: legacy/apple_podcast_lookup_json` (the frozen pack baseline) validate.
+		return formatAdapterDSLV2CompanionJSON("podcasts-apple-lookup", payload, origURL)
 	}
 
 	parsed, ok := decodeJSONWithNumbers(payload)

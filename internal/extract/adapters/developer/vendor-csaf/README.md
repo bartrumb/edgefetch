@@ -20,8 +20,8 @@ Universal parser for OASIS CSAF 2.0 provider-metadata.json discovery files and C
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `vendor-csaf#twin-0` | equals: `/.well-known/csaf/provider-metadata.json` \| `*` | `legacy/vendor_csaf_json` ([wave3SecFormatVendorCSAFJSON](../../../wave3_security_intel.go#L2113-L2354)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer rolieFeeds count on CSAF provider-metadata.json alongside CSAF 2.0 advisory vulnerability tables. |
-| `twin` | `vendor-csaf#twin-1` | `*` \| prefix: `/data/csaf/` \| prefix: `/cisagov/CSAF/` | `legacy/vendor_csaf_json` ([wave3SecFormatVendorCSAFJSON](../../../wave3_security_intel.go#L2113-L2354)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer rolieFeeds count on CSAF provider-metadata.json alongside CSAF 2.0 advisory vulnerability tables. |
+| `twin` | `vendor-csaf#twin-0` | equals: `/.well-known/csaf/provider-metadata.json` \| `*` | `legacy/vendor_csaf_json` ([wave3SecFormatVendorCSAFJSON](../../../wave3_security_intel.go#L2119-L2360)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer rolieFeeds count on CSAF provider-metadata.json alongside CSAF 2.0 advisory vulnerability tables. |
+| `twin` | `vendor-csaf#twin-1` | `*` \| prefix: `/data/csaf/` \| prefix: `/cisagov/CSAF/` | `legacy/vendor_csaf_json` ([wave3SecFormatVendorCSAFJSON](../../../wave3_security_intel.go#L2119-L2360)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed integer rolieFeeds count on CSAF provider-metadata.json alongside CSAF 2.0 advisory vulnerability tables. |
 
 ## Fixtures & Testing
 

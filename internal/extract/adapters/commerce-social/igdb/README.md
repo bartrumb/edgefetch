@@ -18,8 +18,8 @@ Official keyed IGDB v4 APICALYPSE POST API adapter (TWITCH_API_TOKEN + TWITCH_CL
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `igdb#twin-0` | hosts: `api.igdb.com`, prefix: `/v4/` | `legacy/igdb_json` ([wave3MediaFormatIGDBJSON](../../../wave3_media_lyrics.go#L2756-L2880)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records. |
-| `twin` | `igdb#twin-1` | hosts: `www.igdb.com, igdb.com`, `/games/{slug}` | `legacy/igdb_json` ([wave3MediaFormatIGDBJSON](../../../wave3_media_lyrics.go#L2756-L2880)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records. |
+| `twin` | `igdb#twin-0` | hosts: `api.igdb.com`, prefix: `/v4/` | `legacy/igdb_json` ([wave3MediaFormatIGDBJSON](../../../wave3_media_lyrics.go#L2762-L2886)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records. |
+| `twin` | `igdb#twin-1` | hosts: `www.igdb.com, igdb.com`, `/games/{slug}` | `legacy/igdb_json` ([wave3MediaFormatIGDBJSON](../../../wave3_media_lyrics.go#L2762-L2886)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records. |
 | `html` | `igdb` | hosts: `www.igdb.com, igdb.com` | `legacy/igdb_html` ([wave3MediaExtractSchemaEntityHTML](../../../wave3_media_lyrics.go#L118-L157)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated IGDB adapter lacking a recorded HTML fixture for standalone HTML migration. |
 
 ## Fixtures & Testing

@@ -22,7 +22,7 @@ Extracts Vimeo video and player embed metadata via Vimeo oEmbed JSON and VideoOb
 | `twin` | `vimeo#twin-0` | hosts: `vimeo.com, www.vimeo.com`, equals: `/api/oembed.json` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `vimeo#twin-1` | hosts: `vimeo.com, www.vimeo.com`, `/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `vimeo#twin-2` | hosts: `player.vimeo.com`, `/video/{videoId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `vimeo` | `*` | `legacy/vimeo_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L1989-L2085)) | Migrate me: `needs-primitive:date-format` — Thin 2-line wrapper around shared Go wave2dRunVideoHTML extractor; twin-first without HTML fixture. |
+| `html` | `vimeo` | `*` | `legacy/vimeo_html` ([wave2dRunVideoHTMLWithDoc](../../../wave2d_media_video.go#L1996-L2092)) | Migrate me: `needs-primitive:date-format` — Thin 2-line wrapper around shared Go wave2dRunVideoHTML extractor; twin-first without HTML fixture. |
 
 ## Fixtures & Testing
 

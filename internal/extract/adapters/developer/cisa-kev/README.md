@@ -19,9 +19,9 @@ Bounded JSON/CSV extractor for CISA's Known Exploited Vulnerabilities (KEV) cata
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cisa-kev#twin-0` | hosts: `www.cisa.gov, cisa.gov`, equals: `/sites/default/files/feeds/known_exploited_vulnerabilities.json` | `legacy/cisa_kev_json` ([wave3SecFormatCISAKEVJSON](../../../wave3_security_intel.go#L592-L727)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over the full CISA KEV catalog. |
-| `twin` | `cisa-kev#twin-1` | hosts: `www.cisa.gov, cisa.gov`, equals: `/sites/default/files/csv/known_exploited_vulnerabilities.csv` | `legacy/cisa_kev_csv` ([wave3SecFormatCISAKEVCSV](../../../wave3_security_intel.go#L729-L836)) | Migrate me: `needs-primitive:csv-tsv-table` — Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over CISA KEV CSV rows. |
-| `html` | `cisa-kev` | hosts: `www.cisa.gov, cisa.gov`, equals: `/known-exploited-vulnerabilities-catalog` | `legacy/cisa_kev_html` ([wave3SecExtractCISAKEVHTML](../../../wave3_security_intel.go#L838-L909)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts CISA KEV catalog HTML with IncludeImages=false to strip government banner/icon SVGs. |
+| `twin` | `cisa-kev#twin-0` | hosts: `www.cisa.gov, cisa.gov`, equals: `/sites/default/files/feeds/known_exploited_vulnerabilities.json` | `legacy/cisa_kev_json` ([wave3SecFormatCISAKEVJSON](../../../wave3_security_intel.go#L598-L733)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over the full CISA KEV catalog. |
+| `twin` | `cisa-kev#twin-1` | hosts: `www.cisa.gov, cisa.gov`, equals: `/sites/default/files/csv/known_exploited_vulnerabilities.csv` | `legacy/cisa_kev_csv` ([wave3SecFormatCISAKEVCSV](../../../wave3_security_intel.go#L735-L842)) | Migrate me: `needs-primitive:csv-tsv-table` — Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over CISA KEV CSV rows. |
+| `html` | `cisa-kev` | hosts: `www.cisa.gov, cisa.gov`, equals: `/known-exploited-vulnerabilities-catalog` | `legacy/cisa_kev_html` ([wave3SecExtractCISAKEVHTML](../../../wave3_security_intel.go#L844-L915)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts CISA KEV catalog HTML with IncludeImages=false to strip government banner/icon SVGs. |
 
 ## Fixtures & Testing
 

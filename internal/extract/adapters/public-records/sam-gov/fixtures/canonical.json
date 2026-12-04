@@ -1,0 +1,19 @@
+{
+  "adapterId": "sam-gov",
+  "mode": "twin",
+  "inputUrl": "https://sam.gov/opp/sam-opp-75005/view",
+  "expectedFetchUrl": "https://api.sam.gov/opportunities/v2/search?noticeid=sam-opp-75005",
+  "mockPayload": "{\"id\":\"sam-opp-75005\",\"title\":\"Canonical Notice Summary\",\"summary\":\"A short summary of the notice.\",\"updatedAt\":\"2026-11-02\"}",
+  "expectTitleIncludes": "Canonical Notice Summary",
+  "expectMarkdownIncludes": [
+    "sam-opp-75005",
+    "A short summary"
+  ],
+  "negativeCases": [
+    {
+      "name": "canonical-missing-title",
+      "status": 200,
+      "payload": "{\"id\":\"sam-opp-75006\",\"summary\":\"x\"}"
+    }
+  ]
+}

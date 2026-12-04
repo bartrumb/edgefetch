@@ -1,0 +1,20 @@
+{
+  "adapterId": "sam-gov",
+  "mode": "twin",
+  "inputUrl": "https://sam.gov/opp/sam-opp-75002/view",
+  "expectedFetchUrl": "https://api.sam.gov/opportunities/v2/search?noticeid=sam-opp-75002",
+  "mockPayload": "{\"totalRecords\":40,\"opportunitiesData\":[{\"noticeId\":\"sam-opp-75002\",\"title\":\"Bridge [Phase 2] Repairs\",\"department\":\"DEPT OF TRANSPORTATION\",\"postedDate\":\"2026-09-01T10:00:00-04:00\",\"responseDeadLine\":\"2026-10-01\",\"type\":\"Presolicitation\"},{\"solicitationNumber\":\"ONLY-SOL\"},{\"noticeId\":\"sam-opp-75003\",\"title\":\"Fleet | Telematics\",\"solicitationNumber\":\"SOL-75003\",\"fullParentPathName\":\"GSA\",\"uiLink\":\"/opp/sam-opp-75003/view\",\"naicsCode\":\"336111\"},\"not-an-object\"]}",
+  "expectTitleIncludes": "SAM.gov Contract Opportunities",
+  "expectMarkdownIncludes": [
+    "Bridge",
+    "SOL-75003",
+    "DEPT OF TRANSPORTATION"
+  ],
+  "negativeCases": [
+    {
+      "name": "opportunities-not-array",
+      "status": 200,
+      "payload": "{\"totalRecords\":1,\"opportunitiesData\":{\"noticeId\":\"x\"}}"
+    }
+  ]
+}

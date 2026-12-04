@@ -1,5 +1,37 @@
 [
   {
+    "fixture": "canonical.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Canonical Notice Summary",
+      "description": "A short summary of the notice.",
+      "publishedTime": "2026-11-02",
+      "markdown": "# Canonical Notice Summary\n\n- **Record ID**: `sam-opp-75005`\n- **Updated**: 2026-11-02\n\nA short summary of the notice.",
+      "links": [
+        "https://sam.gov/opp/sam-opp-75005/view"
+      ],
+      "records": [
+        {
+          "id": "sam-opp-75005",
+          "source": "sam-gov",
+          "summary": "A short summary of the notice.",
+          "title": "Canonical Notice Summary",
+          "updatedAt": "2026-11-02",
+          "url": "https://sam.gov/opp/sam-opp-75005/view"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "canonical.json",
+    "case": "negative:canonical-missing-title",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -51,6 +83,81 @@
   {
     "fixture": "default.json",
     "case": "negative:empty-opportunities-json",
+    "ok": false
+  },
+  {
+    "fixture": "entities.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SAM.gov Entity Registrations",
+      "markdown": "# SAM.gov Entity Registrations\n\n- **Returned**: 2 of 3\n\n## Entities\n\n| UEI | Legal Business Name | CAGE | Status | Expires |\n| --- | --- | --- | --- | --- |\n| ABCDEF123456 | Acme \\[Federal\\] Services LLC | 1A2B3 | Active | 2027-03-01 |\n| ZZZZ99999999 | Flat Shape Corp | - | - | - |",
+      "records": [
+        {
+          "cageCode": "1A2B3",
+          "expirationDate": "2027-03-01",
+          "legalBusinessName": "Acme [Federal] Services LLC",
+          "registrationStatus": "Active",
+          "source": "sam-gov",
+          "ueiSAM": "ABCDEF123456"
+        },
+        {
+          "legalBusinessName": "Flat Shape Corp",
+          "source": "sam-gov",
+          "ueiSAM": "ZZZZ99999999"
+        }
+      ],
+      "total": 3,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "entities.json",
+    "case": "negative:empty-entity-data",
+    "ok": false
+  },
+  {
+    "fixture": "opportunities-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SAM.gov Contract Opportunities",
+      "markdown": "# SAM.gov Contract Opportunities\n\n- **Returned**: 2 of 40\n\n## Opportunities\n\n| Solicitation / ID | Title | Agency | Posted | Deadline |\n| --- | --- | --- | --- | --- |\n| sam-opp-75002 | Bridge \\[Phase 2\\] Repairs | DEPT OF TRANSPORTATION | 2026-09-01T10:00:00-04:00 | 2026-10-01 |\n| SOL-75003 | Fleet \\| Telematics | GSA | - | - |",
+      "links": [
+        "https://sam.gov/opp/sam-opp-75002/view",
+        "https://sam.gov/opp/sam-opp-75003/view"
+      ],
+      "records": [
+        {
+          "agency": "DEPT OF TRANSPORTATION",
+          "noticeId": "sam-opp-75002",
+          "postedDate": "2026-09-01T10:00:00-04:00",
+          "responseDeadLine": "2026-10-01",
+          "source": "sam-gov",
+          "title": "Bridge [Phase 2] Repairs",
+          "type": "Presolicitation",
+          "url": "https://sam.gov/opp/sam-opp-75002/view"
+        },
+        {
+          "agency": "GSA",
+          "naicsCode": "336111",
+          "noticeId": "sam-opp-75003",
+          "solicitationNumber": "SOL-75003",
+          "source": "sam-gov",
+          "title": "Fleet | Telematics",
+          "url": "https://sam.gov/opp/sam-opp-75003/view"
+        }
+      ],
+      "total": 40,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "opportunities-multi.json",
+    "case": "negative:opportunities-not-array",
     "ok": false
   }
 ]

@@ -39,9 +39,9 @@
     "uniqueGoExtractorFunctions": 536,
     "extractPackageStats": {
       "files": 84,
-      "functions": 2934,
-      "loc": 166638,
-      "bytes": 5024632
+      "functions": 2936,
+      "loc": 166688,
+      "bytes": 5026788
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,9 +51,9 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1610,
-      "extractWaveLoc": 93520,
-      "extractWaveBytes": 2869586,
+      "extractWaveFunctions": 1612,
+      "extractWaveLoc": 93570,
+      "extractWaveBytes": 2871742,
       "extractRound2Files": 5,
       "extractRound2Functions": 61,
       "extractRound2Loc": 2577,
@@ -305,9 +305,9 @@
         },
         {
           "file": "internal/extract/wave3_schema.go",
-          "functions": 38,
-          "loc": 1745,
-          "bytes": 50004
+          "functions": 40,
+          "loc": 1795,
+          "bytes": 52160
         },
         {
           "file": "internal/extract/wave3_scholarly.go",
@@ -423,8 +423,8 @@
         "needs-primitive:xml-feed-namespaces": 30
       }
     },
-    "fixturesTotalFiles": 504,
-    "fixturesVerifiedCases": 510
+    "fixturesTotalFiles": 505,
+    "fixturesVerifiedCases": 511
   },
   "topMissingPrimitives": [
     {
@@ -2593,6 +2593,34 @@
       "clusterId": "behavioral-family-27",
       "clusterKind": "behavioral-family",
       "members": [
+        "htmlMode:company_newsrooms_html",
+        "htmlMode:gorgias_reamaze_html",
+        "htmlMode:hourly_smb_ats_html",
+        "htmlMode:paradox_olivia_html",
+        "htmlMode:schema_software_app_html"
+      ],
+      "adapterCount": 5,
+      "routeCount": 5,
+      "removableFunctions": 5,
+      "removableLoc": 855,
+      "differencesSummary": "5 entry points (5 routes, 855 LOC) share behavioral signature \"htmlMode:html[jsonld+hydration+dom]->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_htmlMode_html_jsonld_hydration_dom_to_title_meta_bullets_sections_links_records",
+        "params": [
+          "titleTemplate",
+          "jsonLdTypes",
+          "hydrationKey",
+          "selectors",
+          "negativeShellGuard",
+          "bullets",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-28",
+      "clusterKind": "behavioral-family",
+      "members": [
         "jsonMode:bazaarvoice_reviews",
         "jsonMode:judgeme_reviews",
         "jsonMode:okendo_reviews",
@@ -2616,7 +2644,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-28",
+      "clusterId": "behavioral-family-29",
       "clusterKind": "behavioral-family",
       "members": [
         "jsonMode:cert_transparency_json",
@@ -2644,7 +2672,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-29",
+      "clusterId": "behavioral-family-30",
       "clusterKind": "behavioral-family",
       "members": [
         "commerceMode:hcl_wcs_product",
@@ -2671,7 +2699,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-30",
+      "clusterId": "behavioral-family-31",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:everycrs_html",
@@ -2695,7 +2723,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-31",
+      "clusterId": "behavioral-family-32",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:gov_wp_newsroom_html",
@@ -2719,7 +2747,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-32",
+      "clusterId": "behavioral-family-33",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:classic_forum_pack_html",
@@ -2743,7 +2771,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-33",
+      "clusterId": "behavioral-family-34",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:enterprise_ats_full_html",
@@ -2768,7 +2796,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-34",
+      "clusterId": "behavioral-family-35",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:freshdesk_portal_html",
@@ -2791,33 +2819,6 @@
           "bullets",
           "arrayOrRowSelector",
           "columns",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-35",
-      "clusterKind": "behavioral-family",
-      "members": [
-        "htmlMode:company_newsrooms_html",
-        "htmlMode:gorgias_reamaze_html",
-        "htmlMode:hourly_smb_ats_html",
-        "htmlMode:paradox_olivia_html"
-      ],
-      "adapterCount": 4,
-      "routeCount": 4,
-      "removableFunctions": 4,
-      "removableLoc": 730,
-      "differencesSummary": "4 entry points (4 routes, 730 LOC) share behavioral signature \"htmlMode:html[jsonld+hydration+dom]->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_htmlMode_html_jsonld_hydration_dom_to_title_meta_bullets_sections_links_records",
-        "params": [
-          "titleTemplate",
-          "jsonLdTypes",
-          "hydrationKey",
-          "selectors",
-          "negativeShellGuard",
-          "bullets",
           "recordFields"
         ]
       }
@@ -51627,8 +51628,8 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 1143,
-      "endLine": 1291,
+      "startLine": 1186,
+      "endLine": 1334,
       "loc": 149,
       "reachableLoc": 166,
       "modeHelpers": [
@@ -51934,8 +51935,8 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 864,
-      "endLine": 902,
+      "startLine": 907,
+      "endLine": 945,
       "loc": 39,
       "reachableLoc": 291,
       "modeHelpers": [
@@ -52219,8 +52220,8 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 1616,
-      "endLine": 1745,
+      "startLine": 1666,
+      "endLine": 1795,
       "loc": 130,
       "reachableLoc": 175,
       "modeHelpers": [
@@ -52619,17 +52620,19 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 1487,
-      "endLine": 1604,
-      "loc": 118,
-      "reachableLoc": 382,
+      "startLine": 1530,
+      "endLine": 1654,
+      "loc": 125,
+      "reachableLoc": 423,
       "modeHelpers": [
         "(wave3SchemaGraph).extractOffer",
         "wave3SchemaBalancedElementInners",
+        "wave3SchemaDedupeBullets",
         "wave3SchemaExtractCanonicalURL",
         "wave3SchemaExtractRating",
         "wave3SchemaFindMatchingType",
         "wave3SchemaIsSiteWideSoftwareAppOnArticle",
+        "wave3SchemaMainBodyMarkdown",
         "wave3SchemaMainOrArticleWords",
         "wave3SchemaNormalizeHostPort",
         "wave3SchemaSamePageURL",
@@ -52651,54 +52654,148 @@
         }
       ],
       "calls": [
+        "(lazyRegexp).FindStringSubmatch",
         "(lazyRegexp).MatchString",
+        "(lazyRegexp).ReplaceAllString",
         "(wave3SchemaGraph).extractActorName",
         "(wave3SchemaGraph).extractOffer",
         "(wave3SchemaGraph).hasAnyType",
         "(wave3SchemaGraph).resolve",
+        "DecodeHTMLEntities",
+        "ExtractHTMLDocumentFull",
+        "ExtractLargestURLFromSrcset",
+        "ExtractYouTubeWatchMetadataFromHTML",
+        "FormatInertiaPagePropsToMarkdown",
+        "IsDomainSpecificExtractorID",
+        "IsObviousUnhydratedCSRShell",
+        "MakeSafeCodeFence",
         "PercentEncodeUnsafeRecordURLChars",
+        "SanitizeMarkdownWithOptions",
         "SanitizeSchemaHTTPSURL",
         "SanitizeSchemaPlainField",
+        "SanitizeScrapedMetadataField",
+        "SanitizeScrapedTimestampField",
+        "SplitMarkdownByCodeFences",
         "StripInvisibleSchemaChars",
+        "applyDeclarativeHTMLExtractorLazy",
+        "applyIncludeAndExcludeTagSelectorsFullDocGo",
+        "asciiLowerExtractString",
+        "buildTagFirstByteMaskFullDocGo",
+        "cleanArxivAbstractMarkdownFullDocGo",
+        "cleanAuthorMetaStringFullDocGo",
+        "cleanGitHubIssueOrPRMarkdownFullDocGo",
+        "cleanHeadingPermalinksFullDocGo",
+        "cleanInlineHTMLFullDocGo",
+        "cleanInlineHTMLMarkdownProseFullDocGo",
+        "cleanMediaWikiMarkdownFullDocGo",
+        "cleanPlainHTMLTextFullDocGo",
+        "collapseExcessBlankLinesGo",
+        "collapseHorizontalSpaceRunFullDocGo",
+        "collapseTagBoundaryPunctuationFullDocGo",
         "collapseWhitespaceSchemaGo",
+        "countTextWordsFullDocGo",
+        "countTextWordsUpToFullDocGo",
         "countWordsSchemaGo",
         "decodeBasicEntitiesSchemaGo",
+        "decodeMarkdownProseEntitiesPreservingLinksAndLtGo",
         "escapeBareProtocolRelativeUrlsLinearGo",
         "escapeDeclMarkdownBlock",
         "escapeDeclMarkdownBrackets",
+        "escapeMarkdownLinkLabelGo",
+        "escapeUnsafeTextOpenersGo",
+        "extractBalancedRoleMainHTMLFullDocGo",
+        "extractHackerNewsMarkdownFullDocGo",
+        "extractIETFRfcFastFullDocGo",
+        "extractIETFRfcFullDocGo",
+        "extractInertiaDataPageBytesGo",
+        "extractPreOnlyDocumentFastFullDocGo",
+        "extractPreOnlyDocumentFastPartsFullDocGo",
+        "extractSchemaMetadataAndBodyFullDocGo",
+        "extractStackExchangeHTMLFullDocGo",
+        "extractStyleSignals",
+        "extractSubstackPreloadDataFullDocGo",
+        "faviconRelRankFullDocGo",
+        "findNextValidCloseTagFoldGo",
         "findOpenTagLinearDeclHTML",
+        "firstNonEmptyFullDocGo",
         "firstNonNilSchemaGo",
+        "flattenJsonLdEntitiesFullDocGo",
+        "formatAnchorMarkdownWithBadgeImagesFullDocGo",
+        "formatInlineCodeSpanGo",
         "getAttrValueLinearDeclHTML",
         "hasBackslashInAuthoritySchemaGo",
+        "hasClassTokenFullDocGo",
         "hasDisallowedURLSchemePrefixSchemaGo",
+        "hasInlineEventHandlerAttrGo",
+        "hasListBlockMarkerQuickFullDocGo",
+        "hasPrefixFoldASCIIFullDoc",
+        "hasSuffixFoldASCIIFullDoc",
         "indexFoldASCIIExtract",
+        "inferCodeFenceLangFullDocGo",
+        "insertSpaceBeforeAnchorLinearFullDocGo",
+        "insertSpaceBetweenAdjacentCloseOpenTagFullDocGo",
         "isASCIIWhitespaceByte",
         "isAttrNameByteDeclHTML",
         "isBackslashEscapedAt",
+        "isBgpHeNetBaseURLGo",
+        "isDecorativeOrTinyImageFullDocGo",
         "isHTMLTagBoundaryByteDeclHTML",
         "isHTMLWsByteDeclHTML",
+        "isLazyPlaceholderImageURLFullDocGo",
+        "isPlaceholderMetaValueFullDocGo",
         "isSafePublicHostnameWithSelfSchemaGo",
         "jsonScalarToString",
+        "minInt",
         "neutralizeAllUnsafeMarkdownLinksLinearGo",
         "normalizeAndValidatePublicHTTPSURLSchemaGo",
+        "normalizeLatexSourceFullDocGo",
         "normalizeSchemaTypesSchemaGo",
+        "parseTagAttrsFullDocGo",
         "preEncodeWhitespaceForURLParseSchemaGo",
+        "pruneHighLinkDensityBlocksFullDocGo",
+        "redactPIIMarkdownSafeFullDocGo",
+        "replaceHTMLOpenTagsLinearFullDocGo",
+        "replaceHTMLTagBlocksLinearFullDocGo",
+        "replaceHTMLTagsQuoteAwareLinearFullDocGo",
+        "replaceMdnLangHeadersLinearFullDocGo",
+        "replacePairedHTMLElementsLinearFullDocGo",
+        "replaceSentinelPrefixFullDocGo",
+        "resolveFaviconHrefFullDocGo",
+        "resolveHTTPSHrefFullDocGo",
+        "sanitizeAndResolveMarkdownProseLinksLinearGo",
+        "sanitizeHTMLLangAttrFullDocGo",
+        "sanitizeMarkdownImageAltGo",
         "scalarStringOrNumberSchemaGo",
         "scanDestinationTokenEndAndCheckUnsafeGo",
+        "scanHTMLTagsFilteredSkippingRawTextFullDocGo",
+        "scanHTMLTagsLinearFullDocGo",
+        "scanHTMLTagsSkippingRawTextLinearFullDocGo",
         "skipOptionalMdContinuationPrefixGo",
+        "sliceMarkdownWithOffsetAndMaxCharsFullDocGo",
         "sliceRunesMax",
+        "standardizeElementsInHTMLFullDocGo",
+        "stripHTMLCommentsLinearFullDocGo",
         "stripHTMLDropTagsDeclHTML",
+        "stripHTMLTagsLinearFullDocGo",
+        "stripHTMLTagsQuoteAwareLinearFullDocGo",
         "stripHTMLTagsQuoteAwareSchemaGo",
+        "stripHiddenAndChromeSubtreesFullDocGo",
         "stripHtmlCommentsLinearGo",
+        "stripInvisibleSmugglingCharsGo",
+        "stripMarkdownImagesLinearFullDocGo",
+        "trimBgpHeNetTruncatedHTMLGo",
+        "truncateUTF8SafeFullDocGo",
         "utf16UnitsLenSchemaGo",
         "wave3SchemaBalancedElementInners",
         "wave3SchemaContainsAnyFold",
+        "wave3SchemaDedupeBullets",
         "wave3SchemaExtractCanonicalURL",
         "wave3SchemaExtractRating",
         "wave3SchemaFindMatchingType",
         "wave3SchemaHasCommercePlatformMarkers",
         "wave3SchemaIsSiteWideSoftwareAppOnArticle",
         "wave3SchemaJoinStrings",
+        "wave3SchemaMainBodyMarkdown",
         "wave3SchemaMainOrArticleWords",
         "wave3SchemaNormalizeHostPort",
         "wave3SchemaPlain",
@@ -52761,7 +52858,7 @@
         "hasTitle": true,
         "hasBullets": true,
         "hasTable": false,
-        "hasSections": false,
+        "hasSections": true,
         "hasLinks": true,
         "hasStructuredRecords": true,
         "hasMetadataFields": true,
@@ -52776,10 +52873,18 @@
           "caseName": "primary",
           "mode": "html",
           "url": "https://code.visualstudio.com/"
+        },
+        {
+          "file": "internal/extract/adapters/developer/schema-software-app/fixtures/edgefetch-dev.json",
+          "adapterId": "schema-software-app",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "html",
+          "url": "https://edgefetch.dev/"
         }
       ],
-      "astNormalizedHash": "e1a9b7016a5ea131825f6fc25b0b6b6b529ad64729b1c11a4260e5634607851c",
-      "behavioralSignature": "htmlMode:html[jsonld+hydration+dom]->title+meta+bullets+links+records",
+      "astNormalizedHash": "ccec1de37057dd8f10ec75df70e81cb8bb2b2e3053c62d0d3cf454a0562ca367",
+      "behavioralSignature": "htmlMode:html[jsonld+hydration+dom]->title+meta+bullets+sections+links+records",
       "expressibility": "needs-primitive:hydration-balanced-json",
       "missingPrimitives": [
         "array-dedupe-merge",
@@ -52801,8 +52906,8 @@
         "Wave3SchemaRunHTML"
       ],
       "file": "internal/extract/wave3_schema.go",
-      "startLine": 633,
-      "endLine": 860,
+      "startLine": 676,
+      "endLine": 903,
       "loc": 228,
       "reachableLoc": 335,
       "modeHelpers": [

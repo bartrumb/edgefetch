@@ -1093,7 +1093,7 @@ test('Step 5: Manifest twin maxBytes inheritance/validation + default lite Green
   });
   assert.equal(ghEnrichRes.status, 200);
   assert.equal(detailCalls.length, 6, 'Lite Greenhouse board must enrich at most top 6 matching postings per call');
-  assert.equal((ghEnrichRes.body.jobs as unknown[]).length, 6);
+  assert.equal((ghEnrichRes.body.jobs as unknown[]).length, 8, '6 verified + 2 returned with payVerified:false');
   assert.equal(ghEnrichRes.body.payUnverifiedCount, 2);
 });
 

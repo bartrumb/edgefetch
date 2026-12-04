@@ -443,9 +443,10 @@
       "status": 503,
       "contentType": "application/json",
       "body": {
-        "error": "search_providers_not_configured",
-        "message": "Configure SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY, SEARXNG_URL, or bind SEARCH D1 to enable /v1/search.",
+        "error": "search_backend_unavailable",
+        "message": "Open-web search is not available on this Hub right now. Site-scoped (site:) queries, Wikipedia lookups and indexed collections may still work; retry later or contact the Hub operator.",
         "ok": false,
+        "retryable": true,
         "via": "<volatile>"
       }
     },
@@ -597,9 +598,10 @@
       "status": 503,
       "contentType": "application/json",
       "body": {
-        "error": "search_providers_not_configured",
-        "message": "Configure SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY, SEARXNG_URL, or bind SEARCH D1 to enable /v1/search.",
+        "error": "search_backend_unavailable",
+        "message": "Open-web search is not available on this Hub right now. Site-scoped (site:) queries, Wikipedia lookups and indexed collections may still work; retry later or contact the Hub operator.",
         "ok": false,
+        "retryable": true,
         "success": false
       }
     },
@@ -718,9 +720,10 @@
       "status": 503,
       "contentType": "application/json",
       "body": {
-        "error": "search_providers_not_configured",
-        "message": "Configure SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY, SEARXNG_URL, or bind SEARCH D1 to enable /v1/search.",
-        "ok": false
+        "error": "search_backend_unavailable",
+        "message": "Open-web search is not available on this Hub right now. Site-scoped (site:) queries, Wikipedia lookups and indexed collections may still work; retry later or contact the Hub operator.",
+        "ok": false,
+        "retryable": true
       }
     },
     "mcp tools/list": {

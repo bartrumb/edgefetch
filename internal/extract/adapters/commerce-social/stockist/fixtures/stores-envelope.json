@@ -1,0 +1,34 @@
+{
+  "adapterId": "stockist",
+  "mode": "twin",
+  "inputUrl": "https://stockist.co/api/v1/map_synth02/locations/all",
+  "expectedFetchUrl": "https://stockist.co/api/v1/map_synth02/locations/all",
+  "mockPayload": "{\"stores\":[{\"id\":2000,\"name\":\"Example Outlet 01\",\"address\":\"1 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70000\"},{\"id\":2001,\"name\":\"Example Outlet 02\",\"address\":\"2 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70001\"},{\"id\":2002,\"name\":\"Example Outlet 03\",\"address\":\"3 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70002\"},{\"id\":2003,\"name\":\"Example Outlet 04\",\"address\":\"4 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70003\"},{\"id\":2004,\"name\":\"Example Outlet 05\",\"address\":\"5 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70004\"},{\"id\":2005,\"name\":\"Example Outlet 06\",\"address\":\"6 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70005\"},{\"id\":2006,\"name\":\"Example Outlet 07\",\"address\":\"7 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70006\"},{\"id\":2007,\"name\":\"Example Outlet 08\",\"address\":\"8 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70007\"},{\"id\":2008,\"name\":\"Example Outlet 09\",\"address\":\"9 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70008\"},{\"id\":2009,\"name\":\"Example Outlet 10\",\"address\":\"10 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70009\"},{\"id\":2010,\"name\":\"Example Outlet 11\",\"address\":\"11 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70010\"},{\"id\":2011,\"name\":\"Example Outlet 12\",\"address\":\"12 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70011\"},{\"id\":2012,\"name\":\"Example Outlet 13\",\"address\":\"13 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70012\"},{\"id\":2013,\"name\":\"Example Outlet 14\",\"address\":\"14 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70013\"},{\"id\":2014,\"name\":\"Example Outlet 15\",\"address\":\"15 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70014\"},{\"id\":2015,\"name\":\"Example Outlet 16\",\"address\":\"16 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70015\"},{\"id\":2016,\"name\":\"Example Outlet 17\",\"address\":\"17 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70016\"},{\"id\":2017,\"name\":\"Example Outlet 18\",\"address\":\"18 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70017\"},{\"id\":2018,\"name\":\"Example Outlet 19\",\"address\":\"19 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70018\"},{\"id\":2019,\"name\":\"Example Outlet 20\",\"address\":\"20 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70019\"},{\"id\":2020,\"name\":\"Example Outlet 21\",\"address\":\"21 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70020\"},{\"id\":2021,\"name\":\"Example Outlet 22\",\"address\":\"22 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70021\"},{\"id\":2022,\"name\":\"Example Outlet 23\",\"address\":\"23 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70022\"},{\"id\":2023,\"name\":\"Example Outlet 24\",\"address\":\"24 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70023\"},{\"id\":2024,\"name\":\"Example Outlet 25\",\"address\":\"25 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70024\"},{\"id\":2025,\"name\":\"Example Outlet 26\",\"address\":\"26 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70025\"},{\"id\":2026,\"name\":\"Example Outlet 27\",\"address\":\"27 Synthetic Ave\",\"city\":\"Example City\",\"state\":\"TX\",\"zip\":\"70026\"}]}",
+  "expectTitleIncludes": "Example Outlet 01",
+  "expectMarkdownIncludes": [
+    "Example Outlet 25",
+    "- **Locations**: 27"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Map not found.</p></body></html>"
+    },
+    {
+      "name": "empty-primary-array",
+      "status": 200,
+      "payload": "{\"locations\":[],\"stores\":[{\"name\":\"Shadowed Example\"}]}"
+    },
+    {
+      "name": "nameless-rows",
+      "status": 200,
+      "payload": "[{\"id\":1},{\"name\":\"   \"},\"text\",null]"
+    },
+    {
+      "name": "error-envelope",
+      "status": 200,
+      "payload": "{\"error\":\"not found\",\"host\":\"stockist.co\"}"
+    }
+  ]
+}

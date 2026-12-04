@@ -1,0 +1,34 @@
+{
+  "adapterId": "storemapper",
+  "mode": "twin",
+  "inputUrl": "https://www.storemapper.co/api/users/synth04/stores.json",
+  "expectedFetchUrl": "https://www.storemapper.co/api/users/synth04/stores.json",
+  "mockPayload": "{\"locations\":[{\"id\":101,\"name\":\"Example Cycles [North]\",\"address_line_1\":\"  1 Example Way \",\"city\":\"Springfield\",\"state\":\"OR\",\"postal_code\":\"97401\",\"country\":\"US\",\"phone\":\"555-0100\",\"website\":\"https://cycles.example.com/north\"},{\"id\":\"\",\"slug\":\"example-south\",\"name\":\"Example | South\",\"address_line_one\":\"2 Sample Rd\",\"city\":\"Shelbyville\",\"postal_code\":\"97402\",\"website\":\"http://insecure.example.com\",\"url\":\"https://ignored.example.com\"},{\"meta\":{\"id\":\"m-3\"},\"name\":\"Example East\",\"address\":{\"line1\":\"3 Demo Ave\",\"city\":\"Ogdenville\",\"region\":\"WA\",\"postalCode\":\"98001\",\"countryCode\":\"US\"},\"mainPhone\":\"555-0103\",\"websiteUrl\":\"/stores/east\"},{\"id\":4,\"name\":\"Example West\",\"state\":\"CA\",\"zip\":\"90001\"},{\"id\":5.5,\"name\":\"Example Central\",\"city\":\"North Haverbrook\",\"address\":\"5 Mock Blvd\"},{\"id\":6,\"name\":\"Example Hub\",\"postcode\":\"10001\",\"url\":\"https://hub.example.org/store?id=6&x=(1)\"},{\"slug\":\"example-plaza\",\"name\":\"Example Plaza\",\"city\":\"Capital City\",\"state\":\"IL\",\"phone\":\"555-0107\"}]}",
+  "expectTitleIncludes": "Example Cycles [North]",
+  "expectMarkdownIncludes": [
+    "Example East",
+    "3 Demo Ave"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Map not found.</p></body></html>"
+    },
+    {
+      "name": "empty-primary-array",
+      "status": 200,
+      "payload": "{\"stores\":[],\"locations\":[{\"name\":\"Shadowed Example\"}]}"
+    },
+    {
+      "name": "nameless-rows",
+      "status": 200,
+      "payload": "[{\"id\":1},{\"name\":\"   \"},\"text\",null]"
+    },
+    {
+      "name": "error-envelope",
+      "status": 200,
+      "payload": "{\"error\":\"not found\",\"host\":\"www.storemapper.co\"}"
+    }
+  ]
+}

@@ -72,6 +72,8 @@ type Plan struct {
 	Status  int    `json:"status,omitempty"`
 	Error   string `json:"error,omitempty"`
 	Message string `json:"message,omitempty"`
+	// Retryable marks a failure the client may retry later (the backend may come back), not a bad request.
+	Retryable bool `json:"retryable,omitempty"`
 
 	Query          string   `json:"query"`
 	MaxResults     int      `json:"maxResults"`
@@ -429,18 +431,22 @@ func MakePlan(in PlanInput) Plan {
 
 	if !out.HasExternal && !out.CanEdgeMap && !out.Wikipedia.Resolver && (!in.HasCollectionSearch || in.CollectionsRequested == 0) {
 		return Plan{
-			Status: 503, Error: NotConfiguredError, Message: NotConfiguredMessage,
+			Status: 503, Error: NotConfiguredError, Message: NotConfiguredMessage, Retryable: true,
 		}
 	}
 	return out
 }
 
 // NotConfiguredError and NotConfiguredMessage answer a search when nothing can serve it: no web provider is
-// configured and no collection index is available.
+// configured and no collection index is available. Both go to clients, so they never name server env vars;
+// the jobs tool answers the same condition with the same code.
 const (
-	NotConfiguredError   = "search_providers_not_configured"
-	NotConfiguredMessage = "Configure SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY, SEARXNG_URL, or bind SEARCH D1 to enable /v1/search."
+	NotConfiguredError   = "search_backend_unavailable"
+	NotConfiguredMessage = "Open-web search is not available on this Hub right now. Site-scoped (site:) queries, Wikipedia lookups and indexed collections may still work; retry later or contact the Hub operator."
 )
+
+// NotConfiguredOperatorHint tells an operator what to set. It goes to server logs and docs only.
+const NotConfiguredOperatorHint = "web search has no provider: set SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL, or bind the SEARCH D1 collection index"
 
 func normalizeWikiLang(raw, fallback string) string {
 	s := strings.ToLower(strings.TrimSpace(raw))

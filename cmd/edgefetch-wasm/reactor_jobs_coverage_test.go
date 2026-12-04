@@ -15,4 +15,9 @@ func TestJobsCoverageWasmOp(t *testing.T) {
 	if out["coverage"] != "full" || out["complete"] != true {
 		t.Fatalf("ok board: got %v, want coverage full / complete true", out)
 	}
+	out = callSalaryEfCall(t, `{"op":"jobs_coverage","payload":{"searchBackendUnavailable":true}}`)
+	failure, _ := out["failure"].(map[string]any)
+	if failure == nil || failure["ok"] != false || failure["error"] != "search_backend_unavailable" || failure["retryable"] != true {
+		t.Fatalf("search backend down: got %v, want failure ok:false search_backend_unavailable retryable:true", out)
+	}
 }

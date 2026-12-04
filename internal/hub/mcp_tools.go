@@ -70,6 +70,21 @@ func buildMCPCanonicalToolDefinitions() []map[string]any {
 	}
 }
 
+// isDispatchableMCPTool reports whether executeMCPToolCall runs name: every listed tool plus the call aliases kept
+// for older clients.
+func isDispatchableMCPTool(name string) bool {
+	switch name {
+	case "discover_mcp_servers", "discover_mcps", "call_connected_mcp", "query_mcp":
+		return true
+	}
+	for _, n := range CanonicalMCPToolNames {
+		if n == name {
+			return true
+		}
+	}
+	return false
+}
+
 func requiredScopeForMCPTool(name string, args map[string]any) string {
 	switch name {
 	case "list_agents", "find_extractors", "read_artifact", "search_collection", "discover_mcp_servers", "discover_mcps":

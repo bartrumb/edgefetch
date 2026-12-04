@@ -183,6 +183,7 @@ interface SearchPlan {
   status?: number;
   error?: string;
   message?: string;
+  retryable?: boolean;
   query: string;
   maxResults: number;
   excludeDomains: string[];
@@ -767,10 +768,25 @@ export async function executeSearchCall(params: {
     hasCollectionSearch: hasD1Search,
   });
   if (!plan.ok) {
+    if (plan.retryable) {
+      // Operator hint stays in the Worker log; the client body only carries the stable error code.
+      console.warn(
+        JSON.stringify({
+          event: plan.error,
+          hint: 'web search has no provider: set SERPER_API_KEY, BRAVE_API_KEY, TAVILY_API_KEY or SEARXNG_URL, or bind the SEARCH D1 index',
+        }),
+      );
+    }
     return {
       status: plan.status ?? 400,
       via: 'hub',
-      body: { ok: false, ...(plan.status === 400 ? visibilityMark : {}), error: plan.error, message: plan.message },
+      body: {
+        ok: false,
+        ...(plan.status === 400 ? visibilityMark : {}),
+        error: plan.error,
+        message: plan.message,
+        ...(plan.retryable ? { retryable: true } : {}),
+      },
     };
   }
   for (const [id, st] of Object.entries(plan.breakers ?? {})) providerBreakers.set(id, st);

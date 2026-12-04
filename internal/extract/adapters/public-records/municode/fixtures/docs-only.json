@@ -1,0 +1,13 @@
+{
+  "adapterId": "municode",
+  "mode": "twin",
+  "inputUrl": "https://api.municode.com/CodesToc?nodeId=PTI",
+  "expectedFetchUrl": "https://api.municode.com/CodesToc?nodeId=PTI",
+  "mockPayload": "{\"Docs\":[{\"NodeId\":\"A1\",\"Title\":\"Part I\"},{\"NodeId\":\"A2\",\"Title\":\"Part II\"}]}",
+  "expectTitleIncludes": "Municode Directory",
+  "expectMarkdownIncludes": [
+    "Part I",
+    "A2"
+  ],
+  "negativeCases": []
+}

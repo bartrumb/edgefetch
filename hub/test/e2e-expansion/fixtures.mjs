@@ -870,7 +870,7 @@ export const F18_NUGET = {
             catalogEntry: {
               id: 'Newtonsoft.Json',
               version: '13.0.3',
-              authors: 'James Newton-King',
+              authors: 'Author One',
               description: 'Json.NET is a popular high-performance JSON framework for .NET',
               licenseExpression: 'MIT',
               projectUrl: 'https://www.newtonsoft.com/json',
@@ -1359,7 +1359,7 @@ export const F33_BICYCLE_RETAILER = {
 <html>
 <head>
   <title>CPSC Finalizes E-Bike Battery Safety Guidance | Bicycle Retailer</title>
-  <meta name="author" content="Marc Sani">
+  <meta name="author" content="Author Two">
   <meta property="article:published_time" content="2026-11-01T10:00:00Z">
 </head>
 <body>
@@ -1367,7 +1367,7 @@ export const F33_BICYCLE_RETAILER = {
   <main>
     <article class="node-article">
       <h1>CPSC Finalizes E-Bike Battery Safety Guidance</h1>
-      <div class="submitted">By Marc Sani — Nov 1, 2026</div>
+      <div class="submitted">By Author Two — Nov 1, 2026</div>
       <div class="field-name-body">
         <p>The Consumer Product Safety Commission published updated certification guidance referencing UL 2849 and UL 2271 for retail bicycle dealers.</p>
       </div>

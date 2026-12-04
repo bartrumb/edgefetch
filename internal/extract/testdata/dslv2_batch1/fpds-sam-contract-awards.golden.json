@@ -1,0 +1,82 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FPDS-NG Contract Award Feed",
+      "markdown": "# FPDS-NG Contract Award Feed\n\n- **Returned**: 1 of 1\n\n## Contract Awards\n\n| PIID / ID | Award | Agency | Amount / Summary | Date |\n| --- | --- | --- | --- | --- |\n| 140D0426F7701 | [MODIFICATION 0 TO CONTRACT 140D0426F7701](https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC) | DEPT OF INTERIOR | $425,000.00 | 2026-06-25 |",
+      "links": [
+        "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC"
+      ],
+      "records": [
+        {
+          "agency": "DEPT OF INTERIOR",
+          "obligatedAmount": "$425,000.00",
+          "piid": "140D0426F7701",
+          "signedDate": "2026-06-25",
+          "source": "fpds-sam-contract-awards",
+          "title": "MODIFICATION 0 TO CONTRACT 140D0426F7701",
+          "url": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-400-ezsearch-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-atom-feed",
+    "ok": false
+  },
+  {
+    "fixture": "multi-entry.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FPDS Federal Contract Awards Feed",
+      "markdown": "# FPDS Federal Contract Awards Feed\n\n- **Returned**: 2 of 2\n\n## Contract Awards\n\n| PIID / ID | Award | Agency | Amount / Summary | Date |\n| --- | --- | --- | --- | --- |\n| urn:fpds:award:47QSWA26F0001 | MODIFICATION 2 TO CONTRACT 47QSWA26F0001 | 4732 | Office supplies (GSA schedule) | 2026-06-26T08:30:00Z |\n| 36C10X26C0099 | [AWARD 36C10X26C0099](https://www.fpds.gov/ezsearch/search.do?q=36C10X26C0099) | VETERANS AFFAIRS, DEPARTMENT OF | -$1,234,567.50 | 2026-06-24 |",
+      "links": [
+        "https://www.fpds.gov/ezsearch/search.do?q=36C10X26C0099"
+      ],
+      "records": [
+        {
+          "agency": "4732",
+          "id": "urn:fpds:award:47QSWA26F0001",
+          "source": "fpds-sam-contract-awards",
+          "summary": "Office supplies (GSA schedule)",
+          "title": "MODIFICATION 2 TO CONTRACT 47QSWA26F0001",
+          "updated": "2026-06-26T08:30:00Z"
+        },
+        {
+          "agency": "VETERANS AFFAIRS, DEPARTMENT OF",
+          "obligatedAmount": "-$1,234,567.50",
+          "piid": "36C10X26C0099",
+          "signedDate": "2026-06-24",
+          "source": "fpds-sam-contract-awards",
+          "title": "AWARD 36C10X26C0099",
+          "url": "https://www.fpds.gov/ezsearch/search.do?q=36C10X26C0099"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

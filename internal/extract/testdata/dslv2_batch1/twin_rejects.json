@@ -1,0 +1,177 @@
+[
+  {
+    "adapter": "civicclerk",
+    "fixture": "single-event.json",
+    "name": "unnamed-event",
+    "inputUrl": "https://mauicounty.portal.civicclerk.com/event/3301/overview",
+    "payload": "{\"id\":3303,\"startDateTime\":\"2026-12-10T09:00:00Z\"}"
+  },
+  {
+    "adapter": "civicclerk",
+    "fixture": "single-event.json",
+    "name": "unpublished-event",
+    "inputUrl": "https://mauicounty.portal.civicclerk.com/event/3301/overview",
+    "payload": "{\"id\":3302,\"eventName\":\"Closed Session\",\"isPublished\":false}"
+  },
+  {
+    "adapter": "dpla",
+    "fixture": "multi.json",
+    "name": "docs-without-id-or-title",
+    "inputUrl": "https://api.dp.la/v2/items?q=bridges&page_size=2",
+    "payload": "{\"count\":1,\"docs\":[{\"provider\":{\"name\":\"X\"}}]}"
+  },
+  {
+    "adapter": "edx-coursera",
+    "fixture": "results-list.json",
+    "name": "results-without-names",
+    "inputUrl": "https://courses.edx.org/api/courses/v1/courses/?org=HarvardX",
+    "payload": "{\"results\":[{\"id\":\"course-v1:HarvardX+A+X\"},{\"id\":\"course-v1:HarvardX+B+X\",\"name\":\"\"}]}"
+  },
+  {
+    "adapter": "edx-coursera",
+    "fixture": "results-single.json",
+    "name": "error-code-envelope",
+    "inputUrl": "https://courses.edx.org/api/courses/v1/courses/?org=MITx",
+    "payload": "{\"error_code\":\"course_not_found\",\"developer_message\":\"Course not found\"}"
+  },
+  {
+    "adapter": "fcc-uls",
+    "fixture": "multi.json",
+    "name": "no-identifiable-rows",
+    "inputUrl": "https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=5",
+    "payload": "[{\"u_application_status\":\"Pending\"}]"
+  },
+  {
+    "adapter": "grants-gov",
+    "fixture": "agency-code-ceiling.json",
+    "name": "missing-title",
+    "inputUrl": "https://www.grants.gov/search-results-detail/358812",
+    "payload": "{\"errorcode\":0,\"data\":{\"id\":358812,\"opportunityNumber\":\"DE-FOA-0003500\"}}"
+  },
+  {
+    "adapter": "grants-gov",
+    "fixture": "agency-code-ceiling.json",
+    "name": "nonzero-errorcode",
+    "inputUrl": "https://www.grants.gov/search-results-detail/358812",
+    "payload": "{\"errorcode\":3,\"msg\":\"Invalid opportunity\",\"data\":{\"id\":1,\"opportunityTitle\":\"X\"}}"
+  },
+  {
+    "adapter": "grants-gov",
+    "fixture": "canonical-summary.json",
+    "name": "summary-without-title",
+    "inputUrl": "https://www.grants.gov/search-results-detail/357999",
+    "payload": "{\"id\":\"357999\",\"summary\":\"No title here.\"}"
+  },
+  {
+    "adapter": "national-archives",
+    "fixture": "search-multi.json",
+    "name": "hits-without-id-or-title",
+    "inputUrl": "https://catalog.archives.gov/id/305736",
+    "payload": "{\"hits\":{\"total\":{\"value\":2},\"hits\":[{\"_source\":{\"levelOfDescription\":\"Item\"}},{\"_source\":{\"recordGroup\":\"RG 11\"}}]}}"
+  },
+  {
+    "adapter": "opencorporates",
+    "fixture": "canonical-summary.json",
+    "name": "canonical-missing-id",
+    "inputUrl": "https://opencorporates.com/companies/us_ca/C0000001",
+    "payload": "{\"title\":\"Golden State Widgets\"}"
+  },
+  {
+    "adapter": "opencorporates",
+    "fixture": "minimal-company.json",
+    "name": "company-missing-number",
+    "inputUrl": "https://opencorporates.com/companies/gb/01234567",
+    "payload": "{\"results\":{\"company\":{\"name\":\"Nameless\"}}}"
+  },
+  {
+    "adapter": "opencorporates",
+    "fixture": "minimal-company.json",
+    "name": "empty-company",
+    "inputUrl": "https://opencorporates.com/companies/gb/01234567",
+    "payload": "{\"results\":{\"company\":{}}}"
+  },
+  {
+    "adapter": "primegov",
+    "fixture": "multi.json",
+    "name": "no-titled-meetings",
+    "inputUrl": "https://okc.primegov.com/public/portal/",
+    "payload": "[{\"id\":1,\"dateTime\":\"2026-12-01\"}]"
+  },
+  {
+    "adapter": "sam-gov",
+    "fixture": "canonical.json",
+    "name": "canonical-missing-title",
+    "inputUrl": "https://sam.gov/opp/sam-opp-75005/view",
+    "payload": "{\"id\":\"sam-opp-75006\",\"summary\":\"x\"}"
+  },
+  {
+    "adapter": "sam-gov",
+    "fixture": "opportunities-multi.json",
+    "name": "opportunities-not-array",
+    "inputUrl": "https://sam.gov/opp/sam-opp-75002/view",
+    "payload": "{\"totalRecords\":1,\"opportunitiesData\":{\"noticeId\":\"x\"}}"
+  },
+  {
+    "adapter": "smithsonian-open-access",
+    "fixture": "multi.json",
+    "name": "empty-rows",
+    "inputUrl": "https://api.si.edu/openaccess/api/v1.0/search?q=industry&rows=2",
+    "payload": "{\"status\":200,\"responseCode\":1,\"response\":{\"rowCount\":0,\"rows\":[]}}"
+  },
+  {
+    "adapter": "smithsonian-open-access",
+    "fixture": "multi.json",
+    "name": "response-code-0",
+    "inputUrl": "https://api.si.edu/openaccess/api/v1.0/search?q=industry&rows=2",
+    "payload": "{\"status\":200,\"responseCode\":0,\"response\":{\"rowCount\":1,\"rows\":[{\"id\":\"x1\",\"title\":\"Y\"}]}}"
+  },
+  {
+    "adapter": "state-sos-business",
+    "fixture": "canonical-summary.json",
+    "name": "canonical-missing-title",
+    "inputUrl": "https://bizfileonline.sos.ca.gov/search/business/8600003",
+    "payload": "{\"id\":\"C8600003\"}"
+  },
+  {
+    "adapter": "state-sos-business",
+    "fixture": "multi-row.json",
+    "name": "json-error-envelope",
+    "inputUrl": "https://bizfileonline.sos.ca.gov/search/business/8600002",
+    "payload": "{\"error\":\"boom\",\"rows\":{\"1\":{\"ENTITY_NUM\":\"C9\",\"NAME\":\"Z\"}}}"
+  },
+  {
+    "adapter": "state-sos-business",
+    "fixture": "multi-row.json",
+    "name": "rows-without-names",
+    "inputUrl": "https://bizfileonline.sos.ca.gov/search/business/8600002",
+    "payload": "{\"rows\":{\"1\":{\"ENTITY_NUM\":\"C9\"}},\"id\":\"X\",\"title\":\"Y\"}"
+  },
+  {
+    "adapter": "transitland-gtfs",
+    "fixture": "multi-feed.json",
+    "name": "feeds-all-nameless",
+    "inputUrl": "https://www.transit.land/data/feeds/f-9q9-caltrain",
+    "payload": "{\"feeds\":[{\"spec\":\"gtfs\"},\"x\"]}"
+  },
+  {
+    "adapter": "transitland-gtfs",
+    "fixture": "multi-feed.json",
+    "name": "feeds-empty-before-operators",
+    "inputUrl": "https://www.transit.land/data/feeds/f-9q9-caltrain",
+    "payload": "{\"operators\":[{\"onestop_id\":\"o-x\",\"name\":\"X\"}],\"feeds\":[]}"
+  },
+  {
+    "adapter": "usps-addresses",
+    "fixture": "city-state.json",
+    "name": "empty-city-state",
+    "inputUrl": "https://apis.usps.com/addresses/v3/city-state?ZIPCode=20260",
+    "payload": "{\"city\":\"\",\"state\":\"\",\"ZIPCode\":\"\"}"
+  },
+  {
+    "adapter": "uspto-tsdr",
+    "fixture": "multi.json",
+    "name": "no-identifiers",
+    "inputUrl": "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn88888888/info.json",
+    "payload": "{\"trademarks\":[{\"status\":{\"statusCode\":\"700\"}}]}"
+  }
+]

@@ -64,35 +64,44 @@ Already present, so **not** proposed again: anti-XSSI prefix strip (`json.embedd
 
 ### P1. Typed record fields
 
-**Shape** (backwards compatible: a plain string is still a template):
+> **Implemented** (as shipped). `recordFields` stays a `map[string]string` of templates. Types go in a sibling `recordTypes` map, so no existing manifest, the Hub TS loader, or the strict pack validator has to accept a union-typed `recordFields`. Reference: [DSL-V2-RFC §3.3.1](../adapters/DSL-V2-RFC.md).
+
+**Shape:**
 
 ```yaml
 recordFields:
-  title: "{title}"                           # unchanged: string template
-  price: { var: priceRaw, type: number }     # var value coerced to float64
-  stock: { template: "{qty}", type: int }    # template result coerced to int64
-  onSale: { path: on_sale, type: bool }      # raw JSON value from the row / active object
-  tags: { path: tags, type: array }          # array of scalars (strings sanitized)
-  authors: { var: authorList, type: array, sep: "; " }   # string var split on sep
+  title: "{title}"                 # unchanged: string template
+  stock: "{qty}"
+recordTypes:
+  stock: int                       # shorthand: coerce the recordFields template result to int64
+  price: number
+  onSale: { type: bool, path: on_sale }          # raw JSON value from the row / active object
+  tags: { type: array, path: tags, keepEmpty: true }
+  authors: { type: array, path: authorList, sep: "; " }   # string split on sep
 ```
 
 **Semantics**
-- Exactly one of `template`, `var` or `path`.
-  - `path` reads the raw value: from the row in section records, or from the active object in `emit.recordFields`.
-  - `var` and `template` read the Stage 2 string value.
+- Record keys are the union of `recordFields` and `recordTypes`.
+  - With `path`, the raw value is read from the row (section records) or the active object (`emit`).
+  - Without `path`, the key's `recordFields` template result is coerced.
 - `type` is one of `string` (default), `int`, `number`, `bool` or `array`.
-  - `int` / `number` parse numeric strings and JSON numbers. `NaN`/`Inf` count as invalid.
+  - `int` / `number` parse numeric strings and JSON numbers. `NaN`/`Inf` and out-of-range values count as invalid.
   - `bool` accepts JSON bools and the literal strings `true`/`false`.
-  - `array` keeps scalar elements of a JSON array (objects dropped), or splits a string on `sep`, dropping empty parts.
-- A value that cannot be coerced is omitted, like an empty string today. With `keepEmptyRecordFields` it emits `null`.
+  - `array` keeps scalar elements of a JSON array (objects, nested arrays and nulls dropped), or splits a string on `sep`, dropping empty parts.
+- A value that cannot be coerced is omitted. It emits `null` instead with a per-field `keepEmpty`, or with scope-wide `keepEmptyRecordFields`.
+- `pagination.totalPath` may point at an array; its length becomes the total.
+- YAML anchors and merge keys are rejected by the manifest compiler. Variants that share typed records therefore repeat them, until P10 `defaults` lands.
+
+**Evidence:** a fixture scan found 101 recorded fixtures across about 95 adapters whose legacy Go output has non-string record values. Several `justification:` lines named string-only records as the blocker.
 
 **Composes with:** every existing var and itemVar; `keepEmptyRecordFields`; the Stage 3 record backstop.
 
 **Unlocks (sample):** 48 functions / ~131 routes need it (~370 est.); it is the last blocker for at least 9 sampled functions. Examples: `wave2cLawFormatCongressJSON` (sponsors and laws arrays), `wave3DevFormatBundlephobiaJSON`, `wave2dSportsFormatTypeformJSON`, `formatSmallSearchJSON`, `wave3ScholarlyFormatSemanticScholarJSON`, `wave2cScienceFormatUsgsWaterJSON`, `wave2cMoneyFormatFECJSON`.
 
 **Security bounds**
-- `array` keeps at most 64 elements, each string at most 4 KiB.
-- `string` keeps the existing 64 KiB scalar cap.
+- `array` keeps at most 256 elements (`dsl.MaxRecordArrayItems`) and is never nested.
+- Compiler limits: at most 64 `recordTypes` keys per scope, `path` at most 256 bytes, `sep` at most 16 bytes.
+- `string` keeps the existing scalar caps.
 - No object or raw passthrough, so no unbounded nested structures in records.
 - Every string, including array elements, goes through the existing record sanitizer (control, bidi and smuggling runes; executable URI schemes).
 
@@ -101,6 +110,13 @@ recordFields:
 ---
 
 ### P2. Scalar step family: `regex`, `math`, `joinNonEmpty`, `urlEncode`
+
+> **Implemented** (as shipped). Reference: [DSL-V2-RFC §3.2.1](../adapters/DSL-V2-RFC.md). Differences from the proposal below:
+> - `regex` defaults to `mode: match` and `group: 0`; `replace` rewrites at most 4096 matches and `to` is capped at 256 bytes.
+> - `math` treats the current value (`"."`, or no `args`) as the subject: a non-numeric subject yields empty instead of being skipped. Fixed `decimals` output is identical to `fmt` `%.Nf`, so migrated `Sprintf("%.2f")` formatters stay byte-identical.
+> - `urlDecode` also yields empty when the decoded bytes are not valid UTF-8.
+> - `pagination.totalVar` was added so a computed total (`math max` over `lenOf` and a meta count) can drive `total` / `truncated` / `nextCursor`.
+> - Migrated: `nyt-api` (3 routes, `nyt_api_json`), byte-identical to the deleted Go formatter on its fixtures. `first-epss` follows once P1 `recordTypes` lands (its records carry numeric `epss` / `percentile`).
 
 Four small step ops that share one PR because they share validation and fuzz plumbing.
 

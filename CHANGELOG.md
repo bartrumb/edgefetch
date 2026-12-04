@@ -2,6 +2,38 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.45] - 2026-12-04
+
+### BREAKING
+- **`search_providers_not_configured` is renamed `search_backend_unavailable`** and is now marked retryable. The message no longer names environment variables. `jobs` returns the same code when it needs a search backend and none is reachable, instead of an empty `ok` result. Clients that matched the old code must match the new one (#299, #304).
+
+### Added
+- `jobs` reports `coverage: "none" | "partial" | "full"` and `complete`, so a count of 0 no longer looks like "no openings" when the board was not read (#296).
+- `jobs` resolves `company:` through the careers page like `domains:` and reports `boardSource` (#298).
+- `adapterinv` classifies every Go entry point against DSL v2 (`needs-migration`, `needs-new-primitive`, `needs-code`) (#321). `docs/dsl/PRIMITIVES-RFC.md` describes the remaining DSL v2 primitives (#313).
+- `jobs` takes an opt-in `fallbackSearch: true`. When coverage is `none`, it runs one web search and returns the hits as `unverifiedLeads` (title, URL, snippet, `verified: false`); they are never counted as jobs. Without a search backend you get a `search_backend_unavailable` warning, not a failure (#339).
+### Changed
+- `jobs` with `strictPay` keeps matches that have no pay data and returns them with `payVerified: false`; it no longer drops them (#301).
+- `salaries` pairs pay bands with locations by currency. When the currencies don't match, the location is `unknown` instead of a guess; ties prefer the region's currency (#295).
+- `company` keeps its Phase 2 budget, reports real `openRoles`, and sends an SEC contact in its User-Agent. **Operators:** set the `SEC_CONTACT` variable (an email address) before deploying; SEC EDGAR asks every automated client to identify itself (#293).
+- MCP tool output is capped at 40K characters inline unless the call sets `allowLarge`; larger output is stored as an artifact you can page with `read_artifact` (#300). `scrape` caps its `chunks` array to the same budget (#324).
+- JSON stays JSON: raw artifacts, `scrape` with `format: "json"`, and `fetch_batch` artifacts keep the original JSON instead of Markdown (#308).
+- The agent planner no longer advertises a fixed adapter count (#312). The OpenAPI document derives its keyless adapter count from `compiled.json` (#309).
+- Six Go dispatch modes that no manifest selects are deleted (#335).
+
+### Fixed
+- `interact`: screenshot schema fields are documented, action screenshots are returned as refs, and the Go and TypeScript MCP schemas match (#302).
+- An unknown MCP tool gets a JSON-RPC error that tells the client to re-initialize, on both hubs (#306).
+- `robots_unreachable` after HTTP 429 says the site is rate-limiting, not that it returned a 5xx (#311).
+- Homepage extraction keeps the body text and removes duplicate bullets from `SoftwareApplication` schema data (#303).
+- Agent `budget_reached` is reported only when the loop wanted more steps; `routedAdapters` is quieter (#297).
+- Rerank accepts the `voyage/` and `voyageai/` `rerank-2.5` aliases (#294).
+- DSL v2 output keeps BMP emoji variation selectors, matching v1 (#314).
+- Adapters: `fdic-bankfind` returns an `https://` website from a bare `WEBADDR` and plain thousands-of-dollars assets (#310); `endoflife-date` shows LTS as Yes/No (#331); `reverb` removes duplicate Make/Model rows and gains a marketplace search route (#307).
+- Research adapter fixtures (crossref, openalex, pubmed, pmc) use synthetic author names (#338).
+### Tests
+- Fixtures for the developer, commerce-social, research, public-records and genai adapters, and coverage of every pure-data route (#315, #316, #325, #326, #330). Fuzz targets for the html, hydration, xml and delimited readers and the emitter (#327). Pack vectors are built on a frozen synthetic baseline, so adapter changes no longer break them (#322, #332). Wall-clock budgets on shared CI runners have more headroom (#305, #317, #323). The committed adapter INVENTORY no longer records line spans and sizes, so unrelated edits stop conflicting on it (#333).
+
 ## [2.8.44] - 2026-12-02
 
 ### Added

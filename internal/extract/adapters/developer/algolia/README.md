@@ -18,7 +18,7 @@ Opt-in page-key adapter for Algolia search index JSON twins; defaults OFF and fa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `algolia` | host: `*.algolia.net`, `/1/indexes/{indexName}/{op?}` | `legacy/algolia_search` ([formatAlgoliaSearchJSON](../../../wave2a_extractors.go#L245-L352)) | Migrate me: `needs-primitive:currency-format` — Shared with platform_twins.go POST search companion discovery and handles multi-index dynamic hit field fallbacks. |
+| `twin` | `algolia` | host: `*.algolia.net`, `/1/indexes/{indexName}/{op?}` | `legacy/algolia_search` ([formatAlgoliaSearchJSON](../../../wave2a_extractors.go#L250-L357)) | Migrate me: `needs-primitive:currency-format` — Shared with platform_twins.go POST search companion discovery and handles multi-index dynamic hit field fallbacks. |
 | `html` | `algolia` | `*` | `legacy/algolia_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — No-op HTML companion placeholder; extraction occurs via platform_twins.go Algolia index query upgrade. |
 
 ## Fixtures & Testing

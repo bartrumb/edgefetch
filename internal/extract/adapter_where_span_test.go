@@ -29,9 +29,9 @@ func TestGoEntrySpanResolverLocatesEveryInventoryEntryPoint(t *testing.T) {
 	if len(inv.EntryPoints) < 100 {
 		t.Fatalf("expected the inventory to list Go entry points, got %d", len(inv.EntryPoints))
 	}
-	r := newGoEntrySpanResolver(repoRoot)
+	r := NewGoEntrySpanResolver(repoRoot)
 	for _, ep := range inv.EntryPoints {
-		start, end := r.resolve(ep.File, ep.Function)
+		start, end := r.Resolve(ep.File, ep.Function)
 		if start <= 0 || end < start {
 			t.Errorf("%s: no span for %s in %s (got %d-%d)", ep.ID, ep.Function, ep.File, start, end)
 			continue
@@ -57,7 +57,7 @@ func TestGoEntrySpanResolverLocatesEveryInventoryEntryPoint(t *testing.T) {
 }
 
 func TestGoEntrySpanResolverWithoutRepoRoot(t *testing.T) {
-	if s, e := newGoEntrySpanResolver("").resolve("internal/extract/declarative.go", "formatCommerceTwinGo"); s != 0 || e != 0 {
+	if s, e := NewGoEntrySpanResolver("").Resolve("internal/extract/declarative.go", "formatCommerceTwinGo"); s != 0 || e != 0 {
 		t.Fatalf("expected no span without a repo root, got %d-%d", s, e)
 	}
 }

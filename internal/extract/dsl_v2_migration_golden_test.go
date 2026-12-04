@@ -19,6 +19,10 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/storemapper",
 	"commerce-social/storerocket",
 	"commerce-social/yext-locator",
+	// P1 typed record fields (recordTypes)
+	"commerce-social/musicbrainz-coverart",
+	"commerce-social/podcasts-apple-lookup",
+	"developer/bgp-asn",
 }
 
 type dslV2MigrationGoldenCase struct {

@@ -1,0 +1,62 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "AS13335 — CLOUDFLARENET - Cloudflare, Inc.",
+      "markdown": "# AS13335 — CLOUDFLARENET - Cloudflare, Inc.\n\n- **Resource**: `AS13335`\n- **Holder**: CLOUDFLARENET - Cloudflare, Inc.\n- **Announced**: `true`\n- **Allocation Block**: Administered by ARIN (ARIN AS13172-AS14195)",
+      "records": [
+        {
+          "announced": true,
+          "holder": "CLOUDFLARENET - Cloudflare, Inc.",
+          "resource": "13335",
+          "rir": "Administered by ARIN"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:invalid-asn-html",
+    "ok": false
+  },
+  {
+    "fixture": "prefixes.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "64500",
+      "markdown": "# 64500\n\n- **Resource**: `64500`\n\n## Announced Prefixes\n\n| Prefix |\n| --- |\n| `192.0.2.0/24` |\n| `2001:db8::/32` |",
+      "records": [
+        {
+          "prefix": "192.0.2.0/24",
+          "resource": "64500"
+        },
+        {
+          "prefix": "2001:db8::/32",
+          "resource": "64500"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  }
+]

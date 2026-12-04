@@ -25,8 +25,72 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/bgp_asn_ripe_json
-    justification: "Emits typed announced: bool records and merges RIPEstat ASN overview and prefix announcement shapes."
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ statusOK ], requireAnyFields: [ data.resource, data.holder ] }
+      source: { kind: json }
+      vars:
+        status: { paths: [ status ], sliceMax: 24, trim: true, lower: true, default: ok }
+        statusOK:
+          coalesceVars: [ status ]
+          steps:
+            - op: when
+              when: { op: equals, value: ok }
+              then: "y"
+              else: ""
+        resource: { paths: [ data.resource ], sliceMax: 64, trim: true }
+        holder: { paths: [ data.holder ], sliceMax: 180, trim: true }
+        asType: { paths: [ data.type ], sliceMax: 32, trim: true }
+        announced: { paths: [ data.announced ], sliceMax: 16, trim: true }
+        blockRes: { paths: [ data.block.resource ], sliceMax: 64, trim: true }
+        blockName: { paths: [ data.block.name ], sliceMax: 120, trim: true }
+        blockDesc: { paths: [ data.block.desc ], sliceMax: 160, trim: true }
+        asPrefixed:
+          coalesceVars: [ resource ]
+          steps:
+            - op: when
+              when: { op: prefix, value: AS, ignoreCase: true }
+              then: "{resource}"
+              else: "AS{resource}"
+        asnLabel:
+          coalesceVars: [ resource ]
+          steps:
+            - op: when
+              when: { var: asType, op: equals, value: as }
+              then: "{asPrefixed}"
+              else: "{resource}"
+        titleBase: { coalesceVars: [ asnLabel ], default: "RIPEstat BGP ASN" }
+        title: { template: "{titleBase} — {holder}", whenVars: [ holder ], fallbackVar: titleBase }
+        blockLabel: { coalesceVars: [ blockName, blockRes ] }
+        blockSuffix: { template: " ({blockDesc})", whenVars: [ blockDesc ] }
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - { label: Resource, template: "`{asnLabel}`", whenVar: resource }
+          - { label: Holder, template: "{holder}", whenVar: holder }
+          - { label: Announced, template: "`{announced}`", whenVar: announced }
+          - { label: Allocation Block, template: "{blockLabel}{blockSuffix}", whenVar: blockLabel }
+        sections:
+          - heading: Announced Prefixes
+            arrayPath: data.prefixes
+            filter: { requireField: prefix }
+            limit: 100
+            requireItemVar: pfx
+            itemVars:
+              pfx: { paths: [ prefix ], sliceMax: 64, trim: true }
+            columns:
+              - { header: Prefix, template: "{pfx}", code: true }
+            recordFields:
+              resource: "{resource}"
+              prefix: "{pfx}"
+        # Used only when no prefix rows were emitted (RIPEstat as-overview shape).
+        recordFields:
+          resource: "{resource}"
+          holder: "{holder}"
+          announced: "{announced}"
+          rir: "{blockName}"
+        recordTypes:
+          announced: bool
+        pagination: { totalFromCollection: true, omitFalseTruncated: true }
 
 htmlRoutes:
   - id: bgp-asn

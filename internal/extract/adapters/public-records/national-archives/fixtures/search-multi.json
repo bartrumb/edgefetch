@@ -1,0 +1,13 @@
+{
+  "adapterId": "national-archives",
+  "mode": "twin",
+  "inputUrl": "https://catalog.archives.gov/id/305736",
+  "expectedFetchUrl": "https://catalog.archives.gov/api/v2/records/search?naId=305736",
+  "mockPayload": "{\"hits\":{\"total\":{\"value\":40},\"hits\":[{\"_source\":{\"record\":{\"naId\":\"305736\",\"title\":\"Photograph of Signal Corps Troops\",\"levelOfDescription\":\"Item\",\"recordGroupNumber\":\"111\"}}},{\"_source\":{\"naId\":\"12\",\"title\":\"Map [draft] of the District\",\"levelOfDescription\":\"File Unit\",\"scopeAndContentNote\":\"Hand-drawn map.\"}},{\"_source\":{\"levelOfDescription\":\"Series\"}}]}}",
+  "expectTitleIncludes": "U.S. National Archives Catalog",
+  "expectMarkdownIncludes": [
+    "305736",
+    "Photograph of Signal Corps Troops",
+    "File Unit"
+  ]
+}

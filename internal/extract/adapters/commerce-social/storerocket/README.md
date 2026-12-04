@@ -18,7 +18,7 @@ Extracts public StoreRocket store locator JSON payloads and discovers StoreRocke
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `storerocket` | hosts: `storerocket.io, www.storerocket.io`, `/api/user/{userId}/locations` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `storerocket` | hosts: `storerocket.io, www.storerocket.io`, `/api/user/{userId}/locations` | `legacy/storerocket_locations` ([formatStoreRocketLocationsJSON](../../../wave2a_extractors.go#L892-L907)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
 | `html` | `storerocket` | `*` | `legacy/storerocket_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
 
 ## Fixtures & Testing

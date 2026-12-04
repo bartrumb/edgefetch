@@ -206,10 +206,15 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 			boardStatuses = append(boardStatuses, b.BoardStatus)
 		}
 	}
+	boardSource := ""
+	if company != "" || len(seedURLs) > 0 {
+		boardSource = jobs.ClassifyBoardSource(discoveredBoards, guessedHit)
+	}
 	cov := jobs.AssessJobsCoverage(jobs.JobsCoverageInput{
 		PostingsEvaluated: len(collected),
 		CandidatesChecked: candidatesChecked,
 		BoardStatuses:     boardStatuses,
+		BoardSource:       boardSource,
 	})
 	out := map[string]any{
 		"ok": true, "query": query, "total": ranked.MatchedTotal, "returned": len(ranked.FinalJobs), "count": len(ranked.FinalJobs),
@@ -219,8 +224,8 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	if len(cov.Reasons) > 0 {
 		out["notes"] = cov.Reasons
 	}
-	if src := jobs.ClassifyBoardSource(discoveredBoards, guessedHit); src != "" && (company != "" || len(seedURLs) > 0) {
-		out["boardSource"] = src
+	if boardSource != "" {
+		out["boardSource"] = boardSource
 	}
 	// J4: opt-in (`fallbackSearch: true`) web search when coverage is `none`. Hits are returned as `unverifiedLeads`
 	// beside the verified `jobs`, never merged into them; a missing or failing backend is a warning, not a failure.

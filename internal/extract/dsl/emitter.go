@@ -509,7 +509,6 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		sliced := rawArr[:lim]
 
 		secItemVarKeys := sortedMapKeys(sec.ItemVars)
-		secRecordKeys := sortedMapKeys(sec.RecordFields)
 		evalRowMap := func(itemObj map[string]any, idx int) (map[string]string, map[string]bool) {
 			if len(secItemVarKeys) == 0 {
 				return map[string]string{"index1": strconv.Itoa(idx + 1)}, nil
@@ -584,15 +583,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				for _, lv := range sec.CollectLinkVars {
 					pushLink(rowLookup(lv))
 				}
-				if len(secRecordKeys) > 0 {
-					rec := make(map[string]any, len(secRecordKeys))
-					for _, rk := range secRecordKeys {
-						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], rowLookup))
-						if val != "" || sec.KeepEmptyRecordFields {
-							rec[rk] = val
-						}
-					}
-					if len(rec) > 0 {
+				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -643,7 +635,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					}
 					rows, _ := renderTableRows(grp.Items)
 					if len(rows) > 0 {
-						tbl := formatGFMTableWithEmpty(headers, rows, colEmpty)
+						tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
 						groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+tbl)
 					}
 				} else if sec.ItemTemplate != "" {
@@ -667,15 +659,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						for _, lv := range sec.CollectLinkVars {
 							pushLink(rowLookup(lv))
 						}
-						if len(secRecordKeys) > 0 {
-							rec := make(map[string]any, len(secRecordKeys))
-							for _, rk := range secRecordKeys {
-								val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], rowLookup))
-								if val != "" || sec.KeepEmptyRecordFields {
-									rec[rk] = val
-								}
-							}
-							if len(rec) > 0 {
+						if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+							if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj); rec != nil {
 								collectedRecords = append(collectedRecords, rec)
 							}
 						}
@@ -715,7 +700,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				continue
 			}
 			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr)), "shownCount": strconv.Itoa(len(rows))})
-			tbl := formatGFMTableWithEmpty(headers, rows, colEmpty)
+			tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
 			if h != "" {
 				renderedSections = append(renderedSections, fmt.Sprintf("## %s\n\n%s", h, tbl))
 			} else {
@@ -816,15 +801,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				for _, lv := range sec.CollectLinkVars {
 					pushLink(baseRowLookup(lv))
 				}
-				if len(sec.RecordFields) > 0 {
-					rec := make(map[string]any, len(sec.RecordFields))
-					for _, rk := range sortedMapKeys(sec.RecordFields) {
-						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], baseRowLookup))
-						if val != "" || sec.KeepEmptyRecordFields {
-							rec[rk] = val
-						}
-					}
-					if len(rec) > 0 {
+				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -902,15 +880,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				for _, lv := range sec.CollectLinkVars {
 					pushLink(baseRowLookup(lv))
 				}
-				if len(sec.RecordFields) > 0 {
-					rec := make(map[string]any, len(sec.RecordFields))
-					for _, rk := range sortedMapKeys(sec.RecordFields) {
-						val := strings.TrimSpace(expandPlainTemplate(sec.RecordFields[rk], baseRowLookup))
-						if val != "" || sec.KeepEmptyRecordFields {
-							rec[rk] = val
-						}
-					}
-					if len(rec) > 0 {
+				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -953,15 +924,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	}
 	flushEmptyRecord()
 
-	if len(emit.RecordFields) > 0 && len(collectedRecords) == 0 {
-		rec := make(map[string]any, len(emit.RecordFields))
-		for _, rk := range sortedMapKeys(emit.RecordFields) {
-			val := strings.TrimSpace(expandPlainTemplate(emit.RecordFields[rk], lookup))
-			if val != "" || emit.KeepEmptyRecordFields {
-				rec[rk] = val
-			}
-		}
-		if len(rec) > 0 {
+	if (len(emit.RecordFields) > 0 || len(emit.RecordTypes) > 0) && len(collectedRecords) == 0 {
+		if rec := buildRecord(emit.RecordFields, emit.RecordTypes, emit.KeepEmptyRecordFields, lookup, rootObj); rec != nil {
 			collectedRecords = append(collectedRecords, rec)
 		}
 	}
@@ -969,7 +933,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	var pagDoc Document
 	pagDoc.Records = collectedRecords
 	if emit.Pagination != nil {
-		applyPaginationMeta(&pagDoc, emit.Pagination, rootObj, totalEmittedRows, totalPreLimitRows, lastEmittedRow)
+		applyPaginationMeta(&pagDoc, emit.Pagination, rootObj, totalEmittedRows, totalPreLimitRows, lastEmittedRow, lookup)
 		if pagDoc.Returned != nil {
 			resolved["_returned"] = strconv.Itoa(*pagDoc.Returned)
 		}
@@ -1077,7 +1041,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	footerItalic := ""
 	if emit.FooterItalicTemplate != "" && (emit.FooterItalicWhenVar == "" || lookup(emit.FooterItalicWhenVar) != "") {
 		rawFooter := expandInline(emit.FooterItalicTemplate)
-		footerItalic = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`).Replace(rawFooter)
+		footerItalic = footerItalicReplacer.Replace(rawFooter)
 	}
 
 	intro := ""
@@ -1351,7 +1315,7 @@ func renderKVTableBlock(
 	return tbl
 }
 
-func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]any, returnedCount int, preLimitCount int, lastRow map[string]any) {
+func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]any, returnedCount int, preLimitCount int, lastRow map[string]any, lookup func(string) string) {
 	ret := returnedCount
 	if ret == 0 && len(doc.Records) > 0 {
 		ret = len(doc.Records)
@@ -1367,8 +1331,19 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		}
 		hasTotal = true
 	}
-	if pag.TotalPath != "" {
-		if tf, ok := ValueToFloat(GetByDotPath(rootObj, pag.TotalPath)); ok && tf >= 0 {
+	if pag.TotalPath != "" || (pag.TotalVar != "" && lookup != nil) {
+		var totalVal any
+		if pag.TotalPath != "" {
+			totalVal = GetByDotPath(rootObj, pag.TotalPath)
+			if arr, isArr := totalVal.([]any); isArr {
+				// An array at totalPath contributes its length (e.g. `results` when no count field exists).
+				totalVal = len(arr)
+			}
+		} else if s := strings.TrimSpace(lookup(pag.TotalVar)); s != "" {
+			// PRIMITIVES-RFC P2: a computed total (e.g. `math max` over a meta total and `lenOf`).
+			totalVal = s
+		}
+		if tf, ok := ValueToFloat(totalVal); ok && tf >= 0 && !math.IsInf(tf, 0) {
 			const maxSafePaginationInt = 2147483647 // cross-arch deterministic ceiling (`amd64` + 32-bit `wasm`)
 			var cand int
 			if tf >= maxSafePaginationInt {
@@ -1635,13 +1610,17 @@ func expandPlainTemplate(tmpl string, lookup func(string) string) string {
 	return sb.String()
 }
 
+// inlineCodeValReplacer and markdownBracketReplacer are built once: strings.Replacer is safe for concurrent
+// use, and building one per call was the largest single allocation source on table-heavy routes.
+var inlineCodeValReplacer = strings.NewReplacer(
+	"`", "'",
+	"\r", " ",
+	"\n", " ",
+	"|", "&#124;",
+)
+
 func sanitizeInlineCodeVal(val string) string {
-	return strings.NewReplacer(
-		"`", "'",
-		"\r", " ",
-		"\n", " ",
-		"|", "&#124;",
-	).Replace(val)
+	return inlineCodeValReplacer.Replace(val)
 }
 
 func percentEncodeUnsafeURLChars(urlStr string) string {
@@ -1692,7 +1671,7 @@ func percentEncodeUnsafeURLChars(urlStr string) string {
 }
 
 func sanitizeLinkURLVal(val string) string {
-	cleaned := strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "%20").Replace(strings.TrimSpace(val))
+	cleaned := urlWhitespaceReplacer.Replace(strings.TrimSpace(val))
 	return percentEncodeUnsafeURLChars(cleaned)
 }
 
@@ -1815,7 +1794,7 @@ func expandDomPlainSegment(seg string, lookup func(string) string) string {
 		}
 		pos = absClose + 1
 	}
-	return strings.NewReplacer("\r", " ", "\n", " ").Replace(sb.String())
+	return lineBreakToSpaceReplacer.Replace(sb.String())
 }
 
 func expandDomBulletTemplate(tmpl string, lookup func(string) string) string {
@@ -1865,15 +1844,16 @@ func isBackslashEscapedAt(s string, idx int) bool {
 }
 
 func escapeMarkdownBrackets(val string) string {
-	clean := neutralizeUnsafeMarkdownLinksLinear(val)
-	return strings.NewReplacer(
-		"\r", " ",
-		"\n", " ",
-		"](", `\]\(`,
-		"[", `\[`,
-		"]", `\]`,
-	).Replace(clean)
+	return markdownBracketReplacer.Replace(neutralizeUnsafeMarkdownLinksLinear(val))
 }
+
+var markdownBracketReplacer = strings.NewReplacer(
+	"\r", " ",
+	"\n", " ",
+	"](", `\]\(`,
+	"[", `\[`,
+	"]", `\]`,
+)
 
 func escapeUnescapedMarkdownBrackets(val string) string {
 	clean := val
@@ -1921,11 +1901,7 @@ func escapePlainTextPreservingNewlines(val string) string {
 	lines := strings.Split(norm, "\n")
 	for i, line := range lines {
 		escaped := neutralizeUnsafeMarkdownLinksLinear(line)
-		escaped = strings.NewReplacer(
-			"](", `\]\(`,
-			"[", `\[`,
-			"]", `\]`,
-		).Replace(escaped)
+		escaped = bracketOnlyReplacer.Replace(escaped)
 		escaped = strings.ReplaceAll(escaped, "<", "&lt;")
 		trimmedLeft := strings.TrimLeft(escaped, " \t")
 		if strings.HasPrefix(trimmedLeft, "#") {
@@ -1986,6 +1962,14 @@ func formatGFMTable(headers []string, rows [][]string) string {
 }
 
 func formatGFMTableWithEmpty(headers []string, rows [][]string, colEmpty []*string) string {
+	return formatGFMTableSep(headers, rows, colEmpty, "")
+}
+
+// TableSeparatorCompact renders the header separator row as `|---|---|` instead of the default `| --- | --- |`.
+const TableSeparatorCompact = "compact"
+
+// formatGFMTableSep renders a GFM table; `separator` is "" (default `| --- | --- |`) or TableSeparatorCompact.
+func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, separator string) string {
 	if len(headers) == 0 || len(rows) == 0 {
 		return ""
 	}
@@ -1997,7 +1981,11 @@ func formatGFMTableWithEmpty(headers []string, rows [][]string, colEmpty []*stri
 	}
 	lines := make([]string, 0, len(rows)+2)
 	lines = append(lines, "| "+strings.Join(headCells, " | ")+" |")
-	lines = append(lines, "| "+strings.Join(sepCells, " | ")+" |")
+	if separator == TableSeparatorCompact {
+		lines = append(lines, "|"+strings.Join(sepCells, "|")+"|")
+	} else {
+		lines = append(lines, "| "+strings.Join(sepCells, " | ")+" |")
+	}
 	for _, r := range rows {
 		cells := make([]string, len(headers))
 		for i := range headers {
@@ -2272,6 +2260,13 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 					rec[k] = cleaned
 				}
 			}
+			if arr, ok := v.([]any); ok {
+				if cleaned := sanitizeRecordArray(arr); len(cleaned) > 0 {
+					rec[k] = cleaned
+				} else {
+					delete(rec, k)
+				}
+			}
 		}
 	}
 
@@ -2441,7 +2436,7 @@ func enforceStandaloneMetaInvariants(s string) string {
 		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
 		return clean
 	}
-	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
+	clean = recordStringReplacer.Replace(clean)
 	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
 	return strings.Join(strings.Fields(clean), " ")
 }
@@ -2463,7 +2458,7 @@ func enforceStandaloneRecordStringInvariants(s string) string {
 		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
 		return clean
 	}
-	clean = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;").Replace(clean)
+	clean = recordStringReplacer.Replace(clean)
 	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
 	return strings.Join(strings.Fields(clean), " ")
 }
@@ -3277,3 +3272,12 @@ func isSafePublicHTTPSStandalone(raw string) bool {
 	tld := labels[len(labels)-1]
 	return !isAllASCIIDigits(tld)
 }
+
+// Constant replacers used on per-call emit paths; strings.Replacer is safe for concurrent use.
+var (
+	footerItalicReplacer     = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`)
+	urlWhitespaceReplacer    = strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "%20")
+	lineBreakToSpaceReplacer = strings.NewReplacer("\r", " ", "\n", " ")
+	bracketOnlyReplacer      = strings.NewReplacer("](", `\]\(`, "[", `\[`, "]", `\]`)
+	recordStringReplacer     = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;")
+)

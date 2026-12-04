@@ -9,6 +9,8 @@
     "# Qwen2.5-Coder-32B-Instruct",
     "| **license** | apache-2.0 |",
     "| **pipeline_tag** | text-generation |",
-    "```python"
+    "```python",
+    "the following error:\n\n```\nKeyError: 'qwen2'\n```",
+    "to enable YaRN:\n\n```json\n{"
   ]
 }

@@ -337,6 +337,14 @@ func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
 			return fmt.Errorf("%s.regexExtract.pattern invalid RE2: %w", scope, err)
 		}
 	}
+	if v.LenOf != "" {
+		if len(v.LenOf) > 256 {
+			return fmt.Errorf("%s.lenOf must be <= 256 chars", scope)
+		}
+		if len(v.Paths) > 0 || v.Literal != "" || v.Template != "" || len(v.CoalesceVars) > 0 {
+			return fmt.Errorf("%s.lenOf cannot be combined with paths, literal, template or coalesceVars", scope)
+		}
+	}
 	for si, st := range v.Steps {
 		switch st.Op {
 		case "parseJson", "path", "resolveUrl",
@@ -344,9 +352,13 @@ func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
 			"truncate", "case", "slugToTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
 			"coalesce", "lookup", "when", "boolMap",
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
-			"count", "sum":
+			"count", "sum",
+			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode":
 		default:
 			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
+		}
+		if err := dsl.ValidateScalarStep(st); err != nil {
+			return fmt.Errorf("%s.steps[%d].%w", scope, si, err)
 		}
 		if st.MaxBytes < 0 || st.MaxBytes > dsl.MaxParseJSONBytes {
 			return fmt.Errorf("%s.steps[%d].maxBytes (%d) out of range 0..%d", scope, si, st.MaxBytes, dsl.MaxParseJSONBytes)
@@ -356,6 +368,25 @@ func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
 		}
 		if len(st.Map) > dsl.MaxLookupEntries {
 			return fmt.Errorf("%s.steps[%d].map exceeds MaxLookupEntries (%d)", scope, si, dsl.MaxLookupEntries)
+		}
+	}
+	return nil
+}
+
+// validateDSLV2RecordTypesGo mirrors validateDslV2RecordTypes in hub/scripts/adapter-schema-and-docs.mjs (PRIMITIVES-RFC P1).
+func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) error {
+	if len(rt) > 64 {
+		return fmt.Errorf("%s: at most 64 typed record fields", scope)
+	}
+	for k, ts := range rt {
+		if !dsl.ValidRecordType(ts.Type) {
+			return fmt.Errorf("%s.%s.type %q must be one of string, int, number, bool, array", scope, k, ts.Type)
+		}
+		if len(ts.Path) > 256 {
+			return fmt.Errorf("%s.%s.path must be <= 256 chars", scope, k)
+		}
+		if len(ts.Sep) > 16 {
+			return fmt.Errorf("%s.%s.sep must be <= 16 chars", scope, k)
 		}
 	}
 	return nil
@@ -504,9 +535,26 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.emit.bullets[%d].label: template variables ({...}) are forbidden in labels", scope, i)
 		}
 	}
+	if pg := spec.Emit.Pagination; pg != nil && pg.TotalVar != "" {
+		if pg.TotalPath != "" {
+			return fmt.Errorf("%s.emit.pagination: totalVar and totalPath are mutually exclusive", scope)
+		}
+		if len(pg.TotalVar) > 64 {
+			return fmt.Errorf("%s.emit.pagination.totalVar must be <= 64 chars", scope)
+		}
+	}
+	if err := validateDSLV2RecordTypesGo(scope+".emit.recordTypes", spec.Emit.RecordTypes); err != nil {
+		return err
+	}
 	for i, sec := range spec.Emit.Sections {
+		if err := validateDSLV2RecordTypesGo(fmt.Sprintf("%s.emit.sections[%d].recordTypes", scope, i), sec.RecordTypes); err != nil {
+			return err
+		}
 		if sec.Limit < 0 || sec.Limit > dsl.MaxCollectionItems {
 			return fmt.Errorf("%s.emit.sections[%d].limit (%d) out of range 0..%d", scope, i, sec.Limit, dsl.MaxCollectionItems)
+		}
+		if sec.TableSeparator != "" && sec.TableSeparator != dsl.TableSeparatorCompact {
+			return fmt.Errorf("%s.emit.sections[%d].tableSeparator (%q) must be empty or %q", scope, i, sec.TableSeparator, dsl.TableSeparatorCompact)
 		}
 		if sec.GroupBy != nil && (sec.GroupBy.MaxGroups < 0 || sec.GroupBy.MaxGroups > dsl.MaxGroups) {
 			return fmt.Errorf("%s.emit.sections[%d].groupBy.maxGroups (%d) out of range 0..%d", scope, i, sec.GroupBy.MaxGroups, dsl.MaxGroups)

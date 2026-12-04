@@ -103,3 +103,54 @@ func TestAssessJobsCoverage_SearchBackendUnavailable(t *testing.T) {
 		t.Fatalf("postings from other sources with search down must be partial, got %+v", partial)
 	}
 }
+
+// A board found only by slug guessing (boardSource "guess") that yielded a single posting may belong to another
+// company with the same slug, so its count 0 must never read as full coverage.
+func TestAssessJobsCoverage_GuessedBoardSinglePostingIsNotFull(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{
+		CandidatesChecked: 1,
+		PostingsEvaluated: 1,
+		BoardStatuses:     []ATSBoardStatus{BoardStatusOK},
+		BoardSource:       BoardSourceGuess,
+	})
+	if got.Coverage != CoverageNone || got.Complete {
+		t.Fatalf("got %+v, want coverage none / complete false for an unverified guessed board", got)
+	}
+	if !strings.Contains(strings.Join(got.Reasons, " "), "guessed") {
+		t.Fatalf("reasons %v must say the board was guessed", got.Reasons)
+	}
+}
+
+func TestAssessJobsCoverage_GuessedBoardVerification(t *testing.T) {
+	// Enough postings to trust the guessed board: it may be full.
+	got := AssessJobsCoverage(JobsCoverageInput{
+		CandidatesChecked: 1, PostingsEvaluated: GuessedBoardMinPostings,
+		BoardStatuses: []ATSBoardStatus{BoardStatusOK}, BoardSource: BoardSourceGuess,
+	})
+	if got.Coverage != CoverageFull || !got.Complete {
+		t.Fatalf("guessed board with %d postings: got %+v, want full", GuessedBoardMinPostings, got)
+	}
+	// Slug confirmed against the company's domain: a small board may be full.
+	got = AssessJobsCoverage(JobsCoverageInput{
+		CandidatesChecked: 1, PostingsEvaluated: 1,
+		BoardStatuses: []ATSBoardStatus{BoardStatusOK}, BoardSource: BoardSourceGuess, BoardVerified: true,
+	})
+	if got.Coverage != CoverageFull {
+		t.Fatalf("verified guessed board: got %+v, want full", got)
+	}
+	// A discovered (first-party linked) board is unaffected by the threshold.
+	got = AssessJobsCoverage(JobsCoverageInput{
+		CandidatesChecked: 1, PostingsEvaluated: 1,
+		BoardStatuses: []ATSBoardStatus{BoardStatusOK}, BoardSource: BoardSourceDiscovered,
+	})
+	if got.Coverage != CoverageFull {
+		t.Fatalf("discovered board: got %+v, want full", got)
+	}
+	// Below the threshold an unverified guessed board is none even when it would otherwise be partial.
+	got = AssessJobsCoverage(JobsCoverageInput{
+		CandidatesChecked: 2, PostingsEvaluated: 2, RemainingCandidates: 3, BoardSource: BoardSourceGuess,
+	})
+	if got.Coverage != CoverageNone || got.Complete {
+		t.Fatalf("small guessed board with remaining candidates: got %+v, want none", got)
+	}
+}

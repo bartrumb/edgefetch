@@ -1279,6 +1279,9 @@
             "legacy/jsonMode:status_page_pack",
             "legacy/jsonMode:statuspage_v2",
             "legacy/jsonMode:steam_store_json",
+            "legacy/jsonMode:stockist_locations",
+            "legacy/jsonMode:storemapper_locations",
+            "legacy/jsonMode:storerocket_locations",
             "legacy/jsonMode:strava_segments_json",
             "legacy/jsonMode:taleo_searchjobs_json",
             "legacy/jsonMode:threads_api_json",
@@ -1319,6 +1322,7 @@
             "legacy/jsonMode:wordpress_plugin_json",
             "legacy/jsonMode:wp_vip_posts_json",
             "legacy/jsonMode:yelp_fusion_json",
+            "legacy/jsonMode:yext_locator",
             "legacy/jsonMode:yotpo_reviews",
             "legacy/jsonMode:youtube_data_api_json",
             "legacy/judgeme_html",
@@ -1594,8 +1598,11 @@
             "legacy/statuspage_v2",
             "legacy/steam_store_json",
             "legacy/stockist_html",
+            "legacy/stockist_locations",
             "legacy/storemapper_html",
+            "legacy/storemapper_locations",
             "legacy/storerocket_html",
+            "legacy/storerocket_locations",
             "legacy/strava_segments_json",
             "legacy/supremecourt_html",
             "legacy/suspension_cockpit_compat_html",
@@ -1758,6 +1765,7 @@
             "legacy/xenforo_html",
             "legacy/yaml_frontmatter_card",
             "legacy/yelp_fusion_json",
+            "legacy/yext_locator",
             "legacy/yext_locator_html",
             "legacy/yotpo_html",
             "legacy/yotpo_reviews",
@@ -2170,6 +2178,9 @@
             "legacy/jsonMode:status_page_pack",
             "legacy/jsonMode:statuspage_v2",
             "legacy/jsonMode:steam_store_json",
+            "legacy/jsonMode:stockist_locations",
+            "legacy/jsonMode:storemapper_locations",
+            "legacy/jsonMode:storerocket_locations",
             "legacy/jsonMode:strava_segments_json",
             "legacy/jsonMode:taleo_searchjobs_json",
             "legacy/jsonMode:threads_api_json",
@@ -2210,6 +2221,7 @@
             "legacy/jsonMode:wordpress_plugin_json",
             "legacy/jsonMode:wp_vip_posts_json",
             "legacy/jsonMode:yelp_fusion_json",
+            "legacy/jsonMode:yext_locator",
             "legacy/jsonMode:yotpo_reviews",
             "legacy/jsonMode:youtube_data_api_json",
             "legacy/judgeme_reviews",
@@ -2340,6 +2352,9 @@
             "legacy/status_page_pack",
             "legacy/statuspage_v2",
             "legacy/steam_store_json",
+            "legacy/stockist_locations",
+            "legacy/storemapper_locations",
+            "legacy/storerocket_locations",
             "legacy/strava_segments_json",
             "legacy/taleo_searchjobs_json",
             "legacy/textMode:apis_guru_list_bounded",
@@ -2436,6 +2451,7 @@
             "legacy/wp_vip_posts_json",
             "legacy/yaml_frontmatter_card",
             "legacy/yelp_fusion_json",
+            "legacy/yext_locator",
             "legacy/yotpo_reviews",
             "legacy/youtube_data_api_json"
           ]
@@ -4214,6 +4230,9 @@
             "status_page_pack",
             "statuspage_v2",
             "steam_store_json",
+            "stockist_locations",
+            "storemapper_locations",
+            "storerocket_locations",
             "strava_segments_json",
             "taleo_searchjobs_json",
             "threads_api_json",
@@ -4254,6 +4273,7 @@
             "wordpress_plugin_json",
             "wp_vip_posts_json",
             "yelp_fusion_json",
+            "yext_locator",
             "yotpo_reviews",
             "youtube_data_api_json"
           ]
@@ -5088,25 +5108,6 @@
             "additionalProperties": false,
             "properties": {
               "arrayPath": {},
-              "arrayPaths": {
-                "type": "array",
-                "maxItems": 8,
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
-              "asArray": {
-                "type": "boolean"
-              },
-              "concat": {
-                "type": "array",
-                "maxItems": 8,
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                }
-              },
               "dedupeBy": {},
               "filter": {
                 "$ref": "#/$defs/DslV2Filter"
@@ -5118,35 +5119,7 @@
               },
               "objectEntries": {},
               "parallelArrays": {},
-              "sort": {},
-              "unnest": {
-                "type": "array",
-                "maxItems": 2,
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "childPath"
-                  ],
-                  "properties": {
-                    "childPath": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "keyField": {
-                      "type": "string"
-                    },
-                    "parentFields": {
-                      "type": "object",
-                      "maxProperties": 16,
-                      "additionalProperties": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
-                  }
-                }
-              }
+              "sort": {}
             }
           }
         },
@@ -5220,7 +5193,8 @@
                 "nextCursorPath": {},
                 "omitFalseTruncated": {},
                 "totalFromCollection": {},
-                "totalPath": {}
+                "totalPath": {},
+                "totalVar": {}
               }
             },
             "preserveBodyLinksFromVar": {},
@@ -5236,13 +5210,6 @@
                   "collectLinkVars": {},
                   "columns": {},
                   "dedupeBy": {},
-                  "emptyRecordFields": {
-                    "type": "object",
-                    "maxProperties": 32,
-                    "additionalProperties": {
-                      "type": "string"
-                    }
-                  },
                   "emptyText": {},
                   "failIfEmptyRows": {},
                   "filter": {
@@ -5283,6 +5250,12 @@
                   "subsectionHeadingTemplate": {},
                   "subsectionsArrayPath": {},
                   "subsectionSubkeys": {},
+                  "tableSeparator": {
+                    "type": "string",
+                    "enum": [
+                      "compact"
+                    ]
+                  },
                   "textVar": {},
                   "treeComments": {},
                   "unlessVar": {},
@@ -5590,6 +5563,7 @@
         "itemWrap": {},
         "join": {},
         "jsonLdPaths": {},
+        "lenOf": {},
         "limit": {},
         "literal": {},
         "lower": {},
@@ -5617,16 +5591,47 @@
               "op"
             ],
             "properties": {
+              "args": {
+                "type": "array",
+                "maxItems": 8,
+                "items": {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              },
               "bytes": {},
               "case": {},
               "currency": {},
               "date": {},
+              "decimals": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              },
               "default": {},
               "duration": {},
               "ellipsis": {},
               "else": {},
               "falseValue": {},
+              "fn": {
+                "type": "string",
+                "enum": [
+                  "max",
+                  "min",
+                  "add",
+                  "sub",
+                  "mul",
+                  "div",
+                  "round",
+                  "abs"
+                ]
+              },
               "from": {},
+              "group": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9
+              },
               "ignoreCase": {},
               "index": {},
               "limit": {},
@@ -5634,6 +5639,17 @@
               "maxBytes": {},
               "maxChars": {},
               "maxDepth": {},
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "match",
+                  "capture",
+                  "replace",
+                  "query",
+                  "path"
+                ],
+                "description": "regex: match|capture|replace. urlEncode/urlDecode: query|path."
+              },
               "number": {},
               "op": {
                 "type": "string",
@@ -5651,9 +5667,12 @@
                   "formatUnit",
                   "htmlToMd",
                   "join",
+                  "joinNonEmpty",
                   "lookup",
+                  "math",
                   "parseJson",
                   "path",
+                  "regex",
                   "replaceLiteral",
                   "resolveUrl",
                   "slugToTitle",
@@ -5666,10 +5685,18 @@
                   "trimPrefix",
                   "trimSuffix",
                   "truncate",
+                  "urlDecode",
+                  "urlEncode",
                   "when"
                 ]
               },
               "path": {},
+              "pattern": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "description": "regex: RE2 pattern (no lookaround or backreferences)."
+              },
               "prefix": {},
               "sep": {},
               "suffix": {},

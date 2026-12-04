@@ -1,0 +1,94 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "APIs.guru Directory Index (Bounded Sample)",
+      "markdown": "# APIs.guru Directory Index (Bounded Sample)\n\n| API Key | Title | Preferred |\n| --- | --- | --- |\n| github.com | GitHub v3 REST API | 1.1.4 |\n| stripe.com | Stripe API | 2022-11-15 |",
+      "links": [
+        "https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json",
+        "https://api.apis.guru/v2/specs/stripe.com/2022-11-15/openapi.json"
+      ],
+      "records": [
+        {
+          "apiKey": "github.com",
+          "preferred": "1.1.4",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json",
+          "title": "GitHub v3 REST API"
+        },
+        {
+          "apiKey": "stripe.com",
+          "preferred": "2022-11-15",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/stripe.com/2022-11-15/openapi.json",
+          "title": "Stripe API"
+        }
+      ],
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "metrics.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "APIs.guru Directory Metrics",
+      "markdown": "# APIs.guru Directory Metrics\n\n- **OpenAPI Specs**: 3992\n- **Unique APIs**: 2529\n- **Endpoints**: 108837\n- **GitHub Stars**: 3000",
+      "records": [
+        {
+          "numAPIs": "2529",
+          "numEndpoints": "108837",
+          "numSpecs": "3992"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "provider.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "APIs.guru: example.com:alpha",
+      "markdown": "# APIs.guru: example.com:alpha\n\n| API Key | Title | Version | Added |\n| --- | --- | --- | --- |\n| example.com:alpha | example.com:alpha | - | - |\n| example.com:zeta | Zeta \\[Beta\\] API | 2.0 | 2021-03-04 |",
+      "links": [
+        "https://api.apis.guru/v2/specs/example.com/zeta/2.0/openapi.json"
+      ],
+      "records": [
+        {
+          "apiKey": "example.com:alpha",
+          "title": "example.com:alpha",
+          "version": ""
+        },
+        {
+          "apiKey": "example.com:zeta",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/example.com/zeta/2.0/openapi.json",
+          "title": "Zeta [Beta] API",
+          "version": "2.0"
+        }
+      ],
+      "total": 3
+    }
+  }
+]

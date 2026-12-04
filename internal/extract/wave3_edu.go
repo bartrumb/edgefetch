@@ -133,8 +133,6 @@ func wave3EduMatchesModePrefilter(mode, rawHTML, baseURL string) bool {
 		return containsAnyFoldASCIIExtract(probe180K, "edlio", "edliocdn", "/apps/news/", "/apps/events/", "school_news_app", "apptegy", "thrillshare")
 	case "acalog_html":
 		return containsAnyFoldASCIIExtract(probe180K, "acalog", "preview_course", "preview_program", "block_content", "catoid=")
-	case "courseleaf_html":
-		return containsAnyFoldASCIIExtract(probe180K, "courseleaf", "courseblock", "/ribbit/", "data-coursecode")
 	case "coursedog_html":
 		return containsAnyFoldASCIIExtract(probe256K, "coursedog")
 	case "canvas_public_html":

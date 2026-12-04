@@ -39,9 +39,9 @@
     "uniqueGoExtractorFunctions": 533,
     "extractPackageStats": {
       "files": 85,
-      "functions": 2938,
-      "loc": 166489,
-      "bytes": 5022603
+      "functions": 2934,
+      "loc": 166033,
+      "bytes": 5009292
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,9 +51,9 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1610,
-      "extractWaveLoc": 93268,
-      "extractWaveBytes": 2863032,
+      "extractWaveFunctions": 1606,
+      "extractWaveLoc": 92812,
+      "extractWaveBytes": 2849721,
       "extractRound2Files": 5,
       "extractRound2Functions": 61,
       "extractRound2Loc": 2577,
@@ -155,9 +155,9 @@
         },
         {
           "file": "internal/extract/wave2c_health_transport.go",
-          "functions": 42,
-          "loc": 2937,
-          "bytes": 86322
+          "functions": 41,
+          "loc": 2859,
+          "bytes": 84527
         },
         {
           "file": "internal/extract/wave2c_ip_archives.go",
@@ -215,15 +215,15 @@
         },
         {
           "file": "internal/extract/wave2d_sports_misc.go",
-          "functions": 40,
-          "loc": 2542,
-          "bytes": 74958
+          "functions": 38,
+          "loc": 2322,
+          "bytes": 68421
         },
         {
           "file": "internal/extract/wave3_community.go",
-          "functions": 35,
-          "loc": 2035,
-          "bytes": 62253
+          "functions": 34,
+          "loc": 1879,
+          "bytes": 57407
         },
         {
           "file": "internal/extract/wave3_cycling_components.go",
@@ -246,8 +246,8 @@
         {
           "file": "internal/extract/wave3_edu.go",
           "functions": 39,
-          "loc": 2034,
-          "bytes": 65113
+          "loc": 2032,
+          "bytes": 64980
         },
         {
           "file": "internal/extract/wave3_finance.go",
@@ -3613,7 +3613,7 @@
         "function": "wave2dSportsFormatTypeformJSON",
         "kind": "jsonMode",
         "file": "internal/extract/wave2d_sports_misc.go",
-        "lines": "2050-2177",
+        "lines": "1969-2096",
         "emittedLabel": "already-expressible",
         "missingPrimitives": [],
         "manualVerdict": "already-expressible",
@@ -3626,7 +3626,7 @@
         "function": "wave2cHTFormatTransitlandJSON",
         "kind": "jsonMode",
         "file": "internal/extract/wave2c_health_transport.go",
-        "lines": "2048-2146",
+        "lines": "2045-2143",
         "emittedLabel": "needs-primitive:multi-shape-dispatch",
         "missingPrimitives": [
           "multi-shape-dispatch"
@@ -6704,8 +6704,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1125,
-      "endLine": 1214,
+      "startLine": 1123,
+      "endLine": 1212,
       "loc": 90,
       "reachableLoc": 154,
       "modeHelpers": [
@@ -8640,8 +8640,8 @@
         "Wave3CommunityRunHTML"
       ],
       "file": "internal/extract/wave3_community.go",
-      "startLine": 818,
-      "endLine": 910,
+      "startLine": 803,
+      "endLine": 895,
       "loc": 93,
       "reachableLoc": 182,
       "modeHelpers": [
@@ -8767,8 +8767,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2638,
-      "endLine": 2937,
+      "startLine": 2560,
+      "endLine": 2859,
       "loc": 300,
       "reachableLoc": 324,
       "modeHelpers": [
@@ -11202,8 +11202,8 @@
         "wave3CommExtractBikeRegUSACyclingHTML"
       ],
       "file": "internal/extract/wave3_community.go",
-      "startLine": 1393,
-      "endLine": 1471,
+      "startLine": 1378,
+      "endLine": 1456,
       "loc": 79,
       "reachableLoc": 79,
       "docComment": "",
@@ -11964,8 +11964,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 872,
-      "endLine": 998,
+      "startLine": 870,
+      "endLine": 996,
       "loc": 127,
       "reachableLoc": 127,
       "docComment": "",
@@ -13837,8 +13837,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1512,
-      "endLine": 1580,
+      "startLine": 1510,
+      "endLine": 1578,
       "loc": 69,
       "reachableLoc": 133,
       "modeHelpers": [
@@ -19160,8 +19160,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1371,
-      "endLine": 1459,
+      "startLine": 1369,
+      "endLine": 1457,
       "loc": 89,
       "reachableLoc": 165,
       "modeHelpers": [
@@ -20527,8 +20527,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2366,
-      "endLine": 2425,
+      "startLine": 2288,
+      "endLine": 2347,
       "loc": 60,
       "reachableLoc": 60,
       "docComment": "",
@@ -23153,8 +23153,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1002,
-      "endLine": 1121,
+      "startLine": 1000,
+      "endLine": 1119,
       "loc": 120,
       "reachableLoc": 120,
       "docComment": "",
@@ -23559,8 +23559,8 @@
         "wave3EduExtractEdxCourseraHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1792,
-      "endLine": 2004,
+      "startLine": 1790,
+      "endLine": 2002,
       "loc": 213,
       "reachableLoc": 306,
       "modeHelpers": [
@@ -26840,8 +26840,8 @@
         "Wave3CommunityRunHTML"
       ],
       "file": "internal/extract/wave3_community.go",
-      "startLine": 1978,
-      "endLine": 2035,
+      "startLine": 1822,
+      "endLine": 1879,
       "loc": 58,
       "reachableLoc": 58,
       "docComment": "",
@@ -27341,8 +27341,8 @@
         "Wave3EduRunHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 667,
-      "endLine": 868,
+      "startLine": 665,
+      "endLine": 866,
       "loc": 202,
       "reachableLoc": 202,
       "docComment": "",
@@ -27728,8 +27728,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2492,
-      "endLine": 2602,
+      "startLine": 2414,
+      "endLine": 2524,
       "loc": 111,
       "reachableLoc": 117,
       "modeHelpers": [
@@ -35570,8 +35570,8 @@
         "Wave2dSportsMiscRunHTML"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 2222,
-      "endLine": 2317,
+      "startLine": 2141,
+      "endLine": 2236,
       "loc": 96,
       "reachableLoc": 145,
       "modeHelpers": [
@@ -37247,8 +37247,8 @@
         "Wave3CommunityRunHTML"
       ],
       "file": "internal/extract/wave3_community.go",
-      "startLine": 1659,
-      "endLine": 1702,
+      "startLine": 1644,
+      "endLine": 1687,
       "loc": 44,
       "reachableLoc": 44,
       "docComment": "",
@@ -38267,8 +38267,8 @@
         "wave2cHealthTransportRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2427,
-      "endLine": 2483,
+      "startLine": 2349,
+      "endLine": 2405,
       "loc": 57,
       "reachableLoc": 57,
       "docComment": "",
@@ -39570,8 +39570,8 @@
         "Wave2dSportsMiscRunHTML"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 2462,
-      "endLine": 2542,
+      "startLine": 2242,
+      "endLine": 2322,
       "loc": 81,
       "reachableLoc": 81,
       "docComment": "",
@@ -42669,8 +42669,8 @@
         "Wave2dSportsMiscRunHTML"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 2462,
-      "endLine": 2542,
+      "startLine": 2242,
+      "endLine": 2322,
       "loc": 81,
       "reachableLoc": 81,
       "docComment": "",
@@ -48937,8 +48937,8 @@
         "Wave2dSportsMiscRunHTML"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 1937,
-      "endLine": 2046,
+      "startLine": 1856,
+      "endLine": 1965,
       "loc": 110,
       "reachableLoc": 140,
       "modeHelpers": [
@@ -52323,8 +52323,8 @@
         "wave3EduExtractSchemaCourseHTML"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1792,
-      "endLine": 2004,
+      "startLine": 1790,
+      "endLine": 2002,
       "loc": 213,
       "reachableLoc": 306,
       "modeHelpers": [
@@ -55806,8 +55806,8 @@
         "Wave2dSportsMiscRunHTML"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 1565,
-      "endLine": 1697,
+      "startLine": 1484,
+      "endLine": 1616,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -57084,8 +57084,8 @@
         "Wave2dSportsMiscRunHTML"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 1699,
-      "endLine": 1796,
+      "startLine": 1618,
+      "endLine": 1715,
       "loc": 98,
       "reachableLoc": 98,
       "docComment": "",
@@ -63036,8 +63036,8 @@
         "Wave2dSportsMiscRunHTML"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 2179,
-      "endLine": 2220,
+      "startLine": 2098,
+      "endLine": 2139,
       "loc": 42,
       "reachableLoc": 98,
       "modeHelpers": [
@@ -67102,8 +67102,8 @@
         "Wave3CommunityRunHTML"
       ],
       "file": "internal/extract/wave3_community.go",
-      "startLine": 708,
-      "endLine": 814,
+      "startLine": 693,
+      "endLine": 799,
       "loc": 107,
       "reachableLoc": 196,
       "modeHelpers": [
@@ -70138,8 +70138,8 @@
         "FormatWave3CommunityJSONDoc"
       ],
       "file": "internal/extract/wave3_community.go",
-      "startLine": 1076,
-      "endLine": 1212,
+      "startLine": 1061,
+      "endLine": 1197,
       "loc": 137,
       "reachableLoc": 160,
       "modeHelpers": [
@@ -70654,8 +70654,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1701,
-      "endLine": 1871,
+      "startLine": 1698,
+      "endLine": 1868,
       "loc": 171,
       "reachableLoc": 171,
       "docComment": "",
@@ -71416,8 +71416,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1701,
-      "endLine": 1871,
+      "startLine": 1698,
+      "endLine": 1868,
       "loc": 171,
       "reachableLoc": 171,
       "docComment": "",
@@ -72347,8 +72347,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 659,
-      "endLine": 762,
+      "startLine": 656,
+      "endLine": 759,
       "loc": 104,
       "reachableLoc": 104,
       "docComment": "",
@@ -73274,8 +73274,8 @@
         "FormatWave3EduJSONDoc"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1283,
-      "endLine": 1369,
+      "startLine": 1281,
+      "endLine": 1367,
       "loc": 87,
       "reachableLoc": 87,
       "docComment": "",
@@ -73947,8 +73947,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 859,
-      "endLine": 953,
+      "startLine": 856,
+      "endLine": 950,
       "loc": 95,
       "reachableLoc": 95,
       "docComment": "",
@@ -75434,8 +75434,8 @@
         "FormatWave3EduJSONDoc"
       ],
       "file": "internal/extract/wave3_edu.go",
-      "startLine": 1584,
-      "endLine": 1687,
+      "startLine": 1582,
+      "endLine": 1685,
       "loc": 104,
       "reachableLoc": 104,
       "docComment": "",
@@ -77255,8 +77255,8 @@
         "FormatWave3CommunityJSONDoc"
       ],
       "file": "internal/extract/wave3_community.go",
-      "startLine": 1849,
-      "endLine": 1976,
+      "startLine": 1693,
+      "endLine": 1820,
       "loc": 128,
       "reachableLoc": 142,
       "modeHelpers": [
@@ -78029,8 +78029,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1875,
-      "endLine": 2044,
+      "startLine": 1872,
+      "endLine": 2041,
       "loc": 170,
       "reachableLoc": 170,
       "docComment": "",
@@ -78417,8 +78417,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2150,
-      "endLine": 2276,
+      "startLine": 2147,
+      "endLine": 2273,
       "loc": 127,
       "reachableLoc": 138,
       "modeHelpers": [
@@ -81451,8 +81451,8 @@
         "FormatWave3CommunityJSONDoc"
       ],
       "file": "internal/extract/wave3_community.go",
-      "startLine": 1475,
-      "endLine": 1657,
+      "startLine": 1460,
+      "endLine": 1642,
       "loc": 183,
       "reachableLoc": 183,
       "docComment": "",
@@ -82383,8 +82383,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1410,
-      "endLine": 1507,
+      "startLine": 1407,
+      "endLine": 1504,
       "loc": 98,
       "reachableLoc": 98,
       "docComment": "",
@@ -82618,8 +82618,8 @@
         "FormatWave2dSportsMiscJSONDoc"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 551,
-      "endLine": 1002,
+      "startLine": 544,
+      "endLine": 995,
       "loc": 452,
       "reachableLoc": 469,
       "modeHelpers": [
@@ -84039,8 +84039,8 @@
         "FormatWave2dSportsMiscJSONDoc"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 1017,
-      "endLine": 1360,
+      "startLine": 1010,
+      "endLine": 1353,
       "loc": 344,
       "reachableLoc": 353,
       "modeHelpers": [
@@ -84872,8 +84872,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 417,
-      "endLine": 655,
+      "startLine": 414,
+      "endLine": 652,
       "loc": 239,
       "reachableLoc": 246,
       "modeHelpers": [
@@ -88914,8 +88914,8 @@
         "FormatWave3CommunityJSONDoc"
       ],
       "file": "internal/extract/wave3_community.go",
-      "startLine": 914,
-      "endLine": 1072,
+      "startLine": 899,
+      "endLine": 1057,
       "loc": 159,
       "reachableLoc": 173,
       "modeHelpers": [
@@ -89132,8 +89132,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1178,
-      "endLine": 1406,
+      "startLine": 1175,
+      "endLine": 1403,
       "loc": 229,
       "reachableLoc": 229,
       "docComment": "",
@@ -92545,8 +92545,8 @@
         "FormatWave2dSportsMiscJSONDoc"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 1374,
-      "endLine": 1487,
+      "startLine": 1367,
+      "endLine": 1480,
       "loc": 114,
       "reachableLoc": 131,
       "modeHelpers": [
@@ -93552,8 +93552,8 @@
         "FormatWave2cHealthTransportJSONDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 2048,
-      "endLine": 2146,
+      "startLine": 2045,
+      "endLine": 2143,
       "loc": 99,
       "reachableLoc": 99,
       "docComment": "",
@@ -94294,8 +94294,8 @@
         "FormatWave2dSportsMiscJSONDoc"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 2050,
-      "endLine": 2177,
+      "startLine": 1969,
+      "endLine": 2096,
       "loc": 128,
       "reachableLoc": 128,
       "docComment": "",
@@ -98271,8 +98271,8 @@
         "FormatWave2cHealthTransportTextDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 955,
-      "endLine": 1174,
+      "startLine": 952,
+      "endLine": 1171,
       "loc": 220,
       "reachableLoc": 220,
       "docComment": "",
@@ -100965,8 +100965,8 @@
         "FormatWave2cHealthTransportTextDoc"
       ],
       "file": "internal/extract/wave2c_health_transport.go",
-      "startLine": 1509,
-      "endLine": 1697,
+      "startLine": 1506,
+      "endLine": 1694,
       "loc": 189,
       "reachableLoc": 189,
       "docComment": "",
@@ -101890,8 +101890,8 @@
         "FormatWave2dSportsMiscTextDoc"
       ],
       "file": "internal/extract/wave2d_sports_misc.go",
-      "startLine": 1800,
-      "endLine": 1904,
+      "startLine": 1719,
+      "endLine": 1823,
       "loc": 105,
       "reachableLoc": 105,
       "docComment": "",

@@ -5,10 +5,10 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 695,
-      "pureData": 193,
-      "pureDataPct": 27.77,
-      "goBacked": 502,
-      "goBackedPct": 72.23
+      "pureData": 194,
+      "pureDataPct": 27.91,
+      "goBacked": 501,
+      "goBackedPct": 72.09
     },
     "htmlRoutes": {
       "total": 425,
@@ -19,10 +19,10 @@
     },
     "combinedRoutes": {
       "total": 1120,
-      "pureData": 265,
-      "pureDataPct": 23.66,
-      "goBacked": 855,
-      "goBackedPct": 76.34
+      "pureData": 266,
+      "pureDataPct": 23.75,
+      "goBacked": 854,
+      "goBackedPct": 76.25
     },
     "adaptersPureDataOnly": 97,
     "adaptersPureDataOnlyPct": 19.76,
@@ -40,8 +40,8 @@
     "extractPackageStats": {
       "files": 85,
       "functions": 2935,
-      "loc": 166432,
-      "bytes": 5020058
+      "loc": 166436,
+      "bytes": 5020279
     },
     "catalogPackageStats": {
       "files": 20,
@@ -365,7 +365,7 @@
       "alreadyExpressibleEntryPoints": 44,
       "alreadyExpressibleRoutes": 58,
       "needsPrimitiveEntryPoints": 550,
-      "needsPrimitiveRoutes": 756,
+      "needsPrimitiveRoutes": 755,
       "needsCodeEntryPoints": 47,
       "needsCodeRoutes": 41,
       "byClassEntryPoints": {
@@ -413,7 +413,7 @@
         "needs-primitive:hydration-balanced-json": 50,
         "needs-primitive:kv-object-table": 5,
         "needs-primitive:lookup-switch": 1,
-        "needs-primitive:multi-shape-dispatch": 299,
+        "needs-primitive:multi-shape-dispatch": 298,
         "needs-primitive:negative-shell-guard": 35,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 15,
@@ -423,8 +423,8 @@
         "needs-primitive:xml-feed-namespaces": 30
       }
     },
-    "fixturesTotalFiles": 508,
-    "fixturesVerifiedCases": 514
+    "fixturesTotalFiles": 514,
+    "fixturesVerifiedCases": 520
   },
   "topMissingPrimitives": [
     {
@@ -432,14 +432,14 @@
       "primitive": "multi-shape-dispatch",
       "description": "Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack)",
       "formattersRequiring": 217,
-      "routesRequiring": 375,
+      "routesRequiring": 374,
       "soloUnlockFormatters": 36,
       "soloUnlockRoutes": 67,
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 80,
       "cumulativeUnlockedFormatterPct": 12.48,
-      "cumulativeUnlockedRoutes": 390,
-      "cumulativeUnlockedRoutePct": 34.82,
+      "cumulativeUnlockedRoutes": 391,
+      "cumulativeUnlockedRoutePct": 34.91,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -458,8 +458,8 @@
       "cumulativeStep": 2,
       "cumulativeUnlockedFormatters": 132,
       "cumulativeUnlockedFormatterPct": 20.59,
-      "cumulativeUnlockedRoutes": 504,
-      "cumulativeUnlockedRoutePct": 45,
+      "cumulativeUnlockedRoutes": 505,
+      "cumulativeUnlockedRoutePct": 45.09,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "commerceMode:shopify_catalog_page",
@@ -478,8 +478,8 @@
       "cumulativeStep": 3,
       "cumulativeUnlockedFormatters": 183,
       "cumulativeUnlockedFormatterPct": 28.55,
-      "cumulativeUnlockedRoutes": 555,
-      "cumulativeUnlockedRoutePct": 49.55,
+      "cumulativeUnlockedRoutes": 556,
+      "cumulativeUnlockedRoutePct": 49.64,
       "exampleEntryPoints": [
         "htmlMode:acalog_html",
         "htmlMode:accela_html",
@@ -498,8 +498,8 @@
       "cumulativeStep": 4,
       "cumulativeUnlockedFormatters": 209,
       "cumulativeUnlockedFormatterPct": 32.61,
-      "cumulativeUnlockedRoutes": 581,
-      "cumulativeUnlockedRoutePct": 51.88,
+      "cumulativeUnlockedRoutes": 582,
+      "cumulativeUnlockedRoutePct": 51.96,
       "exampleEntryPoints": [
         "htmlMode:accela_html",
         "htmlMode:aftership_tracking_html",
@@ -518,8 +518,8 @@
       "cumulativeStep": 5,
       "cumulativeUnlockedFormatters": 249,
       "cumulativeUnlockedFormatterPct": 38.85,
-      "cumulativeUnlockedRoutes": 646,
-      "cumulativeUnlockedRoutePct": 57.68,
+      "cumulativeUnlockedRoutes": 647,
+      "cumulativeUnlockedRoutePct": 57.77,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:ecwid_v3_json",
@@ -538,8 +538,8 @@
       "cumulativeStep": 6,
       "cumulativeUnlockedFormatters": 288,
       "cumulativeUnlockedFormatterPct": 44.93,
-      "cumulativeUnlockedRoutes": 686,
-      "cumulativeUnlockedRoutePct": 61.25,
+      "cumulativeUnlockedRoutes": 687,
+      "cumulativeUnlockedRoutePct": 61.34,
       "exampleEntryPoints": [
         "htmlMode:agenda_portal_html",
         "htmlMode:airnow_html",
@@ -558,8 +558,8 @@
       "cumulativeStep": 7,
       "cumulativeUnlockedFormatters": 336,
       "cumulativeUnlockedFormatterPct": 52.42,
-      "cumulativeUnlockedRoutes": 739,
-      "cumulativeUnlockedRoutePct": 65.98,
+      "cumulativeUnlockedRoutes": 740,
+      "cumulativeUnlockedRoutePct": 66.07,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -572,7 +572,7 @@
       "primitive": "slug-case-format",
       "description": "URL path slug humanization, title-casing, and fallback title derivation from request URL/host",
       "formattersRequiring": 59,
-      "routesRequiring": 93,
+      "routesRequiring": 92,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 8,
@@ -1850,10 +1850,10 @@
         "jsonMode:yext_locator"
       ],
       "adapterCount": 29,
-      "routeCount": 51,
+      "routeCount": 50,
       "removableFunctions": 29,
       "removableLoc": 3778,
-      "differencesSummary": "29 entry points (51 routes, 3778 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "differencesSummary": "29 entry points (50 routes, 3778 LOC) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records",
         "params": [
@@ -90616,13 +90616,12 @@
       "docComment": "",
       "hasDocComment": false,
       "adapterCount": 1,
-      "routeCount": 2,
+      "routeCount": 1,
       "adapters": [
         {
           "adapterId": "stockist",
           "category": "commerce-social",
           "routeIds": [
-            "stockist#twin-0",
             "stockist#twin-1"
           ],
           "universalEngine": true
@@ -90697,6 +90696,14 @@
           "caseName": "primary",
           "mode": "twin",
           "url": "https://stockist.co/api/v1/map_93wm75n3/locations/all"
+        },
+        {
+          "file": "internal/extract/adapters/commerce-social/stockist/fixtures/stores-envelope.json",
+          "adapterId": "stockist",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://stockist.co/api/v1/map_synth02/locations/all"
         }
       ],
       "astNormalizedHash": "e3e4caf240ec38ccb752cde2c127a09f48de2e9bbb87d981151460d2e3af9074",
@@ -90805,6 +90812,22 @@
           "caseName": "primary",
           "mode": "twin",
           "url": "https://www.storemapper.co/api/users/12873/stores.json"
+        },
+        {
+          "file": "internal/extract/adapters/commerce-social/storemapper/fixtures/locations-envelope.json",
+          "adapterId": "storemapper",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://www.storemapper.co/api/users/synth04/stores.json"
+        },
+        {
+          "file": "internal/extract/adapters/commerce-social/storemapper/fixtures/multi.json",
+          "adapterId": "storemapper",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://www.storemapper.co/api/users/synth03/stores.json"
         }
       ],
       "astNormalizedHash": "8bde0a9a85b3751681d86a61f841e38eb7a3695407157dcd2dc511388edb1b27",
@@ -90915,6 +90938,22 @@
           "caseName": "primary",
           "mode": "twin",
           "url": "https://storerocket.io/api/user/OdJERNO8WE/locations"
+        },
+        {
+          "file": "internal/extract/adapters/commerce-social/storerocket/fixtures/multi.json",
+          "adapterId": "storerocket",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://storerocket.io/api/user/synth05/locations"
+        },
+        {
+          "file": "internal/extract/adapters/commerce-social/storerocket/fixtures/root-array.json",
+          "adapterId": "storerocket",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "twin",
+          "url": "https://storerocket.io/api/user/synth06/locations"
         }
       ],
       "astNormalizedHash": "483462389ca40059c03c3096939726d361c706d317d83c35b39fda5c99bf4ba6",

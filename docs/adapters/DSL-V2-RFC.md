@@ -118,6 +118,49 @@ recordTypes:
 - Compiler bounds: at most 64 keys per map, `path` at most 256 bytes, `sep` at most 16 bytes. The Go validator (`validateDSLV2SpecGo`) and the JSON schema (`DSL_V2_RECORD_TYPES`) are pinned together by `TestDSLV2RecordTypesSchemaAndCompilerAgree`.
 - `pagination.totalPath` may now point at an array; its length becomes the total.
 
+#### 3.3.2 Shared blocks across variants (`defaults`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P10)
+
+The manifest compiler bans YAML anchors and merge keys. A spec can therefore declare one `defaults` block, which its variants, its own body and its `fallback` inherit:
+
+```yaml
+dslV2:
+  defaults:
+    source: { kind: json }
+    vars: { title: { paths: [ locations.0.name ] } }
+    emit: { titleTemplate: "{title}", sections: [ { arrayPath: locations } ] }
+    section:                     # merged into every emit.sections[] entry of each branch
+      heading: Locations
+      limit: 25
+      itemVars: { name: { paths: [ name ] } }
+      columns: [ { header: Name, template: "{name}" } ]
+  variants:
+    - when: { isArray: locations }
+      extract: {}                # inherits everything
+    - when: { isArray: stores }
+      extract:
+        vars: { title: { paths: [ stores.0.name ] } }   # replaces one vars entry
+        emit: { sections: [ { arrayPath: stores } ] }   # replaces the sections list; `section` still fills each entry
+    - when: { checkRootArray: true }
+      extract:
+        source: { json: { wrapRootArrayAs: locations } } # `kind` is still inherited
+```
+
+Allowed keys: `guard`, `source`, `collections`, `vars`, `emit`, `section`. Any other key is a compile error.
+
+**Precedence (the branch always wins):**
+
+| Key | Merge |
+| --- | --- |
+| `guard`, `source`, `emit`, `section` | Per key. A key the branch sets replaces the default's value whole: `emit.pagination`, `source.json` and similar nested blocks are not deep-merged. `false`/`0` set by the branch still win. |
+| `vars`, `collections`, `emit.recordFields`, `emit.recordTypes`, `section.itemVars`, `section.recordFields`, `section.recordTypes` | Per entry. A branch entry replaces the default entry of the same name whole. |
+| Lists (`emit.sections`, `bullets`, `columns`, `paths`, ...) | Replaced, never concatenated. |
+| Nested `defaults` (a variant that has its own `defaults` or `variants`) | The parent's block is merged under the nested one, so the nearer `defaults` wins and its own variants receive the result. |
+
+- **Who inherits:** every `variants[].extract`, the `fallback`, and the spec's own body. The own body inherits only when it has its own `source` or has no variants. A dispatch-only spec (variants and no `source`) therefore never gains a runnable body by accident: a payload no variant matches still fails.
+- **No deletion:** a branch cannot remove an inherited key. Factor the key out of `defaults` instead.
+- **Resolution:** `defaults` is resolved when the spec is decoded from JSON, in both the Go loader and the WASM module. The decoded `dsl.Spec` always has `Defaults == nil`, and `validateDSLV2SpecGo` rejects an unresolved block. Every bound is checked on the merged branches, so a bad value that arrives only through `defaults` is still rejected. The expanded spec is capped at 1 MiB (`dsl.MaxDefaultsExpandedBytes`).
+- **Agreement:** the JS schema generator's `defaults` key set and `dsl.DefaultsSpec` are pinned together by `TestDSLV2DefaultsSchemaAndCompilerAgree`. `FuzzDSLDefaults` checks that resolution is idempotent, bounded and panic-free.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

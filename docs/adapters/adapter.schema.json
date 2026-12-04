@@ -5128,6 +5128,31 @@
             }
           }
         },
+        "defaults": {
+          "description": "PRIMITIVES-RFC P10: shared definitions merged into every branch (variants[].extract, fallback, own body). Branch keys win; collections/vars/recordFields/recordTypes/itemVars merge by entry; lists are replaced.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "collections": {
+              "$ref": "#/$defs/DslV2Spec/properties/collections"
+            },
+            "emit": {
+              "$ref": "#/$defs/DslV2Spec/properties/emit"
+            },
+            "guard": {
+              "$ref": "#/$defs/DslV2Spec/properties/guard"
+            },
+            "section": {
+              "$ref": "#/$defs/DslV2Spec/properties/emit/properties/sections/items"
+            },
+            "source": {
+              "$ref": "#/$defs/DslV2Spec/properties/source"
+            },
+            "vars": {
+              "$ref": "#/$defs/DslV2Spec/properties/vars"
+            }
+          }
+        },
         "dsl": {
           "type": "integer",
           "const": 2
@@ -5307,9 +5332,6 @@
         "source": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "kind"
-          ],
           "properties": {
             "delimited": {
               "type": "object",

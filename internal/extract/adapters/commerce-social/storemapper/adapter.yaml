@@ -29,8 +29,70 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/storemapper_locations
-    justification: "Shared Go store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
+    dslV2:
+      # One store-locator row shape (`defaults`) shared by every envelope variant; each variant only names its array.
+      defaults:
+        source: { kind: json }
+        vars:
+          title: { paths: [ stores.0.name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 200 }
+          count: { paths: [ stores ], steps: [ { op: count } ] }
+        emit:
+          titleTemplate: "{title}"
+          titleFallbackTemplate: "Store Locations"
+          bullets:
+            - { label: Locations, template: "{count}" }
+          sections:
+            - { arrayPath: stores }
+          pagination: { totalPath: stores, cursorMode: offset, omitFalseTruncated: true }
+        section:
+          heading: Locations
+          limit: 25
+          failIfEmptyRows: true
+          requireItemVar: name
+          itemVars:
+            name: { paths: [ name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 200 }
+            id: { paths: [ id, slug, meta.id ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
+            address: { paths: [ address_line_1, address_line_one, address, address.line1 ], steps: [ { op: stripTags } ], trim: true, sliceMax: 200 }
+            city: { paths: [ city, address.city ], steps: [ { op: stripTags } ], trim: true, sliceMax: 100 }
+            state: { paths: [ state, address.region ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
+            postal: { paths: [ postal_code, postalCode, postcode, zip, address.postalCode ], steps: [ { op: stripTags } ], trim: true, sliceMax: 40 }
+            country: { paths: [ country, address.countryCode ], steps: [ { op: stripTags } ], trim: true, sliceMax: 40 }
+            phone: { paths: [ phone, mainPhone ], steps: [ { op: stripTags } ], trim: true, sliceMax: 60 }
+            url: { paths: [ website, websiteUrl, url ], steps: [ { op: stripTags }, { op: replaceLiteral, from: "(", to: "%28" }, { op: replaceLiteral, from: ")", to: "%29" }, { op: resolveUrl } ], trim: true, sliceMax: 400 }
+            statePostal: { template: "{state} {postal}", whenAnyVars: [ state, postal ], trim: true }
+            cityOnly: { coalesceVars: [ city, statePostal ] }
+            cityState: { template: "{city}, {statePostal}", whenVars: [ city, statePostal ], fallbackVar: cityOnly }
+          columns:
+            - { header: Name, template: "{name}" }
+            - { header: Address, template: "{address}" }
+            - { header: City / State / Postal, template: "{cityState}" }
+            - { header: Phone, template: "{phone}" }
+          collectLinkVars: [ url ]
+          recordFields:
+            name: "{name}"
+            id: "{id}"
+            address: "{address}"
+            city: "{city}"
+            state: "{state}"
+            postalCode: "{postal}"
+            country: "{country}"
+            phone: "{phone}"
+            url: "{url}"
+      variants:
+        - when: { isArray: stores }
+          extract: {}
+        - when: { isArray: locations }
+          extract:
+            vars:
+              title: { paths: [ locations.0.name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 200 }
+              count: { paths: [ locations ], steps: [ { op: count } ] }
+            emit:
+              sections:
+                - { arrayPath: locations }
+              pagination: { totalPath: locations, cursorMode: offset, omitFalseTruncated: true }
+        - when: { checkRootArray: true }
+          extract:
+            source: { json: { wrapRootArrayAs: stores } }
 
 htmlRoutes:
   - id: storemapper

@@ -9,19 +9,19 @@
 | Total Adapters (`compiled.json`) | 491 | 160 with `universalEngine: true` (32.59%) |
 | Adapters — 100% Pure-Data Declarative DSL | 97 | 19.76% of adapters |
 | Adapters — Invoking Go Extractor/Formatter | 394 | 80.24% of adapters |
-| Twin `routes` — Total | 695 | 193 pure-data (27.77%) · 502 Go-backed (72.23%) |
+| Twin `routes` — Total | 695 | 194 pure-data (27.91%) · 501 Go-backed (72.09%) |
 | Post-Fetch `htmlRoutes` — Total | 425 | 72 pure-data (16.94%) · 353 Go-backed (83.06%) |
-| **Combined Routes (`routes` + `htmlRoutes`)** | **1120** | **265 pure-data (23.66%) · 855 Go-backed (76.34%)** |
+| **Combined Routes (`routes` + `htmlRoutes`)** | **1120** | **266 pure-data (23.75%) · 854 Go-backed (76.25%)** |
 | Distinct Go Entry Points | 641 | `htmlMode`: 348 · `jsonMode`: 217 · `textMode`: 38 · `commerceMode`: 17 · `universalEngine`: 21 |
 | Unique Go Extractor/Formatter Functions | 533 | Deduplicated across multi-mode entry points |
-| `internal/extract` Non-Test Go Footprint | 166432 LOC | 85 files · 2935 functions · 5,020,058 bytes |
+| `internal/extract` Non-Test Go Footprint | 166436 LOC | 85 files · 2935 functions · 5,020,279 bytes |
 | `internal/catalog` Non-Test Go Footprint | 13854 LOC | 20 files · 244 functions · 422,773 bytes |
 | `internal/extract/wave*.go` Footprint | 93256 LOC | 40 files · 1609 functions · 2,862,674 bytes |
 | `internal/extract/round2_*.go` Footprint | 2577 LOC | 5 files · 61 functions · 84,559 bytes |
 | `internal/catalog/wave*.go` Footprint | 4586 LOC | 2 files · 56 functions · 146,714 bytes |
 | `wave*` Guard/Regex Copies Audited | 16 | 624 total LOC across 15 guard & regex roles |
 | Duplicate Clusters Detected | 57 | 8 removable functions · 733 removable LOC (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 508 | 514 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 514 | 520 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 
@@ -29,15 +29,15 @@
 
 | Bucket | Go Entry Points | % of Entry Points | Go-Backed Routes | % of Go-Backed Routes |
 | --- | ---: | ---: | ---: | ---: |
-| `already-expressible` (DSL v1 today) | 44 | 6.86% | 58 | 6.78% |
-| `needs-primitive:*` (DSL v2 unlockable) | 550 | 85.80% | 756 | 88.42% |
+| `already-expressible` (DSL v1 today) | 44 | 6.86% | 58 | 6.79% |
+| `needs-primitive:*` (DSL v2 unlockable) | 550 | 85.80% | 755 | 88.41% |
 | `needs-code:*` (irreducible procedural Go) | 47 | 7.33% | 41 | 4.80% |
 
 ### Detailed Breakdown by Expressibility Class
 
 | Expressibility Class | Entry Points | Go-Backed Routes |
 | --- | ---: | ---: |
-| `needs-primitive:multi-shape-dispatch` | 152 | 299 |
+| `needs-primitive:multi-shape-dispatch` | 152 | 298 |
 | `needs-primitive:html-table-kv` | 109 | 110 |
 | `needs-primitive:html-select-all` | 66 | 68 |
 | `needs-primitive:date-format` | 53 | 79 |
@@ -65,18 +65,18 @@
 
 ## 3. Top 20 Missing Cross-Compatible DSL Primitives & Cumulative Unlock Curve
 
-> Cumulative columns include the baseline pure-data DSL v1 routes (`265` routes) plus `already-expressible` Go entry points (`44` entry points / `58` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
+> Cumulative columns include the baseline pure-data DSL v1 routes (`266` routes) plus `already-expressible` Go entry points (`44` entry points / `58` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
 
 | Rank | Primitive | Formatters Requiring | Routes Requiring | Solo-Unlock Formatters | Solo-Unlock Routes | Cumulative Formatters Unlocked | Cumulative Routes Unlocked | Description |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | `multi-shape-dispatch` | 217 | 375 | 36 | 67 | 80 (12.48%) | 390 (34.82%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
-| 2 | `date-format` | 204 | 340 | 24 | 45 | 132 (20.59%) | 504 (45.00%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
-| 3 | `negative-shell-guard` | 283 | 289 | 35 | 35 | 183 (28.55%) | 555 (49.55%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
-| 4 | `html-select-all` | 177 | 184 | 2 | 2 | 209 (32.61%) | 581 (51.88%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
-| 5 | `currency-format` | 99 | 141 | 7 | 8 | 249 (38.85%) | 646 (57.68%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
-| 6 | `html-table-kv` | 124 | 126 | 0 | 0 | 288 (44.93%) | 686 (61.25%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
-| 7 | `array-dedupe-merge` | 102 | 117 | 1 | 1 | 336 (52.42%) | 739 (65.98%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
-| 8 | `slug-case-format` | 59 | 93 | 1 | 1 | 367 (57.25%) | 785 (70.09%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
+| 1 | `multi-shape-dispatch` | 217 | 374 | 36 | 67 | 80 (12.48%) | 391 (34.91%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
+| 2 | `date-format` | 204 | 340 | 24 | 45 | 132 (20.59%) | 505 (45.09%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
+| 3 | `negative-shell-guard` | 283 | 289 | 35 | 35 | 183 (28.55%) | 556 (49.64%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
+| 4 | `html-select-all` | 177 | 184 | 2 | 2 | 209 (32.61%) | 582 (51.96%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
+| 5 | `currency-format` | 99 | 141 | 7 | 8 | 249 (38.85%) | 647 (57.77%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
+| 6 | `html-table-kv` | 124 | 126 | 0 | 0 | 288 (44.93%) | 687 (61.34%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
+| 7 | `array-dedupe-merge` | 102 | 117 | 1 | 1 | 336 (52.42%) | 740 (66.07%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
+| 8 | `slug-case-format` | 59 | 92 | 1 | 1 | 367 (57.25%) | 785 (70.09%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
 | 9 | `lookup-switch` | 56 | 82 | 1 | 1 | 375 (58.50%) | 796 (71.07%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
 | 10 | `string-split-join` | 72 | 80 | 0 | 0 | 412 (64.27%) | 838 (74.82%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
 | 11 | `number-format` | 53 | 74 | 1 | 1 | 455 (70.98%) | 901 (80.45%) | Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting |
@@ -298,7 +298,7 @@
 | `behavioral-family-02` | `behavioral-family` | 34 | 34 | 4923 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_sections_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 34 entry points (34 routes, 4923 LOC) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-03` | `behavioral-family` | 33 | 33 | 2636 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 33 entry points (33 routes, 2636 LOC) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-04` | `behavioral-family` | 29 | 29 | 1516 | `dsl_v2_htmlMode_html_dom_to_title_meta_links_records(titleTemplate, selectors, negativeShellGuard, recordFields)` | 29 entry points (29 routes, 1516 LOC) share behavioral signature "htmlMode:html[dom]->title+meta+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-05` | `behavioral-family` | 29 | 29 | 3778 | `dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 29 entry points (51 routes, 3778 LOC) share behavioral signature "jsonMode:json->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-05` | `behavioral-family` | 29 | 29 | 3778 | `dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 29 entry points (50 routes, 3778 LOC) share behavioral signature "jsonMode:json->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-06` | `behavioral-family` | 22 | 22 | 66 | `dsl_v2_htmlMode_html_dom_to_prose(titleTemplate, selectors, negativeShellGuard)` | 22 entry points (22 routes, 66 LOC) share behavioral signature "htmlMode:html[dom]->prose"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-07` | `behavioral-family` | 21 | 21 | 1764 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_links_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, recordFields)` | 21 entry points (21 routes, 1764 LOC) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-08` | `behavioral-family` | 21 | 21 | 3656 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_table_sections_links_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, arrayOrRowSelector, columns, recordFields)` | 21 entry points (22 routes, 3656 LOC) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
@@ -1045,9 +1045,9 @@
 | `jsonMode:status_page_pack` | `formatStatusPagePackJSON` | `internal/extract/wave2b_status_changelog_cms.go:59-100` | 42 (494) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `array-filter`, `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:statuspage_v2` | `formatStatuspageV2JSON` | `internal/extract/wave2a_extractors.go:1051-1198` | 148 (148) | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:date-format` | `date-format`, `slug-case-format` |
 | `jsonMode:steam_store_json` | `wave3MediaFormatSteamStoreJSON` | `internal/extract/wave3_media_lyrics.go:2534-2752` | 219 (219) | 1 / 4 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `kv-object-table`, `multi-shape-dispatch` |
-| `jsonMode:stockist_locations` | `formatLocatorEnvelopeJSON` | `internal/extract/wave2a_extractors.go:877-890` | 14 (14) | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
-| `jsonMode:storemapper_locations` | `formatLocatorEnvelopeJSON` | `internal/extract/wave2a_extractors.go:877-890` | 14 (14) | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
-| `jsonMode:storerocket_locations` | `formatStoreRocketLocationsJSON` | `internal/extract/wave2a_extractors.go:892-907` | 16 (16) | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
+| `jsonMode:stockist_locations` | `formatLocatorEnvelopeJSON` | `internal/extract/wave2a_extractors.go:877-890` | 14 (14) | 1 / 1 | 2 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
+| `jsonMode:storemapper_locations` | `formatLocatorEnvelopeJSON` | `internal/extract/wave2a_extractors.go:877-890` | 14 (14) | 1 / 1 | 3 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
+| `jsonMode:storerocket_locations` | `formatStoreRocketLocationsJSON` | `internal/extract/wave2a_extractors.go:892-907` | 16 (16) | 1 / 1 | 3 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:strava_segments_json` | `wave2dSportsFormatStravaJSON` | `internal/extract/wave2d_sports_misc.go:1374-1487` | 114 (131) | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+records` | `needs-primitive:date-format` | `date-format`, `number-format` |
 | `jsonMode:threads_api_json` | `wave3SocialFormatThreadsJSON` | `internal/extract/wave3_social_creator.go:850-1018` | 169 (169) | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:ticketmaster_json` | `wave2dLocalFormatTicketmasterJSON` | `internal/extract/wave2d_local.go:1490-1598` | 109 (214) | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch`, `number-format` |

@@ -91,6 +91,10 @@ type Document struct {
 type Spec struct {
 	DSL int `json:"dsl,omitempty"`
 
+	// Defaults holds shared definitions every branch of this spec inherits (PRIMITIVES-RFC P10).
+	// It is merged into the branches by Spec.UnmarshalJSON and is always nil on a decoded spec.
+	Defaults *DefaultsSpec `json:"defaults,omitempty"`
+
 	// Guard runs prefilter probes and negative HTML/JSON shell checks before or right after Stage 1 parsing.
 	Guard *GuardSpec `json:"guard,omitempty"`
 

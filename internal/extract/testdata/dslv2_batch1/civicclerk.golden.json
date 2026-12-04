@@ -44,5 +44,50 @@
     "fixture": "default.json",
     "case": "negative:empty-odata-value",
     "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CivicClerk Events (mauicounty.portal.civicclerk.com)",
+      "markdown": "# CivicClerk Events (mauicounty.portal.civicclerk.com)\n\n| Event | Date / Time | Category | Agenda |\n|---|---|---|---|\n| County Council Regular Meeting | 2026-12-04T09:00:00Z | County Council | Regular Agenda |\n| Budget Committee | 2026-12-06 | Budget, Finance \u0026 Economic Development | - |\n| Water Authority | 2026-12-08T09:00:00Z | - | - |",
+      "links": [
+        "https://mauicounty.api.civicclerk.com/v1/Meetings/2001/Files/1"
+      ],
+      "records": [
+        {
+          "agendaName": "Regular Agenda",
+          "category": "County Council",
+          "description": "Regular | session",
+          "id": "2001",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-04T09:00:00Z",
+          "title": "County Council Regular Meeting",
+          "url": "https://mauicounty.api.civicclerk.com/v1/Meetings/2001/Files/1"
+        },
+        {
+          "category": "Budget, Finance \u0026 Economic Development",
+          "id": "2003",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-06",
+          "title": "Budget Committee"
+        },
+        {
+          "id": "2005",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-08T09:00:00Z",
+          "title": "Water Authority"
+        }
+      ],
+      "total": 5,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "multi.json",
+    "case": "negative:only-unpublished",
+    "ok": false
   }
 ]

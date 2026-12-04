@@ -1159,7 +1159,9 @@ test('Hardening & Perf Regressions: redirects, gunzip caps, multi-chunk WS, hibe
       assert.equal(fullScaleOut.ok, true);
       assert.equal(fullScaleOut.updated, true);
       assert.equal(fullScaleOut.current?.meta.hostCount, 45_001);
-      assert.ok(elapsed45k < 1_000, `Expected 45k EasyPrivacy list refresh in < 1000ms, took ${elapsed45k.toFixed(1)}ms`);
+      // 3x headroom over the ~1 s this takes on a loaded CI runner (1,178 ms seen on #322). A quadratic rebuild of a
+      // 45k-host list (45k^2 = ~2e9 operations) costs far more than 3 s, so the regression is still caught.
+      assert.ok(elapsed45k < 3_000, `Expected 45k EasyPrivacy list refresh in < 3000ms, took ${elapsed45k.toFixed(1)}ms`);
 
       // Multi-domain 10 MiB Greenhouse + Ashby `jobs` (`cloudflare.com`, `linear.app`, `anthropic.com` scale)
       // streams through `edgefetch-core.wasm` without exceeding Cloudflare's 128 MiB Worker + WASM ceiling

@@ -313,38 +313,7 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 	if len(clauses) > 0 {
 		filtered = make([]map[string]any, 0, len(records))
 		for _, rec := range records {
-			matchAll := true
-			for _, c := range clauses {
-				val := readNestedField(rec, c.field)
-				switch c.op {
-				case "=":
-					if !strings.EqualFold(val, c.value) {
-						matchAll = false
-					}
-				case "!=":
-					if strings.EqualFold(val, c.value) {
-						matchAll = false
-					}
-				default:
-					safeRe, ok := isSafeUserFilterRegex(c.value)
-					if !ok {
-						if reRegexMetachar.MatchString(c.value) || len(c.value) > 256 {
-							matchAll = false
-						} else if !strings.Contains(strings.ToLower(val), strings.ToLower(c.value)) {
-							matchAll = false
-						}
-					} else {
-						subj := sliceUTF16Max(val, 2048)
-						if !safeRe.MatchString(subj) {
-							matchAll = false
-						}
-					}
-				}
-				if !matchAll {
-					break
-				}
-			}
-			if matchAll {
+			if recordMatchesJSONFilter(rec, clauses) {
 				filtered = append(filtered, rec)
 			}
 		}
@@ -511,4 +480,41 @@ func orderedMapKeys(m map[string]any) []string {
 	}
 	raw := MarshalNoEscape(m)
 	return extractOrderedKeysFromRaw(raw)
+}
+
+// recordMatchesJSONFilter reports whether rec satisfies every jsonFilter clause (shared by ChunkJSONRecords and
+// FilterJSONRecordsRaw so Markdown and JSON output select exactly the same records).
+func recordMatchesJSONFilter(rec map[string]any, clauses []jsonFilterClause) bool {
+	matchAll := true
+	for _, c := range clauses {
+		val := readNestedField(rec, c.field)
+		switch c.op {
+		case "=":
+			if !strings.EqualFold(val, c.value) {
+				matchAll = false
+			}
+		case "!=":
+			if strings.EqualFold(val, c.value) {
+				matchAll = false
+			}
+		default:
+			safeRe, ok := isSafeUserFilterRegex(c.value)
+			if !ok {
+				if reRegexMetachar.MatchString(c.value) || len(c.value) > 256 {
+					matchAll = false
+				} else if !strings.Contains(strings.ToLower(val), strings.ToLower(c.value)) {
+					matchAll = false
+				}
+			} else {
+				subj := sliceUTF16Max(val, 2048)
+				if !safeRe.MatchString(subj) {
+					matchAll = false
+				}
+			}
+		}
+		if !matchAll {
+			break
+		}
+	}
+	return matchAll
 }

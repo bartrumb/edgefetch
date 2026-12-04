@@ -266,6 +266,7 @@ import {
   r2DerivedKey,
   r2PrivateDerivedKey,
   readArtifactPage,
+  storeMissingReplyArtifacts,
   sanitizeStorageUserId,
   writePrivateArtifactToR2,
   type ArtifactRetention,
@@ -1716,6 +1717,10 @@ export default {
       hydrateInline = true,
       collectionId?: string,
       crawlId?: string,
+      // K2 (R8/F1): only the direct fetch endpoints (REST /v1/fetch, MCP fetch_url/fetch_batch) ask for this. Internal
+      // callers (scrape, crawl, catalog, agent) must keep seeing an artifact only when ingest owns it, because
+      // `item.artifact` gates their FTS5 indexing and cache keys.
+      storeMissingArtifacts = false,
     ) =>
       (tracing as unknown as { enterSpan<T>(n: string, fn: (s: { setAttribute(k: string, v: unknown): void }) => T): T }).enterSpan(
         'edgefetch.dispatch',
@@ -1875,7 +1880,13 @@ export default {
                 const queueWait = parseQueueWaitHeader(res.headers.get(QUEUE_WAIT_HEADER));
                 const retryAfter = res.headers.get('retry-after');
                 const rawCompletedBody = await res.text();
-                let bodyText = rawCompletedBody;
+                // K2 (R8): the container/overflow path stores no artifact itself; keep each body pageable for the
+                // caller only. Ingest still sees the untouched reply so no etag-less cache record shadows a real one.
+                const callerReplyBody =
+                  storeMissingArtifacts && res.status === 200 && !isPrivateTenant && env.ARTIFACTS && artifactPolicy
+                    ? await storeMissingReplyArtifacts(rawCompletedBody, env.ARTIFACTS, artifactPolicy.retention)
+                    : rawCompletedBody;
+                let bodyText = callerReplyBody;
                 let hydrateR2Ms = 0;
                 if (res.status === 200 && isPrivateTenant && env.ARTIFACTS && resolvedRetention) {
                   try {
@@ -1930,7 +1941,7 @@ export default {
                 } else if (res.status === 200 && env.ARTIFACTS && wantsIncludeBody && hydrateInline) {
                   const hydStart = Date.now();
                   bodyText = await hydrateReplyBodiesFromR2(
-                    rawCompletedBody,
+                    callerReplyBody,
                     env.ARTIFACTS,
                     undefined,
                     maxInlineBodyBytesOpt,
@@ -2675,6 +2686,9 @@ export default {
                 `mcp:${principal ?? 'client'}`,
                 undefined,
                 hydrateInline ?? true,
+                undefined,
+                undefined,
+                true,
               );
             } finally {
               releaseScrapeSlot();
@@ -5943,7 +5957,17 @@ export default {
                   ? 'off'
                   : undefined;
           const hydrateInline = url.searchParams.get('hydrate') !== 'false' && url.searchParams.get('hydrate') !== '0';
-          const out = await executeHubFetch(parsedTarget.target, body, parsedTarget.site, 'rest', artifactRetention, hydrateInline);
+          const out = await executeHubFetch(
+            parsedTarget.target,
+            body,
+            parsedTarget.site,
+            'rest',
+            artifactRetention,
+            hydrateInline,
+            undefined,
+            undefined,
+            true,
+          );
           return new Response(out.bodyText, {
             status: out.status,
             headers: {

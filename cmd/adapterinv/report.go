@@ -72,6 +72,14 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 			expSummary.NeedsCodeEntryPoints++
 			expSummary.NeedsCodeRoutes += ep.RouteCount
 		}
+		switch ep.MigrationStatus {
+		case migrationNeedsMigration:
+			expSummary.NeedsMigrationEntryPoints++
+			expSummary.NeedsMigrationRoutes += ep.RouteCount
+		case migrationNeedsNewPrimitive:
+			expSummary.NeedsNewPrimitiveEntryPoints++
+			expSummary.NeedsNewPrimitiveRoutes += ep.RouteCount
+		}
 
 		outEps = append(outEps, *ep)
 	}
@@ -118,6 +126,7 @@ func BuildInventoryReport(repoRoot string) (*InventoryReport, error) {
 		SchemaVersion:         1,
 		Summary:               summary,
 		TopMissingDSLPrims:    topPrims,
+		DSLV2Migration:        BuildDSLV2MigrationReport(res.EntryPoints, 10),
 		WaveGuardRegexDiffs:   guardDiffs,
 		DuplicateClusters:     clusters,
 		ClassifierManualAudit: audit,

@@ -425,6 +425,39 @@ export function isThinScriptedPage(rawHtml: string, extractedMarkdown: string): 
   ).thin;
 }
 
+/** Rewrites a `jsonFilter` whose regex clause is unsafe to an unmatchable one (shared by Markdown and JSON output). */
+function effectiveJsonFilter(jsonFilter: string | undefined): string {
+  let effectiveFilter = jsonFilter ?? '';
+  if (effectiveFilter) {
+    for (const rawPart of effectiveFilter.split(/\s*(?:&&|,)\s*/)) {
+      const m = /^([A-Za-z0-9_.-]+)\s*(~=|~)\s*(.+)$/.exec(rawPart.trim());
+      if (!m) continue;
+      const val = m[3]!.trim().replace(/^(['"])([\s\S]*)\1$/, '$2');
+      if (!compileSafeUserRegex(val, 'i') && (/[\\^$.*+?()[\]{}|]/.test(val) || val.length > 256)) {
+        effectiveFilter = `${m[1]}~=(a+)+`;
+        break;
+      }
+    }
+  }
+  return effectiveFilter;
+}
+
+/**
+ * K2 (R8): JSON text for scrape `formats: ["json"]` (Go `jobs.FilterJSONRecordsRaw`). Returns the body unchanged, or
+ * the records matching `jsonFilter` as a JSON array of their original bytes; null when the body is not JSON.
+ */
+export function filterJsonRecordsRaw(
+  rawBody: string,
+  jsonFilter?: string,
+): { json: string; filterApplied: boolean; totalRecords: number; matchedRecords: number } | null {
+  if (typeof rawBody !== 'string' || !rawBody) return null;
+  return (
+    callCoreWasmRaw<{
+      result: { json: string; filterApplied: boolean; totalRecords: number; matchedRecords: number } | null;
+    }>('jobs_filter_json_records_raw', { jsonFilter: effectiveJsonFilter(jsonFilter) }, rawBody).result ?? null
+  );
+}
+
 export function chunkJsonRecords(params: {
   rawBody: string;
   contentType?: unknown;
@@ -439,18 +472,7 @@ export function chunkJsonRecords(params: {
   markdown: string;
 } | null {
   if (typeof params.rawBody !== 'string' || !params.rawBody) return null;
-  let effectiveFilter = params.jsonFilter ?? '';
-  if (effectiveFilter) {
-    for (const rawPart of effectiveFilter.split(/\s*(?:&&|,)\s*/)) {
-      const m = /^([A-Za-z0-9_.-]+)\s*(~=|~)\s*(.+)$/.exec(rawPart.trim());
-      if (!m) continue;
-      const val = m[3]!.trim().replace(/^(['"])([\s\S]*)\1$/, '$2');
-      if (!compileSafeUserRegex(val, 'i') && (/[\\^$.*+?()[\]{}|]/.test(val) || val.length > 256)) {
-        effectiveFilter = `${m[1]}~=(a+)+`;
-        break;
-      }
-    }
-  }
+  const effectiveFilter = effectiveJsonFilter(params.jsonFilter);
   return (
     callCoreWasmRaw<{
       result: {

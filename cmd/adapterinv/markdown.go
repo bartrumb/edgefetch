@@ -94,6 +94,7 @@ func RenderInventoryMarkdown(rep *InventoryReport) []byte {
 			cls, s.Expressibility.ByClassEntryPoints[cls], s.Expressibility.ByClassRoutes[cls])
 	}
 	b.WriteString("\n")
+	renderDSLV2MigrationSection(&b, rep)
 
 	// 3. Top 20 Missing Cross-Compatible DSL Primitives
 	b.WriteString("## 3. Top 20 Missing Cross-Compatible DSL Primitives & Cumulative Unlock Curve\n\n")

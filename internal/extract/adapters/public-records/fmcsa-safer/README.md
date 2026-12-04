@@ -18,9 +18,9 @@ FMCSA QCMobile REST API (webKey) adapter for USDOT/MC carrier lookups with safer
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fmcsa-safer#twin-0` | hosts: `mobile.fmcsa.dot.gov`, prefix: `/qc/services/` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L1875-L2044)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires FMCSA QCMobile webKey across carrier and basics endpoints and emits typed numeric fleet/inspection counts in records[]. |
-| `twin` | `fmcsa-safer#twin-1` | hosts: `safer.fmcsa.dot.gov`, equals: `/query.asp`, query: `query_param, query_string` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L1875-L2044)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires FMCSA QCMobile webKey across carrier and basics endpoints and emits typed numeric fleet/inspection counts in records[]. |
-| `html` | `fmcsa-safer` | hosts: `safer.fmcsa.dot.gov` | `legacy/fmcsa_safer_html` ([wave2cHTExtractFMCSASaferHTML](../../../wave2c_health_transport.go#L2492-L2602)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests FMCSA QCMobile API twin); SAFER snapshot HTML fallback lacks dedicated HTML fixture. |
+| `twin` | `fmcsa-safer#twin-0` | hosts: `mobile.fmcsa.dot.gov`, prefix: `/qc/services/` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L1872-L2041)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires FMCSA QCMobile webKey across carrier and basics endpoints and emits typed numeric fleet/inspection counts in records[]. |
+| `twin` | `fmcsa-safer#twin-1` | hosts: `safer.fmcsa.dot.gov`, equals: `/query.asp`, query: `query_param, query_string` | `legacy/fmcsa_safer_json` ([wave2cHTFormatFMCSASaferJSON](../../../wave2c_health_transport.go#L1872-L2041)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires FMCSA QCMobile webKey across carrier and basics endpoints and emits typed numeric fleet/inspection counts in records[]. |
+| `html` | `fmcsa-safer` | hosts: `safer.fmcsa.dot.gov` | `legacy/fmcsa_safer_html` ([wave2cHTExtractFMCSASaferHTML](../../../wave2c_health_transport.go#L2414-L2524)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests FMCSA QCMobile API twin); SAFER snapshot HTML fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

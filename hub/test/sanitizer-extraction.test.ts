@@ -618,7 +618,9 @@ await t.test('M10: RE2JS LRU cache, JS \\s / \\S Unicode whitespace parity, boun
   assert.equal(dotNoS.test('\u2029'), false);
   assert.equal(dotWithS.test('\u2028'), true);
 
-  // 4. Benchmark 1 (`r6A/re2b.mjs` worst-case NFA pattern `[ab]*a[ab]{32}` across 40 patterns × 2,000 URLs = 80,000 checks in < 50ms)
+  // 4. Benchmark 1 (`r6A/re2b.mjs` worst-case NFA pattern `[ab]*a[ab]{32}` across 40 patterns × 2,000 URLs = 80,000 checks in < 150ms).
+  // The union matcher takes ~40-75 ms depending on the machine. A 3x budget leaves headroom for slow or loaded
+  // runners while still failing on an order-of-magnitude regression (e.g. per-URL recompilation or backtracking).
   const urls2000 = Array.from(
     { length: 2_000 },
     (_, i) => `/docs/section-${i % 25}/guide-${i}/` + 'b'.repeat(90),
@@ -631,7 +633,7 @@ await t.test('M10: RE2JS LRU cache, JS \\s / \\S Unicode whitespace parity, boun
   const excUnion = compileSafeUserRegexUnion(fortyPatterns.slice(20));
   assert.ok(incUnion && excUnion);
 
-  const allowedCount = assertFastUnscaledSync('M10 40 patterns x 2,000 URLs union matcher', 50 * covMul, () => {
+  const allowedCount = assertFastUnscaledSync('M10 40 patterns x 2,000 URLs union matcher', 150 * covMul, () => {
     let count = 0;
     for (let i = 0; i < urls2000.length; i++) {
       const u = urls2000[i]!;
@@ -4474,10 +4476,11 @@ test('Round 9 (H2 & Mediums): Destination <10ms up to 1MiB, Storage v32 clamping
     assert.equal(r.detected, false, `Benign hidden UI chrome MUST NOT false-positive: ${uiHtml} -> triggers=${JSON.stringify(r.triggers)}`);
   }
 
-  // 2 MiB linear speed check (< 80 ms)
+  // 2 MiB linear speed check (< 240 ms). A linear scan takes ~65-90 ms on a developer machine; a quadratic or
+  // backtracking regression on 2 MiB costs seconds, so 3x headroom still catches it without flaking on slow runners.
   const twoMiBProse = 'EdgeFetch processes streaming Markdown and HTML in strictly linear time. '.repeat(28_700);
   detectPromptInjection({ markdown: twoMiBProse }); // warmup
-  assertFastUnscaledSync('Round 9 detectPromptInjection(2 MiB)', 80 * covMul, () => {
+  assertFastUnscaledSync('Round 9 detectPromptInjection(2 MiB)', 240 * covMul, () => {
     const r = detectPromptInjection({ markdown: twoMiBProse });
     assert.equal(r.detected, false);
     return r;

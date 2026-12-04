@@ -303,6 +303,11 @@ interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv, GitHub
   EDGEFETCH_CF_NATIVE_SPANS?: string;
   /** Google Maps Platform key for Places API (New) Text Search in the `company` tool (admin-managed secret). */
   GOOGLE_MAPS_API_KEY?: string;
+  /**
+   * Contact (a monitored mailbox) appended to the `company` tool's public-API User-Agent. SEC EDGAR (data.sec.gov)
+   * requires a contact in the User-Agent; set it as a var. Unset keeps the default UA.
+   */
+  SEC_CONTACT?: string;
   /** Glama MCP directory API key; `discover_mcps` skips Glama without it (admin-managed secret). */
   GLAMA_API_KEY?: string;
   WEBHOOK_SECRET?: string;
@@ -2499,6 +2504,7 @@ export default {
                   return { status: scOut.status, body: scOut.body };
                 },
                 fetchFn: safePublicFetch,
+                ...(typeof env.SEC_CONTACT === 'string' && env.SEC_CONTACT.trim() ? { secContact: env.SEC_CONTACT.trim() } : {}),
                 runJobs: async ({ company, domains, limit }) =>
                   runJobs({ company, ...(domains ? { domains } : {}), limit, includeBuiltIn: false }),
                 ...(callMapsPlaces ? { callMapsPlaces } : {}),

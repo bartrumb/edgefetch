@@ -1882,6 +1882,33 @@ export async function executeJobsCall(params: {
     const sourcesUsed = new Set<string>();
     const resolvedAdapterIds = new Set<string>();
 
+    /** Scrape one first-party careers URL and return the ATS boards it links to (shared by `domains:` and `company:`). */
+    const scrapeCareersPageForBoards = async (
+      probeUrl: string,
+    ): Promise<{ res: JobsScrapeResponse | null; boards: DiscoveredAtsBoard[]; budgetHit: boolean }> => {
+      const res = await executeScrape({
+        url: probeUrl,
+        renderMode: 'off',
+        discoverLlmsTxt: false,
+        preferOriginMarkdown: false,
+        onlyMainContent: false,
+        ephemeral: true,
+        maxChars: 24_000,
+        formats: ['markdown', 'rawHtml', 'links'],
+        ...(payload.target ? { target: payload.target } : {}),
+        ...(payload.site ? { site: payload.site } : {}),
+      }).catch(() => null);
+      if (res?.body?.error === 'jobs_scrape_budget_exceeded') return { res, boards: [], budgetHit: true };
+      if (!res || res.status !== 200 || res.body?.ok !== true) return { res, boards: [], budgetHit: false };
+      const boards = discoverAtsBoardsFromHtml({
+        sourceUrl: probeUrl,
+        finalUrl: typeof res.body.finalUrl === 'string' ? res.body.finalUrl : probeUrl,
+        rawHtml: typeof res.body.rawHtml === 'string' ? res.body.rawHtml : '',
+        links: Array.isArray(res.body.links) ? (res.body.links as string[]) : [],
+      });
+      return { res, boards, budgetHit: false };
+    };
+
     if (domainsInput.length > 0) {
       const discoverSingleDomain = async (dom: string): Promise<void> => {
         const tried: string[] = [];
@@ -2021,29 +2048,12 @@ export async function executeJobsCall(params: {
         for (const probePath of ['/careers', '/jobs', '/about/careers']) {
           const probeUrl = `https://${dom}${probePath}`;
           tried.push(probeUrl);
-          const res = await executeScrape({
-            url: probeUrl,
-            renderMode: 'off',
-            discoverLlmsTxt: false,
-            preferOriginMarkdown: false,
-            onlyMainContent: false,
-            ephemeral: true,
-            maxChars: 24_000,
-            formats: ['markdown', 'rawHtml', 'links'],
-            ...(payload.target ? { target: payload.target } : {}),
-            ...(payload.site ? { site: payload.site } : {}),
-          }).catch(() => null);
-          if (res?.body?.error === 'jobs_scrape_budget_exceeded') {
+          const { res, boards, budgetHit } = await scrapeCareersPageForBoards(probeUrl);
+          if (budgetHit) {
             domHitBudgetCap = true;
             break;
           }
           if (!res || res.status !== 200 || res.body?.ok !== true) continue;
-          const boards = discoverAtsBoardsFromHtml({
-            sourceUrl: probeUrl,
-            finalUrl: typeof res.body.finalUrl === 'string' ? res.body.finalUrl : probeUrl,
-            rawHtml: typeof res.body.rawHtml === 'string' ? res.body.rawHtml : '',
-            links: Array.isArray(res.body.links) ? (res.body.links as string[]) : [],
-          });
           if (boards.length > 0) {
             for (const b of boards) {
               const entry: DiscoveredAtsBoard = { ...b, domain: dom };
@@ -2136,6 +2146,30 @@ export async function executeJobsCall(params: {
       for (let di = 0; di < domainsInput.length; di += DOMAIN_DISCOVERY_CONCURRENCY) {
         await Promise.all(domainsInput.slice(di, di + DOMAIN_DISCOVERY_CONCURRENCY).map((d) => discoverSingleDomain(d)));
       }
+    }
+
+    // `company:` resolves through the same careers-page discovery as `domains:` (Go `jobs.CompanyCareersDomains`), so a
+    // company whose careers page links to one ATS board is not answered from a same-slug guess on another ATS.
+    let companyCareersHit = false;
+    if (!resumeState && companyFilter && domainsInput.length === 0 && boardStartOffset === 0) {
+      const careerDomains =
+        callCoreWasm<{ domains: string[] | null }>('jobs_company_careers_domains', { company: companyFilter }).domains ?? [];
+      outer: for (const dom of careerDomains.slice(0, 2)) {
+        for (const probePath of ['/careers', '/jobs']) {
+          const { boards, budgetHit } = await scrapeCareersPageForBoards(`https://${dom}${probePath}`);
+          if (budgetHit) break outer;
+          if (boards.length > 0) {
+            for (const b of boards) {
+              const entry: DiscoveredAtsBoard = { ...b, domain: dom };
+              discoveredBoards.push(entry);
+              candidateUrls.add(entry.boardUrl);
+            }
+            companyCareersHit = true;
+            break outer;
+          }
+        }
+      }
+      if (companyCareersHit) sourcesUsed.add('careers_page');
     }
 
     const companyTokensForSearch = companyFilter ? expandCompanyFilterTokens(companyFilter) : [];
@@ -2300,7 +2334,7 @@ export async function executeJobsCall(params: {
     // skipped: no search-provider dependency and ~4 s saved. Companies without a probeable board (e.g. Workday) still
     // fall through to the SERP discovery below.
     let directFirstHit = false;
-    if (!resumeState && companyFilter && domainsInput.length === 0 && primaryCompanySlug && boardStartOffset === 0) {
+    if (!resumeState && !companyCareersHit && companyFilter && domainsInput.length === 0 && primaryCompanySlug && boardStartOffset === 0) {
       const knownBoardUrls = await readKnownJobsBoards(env?.META, jobsKnownBoardCompanyKey(companyFilter), Date.now());
       const probeUrls = [...new Set([...knownBoardUrls, ...buildDirectCompanyProbeUrls()])];
       const probeOut = await Promise.all(
@@ -2318,7 +2352,7 @@ export async function executeJobsCall(params: {
       if (directFirstHit) sourcesUsed.add('ats_direct');
     }
 
-    if (!resumeState && !directFirstHit && coreTerms && (domainsInput.length === 0 || Boolean(companyFilter))) {
+    if (!resumeState && !directFirstHit && !companyCareersHit && coreTerms && (domainsInput.length === 0 || Boolean(companyFilter))) {
       const searchMaxResults = postedWithinDays !== undefined ? 15 : 10;
       const searchCandidateCap =
         postedWithinDays !== undefined ? Math.min(40, Math.max(35, limit * 3)) : Math.min(40, Math.max(30, limit * 2));
@@ -2354,7 +2388,7 @@ export async function executeJobsCall(params: {
       if (addedSearchHits > 0) sourcesUsed.add('ats_search');
     }
 
-    if (companyFilter && domainsInput.length === 0 && primaryCompanySlug) {
+    if (companyFilter && domainsInput.length === 0 && primaryCompanySlug && !companyCareersHit) {
       const normSlug = primaryCompanySlug.toLowerCase().replace(/[^a-z0-9]+/g, '');
       const alreadyHasConfirmedCompanyAts = [...candidateUrls].some((u) => {
         const info = classifyFullBoardKey(u);
@@ -3186,6 +3220,30 @@ export async function executeJobsCall(params: {
       );
     }
 
+    // Honest coverage (Go `jobs.AssessJobsCoverage`): a zero count from boards that could not be read is `none`, not "no roles".
+    const remainingCandidateCount = remainingContinuation ? remainingContinuation.b.length + remainingContinuation.p.length : 0;
+    const coverageOut = callCoreWasm<{ coverage: 'none' | 'partial' | 'full'; complete: boolean; reasons: string[] | null }>(
+      'jobs_coverage',
+      {
+        postingsEvaluated: collected.length,
+        candidatesChecked: candidateUrls.size,
+        remainingCandidates: remainingCandidateCount,
+        boardStatuses: discoveredBoards.map((b) => b.boardStatus).filter((s): s is AtsBoardStatus => Boolean(s)),
+        timeBudgetExhausted,
+        budgetExhausted,
+        boardTruncated: anyBoardTruncated,
+      },
+    );
+    const coverageReasons = (coverageOut.reasons ?? []).filter((r) => !notes.includes(r));
+    if (coverageReasons.length > 0) notes.unshift(...coverageReasons);
+
+    const boardSource = hasCompanyOrDomainScope
+      ? callCoreWasm<{ boardSource: string }>('jobs_board_source', {
+          boards: discoveredBoards,
+          guessedHit: Boolean(companyFilter) && !companyCareersHit && candidateUrls.size > 0,
+        }).boardSource
+      : '';
+
     const boardsDiscoveredCount = discoveredBoards.filter((b) => b.boardStatus !== 'not_found' && Boolean(b.boardUrl)).length;
     activeTracer?.setAttribute('edgefetch.jobs.mode', 'search');
     activeTracer?.setAttribute('edgefetch.jobs.boards_discovered', boardsDiscoveredCount);
@@ -3205,7 +3263,8 @@ export async function executeJobsCall(params: {
         ok: true,
         query,
         ...(companyFilter ? { company: companyFilter } : {}),
-        ...(domainsInput.length > 0 ? { domains: domainsInput, discoveredBoards } : {}),
+        ...(domainsInput.length > 0 ? { domains: domainsInput, discoveredBoards } : discoveredBoards.length > 0 ? { discoveredBoards } : {}),
+        ...(boardSource ? { boardSource } : {}),
         ...(boardStartOffset > 0 ? { offset: boardStartOffset } : {}),
         ...(minBase !== undefined
           ? {
@@ -3226,6 +3285,8 @@ export async function executeJobsCall(params: {
             }
           : {}),
         sourcesUsed: [...sourcesUsed],
+        coverage: coverageOut.coverage,
+        complete: coverageOut.complete,
         count: finalJobs.length,
         candidatesChecked: candidateUrls.size,
         postingsEvaluated: collected.length,

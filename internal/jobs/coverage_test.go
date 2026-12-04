@@ -1,0 +1,84 @@
+package jobs
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestAssessJobsCoverage_FailedBoardIsNone(t *testing.T) {
+	for _, st := range []ATSBoardStatus{BoardStatusNotFound, BoardStatusWrongSlug, BoardStatusBlockedOrDown} {
+		got := AssessJobsCoverage(JobsCoverageInput{
+			CandidatesChecked: 1,
+			BoardStatuses:     []ATSBoardStatus{st},
+		})
+		if got.Coverage != CoverageNone {
+			t.Fatalf("status %q: coverage = %q, want none", st, got.Coverage)
+		}
+		if got.Complete {
+			t.Fatalf("status %q: complete = true, want false", st)
+		}
+		if len(got.Reasons) == 0 || !strings.Contains(strings.Join(got.Reasons, " "), string(st)) {
+			t.Fatalf("status %q: reasons %v must name the board status", st, got.Reasons)
+		}
+	}
+}
+
+func TestAssessJobsCoverage_ZeroPostingsEvaluatedIsNone(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{CandidatesChecked: 3, PostingsEvaluated: 0})
+	if got.Coverage != CoverageNone || got.Complete {
+		t.Fatalf("got %+v, want coverage none and complete false", got)
+	}
+	if len(got.Reasons) == 0 {
+		t.Fatal("coverage none must carry a reason")
+	}
+}
+
+func TestAssessJobsCoverage_OKBoardIsFull(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{
+		CandidatesChecked: 1,
+		PostingsEvaluated: 11,
+		BoardStatuses:     []ATSBoardStatus{BoardStatusOK},
+	})
+	if got.Coverage != CoverageFull || !got.Complete {
+		t.Fatalf("got %+v, want coverage full and complete true", got)
+	}
+	if len(got.Reasons) != 0 {
+		t.Fatalf("full coverage should not add reasons, got %v", got.Reasons)
+	}
+}
+
+func TestAssessJobsCoverage_PartialCases(t *testing.T) {
+	cases := map[string]JobsCoverageInput{
+		"remaining candidates": {PostingsEvaluated: 40, CandidatesChecked: 6, RemainingCandidates: 22},
+		"time budget":          {PostingsEvaluated: 40, CandidatesChecked: 6, TimeBudgetExhausted: true},
+		"scrape budget":        {PostingsEvaluated: 40, CandidatesChecked: 6, BudgetExhausted: true},
+		"board truncated":      {PostingsEvaluated: 100, CandidatesChecked: 1, BoardTruncated: true},
+		"one of two boards failed": {
+			PostingsEvaluated: 12,
+			CandidatesChecked: 2,
+			BoardStatuses:     []ATSBoardStatus{BoardStatusOK, BoardStatusBlockedOrDown},
+		},
+	}
+	for name, in := range cases {
+		got := AssessJobsCoverage(in)
+		if got.Coverage != CoveragePartial {
+			t.Errorf("%s: coverage = %q, want partial", name, got.Coverage)
+		}
+		if got.Complete {
+			t.Errorf("%s: complete = true, want false", name)
+		}
+		if len(got.Reasons) == 0 {
+			t.Errorf("%s: partial coverage must carry a reason", name)
+		}
+	}
+}
+
+func TestAssessJobsCoverage_RemainingWithZeroPostingsStaysNone(t *testing.T) {
+	got := AssessJobsCoverage(JobsCoverageInput{CandidatesChecked: 6, RemainingCandidates: 22})
+	if got.Coverage != CoverageNone || got.Complete {
+		t.Fatalf("got %+v, want none/false", got)
+	}
+	if !strings.Contains(strings.Join(got.Reasons, " "), "22") {
+		t.Fatalf("reasons %v should report the remaining candidates", got.Reasons)
+	}
+}

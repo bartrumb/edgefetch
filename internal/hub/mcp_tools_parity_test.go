@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -48,7 +49,8 @@ func TestMCPToolSchemaParity(t *testing.T) {
 		t.Fatalf("read contract: %v", err)
 	}
 	var contract struct {
-		Tools map[string][]string `json:"tools"`
+		Tools            map[string][]string `json:"tools"`
+		RequiredMentions map[string][]string `json:"requiredMentions"`
 	}
 	if err := json.Unmarshal(raw, &contract); err != nil {
 		t.Fatalf("parse contract: %v", err)
@@ -111,6 +113,30 @@ func TestMCPToolSchemaParity(t *testing.T) {
 	for name := range goTools {
 		if _, ok := contract.Tools[name]; !ok {
 			t.Errorf("Go tool %q is not in MCP_TOOL_SCHEMAS", name)
+		}
+	}
+
+	// Facts both hubs must state: `<tool>` checks the tool description, `<tool>.<property>` that property's description.
+	for key, terms := range contract.RequiredMentions {
+		tool, prop, hasProp := strings.Cut(key, ".")
+		var text string
+		for _, def := range defs {
+			if def["name"] != tool {
+				continue
+			}
+			if !hasProp {
+				text, _ = def["description"].(string)
+				break
+			}
+			schema, _ := def["inputSchema"].(map[string]any)
+			props, _ := schema["properties"].(map[string]any)
+			pd, _ := props[prop].(map[string]any)
+			text, _ = pd["description"].(string)
+		}
+		for _, term := range terms {
+			if !strings.Contains(text, term) {
+				t.Errorf("Go %s description must mention %q (as MCP_TOOL_SCHEMAS does), got %q", key, term, text)
+			}
 		}
 	}
 

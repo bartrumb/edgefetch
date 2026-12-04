@@ -101,6 +101,8 @@ const suiteSpecs = [
   ['test/wave2d-retail.test.ts', 'wave2d-retail.test.mjs'],
   ['test/wave2d-media-video.test.ts', 'wave2d-media-video.test.mjs'],
   ['test/wave2d-jobs.test.ts', 'wave2d-jobs.test.mjs'],
+  ['test/jobs-coverage.test.ts', 'jobs-coverage.test.mjs'],
+  ['test/jobs-company-resolver.test.ts', 'jobs-company-resolver.test.mjs'],
   ['test/wave2d-dev.test.ts', 'wave2d-dev.test.mjs'],
   ['test/wave2d-local.test.ts', 'wave2d-local.test.mjs'],
   ['test/wave2d-sports-misc.test.ts', 'wave2d-sports-misc.test.mjs'],
@@ -129,6 +131,7 @@ const suiteSpecs = [
   ['test/adapter-packs.test.ts', 'adapter-packs.test.mjs'],
   ['test/part-e-fleet-wasm-parity.test.ts', 'part-e-fleet-wasm-parity.test.mjs'],
   ['test/fixture-secret-redactor.test.ts', 'fixture-secret-redactor.test.mjs'],
+  ['test/rerank-models-schema.test.ts', 'rerank-models-schema.test.mjs'],
 ];
 
 try {

@@ -175,10 +175,12 @@ function findRelevantAdaptersWithCount(params: {
   urls?: readonly string[];
   limit?: number;
 }): { matches: RankedAdapterMatch[]; totalIndexedAdapters: number } {
+  // `routing: true`: Go routes seed-URL host matches first and drops filler-word / low-score keyword matches.
   return callCoreWasm<{ matches: RankedAdapterMatch[]; totalIndexedAdapters: number }>('agent_find_adapters', {
     query: params.query,
     ...(params.urls && params.urls.length > 0 ? { urls: params.urls } : {}),
     limit: params.limit ?? 8,
+    routing: true,
   });
 }
 
@@ -1024,7 +1026,7 @@ export async function startOrExecuteAgentCall(params: {
             });
             const results = Array.isArray(sOut.body.results) ? (sOut.body.results as Array<Record<string, unknown>>) : [];
             const discoveredUrls = results.map((r) => (typeof r.url === 'string' ? r.url : '')).filter(Boolean);
-            for (const dyn of findRelevantAdapters({ query: qBase, urls: discoveredUrls, limit: 5 })) routedSet.add(dyn.id);
+            for (const dyn of findRelevantAdaptersWithCount({ query: qBase, urls: discoveredUrls, limit: 5 }).matches) routedSet.add(dyn.id);
             record.routedAdapters = [...routedSet];
             toolSpan?.setAttribute('search.result_count', results.length);
             toolSpan?.setAttribute('http.response.status_code', sOut.status);
@@ -1860,10 +1862,10 @@ export async function startOrExecuteAgentCall(params: {
               if (out.budgetExhausted) hitBudget = true;
             }
             await persistAgentRun(record, env.META);
-            if (hitBudget || record.pagesRead >= record.maxPages) {
-              hitBudget = true;
-              break;
-            }
+            // Budget is "reached" only when the loop wanted more: a page request was refused (budgetExhausted), or
+            // steps ran out with the model still calling tools. Reading exactly maxPages lets the model answer next
+            // turn; any further page request is refused and marks the run budget_reached then.
+            if (hitBudget) break;
             if (step + 1 >= record.maxSteps) hitBudget = true;
           }
 

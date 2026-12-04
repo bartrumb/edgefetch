@@ -2233,11 +2233,11 @@
         },
         "responses": {
           "200": {
-            "description": "Normalized job postings or batch verification statuses.",
+            "description": "Normalized job postings or batch verification statuses. Search responses carry `coverage` (`none` | `partial` | `full`) and `complete`: `count: 0` with `coverage: \"none\"` means no board could be read, not that no roles exist.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericOkResponse"
+                  "$ref": "#/components/schemas/JobsResponse"
                 }
               }
             }
@@ -4964,7 +4964,7 @@
               "boolean",
               "string"
             ],
-            "description": "Rerank results: false, true (operator default) or a model such as \"cohere/rerank-5-fast\"."
+            "description": "Rerank results: false, true (operator default) or a model: \"cohere/rerank-5-fast\", \"cohere/rerank-5-pro\", \"cohere/rerank-4-fast\", \"cohere/rerank-4-pro\", \"cohere/rerank-v3.5\", \"mongodb/rerank-2.5\" or \"mongodb/rerank-2.5-lite\" (\"voyage/\" and \"voyageai/\" rerank-2.5 names are accepted as aliases)."
           },
           "detail": {
             "type": "string",
@@ -6717,6 +6717,77 @@
           "success"
         ]
       },
+      "JobsResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "query": {
+            "type": "string"
+          },
+          "coverage": {
+            "type": "string",
+            "enum": [
+              "none",
+              "partial",
+              "full"
+            ],
+            "description": "`none`: no postings were evaluated (board not_found / wrong_slug / blocked_or_down, or nothing checked), so `count: 0` is not evidence of no roles. `partial`: some boards or candidates were skipped, failed, or cut short. `full`: every candidate board was read."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "True only when `coverage` is `full`; false whenever candidates remain (`continueCursor`), a budget ran out, or a board could not be read."
+          },
+          "boardSource": {
+            "type": "string",
+            "enum": [
+              "discovered",
+              "guess"
+            ],
+            "description": "For `company` / `domains` searches: `discovered` when the board was linked from the company careers page, `guess` when it came only from slug guesses or search hits."
+          },
+          "count": {
+            "type": "integer"
+          },
+          "candidatesChecked": {
+            "type": "integer"
+          },
+          "postingsEvaluated": {
+            "type": "integer"
+          },
+          "remainingCandidates": {
+            "type": "integer"
+          },
+          "continueCursor": {
+            "type": "string"
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "discoveredBoards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
       "GenericOkResponse": {
         "type": "object",
         "properties": {
@@ -7565,7 +7636,7 @@
               "boolean",
               "string"
             ],
-            "description": "Rerank results: false, true (operator default) or a model such as \"cohere/rerank-5-fast\"."
+            "description": "Rerank results: false, true (operator default) or a model: \"cohere/rerank-5-fast\", \"cohere/rerank-5-pro\", \"cohere/rerank-4-fast\", \"cohere/rerank-4-pro\", \"cohere/rerank-v3.5\", \"mongodb/rerank-2.5\" or \"mongodb/rerank-2.5-lite\" (\"voyage/\" and \"voyageai/\" rerank-2.5 names are accepted as aliases)."
           },
           "detail": {
             "type": "string",
@@ -7830,7 +7901,7 @@
       },
       "McpTool_JobsInput": {
         "title": "Search & Verify Structured Job Postings (MCP jobs)",
-        "description": "Searches official company job boards (Greenhouse, Ashby, Lever, Workday, Workable, Gem, Rippling, SmartRecruiters, company-domain career page discovery, and Built In) or batch-verifies saved job URLs, returning normalized compensation, workplaceType, locations, and posting status.",
+        "description": "Searches official company job boards (Greenhouse, Ashby, Lever, Workday, Workable, Gem, Rippling, SmartRecruiters, company-domain career page discovery, and Built In) or batch-verifies saved job URLs, returning normalized compensation, workplaceType, locations, and posting status. Search results include `coverage` (\"none\" | \"partial\" | \"full\") and `complete`: count 0 with coverage \"none\" means no board could be read (not that no roles exist), and complete:false means candidates remain or a board failed. `company` resolves through the company careers page like `domains`; boardSource says whether the board was \"discovered\" there or is a slug \"guess\".",
         "type": "object",
         "properties": {
           "query": {

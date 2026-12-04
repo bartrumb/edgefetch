@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { handleMcpRequest, MCP_TOOL_SCHEMAS } from '../src/mcp.ts';
+import { buildCanonicalMcpToolSchemas, handleMcpRequest, MCP_TOOL_SCHEMAS } from '../src/mcp.ts';
 import { executeInteractCall } from '../src/scrape.ts';
 
 const hubDir = process.env.EDGEFETCH_HUB_ROOT ?? process.cwd();
@@ -21,6 +21,35 @@ const contractPath = resolve(hubDir, 'test', 'fixtures', 'hub-parity', 'mcp-tool
 interface ParityContract {
   about: string;
   tools: Record<string, string[]>;
+  requiredMentions: Record<string, string[]>;
+}
+
+/**
+ * Facts both hubs must state in their schema text, keyed by `<tool>` (tool description) or `<tool>.<property>`
+ * (property description): the jobs result fields agents rely on to read a 0 correctly, and the accepted rerank models.
+ */
+const REQUIRED_MENTIONS: Record<string, string[]> = {
+  jobs: ['coverage', 'complete', 'boardSource'],
+  'search.rerank': [
+    'cohere/rerank-5-fast',
+    'cohere/rerank-5-pro',
+    'cohere/rerank-4-fast',
+    'cohere/rerank-4-pro',
+    'cohere/rerank-v3.5',
+    'mongodb/rerank-2.5',
+    'mongodb/rerank-2.5-lite',
+    'voyage/',
+    'voyageai/',
+  ],
+};
+
+function mentionText(key: string): string {
+  const [tool, prop] = key.split('.') as [string, string | undefined];
+  if (prop) {
+    const p = (MCP_TOOL_SCHEMAS[tool] as JsonSchemaish & { properties?: Record<string, { description?: string }> }).properties?.[prop];
+    return String((p as { description?: string } | undefined)?.description ?? '');
+  }
+  return String(buildCanonicalMcpToolSchemas().find((t) => t.name === tool)?.description ?? '');
 }
 
 type JsonSchemaish = { type?: unknown; properties?: Record<string, JsonSchemaish>; items?: JsonSchemaish };
@@ -50,6 +79,7 @@ function currentContract(): ParityContract {
       'MCP tool input-schema contract recorded from hub/src/mcp.ts MCP_TOOL_SCHEMAS by hub/test/mcp-schema-parity.test.ts ' +
       '(EDGEFETCH_PARITY_UPDATE=1 regenerates it). internal/hub/mcp_tools_parity_test.go holds the Go hub tools/list to it.',
     tools,
+    requiredMentions: REQUIRED_MENTIONS,
   };
 }
 
@@ -65,6 +95,11 @@ test('MCP schema parity: MCP_TOOL_SCHEMAS matches the recorded Go/TS contract', 
     'MCP_TOOL_SCHEMAS drifted from test/fixtures/hub-parity/mcp-tool-schemas.json. Regenerate with EDGEFETCH_PARITY_UPDATE=1 ' +
       'and update buildMCPCanonicalToolDefinitions() in internal/hub/mcp_tools.go to match.',
   );
+  assert.deepEqual(current.requiredMentions, recorded.requiredMentions, 'requiredMentions drifted; regenerate with EDGEFETCH_PARITY_UPDATE=1');
+  for (const [key, terms] of Object.entries(REQUIRED_MENTIONS)) {
+    const text = mentionText(key);
+    for (const term of terms) assert.ok(text.includes(term), `MCP_TOOL_SCHEMAS ${key} description must mention "${term}"`);
+  }
 });
 
 test('interact schema: declares includeScreenshots, actions[].screenshot, actions[].fullPage and the screenshot action', () => {

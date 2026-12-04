@@ -264,5 +264,23 @@
       "query",
       "visibility"
     ]
+  },
+  "requiredMentions": {
+    "jobs": [
+      "coverage",
+      "complete",
+      "boardSource"
+    ],
+    "search.rerank": [
+      "cohere/rerank-5-fast",
+      "cohere/rerank-5-pro",
+      "cohere/rerank-4-fast",
+      "cohere/rerank-4-pro",
+      "cohere/rerank-v3.5",
+      "mongodb/rerank-2.5",
+      "mongodb/rerank-2.5-lite",
+      "voyage/",
+      "voyageai/"
+    ]
   }
 }

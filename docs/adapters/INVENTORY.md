@@ -11,14 +11,14 @@
 | Total Adapters (`compiled.json`) | 491 | 160 with `universalEngine: true` (32.59%) |
 | Adapters — 100% Pure-Data Declarative DSL | 97 | 19.76% of adapters |
 | Adapters — Invoking Go Extractor/Formatter | 394 | 80.24% of adapters |
-| Twin `routes` — Total | 696 | 214 pure-data (30.75%) · 482 Go-backed (69.25%) |
+| Twin `routes` — Total | 696 | 194 pure-data (27.87%) · 502 Go-backed (72.13%) |
 | Post-Fetch `htmlRoutes` — Total | 425 | 72 pure-data (16.94%) · 353 Go-backed (83.06%) |
-| **Combined Routes (`routes` + `htmlRoutes`)** | **1121** | **286 pure-data (25.51%) · 835 Go-backed (74.49%)** |
-| Distinct Go Entry Points | 638 | `htmlMode`: 348 · `jsonMode`: 214 · `textMode`: 38 · `commerceMode`: 17 · `universalEngine`: 21 |
-| Unique Go Extractor/Formatter Functions | 530 | Deduplicated across multi-mode entry points |
+| **Combined Routes (`routes` + `htmlRoutes`)** | **1121** | **266 pure-data (23.73%) · 855 Go-backed (76.27%)** |
+| Distinct Go Entry Points | 643 | `htmlMode`: 348 · `jsonMode`: 219 · `textMode`: 38 · `commerceMode`: 17 · `universalEngine`: 21 |
+| Unique Go Extractor/Formatter Functions | 535 | Deduplicated across multi-mode entry points |
 | `wave*` Guard/Regex Copies Audited | 16 | across 15 guard & regex roles |
 | Duplicate Clusters Detected | 57 | 8 removable functions (AST clones + helper islands) |
-| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 591 | 597 positive fixture cases executed & verified |
+| Adapter Fixture Files (`hub/test/fixtures/adapters`) | 551 | 557 positive fixture cases executed & verified |
 
 ## 2. Expressibility Classification Breakdown
 
@@ -26,24 +26,24 @@
 
 | Bucket | Go Entry Points | % of Entry Points | Go-Backed Routes | % of Go-Backed Routes |
 | --- | ---: | ---: | ---: | ---: |
-| `already-expressible` (DSL v1 today) | 46 | 7.21% | 56 | 6.71% |
-| `needs-primitive:*` (DSL v2 unlockable) | 545 | 85.42% | 738 | 88.38% |
-| `needs-code:*` (irreducible procedural Go) | 47 | 7.37% | 41 | 4.91% |
+| `already-expressible` (DSL v1 today) | 46 | 7.15% | 60 | 7.02% |
+| `needs-primitive:*` (DSL v2 unlockable) | 550 | 85.54% | 754 | 88.19% |
+| `needs-code:*` (irreducible procedural Go) | 47 | 7.31% | 41 | 4.80% |
 
 ### Detailed Breakdown by Expressibility Class
 
 | Expressibility Class | Entry Points | Go-Backed Routes |
 | --- | ---: | ---: |
-| `needs-primitive:multi-shape-dispatch` | 149 | 289 |
+| `needs-primitive:multi-shape-dispatch` | 152 | 299 |
 | `needs-primitive:html-table-kv` | 109 | 110 |
 | `needs-primitive:html-select-all` | 66 | 68 |
-| `needs-primitive:date-format` | 50 | 71 |
+| `needs-primitive:date-format` | 52 | 76 |
 | `needs-primitive:hydration-balanced-json` | 50 | 50 |
-| `already-expressible` | 46 | 56 |
+| `already-expressible` | 46 | 60 |
 | `needs-primitive:negative-shell-guard` | 35 | 35 |
 | `needs-code:complex-graph-or-state-machine` | 28 | 29 |
 | `needs-primitive:currency-format` | 23 | 24 |
-| `needs-primitive:xml-feed-namespaces` | 17 | 29 |
+| `needs-primitive:xml-feed-namespaces` | 17 | 30 |
 | `needs-code:custom-markup-parser` | 12 | 4 |
 | `needs-primitive:csv-tsv-table` | 11 | 12 |
 | `needs-primitive:array-dedupe-merge` | 7 | 10 |
@@ -66,9 +66,9 @@
 
 | Migration Status | Go Entry Points | % of Entry Points | Go-Backed Routes | % of Go-Backed Routes |
 | --- | ---: | ---: | ---: | ---: |
-| `needs-migration` (expressible in DSL v2 today) | 437 | 68.50% | 535 | 64.07% |
-| `needs-new-primitive` (DSL v2 lacks a capability) | 154 | 24.14% | 259 | 31.02% |
-| `needs-code` (irreducible procedural Go) | 47 | 7.37% | 41 | 4.91% |
+| `needs-migration` (expressible in DSL v2 today) | 442 | 68.74% | 555 | 64.91% |
+| `needs-new-primitive` (DSL v2 lacks a capability) | 154 | 23.95% | 259 | 30.29% |
+| `needs-code` (irreducible procedural Go) | 47 | 7.31% | 41 | 4.80% |
 
 #### Top Migration Blockers (by Go-backed routes)
 
@@ -90,40 +90,40 @@
 | 1 | `jsonMode:headless_cms_doc` | `formatHeadlessCMSDoc` | jsonMode | 6 | 1 | `fallback`, `op:case`, `op:formatDate`, `op:slugToTitle`, `variants[].when` |
 | 2 | `textMode:edge_cloud_changelog_xml` | `wave2dDevFormatChangelogFeedXML` | textMode | 6 | 1 | `op:case`, `op:formatDate`, `op:lookup`, `op:slugToTitle`, `op:when`, `source.xml.fields`, `source.xml.namespaces` |
 | 3 | `jsonMode:lemmy_json` | `wave3CommFormatLemmyJSON` | jsonMode | 5 | 1 | `fallback`, `op:formatDate`, `variants[].when` |
-| 4 | `textMode:newsletter_rss_xml` | `FormatWave2dMediaVideoTextDoc` | textMode | 5 | 1 | `fallback`, `op:case`, `op:formatDate`, `op:lookup`, `op:slugToTitle`, `op:when`, `source.xml.fields`, `source.xml.namespaces`, `variants[].when` |
-| 5 | `jsonMode:ncaa_espn_json` | `wave2UpgradedFormatNcaaEspnJSON` | jsonMode | 4 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
-| 6 | `jsonMode:sam_gov_json` | `wave2cMoneyFormatSAMGovJSON` | jsonMode | 4 | 1 | `fallback`, `op:formatCurrency`, `op:formatDate`, `variants[].when` |
-| 7 | `commerceMode:shopify_catalog_page` | `formatCommerceTwinGo[case:shopify_catalog_page]` | commerceMode | 3 | 2 | `op:formatDate` |
-| 8 | `commerceMode:oracle_commerce_product` | `catalog.FormatOracleCommerceProductJSON` | commerceMode | 3 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
-| 9 | `commerceMode:sap_occ_product` | `catalog.FormatSAPOCCProductJSON` | commerceMode | 3 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
-| 10 | `commerceMode:vtex_product` | `catalog.FormatVTEXProductJSON` | commerceMode | 3 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
+| 4 | `jsonMode:sam_gov_json` | `wave2cMoneyFormatSAMGovJSON` | jsonMode | 5 | 1 | `fallback`, `op:formatCurrency`, `op:formatDate`, `variants[].when` |
+| 5 | `textMode:newsletter_rss_xml` | `FormatWave2dMediaVideoTextDoc` | textMode | 5 | 1 | `fallback`, `op:case`, `op:formatDate`, `op:lookup`, `op:slugToTitle`, `op:when`, `source.xml.fields`, `source.xml.namespaces`, `variants[].when` |
+| 6 | `jsonMode:fcc_uls_json` | `wave3K1FormatFCCULSJSON` | jsonMode | 4 | 1 | `op:formatDate`, `op:formatNumber` |
+| 7 | `jsonMode:ncaa_espn_json` | `wave2UpgradedFormatNcaaEspnJSON` | jsonMode | 4 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
+| 8 | `jsonMode:uspto_patentsview_json` | `wave2cIpFormatPatentsViewJSON` | jsonMode | 4 | 1 | `fallback`, `op:formatDate`, `variants[].when` |
+| 9 | `commerceMode:shopify_catalog_page` | `formatCommerceTwinGo[case:shopify_catalog_page]` | commerceMode | 3 | 2 | `op:formatDate` |
+| 10 | `commerceMode:oracle_commerce_product` | `catalog.FormatOracleCommerceProductJSON` | commerceMode | 3 | 1 | `fallback`, `op:formatCurrency`, `variants[].when` |
 
 ## 3. Top 20 Missing Cross-Compatible DSL Primitives & Cumulative Unlock Curve
 
-> Cumulative columns include the baseline pure-data DSL v1 routes (`286` routes) plus `already-expressible` Go entry points (`46` entry points / `56` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
+> Cumulative columns include the baseline pure-data DSL v1 routes (`266` routes) plus `already-expressible` Go entry points (`46` entry points / `60` routes), then unlock each `needs-primitive:*` entry point once **all** primitives in its `missingPrimitives` set have been added.
 
 | Rank | Primitive | Formatters Requiring | Routes Requiring | Solo-Unlock Formatters | Solo-Unlock Routes | Cumulative Formatters Unlocked | Cumulative Routes Unlocked | Description |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| 1 | `multi-shape-dispatch` | 215 | 368 | 33 | 62 | 79 (12.38%) | 404 (36.04%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
-| 2 | `date-format` | 202 | 327 | 22 | 39 | 129 (20.22%) | 511 (45.58%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
-| 3 | `negative-shell-guard` | 283 | 289 | 35 | 35 | 180 (28.21%) | 562 (50.13%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
-| 4 | `html-select-all` | 177 | 184 | 2 | 2 | 206 (32.29%) | 588 (52.45%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
-| 5 | `currency-format` | 99 | 136 | 7 | 8 | 246 (38.56%) | 649 (57.89%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
-| 6 | `html-table-kv` | 124 | 126 | 0 | 0 | 285 (44.67%) | 689 (61.46%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
-| 7 | `array-dedupe-merge` | 103 | 118 | 1 | 1 | 333 (52.19%) | 742 (66.19%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
-| 8 | `slug-case-format` | 59 | 93 | 1 | 1 | 364 (57.05%) | 788 (70.29%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
-| 9 | `lookup-switch` | 56 | 81 | 1 | 1 | 372 (58.31%) | 799 (71.28%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
-| 10 | `string-split-join` | 72 | 80 | 0 | 0 | 408 (63.95%) | 840 (74.93%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
-| 11 | `number-format` | 52 | 72 | 1 | 1 | 450 (70.53%) | 901 (80.37%) | Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting |
-| 12 | `hydration-balanced-json` | 52 | 52 | 0 | 0 | 490 (76.80%) | 941 (83.94%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
-| 13 | `array-filter` | 36 | 46 | 1 | 2 | 515 (80.72%) | 975 (86.98%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
-| 14 | `kv-object-table` | 28 | 34 | 1 | 1 | 537 (84.17%) | 1003 (89.47%) | Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections |
-| 15 | `xml-feed-namespaces` | 18 | 30 | 0 | 0 | 553 (86.68%) | 1031 (91.97%) | Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table |
-| 16 | `parse-json-in-string` | 7 | 15 | 0 | 0 | 560 (87.77%) | 1046 (93.31%) | Secondary JSON decoding of stringified JSON fields, anti-XSSI prefixed responses, JSONP, or HTML data-* attributes |
-| 17 | `csv-tsv-table` | 11 | 12 | 3 | 4 | 571 (89.50%) | 1058 (94.38%) | Bounded streaming CSV/TSV/pipe/RDB delimited text parsing with header projection into GFM tables and Records |
-| 18 | `array-sort` | 6 | 11 | 0 | 0 | 577 (90.44%) | 1069 (95.36%) | Multi-key numeric, date, boolean, or priority-rank sorting of array rows prior to truncation |
-| 19 | `unit-bytes-duration` | 8 | 5 | 4 | 3 | 585 (91.69%) | 1074 (95.81%) | Physical and computing unit formatting (durations, distances, weights, ETRTO/ISO dimensions, byte sizes) |
-| 20 | `array-group-by` | 5 | 5 | 0 | 0 | 590 (92.48%) | 1079 (96.25%) | Grouping flat array records by category/section/status key into bucketed headings or summary counts |
+| 1 | `multi-shape-dispatch` | 218 | 378 | 36 | 67 | 82 (12.75%) | 393 (35.06%) | Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack) |
+| 2 | `date-format` | 204 | 338 | 23 | 42 | 133 (20.68%) | 504 (44.96%) | Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch) |
+| 3 | `negative-shell-guard` | 283 | 289 | 35 | 35 | 184 (28.62%) | 555 (49.51%) | Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules |
+| 4 | `html-select-all` | 177 | 184 | 2 | 2 | 210 (32.66%) | 581 (51.83%) | Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records |
+| 5 | `currency-format` | 99 | 141 | 7 | 8 | 250 (38.88%) | 646 (57.63%) | Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting |
+| 6 | `html-table-kv` | 124 | 126 | 0 | 0 | 289 (44.95%) | 686 (61.20%) | HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction |
+| 7 | `array-dedupe-merge` | 103 | 118 | 1 | 1 | 337 (52.41%) | 739 (65.92%) | Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys |
+| 8 | `slug-case-format` | 59 | 93 | 1 | 1 | 368 (57.23%) | 785 (70.03%) | URL path slug humanization, title-casing, and fallback title derivation from request URL/host |
+| 9 | `lookup-switch` | 56 | 82 | 1 | 1 | 376 (58.48%) | 796 (71.01%) | Multi-way enum/status-code lookup map and conditional value formatting beyond binary bool_map |
+| 10 | `string-split-join` | 72 | 80 | 0 | 0 | 412 (64.07%) | 837 (74.67%) | Delimited string splitting, regex capture extraction, and non-empty tuple joining (e.g. city/state/zip, breadcrumbs) |
+| 11 | `number-format` | 53 | 74 | 1 | 1 | 455 (70.76%) | 900 (80.29%) | Numeric rounding, comma grouping, percentages, ratios, and decimal precision formatting |
+| 12 | `hydration-balanced-json` | 52 | 52 | 0 | 0 | 495 (76.98%) | 940 (83.85%) | Inline <script> hydration state (__NEXT_DATA__, __NUXT__, window.*={...}) & balanced JSON extraction with DOM/JSON-LD fallback |
+| 13 | `array-filter` | 36 | 46 | 1 | 2 | 520 (80.87%) | 974 (86.89%) | Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match) |
+| 14 | `kv-object-table` | 28 | 34 | 1 | 1 | 542 (84.29%) | 1002 (89.38%) | Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections |
+| 15 | `xml-feed-namespaces` | 18 | 31 | 0 | 0 | 558 (86.78%) | 1031 (91.97%) | Namespace-aware XML/Atom/RSS/SPL/KML nested element and attribute extraction beyond flat items_table |
+| 16 | `parse-json-in-string` | 7 | 15 | 0 | 0 | 565 (87.87%) | 1046 (93.31%) | Secondary JSON decoding of stringified JSON fields, anti-XSSI prefixed responses, JSONP, or HTML data-* attributes |
+| 17 | `csv-tsv-table` | 11 | 12 | 3 | 4 | 576 (89.58%) | 1058 (94.38%) | Bounded streaming CSV/TSV/pipe/RDB delimited text parsing with header projection into GFM tables and Records |
+| 18 | `array-sort` | 6 | 11 | 0 | 0 | 582 (90.51%) | 1069 (95.36%) | Multi-key numeric, date, boolean, or priority-rank sorting of array rows prior to truncation |
+| 19 | `unit-bytes-duration` | 8 | 5 | 4 | 3 | 590 (91.76%) | 1074 (95.81%) | Physical and computing unit formatting (durations, distances, weights, ETRTO/ISO dimensions, byte sizes) |
+| 20 | `array-group-by` | 5 | 5 | 0 | 0 | 595 (92.53%) | 1079 (96.25%) | Grouping flat array records by category/section/status key into bucketed headings or summary counts |
 
 ## 4. Phase 1.4 `wave*` Guard & Regex Helper Diff Audit
 
@@ -314,7 +314,7 @@
 | `ast-exact` | 0 | 0 | 100% identical canonicalized AST SHA-256 structure |
 | `ast-near` | 0 | 0 | Near-clone AST token sequences (Levenshtein similarity >= 0.78) |
 | `duplicate-helper-island` | 3 | 8 | Duplicated wave* guard, regex, JSON getter, URL, and table helper islands |
-| `behavioral-family` | 49 | 521 | Identical (kind, inputKind, outputShape) transformation signature (deduped from removable totals) |
+| `behavioral-family` | 49 | 524 | Identical (kind, inputKind, outputShape) transformation signature (deduped from removable totals) |
 | **Net Deduplicated Removable (`ast-*` + `helper-island`)** | **3** | **8** | **Formatter clones: -0 funcs; Helper islands: -8 funcs** |
 
 ### All Clusters
@@ -329,21 +329,21 @@
 | `duplicate-helper-island-01` | `duplicate-helper-island` | 2 | 1 | `shared_negative_shell_guard_func(rawInput, baseURL, extraPatterns)` | 2 wave* copies (2 distinct variants, 231 total LOC) of negative_shell_guard_func. Unify all ~39 `wave*HasCommonNegativeShell` / `wave*HasNegativeHTMLShell` / `isSoftErrorOrBlockedHTML*` functions into one configurable `CheckNegativeHTMLShell(rawHTML, baseURL, opts)` engine backing the DSL `negative-shell-guard` primitive. |
 | `duplicate-helper-island-02` | `duplicate-helper-island` | 8 | 7 | `wave_html_meta_jsonld_nextdata_scanners(rawHTML, keyOrType)` | 8 helper functions: Duplicated <title>, <meta>, JSON-LD, and __NEXT_DATA__ extraction helpers across wave*.go |
 | `duplicate-helper-island-03` | `duplicate-helper-island` | 8 | 0 | `shared_wave_guard_regex_bank(extraNotFoundPatterns, extraGenericTitles)` | 10 duplicated wave* newLazyRegexp package vars across 10 guard/utility regex roles; consolidating to shared compiled regexes + linear scanners removes 2 LOC and ~2 redundant regexp automata |
-| `behavioral-family-01` | `behavioral-family` | 60 | 60 | `dsl_v2_jsonMode_json_to_title_meta_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 60 entry points (130 routes) share behavioral signature "jsonMode:json->title+meta+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-01` | `behavioral-family` | 60 | 60 | `dsl_v2_jsonMode_json_to_title_meta_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 60 entry points (133 routes) share behavioral signature "jsonMode:json->title+meta+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-02` | `behavioral-family` | 34 | 34 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_sections_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 34 entry points (34 routes) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-03` | `behavioral-family` | 32 | 32 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 32 entry points (32 routes) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-04` | `behavioral-family` | 29 | 29 | `dsl_v2_htmlMode_html_dom_to_title_meta_links_records(titleTemplate, selectors, negativeShellGuard, recordFields)` | 29 entry points (29 routes) share behavioral signature "htmlMode:html[dom]->title+meta+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-05` | `behavioral-family` | 28 | 28 | `dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 28 entry points (48 routes) share behavioral signature "jsonMode:json->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-05` | `behavioral-family` | 29 | 29 | `dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 29 entry points (51 routes) share behavioral signature "jsonMode:json->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-06` | `behavioral-family` | 22 | 22 | `dsl_v2_htmlMode_html_dom_to_prose(titleTemplate, selectors, negativeShellGuard)` | 22 entry points (22 routes) share behavioral signature "htmlMode:html[dom]->prose"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-07` | `behavioral-family` | 21 | 21 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_links_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, recordFields)` | 21 entry points (21 routes) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-08` | `behavioral-family` | 21 | 21 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_table_sections_links_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, arrayOrRowSelector, columns, recordFields)` | 21 entry points (22 routes) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-09` | `behavioral-family` | 18 | 18 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_table_sections_links_records(titleTemplate, selectors, negativeShellGuard, bullets, arrayOrRowSelector, columns, recordFields)` | 18 entry points (19 routes) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-10` | `behavioral-family` | 18 | 18 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_sections_links_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, recordFields)` | 18 entry points (18 routes) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-11` | `behavioral-family` | 18 | 18 | `dsl_v2_jsonMode_json_to_title_meta_bullets_table_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 18 entry points (35 routes) share behavioral signature "jsonMode:json->title+meta+bullets+table+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-12` | `behavioral-family` | 15 | 15 | `dsl_v2_jsonMode_json_to_title_bullets_table_sections_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 15 entry points (27 routes) share behavioral signature "jsonMode:json->title+bullets+table+sections+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-13` | `behavioral-family` | 15 | 15 | `dsl_v2_jsonMode_json_to_title_table_links_records(titleTemplate, rootPath, fieldPaths, arrayOrRowSelector, columns, recordFields)` | 15 entry points (25 routes) share behavioral signature "jsonMode:json->title+table+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-14` | `behavioral-family` | 14 | 14 | `dsl_v2_jsonMode_json_to_title_meta_bullets_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, recordFields)` | 14 entry points (29 routes) share behavioral signature "jsonMode:json->title+meta+bullets+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-15` | `behavioral-family` | 13 | 13 | `dsl_v2_jsonMode_json_to_title_bullets_table_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 13 entry points (18 routes) share behavioral signature "jsonMode:json->title+bullets+table+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-09` | `behavioral-family` | 19 | 19 | `dsl_v2_jsonMode_json_to_title_meta_bullets_table_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 19 entry points (37 routes) share behavioral signature "jsonMode:json->title+meta+bullets+table+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-10` | `behavioral-family` | 18 | 18 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_table_sections_links_records(titleTemplate, selectors, negativeShellGuard, bullets, arrayOrRowSelector, columns, recordFields)` | 18 entry points (19 routes) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-11` | `behavioral-family` | 18 | 18 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_sections_links_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, recordFields)` | 18 entry points (18 routes) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-12` | `behavioral-family` | 16 | 16 | `dsl_v2_jsonMode_json_to_title_table_links_records(titleTemplate, rootPath, fieldPaths, arrayOrRowSelector, columns, recordFields)` | 16 entry points (29 routes) share behavioral signature "jsonMode:json->title+table+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-13` | `behavioral-family` | 15 | 15 | `dsl_v2_jsonMode_json_to_title_bullets_table_sections_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 15 entry points (27 routes) share behavioral signature "jsonMode:json->title+bullets+table+sections+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-14` | `behavioral-family` | 14 | 14 | `dsl_v2_jsonMode_json_to_title_meta_bullets_sections_links_records(titleTemplate, rootPath, fieldPaths, bullets, recordFields)` | 14 entry points (30 routes) share behavioral signature "jsonMode:json->title+meta+bullets+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-15` | `behavioral-family` | 13 | 13 | `dsl_v2_jsonMode_json_to_title_bullets_table_links_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 13 entry points (19 routes) share behavioral signature "jsonMode:json->title+bullets+table+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-16` | `behavioral-family` | 13 | 13 | `dsl_v2_jsonMode_json_to_title_meta_bullets_table_sections_records(titleTemplate, rootPath, fieldPaths, bullets, arrayOrRowSelector, columns, recordFields)` | 13 entry points (19 routes) share behavioral signature "jsonMode:json->title+meta+bullets+table+sections+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-17` | `behavioral-family` | 11 | 11 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, recordFields)` | 11 entry points (11 routes) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-18` | `behavioral-family` | 8 | 8 | `dsl_v2_htmlMode_html_dom_to_title_meta(titleTemplate, selectors, negativeShellGuard)` | 8 entry points (8 routes) share behavioral signature "htmlMode:html[dom]->title+meta"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
@@ -351,7 +351,7 @@
 | `behavioral-family-20` | `behavioral-family` | 7 | 7 | `dsl_v2_htmlMode_html_dom_to_title_bullets_links_records(titleTemplate, selectors, negativeShellGuard, bullets, recordFields)` | 7 entry points (7 routes) share behavioral signature "htmlMode:html[dom]->title+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-21` | `behavioral-family` | 6 | 6 | `dsl_v2_htmlMode_html_dom_to_title_meta_table_sections_links_records(titleTemplate, selectors, negativeShellGuard, arrayOrRowSelector, columns, recordFields)` | 6 entry points (6 routes) share behavioral signature "htmlMode:html[dom]->title+meta+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-22` | `behavioral-family` | 6 | 6 | `dsl_v2_htmlMode_html_jsonld_dom_to_title_meta_bullets_sections_records(titleTemplate, jsonLdTypes, selectors, negativeShellGuard, bullets, recordFields)` | 6 entry points (6 routes) share behavioral signature "htmlMode:html[jsonld+dom]->title+meta+bullets+sections+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-23` | `behavioral-family` | 6 | 6 | `dsl_v2_jsonMode_json_to_title_meta_bullets_links_records(titleTemplate, rootPath, fieldPaths, bullets, recordFields)` | 6 entry points (17 routes) share behavioral signature "jsonMode:json->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-23` | `behavioral-family` | 6 | 6 | `dsl_v2_jsonMode_json_to_title_meta_bullets_links_records(titleTemplate, rootPath, fieldPaths, bullets, recordFields)` | 6 entry points (18 routes) share behavioral signature "jsonMode:json->title+meta+bullets+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-24` | `behavioral-family` | 6 | 6 | `dsl_v2_textMode_xml_to_title_meta_table_links_records(titleTemplate, arrayOrRowSelector, columns, recordFields)` | 6 entry points (16 routes) share behavioral signature "textMode:xml->title+meta+table+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-25` | `behavioral-family` | 5 | 5 | `dsl_v2_htmlMode_html_dom_to_title_bullets_table_sections_links_records(titleTemplate, selectors, negativeShellGuard, bullets, arrayOrRowSelector, columns, recordFields)` | 5 entry points (6 routes) share behavioral signature "htmlMode:html[dom]->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-26` | `behavioral-family` | 5 | 5 | `dsl_v2_htmlMode_html_dom_to_title_meta_bullets_table_sections_records(titleTemplate, selectors, negativeShellGuard, bullets, arrayOrRowSelector, columns, recordFields)` | 5 entry points (5 routes) share behavioral signature "htmlMode:html[dom]->title+meta+bullets+table+sections+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
@@ -377,7 +377,7 @@
 | `behavioral-family-46` | `behavioral-family` | 3 | 3 | `dsl_v2_jsonMode_json_to_title_records(titleTemplate, rootPath, fieldPaths, recordFields)` | 3 entry points (4 routes) share behavioral signature "jsonMode:json->title+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-47` | `behavioral-family` | 3 | 3 | `dsl_v2_textMode_csv_to_title_table_links_records(titleTemplate, arrayOrRowSelector, columns, recordFields)` | 3 entry points (4 routes) share behavioral signature "textMode:csv->title+table+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 | `behavioral-family-48` | `behavioral-family` | 3 | 3 | `dsl_v2_textMode_xml_to_title_bullets_table_links_records(titleTemplate, bullets, arrayOrRowSelector, columns, recordFields)` | 3 entry points (3 routes) share behavioral signature "textMode:xml->title+bullets+table+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
-| `behavioral-family-49` | `behavioral-family` | 3 | 3 | `dsl_v2_textMode_xml_to_title_bullets_table_sections_links_records(titleTemplate, bullets, arrayOrRowSelector, columns, recordFields)` | 3 entry points (4 routes) share behavioral signature "textMode:xml->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
+| `behavioral-family-49` | `behavioral-family` | 3 | 3 | `dsl_v2_textMode_xml_to_title_bullets_table_sections_links_records(titleTemplate, bullets, arrayOrRowSelector, columns, recordFields)` | 3 entry points (5 routes) share behavioral signature "textMode:xml->title+bullets+table+sections+links+records"; expressible via declarative DSL v2 template + per-adapter field/selector mappings |
 
 ## 7. `wave*.go` & `round2_*.go` File Footprint
 
@@ -886,7 +886,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:changelog_roadmap_json` | `formatChangelogRoadmapJSON` | `internal/extract/wave2b_status_changelog_cms.go` | 1 / 1 | 0 | `jsonMode:json->title+records` | `needs-primitive:multi-shape-dispatch` | `array-filter`, `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:chronicling_america_json` | `wave2cIpFormatLocOrChroniclingSlim` | `internal/extract/wave2c_ip_archives.go` | 1 / 4 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:parse-json-in-string` | `date-format`, `multi-shape-dispatch`, `parse-json-in-string` |
 | `jsonMode:cisa_kev_json` | `wave3SecFormatCISAKEVJSON` | `internal/extract/wave3_security_intel.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `array-filter`, `date-format`, `kv-object-table`, `multi-shape-dispatch` |
-| `jsonMode:civicclerk_json` | `wave3GovFormatCivicClerkJSON` | `internal/extract/wave3_gov.go` | 1 / 1 | 0 | `jsonMode:json->title+table+links+records` | `already-expressible` | - |
+| `jsonMode:civicclerk_json` | `wave3GovFormatCivicClerkJSON` | `internal/extract/wave3_gov.go` | 1 / 3 | 1 | `jsonMode:json->title+table+links+records` | `already-expressible` | - |
 | `jsonMode:cms_data_json` | `wave2cHTFormatCMSDataJSON` | `internal/extract/wave2c_health_transport.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:cms_mrf_json` | `FormatWave3RegulatorsHealthJSONDoc` | `internal/extract/wave3_regulators_health.go` | 1 / 3 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-code:streaming-partial-json` | - |
 | `jsonMode:confluence_public` | `formatConfluencePublicJSON` | `internal/extract/wave2b_help_centers.go` | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+links+records` | `needs-primitive:date-format` | `date-format` |
@@ -907,9 +907,10 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:dkan_metastore_json` | `round2FormatDKANMetastore` | `internal/extract/round2_platforms_json.go` | 1 / 2 | 0 | `jsonMode:json->title+meta+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `multi-shape-dispatch` |
 | `jsonMode:doe_osti_json` | `wave3ScholarlyFormatDOEOSTIJSON` | `internal/extract/wave3_scholarly.go` | 1 / 2 | 2 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:dol_enforcement_json` | `wave3K1FormatDOLJSON` | `internal/extract/wave3_regulators.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+records` | `needs-primitive:date-format` | `date-format`, `number-format` |
-| `jsonMode:dpla_json` | `wave2cIpFormatDplaJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:date-format` | `date-format` |
+| `jsonMode:dpla_json` | `wave2cIpFormatDplaJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:ebay_json` | `wave2dRetailFormatMarketplaceJSON` | `internal/extract/wave2d_retail.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `lookup-switch`, `multi-shape-dispatch`, `number-format` |
 | `jsonMode:ecfr_api_json` | `wave2cLawFormatECFRJSON` | `internal/extract/wave2c_law.go` | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+records` | `needs-code:complex-graph-or-state-machine` | - |
+| `jsonMode:edx_course_json` | `wave3EduFormatEdxCourseJSON` | `internal/extract/wave3_edu.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+sections+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:eia_json` | `wave2cEconFormatEiaJSON` | `internal/extract/wave2c_econ.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `kv-object-table`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:eightfold_board_json` | `wave2dJobsFormatEightfoldBoardJSON` | `internal/extract/wave2d_jobs.go` | 1 / 3 | 0 | `jsonMode:json->title+table+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:eightfold_job_json` | `wave2dJobsFormatEightfoldJobJSON` | `internal/extract/wave2d_jobs.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:date-format` | `date-format` |
@@ -918,8 +919,9 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:etsy_json` | `wave2dRetailFormatMarketplaceJSON` | `internal/extract/wave2d_retail.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `lookup-switch`, `multi-shape-dispatch`, `number-format` |
 | `jsonMode:eventbrite_json` | `wave2dLocalFormatEventbriteJSON` | `internal/extract/wave2d_local.go` | 1 / 2 | 0 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:farcaster_hub_json` | `wave3SocialFormatFarcasterJSON` | `internal/extract/wave3_social_creator.go` | 1 / 3 | 1 | `jsonMode:json->title+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
+| `jsonMode:fcc_ecfs_json` | `wave3K1FormatFCCECFSJSON` | `internal/extract/wave3_regulators.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:date-format` | `date-format`, `number-format` |
 | `jsonMode:fcc_test_report_json` | `wave3GTINFormatFCCTestReportJSON` | `internal/extract/wave3_gtin_identity.go` | 1 / 1 | 0 | `jsonMode:json->title+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
-| `jsonMode:fcc_uls_json` | `wave3K1FormatFCCULSJSON` | `internal/extract/wave3_regulators.go` | 1 / 3 | 0 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:date-format` | `date-format`, `number-format` |
+| `jsonMode:fcc_uls_json` | `wave3K1FormatFCCULSJSON` | `internal/extract/wave3_regulators.go` | 1 / 4 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:date-format` | `date-format`, `number-format` |
 | `jsonMode:fec_json` | `wave2cMoneyFormatFECJSON` | `internal/extract/wave2c_money.go` | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `multi-shape-dispatch` |
 | `jsonMode:fediverse_pack_json` | `wave3CommFormatFediversePackJSON` | `internal/extract/wave3_community.go` | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:fema_openfema_json` | `wave2cScienceFormatFemaOpenFemaJSON` | `internal/extract/wave2c_science.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+records` | `needs-primitive:date-format` | `date-format` |
@@ -932,7 +934,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:fpds_sam_awards_json` | `wave2cMoneyFormatSAMAwardsJSON` | `internal/extract/wave2c_money.go` | 1 / 1 | 0 | `jsonMode:json->title+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:fueleconomy_json` | `wave2cHTFormatFuelEconomyJSON` | `internal/extract/wave2c_health_transport.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `number-format` |
 | `jsonMode:google_places_json` | `wave2dLocalFormatGooglePlacesJSON` | `internal/extract/wave2d_local.go` | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `number-format` |
-| `jsonMode:grants_gov_json` | `wave2cMoneyFormatGrantsGovJSON` | `internal/extract/wave2c_money.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
+| `jsonMode:grants_gov_json` | `wave2cMoneyFormatGrantsGovJSON` | `internal/extract/wave2c_money.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:gs1_us_json` | `wave3GTINFormatGS1USJSON` | `internal/extract/wave3_gtin_identity.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:hathitrust_json` | `wave2cIpFormatHathiTrustJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:headless_cms_doc` | `formatHeadlessCMSDoc` | `internal/extract/wave2b_status_changelog_cms.go` | 1 / 6 | 1 | `jsonMode:json->title+meta+bullets+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
@@ -961,11 +963,12 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:medlineplus_connect_json` | `wave2cHTFormatMedlinePlusConnectJSON` | `internal/extract/wave2c_health_transport.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+table+sections+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:mitre_cwe_json` | `wave3SecFormatMitreCWEJSON` | `internal/extract/wave3_security_intel.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:mlb_statsapi_json` | `wave2dSportsFormatMLBJSON` | `internal/extract/wave2d_sports_misc.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `kv-object-table`, `multi-shape-dispatch` |
+| `jsonMode:municode_json` | `wave2cLawFormatMunicodeJSON` | `internal/extract/wave2c_law.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:musicbrainz_json` | `wave3MediaFormatMusicBrainzJSON` | `internal/extract/wave3_media_lyrics.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:nasa_ads_json` | `wave3ScholarlyFormatNASAADSJSON` | `internal/extract/wave3_scholarly.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:nasa_apis_json` | `wave2cScienceFormatNasaApisJSON` | `internal/extract/wave2c_science.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-filter`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:nasdaq_data_link_json` | `wave3FinFormatNasdaqDataLinkJSON` | `internal/extract/wave3_finance.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch`, `number-format`, `string-split-join` |
-| `jsonMode:national_archives_json` | `wave2cIpFormatNationalArchivesJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `already-expressible` | - |
+| `jsonMode:national_archives_json` | `wave2cIpFormatNationalArchivesJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `already-expressible` | - |
 | `jsonMode:ncaa_espn_json` | `wave2UpgradedFormatNcaaEspnJSON` | `internal/extract/wave2_upgraded_extractors.go` | 1 / 4 | 1 | `jsonMode:json->title+bullets+table+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `multi-shape-dispatch` |
 | `jsonMode:neogov_json` | `wave3JobsFormatNeoGovJSON` | `internal/extract/wave3_jobs_public.go` | 1 / 1 | 0 | `jsonMode:json->prose` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:newsletter_ghost_json` | `wave2dFormatNewsletterGhostJSON` | `internal/extract/wave2d_media_video.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `array-filter`, `date-format`, `multi-shape-dispatch` |
@@ -982,7 +985,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:okendo_reviews` | `formatOkendoReviewsJSON` | `internal/extract/wave2b_search_reviews_locators.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+sections+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `number-format`, `slug-case-format` |
 | `jsonMode:open_icecat_json` | `wave3GTINFormatOpenIcecatJSON` | `internal/extract/wave3_gtin_identity.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `already-expressible` | - |
 | `jsonMode:openapi_postman_json` | `wave2dDevFormatOpenAPIPostmanJSON` | `internal/extract/wave2d_dev.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-code:complex-graph-or-state-machine` | - |
-| `jsonMode:opencorporates_json` | `wave2cMoneyFormatOpenCorporatesJSON` | `internal/extract/wave2c_money.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
+| `jsonMode:opencorporates_json` | `wave2cMoneyFormatOpenCorporatesJSON` | `internal/extract/wave2c_money.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:opendatasoft_dataset_json` | `round2FormatODSDataset` | `internal/extract/round2_platforms_json.go` | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:opendatasoft_records_json` | `round2FormatODSRecords` | `internal/extract/round2_platforms_json.go` | 1 / 1 | 0 | `jsonMode:json->title+records` | `already-expressible` | - |
 | `jsonMode:opengov_json` | `wave3GovFormatOpenGovJSON` | `internal/extract/wave3_gov.go` | 1 / 1 | 0 | `jsonMode:json->title+table+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
@@ -993,6 +996,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:paylocity_feed` | `formatPaylocityFeedJSONGo` | `internal/extract/m4_extractors.go` | 1 / 2 | 0 | `jsonMode:json->title+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:podcast_index_json` | `wave3MediaFormatPodcastIndexJSON` | `internal/extract/wave3_media_lyrics.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:powerreviews_reviews` | `formatPowerReviewsJSON` | `internal/extract/wave2a_extractors.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+sections+records` | `needs-primitive:slug-case-format` | `slug-case-format` |
+| `jsonMode:primegov_json` | `wave3GovFormatPrimeGovJSON` | `internal/extract/wave3_gov.go` | 1 / 2 | 1 | `jsonMode:json->title+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:product_hunt_json` | `wave3SocialFormatProductHuntJSON` | `internal/extract/wave3_social_creator.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:propublica_nonprofit_json` | `wave2cMoneyFormatProPublicaJSON` | `internal/extract/wave2c_money.go` | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch`, `string-split-join` |
 | `jsonMode:puppet_forge_json` | `wave3DevFormatPuppetForgeJSON` | `internal/extract/wave3_dev_infra.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:date-format` | `date-format` |
@@ -1007,7 +1011,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:rumble_odysee_json` | `wave2dFormatRumbleOdyseeJSON` | `internal/extract/wave2d_media_video.go` | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:runsignup_json` | `wave3CommFormatRunSignupJSON` | `internal/extract/wave3_community.go` | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:rxnorm_json` | `wave2cHTFormatRxNormJSON` | `internal/extract/wave2c_health_transport.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `array-filter`, `multi-shape-dispatch` |
-| `jsonMode:sam_gov_json` | `wave2cMoneyFormatSAMGovJSON` | `internal/extract/wave2c_money.go` | 1 / 4 | 0 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
+| `jsonMode:sam_gov_json` | `wave2cMoneyFormatSAMGovJSON` | `internal/extract/wave2c_money.go` | 1 / 5 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:sba_dkan_json` | `wave3K2FormatMedicaidDKANJSON` | `internal/extract/wave3_regulators_health.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:searchspring_search` | `formatSearchspringJSON` | `internal/extract/wave2a_extractors.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:currency-format` | `currency-format`, `number-format`, `slug-case-format` |
 | `jsonMode:sec_xbrl_frames_json` | `wave3FinFormatSECCompanyFactsStream` | `internal/extract/wave3_finance.go` | 1 / 1 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-code:streaming-partial-json` | - |
@@ -1019,14 +1023,14 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:small_search` | `formatSmallSearchJSON` | `internal/extract/wave2b_search_reviews_locators.go` | 1 / 4 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:smb_ats_json` | `wave3JobsFormatSMBAtsJSON` | `internal/extract/wave3_jobs_public.go` | 1 / 1 | 0 | `jsonMode:json->prose` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:smithery_registry_json` | `wave2dDevFormatSmitheryRegistryJSON` | `internal/extract/wave2d_dev.go` | 1 / 3 | 1 | `jsonMode:json->title+table+links+records` | `already-expressible` | - |
-| `jsonMode:smithsonian_open_access_json` | `wave2cIpFormatSmithsonianJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 1 | 0 | `jsonMode:json->title+bullets+table+sections+links+records` | `already-expressible` | - |
+| `jsonMode:smithsonian_open_access_json` | `wave2cIpFormatSmithsonianJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `already-expressible` | - |
 | `jsonMode:snapcraft_json` | `wave2dDevFormatSnapcraftJSON` | `internal/extract/wave2d_dev.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:array-sort` | `array-sort`, `date-format`, `lookup-switch` |
 | `jsonMode:sourceforge_json` | `wave3DevFormatSourceForgeJSON` | `internal/extract/wave3_dev_infra.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:spotify_api_json` | `wave3MediaFormatSpotifyAPIJSON` | `internal/extract/wave3_media_lyrics.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+sections+links+records` | `already-expressible` | - |
 | `jsonMode:staffing_ats_json` | `wave3JobsFormatStaffingJSON` | `internal/extract/wave3_jobs_public.go` | 1 / 1 | 0 | `jsonMode:json->prose` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:stamped_loox_junip_reviews` | `formatStampedLooxJunipJSON` | `internal/extract/wave2b_search_reviews_locators.go` | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `number-format`, `slug-case-format` |
 | `jsonMode:state_legislatures_json` | `wave2cLawFormatStateLegislaturesJSON` | `internal/extract/wave2c_law.go` | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-sort`, `date-format`, `multi-shape-dispatch` |
-| `jsonMode:state_sos_json` | `wave2cMoneyFormatStateSOSJSON` | `internal/extract/wave2c_money.go` | 1 / 1 | 0 | `jsonMode:json->title+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
+| `jsonMode:state_sos_json` | `wave2cMoneyFormatStateSOSJSON` | `internal/extract/wave2c_money.go` | 1 / 2 | 1 | `jsonMode:json->title+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `date-format`, `multi-shape-dispatch` |
 | `jsonMode:status_page_pack` | `formatStatusPagePackJSON` | `internal/extract/wave2b_status_changelog_cms.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `array-filter`, `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:statuspage_v2` | `formatStatuspageV2JSON` | `internal/extract/wave2a_extractors.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:date-format` | `date-format`, `slug-case-format` |
 | `jsonMode:steam_store_json` | `wave3MediaFormatSteamStoreJSON` | `internal/extract/wave3_media_lyrics.go` | 1 / 4 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `kv-object-table`, `multi-shape-dispatch` |
@@ -1040,7 +1044,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:townnews_blox_json` | `formatTownNewsBloxJSON` | `internal/extract/wave2a_extractors.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:trade_gov_csl_json` | `wave3TradeFormatTradeGovCSLJSON` | `internal/extract/wave3_trade.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+table+sections+links+records` | `needs-primitive:array-dedupe-merge` | `array-dedupe-merge` |
 | `jsonMode:trailforks_api_json` | `formatTrailforksAPIJSON` | `internal/extract/wave2b_cycling.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `multi-shape-dispatch` |
-| `jsonMode:transitland_json` | `wave2cHTFormatTransitlandJSON` | `internal/extract/wave2c_health_transport.go` | 1 / 1 | 0 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
+| `jsonMode:transitland_json` | `wave2cHTFormatTransitlandJSON` | `internal/extract/wave2c_health_transport.go` | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:treasury_fiscal_json` | `wave2cMoneyFormatTreasuryFiscalJSON` | `internal/extract/wave2c_money.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `array-sort`, `currency-format`, `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:tumblr_api_json` | `wave3SocialFormatTumblrJSON` | `internal/extract/wave3_social_creator.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
 | `jsonMode:tvmaze_json` | `wave3MediaFormatTVmazeJSON` | `internal/extract/wave3_media_lyrics.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
@@ -1054,8 +1058,9 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `jsonMode:usfs_blm_trails_json` | `wave2cScienceFormatUsfsBlmTrailsJSON` | `internal/extract/wave2c_science.go` | 1 / 2 | 1 | `jsonMode:json->title+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:usgs_water_json` | `wave2cScienceFormatUsgsWaterJSON` | `internal/extract/wave2c_science.go` | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:usitc_hts_json` | `wave3TradeFormatUSITCHTSJSON` | `internal/extract/wave3_trade.go` | 1 / 3 | 1 | `jsonMode:json->title+bullets+table+sections+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
-| `jsonMode:uspto_patentsview_json` | `wave2cIpFormatPatentsViewJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 3 | 0 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
-| `jsonMode:uspto_tsdr_json` | `wave2cIpFormatTsdrJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 1 | 0 | `jsonMode:json->title+meta+table+sections+links+records` | `needs-primitive:date-format` | `date-format` |
+| `jsonMode:usps_addresses_json` | `wave3K2FormatUSPSAddressesJSON` | `internal/extract/wave3_regulators_health.go` | 1 / 1 | 1 | `jsonMode:json->title+bullets+records` | `needs-primitive:multi-shape-dispatch` | `multi-shape-dispatch` |
+| `jsonMode:uspto_patentsview_json` | `wave2cIpFormatPatentsViewJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 4 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
+| `jsonMode:uspto_tsdr_json` | `wave2cIpFormatTsdrJSON` | `internal/extract/wave2c_ip_archives.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+table+sections+links+records` | `needs-primitive:date-format` | `date-format` |
 | `jsonMode:vanilla_forums` | `formatVanillaForumsJSON` | `internal/extract/wave2b_communities.go` | 1 / 3 | 1 | `jsonMode:json->title+meta+bullets+links+records` | `needs-primitive:multi-shape-dispatch` | `array-dedupe-merge`, `array-filter`, `date-format`, `multi-shape-dispatch`, `slug-case-format` |
 | `jsonMode:vendor_csaf_json` | `wave3SecFormatVendorCSAFJSON` | `internal/extract/wave3_security_intel.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:multi-shape-dispatch` | `date-format`, `multi-shape-dispatch` |
 | `jsonMode:walmart_json` | `wave2dRetailFormatMarketplaceJSON` | `internal/extract/wave2d_retail.go` | 1 / 2 | 1 | `jsonMode:json->title+meta+bullets+table+links+records` | `needs-primitive:multi-shape-dispatch` | `currency-format`, `lookup-switch`, `multi-shape-dispatch`, `number-format` |
@@ -1084,7 +1089,7 @@ Per-file function / LOC / byte counts are in the git-ignored `docs/adapters/INVE
 | `textMode:exploit_db_rss` | `wave3SecFormatRSS` | `internal/extract/wave3_security_intel.go` | 1 / 1 | 0 | `textMode:xml->title+table+links+records` | `needs-primitive:xml-feed-namespaces` | `array-dedupe-merge`, `xml-feed-namespaces` |
 | `textMode:fed_h15_csv` | `FormatWave3FinanceTextDoc` | `internal/extract/wave3_finance.go` | 1 / 1 | 1 | `textMode:csv->title+meta+bullets+table+sections+links+records` | `needs-primitive:csv-tsv-table` | `array-filter`, `csv-tsv-table`, `date-format`, `lookup-switch` |
 | `textMode:fhfa_hpi_csv` | `FormatWave2dLocalTextDoc` | `internal/extract/wave2d_local.go` | 1 / 1 | 1 | `textMode:csv->title+table+links+records` | `needs-primitive:csv-tsv-table` | `array-filter`, `csv-tsv-table`, `number-format` |
-| `textMode:fpds_atom_xml` | `FormatWave2cMoneyTextDoc` | `internal/extract/wave2c_money.go` | 1 / 2 | 0 | `textMode:xml->title+bullets+table+sections+links+records` | `needs-primitive:xml-feed-namespaces` | `currency-format`, `date-format`, `lookup-switch`, `xml-feed-namespaces` |
+| `textMode:fpds_atom_xml` | `FormatWave2cMoneyTextDoc` | `internal/extract/wave2c_money.go` | 1 / 3 | 1 | `textMode:xml->title+bullets+table+sections+links+records` | `needs-primitive:xml-feed-namespaces` | `currency-format`, `date-format`, `lookup-switch`, `xml-feed-namespaces` |
 | `textMode:gao_rss_xml` | `wave3K2FormatRSSXML` | `internal/extract/wave3_regulators_health.go` | 1 / 1 | 0 | `textMode:xml->title+bullets+table+links+records` | `needs-primitive:xml-feed-namespaces` | `string-split-join`, `xml-feed-namespaces` |
 | `textMode:gerrit_json` | `wave3DevFormatGerritText` | `internal/extract/wave3_dev_infra.go` | 1 / 1 | 1 | `textMode:json->title+meta+bullets+table+sections+links+records` | `needs-primitive:parse-json-in-string` | `date-format`, `multi-shape-dispatch`, `parse-json-in-string` |
 | `textMode:google_shopping_feed_xml` | `FormatWave2dRetailTextDoc` | `internal/extract/wave2d_retail.go` | 1 / 1 | 1 | `textMode:xml->title+bullets+table+links+records` | `needs-primitive:xml-feed-namespaces` | `currency-format`, `negative-shell-guard`, `xml-feed-namespaces` |

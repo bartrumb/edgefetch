@@ -18,7 +18,7 @@ Extracts NLRB unfair labor practice and representation case metadata, docket act
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `nlrb-cases` | `*` | `legacy/nlrb_cases_html` ([wave3K1ExtractNLRBHTML](../../../wave3_regulators.go#L949-L1086)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `nlrb-cases` | `*` | `legacy/nlrb_cases_html` ([wave3K1ExtractNLRBHTML](../../../wave3_regulators.go#L953-L1090)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

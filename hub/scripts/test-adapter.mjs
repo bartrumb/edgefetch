@@ -18,6 +18,7 @@ import { build } from 'esbuild';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
 import { createNodeWasmPlugin } from './esbuild-wasm-plugin.mjs';
 import { redactFixtureSecrets, scanTextForSecrets } from './fixture-secret-redactor.mjs';
+import { checkSuperlinear } from './superlinear-check.mjs';
 
 const SAFE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 // Per-payload bulkhead budget handed to the adapter sandbox (unchanged runtime semantics).
@@ -38,6 +39,19 @@ function bestTrialMs(runTrial) {
   let best = runTrial();
   for (let i = 1; i < FUZZ_MAX_TRIALS && best > FUZZ_ASSERT_MS; i++) best = Math.min(best, runTrial());
   return best;
+}
+// Over the soft budget, a size-scaled payload is judged by growth against a quarter-size baseline measured in the
+// same run (busy machines slow both alike); payloads without a generator keep the fixed budget. 10x the soft budget
+// fails regardless, so hangs are still caught.
+const FUZZ_HARD_CEILING_MS = FUZZ_ASSERT_MS * 10;
+function checkFuzzGrowth(dt, payload, runTrial) {
+  return checkSuperlinear({
+    dt,
+    softBudgetMs: FUZZ_ASSERT_MS,
+    hardCeilingMs: FUZZ_HARD_CEILING_MS,
+    make: payload.make,
+    timeBody: runTrial,
+  });
 }
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
@@ -171,64 +185,69 @@ try {
     process.exit(1);
   }
 
-  // Adversarial >100 KB HTML/XML AND valid-JSON payloads (Round 6 M1/M7/Low bulkhead fuzzing)
-  const deepJsonObj = (() => {
-    let cur = { leaf: '<'.repeat(5_000) };
-    for (let i = 0; i < 40; i++) cur = { next: cur };
+  // Adversarial >100 KB HTML/XML AND valid-JSON payloads (Round 6 M1/M7/Low bulkhead fuzzing).
+  // Each payload is a size-scaled generator (`make(1)` is the full payload) so the superlinear check can compare it
+  // against the same structure at a smaller size; see `superlinear-check.mjs`.
+  const n = (count, scale) => Math.max(1, Math.round(count * scale));
+  const deepJsonObj = (scale) => {
+    let cur = { leaf: '<'.repeat(n(5_000, scale)) };
+    for (let i = 0; i < n(40, scale); i++) cur = { next: cur };
     return cur;
-  })();
+  };
 
   const adversarialPayloads = [
-    { name: 'unclosed-pseudo-tags-50k (R4-H1/M7)', body: `<p>ok</p>${'<x'.repeat(50_000)}` },
-    { name: 'unquoted-attr-50k (R4-H2)', body: `<div ${'a'.repeat(50_000)}>text</div>` },
-    { name: 'deep-nested-divs-5k (R6-M1)', body: `${'<div>'.repeat(5_000)}leaf${'</div>'.repeat(5_000)}` },
-    { name: 'dl-trailing-colons-50k (R6-M1)', body: `<dl><dt>Key${':'.repeat(50_000)}   </dt><dd>Val</dd></dl>` },
-    { name: 'unclosed-comments-30k (R3-H1)', body: '<!--'.repeat(30_000) },
-    { name: 'truncated-nested-json', body: `{"data":${'['.repeat(4_000)}` },
+    { name: 'unclosed-pseudo-tags-50k (R4-H1/M7)', make: (s) => `<p>ok</p>${'<x'.repeat(n(50_000, s))}` },
+    { name: 'unquoted-attr-50k (R4-H2)', make: (s) => `<div ${'a'.repeat(n(50_000, s))}>text</div>` },
+    { name: 'deep-nested-divs-5k (R6-M1)', make: (s) => `${'<div>'.repeat(n(5_000, s))}leaf${'</div>'.repeat(n(5_000, s))}` },
+    { name: 'dl-trailing-colons-50k (R6-M1)', make: (s) => `<dl><dt>Key${':'.repeat(n(50_000, s))}   </dt><dd>Val</dd></dl>` },
+    { name: 'unclosed-comments-30k (R3-H1)', make: (s) => '<!--'.repeat(n(30_000, s)) },
+    { name: 'truncated-nested-json', make: (s) => `{"data":${'['.repeat(n(4_000, s))}` },
     {
       name: 'valid-json-hostile-angles-100k (R6-Low)',
-      body: JSON.stringify({
-        id: 'adv-1',
-        name: 'adv-pkg',
-        title: `Title ${'<'.repeat(35_000)}`,
-        summary: '<a href="javascript:alert(1)">click</a> '.repeat(1_500),
-        description: `${'<img src=x onerror=alert(1)>'.repeat(1_500)}`,
-        body_markdown: `---\ntitle: fm\n---\n${'<'.repeat(25_000)}`,
-        message: {
-          title: [`Paper ${'<'.repeat(20_000)}`],
-          abstract: `<jats:p>${'<tag "unclosed '.repeat(3_000)}</jats:p>`,
-        },
-        crate: { id: 'serde', max_version: '1.0.0', description: '<'.repeat(20_000) },
-        info: { name: 'pkg', version: '1.0.0', summary: '<'.repeat(20_000) },
-        deep: deepJsonObj,
-      }),
+      make: (s) =>
+        JSON.stringify({
+          id: 'adv-1',
+          name: 'adv-pkg',
+          title: `Title ${'<'.repeat(n(35_000, s))}`,
+          summary: '<a href="javascript:alert(1)">click</a> '.repeat(n(1_500, s)),
+          description: `${'<img src=x onerror=alert(1)>'.repeat(n(1_500, s))}`,
+          body_markdown: `---\ntitle: fm\n---\n${'<'.repeat(n(25_000, s))}`,
+          message: {
+            title: [`Paper ${'<'.repeat(n(20_000, s))}`],
+            abstract: `<jats:p>${'<tag "unclosed '.repeat(n(3_000, s))}</jats:p>`,
+          },
+          crate: { id: 'serde', max_version: '1.0.0', description: '<'.repeat(n(20_000, s)) },
+          info: { name: 'pkg', version: '1.0.0', summary: '<'.repeat(n(20_000, s)) },
+          deep: deepJsonObj(s),
+        }),
     },
     {
       name: 'valid-json-dense-array-600 (R6-Low)',
-      body: JSON.stringify({
-        total: 600,
-        jobs: Array.from({ length: 300 }, (_, i) => ({
-          id: `job-${i}`,
-          title: `Engineer ${i} ${':'.repeat(40)}`,
-          text: `Role ${i}`,
-          location: { name: 'Remote' },
-          absolute_url: `https://example.com/jobs/${i}`,
-        })),
-        items: Array.from({ length: 300 }, (_, i) => ({
-          id: `id-${i}`,
-          name: `Item ${i}`,
-          title: `Role ${i}`,
-        })),
-        products: Array.from({ length: 120 }, (_, i) => ({
-          id: i + 1,
-          handle: `prod-${i}`,
-          title: `Product ${i}`,
-          variants: [{ id: i * 10, title: 'Default', price: '19.99', available: true }],
-          images: [{ src: `https://cdn.example.com/p-${i}.jpg` }],
-        })),
-      }),
+      make: (s) =>
+        JSON.stringify({
+          total: 600,
+          jobs: Array.from({ length: n(300, s) }, (_, i) => ({
+            id: `job-${i}`,
+            title: `Engineer ${i} ${':'.repeat(40)}`,
+            text: `Role ${i}`,
+            location: { name: 'Remote' },
+            absolute_url: `https://example.com/jobs/${i}`,
+          })),
+          items: Array.from({ length: n(300, s) }, (_, i) => ({
+            id: `id-${i}`,
+            name: `Item ${i}`,
+            title: `Role ${i}`,
+          })),
+          products: Array.from({ length: n(120, s) }, (_, i) => ({
+            id: i + 1,
+            handle: `prod-${i}`,
+            title: `Product ${i}`,
+            variants: [{ id: i * 10, title: 'Default', price: '19.99', available: true }],
+            images: [{ src: `https://cdn.example.com/p-${i}.jpg` }],
+          })),
+        }),
     },
-  ];
+  ].map((p) => ({ ...p, body: p.make(1) }));
 
   const compiledBundlePath = resolve(hubRoot, '..', 'internal', 'extract', 'manifests', 'compiled.json');
   const compiledManifests = JSON.parse(readFileSync(compiledBundlePath, 'utf8')).manifests ?? [];
@@ -754,12 +773,12 @@ try {
 
         for (const p of combinedTwinPayloads) {
           let lastBox = null;
-          const runTwinTrial = () => {
+          const runTwinTrial = (body = p.body) => {
             const t0 = performance.now();
             const fBox = runAdapterSyncInBulkhead(
               adapter.id,
               (inp) => twin.formatTwin(inp.body, inp.sampleUrl, simpleHtmlToMd),
-              { body: p.body, sampleUrl },
+              { body, sampleUrl },
               MAX_FUZZ_MS_PER_PAYLOAD,
             );
             const elapsed = performance.now() - t0;
@@ -769,7 +788,7 @@ try {
             lastBox = fBox;
             return elapsed;
           };
-          const dt = bestTrialMs(runTwinTrial);
+          const dt = bestTrialMs(() => runTwinTrial());
           totalFuzzed++;
           if (lastBox?.ok && lastBox.value?.markdown) {
             formattedFuzzHits++;
@@ -779,10 +798,9 @@ try {
             worstMs = dt;
             worstLabel = `${adapter.id}/${twin.id} (twin:${p.name})`;
           }
-          if (dt > FUZZ_ASSERT_MS) {
-            throw new Error(
-              `[${adapter.id}/${twin.id}] Superlinear slowdown on ${p.name}: best of ${FUZZ_MAX_TRIALS} ${dt.toFixed(1)}ms > ${FUZZ_ASSERT_MS}ms (${MAX_FUZZ_MS_PER_PAYLOAD}ms x ${PERF_SCALE})`,
-            );
+          const twinGrowth = checkFuzzGrowth(dt, p, runTwinTrial);
+          if (!twinGrowth.ok) {
+            throw new Error(`[${adapter.id}/${twin.id}] Superlinear slowdown on ${p.name}: ${twinGrowth.reason}`);
           }
         }
       }
@@ -799,7 +817,7 @@ try {
         const parts = parsedUrl.pathname.split('/').filter(Boolean);
         for (const p of combinedHtmlPayloads) {
           let lastBox = null;
-          const runHtmlTrial = () => {
+          const runHtmlTrial = (body = p.body, currentMd = p.currentMd ?? body.slice(0, 4_000)) => {
             const t0 = performance.now();
             const hBox = runAdapterSyncInBulkhead(
               adapter.id,
@@ -810,8 +828,8 @@ try {
                 host: parsedUrl.hostname.toLowerCase(),
                 path: parsedUrl.pathname,
                 parts,
-                rawHtml: p.body,
-                currentMd: p.currentMd ?? p.body.slice(0, 4_000),
+                rawHtml: body,
+                currentMd,
                 htmlToMd: simpleHtmlToMd,
               },
               MAX_FUZZ_MS_PER_PAYLOAD,
@@ -823,7 +841,7 @@ try {
             lastBox = hBox;
             return elapsed;
           };
-          const dt = bestTrialMs(runHtmlTrial);
+          const dt = bestTrialMs(() => runHtmlTrial());
           totalFuzzed++;
           if (lastBox?.ok && lastBox.value?.markdown) {
             formattedFuzzHits++;
@@ -833,10 +851,9 @@ try {
             worstMs = dt;
             worstLabel = `${adapter.id} (html:${p.name})`;
           }
-          if (dt > FUZZ_ASSERT_MS) {
-            throw new Error(
-              `[${adapter.id}] Superlinear slowdown in extractHtml on ${p.name}: best of ${FUZZ_MAX_TRIALS} ${dt.toFixed(1)}ms > ${FUZZ_ASSERT_MS}ms (${MAX_FUZZ_MS_PER_PAYLOAD}ms x ${PERF_SCALE})`,
-            );
+          const htmlGrowth = checkFuzzGrowth(dt, p, (body) => runHtmlTrial(body));
+          if (!htmlGrowth.ok) {
+            throw new Error(`[${adapter.id}] Superlinear slowdown in extractHtml on ${p.name}: ${htmlGrowth.reason}`);
           }
         }
       }

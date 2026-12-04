@@ -95,7 +95,7 @@ func TestWave3RegulatorsManifestsOnDisk(t *testing.T) {
 			t.Fatalf("fcc-ecfs.yaml must NOT claim apps.fcc.gov")
 		}
 	}
-	if tm, ok := wave3K1ResolveManifest(t, ecfs, "https://publicapi.fcc.gov/ecfs/filings?limit=2"); !ok || tm.AuthMode != "key" || tm.route.DSLV2 == nil {
+	if tm, ok := wave3K1ResolveManifest(t, ecfs, "https://publicapi.fcc.gov/ecfs/filings?limit=2"); !ok || tm.AuthMode != "key" || tm.route.DSLV2 == nil { // gitleaks:allow
 		t.Fatalf("fcc-ecfs API route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 

@@ -19,8 +19,8 @@ Extracts Wage and Hour Division (WHD) and OSHA enforcement records from apiprod.
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `dol-enforcement` | hosts: `apiprod.dol.gov`, prefix: `/v4/` | `legacy/dol_enforcement_json` ([wave3K1FormatDOLJSON](../../../wave3_regulators.go#L662-L821)) | Migrate me: `needs-primitive:date-format` — Emits typed numeric float64/int penalty and violation counts (backWagesUsd, currentPenaltyUsd, flsaViolations) in records[]. |
-| `html` | `dol-enforcement` | hosts: `data.dol.gov, enforcedata.dol.gov, www.dol.gov, dol.gov` | `legacy/dol_enforcement_html` ([wave3K1ExtractDOLHTML](../../../wave3_regulators.go#L823-L874)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests DOL Enforcement JSON twin); HTML agency fallback lacks dedicated HTML fixture. |
+| `twin` | `dol-enforcement` | hosts: `apiprod.dol.gov`, prefix: `/v4/` | `legacy/dol_enforcement_json` ([wave3K1FormatDOLJSON](../../../wave3_regulators.go#L666-L825)) | Migrate me: `needs-primitive:date-format` — Emits typed numeric float64/int penalty and violation counts (backWagesUsd, currentPenaltyUsd, flsaViolations) in records[]. |
+| `html` | `dol-enforcement` | hosts: `data.dol.gov, enforcedata.dol.gov, www.dol.gov, dol.gov` | `legacy/dol_enforcement_html` ([wave3K1ExtractDOLHTML](../../../wave3_regulators.go#L827-L878)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests DOL Enforcement JSON twin); HTML agency fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

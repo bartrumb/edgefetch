@@ -18,7 +18,7 @@ HTML extractor for American Legal Publishing Code Library municipal codes and or
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `american-legal-publishing` | `*` | `legacy/amlegal_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L3077-L3164)) | Migrate me: `needs-primitive:html-select-all` — Shares 88-line wave2cLawExtractMunicipalCodeHTML helper across 3 municipal-code adapters (YAML replacement exceeds Go lines). |
+| `html` | `american-legal-publishing` | `*` | `legacy/amlegal_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L3297-L3384)) | Migrate me: `needs-primitive:html-select-all` — Shares 88-line wave2cLawExtractMunicipalCodeHTML helper across 3 municipal-code adapters (YAML replacement exceeds Go lines). |
 
 ## Fixtures & Testing
 

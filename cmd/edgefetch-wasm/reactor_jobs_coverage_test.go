@@ -20,4 +20,8 @@ func TestJobsCoverageWasmOp(t *testing.T) {
 	if failure == nil || failure["ok"] != false || failure["error"] != "search_backend_unavailable" || failure["retryable"] != true {
 		t.Fatalf("search backend down: got %v, want failure ok:false search_backend_unavailable retryable:true", out)
 	}
+	out = callSalaryEfCall(t, `{"op":"jobs_coverage","payload":{"postingsEvaluated":1,"candidatesChecked":1,"boardStatuses":["ok"],"boardSource":"guess"}}`)
+	if out["coverage"] != "none" || out["complete"] != false {
+		t.Fatalf("guessed board with 1 posting: got %v, want coverage none / complete false", out)
+	}
 }

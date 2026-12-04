@@ -19,7 +19,7 @@ Extracts public FERC eLibrary and NRC ADAMS docket/document pages while strictly
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `ferc-nrc-dockets` | `*` | `legacy/ferc_nrc_dockets_html` ([wave3K1ExtractFERCNRCHTML](../../../wave3_regulators.go#L1629-L1717)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `ferc-nrc-dockets` | `*` | `legacy/ferc_nrc_dockets_html` ([wave3K1ExtractFERCNRCHTML](../../../wave3_regulators.go#L1806-L1894)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

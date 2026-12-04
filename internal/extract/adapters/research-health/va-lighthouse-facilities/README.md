@@ -19,7 +19,7 @@ U.S. Department of Veterans Affairs Lighthouse Facilities API (VA_LIGHTHOUSE_API
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `va-lighthouse-facilities` | hosts: `api.va.gov, sandbox-api.va.gov`, prefix: `/services/va_facilities/v1/facilities` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `va-lighthouse-facilities` | hosts: `www.va.gov, developer.va.gov` | `legacy/va_facilities_html` ([wave3K2ExtractVAFacilitiesHTML](../../../wave3_regulators_health.go#L1027-L1050)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/va_facilities_html) lacks a dedicated HTML fixture. |
+| `html` | `va-lighthouse-facilities` | hosts: `www.va.gov, developer.va.gov` | `legacy/va_facilities_html` ([wave3K2ExtractVAFacilitiesHTML](../../../wave3_regulators_health.go#L1030-L1053)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/va_facilities_html) lacks a dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

@@ -32,9 +32,10 @@ func TestGoHubPackSeqHealthOpenAPIAndScrapeTraces(t *testing.T) {
 		t.Fatalf("read pack_vectors.json: %v", err)
 	}
 	var fixture struct {
-		Now      string                   `json:"now"`
-		TestKeys []extract.PackSigningKey `json:"testKeys"`
-		Vectors  []struct {
+		Now           string                   `json:"now"`
+		EngineVersion string                   `json:"engineVersion"`
+		TestKeys      []extract.PackSigningKey `json:"testKeys"`
+		Vectors       []struct {
 			ID                string `json:"id"`
 			PayloadGzipBase64 string `json:"payloadGzipBase64"`
 			EnvelopeJSON      string `json:"envelopeJson"`
@@ -45,6 +46,9 @@ func TestGoHubPackSeqHealthOpenAPIAndScrapeTraces(t *testing.T) {
 	}
 	restoreKeys := extract.SetTestAdapterPackKeys(fixture.TestKeys)
 	defer restoreKeys()
+	// pack_vectors.json is signed for a fixed test engine version, independent of the release version.
+	restoreVer := extract.SetEngineVersionForTests(fixture.EngineVersion)
+	defer restoreVer()
 
 	// pack_vectors.json is signed against a frozen baseline, not the live compiled.json; use it for narrowing.
 	rawBaseline, err := os.ReadFile(filepath.Join("..", "packverify", "testdata", "pack_vectors_baseline.json"))

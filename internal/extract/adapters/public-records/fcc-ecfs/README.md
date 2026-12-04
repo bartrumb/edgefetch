@@ -18,13 +18,12 @@ Extracts FCC Electronic Comment Filing System (ECFS) filings, proceedings, filer
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fcc-ecfs` | hosts: `publicapi.fcc.gov`, prefix: `/ecfs/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `fcc-ecfs` | hosts: `www.fcc.gov, fcc.gov`, prefix: `/ecfs` | `legacy/fcc_ecfs_html` ([wave3K1ExtractFCCECFSHTML](../../../wave3_regulators.go#L1255-L1315)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests FCC ECFS JSON twin); HTML filing table fallback lacks dedicated HTML fixture. |
+| `twin` | `fcc-ecfs` | hosts: `publicapi.fcc.gov`, prefix: `/ecfs/` | `legacy/fcc_ecfs_json` ([wave3K1FormatFCCECFSJSON](../../../wave3_regulators.go#L1259-L1430)) | Migrate me: `needs-primitive:date-format` — Computes max date_disseminated across filings, collects nested documents[].src links, and emits compact GFM table separators. |
+| `html` | `fcc-ecfs` | hosts: `www.fcc.gov, fcc.gov`, prefix: `/ecfs` | `legacy/fcc_ecfs_html` ([wave3K1ExtractFCCECFSHTML](../../../wave3_regulators.go#L1432-L1492)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests FCC ECFS JSON twin); HTML filing table fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
-- [`fixtures/multi.json`](./fixtures/multi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fcc-ecfs

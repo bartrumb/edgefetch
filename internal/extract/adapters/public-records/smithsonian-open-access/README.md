@@ -19,15 +19,13 @@ Smithsonian Open Access API v1.0 adapter (api.si.edu/openaccess) via api.data.go
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `smithsonian-open-access#twin-0` | hosts: `api.si.edu`, prefix: `/openaccess/api/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `smithsonian-open-access#twin-0` | hosts: `api.si.edu`, prefix: `/openaccess/api/` | `legacy/smithsonian_open_access_json` ([wave2cIpFormatSmithsonianJSON](../../../wave2c_ip_archives.go#L1802-L1944)) | Migrate me: `already-expressible` — Requires api.data.gov key and walks nested descriptiveNonRepeating/freetext arrays; secondary search route lacks fixture. |
 | `twin` | `smithsonian-open-access#twin-1` | hosts: `si.edu, www.si.edu`, `/object/{objectSlug}` | `legacy/smithsonian_open_access_json` ([wave2cIpFormatSmithsonianJSON](../../../wave2c_ip_archives.go#L1802-L1944)) | Migrate me: `already-expressible` — Requires api.data.gov key and walks nested descriptiveNonRepeating/freetext arrays; secondary search route lacks fixture. |
 | `html` | `smithsonian-open-access` | hosts: `si.edu, www.si.edu` | `legacy/smithsonian_open_access_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2291-L2400)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Smithsonian Open Access API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback. |
 
 ## Fixtures & Testing
 
-- [`fixtures/content.json`](./fixtures/content.json)
 - [`fixtures/default.json`](./fixtures/default.json)
-- [`fixtures/multi.json`](./fixtures/multi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- smithsonian-open-access

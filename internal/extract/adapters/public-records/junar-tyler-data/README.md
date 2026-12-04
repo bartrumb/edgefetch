@@ -20,8 +20,8 @@ Extracts Junar /dataviews/ HTML and /api/v2/datastreams/ JSON plus Tyler Data & 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `junar-tyler-data` | prefix: `/api/v2/datastreams/` \| prefix: `/api/catalog/v1` | `legacy/junar_tyler_json` ([wave3GovFormatJunarTylerJSON](../../../wave3_gov.go#L2337-L2443)) | Migrate me: `already-expressible` — Blocked by robots.txt Disallow: /api/catalog/v1 on live Tyler/Junar portals so no public twin fixture can be recorded. |
-| `html` | `junar-tyler-data` | `*` | `legacy/junar_tyler_html` ([wave3GovExtractJunarTylerHTML](../../../wave3_gov.go#L2445-L2505)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `twin` | `junar-tyler-data` | prefix: `/api/v2/datastreams/` \| prefix: `/api/catalog/v1` | `legacy/junar_tyler_json` ([wave3GovFormatJunarTylerJSON](../../../wave3_gov.go#L2434-L2540)) | Migrate me: `already-expressible` — Blocked by robots.txt Disallow: /api/catalog/v1 on live Tyler/Junar portals so no public twin fixture can be recorded. |
+| `html` | `junar-tyler-data` | `*` | `legacy/junar_tyler_html` ([wave3GovExtractJunarTylerHTML](../../../wave3_gov.go#L2542-L2602)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

@@ -20,7 +20,7 @@ Extracts public Instructure Canvas LMS courses via /api/v1/courses JSON and publ
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `canvas-public-courses` | prefix: `/api/v1/courses` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `canvas-public-courses` | `*` | `legacy/canvas_public_html` ([wave3EduExtractCanvasPublicHTML](../../../wave3_edu.go#L1508-L1576)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests Canvas REST API twin); SAML/syllabus HTML fallback lacks dedicated HTML fixture. |
+| `html` | `canvas-public-courses` | `*` | `legacy/canvas_public_html` ([wave3EduExtractCanvasPublicHTML](../../../wave3_edu.go#L1510-L1578)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests Canvas REST API twin); SAML/syllabus HTML fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

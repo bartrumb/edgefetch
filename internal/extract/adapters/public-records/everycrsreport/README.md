@@ -21,8 +21,8 @@ Extracts Congressional Research Service reports from EveryCRSReport JSON metadat
 |---|---|---|---|---|
 | `twin` | `everycrsreport#twin-0` | `/reports/{reportId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `everycrsreport#twin-1` | `/reports/{reportId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `everycrsreport#twin-2` | equals: `/reports.csv` | `legacy/everycrs_csv` ([wave3K2FormatEveryCRSCSV](../../../wave3_regulators_health.go#L847-L933)) | Migrate me: `needs-primitive:csv-tsv-table` — Streams Range-bounded /reports.csv tolerating truncated EOF rows while emitting Returned=25, Truncated=true with nil Total. |
-| `html` | `everycrsreport` | `*` | `legacy/everycrs_html` ([wave3K2ExtractEveryCRSHTML](../../../wave3_regulators_health.go#L935-L958)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests EveryCRSReport JSON/CSV twin); HTML report fallback lacks dedicated HTML fixture. |
+| `twin` | `everycrsreport#twin-2` | equals: `/reports.csv` | `legacy/everycrs_csv` ([wave3K2FormatEveryCRSCSV](../../../wave3_regulators_health.go#L850-L936)) | Migrate me: `needs-primitive:csv-tsv-table` — Streams Range-bounded /reports.csv tolerating truncated EOF rows while emitting Returned=25, Truncated=true with nil Total. |
+| `html` | `everycrsreport` | `*` | `legacy/everycrs_html` ([wave3K2ExtractEveryCRSHTML](../../../wave3_regulators_health.go#L938-L961)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests EveryCRSReport JSON/CSV twin); HTML report fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

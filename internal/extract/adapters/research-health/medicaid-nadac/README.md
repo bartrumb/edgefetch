@@ -19,10 +19,10 @@ Extracts data.medicaid.gov NADAC drug pricing DKAN metastore datasets, datastore
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medicaid-nadac#twin-0` | prefix: `/api/1/metastore/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L1984-L2154)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
-| `twin` | `medicaid-nadac#twin-1` | prefix: `/api/1/datastore/query/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L1984-L2154)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
-| `twin` | `medicaid-nadac#twin-2` | `/dataset/{datasetId}` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L1984-L2154)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
-| `html` | `medicaid-nadac` | `*` | `legacy/medicaid_nadac_html` ([wave3K2ExtractMedicaidHTML](../../../wave3_regulators_health.go#L2156-L2178)) | Migrate me: `needs-primitive:negative-shell-guard` — CMS Medicaid Data empty React root shell rejection guard |
+| `twin` | `medicaid-nadac#twin-0` | prefix: `/api/1/metastore/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L1987-L2157)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
+| `twin` | `medicaid-nadac#twin-1` | prefix: `/api/1/datastore/query/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L1987-L2157)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
+| `twin` | `medicaid-nadac#twin-2` | `/dataset/{datasetId}` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L1987-L2157)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
+| `html` | `medicaid-nadac` | `*` | `legacy/medicaid_nadac_html` ([wave3K2ExtractMedicaidHTML](../../../wave3_regulators_health.go#L2159-L2181)) | Migrate me: `needs-primitive:negative-shell-guard` — CMS Medicaid Data empty React root shell rejection guard |
 
 ## Fixtures & Testing
 

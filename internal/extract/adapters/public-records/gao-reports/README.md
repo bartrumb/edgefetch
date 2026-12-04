@@ -18,8 +18,8 @@ Extracts U.S. Government Accountability Office RSS report feeds and product deta
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gao-reports` | prefix: `/rss/` | `legacy/gao_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L588-L706)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts uppercase GAO report IDs across title+URL via regex and preserves non-trimmed 240-rune summaries in wave3K2FormatRSSXML. |
-| `html` | `gao-reports` | `*` | `legacy/gao_reports_html` ([wave3K2ExtractGAOHTML](../../../wave3_regulators_health.go#L708-L774)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `twin` | `gao-reports` | prefix: `/rss/` | `legacy/gao_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L591-L709)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts uppercase GAO report IDs across title+URL via regex and preserves non-trimmed 240-rune summaries in wave3K2FormatRSSXML. |
+| `html` | `gao-reports` | `*` | `legacy/gao_reports_html` ([wave3K2ExtractGAOHTML](../../../wave3_regulators_health.go#L711-L777)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

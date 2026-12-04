@@ -19,16 +19,14 @@ Extracts municipal meeting events and agendas via CivicClerk OData v1 API with p
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `civicclerk#twin-0` | host: `*.api.civicclerk.com`, prefix: `/v1/Events` | `legacy/civicclerk_json` ([wave3GovFormatCivicClerkJSON](../../../wave3_gov.go#L1218-L1322)) | Migrate me: `already-expressible` — Filters unpublished OData events (isPublished==false) and emits compact GFM table separators (|---|---|) in wave3GovFormatCivicClerkJSON. |
-| `twin` | `civicclerk#twin-1` | host: `*.portal.civicclerk.com`, `/event/{eventId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `civicclerk#twin-2` | host: `*.portal.civicclerk.com`, equals: `/, /events` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `civicclerk` | `*` | `legacy/civicclerk_html` ([wave3GovExtractCivicClerkHTML](../../../wave3_gov.go#L1324-L1342)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests CivicClerk OData twin); HTML portal guard lacks dedicated HTML fixture. |
+| `twin` | `civicclerk#twin-0` | host: `*.api.civicclerk.com`, prefix: `/v1/Events` | `legacy/civicclerk_json` ([wave3GovFormatCivicClerkJSON](../../../wave3_gov.go#L1221-L1325)) | Migrate me: `already-expressible` — Filters unpublished OData events (isPublished==false) and emits compact GFM table separators (|---|---|) in wave3GovFormatCivicClerkJSON. |
+| `twin` | `civicclerk#twin-1` | host: `*.portal.civicclerk.com`, `/event/{eventId}` | `legacy/civicclerk_json` ([wave3GovFormatCivicClerkJSON](../../../wave3_gov.go#L1221-L1325)) | Migrate me: `already-expressible` — Filters unpublished OData events (isPublished==false) and emits compact GFM table separators (|---|---|) in wave3GovFormatCivicClerkJSON. |
+| `twin` | `civicclerk#twin-2` | host: `*.portal.civicclerk.com`, equals: `/, /events` | `legacy/civicclerk_json` ([wave3GovFormatCivicClerkJSON](../../../wave3_gov.go#L1221-L1325)) | Migrate me: `already-expressible` — Filters unpublished OData events (isPublished==false) and emits compact GFM table separators (|---|---|) in wave3GovFormatCivicClerkJSON. |
+| `html` | `civicclerk` | `*` | `legacy/civicclerk_html` ([wave3GovExtractCivicClerkHTML](../../../wave3_gov.go#L1327-L1345)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests CivicClerk OData twin); HTML portal guard lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
-- [`fixtures/multi.json`](./fixtures/multi.json)
-- [`fixtures/single-event.json`](./fixtures/single-event.json)
 
 ```bash
 npm --prefix hub run adapter:test -- civicclerk

@@ -18,15 +18,13 @@ Upgrades opencorporates.com company pages to key-authenticated OpenCorporates AP
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `opencorporates#twin-0` | hosts: `opencorporates.com, www.opencorporates.com`, `/companies/{jurisdiction}/{companyNumber}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `opencorporates#twin-0` | hosts: `opencorporates.com, www.opencorporates.com`, `/companies/{jurisdiction}/{companyNumber}` | `legacy/opencorporates_json` ([wave2cMoneyFormatOpenCorporatesJSON](../../../wave2c_money.go#L1899-L1991)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires OpenCorporates API token across company/search endpoints; secondary search route lacks a committed twin fixture. |
 | `twin` | `opencorporates#twin-1` | hosts: `api.opencorporates.com`, prefix: `/v0.4/` | `legacy/opencorporates_json` ([wave2cMoneyFormatOpenCorporatesJSON](../../../wave2c_money.go#L1899-L1991)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires OpenCorporates API token across company/search endpoints; secondary search route lacks a committed twin fixture. |
 | `html` | `opencorporates` | hosts: `opencorporates.com, www.opencorporates.com`, prefix: `/companies/` | `legacy/opencorporates_html` ([wave2cMoneyRunOpenCorporatesHTML](../../../wave2c_money.go#L2089-L2151)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenCorporates API twin); HTML company fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
-- [`fixtures/canonical-summary.json`](./fixtures/canonical-summary.json)
 - [`fixtures/default.json`](./fixtures/default.json)
-- [`fixtures/minimal-company.json`](./fixtures/minimal-company.json)
 
 ```bash
 npm --prefix hub run adapter:test -- opencorporates

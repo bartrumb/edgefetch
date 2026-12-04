@@ -18,12 +18,12 @@
     {
       "name": "empty-primary-array",
       "status": 200,
-      "payload": "{\"stores\":[],\"locations\":[{\"name\":\"Shadowed Example\"}]}"
+      "payload": "{\"stores\":[],\"locations\":[{\"name\":\"Shadowed Example\"}],\"error\":\"not found\"}"
     },
     {
       "name": "nameless-rows",
       "status": 200,
-      "payload": "[{\"id\":1},{\"name\":\"   \"},\"text\",null]"
+      "payload": "{\"stores\":[{\"id\":1},{\"name\":\"   \"},\"text\",null],\"error\":\"not found\"}"
     },
     {
       "name": "error-envelope",

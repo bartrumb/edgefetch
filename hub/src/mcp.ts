@@ -34,6 +34,7 @@ import {
   type TargetUrlRejectionReason,
 } from './overflow';
 import { readBodyTextCapped } from './safe-input';
+import { callCoreWasm } from './wasm-bridge';
 import {
   buildSessionCookieRejectedBody,
   findCallerCookieRejection,
@@ -66,6 +67,30 @@ const MCP_INSTRUCTIONS =
 const MAX_MCP_REQUEST_BYTES = 256 * 1024;
 const MAX_BODY_PREVIEW_CHARS = 64 * 1024;
 const DEFAULT_MCP_SCRAPE_MAX_CHARS = 100_000;
+const MCP_INLINE_CAP_DOC =
+  'Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.';
+const MCP_INLINE_CAP_HINT =
+  'Output capped at 40000 characters for MCP clients; call read_artifact with this artifactId and offset=nextOffset for the rest, or pass allowLarge:true.';
+const ALLOW_LARGE_SCHEMA = {
+  type: 'boolean',
+  default: false,
+  description: 'Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens.',
+} as const;
+
+/** K1 (R7): the MCP inline output cap. The policy is Go `extract.ClampMCPInlineChars`; this only passes params. */
+function clampMcpInlineChars(
+  requested: number | undefined,
+  fallback: number,
+  hardMax: number,
+  allowLarge: unknown,
+): { chars: number; clamped: boolean } {
+  return callCoreWasm<{ chars: number; clamped: boolean }>('mcp_clamp_inline_chars', {
+    requested: typeof requested === 'number' && Number.isFinite(requested) ? Math.floor(requested) : 0,
+    fallback,
+    hardMax,
+    allowLarge: allowLarge === true,
+  });
+}
 const DEFAULT_BATCH_PREVIEW_CHARS = 3 * 1024;
 const MAX_BATCH_URLS = 25;
 
@@ -529,7 +554,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'fetch_url',
       description:
-        'Fetches a single public HTTPS URL and returns raw, unparsed HTTP body bytes, status code, safe response headers, and timing. Use this ONLY for JSON/XML APIs, raw data files, or HTTP header inspection — NEVER for HTML web pages or articles (use scrape for 1 page or extract for multiple pages instead).',
+        'Fetches a single public HTTPS URL and returns raw, unparsed HTTP body bytes, status code, safe response headers, and timing. Use this ONLY for JSON/XML APIs, raw data files, or HTTP header inspection — NEVER for HTML web pages or articles (use scrape for 1 page or extract for multiple pages instead). ' +
+        MCP_INLINE_CAP_DOC,
       annotations: {
         title: 'Low-Level Raw HTTP Fetch (APIs/XML/Headers — Use scrape for Web Pages)',
         readOnlyHint: true,
@@ -572,8 +598,9 @@ export function buildCanonicalMcpToolSchemas(options?: {
             minimum: 256,
             maximum: 16777216,
             description:
-              'Maximum inline preview size in characters/bytes (256..16777216). Larger bodies return an artifactId readable via read_artifact.',
+              'Maximum inline preview size in characters/bytes (256..16777216; inline is capped at 40000 unless allowLarge:true). Larger bodies return an artifactId readable via read_artifact.',
           },
+          allowLarge: ALLOW_LARGE_SCHEMA,
           ifNoneMatch: { type: 'string', description: 'Optional ETag for conditional 304 Not Modified checks.' },
           ifModifiedSince: { type: 'string', description: 'Optional Last-Modified timestamp for conditional 304 checks.' },
         },
@@ -584,7 +611,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'fetch_batch',
       description:
-        'Fetches 1 to 25 public HTTPS URLs in one polite batch and returns per-URL HTTP status, outcome ("ok", "not_found" for 404, "gone" for 410, "dns_not_found", "blocked", or "rate_limited"), headers, and optional raw body previews. Use this for batch API/feed/status checks; prefer extract when you want clean readable passages from web pages.',
+        'Fetches 1 to 25 public HTTPS URLs in one polite batch and returns per-URL HTTP status, outcome ("ok", "not_found" for 404, "gone" for 410, "dns_not_found", "blocked", or "rate_limited"), headers, and optional raw body previews. Use this for batch API/feed/status checks; prefer extract when you want clean readable passages from web pages. ' +
+        MCP_INLINE_CAP_DOC,
       annotations: {
         title: 'Batch Fetch Public HTTPS URLs',
         readOnlyHint: true,
@@ -631,6 +659,7 @@ export function buildCanonicalMcpToolSchemas(options?: {
             default: DEFAULT_BATCH_PREVIEW_CHARS,
             description: 'Maximum inline body preview characters per URL when includeBody=true (default 3072; full body can be paged via read_artifact).',
           },
+          allowLarge: ALLOW_LARGE_SCHEMA,
         },
         required: ['urls'],
         additionalProperties: false,
@@ -639,7 +668,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'scrape',
       description:
-        'Reads a single public HTTPS web page, PDF, RSS/Atom feed, OpenAPI spec, or Jupyter notebook and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, links, and images). Prefer scrape for reading 1 URL, extract for query-focused passages across multiple URLs, and interact when clicking or typing in a browser is required.',
+        'Reads a single public HTTPS web page, PDF, RSS/Atom feed, OpenAPI spec, or Jupyter notebook and returns clean main-content Markdown plus structured metadata (title, wordCount, favicon, canonicalUrl, contentType, links, and images). Prefer scrape for reading 1 URL, extract for query-focused passages across multiple URLs, and interact when clicking or typing in a browser is required. ' +
+        MCP_INLINE_CAP_DOC,
       annotations: {
         title: 'Scrape URL to Markdown & Metadata',
         readOnlyHint: true,
@@ -746,8 +776,9 @@ export function buildCanonicalMcpToolSchemas(options?: {
             minimum: 500,
             maximum: 500000,
             description:
-              'Maximum Markdown characters returned inline (default 100000 on MCP; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact).',
+              'Maximum Markdown characters returned inline (default and cap 40000 on MCP unless allowLarge:true; truncates cleanly and returns markdownArtifactId + nextOffset for paging via read_artifact).',
           },
+          allowLarge: ALLOW_LARGE_SCHEMA,
           discoverLlmsTxt: { type: 'boolean', default: true, description: 'Check /llms.txt and prefer publisher-provided companion .md files when available.' },
           preferOriginMarkdown: {
             type: 'boolean',
@@ -1171,7 +1202,8 @@ export function buildCanonicalMcpToolSchemas(options?: {
     {
       name: 'read_artifact',
       description:
-        'Reads a character slice of a stored response artifact by artifactId (either a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, or an `md:<sha256>` markdownArtifactId from scrape) using offset and limit paging.',
+        'Reads a character slice of a stored response artifact by artifactId (either a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, or an `md:<sha256>` markdownArtifactId from scrape) using offset and limit paging. ' +
+        MCP_INLINE_CAP_DOC,
       annotations: {
         title: 'Read Paged Crawl Artifact',
         readOnlyHint: true,
@@ -1193,7 +1225,14 @@ export function buildCanonicalMcpToolSchemas(options?: {
           },
           retention: { type: 'string', enum: ['transient', 'stored'], description: 'Optional retention tier hint.' },
           offset: { type: 'integer', minimum: 0, default: 0, description: 'Character offset to start reading from.' },
-          limit: { type: 'integer', minimum: 1, maximum: 262144, default: 65536, description: 'Maximum characters to return in this page.' },
+          limit: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 262144,
+            default: 40000,
+            description: 'Maximum characters to return in this page (capped at 40000 unless allowLarge:true; follow nextOffset for the rest).',
+          },
+          allowLarge: ALLOW_LARGE_SCHEMA,
         },
         required: ['artifactId'],
         additionalProperties: false,
@@ -2149,14 +2188,20 @@ async function handleToolCallInner(
     // Only forward `options.maxBytes` to the Go agent when the caller asks to RAISE Go's 8 MiB ceiling (up to 16 MiB).
     const requestedMaxBytes =
       typeof args.maxBytes === 'number' && Number.isFinite(args.maxBytes) ? Math.floor(args.maxBytes) : undefined;
-    const inlineMaxChars =
+    const requestedInline =
       name === 'fetch_batch'
         ? typeof args.previewBytes === 'number' && Number.isFinite(args.previewBytes)
-          ? Math.min(MAX_BODY_PREVIEW_CHARS, Math.max(256, Math.floor(args.previewBytes)))
-          : DEFAULT_BATCH_PREVIEW_CHARS
+          ? Math.max(256, Math.floor(args.previewBytes))
+          : undefined
         : requestedMaxBytes !== undefined
-          ? Math.min(MAX_BODY_PREVIEW_CHARS, Math.max(256, requestedMaxBytes))
-          : MAX_BODY_PREVIEW_CHARS;
+          ? Math.max(256, requestedMaxBytes)
+          : undefined;
+    const inlineMaxChars = clampMcpInlineChars(
+      requestedInline,
+      name === 'fetch_batch' ? DEFAULT_BATCH_PREVIEW_CHARS : MAX_BODY_PREVIEW_CHARS,
+      MAX_BODY_PREVIEW_CHARS,
+      args.allowLarge,
+    ).chars;
 
     // `includeBody: false` means "don't return bodies inline", not "don't keep them": the fetcher (Go node R2 sink and
     // the hub dispatch artifact policy) only stores an artifact when bodies are requested, so always request them and
@@ -2324,7 +2369,12 @@ async function handleToolCallInner(
     const format = args.format === 'markdown' ? 'markdown' : args.format === 'raw' ? 'raw' : undefined;
     const visibility = args.visibility === 'private' ? 'private' : args.visibility === 'public' ? 'public' : undefined;
     const offset = typeof args.offset === 'number' ? Math.max(0, Math.floor(args.offset)) : 0;
-    const limit = typeof args.limit === 'number' ? Math.min(262_144, Math.max(1, Math.floor(args.limit))) : MAX_BODY_PREVIEW_CHARS;
+    const { chars: limit, clamped: limitClamped } = clampMcpInlineChars(
+      typeof args.limit === 'number' ? args.limit : undefined,
+      MAX_BODY_PREVIEW_CHARS,
+      262_144,
+      args.allowLarge,
+    );
     const out = await deps.readArtifact({
       blobSha256,
       ...(retention ? { retention } : {}),
@@ -2365,7 +2415,11 @@ async function handleToolCallInner(
         isError: true,
       };
     }
-    return { content: [{ type: 'text', text: JSON.stringify(out.page, null, 2) }] };
+    const page =
+      limitClamped && out.page.nextOffset !== null && out.page.nextOffset !== undefined
+        ? { ...out.page, artifactId: rawIdArg.trim(), limitClamped: true, hint: MCP_INLINE_CAP_HINT }
+        : out.page;
+    return { content: [{ type: 'text', text: JSON.stringify(page, null, 2) }] };
   }
 
   if (name === 'scrape') {
@@ -2398,8 +2452,23 @@ async function handleToolCallInner(
     if (!deps.executeScrape) {
       return { content: [{ type: 'text', text: JSON.stringify({ error: 'scrape_not_configured' }) }], isError: true };
     }
+    const allowLarge = args.allowLarge === true;
+    const { allowLarge: _allowLarge, ...scrapeArgsBase } = args;
     const scrapeArgs =
-      args.maxChars === undefined ? { ...args, defaultMaxChars: DEFAULT_MCP_SCRAPE_MAX_CHARS } : args;
+      args.maxChars === undefined
+        ? {
+            ...scrapeArgsBase,
+            defaultMaxChars: clampMcpInlineChars(undefined, DEFAULT_MCP_SCRAPE_MAX_CHARS, 500_000, allowLarge).chars,
+          }
+        : {
+            ...scrapeArgsBase,
+            maxChars: clampMcpInlineChars(
+              typeof args.maxChars === 'number' ? args.maxChars : undefined,
+              DEFAULT_MCP_SCRAPE_MAX_CHARS,
+              500_000,
+              allowLarge,
+            ).chars,
+          };
     const res = await deps.executeScrape({ args: scrapeArgs, principal, userId });
     const scrapeBypassHosts = extractRobotsBypassHostsFromTrace((res.body as { trace?: unknown } | undefined)?.trace);
     if (scrapeBypassHosts.length > 0) {

@@ -2052,6 +2052,23 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             screenshotArtifactId: { type: 'string' },
             screenshotMimeType: { type: 'string' },
             screenshotBytes: { type: 'integer' },
+            actionScreenshots: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Base64 per-action screenshots (PNG, or JPEG for annotated observe captures) when includeScreenshots is true.',
+            },
+            actionScreenshotArtifacts: {
+              type: 'array',
+              description: 'Stored-artifact refs for actionScreenshots, in the same order; read each with read_artifact (format "raw").',
+              items: {
+                type: 'object',
+                properties: {
+                  artifactId: { type: 'string' },
+                  mimeType: { type: 'string', enum: ['image/png', 'image/jpeg'] },
+                  bytes: { type: 'integer' },
+                },
+              },
+            },
             metadata: { type: 'object' },
           },
         },

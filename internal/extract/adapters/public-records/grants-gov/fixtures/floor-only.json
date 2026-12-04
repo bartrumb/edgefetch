@@ -1,0 +1,13 @@
+{
+  "adapterId": "grants-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.grants.gov/search-results-detail/360001",
+  "expectedFetchUrl": "https://api.grants.gov/v1/api/fetchOpportunity",
+  "mockPayload": "{\"errorcode\":0,\"msg\":\"Webservice Succeeds\",\"data\":{\"id\":\"360001\",\"opportunityNumber\":\"HHS-2027-ACF-OCS-EE-0001\",\"opportunityTitle\":\"Community Economic Development Projects\",\"owningAgencyCode\":\"HHS-ACF-OCS\",\"opportunityCategory\":{\"description\":\"Discretionary\"},\"synopsis\":{\"agencyName\":\"Administration for Children and Families - OCS\",\"responseDate\":\"2027-01-20\",\"awardFloor\":250000,\"estimatedFunding\":\"$18,000,000\",\"synopsisDesc\":\"<p>Funds <b>community</b> development &amp; job creation.</p>\\n<p>Second paragraph.</p>\"}}}",
+  "expectTitleIncludes": "Community Economic Development Projects",
+  "expectMarkdownIncludes": [
+    "- **Award Floor**: $250,000.00",
+    "## Synopsis"
+  ],
+  "negativeCases": []
+}

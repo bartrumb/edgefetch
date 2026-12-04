@@ -5382,7 +5382,6 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "blankLineBeforeFences": {},
                 "mode": {},
                 "pathParam": {},
                 "rejectHtmlSoft404": {}

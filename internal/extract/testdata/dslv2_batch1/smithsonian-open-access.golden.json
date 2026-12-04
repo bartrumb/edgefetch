@@ -1,5 +1,32 @@
 [
   {
+    "fixture": "content.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Command Module, Apollo 11",
+      "markdown": "# Command Module, Apollo 11\n\n- **Returned**: 1 of 1 objects\n\n## Objects\n\n| Title | Museum / Unit | Date | Topic | ID |\n| --- | --- | --- | --- | --- |\n| Command Module, Apollo 11 | National Air and Space Museum | 1969 | - | edanmdm-nasm_A19700102000 |",
+      "links": [
+        "https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000"
+      ],
+      "records": [
+        {
+          "dataSource": "National Air and Space Museum",
+          "date": "1969",
+          "id": "edanmdm-nasm_A19700102000",
+          "source": "smithsonian-open-access",
+          "title": "Command Module, Apollo 11",
+          "type": "edanmdm",
+          "unitCode": "NASM",
+          "url": "https://airandspace.si.edu/collection-objects/command-module-apollo-11/nasm_A19700102000"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -50,6 +77,53 @@
   {
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Smithsonian Open Access",
+      "markdown": "# Smithsonian Open Access\n\n- **Returned**: 2 of 12 objects\n\n## Objects\n\n| Title | Museum / Unit | Date | Topic | ID |\n| --- | --- | --- | --- | --- |\n| Object One | National Museum of American History | 1900s | Industry | edanmdm-nmah_1 |\n| Portrait Two | NPG | - | - | edanmdm-npg_2 |",
+      "links": [
+        "https://www.si.edu/object/object-one:nmah_1",
+        "https://www.si.edu/object/object-two:npg_2"
+      ],
+      "records": [
+        {
+          "dataSource": "National Museum of American History",
+          "date": "1900s",
+          "id": "edanmdm-nmah_1",
+          "source": "smithsonian-open-access",
+          "title": "Object One",
+          "topic": "Industry",
+          "type": "edanmdm",
+          "unitCode": "NMAH",
+          "url": "https://www.si.edu/object/object-one:nmah_1"
+        },
+        {
+          "id": "edanmdm-npg_2",
+          "source": "smithsonian-open-access",
+          "title": "Portrait Two",
+          "unitCode": "NPG",
+          "url": "https://www.si.edu/object/object-two:npg_2"
+        }
+      ],
+      "total": 12,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "multi.json",
+    "case": "negative:response-code-0",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "negative:empty-rows",
     "ok": false
   }
 ]

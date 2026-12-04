@@ -1,0 +1,25 @@
+{
+  "adapterId": "smithsonian-open-access",
+  "mode": "twin",
+  "inputUrl": "https://api.si.edu/openaccess/api/v1.0/search?q=industry&rows=2",
+  "expectedFetchUrl": "https://api.si.edu/openaccess/api/v1.0/search?q=industry&rows=2",
+  "mockPayload": "{\"status\":200,\"responseCode\":1,\"response\":{\"rowCount\":12,\"rows\":[{\"id\":\"edanmdm-nmah_1\",\"title\":\"Object One\",\"unitCode\":\"NMAH\",\"type\":\"edanmdm\",\"url\":\"object-one:nmah_1\",\"content\":{\"descriptiveNonRepeating\":{\"data_source\":\"National Museum of American History\"},\"freetext\":{\"date\":[{\"content\":\"1900s\"}],\"topic\":[{\"content\":\"Industry\"},{\"content\":\"Steel\"}]}}},{\"id\":\"edanmdm-npg_2\",\"unitCode\":\"NPG\",\"url\":\"object-two:npg_2\",\"content\":{\"descriptiveNonRepeating\":{\"title\":{\"content\":\"Portrait Two\"}}}}]}}",
+  "expectTitleIncludes": "Smithsonian Open Access",
+  "expectMarkdownIncludes": [
+    "Object One",
+    "Portrait Two",
+    "NMAH"
+  ],
+  "negativeCases": [
+    {
+      "name": "response-code-0",
+      "status": 200,
+      "payload": "{\"status\":200,\"responseCode\":0,\"response\":{\"rowCount\":1,\"rows\":[{\"id\":\"x1\",\"title\":\"Y\"}]}}"
+    },
+    {
+      "name": "empty-rows",
+      "status": 200,
+      "payload": "{\"status\":200,\"responseCode\":1,\"response\":{\"rowCount\":0,\"rows\":[]}}"
+    }
+  ]
+}

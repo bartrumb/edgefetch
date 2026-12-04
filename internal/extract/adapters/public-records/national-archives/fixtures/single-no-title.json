@@ -1,0 +1,13 @@
+{
+  "adapterId": "national-archives",
+  "mode": "twin",
+  "inputUrl": "https://catalog.archives.gov/id/7873506",
+  "expectedFetchUrl": "https://catalog.archives.gov/api/v2/records/search?naId=7873506",
+  "mockPayload": "{\"body\":{\"hits\":{\"total\":{\"value\":1},\"hits\":[{\"_source\":{\"record\":{\"naId\":7873506,\"levelOfDescription\":\"Series\",\"recordGroupNumber\":\"59\",\"scopeAndContentNote\":\"Diplomatic <i>dispatches</i> from U.S. consuls.\"}}}]}}}",
+  "expectTitleIncludes": "NARA Record 7873506",
+  "expectMarkdownIncludes": [
+    "7873506",
+    "Series"
+  ],
+  "negativeCases": []
+}

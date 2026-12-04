@@ -59,7 +59,8 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	wantJSON, err := marshalDeterministicJSON(rep)
+	// The committed files hold the stable view; line spans and code-size metrics go to the git-ignored *.full.* files.
+	wantJSON, err := marshalDeterministicJSON(stableInventoryView(rep))
 	if err != nil {
 		fmt.Fprintf(stderr, "adapterinv: marshal json failed: %v\n", err)
 		return 1
@@ -97,6 +98,20 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	}
 	if err := os.WriteFile(mdPath, wantMD, 0o644); err != nil {
 		fmt.Fprintf(stderr, "adapterinv: write %s: %v\n", mdPath, err)
+		return 1
+	}
+	fullJSON, err := marshalDeterministicJSON(rep)
+	if err != nil {
+		fmt.Fprintf(stderr, "adapterinv: marshal full json failed: %v\n", err)
+		return 1
+	}
+	fullJSONPath, fullMDPath := fullInventoryPath(jsonPath), fullInventoryPath(mdPath)
+	if err := os.WriteFile(fullJSONPath, fullJSON, 0o644); err != nil {
+		fmt.Fprintf(stderr, "adapterinv: write %s: %v\n", fullJSONPath, err)
+		return 1
+	}
+	if err := os.WriteFile(fullMDPath, RenderFullInventoryMarkdown(rep), 0o644); err != nil {
+		fmt.Fprintf(stderr, "adapterinv: write %s: %v\n", fullMDPath, err)
 		return 1
 	}
 
@@ -200,6 +215,12 @@ func detectRepoRoot(start string) (string, error) {
 		cur = parent
 	}
 	return "", fmt.Errorf("could not locate internal/extract/manifests/compiled.json from %s", abs)
+}
+
+// fullInventoryPath maps INVENTORY.json -> INVENTORY.full.json (and .md likewise) next to the committed file.
+func fullInventoryPath(p string) string {
+	ext := filepath.Ext(p)
+	return strings.TrimSuffix(p, ext) + ".full" + ext
 }
 
 func relOrBase(root, target string) string {

@@ -1,0 +1,25 @@
+{
+  "adapterId": "uspto-tsdr",
+  "mode": "twin",
+  "inputUrl": "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn88888888/info.json",
+  "expectedFetchUrl": "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn88888888/info.json",
+  "mockPayload": "{\"trademarks\":[{\"status\":{\"serialNumber\":\"88888888\",\"markIdentification\":\"ALPHA MARK\",\"tm5StatusDesc\":\"LIVE/APPLICATION/Under Examination\",\"statusCode\":\"630\",\"filingDate\":\"2019-03-01\"}},{\"status\":{\"serialNumber\":\"97000001\",\"usRegistrationNumber\":\"6500001\",\"markIdentification\":\"BETA MARK\",\"statusDescription\":\"REGISTERED\",\"filingDate\":\"2021-01-02\",\"registrationDate\":\"2022-05-03\",\"statusDate\":\"2022-05-03\"}}]}",
+  "expectTitleIncludes": "USPTO TSDR Trademark Status",
+  "expectMarkdownIncludes": [
+    "ALPHA MARK",
+    "BETA MARK",
+    "6500001"
+  ],
+  "negativeCases": [
+    {
+      "name": "no-identifiers",
+      "status": 200,
+      "payload": "{\"trademarks\":[{\"status\":{\"statusCode\":\"700\"}}]}"
+    },
+    {
+      "name": "empty-trademarks",
+      "status": 200,
+      "payload": "{\"trademarks\":[]}"
+    }
+  ]
+}

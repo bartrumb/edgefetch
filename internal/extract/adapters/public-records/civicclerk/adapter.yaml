@@ -54,8 +54,51 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/civicclerk_json
-    justification: "Filters unpublished OData events (isPublished==false) and emits compact GFM table separators (|---|---|) in wave3GovFormatCivicClerkJSON."
+    dslV2:
+      guard:
+        rejectJsonError: true
+      source: { kind: json }
+      vars:
+        eventTitle: { paths: [ eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+      emit:
+        titleTemplate: "{eventTitle}"
+        sections:
+          # /v1/Events/{eventId} returns one event object ("." is the payload root): a one-row table.
+          - singleObjectPath: "."
+            requireItemVar: event
+            failIfEmptyRows: true
+            tableSeparator: compact
+            itemVars:
+              name: { paths: [ eventName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              # Unpublished events (isPublished: false) are rejected.
+              event:
+                paths: [ isPublished ]
+                steps:
+                  - { op: when, when: { op: notEquals, value: "false" }, then: "{name}", else: "" }
+              start: { paths: [ startDateTime, eventDate ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              category: { paths: [ categoryName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              agenda: { paths: [ agendaName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
+              description: { paths: [ eventDescription ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
+              eventId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              mediaUrl: { paths: [ mediaSourcePath ], steps: [ { op: resolveUrl } ] }
+            collectLinkVars: [ mediaUrl ]
+            columns:
+              - { header: Event, template: "{event}" }
+              - { header: Date / Time, template: "{start}", emptyValue: "-" }
+              - { header: Category, template: "{category}", emptyValue: "-" }
+              - { header: Agenda, template: "{agenda}", emptyValue: "-" }
+            recordFields:
+              source: "civicclerk"
+              title: "{event}"
+              id: "{eventId}"
+              startDateTime: "{start}"
+              category: "{category}"
+              agendaName: "{agenda}"
+              description: "{description}"
+              url: "{mediaUrl}"
+        pagination:
+          defaultTotal: 1
+          omitFalseTruncated: true
 
   - match:
       hostSubdomain:

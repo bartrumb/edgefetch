@@ -89,5 +89,46 @@
     "fixture": "multi.json",
     "case": "negative:only-unpublished",
     "ok": false
+  },
+  {
+    "fixture": "single-event.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Water Resources Committee",
+      "markdown": "# Water Resources Committee\n\n| Event | Date / Time | Category | Agenda |\n|---|---|---|---|\n| Water Resources Committee | 2026-12-09T13:30:00Z | Water Resources \\| Committee | Committee Agenda |",
+      "links": [
+        "https://mauicounty.api.civicclerk.com/v1/Meetings/3301/Files/77"
+      ],
+      "records": [
+        {
+          "agendaName": "Committee Agenda",
+          "category": "Water Resources | Committee",
+          "description": "Review of the county water use and development plan.",
+          "id": "3301",
+          "source": "civicclerk",
+          "startDateTime": "2026-12-09T13:30:00Z",
+          "title": "Water Resources Committee",
+          "url": "https://mauicounty.api.civicclerk.com/v1/Meetings/3301/Files/77"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "single-event.json",
+    "case": "negative:unpublished-event",
+    "ok": false
+  },
+  {
+    "fixture": "single-event.json",
+    "case": "negative:unnamed-event",
+    "ok": false
+  },
+  {
+    "fixture": "single-event.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

@@ -1,0 +1,46 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Smith v. United States",
+      "markdown": "# Smith v. United States\n\n- **Docket Number**: `23-939`\n- **Term**: 2024\n- **Case Type**: Certiorari\n- **Docketed**: February 28, 2024\n- **Petitioner**: Smith\n- **Respondent**: United States\n- **Lower Ct**: United States Court of Appeals for the Ninth Circuit\n\n## Proceedings\n\n| Date | Proceeding |\n| --- | --- |\n| Feb 28 2024 | Petition for a writ of certiorari filed. Petition |",
+      "links": [
+        "https://www.supremecourt.gov/DocketPDF/23/23-939/pet.pdf"
+      ],
+      "records": [
+        {
+          "caseNumber": "23-939",
+          "date": "Feb 28 2024",
+          "proceeding": "Petition for a writ of certiorari filed. Petition",
+          "source": "supremecourt-gov",
+          "url": "https://www.supremecourt.gov/DocketPDF/23/23-939/pet.pdf"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-docket-shell",
+    "ok": false
+  }
+]

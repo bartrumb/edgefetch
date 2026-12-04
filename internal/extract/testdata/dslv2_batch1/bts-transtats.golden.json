@@ -1,0 +1,50 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Monthly Transportation Statistics",
+      "description": "Monthly Transportation Statistics compiled by BTS.",
+      "author": "Bureau of Transportation Statistics",
+      "publishedTime": "2023-11-14",
+      "markdown": "# Monthly Transportation Statistics\n\n- **Dataset ID**: `crem-w557`\n- **Attribution**: Bureau of Transportation Statistics\n- **Category**: Transportation\n- **Rows Updated**: 2023-11-14\n\n## Description\n\nMonthly Transportation Statistics compiled by BTS.\n\n## Schema\n\n| Field Name | Label | Type |\n| --- | --- | --- |\n| date | Date | calendar_date |\n| auto_sales | Auto Sales | number |",
+      "links": [
+        "https://data.bts.gov/resource/crem-w557.json?$limit=25"
+      ],
+      "records": [
+        {
+          "attribution": "Bureau of Transportation Statistics",
+          "category": "Transportation",
+          "id": "crem-w557",
+          "source": "bts-transtats",
+          "title": "Monthly Transportation Statistics",
+          "updatedAt": "2023-11-14"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:transtats-error-page-meta",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

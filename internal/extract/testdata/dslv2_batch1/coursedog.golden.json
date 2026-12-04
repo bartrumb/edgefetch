@@ -1,0 +1,48 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Courses | Pratt Institute Catalog",
+      "markdown": "# Courses | Pratt Institute Catalog\n\n- **Institution**: Pratt Institute\n- **Platform**: Coursedog\n- **Source**: https://catalog.pratt.edu/courses\n\n## Catalog Entries\n\n- **ARCH-101** — Architectural Design I\n- [ARCH-101 - Architectural Design I](https://catalog.pratt.edu/courses/ARCH-101)\n\n## Overview\n\nExplore undergraduate and graduate studio offerings across Pratt Institute.",
+      "links": [
+        "https://catalog.pratt.edu/courses/ARCH-101"
+      ],
+      "records": [
+        {
+          "courseCode": "ARCH-101",
+          "description": "Introduction to spatial composition and tectonic systems.",
+          "kind": "course",
+          "title": "Architectural Design I"
+        },
+        {
+          "courseCode": "ARCH-101",
+          "kind": "catalog_item",
+          "title": "ARCH-101 - Architectural Design I",
+          "url": "https://catalog.pratt.edu/courses/ARCH-101"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

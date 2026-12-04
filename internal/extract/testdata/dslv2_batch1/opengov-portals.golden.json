@@ -1,0 +1,41 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City of Torrance",
+      "description": "Official City of Torrance open budget and financial transparency portal.",
+      "markdown": "# City of Torrance\n\n- **Platform**: OpenGov Portal\n- **Fiscal Year**: 2026\n- **Description**: Official City of Torrance open budget and financial transparency portal.\n\n# City of Torrance Financial Transparency\n\nExplore annual operating budgets, general fund revenues, departmental expenditures, and capital improvement projects.",
+      "records": [
+        {
+          "id": "v1",
+          "source": "opengov-portals",
+          "title": "FY 2026 Annual Operating Budget"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

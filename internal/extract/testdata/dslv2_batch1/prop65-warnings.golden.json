@@ -1,0 +1,45 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acrylamide",
+      "description": "Acrylamide is listed under California Proposition 65 as known to the State to cause cancer and reproductive harm. It can form in starchy foods cooked at high temperatures.",
+      "markdown": "# Acrylamide\n\n- **CAS Number**: `79-06-1`\n- **cas number**: 79-06-1\n- **date listed**: 1990-01-01\n- **type of toxicity**: Cancer, Male Reproductive, Developmental\n\n## Summary\n\nAcrylamide is listed under California Proposition 65 as known to the State to cause cancer and reproductive harm. It can form in starchy foods cooked at high temperatures.",
+      "records": [
+        {
+          "casNumber": "79-06-1",
+          "dateListed": "1990-01-01",
+          "title": "Acrylamide",
+          "toxicity": "Cancer, Male Reproductive, Developmental"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:incapsula-waf-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

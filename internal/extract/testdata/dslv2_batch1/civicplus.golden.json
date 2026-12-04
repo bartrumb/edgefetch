@@ -1,0 +1,80 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Agenda Center — Gulf Shores, AL",
+      "markdown": "# Agenda Center — Gulf Shores, AL\n\n- **Platform**: CivicPlus CivicEngage AgendaCenter (`www.gulfshoresal.gov`)\n- **Meetings**: 4\n\n## City Council\n\n| Meeting Date | Agenda | Minutes | Packet | Posted |\n| --- | --- | --- | --- | --- |\n| November 23, 2026 | [Regular Council Meeting Agenda - November 23, 2026](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183) | - | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183?packet=true) | Nov 20, 2026 11:05 AM |\n| November 16, 2026 | [Council Work Session Meeting Agenda - November 16, 2026](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181) | - | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181?packet=true) | Nov 13, 2026 12:24 PM |\n| November 9, 2026 | [Regular Council Meeting Agenda - November 9, 2026](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180) | - | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180?packet=true) | Nov 6, 2026 9:16 AM |\n| November 2, 2026 | [Council Work Session Meeting - November 2, 2026](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178) | [Minutes](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_11022026-1178) | [Packet](https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178?packet=true) | Oct 30, 2026 10:44 AM |",
+      "links": [
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_11022026-1178",
+        "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178"
+      ],
+      "records": [
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183",
+          "category": "City Council",
+          "meetingDate": "November 23, 2026",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11232026-1183?packet=true",
+          "posted": "Nov 20, 2026 11:05 AM",
+          "title": "Regular Council Meeting Agenda - November 23, 2026"
+        },
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181",
+          "category": "City Council",
+          "meetingDate": "November 16, 2026",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11162026-1181?packet=true",
+          "posted": "Nov 13, 2026 12:24 PM",
+          "title": "Council Work Session Meeting Agenda - November 16, 2026"
+        },
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180",
+          "category": "City Council",
+          "meetingDate": "November 9, 2026",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11092026-1180?packet=true",
+          "posted": "Nov 6, 2026 9:16 AM",
+          "title": "Regular Council Meeting Agenda - November 9, 2026"
+        },
+        {
+          "agendaHtmlUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178?html=true",
+          "agendaUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178",
+          "category": "City Council",
+          "meetingDate": "November 2, 2026",
+          "minutesUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Minutes/_11022026-1178",
+          "packetUrl": "https://www.gulfshoresal.gov/AgendaCenter/ViewFile/Agenda/_11022026-1178?packet=true",
+          "posted": "Oct 30, 2026 10:44 AM",
+          "title": "Council Work Session Meeting - November 2, 2026"
+        }
+      ],
+      "total": 4,
+      "returned": 4,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

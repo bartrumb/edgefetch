@@ -1,0 +1,52 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Title 12 - Vehicles and Traffic",
+      "markdown": "# Title 12 - Vehicles and Traffic\n\n- **Node ID**: `15302`\n- **Ordinance**: `Ord. 2024-11`\n\nBicycle lane parking restrictions and speed limits.\n\n## Sections\n\n| Node ID | Title |\n| --- | --- |\n| 15303 | Chapter 12-2 Bicycles |",
+      "records": [
+        {
+          "nodeId": "15302",
+          "ordinanceNumber": "Ord. 2024-11",
+          "source": "municode",
+          "title": "Title 12 - Vehicles and Traffic"
+        },
+        {
+          "nodeId": "15303",
+          "source": "municode",
+          "title": "Chapter 12-2 Bicycles"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -1,0 +1,46 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC OET Equipment Authorization: FCC ID BCG-E3542A",
+      "markdown": "# FCC OET Equipment Authorization: FCC ID BCG-E3542A\n\n- **FCC ID**: `BCG-E3542A`\n\n## Equipment Authorization Details\n\n| Field | Value |\n| --- | --- |\n| Applicant | Apple Inc. |\n| Equipment Class | DTS - Digital Transmission System |\n| Frequency Range | 2402 - 2480 MHz |\n| Grant Date | 2024-09-10 |\n\n## Test Reports \u0026 Exhibits\n\n| Exhibit | URL |\n| --- | --- |\n| Test Report PDF | https://apps.fcc.gov/eas/GetApplicationAttachment.html?id=9001 |\n| RF Exposure Info | https://apps.fcc.gov/eas/GetApplicationAttachment.html?id=9002 |",
+      "links": [
+        "https://apps.fcc.gov/eas/GetApplicationAttachment.html?id=9001",
+        "https://apps.fcc.gov/eas/GetApplicationAttachment.html?id=9002"
+      ],
+      "records": [
+        {
+          "fccId": "BCG-E3542A",
+          "title": "FCC OET Equipment Authorization: FCC ID BCG-E3542A"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:akamai-access-denied-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-search-form-shell",
+    "ok": false
+  }
+]

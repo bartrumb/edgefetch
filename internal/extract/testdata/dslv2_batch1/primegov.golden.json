@@ -1,0 +1,46 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PrimeGov Meetings (okc.primegov.com)",
+      "markdown": "# PrimeGov Meetings (okc.primegov.com)\n\n| Meeting | Date | Committee |\n|---|---|---|\n| City Council Regular Meeting | 2026-12-08T08:30:00 | City Council |",
+      "links": [
+        "https://okc.primegov.com/Portal/Meeting?meetingTemplateId=8812"
+      ],
+      "records": [
+        {
+          "committee": "City Council",
+          "date": "2026-12-08T08:30:00",
+          "id": "8812",
+          "source": "primegov",
+          "title": "City Council Regular Meeting",
+          "url": "https://okc.primegov.com/Portal/Meeting?meetingTemplateId=8812"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-meetings-array",
+    "ok": false
+  }
+]

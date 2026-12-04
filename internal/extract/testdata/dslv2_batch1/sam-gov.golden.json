@@ -1,0 +1,56 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Edge Telemetry Modernization — SAM.gov",
+      "markdown": "# Edge Telemetry Modernization — SAM.gov\n\n- **Returned**: 1 of 1\n\n## Opportunities\n\n| Solicitation / ID | Title | Agency | Posted | Deadline |\n| --- | --- | --- | --- | --- |\n| SOL-75001 | Edge Telemetry Modernization | DEPT OF INTERIOR | 2026-10-15 | 2026-11-30 |",
+      "links": [
+        "https://sam.gov/opp/sam-opp-75001/view"
+      ],
+      "records": [
+        {
+          "agency": "DEPT OF INTERIOR",
+          "naicsCode": "541512",
+          "noticeId": "sam-opp-75001",
+          "postedDate": "2026-10-15",
+          "responseDeadLine": "2026-11-30",
+          "solicitationNumber": "SOL-75001",
+          "source": "sam-gov",
+          "title": "Edge Telemetry Modernization",
+          "type": "Solicitation",
+          "url": "https://sam.gov/opp/sam-opp-75001/view"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-angular-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-opportunities-json",
+    "ok": false
+  }
+]

@@ -1,0 +1,19 @@
+{
+  "adapterId": "usps-addresses",
+  "mode": "twin",
+  "inputUrl": "https://apis.usps.com/addresses/v3/city-state?ZIPCode=20260",
+  "expectedFetchUrl": "https://apis.usps.com/addresses/v3/city-state?ZIPCode=20260",
+  "mockPayload": "{\"city\":\"WASHINGTON\",\"state\":\"DC\",\"ZIPCode\":\"20260\"}",
+  "expectTitleIncludes": "WASHINGTON, DC 20260",
+  "expectMarkdownIncludes": [
+    "- **City**: WASHINGTON",
+    "`20260`"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-city-state",
+      "status": 200,
+      "payload": "{\"city\":\"\",\"state\":\"\",\"ZIPCode\":\"\"}"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC ECFS Filings — Docket 26-252",
+      "description": "FCC ECFS public filings (1 shown).",
+      "publishedTime": "2026-11-27",
+      "markdown": "# FCC ECFS Filings — Docket 26-252\n\n- **Source**: FCC Electronic Comment Filing System (`publicapi.fcc.gov`)\n- **Latest Disseminated Date**: 2026-11-27\n\n| Submission ID | Type | Proceeding(s) | Filer(s) | Date | Excerpt |\n|---|---|---|---|---|---|\n| `26110085495` | COMMENT | 26-252 | Marguerite Leonard | 2026-11-27 | Comments on legacy voice service transition and rural reliability. |",
+      "links": [
+        "https://www.fcc.gov/ecfs/filing/26110085495"
+      ],
+      "records": [
+        {
+          "bureau": "Wireline Competition Bureau",
+          "date": "2026-11-27",
+          "excerpt": "Comments on legacy voice service transition and rural reliability.",
+          "filers": "Marguerite Leonard",
+          "proceedings": "26-252",
+          "source": "fcc-ecfs",
+          "status": "DISSEMINATED",
+          "submissionId": "26110085495",
+          "submissionType": "COMMENT",
+          "url": "https://www.fcc.gov/ecfs/filing/26110085495"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-filing-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:missing-api-key",
+    "ok": false
+  }
+]

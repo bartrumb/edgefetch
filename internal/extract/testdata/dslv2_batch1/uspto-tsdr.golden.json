@@ -1,0 +1,57 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MAC MEMPHIS ATHLETIC CAMPUS (SN 78787878)",
+      "publishedTime": "2017-01-24",
+      "markdown": "# MAC MEMPHIS ATHLETIC CAMPUS (SN 78787878)\n\n## Trademark Status\n\n| Serial | Registration | Mark | Status | Filing/Reg Date |\n| --- | --- | --- | --- | --- |\n| 78787878 | 3197184 | MAC MEMPHIS ATHLETIC CAMPUS | LIVE/REGISTRATION/Issued and Active | 2007-01-09 |",
+      "links": [
+        "https://tsdr.uspto.gov/statusview/sn78787878"
+      ],
+      "records": [
+        {
+          "filingDate": "2006-01-09",
+          "mark": "MAC MEMPHIS ATHLETIC CAMPUS",
+          "registrationDate": "2007-01-09",
+          "registrationNumber": "3197184",
+          "serialNumber": "78787878",
+          "source": "uspto-tsdr",
+          "status": "LIVE/REGISTRATION/Issued and Active",
+          "statusCode": "700",
+          "statusDate": "2017-01-24",
+          "url": "https://tsdr.uspto.gov/statusview/sn78787878"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-key-unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

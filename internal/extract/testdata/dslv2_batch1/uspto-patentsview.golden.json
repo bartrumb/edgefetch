@@ -1,0 +1,59 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Thermal Management System for Battery Pack",
+      "author": "Jordan Taylor",
+      "publishedTime": "2022-01-18",
+      "markdown": "# Thermal Management System for Battery Pack\n\n- **Returned**: 1 of 1 records\n\n## Patent Records\n\n| Patent / App | Title | Date | Applicant / Inventor | Status |\n| --- | --- | --- | --- | --- |\n| 11223344 | Thermal Management System for Battery Pack | 2022-01-18 | Example Energy Systems Inc. | Patented Case |",
+      "links": [
+        "https://api.uspto.gov/api/v1/patent/applications/16330077"
+      ],
+      "records": [
+        {
+          "applicationNumber": "16330077",
+          "applicationType": "Utility",
+          "filingDate": "2019-03-14",
+          "firstApplicant": "Example Energy Systems Inc.",
+          "firstInventor": "Jordan Taylor",
+          "grantDate": "2022-01-18",
+          "patentNumber": "11223344",
+          "source": "uspto-patentsview",
+          "status": "Patented Case",
+          "title": "Thermal Management System for Battery Pack",
+          "url": "https://api.uspto.gov/api/v1/patent/applications/16330077"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:odp-unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

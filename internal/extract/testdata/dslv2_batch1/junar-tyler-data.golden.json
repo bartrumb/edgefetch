@@ -1,0 +1,49 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Business Registry 2018",
+      "description": "Active business registry dataset for City of Palo Alto.",
+      "markdown": "# Business Registry 2018\n\n- **Platform**: Junar / Tyler Open Data\n\n# Business Registry 2018\n\nActive municipal business registry records published via Junar Open Data portal.\n\n[Download CSV](https://data.paloalto.gov/dataviews/251890/business-registry-2018/data.csv)",
+      "links": [
+        "https://data.paloalto.gov/dataviews/251890/business-registry-2018/data.csv"
+      ],
+      "records": [
+        {
+          "source": "junar-tyler-data",
+          "title": "Download CSV",
+          "url": "https://data.paloalto.gov/dataviews/251890/business-registry-2018/data.csv"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:tyler-login-redirect",
+    "ok": false
+  }
+]

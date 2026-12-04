@@ -1,0 +1,49 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "State SOS Business Search Results",
+      "markdown": "# State SOS Business Search Results\n\n## Entities\n\n| Entity # | Name | Status | Filing Date | Jurisdiction |\n| --- | --- | --- | --- | --- |\n| C8600001 | PACIFIC TRAIL WORKS LLC | Active | 2024-03-15 | California |",
+      "records": [
+        {
+          "entityNumber": "C8600001",
+          "filingDate": "2024-03-15",
+          "jurisdiction": "California",
+          "name": "PACIFIC TRAIL WORKS LLC",
+          "source": "state-sos-business",
+          "status": "Active"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:incapsula-challenge-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-403-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rows-object",
+    "ok": false
+  }
+]

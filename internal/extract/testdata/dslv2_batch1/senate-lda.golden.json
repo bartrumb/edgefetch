@@ -1,0 +1,54 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senate LDA Filing: Civic Grid Advisors LLC for Clean Grid Coalition",
+      "publishedTime": "2026-04-20T14:30:00Z",
+      "markdown": "# Senate LDA Filing: Civic Grid Advisors LLC for Clean Grid Coalition\n\n- **Filing UUID**: `a934e791-d564-4fd3-8b78-041f8cfcf115`\n- **Filing Type**: 1st Quarter - Report\n- **Period**: 2026 1st Quarter (Jan 1 - Mar 31)\n- **Posted**: 2026-04-20T14:30:00Z\n- **Registrant**: Civic Grid Advisors LLC\n- **Client**: Clean Grid Coalition\n- **Expenses**: $40,000.00\n- **Document**: [Official Filing Document](https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/print/)\n\n## Lobbying Activities\n\n| Issue | Description |\n| --- | --- |\n| Energy/Nuclear | Grid modernization legislation |",
+      "links": [
+        "https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/print/"
+      ],
+      "records": [
+        {
+          "clientDescription": "Energy transmission policy",
+          "clientName": "Clean Grid Coalition",
+          "documentUrl": "https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/print/",
+          "dtPosted": "2026-04-20T14:30:00Z",
+          "expenses": "$40,000.00",
+          "filingPeriod": "1st Quarter (Jan 1 - Mar 31)",
+          "filingType": "1st Quarter - Report",
+          "filingUuid": "a934e791-d564-4fd3-8b78-041f8cfcf115",
+          "filingYear": "2026",
+          "registrantLocation": "Washington, DC",
+          "registrantName": "Civic Grid Advisors LLC",
+          "source": "senate-lda"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:senate-503-maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-api-results",
+    "ok": false
+  }
+]

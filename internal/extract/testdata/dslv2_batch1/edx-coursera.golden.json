@@ -1,0 +1,41 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CS50's Introduction to Computer Science",
+      "description": "An introduction to the intellectual enterprises of computer science and the art of programming.",
+      "markdown": "# CS50's Introduction to Computer Science\n\n- **Platform**: edX\n- **Source**: https://courses.edx.org/api/courses/v1/courses/course-v1:HarvardX+CS50+X/\n\n- **Course ID**: `course-v1:HarvardX+CS50+X`\n- **Organization**: HarvardX\n- **Number**: `CS50`\n- **Pacing**: self\n- **Effort**: 10-20 hours per week\n- **Start**: 2026-01-01\n\nAn introduction to the intellectual enterprises of computer science and the art of programming.",
+      "records": [
+        {
+          "courseId": "course-v1:HarvardX+CS50+X",
+          "courseNumber": "CS50",
+          "name": "CS50's Introduction to Computer Science",
+          "org": "HarvardX",
+          "start": "2026-01-01"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -1,0 +1,45 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "London City Council Public Meetings - eSCRIBE",
+      "markdown": "# London City Council Public Meetings - eSCRIBE\n\n- **Agenda Platform**: escribe\n\n## Meetings \u0026 Agendas\n\n| Meeting / Document | URL |\n|---|---|\n| City Council Meeting - 2026-12-01 | https://pub-london.escribemeetings.com/Meeting.aspx?Id=44120\u0026Agenda=Merged |",
+      "links": [
+        "https://pub-london.escribemeetings.com/Meeting.aspx?Id=44120\u0026Agenda=Merged"
+      ],
+      "records": [
+        {
+          "date": "2026-12-01",
+          "platform": "escribe",
+          "source": "agenda-portal-pack",
+          "title": "City Council Meeting - 2026-12-01",
+          "url": "https://pub-london.escribemeetings.com/Meeting.aspx?Id=44120\u0026Agenda=Merged"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

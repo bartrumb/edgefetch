@@ -1,0 +1,49 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EIA Energy Data",
+      "markdown": "# EIA Energy Data\n\n- **Frequency**: weekly\n- **Date Format**: YYYY-MM-DD\n- **Records**: 1 returned of 1\n\n## Observations\n\n| period | series-description | area-name | value | units |\n| --- | --- | --- | --- | --- |\n| 2026-10-26 | U.S. Regular All Formulations Retail Gasoline Prices | U.S. | 3.145 | $/GAL |",
+      "records": [
+        {
+          "area-name": "U.S.",
+          "period": "2026-10-26",
+          "series-description": "U.S. Regular All Formulations Retail Gasoline Prices",
+          "source": "eia",
+          "units": "$/GAL",
+          "value": "3.145"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-api-key-missing",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

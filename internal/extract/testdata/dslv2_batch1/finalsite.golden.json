@@ -1,0 +1,52 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "District Calendar",
+      "markdown": "# District Calendar\n\n- **Organization**: Greenwich Public Schools\n- **Platform**: Finalsite\n- **Source**: https://www.greenwichschools.org/calendar\n\n## Calendar Events\n\n- Board of Education Regular Meeting\n- [Board of Education Regular Meeting](https://www.greenwichschools.org/calendar/event-details/~occur-id/991)\n\n## Resources\n\n- [2026-27 Academic Calendar PDF](https://www.greenwichschools.org/fs/resource-manager/view/abc-123)",
+      "links": [
+        "https://www.greenwichschools.org/calendar/event-details/~occur-id/991",
+        "https://www.greenwichschools.org/fs/resource-manager/view/abc-123"
+      ],
+      "records": [
+        {
+          "kind": "event",
+          "title": "Board of Education Regular Meeting",
+          "url": "https://www.greenwichschools.org/calendar/event-details/~occur-id/991"
+        },
+        {
+          "kind": "event",
+          "title": "Board of Education Regular Meeting",
+          "url": "https://www.greenwichschools.org/calendar/event-details/~occur-id/991"
+        },
+        {
+          "kind": "resource",
+          "title": "2026-27 Academic Calendar PDF",
+          "url": "https://www.greenwichschools.org/fs/resource-manager/view/abc-123"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

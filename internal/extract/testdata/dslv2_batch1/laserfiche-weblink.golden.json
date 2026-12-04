@@ -1,0 +1,82 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Policies",
+      "markdown": "# Policies\n\n- **Repository**: Clerk (`cc-publicdocs.santa-ana.org`, Laserfiche WebLink)\n- **Folder Path**: Policies\n- **Entries**: 16 (showing 4)\n\n| Name | Type | Pages | Created | Modified | Template |\n| --- | --- | --- | --- | --- | --- |\n| [Budget and Financial Policies_rev June 2017](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=95570\u0026repo=Clerk) | Document | 5 | 8/3/2017 12:32:54 AM | 5/10/2018 4:21:13 PM | City Clerk |\n| [BUDGET AND FISCAL POLICY - 6-2012](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82480\u0026repo=Clerk) | Document | 4 | 6/2/2015 10:55:49 PM | 10/1/2012 7:56:50 PM | City Clerk |\n| [BUDGET AND FISCAL POLICY (REVISED) - 4-2017](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=93846\u0026repo=Clerk) | Document | 14 | 4/18/2017 9:31:37 PM | 4/17/2017 6:19:03 PM | City Clerk |\n| [E-MAIL POLICY - 2000](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82503\u0026repo=Clerk) | Document | 4 | 6/3/2015 3:30:50 AM | 6/3/2015 3:30:51 AM | City Clerk |",
+      "links": [
+        "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=95570\u0026repo=Clerk",
+        "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82480\u0026repo=Clerk",
+        "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=93846\u0026repo=Clerk",
+        "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82503\u0026repo=Clerk"
+      ],
+      "records": [
+        {
+          "created": "8/3/2017 12:32:54 AM",
+          "entryId": "95570",
+          "modified": "5/10/2018 4:21:13 PM",
+          "name": "Budget and Financial Policies_rev June 2017",
+          "pageCount": "5",
+          "template": "City Clerk",
+          "type": "Document",
+          "url": "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=95570\u0026repo=Clerk"
+        },
+        {
+          "created": "6/2/2015 10:55:49 PM",
+          "entryId": "82480",
+          "modified": "10/1/2012 7:56:50 PM",
+          "name": "BUDGET AND FISCAL POLICY - 6-2012",
+          "pageCount": "4",
+          "template": "City Clerk",
+          "type": "Document",
+          "url": "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82480\u0026repo=Clerk"
+        },
+        {
+          "created": "4/18/2017 9:31:37 PM",
+          "entryId": "93846",
+          "modified": "4/17/2017 6:19:03 PM",
+          "name": "BUDGET AND FISCAL POLICY (REVISED) - 4-2017",
+          "pageCount": "14",
+          "template": "City Clerk",
+          "type": "Document",
+          "url": "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=93846\u0026repo=Clerk"
+        },
+        {
+          "created": "6/3/2015 3:30:50 AM",
+          "entryId": "82503",
+          "modified": "6/3/2015 3:30:51 AM",
+          "name": "E-MAIL POLICY - 2000",
+          "pageCount": "4",
+          "template": "City Clerk",
+          "type": "Document",
+          "url": "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82503\u0026repo=Clerk"
+        }
+      ],
+      "total": 16,
+      "returned": 4,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:null-weblink-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

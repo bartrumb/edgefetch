@@ -5,10 +5,10 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 695,
-      "pureData": 190,
-      "pureDataPct": 27.34,
-      "goBacked": 505,
-      "goBackedPct": 72.66
+      "pureData": 193,
+      "pureDataPct": 27.77,
+      "goBacked": 502,
+      "goBackedPct": 72.23
     },
     "htmlRoutes": {
       "total": 425,
@@ -19,29 +19,29 @@
     },
     "combinedRoutes": {
       "total": 1120,
-      "pureData": 262,
-      "pureDataPct": 23.39,
-      "goBacked": 858,
-      "goBackedPct": 76.61
+      "pureData": 265,
+      "pureDataPct": 23.66,
+      "goBacked": 855,
+      "goBackedPct": 76.34
     },
     "adaptersPureDataOnly": 97,
     "adaptersPureDataOnlyPct": 19.76,
     "adaptersWithGoCode": 394,
     "adaptersWithGoCodePct": 80.24,
     "distinctEntryPoints": {
-      "total": 644,
+      "total": 643,
       "htmlMode": 348,
-      "jsonMode": 220,
+      "jsonMode": 219,
       "textMode": 38,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 536,
+    "uniqueGoExtractorFunctions": 535,
     "extractPackageStats": {
       "files": 85,
       "functions": 2937,
-      "loc": 166715,
-      "bytes": 5027957
+      "loc": 166665,
+      "bytes": 5026396
     },
     "catalogPackageStats": {
       "files": 20,
@@ -51,9 +51,9 @@
     },
     "waveFilesStats": {
       "extractWaveFiles": 40,
-      "extractWaveFunctions": 1612,
-      "extractWaveLoc": 93570,
-      "extractWaveBytes": 2871742,
+      "extractWaveFunctions": 1611,
+      "extractWaveLoc": 93457,
+      "extractWaveBytes": 2868162,
       "extractRound2Files": 5,
       "extractRound2Functions": 61,
       "extractRound2Loc": 2577,
@@ -203,9 +203,9 @@
         },
         {
           "file": "internal/extract/wave2d_media_video.go",
-          "functions": 49,
-          "loc": 2346,
-          "bytes": 70162
+          "functions": 48,
+          "loc": 2233,
+          "bytes": 66582
         },
         {
           "file": "internal/extract/wave2d_retail.go",
@@ -364,8 +364,8 @@
     "expressibility": {
       "alreadyExpressibleEntryPoints": 46,
       "alreadyExpressibleRoutes": 60,
-      "needsPrimitiveEntryPoints": 551,
-      "needsPrimitiveRoutes": 757,
+      "needsPrimitiveEntryPoints": 550,
+      "needsPrimitiveRoutes": 754,
       "needsCodeEntryPoints": 47,
       "needsCodeRoutes": 41,
       "byClassEntryPoints": {
@@ -380,7 +380,7 @@
         "needs-primitive:array-sort": 2,
         "needs-primitive:csv-tsv-table": 11,
         "needs-primitive:currency-format": 23,
-        "needs-primitive:date-format": 53,
+        "needs-primitive:date-format": 52,
         "needs-primitive:html-select-all": 66,
         "needs-primitive:html-table-kv": 109,
         "needs-primitive:hydration-balanced-json": 50,
@@ -407,7 +407,7 @@
         "needs-primitive:array-sort": 4,
         "needs-primitive:csv-tsv-table": 12,
         "needs-primitive:currency-format": 24,
-        "needs-primitive:date-format": 79,
+        "needs-primitive:date-format": 76,
         "needs-primitive:html-select-all": 68,
         "needs-primitive:html-table-kv": 110,
         "needs-primitive:hydration-balanced-json": 50,
@@ -422,13 +422,13 @@
         "needs-primitive:unit-bytes-duration": 3,
         "needs-primitive:xml-feed-namespaces": 30
       },
-      "needsMigrationEntryPoints": 443,
-      "needsMigrationRoutes": 558,
+      "needsMigrationEntryPoints": 442,
+      "needsMigrationRoutes": 555,
       "needsNewPrimitiveEntryPoints": 154,
       "needsNewPrimitiveRoutes": 259
     },
-    "fixturesTotalFiles": 514,
-    "fixturesVerifiedCases": 520
+    "fixturesTotalFiles": 516,
+    "fixturesVerifiedCases": 522
   },
   "topMissingPrimitives": [
     {
@@ -441,9 +441,9 @@
       "soloUnlockRoutes": 67,
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 82,
-      "cumulativeUnlockedFormatterPct": 12.73,
-      "cumulativeUnlockedRoutes": 389,
-      "cumulativeUnlockedRoutePct": 34.73,
+      "cumulativeUnlockedFormatterPct": 12.75,
+      "cumulativeUnlockedRoutes": 392,
+      "cumulativeUnlockedRoutePct": 35,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -455,13 +455,13 @@
       "rank": 2,
       "primitive": "date-format",
       "description": "Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch)",
-      "formattersRequiring": 205,
-      "routesRequiring": 341,
-      "soloUnlockFormatters": 24,
-      "soloUnlockRoutes": 45,
+      "formattersRequiring": 204,
+      "routesRequiring": 338,
+      "soloUnlockFormatters": 23,
+      "soloUnlockRoutes": 42,
       "cumulativeStep": 2,
-      "cumulativeUnlockedFormatters": 134,
-      "cumulativeUnlockedFormatterPct": 20.81,
+      "cumulativeUnlockedFormatters": 133,
+      "cumulativeUnlockedFormatterPct": 20.68,
       "cumulativeUnlockedRoutes": 503,
       "cumulativeUnlockedRoutePct": 44.91,
       "exampleEntryPoints": [
@@ -480,8 +480,8 @@
       "soloUnlockFormatters": 35,
       "soloUnlockRoutes": 35,
       "cumulativeStep": 3,
-      "cumulativeUnlockedFormatters": 185,
-      "cumulativeUnlockedFormatterPct": 28.73,
+      "cumulativeUnlockedFormatters": 184,
+      "cumulativeUnlockedFormatterPct": 28.62,
       "cumulativeUnlockedRoutes": 554,
       "cumulativeUnlockedRoutePct": 49.46,
       "exampleEntryPoints": [
@@ -500,8 +500,8 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
-      "cumulativeUnlockedFormatters": 211,
-      "cumulativeUnlockedFormatterPct": 32.76,
+      "cumulativeUnlockedFormatters": 210,
+      "cumulativeUnlockedFormatterPct": 32.66,
       "cumulativeUnlockedRoutes": 580,
       "cumulativeUnlockedRoutePct": 51.79,
       "exampleEntryPoints": [
@@ -520,8 +520,8 @@
       "soloUnlockFormatters": 7,
       "soloUnlockRoutes": 8,
       "cumulativeStep": 5,
-      "cumulativeUnlockedFormatters": 251,
-      "cumulativeUnlockedFormatterPct": 38.98,
+      "cumulativeUnlockedFormatters": 250,
+      "cumulativeUnlockedFormatterPct": 38.88,
       "cumulativeUnlockedRoutes": 645,
       "cumulativeUnlockedRoutePct": 57.59,
       "exampleEntryPoints": [
@@ -540,8 +540,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 6,
-      "cumulativeUnlockedFormatters": 290,
-      "cumulativeUnlockedFormatterPct": 45.03,
+      "cumulativeUnlockedFormatters": 289,
+      "cumulativeUnlockedFormatterPct": 44.95,
       "cumulativeUnlockedRoutes": 685,
       "cumulativeUnlockedRoutePct": 61.16,
       "exampleEntryPoints": [
@@ -560,8 +560,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 7,
-      "cumulativeUnlockedFormatters": 338,
-      "cumulativeUnlockedFormatterPct": 52.48,
+      "cumulativeUnlockedFormatters": 337,
+      "cumulativeUnlockedFormatterPct": 52.41,
       "cumulativeUnlockedRoutes": 738,
       "cumulativeUnlockedRoutePct": 65.89,
       "exampleEntryPoints": [
@@ -580,8 +580,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 369,
-      "cumulativeUnlockedFormatterPct": 57.3,
+      "cumulativeUnlockedFormatters": 368,
+      "cumulativeUnlockedFormatterPct": 57.23,
       "cumulativeUnlockedRoutes": 784,
       "cumulativeUnlockedRoutePct": 70,
       "exampleEntryPoints": [
@@ -600,8 +600,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 377,
-      "cumulativeUnlockedFormatterPct": 58.54,
+      "cumulativeUnlockedFormatters": 376,
+      "cumulativeUnlockedFormatterPct": 58.48,
       "cumulativeUnlockedRoutes": 795,
       "cumulativeUnlockedRoutePct": 70.98,
       "exampleEntryPoints": [
@@ -620,8 +620,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 414,
-      "cumulativeUnlockedFormatterPct": 64.29,
+      "cumulativeUnlockedFormatters": 413,
+      "cumulativeUnlockedFormatterPct": 64.23,
       "cumulativeUnlockedRoutes": 837,
       "cumulativeUnlockedRoutePct": 74.73,
       "exampleEntryPoints": [
@@ -640,8 +640,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 457,
-      "cumulativeUnlockedFormatterPct": 70.96,
+      "cumulativeUnlockedFormatters": 456,
+      "cumulativeUnlockedFormatterPct": 70.92,
       "cumulativeUnlockedRoutes": 900,
       "cumulativeUnlockedRoutePct": 80.36,
       "exampleEntryPoints": [
@@ -660,8 +660,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 497,
-      "cumulativeUnlockedFormatterPct": 77.17,
+      "cumulativeUnlockedFormatters": 496,
+      "cumulativeUnlockedFormatterPct": 77.14,
       "cumulativeUnlockedRoutes": 940,
       "cumulativeUnlockedRoutePct": 83.93,
       "exampleEntryPoints": [
@@ -680,8 +680,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 521,
-      "cumulativeUnlockedFormatterPct": 80.9,
+      "cumulativeUnlockedFormatters": 520,
+      "cumulativeUnlockedFormatterPct": 80.87,
       "cumulativeUnlockedRoutes": 973,
       "cumulativeUnlockedRoutePct": 86.88,
       "exampleEntryPoints": [
@@ -700,8 +700,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 543,
-      "cumulativeUnlockedFormatterPct": 84.32,
+      "cumulativeUnlockedFormatters": 542,
+      "cumulativeUnlockedFormatterPct": 84.29,
       "cumulativeUnlockedRoutes": 1001,
       "cumulativeUnlockedRoutePct": 89.38,
       "exampleEntryPoints": [
@@ -720,8 +720,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 559,
-      "cumulativeUnlockedFormatterPct": 86.8,
+      "cumulativeUnlockedFormatters": 558,
+      "cumulativeUnlockedFormatterPct": 86.78,
       "cumulativeUnlockedRoutes": 1030,
       "cumulativeUnlockedRoutePct": 91.96,
       "exampleEntryPoints": [
@@ -740,8 +740,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 566,
-      "cumulativeUnlockedFormatterPct": 87.89,
+      "cumulativeUnlockedFormatters": 565,
+      "cumulativeUnlockedFormatterPct": 87.87,
       "cumulativeUnlockedRoutes": 1045,
       "cumulativeUnlockedRoutePct": 93.3,
       "exampleEntryPoints": [
@@ -760,8 +760,8 @@
       "soloUnlockFormatters": 3,
       "soloUnlockRoutes": 4,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 577,
-      "cumulativeUnlockedFormatterPct": 89.6,
+      "cumulativeUnlockedFormatters": 576,
+      "cumulativeUnlockedFormatterPct": 89.58,
       "cumulativeUnlockedRoutes": 1057,
       "cumulativeUnlockedRoutePct": 94.38,
       "exampleEntryPoints": [
@@ -780,8 +780,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 583,
-      "cumulativeUnlockedFormatterPct": 90.53,
+      "cumulativeUnlockedFormatters": 582,
+      "cumulativeUnlockedFormatterPct": 90.51,
       "cumulativeUnlockedRoutes": 1068,
       "cumulativeUnlockedRoutePct": 95.36,
       "exampleEntryPoints": [
@@ -800,8 +800,8 @@
       "soloUnlockFormatters": 4,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 591,
-      "cumulativeUnlockedFormatterPct": 91.77,
+      "cumulativeUnlockedFormatters": 590,
+      "cumulativeUnlockedFormatterPct": 91.76,
       "cumulativeUnlockedRoutes": 1073,
       "cumulativeUnlockedRoutePct": 95.8,
       "exampleEntryPoints": [
@@ -820,8 +820,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 596,
-      "cumulativeUnlockedFormatterPct": 92.55,
+      "cumulativeUnlockedFormatters": 595,
+      "cumulativeUnlockedFormatterPct": 92.53,
       "cumulativeUnlockedRoutes": 1078,
       "cumulativeUnlockedRoutePct": 96.25,
       "exampleEntryPoints": [
@@ -2401,7 +2401,6 @@
         "jsonMode:fhfa_hpi_json",
         "jsonMode:junar_tyler_json",
         "jsonMode:mcp_registry_json",
-        "jsonMode:nyt_api_json",
         "jsonMode:paycom_json",
         "jsonMode:paylocity_feed",
         "jsonMode:primegov_json",
@@ -2409,11 +2408,11 @@
         "jsonMode:smithery_registry_json",
         "jsonMode:wikidata_gtin_sparql_json"
       ],
-      "adapterCount": 17,
-      "routeCount": 32,
-      "removableFunctions": 17,
-      "removableLoc": 1880,
-      "differencesSummary": "17 entry points (32 routes, 1880 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 16,
+      "routeCount": 29,
+      "removableFunctions": 16,
+      "removableLoc": 1773,
+      "differencesSummary": "16 entry points (29 routes, 1773 LOC) share behavioral signature \"jsonMode:json->title+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_table_links_records",
         "params": [
@@ -12863,8 +12862,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2115,
-      "endLine": 2211,
+      "startLine": 2002,
+      "endLine": 2098,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -13016,8 +13015,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1585,
+      "endLine": 1717,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -36002,8 +36001,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2115,
-      "endLine": 2211,
+      "startLine": 2002,
+      "endLine": 2098,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -38123,8 +38122,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1585,
+      "endLine": 1717,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -42376,8 +42375,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1585,
+      "endLine": 1717,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -42525,8 +42524,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1585,
+      "endLine": 1717,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -43994,8 +43993,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1585,
+      "endLine": 1717,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -44379,8 +44378,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1585,
+      "endLine": 1717,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -47599,8 +47598,8 @@
         "Wave2dMediaVideoRunHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1925,
-      "endLine": 2109,
+      "startLine": 1812,
+      "endLine": 1996,
       "loc": 185,
       "reachableLoc": 235,
       "modeHelpers": [
@@ -51088,8 +51087,8 @@
         "Wave2dMediaVideoRunHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2341,
-      "endLine": 2346,
+      "startLine": 2228,
+      "endLine": 2233,
       "loc": 6,
       "reachableLoc": 12,
       "modeHelpers": [
@@ -62684,8 +62683,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2115,
-      "endLine": 2211,
+      "startLine": 2002,
+      "endLine": 2098,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -66139,8 +66138,8 @@
         "wave2dRunVideoHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2115,
-      "endLine": 2211,
+      "startLine": 2002,
+      "endLine": 2098,
       "loc": 97,
       "reachableLoc": 97,
       "docComment": "",
@@ -67232,8 +67231,8 @@
         "Wave2dMediaVideoRunHTML"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 2213,
-      "endLine": 2221,
+      "startLine": 2100,
+      "endLine": 2108,
       "loc": 9,
       "reachableLoc": 18,
       "modeHelpers": [
@@ -67624,8 +67623,8 @@
         "wave2dBuildArticleHTMLResult"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1698,
-      "endLine": 1830,
+      "startLine": 1585,
+      "endLine": 1717,
       "loc": 133,
       "reachableLoc": 133,
       "docComment": "",
@@ -68896,8 +68895,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 987,
-      "endLine": 1108,
+      "startLine": 874,
+      "endLine": 995,
       "loc": 122,
       "reachableLoc": 122,
       "docComment": "",
@@ -84182,8 +84181,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 863,
-      "endLine": 983,
+      "startLine": 750,
+      "endLine": 870,
       "loc": 121,
       "reachableLoc": 121,
       "docComment": "",
@@ -85765,137 +85764,6 @@
       "missingPrimitives": [
         "multi-shape-dispatch",
         "number-format"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "jsonMode:nyt_api_json",
-      "mode": "nyt_api_json",
-      "function": "wave2dFormatNYTApiJSON",
-      "name": "nyt_api_json (wave2dFormatNYTApiJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave2dMediaVideoJSONDoc"
-      ],
-      "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 590,
-      "endLine": 696,
-      "loc": 107,
-      "reachableLoc": 107,
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 3,
-      "adapters": [
-        {
-          "adapterId": "nyt-api",
-          "category": "commerce-social",
-          "routeIds": [
-            "nyt-api#twin-0",
-            "nyt-api#twin-1",
-            "nyt-api#twin-2"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeURIEntitiesLinearGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasUnsafeFeedURLCharsGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHTTPSFeedURL",
-        "isSafePublicHostnameGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2dBoolPtr",
-        "wave2dFirstNonEmpty",
-        "wave2dIntPtr",
-        "wave2dNormalizeDate",
-        "wave2dPlain",
-        "wave2dValidHTTPS",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchISODatePrefix",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "abstract",
-          "author",
-          "byline",
-          "docs",
-          "headline",
-          "lead_paragraph",
-          "main",
-          "num_results",
-          "original",
-          "pub_date",
-          "publishedAt",
-          "published_date",
-          "response",
-          "results",
-          "section",
-          "section_name",
-          "status",
-          "title",
-          "updated_date",
-          "url",
-          "web_url"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/commerce-social/nyt-api/fixtures/default.json",
-          "adapterId": "nyt-api",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://api.nytimes.com/svc/topstories/v2/home.json"
-        }
-      ],
-      "astNormalizedHash": "818d0aed9be7afe5d0223de53abad0beb52590ae89ba948ae1c08c06febb8b6b",
-      "behavioralSignature": "jsonMode:json->title+table+links+records",
-      "expressibility": "needs-primitive:date-format",
-      "missingPrimitives": [
-        "date-format"
       ],
       "migrationStatus": "needs-migration",
       "uncoveredPrimitives": []
@@ -89136,8 +89004,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1268,
-      "endLine": 1404,
+      "startLine": 1155,
+      "endLine": 1291,
       "loc": 137,
       "reachableLoc": 151,
       "modeHelpers": [
@@ -94405,8 +94273,8 @@
         "FormatWave2dMediaVideoJSONDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 1112,
-      "endLine": 1264,
+      "startLine": 999,
+      "endLine": 1151,
       "loc": 153,
       "reachableLoc": 153,
       "docComment": "",
@@ -101019,8 +100887,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 198,
-      "endLine": 223,
+      "startLine": 195,
+      "endLine": 220,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -101086,7 +100954,6 @@
         "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatFeedXML",
         "wave2dFormatMediumJSON",
-        "wave2dFormatNYTApiJSON",
         "wave2dFormatNewsletterGhostJSON",
         "wave2dFormatRumbleOdyseeJSON",
         "wave2dFormatTwitchKickJSON",
@@ -101157,10 +101024,10 @@
         "FormatWave2dMediaVideoTextDoc"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 151,
-      "endLine": 195,
-      "loc": 45,
-      "reachableLoc": 246,
+      "startLine": 150,
+      "endLine": 192,
+      "loc": 43,
+      "reachableLoc": 243,
       "modeHelpers": [
         "IsWave2dMediaVideoJSONMode",
         "wave2dFormatMediumJSON",
@@ -101227,7 +101094,6 @@
         "wave2dFirstNonEmpty",
         "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatMediumJSON",
-        "wave2dFormatNYTApiJSON",
         "wave2dFormatNewsletterGhostJSON",
         "wave2dFormatRumbleOdyseeJSON",
         "wave2dFormatTwitchKickJSON",
@@ -101294,7 +101160,7 @@
           "url": "https://medium.com/p/62edea66ffa4?format=json"
         }
       ],
-      "astNormalizedHash": "5404bd7d3d73de256a9ba34b2ec04d47b9897e3adecaced9cad0049090ecc469",
+      "astNormalizedHash": "9e83fa55bd3b7e09a0dde97568f2f2fc88142a7399d7cb9798f75d4cb009a0db",
       "behavioralSignature": "textMode:json->title+meta+bullets+sections+links+records",
       "expressibility": "needs-primitive:parse-json-in-string",
       "missingPrimitives": [
@@ -101548,8 +101414,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 198,
-      "endLine": 223,
+      "startLine": 195,
+      "endLine": 220,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -101619,7 +101485,6 @@
         "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatFeedXML",
         "wave2dFormatMediumJSON",
-        "wave2dFormatNYTApiJSON",
         "wave2dFormatNewsletterGhostJSON",
         "wave2dFormatRumbleOdyseeJSON",
         "wave2dFormatTwitchKickJSON",
@@ -101698,8 +101563,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 198,
-      "endLine": 223,
+      "startLine": 195,
+      "endLine": 220,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -101765,7 +101630,6 @@
         "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatFeedXML",
         "wave2dFormatMediumJSON",
-        "wave2dFormatNYTApiJSON",
         "wave2dFormatNewsletterGhostJSON",
         "wave2dFormatRumbleOdyseeJSON",
         "wave2dFormatTwitchKickJSON",
@@ -101844,8 +101708,8 @@
         "(DeclarativeTwinMatch).formatTextTwinWithExt"
       ],
       "file": "internal/extract/wave2d_media_video.go",
-      "startLine": 198,
-      "endLine": 223,
+      "startLine": 195,
+      "endLine": 220,
       "loc": 26,
       "reachableLoc": 26,
       "docComment": "FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.",
@@ -101912,7 +101776,6 @@
         "wave2dFormatApplePodcastLookupJSON",
         "wave2dFormatFeedXML",
         "wave2dFormatMediumJSON",
-        "wave2dFormatNYTApiJSON",
         "wave2dFormatNewsletterGhostJSON",
         "wave2dFormatRumbleOdyseeJSON",
         "wave2dFormatTwitchKickJSON",

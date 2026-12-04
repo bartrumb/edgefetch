@@ -1223,7 +1223,6 @@
             "legacy/jsonMode:nps_json",
             "legacy/jsonMode:nsf_awards_json",
             "legacy/jsonMode:nuget_registration",
-            "legacy/jsonMode:nyt_api_json",
             "legacy/jsonMode:okendo_reviews",
             "legacy/jsonMode:open_icecat_json",
             "legacy/jsonMode:open_vsx_json",
@@ -1431,7 +1430,6 @@
             "legacy/nsf_awards_html",
             "legacy/nsf_awards_json",
             "legacy/nuget_registration",
-            "legacy/nyt_api_json",
             "legacy/nyt_html",
             "legacy/ofac_html",
             "legacy/ofac_sdn_xml",
@@ -2130,7 +2128,6 @@
             "legacy/jsonMode:nps_json",
             "legacy/jsonMode:nsf_awards_json",
             "legacy/jsonMode:nuget_registration",
-            "legacy/jsonMode:nyt_api_json",
             "legacy/jsonMode:okendo_reviews",
             "legacy/jsonMode:open_icecat_json",
             "legacy/jsonMode:open_vsx_json",
@@ -2290,7 +2287,6 @@
             "legacy/nps_json",
             "legacy/nsf_awards_json",
             "legacy/nuget_registration",
-            "legacy/nyt_api_json",
             "legacy/ofac_sdn_xml",
             "legacy/okendo_reviews",
             "legacy/open_icecat_json",
@@ -4188,7 +4184,6 @@
             "nps_json",
             "nsf_awards_json",
             "nuget_registration",
-            "nyt_api_json",
             "okendo_reviews",
             "open_icecat_json",
             "open_vsx_json",
@@ -5296,13 +5291,25 @@
             "rejectIfFieldTruthy": {},
             "rejectJsonError": {},
             "rejectNegativeShell": {},
+            "rejectWhen": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DslV2Condition"
+              }
+            },
             "requireAnyFields": {},
             "requireAnyProbe": {},
             "requireArrayItemField": {},
             "requireBulletsOrVars": {},
             "requireFieldEquals": {},
             "requireFields": {},
-            "requireVars": {}
+            "requireVars": {},
+            "requireWhen": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/DslV2Condition"
+              }
+            }
           }
         },
         "source": {
@@ -5440,6 +5447,9 @@
                 "additionalProperties": false,
                 "properties": {
                   "checkRootArray": {},
+                  "condition": {
+                    "$ref": "#/$defs/DslV2Condition"
+                  },
                   "cssExists": {},
                   "hasAnyPath": {},
                   "hasPath": {},
@@ -5492,12 +5502,43 @@
     "DslV2Condition": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "op"
+      "anyOf": [
+        {
+          "required": [
+            "op"
+          ]
+        },
+        {
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "required": [
+            "any"
+          ]
+        }
       ],
       "properties": {
+        "all": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/DslV2Condition"
+          }
+        },
+        "any": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/DslV2Condition"
+          }
+        },
         "field": {},
         "ignoreCase": {},
+        "not": {
+          "type": "boolean"
+        },
         "num": {},
         "op": {
           "type": "string",
@@ -5508,8 +5549,12 @@
             "gt",
             "gte",
             "in",
+            "lenEq",
+            "lenGte",
+            "lenLte",
             "lt",
             "lte",
+            "matches",
             "notEquals",
             "notIn",
             "notPrefix",
@@ -5521,6 +5566,9 @@
         },
         "value": {},
         "values": {},
+        "valueVar": {
+          "type": "string"
+        },
         "var": {}
       }
     },

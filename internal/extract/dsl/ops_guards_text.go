@@ -411,6 +411,20 @@ func evalPostParseGuard(rootObj map[string]any, g *GuardSpec) bool {
 			return false
 		}
 	}
+	var root any
+	if rootObj != nil {
+		root = rootObj
+	}
+	for _, c := range g.RejectWhen {
+		if evalConditionAny(c, root, root, nil, 0) {
+			return false
+		}
+	}
+	for _, c := range g.RequireWhen {
+		if !evalConditionAny(c, root, root, nil, 0) {
+			return false
+		}
+	}
 	return true
 }
 
@@ -759,18 +773,52 @@ func demoteLeadingMarkdownH1(md string) string {
 
 // ── Stage 2.4: Logic, Lookup & Condition Evaluation (`#10`) ─────────────────────────────────────
 
-// EvalCondition evaluates a typed comparison predicate on `target` (or `activeObj[cond.Field]` / `varLookup(cond.Var)`).
+// EvalCondition evaluates a typed comparison predicate on `target` (or `activeObj[cond.Field]` / `varLookup(cond.Var)`),
+// including `all` / `any` groups and `not` (PRIMITIVES-RFC P3).
 func EvalCondition(cond ConditionSpec, currentVal any, activeObj map[string]any, varLookup func(string) string) bool {
+	var obj any
+	if activeObj != nil {
+		obj = activeObj
+	}
+	return evalConditionAny(cond, currentVal, obj, varLookup, 0)
+}
+
+// evalConditionLeaf evaluates one comparison. `obj` may be any parsed JSON value (object or array root).
+func evalConditionLeaf(cond ConditionSpec, currentVal any, obj any, varLookup func(string) string) bool {
 	target := currentVal
 	if cond.Var != "" && varLookup != nil {
 		target = varLookup(cond.Var)
-	} else if cond.Field != "" && activeObj != nil {
-		target = GetByDotPath(activeObj, cond.Field)
+	} else if cond.Field != "" && obj != nil {
+		target = GetByDotPath(obj, cond.Field)
 	}
 
 	strVal := ScalarToString(target)
 	cmpStr := strVal
 	wantStr := cond.Value
+	if cond.ValueVar != "" {
+		if varLookup == nil {
+			return false
+		}
+		wantStr = varLookup(cond.ValueVar)
+	}
+	if cond.Op == "matches" {
+		return conditionRegexMatch(cond.Value, cond.IgnoreCase, strVal)
+	}
+	if cond.Op == "lenEq" || cond.Op == "lenGte" || cond.Op == "lenLte" {
+		rhs, ok := conditionNumRHS(cond, wantStr)
+		if !ok {
+			return false
+		}
+		n := float64(conditionLen(target))
+		switch cond.Op {
+		case "lenEq":
+			return n == rhs
+		case "lenGte":
+			return n >= rhs
+		default:
+			return n <= rhs
+		}
+	}
 	if cond.IgnoreCase {
 		cmpStr = strings.ToLower(cmpStr)
 		wantStr = strings.ToLower(wantStr)
@@ -860,15 +908,12 @@ func EvalCondition(cond ConditionSpec, currentVal any, activeObj map[string]any,
 		if !okL {
 			return false
 		}
-		var rhs float64
-		if cond.Num != nil {
-			rhs = *cond.Num
-		} else {
-			parsedR, okR := ValueToFloat(cond.Value)
-			if !okR {
-				return false
-			}
-			rhs = parsedR
+		rhs, okR := conditionNumRHS(cond, cond.Value)
+		if cond.ValueVar != "" && varLookup != nil {
+			rhs, okR = conditionNumRHS(ConditionSpec{}, varLookup(cond.ValueVar))
+		}
+		if !okR {
+			return false
 		}
 		switch cond.Op {
 		case "gt":

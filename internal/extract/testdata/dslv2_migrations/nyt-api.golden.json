@@ -1,0 +1,118 @@
+[
+  {
+    "fixture": "article-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New York Times API",
+      "markdown": "# New York Times API\n\n| Headline | Section | Published | URL |\n| --- | --- | --- | --- |\n| Synthetic Transit Study Released | Science | 2026-10-02T09:30:00+0000 | https://www.nytimes.com/2026/10/02/science/synthetic-transit.html |\n| Second Synthetic Headline | - | 2026-10-01 | - |",
+      "links": [
+        "https://www.nytimes.com/2026/10/02/science/synthetic-transit.html"
+      ],
+      "records": [
+        {
+          "abstract": "A synthetic lead paragraph for fixture coverage.",
+          "author": "By Example Reporter",
+          "publishedAt": "2026-10-02T09:30:00+0000",
+          "section": "Science",
+          "source": "nyt-api",
+          "title": "Synthetic Transit Study Released",
+          "url": "https://www.nytimes.com/2026/10/02/science/synthetic-transit.html"
+        },
+        {
+          "publishedAt": "2026-10-01",
+          "source": "nyt-api",
+          "title": "Second Synthetic Headline"
+        }
+      ],
+      "total": 4,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New York Times — Home",
+      "markdown": "# New York Times — Home\n\n| Headline | Section | Published | URL |\n| --- | --- | --- | --- |\n| Grid Modernization Moves Forward | U.S. | 2026-11-28T05:00:00-05:00 | https://www.nytimes.com/2026/11/28/us/grid-modernization.html |",
+      "links": [
+        "https://www.nytimes.com/2026/11/28/us/grid-modernization.html"
+      ],
+      "records": [
+        {
+          "abstract": "Utilities and regulators agreed on regional transmission standards.",
+          "author": "By Elena Vance",
+          "publishedAt": "2026-11-28T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Grid Modernization Moves Forward",
+          "url": "https://www.nytimes.com/2026/11/28/us/grid-modernization.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-fault",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "top-stories-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New York Times — Science",
+      "markdown": "# New York Times — Science\n\n| Headline | Section | Published | URL |\n| --- | --- | --- | --- |\n| Synthetic Story One | science | 2026-11-01T05:00:00-05:00 | https://www.nytimes.com/2026/11/01/science/one.html |\n| Synthetic Story Two | - | 2026-11-02T06:00:00-05:00 | https://www.nytimes.com/2026/11/02/science/two.html |\n| Synthetic Story Three | - | - | - |",
+      "links": [
+        "https://www.nytimes.com/2026/11/01/science/one.html",
+        "https://www.nytimes.com/2026/11/02/science/two.html"
+      ],
+      "records": [
+        {
+          "abstract": "First synthetic abstract.",
+          "author": "By A. Example",
+          "publishedAt": "2026-11-01T05:00:00-05:00",
+          "section": "science",
+          "source": "nyt-api",
+          "title": "Synthetic Story One",
+          "url": "https://www.nytimes.com/2026/11/01/science/one.html"
+        },
+        {
+          "publishedAt": "2026-11-02T06:00:00-05:00",
+          "source": "nyt-api",
+          "title": "Synthetic Story Two",
+          "url": "https://www.nytimes.com/2026/11/02/science/two.html"
+        },
+        {
+          "source": "nyt-api",
+          "title": "Synthetic Story Three"
+        }
+      ],
+      "total": 30,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  }
+]

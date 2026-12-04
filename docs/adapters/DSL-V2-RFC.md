@@ -89,6 +89,42 @@ Because **Stage 2** operates on normalized bounded values (`null | bool | number
   3. `escapeDangerousRawHTMLOutsideFences` and dangerous URL scheme stripping (`javascript:`, `vbscript:`, `data:`, `file:`, `blob:`) on all Markdown and `Links[]`.
   No adapter or primitive can opt out of Stage 3 sanitization.
 
+#### 3.2.1 Structured conditions everywhere (`ConditionSpec`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P3)
+
+One `ConditionSpec` shape is used by `when` steps, collection/section `filter.all|any`, `guard.rejectWhen` / `guard.requireWhen` and `variants[].when.condition`.
+
+```yaml
+guard:
+  rejectJsonError: true
+  rejectWhen:                        # reject when ANY condition holds
+    - { field: status, op: equals, value: ERROR, ignoreCase: true }
+  requireWhen:                       # reject unless EVERY condition holds
+    - { field: features, op: lenGte, num: 1 }
+variants:
+  - when:
+      hasPath: results
+      condition: { field: results, op: lenEq, num: 1 }   # single-item layout
+    extract: { ... }
+vars:
+  purposeLine:
+    coalesceVars: [ purpose ]
+    steps:
+      - op: when
+        when:
+          all:
+            - { var: purpose, op: truthy }
+            - { var: purpose, op: notEquals, valueVar: desc }   # compare two vars
+          not: false
+        then: "{purpose}"
+        else: ""
+```
+
+- **Leaf:** `field` (dot-path) or `var` (Stage 2 var) or the current value, compared with `op` against `value`, `values`, `num` or `valueVar`.
+- **New ops:** `matches` (RE2, pattern ≤ 512 bytes, subject capped at 64 KiB, `ignoreCase` adds `(?i)`); `lenEq` / `lenGte` / `lenLte` (array length, object key count, or string rune count; missing is 0).
+- **Groups:** `all: [...]` and/or `any: [...]` with no `op`. Every `all` child must hold; if `any` is set, at least one `any` child must hold. `not: true` negates a leaf or a group.
+- **Bounds:** group depth ≤ 3 and ≤ 16 leaves per tree, enforced by both compilers (`dsl.ValidateConditionTree`, `validateConditionV2`) and pinned by `TestDSLV2ConditionOpsSchemaAndCompilerAgree`. Evaluation past depth 3 fails closed.
+- **Guards and variants** run before Stage 2 vars exist, so `var` and `valueVar` are rejected there. Their `field` paths resolve against the parsed root (which may be an array: `0.id`).
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

@@ -176,6 +176,8 @@ Needs a `len` source, added in the same PR: a var option `lenOf: <path>` returns
 
 ### P3. One `ConditionSpec` everywhere
 
+> **Implemented** as specified. `matches` ships with its own bounded RE2 cache (pattern ≤ 512 B, subject ≤ 64 KiB) so P2 can reuse it. Reference: [DSL-V2-RFC §3.2.1](../adapters/DSL-V2-RFC.md). First migration: `nyt-api` (3 twin routes, `guard.rejectWhen`).
+
 **Changes**
 
 1. **New fields and ops on `ConditionSpec`:**

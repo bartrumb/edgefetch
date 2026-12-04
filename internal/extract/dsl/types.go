@@ -137,6 +137,8 @@ type ShapePredicate struct {
 	URLPathPrefix       string   `json:"urlPathPrefix,omitempty"`
 	URLContains         string   `json:"urlContains,omitempty"`
 	ParamEquals         *PathEq  `json:"paramEquals,omitempty"`
+	// Condition is a structured predicate on the parsed JSON root (PRIMITIVES-RFC P3); ANDed with the fields above.
+	Condition *ConditionSpec `json:"condition,omitempty"`
 }
 
 // PathEq pairs a path or key with an expected string value.
@@ -330,6 +332,11 @@ type GuardSpec struct {
 	RequireAnyFields       []string        `json:"requireAnyFields,omitempty"`
 	RequireVars            []string        `json:"requireVars,omitempty"`
 	RequireBulletsOrVars   []string        `json:"requireBulletsOrVars,omitempty"`
+
+	// Structured post-parse conditions on the parsed root (PRIMITIVES-RFC P3). Vars are not resolved yet,
+	// so `var` / `valueVar` are rejected by the compiler here.
+	RejectWhen  []ConditionSpec `json:"rejectWhen,omitempty"`  // reject when any condition holds
+	RequireWhen []ConditionSpec `json:"requireWhen,omitempty"` // reject unless every condition holds
 }
 
 // ArrayFieldGate requires `ArrayPath` to be an array and (if non-empty) its first element's `Field` to be truthy.
@@ -511,15 +518,24 @@ type StepSpec struct {
 	Unit     *UnitFormatSpec     `json:"unit,omitempty"`
 }
 
-// ConditionSpec defines a typed comparison predicate for `when` and `filter`.
+// ConditionSpec defines a typed comparison predicate for `when`, `filter`, guards and variants (PRIMITIVES-RFC P3).
+//
+// A leaf compares one target against `value` / `values` / `num` / `valueVar`. A group sets `all` and/or `any`
+// (and no `op`): every `all` child must hold and, when `any` is set, at least one `any` child. `not` negates
+// either form. Groups nest at most MaxConditionDepth deep with at most MaxConditionLeaves leaves.
 type ConditionSpec struct {
-	Field      string   `json:"field,omitempty"` // dot-path on item/object; empty tests current value
-	Var        string   `json:"var,omitempty"`   // variable name to test instead of current value
-	Op         string   `json:"op"`              // "equals", "notEquals", "in", "notIn", "contains", "prefix", "notPrefix", "suffix", "notSuffix", "gt", "gte", "lt", "lte", "exists", "truthy"
-	Value      string   `json:"value,omitempty"`
+	Field      string   `json:"field,omitempty"`    // dot-path on item/object; empty tests current value
+	Var        string   `json:"var,omitempty"`      // variable name to test instead of current value
+	Op         string   `json:"op,omitempty"`       // see ValidConditionOp
+	Value      string   `json:"value,omitempty"`    // literal right-hand side (RE2 pattern for `matches`)
+	ValueVar   string   `json:"valueVar,omitempty"` // right-hand side read from a variable instead of `value`
 	Values     []string `json:"values,omitempty"`
 	Num        *float64 `json:"num,omitempty"`
 	IgnoreCase bool     `json:"ignoreCase,omitempty"`
+	Not        bool     `json:"not,omitempty"`
+
+	All []ConditionSpec `json:"all,omitempty"`
+	Any []ConditionSpec `json:"any,omitempty"`
 }
 
 // DateFormatSpec configures deterministic locale-independent date formatting (`#2`).

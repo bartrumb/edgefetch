@@ -18,8 +18,8 @@ Extracts iTunes Lookup JSON for podcast metadata and Apple Podcasts HTML schema:
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `podcasts-apple-lookup` | hosts: `itunes.apple.com`, equals: `/lookup`, query: `id` | `legacy/apple_podcast_lookup_json` ([wave2dFormatApplePodcastLookupJSON](../../../wave2d_media_video.go#L987-L1108)) | Migrate me: `needs-primitive:array-filter` — Emits typed numeric episodeCount (int) in records[] and separates results[0] collection metadata from results[1:] episode rows. |
-| `html` | `podcasts-apple-lookup` | hosts: `podcasts.apple.com` | `legacy/podcasts_apple_html` ([wave2dRunApplePodcastsHTML](../../../wave2d_media_video.go#L1925-L2109)) | `needs-code:complex-graph-or-state-machine` — Twin-first Apple Podcasts lookup adapter with custom hydration parser and no HTML fixture. |
+| `twin` | `podcasts-apple-lookup` | hosts: `itunes.apple.com`, equals: `/lookup`, query: `id` | `legacy/apple_podcast_lookup_json` ([wave2dFormatApplePodcastLookupJSON](../../../wave2d_media_video.go#L874-L995)) | Migrate me: `needs-primitive:array-filter` — Emits typed numeric episodeCount (int) in records[] and separates results[0] collection metadata from results[1:] episode rows. |
+| `html` | `podcasts-apple-lookup` | hosts: `podcasts.apple.com` | `legacy/podcasts_apple_html` ([wave2dRunApplePodcastsHTML](../../../wave2d_media_video.go#L1812-L1996)) | `needs-code:complex-graph-or-state-machine` — Twin-first Apple Podcasts lookup adapter with custom hydration parser and no HTML fixture. |
 
 ## Fixtures & Testing
 

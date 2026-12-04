@@ -140,7 +140,7 @@ export const VALID_JSON_MODES = new Set([
   'national_archives_json', 'ncaa_espn_json', 'nces_ipeds_json', 'neogov_json',
   'newsletter_ghost_json', 'nhl_api_json', 'nih_reporter_json', 'noaa_ncei_cdo_json', 'noaa_tides_json',
   'nostr_relay_json', 'notion_public_site', 'nppes_npi_json', 'nps_json', 'nsf_awards_json',
-  'nuget_registration', 'nyt_api_json', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
+  'nuget_registration', 'okendo_reviews', 'open_icecat_json', 'open_vsx_json',
   'openapi_postman_json', 'opencorporates_json', 'opendatasoft_dataset_json', 'opendatasoft_records_json',
   'opengov_json', 'openstreetmap_json', 'orcid_json', 'packagephobia_json', 'paycom_json', 'paylocity_feed',
   'peertube_json', 'podcast_index_json', 'powerreviews_reviews', 'primegov_json', 'product_hunt_json',
@@ -221,14 +221,20 @@ export const DSL_V2_CONDITION_OPS = new Set([
   'equals', 'notEquals', 'in', 'notIn', 'contains',
   'prefix', 'notPrefix', 'suffix', 'notSuffix',
   'gt', 'gte', 'lt', 'lte', 'exists', 'truthy',
+  'matches', 'lenEq', 'lenGte', 'lenLte',
 ]);
+
+// PRIMITIVES-RFC P3 bounds (mirrors dsl.MaxConditionDepth / MaxConditionLeaves / MaxConditionRegexBytes).
+export const DSL_V2_CONDITION_MAX_DEPTH = 3;
+export const DSL_V2_CONDITION_MAX_LEAVES = 16;
+export const DSL_V2_CONDITION_MAX_REGEX_BYTES = 512;
 
 export const DSL_V2_SCHEMA_KEYS = {
   spec: new Set(['dsl', 'guard', 'variants', 'source', 'collections', 'vars', 'emit', 'fallback']),
   variant: new Set(['when', 'extract']),
   shapePredicate: new Set([
     'hasPath', 'hasAnyPath', 'nonEmptyObjectPaths', 'pathEquals', 'isArray', 'checkRootArray', 'nonEmptyArray',
-    'jsonLdType', 'cssExists', 'probeContains', 'urlPathPrefix', 'urlContains', 'paramEquals',
+    'jsonLdType', 'cssExists', 'probeContains', 'urlPathPrefix', 'urlContains', 'paramEquals', 'condition',
   ]),
   pathEq: new Set(['path', 'value']),
   source: new Set(['kind', 'json', 'html', 'hydration', 'xml', 'delimited', 'text']),
@@ -261,7 +267,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   guard: new Set([
     'requireAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
-    'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars',
+    'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen',
   ]),
   arrayFieldGate: new Set(['arrayPath', 'field']),
   objectEntries: new Set(['paths', 'keyField']),
@@ -269,7 +275,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
-  condition: new Set(['field', 'var', 'op', 'value', 'values', 'num', 'ignoreCase']),
+  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase', 'not', 'all', 'any']),
   fieldPrefixFilter: new Set(['field', 'prefix']),
   fieldSuffixesFilter: new Set(['field', 'suffixes']),
   tagFilterParam: new Set(['param', 'skipIfEquals', 'tagsField']),
@@ -529,6 +535,13 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
     if (spec.guard.requireArrayItemField !== undefined) {
       assertKeysFn(spec.guard.requireArrayItemField, DSL_V2_SCHEMA_KEYS.arrayFieldGate, `${ctxPath}.guard.requireArrayItemField`);
     }
+    for (const key of ['rejectWhen', 'requireWhen']) {
+      if (spec.guard[key] === undefined) continue;
+      if (!Array.isArray(spec.guard[key])) throw new Error(`${ctxPath}.guard.${key}: must be an array of conditions`);
+      for (const [i, c] of spec.guard[key].entries()) {
+        validateConditionV2(c, `${ctxPath}.guard.${key}[${i}]`, assertKeysFn, meta, { allowVars: false });
+      }
+    }
   }
 
   if (spec.variants !== undefined) {
@@ -543,6 +556,9 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
       }
       if (v.when.paramEquals !== undefined) {
         assertKeysFn(v.when.paramEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.variants[${vi}].when.paramEquals`);
+      }
+      if (v.when.condition !== undefined) {
+        validateConditionV2(v.when.condition, `${ctxPath}.variants[${vi}].when.condition`, assertKeysFn, meta, { allowVars: false });
       }
       validateDslV2Spec(v.extract, `${ctxPath}.variants[${vi}].extract`, assertKeysFn, depth + 1, meta);
     }
@@ -1001,12 +1017,55 @@ function validateParallelArraysV2(pa, ctxPath, assertKeysFn) {
   }
 }
 
-function validateConditionV2(cond, ctxPath, assertKeysFn, meta) {
+export function validateConditionV2(cond, ctxPath, assertKeysFn, meta, opts = {}) {
+  const allowVars = opts.allowVars !== false;
+  const state = opts.state ?? { leaves: 0 };
+  const depth = opts.depth ?? 0;
+  if (cond === null || typeof cond !== 'object' || Array.isArray(cond)) {
+    throw new Error(`${ctxPath}: condition must be an object`);
+  }
   assertKeysFn(cond, DSL_V2_SCHEMA_KEYS.condition, ctxPath);
+  if (depth > DSL_V2_CONDITION_MAX_DEPTH) {
+    throw new Error(`${ctxPath}: condition nesting exceeds depth ${DSL_V2_CONDITION_MAX_DEPTH}`);
+  }
+  const isGroup = (Array.isArray(cond.all) && cond.all.length > 0) || (Array.isArray(cond.any) && cond.any.length > 0);
+  if (isGroup) {
+    for (const k of ['op', 'field', 'var', 'value', 'valueVar', 'values', 'num']) {
+      if (cond[k] !== undefined) throw new Error(`${ctxPath}.${k}: an all/any group cannot also set ${k}`);
+    }
+    for (const key of ['all', 'any']) {
+      for (const [i, c] of (cond[key] ?? []).entries()) {
+        validateConditionV2(c, `${ctxPath}.${key}[${i}]`, assertKeysFn, meta, { allowVars, state, depth: depth + 1 });
+      }
+    }
+    return;
+  }
+  state.leaves += 1;
+  if (state.leaves > DSL_V2_CONDITION_MAX_LEAVES) {
+    throw new Error(`${ctxPath}: condition has more than ${DSL_V2_CONDITION_MAX_LEAVES} leaves`);
+  }
   if (typeof cond.op !== 'string' || !DSL_V2_CONDITION_OPS.has(cond.op)) {
     const hint = formatDidYouMean(cond.op, DSL_V2_CONDITION_OPS);
     const pfx = meta ? formatLocPrefix(meta.fileLabel, ctxPath, meta.locIndex, 'op', true) : `${ctxPath}.op`;
     throw new Error(`${pfx}: condition op must be one of [${[...DSL_V2_CONDITION_OPS].join(', ')}] (got "${String(cond.op)}")${hint}`);
+  }
+  if (!allowVars && (cond.var !== undefined || cond.valueVar !== undefined)) {
+    throw new Error(`${ctxPath}: var/valueVar are not available in guard or variant conditions`);
+  }
+  if (cond.valueVar !== undefined && (cond.value !== undefined || cond.num !== undefined)) {
+    throw new Error(`${ctxPath}: valueVar cannot be combined with value or num`);
+  }
+  if (cond.op === 'matches') {
+    if (cond.valueVar !== undefined) throw new Error(`${ctxPath}: matches takes a literal value pattern, not valueVar`);
+    if (typeof cond.value !== 'string' || cond.value.trim() === '') throw new Error(`${ctxPath}.value: matches requires a pattern`);
+    if (Buffer.byteLength(cond.value, 'utf8') > DSL_V2_CONDITION_MAX_REGEX_BYTES) {
+      throw new Error(`${ctxPath}.value: matches pattern exceeds ${DSL_V2_CONDITION_MAX_REGEX_BYTES} bytes`);
+    }
+  }
+  if (['lenEq', 'lenGte', 'lenLte'].includes(cond.op) && cond.num === undefined && cond.valueVar === undefined) {
+    if (cond.value === undefined || !Number.isFinite(Number(cond.value)) || String(cond.value).trim() === '') {
+      throw new Error(`${ctxPath}: ${cond.op} requires num, a numeric value, or valueVar`);
+    }
   }
 }
 
@@ -2047,7 +2106,10 @@ export function generateAdapterSchemaObject({
           guard: {
             type: 'object',
             additionalProperties: false,
-            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.guard),
+            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.guard, {
+              rejectWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
+              requireWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
+            }),
           },
           variants: {
             type: 'array',
@@ -2061,7 +2123,9 @@ export function generateAdapterSchemaObject({
                 when: {
                   type: 'object',
                   additionalProperties: false,
-                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.shapePredicate),
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.shapePredicate, {
+                    condition: { $ref: '#/$defs/DslV2Condition' },
+                  }),
                 },
               },
             },
@@ -2178,9 +2242,13 @@ export function generateAdapterSchemaObject({
       DslV2Condition: {
         type: 'object',
         additionalProperties: false,
-        required: ['op'],
+        anyOf: [{ required: ['op'] }, { required: ['all'] }, { required: ['any'] }],
         properties: propsFromSet(DSL_V2_SCHEMA_KEYS.condition, {
           op: { type: 'string', enum: [...DSL_V2_CONDITION_OPS].sort((a, b) => a.localeCompare(b)) },
+          valueVar: { type: 'string' },
+          not: { type: 'boolean' },
+          all: { type: 'array', maxItems: DSL_V2_CONDITION_MAX_LEAVES, items: { $ref: '#/$defs/DslV2Condition' } },
+          any: { type: 'array', maxItems: DSL_V2_CONDITION_MAX_LEAVES, items: { $ref: '#/$defs/DslV2Condition' } },
         }),
       },
       DslV2Filter: {

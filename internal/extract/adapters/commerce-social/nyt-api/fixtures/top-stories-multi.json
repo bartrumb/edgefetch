@@ -1,0 +1,12 @@
+{
+  "adapterId": "nyt-api",
+  "mode": "twin",
+  "inputUrl": "https://api.nytimes.com/svc/topstories/v2/science.json",
+  "expectedFetchUrl": "https://api.nytimes.com/svc/topstories/v2/science.json",
+  "mockPayload": "{\"status\":\"OK\",\"section\":\"Science\",\"num_results\":30,\"results\":[{\"title\":\"Synthetic Story One\",\"section\":\"science\",\"byline\":\"By A. Example\",\"published_date\":\"2026-11-01T05:00:00-05:00\",\"url\":\"https://www.nytimes.com/2026/11/01/science/one.html\",\"abstract\":\"First synthetic abstract.\"},{\"title\":\"Synthetic Story Two\",\"updated_date\":\"2026-11-02T06:00:00-05:00\",\"url\":\"https://www.nytimes.com/2026/11/02/science/two.html\"},{\"title\":\"Synthetic Story Three\",\"section\":\"\",\"url\":\"\"}]}",
+  "expectTitleIncludes": "Science",
+  "expectMarkdownIncludes": [
+    "Synthetic Story One",
+    "Synthetic Story Three"
+  ]
+}

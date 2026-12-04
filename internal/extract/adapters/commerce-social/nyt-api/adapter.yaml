@@ -28,8 +28,89 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-    uses: legacy/nyt_api_json
-    justification: "Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]."
+    # P3: guard.rejectWhen replaces the bespoke `status == ERROR` (case-insensitive) check.
+    dslV2:
+      variants:
+        - when: { nonEmptyArray: results }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectWhen:
+                - { field: status, op: equals, value: ERROR, ignoreCase: true }
+            source: { kind: json }
+            vars:
+              sectionName: { paths: [ section ], sliceMax: 80, trim: true }
+              titleBase: { default: "New York Times API" }
+              title: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: titleBase }
+            emit:
+              titleTemplate: "{title}"
+              sections:
+                - arrayPath: results
+                  limit: 25
+                  requireItemVar: headline
+                  failIfEmptyRows: true
+                  collectLinkVars: [ itemUrl ]
+                  itemVars:
+                    headline: { paths: [ title ], sliceMax: 280, trim: true }
+                    byline: { paths: [ byline ], sliceMax: 180, trim: true }
+                    pubDate: { paths: [ published_date, updated_date ], sliceMax: 48, trim: true }
+                    itemSection: { paths: [ section ], sliceMax: 80, trim: true }
+                    itemUrl: { paths: [ url ], sliceMax: 400, requireHttps: true }
+                    abstract: { paths: [ abstract ], sliceMax: 400, trim: true }
+                  columns:
+                    - { header: Headline, template: "{headline}" }
+                    - { header: Section, template: "{itemSection}" }
+                    - { header: Published, template: "{pubDate}" }
+                    - { header: URL, template: "{itemUrl}" }
+                  recordFields:
+                    source: nyt-api
+                    title: "{headline}"
+                    section: "{itemSection}"
+                    author: "{byline}"
+                    publishedAt: "{pubDate}"
+                    url: "{itemUrl}"
+                    abstract: "{abstract}"
+              pagination: { totalPath: num_results, totalFromCollection: true, cursorMode: offset }
+        - when: { nonEmptyArray: response.docs }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectWhen:
+                - { field: status, op: equals, value: ERROR, ignoreCase: true }
+            source: { kind: json }
+            vars:
+              sectionName: { paths: [ section ], sliceMax: 80, trim: true }
+              titleBase: { default: "New York Times API" }
+              title: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: titleBase }
+            emit:
+              titleTemplate: "{title}"
+              sections:
+                - arrayPath: response.docs
+                  limit: 25
+                  requireItemVar: headline
+                  failIfEmptyRows: true
+                  collectLinkVars: [ itemUrl ]
+                  itemVars:
+                    headline: { paths: [ headline.main ], sliceMax: 280, trim: true }
+                    byline: { paths: [ byline.original ], sliceMax: 180, trim: true }
+                    pubDate: { paths: [ pub_date ], sliceMax: 48, trim: true }
+                    itemSection: { paths: [ section_name ], sliceMax: 80, trim: true }
+                    itemUrl: { paths: [ web_url ], sliceMax: 400, requireHttps: true }
+                    abstract: { paths: [ abstract, lead_paragraph ], sliceMax: 400, trim: true }
+                  columns:
+                    - { header: Headline, template: "{headline}" }
+                    - { header: Section, template: "{itemSection}" }
+                    - { header: Published, template: "{pubDate}" }
+                    - { header: URL, template: "{itemUrl}" }
+                  recordFields:
+                    source: nyt-api
+                    title: "{headline}"
+                    section: "{itemSection}"
+                    author: "{byline}"
+                    publishedAt: "{pubDate}"
+                    url: "{itemUrl}"
+                    abstract: "{abstract}"
+              pagination: { totalPath: num_results, totalFromCollection: true, cursorMode: offset }
 
   - match:
       hosts:
@@ -50,8 +131,89 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-    uses: legacy/nyt_api_json
-    justification: "Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]."
+    # P3: guard.rejectWhen replaces the bespoke `status == ERROR` (case-insensitive) check.
+    dslV2:
+      variants:
+        - when: { nonEmptyArray: results }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectWhen:
+                - { field: status, op: equals, value: ERROR, ignoreCase: true }
+            source: { kind: json }
+            vars:
+              sectionName: { paths: [ section ], sliceMax: 80, trim: true }
+              titleBase: { default: "New York Times API" }
+              title: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: titleBase }
+            emit:
+              titleTemplate: "{title}"
+              sections:
+                - arrayPath: results
+                  limit: 25
+                  requireItemVar: headline
+                  failIfEmptyRows: true
+                  collectLinkVars: [ itemUrl ]
+                  itemVars:
+                    headline: { paths: [ title ], sliceMax: 280, trim: true }
+                    byline: { paths: [ byline ], sliceMax: 180, trim: true }
+                    pubDate: { paths: [ published_date, updated_date ], sliceMax: 48, trim: true }
+                    itemSection: { paths: [ section ], sliceMax: 80, trim: true }
+                    itemUrl: { paths: [ url ], sliceMax: 400, requireHttps: true }
+                    abstract: { paths: [ abstract ], sliceMax: 400, trim: true }
+                  columns:
+                    - { header: Headline, template: "{headline}" }
+                    - { header: Section, template: "{itemSection}" }
+                    - { header: Published, template: "{pubDate}" }
+                    - { header: URL, template: "{itemUrl}" }
+                  recordFields:
+                    source: nyt-api
+                    title: "{headline}"
+                    section: "{itemSection}"
+                    author: "{byline}"
+                    publishedAt: "{pubDate}"
+                    url: "{itemUrl}"
+                    abstract: "{abstract}"
+              pagination: { totalPath: num_results, totalFromCollection: true, cursorMode: offset }
+        - when: { nonEmptyArray: response.docs }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectWhen:
+                - { field: status, op: equals, value: ERROR, ignoreCase: true }
+            source: { kind: json }
+            vars:
+              sectionName: { paths: [ section ], sliceMax: 80, trim: true }
+              titleBase: { default: "New York Times API" }
+              title: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: titleBase }
+            emit:
+              titleTemplate: "{title}"
+              sections:
+                - arrayPath: response.docs
+                  limit: 25
+                  requireItemVar: headline
+                  failIfEmptyRows: true
+                  collectLinkVars: [ itemUrl ]
+                  itemVars:
+                    headline: { paths: [ headline.main ], sliceMax: 280, trim: true }
+                    byline: { paths: [ byline.original ], sliceMax: 180, trim: true }
+                    pubDate: { paths: [ pub_date ], sliceMax: 48, trim: true }
+                    itemSection: { paths: [ section_name ], sliceMax: 80, trim: true }
+                    itemUrl: { paths: [ web_url ], sliceMax: 400, requireHttps: true }
+                    abstract: { paths: [ abstract, lead_paragraph ], sliceMax: 400, trim: true }
+                  columns:
+                    - { header: Headline, template: "{headline}" }
+                    - { header: Section, template: "{itemSection}" }
+                    - { header: Published, template: "{pubDate}" }
+                    - { header: URL, template: "{itemUrl}" }
+                  recordFields:
+                    source: nyt-api
+                    title: "{headline}"
+                    section: "{itemSection}"
+                    author: "{byline}"
+                    publishedAt: "{pubDate}"
+                    url: "{itemUrl}"
+                    abstract: "{abstract}"
+              pagination: { totalPath: num_results, totalFromCollection: true, cursorMode: offset }
 
   - match:
       hosts:
@@ -79,8 +241,89 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-    uses: legacy/nyt_api_json
-    justification: "Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]."
+    # P3: guard.rejectWhen replaces the bespoke `status == ERROR` (case-insensitive) check.
+    dslV2:
+      variants:
+        - when: { nonEmptyArray: results }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectWhen:
+                - { field: status, op: equals, value: ERROR, ignoreCase: true }
+            source: { kind: json }
+            vars:
+              sectionName: { paths: [ section ], sliceMax: 80, trim: true }
+              titleBase: { default: "New York Times API" }
+              title: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: titleBase }
+            emit:
+              titleTemplate: "{title}"
+              sections:
+                - arrayPath: results
+                  limit: 25
+                  requireItemVar: headline
+                  failIfEmptyRows: true
+                  collectLinkVars: [ itemUrl ]
+                  itemVars:
+                    headline: { paths: [ title ], sliceMax: 280, trim: true }
+                    byline: { paths: [ byline ], sliceMax: 180, trim: true }
+                    pubDate: { paths: [ published_date, updated_date ], sliceMax: 48, trim: true }
+                    itemSection: { paths: [ section ], sliceMax: 80, trim: true }
+                    itemUrl: { paths: [ url ], sliceMax: 400, requireHttps: true }
+                    abstract: { paths: [ abstract ], sliceMax: 400, trim: true }
+                  columns:
+                    - { header: Headline, template: "{headline}" }
+                    - { header: Section, template: "{itemSection}" }
+                    - { header: Published, template: "{pubDate}" }
+                    - { header: URL, template: "{itemUrl}" }
+                  recordFields:
+                    source: nyt-api
+                    title: "{headline}"
+                    section: "{itemSection}"
+                    author: "{byline}"
+                    publishedAt: "{pubDate}"
+                    url: "{itemUrl}"
+                    abstract: "{abstract}"
+              pagination: { totalPath: num_results, totalFromCollection: true, cursorMode: offset }
+        - when: { nonEmptyArray: response.docs }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectWhen:
+                - { field: status, op: equals, value: ERROR, ignoreCase: true }
+            source: { kind: json }
+            vars:
+              sectionName: { paths: [ section ], sliceMax: 80, trim: true }
+              titleBase: { default: "New York Times API" }
+              title: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: titleBase }
+            emit:
+              titleTemplate: "{title}"
+              sections:
+                - arrayPath: response.docs
+                  limit: 25
+                  requireItemVar: headline
+                  failIfEmptyRows: true
+                  collectLinkVars: [ itemUrl ]
+                  itemVars:
+                    headline: { paths: [ headline.main ], sliceMax: 280, trim: true }
+                    byline: { paths: [ byline.original ], sliceMax: 180, trim: true }
+                    pubDate: { paths: [ pub_date ], sliceMax: 48, trim: true }
+                    itemSection: { paths: [ section_name ], sliceMax: 80, trim: true }
+                    itemUrl: { paths: [ web_url ], sliceMax: 400, requireHttps: true }
+                    abstract: { paths: [ abstract, lead_paragraph ], sliceMax: 400, trim: true }
+                  columns:
+                    - { header: Headline, template: "{headline}" }
+                    - { header: Section, template: "{itemSection}" }
+                    - { header: Published, template: "{pubDate}" }
+                    - { header: URL, template: "{itemUrl}" }
+                  recordFields:
+                    source: nyt-api
+                    title: "{headline}"
+                    section: "{itemSection}"
+                    author: "{byline}"
+                    publishedAt: "{pubDate}"
+                    url: "{itemUrl}"
+                    abstract: "{abstract}"
+              pagination: { totalPath: num_results, totalFromCollection: true, cursorMode: offset }
 
 htmlRoutes:
   - id: nyt-api

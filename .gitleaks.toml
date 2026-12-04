@@ -1,0 +1,38 @@
+# gitleaks configuration for the CI secret scan (.github/workflows/ci.yml, job `secret-scan`).
+#
+# Uses gitleaks' default rules. The only allowlist is the fixed placeholders that
+# hub/scripts/fixture-secret-redactor.mjs writes in place of real tokens when recording adapter fixtures
+# (`npm run adapter:test <id> <url> --record`), so a re-recorded fixture does not trip the scan.
+# Each placeholder is the token's prefix, the literal REDACTED marker, then `0` padding to the original length.
+# Keep these patterns in step with SECRET_PATTERNS in that script; do not add real-looking values here.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Placeholders emitted by hub/scripts/fixture-secret-redactor.mjs"
+regexTarget = "secret"
+regexes = [
+  # google_api_key: AIzaREDACTED000...
+  '''^AIzaREDACTED0*$''',
+  # sk_token: sk-REDACTED-000...
+  '''^sk-REDACTED-0*$''',
+  # github_token: ghp_REDACTED000... (also gho_/ghu_/ghs_/ghr_) and github_pat_REDACTED_000...
+  '''^gh[pousr]_REDACTED0*$''',
+  '''^github_pat_REDACTED_0*$''',
+  # aws_access_key: AKIAREDACTED0000 / ASIAREDACTED0000
+  '''^(?:AKIA|ASIA)REDACTED0*$''',
+  # slack_token: xoxb-REDACTED-000... (also xoxa/xoxp/xoxr/xoxs)
+  '''^xox[abpors]-REDACTED-0*$''',
+  # jwt: eyJREDACTED0...eyJREDACTED0...REDACTED0...
+  '''^eyJREDACTED0*\.eyJREDACTED0*\.REDACTED0*$''',
+]
+
+[[allowlists]]
+# compiled.json is generated from the adapter manifests (cd hub && npm run adapter:compile) and is a single line, so every
+# manifest change re-adds the whole line, including the public client-side read keys some manifests document
+# (PowerReviews, Builder.io). Its content is a copy of the adapter.yaml sources, which the scan still covers.
+description = "Generated single-line manifest bundle (sources are scanned)"
+paths = [
+  '''^internal/extract/manifests/compiled\.json$''',
+]

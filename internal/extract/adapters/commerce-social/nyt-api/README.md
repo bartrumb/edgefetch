@@ -18,14 +18,17 @@ Official NYT Developer API (Article Search, Top Stories, Most Popular) with NYT_
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nyt-api#twin-0` | hosts: `api.nytimes.com`, `/svc/search/v2/articlesearch.json` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L587-L693)) | Migrate me: `needs-primitive:date-format` — Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]. |
-| `twin` | `nyt-api#twin-1` | hosts: `api.nytimes.com`, `/svc/topstories/v2/{section}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L587-L693)) | Migrate me: `needs-primitive:date-format` — Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]. |
-| `twin` | `nyt-api#twin-2` | hosts: `api.nytimes.com`, `/svc/mostpopular/v2/{kind}/{period}` | `legacy/nyt_api_json` ([wave2dFormatNYTApiJSON](../../../wave2d_media_video.go#L587-L693)) | Migrate me: `needs-primitive:date-format` — Keyed NYT API (NYT_API_KEY) missing live fixtures on routes[0,2]. |
-| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | `legacy/nyt_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1572-L1704)) | Migrate me: `needs-primitive:html-select-all` — Key-gated NYT adapter delegating HTML article fallback to Go Readability engine. |
+| `twin` | `nyt-api#twin-0` | hosts: `api.nytimes.com`, `/svc/search/v2/articlesearch.json` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `nyt-api#twin-1` | hosts: `api.nytimes.com`, `/svc/topstories/v2/{section}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `nyt-api#twin-2` | hosts: `api.nytimes.com`, `/svc/mostpopular/v2/{kind}/{period}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `nyt-api` | hosts: `www.nytimes.com, nytimes.com` | `legacy/nyt_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1488-L1620)) | Migrate me: `needs-primitive:html-select-all` — Key-gated NYT adapter delegating HTML article fallback to Go Readability engine. |
 
 ## Fixtures & Testing
 
+- [`fixtures/articlesearch.json`](./fixtures/articlesearch.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/mostpopular.json`](./fixtures/mostpopular.json)
+- [`fixtures/topstories-many.json`](./fixtures/topstories-many.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nyt-api

@@ -4,9 +4,10 @@
 #   bash scripts/generate.sh          regenerate (needs Go, and `npm ci` in hub/)
 #   bash scripts/generate.sh --list   print the generated pathspecs, one per line
 #
-# Pull requests do not commit these files. CI regenerates them before it tests a pull request, and the
-# "Regenerate generated files" workflow commits them to main after each merge, so adapter pull requests stop
-# conflicting with each other on compiled.json and the inventory. To drop generated changes from a branch:
+# Pull requests do not commit these files. CI regenerates them before it tests a pull request, so adapter pull requests
+# stop conflicting with each other on compiled.json and the inventory. Fresh copies reach main only through the
+# maintainer's chore/regen-<sha> pull requests (scripts/regen-pr.sh); the "Report stale generated files" workflow warns
+# after each push to main when one is due. To drop generated changes from a branch:
 #   git fetch origin main && git restore --source=origin/main --staged --worktree -- $(bash scripts/generate.sh --list)
 # (restore also removes generated files the branch added, such as a new adapter's README.)
 set -euo pipefail

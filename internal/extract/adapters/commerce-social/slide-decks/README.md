@@ -20,8 +20,8 @@ Extracts SpeakerDeck presentations via public oEmbed JSON and slide transcripts 
 |---|---|---|---|---|
 | `twin` | `slide-decks#twin-0` | hosts: `speakerdeck.com, www.speakerdeck.com`, `/{user}/{deck}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `slide-decks#twin-1` | hosts: `speakerdeck.com, www.speakerdeck.com`, equals: `/oembed.json` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `slide-decks` | hosts: `slideshare.net, www.slideshare.net` | `legacy/slideshare_html` ([wave2dSportsExtractSlideShareHTML](../../../wave2d_sports_misc.go#L1565-L1697)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first SlideShare transcript and slide metadata parser without standalone HTML fixture. |
-| `html` | `slide-decks` | hosts: `speakerdeck.com, www.speakerdeck.com` | `legacy/speakerdeck_html` ([wave2dSportsExtractSpeakerDeckHTML](../../../wave2d_sports_misc.go#L1699-L1796)) | Migrate me: `needs-primitive:html-select-all` — Twin-first Speaker Deck talk slide parser without standalone HTML fixture. |
+| `html` | `slide-decks` | hosts: `slideshare.net, www.slideshare.net` | `legacy/slideshare_html` ([wave2dSportsExtractSlideShareHTML](../../../wave2d_sports_misc.go#L1484-L1616)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first SlideShare transcript and slide metadata parser without standalone HTML fixture. |
+| `html` | `slide-decks` | hosts: `speakerdeck.com, www.speakerdeck.com` | `legacy/speakerdeck_html` ([wave2dSportsExtractSpeakerDeckHTML](../../../wave2d_sports_misc.go#L1618-L1715)) | Migrate me: `needs-primitive:html-select-all` — Twin-first Speaker Deck talk slide parser without standalone HTML fixture. |
 
 ## Fixtures & Testing
 

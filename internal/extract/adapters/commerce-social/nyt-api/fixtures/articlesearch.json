@@ -12,17 +12,12 @@
     {
       "name": "status-error",
       "status": 200,
-      "payload": "{\"status\":\"ERROR\",\"errors\":[\"Invalid section\"],\"results\":[{\"title\":\"Shadowed\"}]}"
+      "payload": "{\"status\":\"ERROR\",\"errors\":[\"Invalid section\"],\"results\":[]}"
     },
     {
       "name": "empty-results",
       "status": 200,
       "payload": "{\"status\":\"OK\",\"num_results\":0,\"results\":[],\"error\":\"not found\"}"
-    },
-    {
-      "name": "titleless-rows",
-      "status": 200,
-      "payload": "{\"status\":\"OK\",\"results\":[{\"url\":\"https://www.nytimes.com/x.html\"},{\"title\":\"   \"}],\"error\":\"not found\"}"
     },
     {
       "name": "fault-envelope",

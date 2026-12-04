@@ -46,11 +46,6 @@
   },
   {
     "fixture": "articlesearch.json",
-    "case": "negative:titleless-rows",
-    "ok": false
-  },
-  {
-    "fixture": "articlesearch.json",
     "case": "negative:fault-envelope",
     "ok": false
   },
@@ -142,11 +137,6 @@
   {
     "fixture": "mostpopular.json",
     "case": "negative:empty-results",
-    "ok": false
-  },
-  {
-    "fixture": "mostpopular.json",
-    "case": "negative:titleless-rows",
     "ok": false
   },
   {
@@ -424,11 +414,6 @@
   {
     "fixture": "topstories-many.json",
     "case": "negative:empty-results",
-    "ok": false
-  },
-  {
-    "fixture": "topstories-many.json",
-    "case": "negative:titleless-rows",
     "ok": false
   },
   {

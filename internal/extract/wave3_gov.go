@@ -123,7 +123,6 @@ func RunWave3GovHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
 func IsWave3GovJSONMode(mode string) bool {
 	switch mode {
 	case "civicclerk_json",
-		"primegov_json",
 		"tyler_energov_json",
 		"opengov_json",
 		"arcgis_hub_json",
@@ -153,8 +152,6 @@ func FormatWave3GovJSONDoc(mode string, raw []byte, params map[string]string, or
 	switch mode {
 	case "civicclerk_json":
 		doc, handled = wave3GovFormatCivicClerkJSON(parsed, origURL)
-	case "primegov_json":
-		doc, handled = wave3GovFormatPrimeGovJSON(parsed, origURL)
 	case "tyler_energov_json":
 		doc, handled = wave3GovFormatEnerGovJSON(parsed, origURL)
 	case "opengov_json":
@@ -1344,101 +1341,7 @@ func wave3GovExtractCivicClerkHTML(rawHTML, probeLower, baseURL, extractorID str
 	}
 }
 
-// ── #206 PrimeGov (`primegov_json` & `primegov_html`) ────────────────────────────────────────────
-
-func wave3GovFormatPrimeGovJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var arr []any
-	if a := wave3GovSlice(parsed); a != nil {
-		arr = a
-	} else if obj := wave3GovMap(parsed); obj != nil {
-		if waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
-			return nil, false
-		}
-		for _, k := range []string{"value", "data", "meetings", "items"} {
-			if sub := wave3GovSlice(obj[k]); sub != nil {
-				arr = sub
-				break
-			}
-		}
-	}
-	if len(arr) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-	for _, el := range arr {
-		m := wave3GovMap(el)
-		if m == nil {
-			continue
-		}
-		title := wave3GovFirstNonEmpty(
-			wave3GovPlain(m["title"], 220),
-			wave3GovPlain(m["meetingName"], 220),
-			wave3GovPlain(m["committeeName"], 220),
-		)
-		if title == "" {
-			continue
-		}
-		dt := wave3GovFirstNonEmpty(wave3GovPlain(m["dateTime"], 48), wave3GovPlain(m["meetingDate"], 48), wave3GovPlain(m["date"], 48))
-		committee := wave3GovPlain(m["committeeName"], 160)
-		agendaURL := SanitizeSchemaHTTPSURL(wave3GovStringVal(m["agendaUrl"]), origURL)
-		if agendaURL != "" {
-			wave3GovAddLink(&links, seen, agendaURL, origURL)
-		}
-		rec := map[string]any{
-			"source": "primegov",
-			"title":  title,
-		}
-		if id := wave3GovPlain(m["id"], 32); id != "" {
-			rec["id"] = id
-		}
-		if dt != "" {
-			rec["date"] = dt
-		}
-		if committee != "" {
-			rec["committee"] = committee
-		}
-		if agendaURL != "" {
-			rec["url"] = agendaURL
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	host := waveCommonHostOf(origURL)
-	docTitle := "PrimeGov Upcoming Meetings"
-	if host != "" {
-		docTitle = "PrimeGov Meetings (" + host + ")"
-	}
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(docTitle)
-	md.WriteString("\n\n| Meeting | Date | Committee |\n|---|---|---|\n")
-	capped, total, ret, trunc := wave3GovCapRecords(recs, len(arr))
-	for _, r := range capped {
-		md.WriteString("| ")
-		md.WriteString(wave3GovMDCell(wave3GovStringVal(r["title"])))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["date"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["committee"]), "-")))
-		md.WriteString(" |\n")
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:     docTitle,
-		Markdown:  md.String(),
-		Links:     links,
-		Records:   capped,
-		Total:     total,
-		Returned:  ret,
-		Truncated: trunc,
-	}, true
-}
+// ── #206 PrimeGov (`primegov_html`; the JSON twins are `dsl: 2`) ────────────────────────────────────────────
 
 func wave3GovExtractPrimeGovHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	h1 := waveCommonExtractH1(rawHTML)

@@ -287,10 +287,7 @@ func TestWave3GovJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("civicclerk_json failed: ok=%v raw=%s", okCC, rawCC)
 	}
 
-	// 2. #206 PrimeGov, #210 EnerGov, #211 OpenGov JSON
-	if rawPG, okPG := FormatWave3GovJSONMode("primegov_json", []byte(`[{"id":1,"title":"City Council","dateTime":"2026-12-08T09:00:00","committeeName":"Council"}]`), nil, "https://okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings"); !okPG || !strings.Contains(rawPG, "City Council") {
-		t.Fatalf("primegov_json failed: ok=%v raw=%s", okPG, rawPG)
-	}
+	// 2. #210 EnerGov, #211 OpenGov JSON (#206 PrimeGov JSON is `dsl: 2`, covered by the batch-1 goldens)
 	if rawEGJ, okEGJ := FormatWave3GovJSONMode("tyler_energov_json", []byte(`{"Result":{"Entities":[{"CaseNumber":"BLDR-2026-0412","CaseType":"Building","CaseStatus":"Issued","AddressDisplay":"1015 Cultural Park Blvd"}]}}`), nil, "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/permits"); !okEGJ || !strings.Contains(rawEGJ, "BLDR-2026-0412") {
 		t.Fatalf("tyler_energov_json failed: ok=%v raw=%s", okEGJ, rawEGJ)
 	}

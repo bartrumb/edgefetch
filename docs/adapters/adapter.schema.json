@@ -380,6 +380,7 @@
             "legacy/apis_guru_html",
             "legacy/apis_guru_json",
             "legacy/apis_guru_list_bounded",
+            "legacy/apple_podcast_lookup_json",
             "legacy/arc_xp_ans",
             "legacy/arc_xp_html",
             "legacy/arcgis_hub_html",
@@ -398,6 +399,7 @@
             "legacy/beehiiv_api_json",
             "legacy/bentobox_html",
             "legacy/bestbuy_json",
+            "legacy/bgp_asn_ripe_json",
             "legacy/bgp_he_html",
             "legacy/bicycle_brake_docs_html",
             "legacy/bicycle_tire_specs_html",
@@ -521,6 +523,7 @@
             "legacy/courtlistener_v4_json",
             "legacy/coveo",
             "legacy/coveo_html",
+            "legacy/coverart_archive_json",
             "legacy/cpsc_ebike_battery_html",
             "legacy/cpsc_ebike_incidents_html",
             "legacy/cpsc_ebike_incidents_json",
@@ -1076,6 +1079,7 @@
             "legacy/jsonMode:anaconda_json",
             "legacy/jsonMode:ansible_galaxy_json",
             "legacy/jsonMode:apis_guru_json",
+            "legacy/jsonMode:apple_podcast_lookup_json",
             "legacy/jsonMode:arc_xp_ans",
             "legacy/jsonMode:arcgis_hub_json",
             "legacy/jsonMode:artifact_hub_json",
@@ -1084,6 +1088,7 @@
             "legacy/jsonMode:bazaarvoice_reviews",
             "legacy/jsonMode:beehiiv_api_json",
             "legacy/jsonMode:bestbuy_json",
+            "legacy/jsonMode:bgp_asn_ripe_json",
             "legacy/jsonMode:bike_index_json",
             "legacy/jsonMode:bikereg_json",
             "legacy/jsonMode:biorxiv_medrxiv_json",
@@ -1117,6 +1122,7 @@
             "legacy/jsonMode:coursedog_json",
             "legacy/jsonMode:courtlistener_v4_json",
             "legacy/jsonMode:coveo",
+            "legacy/jsonMode:coverart_archive_json",
             "legacy/jsonMode:cpsc_ebike_incidents_json",
             "legacy/jsonMode:cve_org_json",
             "legacy/jsonMode:dailymed_list_json",
@@ -1812,6 +1818,7 @@
             "legacy/ansible_galaxy_json",
             "legacy/apis_guru_json",
             "legacy/apis_guru_list_bounded",
+            "legacy/apple_podcast_lookup_json",
             "legacy/arc_xp_ans",
             "legacy/arcgis_hub_json",
             "legacy/artifact_hub_json",
@@ -1820,6 +1827,7 @@
             "legacy/bazaarvoice_reviews",
             "legacy/beehiiv_api_json",
             "legacy/bestbuy_json",
+            "legacy/bgp_asn_ripe_json",
             "legacy/big_cartel_json",
             "legacy/bigcommerce_sitemap",
             "legacy/bike_index_json",
@@ -1885,6 +1893,7 @@
             "legacy/coursedog_json",
             "legacy/courtlistener_v4_json",
             "legacy/coveo",
+            "legacy/coverart_archive_json",
             "legacy/cpsc_ebike_incidents_json",
             "legacy/cve_org_json",
             "legacy/dailymed_list_json",
@@ -1969,6 +1978,7 @@
             "legacy/jsonMode:anaconda_json",
             "legacy/jsonMode:ansible_galaxy_json",
             "legacy/jsonMode:apis_guru_json",
+            "legacy/jsonMode:apple_podcast_lookup_json",
             "legacy/jsonMode:arc_xp_ans",
             "legacy/jsonMode:arcgis_hub_json",
             "legacy/jsonMode:artifact_hub_json",
@@ -1977,6 +1987,7 @@
             "legacy/jsonMode:bazaarvoice_reviews",
             "legacy/jsonMode:beehiiv_api_json",
             "legacy/jsonMode:bestbuy_json",
+            "legacy/jsonMode:bgp_asn_ripe_json",
             "legacy/jsonMode:bike_index_json",
             "legacy/jsonMode:bikereg_json",
             "legacy/jsonMode:biorxiv_medrxiv_json",
@@ -2010,6 +2021,7 @@
             "legacy/jsonMode:coursedog_json",
             "legacy/jsonMode:courtlistener_v4_json",
             "legacy/jsonMode:coveo",
+            "legacy/jsonMode:coverart_archive_json",
             "legacy/jsonMode:cpsc_ebike_incidents_json",
             "legacy/jsonMode:cve_org_json",
             "legacy/jsonMode:dailymed_list_json",
@@ -4018,6 +4030,7 @@
             "anaconda_json",
             "ansible_galaxy_json",
             "apis_guru_json",
+            "apple_podcast_lookup_json",
             "arc_xp_ans",
             "arcgis_hub_json",
             "artifact_hub_json",
@@ -4026,6 +4039,7 @@
             "bazaarvoice_reviews",
             "beehiiv_api_json",
             "bestbuy_json",
+            "bgp_asn_ripe_json",
             "bike_index_json",
             "bikereg_json",
             "biorxiv_medrxiv_json",
@@ -4059,6 +4073,7 @@
             "coursedog_json",
             "courtlistener_v4_json",
             "coveo",
+            "coverart_archive_json",
             "cpsc_ebike_incidents_json",
             "cve_org_json",
             "dailymed_list_json",
@@ -5185,13 +5200,6 @@
             "preserveBodyLinksFromVar": {},
             "publishedTimeVar": {},
             "recordFields": {},
-            "recordTypes": {
-              "type": "object",
-              "maxProperties": 64,
-              "additionalProperties": {
-                "$ref": "#/$defs/DslV2RecordType"
-              }
-            },
             "sections": {
               "type": "array",
               "items": {
@@ -5233,13 +5241,6 @@
                   "objectEntries": {},
                   "parallelArrays": {},
                   "recordFields": {},
-                  "recordTypes": {
-                    "type": "object",
-                    "maxProperties": 64,
-                    "additionalProperties": {
-                      "$ref": "#/$defs/DslV2RecordType"
-                    }
-                  },
                   "requireItemVar": {},
                   "singleObjectPath": {},
                   "sort": {},
@@ -5450,47 +5451,6 @@
           }
         }
       }
-    },
-    "DslV2RecordType": {
-      "oneOf": [
-        {
-          "type": "string",
-          "enum": [
-            "string",
-            "int",
-            "number",
-            "bool",
-            "array"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "type": {
-              "type": "string",
-              "enum": [
-                "string",
-                "int",
-                "number",
-                "bool",
-                "array"
-              ]
-            },
-            "path": {
-              "type": "string",
-              "maxLength": 256
-            },
-            "sep": {
-              "type": "string",
-              "maxLength": 16
-            },
-            "keepEmpty": {
-              "type": "boolean"
-            }
-          }
-        }
-      ]
     },
     "DslV2BulletSpec": {
       "type": "object",

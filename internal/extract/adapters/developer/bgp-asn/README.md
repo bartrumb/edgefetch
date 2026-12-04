@@ -18,13 +18,12 @@ Extracts BGP ASN overview and prefix announcements from RIPEstat JSON APIs and H
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bgp-asn` | hosts: `stat.ripe.net`, prefix: `/data/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bgp-asn` | hosts: `bgp.he.net` | `legacy/bgp_he_html` ([wave3SecExtractBGPHEHTML](../../../wave3_security_intel.go#L3108-L3168)) | Migrate me: `needs-primitive:html-table-kv` — Slices >4 MiB bgp.he.net HTML under 50ms and enforces full-document word-boundary Invalid AS rejection past 64 KiB. |
+| `twin` | `bgp-asn` | hosts: `stat.ripe.net`, prefix: `/data/` | `legacy/bgp_asn_ripe_json` ([wave3SecFormatBGPASNRipeJSON](../../../wave3_security_intel.go#L3084-L3184)) | Migrate me: `already-expressible` — Emits typed announced: bool records and merges RIPEstat ASN overview and prefix announcement shapes. |
+| `html` | `bgp-asn` | hosts: `bgp.he.net` | `legacy/bgp_he_html` ([wave3SecExtractBGPHEHTML](../../../wave3_security_intel.go#L3213-L3273)) | Migrate me: `needs-primitive:html-table-kv` — Slices >4 MiB bgp.he.net HTML under 50ms and enforces full-document word-boundary Invalid AS rejection past 64 KiB. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
-- [`fixtures/prefixes.json`](./fixtures/prefixes.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bgp-asn

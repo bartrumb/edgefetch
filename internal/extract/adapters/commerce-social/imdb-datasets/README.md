@@ -19,8 +19,8 @@ Bounded Range-streaming TSV sample extractor for datasets.imdbws.com *.tsv.gz ar
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `imdb-datasets` | hosts: `datasets.imdbws.com`, `/{datasetFile}` | `legacy/imdb_datasets_tsv` ([FormatWave3MediaLyricsTextDoc](../../../wave3_media_lyrics.go#L397-L409)) | Migrate me: `needs-primitive:csv-tsv-table` — Parses arbitrary dynamic TSV header columns on datasets.imdbws.com and emits typed boolean nonCommercialLicense in records[]. |
-| `html` | `imdb-datasets` | hosts: `developer.imdb.com, data.imdb.com` | `legacy/imdb_datasets_html` ([wave3MediaExtractIMDbDatasetsHTML](../../../wave3_media_lyrics.go#L1100-L1197)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first IMDb TSV adapter emitting boolean nonCommercialLicense records without HTML fixture. |
+| `twin` | `imdb-datasets` | hosts: `datasets.imdbws.com`, `/{datasetFile}` | `legacy/imdb_datasets_tsv` ([FormatWave3MediaLyricsTextDoc](../../../wave3_media_lyrics.go#L400-L412)) | Migrate me: `needs-primitive:csv-tsv-table` — Parses arbitrary dynamic TSV header columns on datasets.imdbws.com and emits typed boolean nonCommercialLicense in records[]. |
+| `html` | `imdb-datasets` | hosts: `developer.imdb.com, data.imdb.com` | `legacy/imdb_datasets_html` ([wave3MediaExtractIMDbDatasetsHTML](../../../wave3_media_lyrics.go#L1103-L1200)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first IMDb TSV adapter emitting boolean nonCommercialLicense records without HTML fixture. |
 
 ## Fixtures & Testing
 

@@ -43,6 +43,7 @@ import {
   decodePackEnvelope,
   getActiveAdapterPackHealthStatus,
   getActiveAdapterPackSeq,
+  loadVerifiedAdapterPackBytes,
   maybeSyncRemoteAdapterPack,
   queryWasmAdapterPackStatus,
   resetAdapterPackStateForTests,
@@ -93,11 +94,44 @@ function toBase64Url(bytes: Uint8Array): string {
     .replace(/=+$/, '');
 }
 
-const baselineRequiredFormatters: string[] = (() => {
-  const validVec = vectorsFixture.vectors.find((v) => v.id === 'valid');
-  const dec = validVec ? decodePackEnvelope(validVec.envelopeJson) : null;
-  return dec?.envelope?.requiredFormatters ?? [];
-})();
+// pack_vectors.json is signed against this frozen synthetic baseline, not the live compiled.json, so adapter PRs
+// never invalidate it. Every load of a vector passes it as the narrow-only / match-capture baseline.
+const vectorBaselinePath = resolve(hubRoot, '..', 'internal', 'packverify', 'testdata', 'pack_vectors_baseline.json');
+const vectorBaseline = JSON.parse(readFileSync(vectorBaselinePath, 'utf8')) as CompiledManifestBundle;
+const vectorLoadOpts = { now: vectorsFixture.now, testNarrowingBaselineManifests: vectorBaseline.manifests };
+
+// The packs signed below are built from the live compiled.json, so they must declare the live formatter list.
+// Ask Go (WASM) for it rather than re-deriving it in TypeScript: a pack that declares no formatters is rejected at
+// the formatter gate with the full list in `missingFormatters`. The duplicated manifest makes the probe fail
+// validation even if no formatter is required, so it can never activate.
+let liveRequiredFormattersCache: string[] | null = null;
+function liveRequiredFormatters(): string[] {
+  if (liveRequiredFormattersCache) return liveRequiredFormattersCache;
+  const probeManifests = [...baselineBundle.manifests, baselineBundle.manifests[0]];
+  const rawJsonBytes = utf8Encoder.encode(JSON.stringify({ version: baselineBundle.version, manifests: probeManifests }));
+  const probe = loadVerifiedAdapterPackBytes(
+    rawJsonBytes,
+    {
+      schemaVersion: 1,
+      packVersion: 'formatter-probe',
+      packSeq: Number.MAX_SAFE_INTEGER,
+      gitTag: 'formatter-probe',
+      issuedAt: '2026-12-02T06:00:00Z',
+      expiresAt: '2027-03-02T06:00:00Z',
+      minEngineVersion: '2.8.43',
+      maxDslVersion: 2,
+      requiredFormatters: [],
+      approvedHostMatchChanges: [],
+      payloadSha256: '0'.repeat(64),
+      payloadBytes: rawJsonBytes.byteLength,
+      signatures: [],
+    },
+    { now: '2026-12-15T12:00:00Z' },
+  );
+  assert.notEqual(probe.status, 'activated', 'formatter probe pack must never activate');
+  liveRequiredFormattersCache = probe.status === 'skipped_missing_formatter' ? (probe.missingFormatters ?? []) : [];
+  return liveRequiredFormattersCache;
+}
 
 async function generateWebCryptoEd25519TestSigner(kid: string) {
   const kp = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as CryptoKeyPair;
@@ -132,7 +166,7 @@ async function generateWebCryptoEd25519TestSigner(kid: string) {
         expiresAt: opts?.expiresAt ?? '2027-03-02T06:00:00Z',
         minEngineVersion: '2.8.43',
         maxDslVersion: 2,
-        requiredFormatters: baselineRequiredFormatters,
+        requiredFormatters: liveRequiredFormatters(),
         approvedHostMatchChanges: opts?.approvedHostMatchChanges ?? [],
         payloadSha256,
         payloadBytes: rawJsonBytes.byteLength,
@@ -219,7 +253,7 @@ test('PACKS-2: Shared cross-language pack_vectors.json executes identically in C
       );
 
       const gzBytes = new Uint8Array(Buffer.from(vec.payloadGzipBase64, 'base64'));
-      const res = await verifyAndLoadAdapterPack(gzBytes, vec.envelopeJson, { now: vectorsFixture.now });
+      const res = await verifyAndLoadAdapterPack(gzBytes, vec.envelopeJson, vectorLoadOpts);
 
       assert.equal(res.ok, vec.expectedOk, `[${vec.id}] expected ok=${vec.expectedOk}, got ${JSON.stringify(res)}`);
       assert.equal(
@@ -627,7 +661,7 @@ test('PACKS-4: Two-State Expiry Rule (0 WASM calls on /health) and first-class p
     const actRes = await verifyAndLoadAdapterPack(
       new Uint8Array(Buffer.from(validVec.payloadGzipBase64, 'base64')),
       validVec.envelopeJson,
-      { now: vectorsFixture.now },
+      vectorLoadOpts,
     );
     assert.equal(actRes.ok, true);
     assert.equal(actRes.activePackSeq, 1042);

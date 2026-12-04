@@ -23,7 +23,8 @@ Extracts YC company profiles, founders, batches, and open roles from ycombinator
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-company.json`](./fixtures/html-company.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ycombinator

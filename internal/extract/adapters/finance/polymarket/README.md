@@ -21,7 +21,7 @@ Upgrades polymarket.com/event/<slug> pages to gamma-api.polymarket.com JSON with
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- polymarket

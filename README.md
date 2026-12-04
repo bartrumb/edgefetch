@@ -97,7 +97,7 @@ When an API is disallowed by `robots.txt`, the adapter reads the robots-allowed 
 ## Known Limitations
 
 - **No bypassing.** Pages behind logins, CAPTCHAs or anti-bot challenges come back as `blocked` with a suggestion (an official API or feed when one exists), not as content.
-- **Open-web search needs your own engine.** `search` queries the providers you configure (Serper, Brave, Tavily, a self-hosted SearXNG, and others), so result quality follows those engines. With none configured, open-web queries return `search_providers_not_configured`; only site-scoped queries (`site:example.com`, answered from the site's sitemap and `/llms.txt`), Wikipedia lookups and your own indexed collections still work.
+- **Open-web search needs your own engine.** `search` queries the providers you configure (Serper, Brave, Tavily, a self-hosted SearXNG, and others), so result quality follows those engines. With none configured, open-web queries return `503 search_backend_unavailable` (`retryable: true`; the server log names the settings to add); only site-scoped queries (`site:example.com`, answered from the site's sitemap and `/llms.txt`), Wikipedia lookups and your own indexed collections still work.
 - **Politeness costs latency on some hosts.** A site whose `robots.txt` sets a long `Crawl-delay` is paced to that delay. EdgeFetch skips optional `/llms.txt` probes on those hosts, but the page fetch itself still waits.
 - **Very large npm packages.** When a package's full registry document exceeds 4 MiB, the npm adapter falls back to the per-version document, which has no README.
 - **JavaScript-heavy pages need a browser node.** The standalone binary renders with headless Chromium only when Chromium is installed (`edgefetch doctor` checks it).

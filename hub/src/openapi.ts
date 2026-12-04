@@ -959,6 +959,11 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
                 'Normalized job postings or batch verification statuses. Search responses carry `coverage` (`none` | `partial` | `full`) and `complete`: `count: 0` with `coverage: "none"` means no board could be read, not that no roles exist.',
               content: jsonContent(schemaRef('JobsResponse')),
             },
+            '503': {
+              description:
+                'Search mode needed the job-board web search and it was unavailable: `{ ok: false, error: "search_backend_unavailable", retryable: true }`. Retry later or pass `company` / `domains`.',
+              content: jsonContent(schemaRef('ErrorResponse')),
+            },
             ...standardAuthErrorResponses(),
           },
         },
@@ -2183,6 +2188,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
             ok: { type: 'boolean' },
             error: { type: 'string' },
             message: { type: 'string' },
+            retryable: { type: 'boolean', description: 'True when the same request may succeed if retried later.' },
           },
           required: ['error'],
         },

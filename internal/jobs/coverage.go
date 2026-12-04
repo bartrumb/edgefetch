@@ -27,6 +27,19 @@ type JobsCoverageInput struct {
 	TimeBudgetExhausted bool             `json:"timeBudgetExhausted"`
 	BudgetExhausted     bool             `json:"budgetExhausted"`
 	BoardTruncated      bool             `json:"boardTruncated"`
+	// SearchBackendUnavailable is set when every job-board web search the call needed failed or had no provider.
+	SearchBackendUnavailable bool `json:"searchBackendUnavailable"`
+}
+
+// SearchBackendUnavailableError is the error code for a jobs search that needed web search and had none.
+const SearchBackendUnavailableError = "search_backend_unavailable"
+
+// JobsErrorBody is a client-facing jobs error. Its text never names Hub configuration or environment variables.
+type JobsErrorBody struct {
+	OK        bool   `json:"ok"`
+	Error     string `json:"error"`
+	Message   string `json:"message"`
+	Retryable bool   `json:"retryable"`
 }
 
 // JobsCoverageResult carries the coverage verdict, the top-level `complete` flag, and client-facing reasons.
@@ -34,6 +47,8 @@ type JobsCoverageResult struct {
 	Coverage JobsCoverage `json:"coverage"`
 	Complete bool         `json:"complete"`
 	Reasons  []string     `json:"reasons"`
+	// Error, when set, replaces the whole response: nothing was checked because the search backend was down.
+	Failure *JobsErrorBody `json:"failure,omitempty"`
 }
 
 func isFailedBoardStatus(st ATSBoardStatus) bool {
@@ -77,10 +92,26 @@ func AssessJobsCoverage(in JobsCoverageInput) JobsCoverageResult {
 	} else if in.BudgetExhausted {
 		reasons = append(reasons, "The scrape budget ran out before every candidate board was checked.")
 	}
+	if in.SearchBackendUnavailable {
+		reasons = append(reasons, "The job-board search backend was unavailable, so boards found only through web search were not checked.")
+	}
 	if in.BoardTruncated {
 		reasons = append(reasons, "A job board listing was cut short; pass `nextCursor` to read the rest.")
 	}
 
+	if in.SearchBackendUnavailable && in.PostingsEvaluated <= 0 && in.CandidatesChecked <= 0 {
+		return JobsCoverageResult{
+			Coverage: CoverageNone,
+			Complete: false,
+			Reasons:  reasons,
+			Failure: &JobsErrorBody{
+				OK:        false,
+				Error:     SearchBackendUnavailableError,
+				Message:   "The job-board search backend is unavailable right now, so no boards could be checked. Retry later, or pass `company` or `domains` to check known boards directly.",
+				Retryable: true,
+			},
+		}
+	}
 	if in.PostingsEvaluated <= 0 {
 		lead := "Coverage none: no job postings were evaluated, so count 0 does not mean there are no matching roles."
 		if in.CandidatesChecked <= 0 && len(in.BoardStatuses) == 0 {

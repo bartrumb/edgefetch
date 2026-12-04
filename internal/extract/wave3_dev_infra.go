@@ -168,6 +168,7 @@ func isWave3DevInfraJSONMode(mode string) bool {
 		"jira_public_json",
 		"wordpress_plugin_json",
 		"artifact_hub_json",
+		"puppet_forge_json", // runs the ansible-puppet-forge forgeapi dslV2 route (PRIMITIVES-RFC P3)
 		"apis_guru_json",
 		"endoflife_json",
 		"web_compat_json",
@@ -216,7 +217,7 @@ func wave3DevDefaultExtractorID(mode string) string {
 		return "browser-addons-amo-cws"
 	case "artifact_hub_html", "artifact_hub_json":
 		return "artifact-hub"
-	case "puppet_forge_html":
+	case "puppet_forge_html", "puppet_forge_json":
 		return "ansible-puppet-forge"
 	case "apis_guru_html", "apis_guru_json", "apis_guru_list_bounded":
 		return "apis-guru"
@@ -317,6 +318,12 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
+	}
+	if mode == "puppet_forge_json" {
+		// Migrated to the ansible-puppet-forge adapter's forgeapi.puppet.com dslV2 route (PRIMITIVES-RFC P3). The mode
+		// name stays so packs and manifests that still say `uses: legacy/puppet_forge_json` (the frozen pack
+		// baseline) validate.
+		return formatAdapterDSLV2HostRouteJSON("ansible-puppet-forge", "forgeapi.puppet.com", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {

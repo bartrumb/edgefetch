@@ -632,7 +632,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					}
 					rows, _ := renderTableRows(grp.Items)
 					if len(rows) > 0 {
-						tbl := formatGFMTableWithEmpty(headers, rows, colEmpty)
+						tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
 						groupBlocks = append(groupBlocks, "### "+grpH+"\n\n"+tbl)
 					}
 				} else if sec.ItemTemplate != "" {
@@ -704,7 +704,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				continue
 			}
 			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr)), "shownCount": strconv.Itoa(len(rows))})
-			tbl := formatGFMTableWithEmpty(headers, rows, colEmpty)
+			tbl := formatGFMTableSep(headers, rows, colEmpty, sec.TableSeparator)
 			if h != "" {
 				renderedSections = append(renderedSections, fmt.Sprintf("## %s\n\n%s", h, tbl))
 			} else {
@@ -1974,6 +1974,14 @@ func formatGFMTable(headers []string, rows [][]string) string {
 }
 
 func formatGFMTableWithEmpty(headers []string, rows [][]string, colEmpty []*string) string {
+	return formatGFMTableSep(headers, rows, colEmpty, "")
+}
+
+// TableSeparatorCompact renders the header separator row as `|---|---|` instead of the default `| --- | --- |`.
+const TableSeparatorCompact = "compact"
+
+// formatGFMTableSep renders a GFM table; `separator` is "" (default `| --- | --- |`) or TableSeparatorCompact.
+func formatGFMTableSep(headers []string, rows [][]string, colEmpty []*string, separator string) string {
 	if len(headers) == 0 || len(rows) == 0 {
 		return ""
 	}
@@ -1985,7 +1993,11 @@ func formatGFMTableWithEmpty(headers []string, rows [][]string, colEmpty []*stri
 	}
 	lines := make([]string, 0, len(rows)+2)
 	lines = append(lines, "| "+strings.Join(headCells, " | ")+" |")
-	lines = append(lines, "| "+strings.Join(sepCells, " | ")+" |")
+	if separator == TableSeparatorCompact {
+		lines = append(lines, "|"+strings.Join(sepCells, "|")+"|")
+	} else {
+		lines = append(lines, "| "+strings.Join(sepCells, " | ")+" |")
+	}
 	for _, r := range rows {
 		cells := make([]string, len(headers))
 		for i := range headers {

@@ -113,8 +113,8 @@
       "needsNewPrimitiveEntryPoints": 154,
       "needsNewPrimitiveRoutes": 259
     },
-    "fixturesTotalFiles": 549,
-    "fixturesVerifiedCases": 555
+    "fixturesTotalFiles": 550,
+    "fixturesVerifiedCases": 556
   },
   "topMissingPrimitives": [
     {
@@ -241,8 +241,8 @@
       "rank": 7,
       "primitive": "array-dedupe-merge",
       "description": "Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys",
-      "formattersRequiring": 101,
-      "routesRequiring": 115,
+      "formattersRequiring": 102,
+      "routesRequiring": 116,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 7,
@@ -306,10 +306,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 413,
-      "cumulativeUnlockedFormatterPct": 64.33,
-      "cumulativeUnlockedRoutes": 840,
-      "cumulativeUnlockedRoutePct": 74.93,
+      "cumulativeUnlockedFormatters": 412,
+      "cumulativeUnlockedFormatterPct": 64.17,
+      "cumulativeUnlockedRoutes": 839,
+      "cumulativeUnlockedRoutePct": 74.84,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -326,10 +326,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 455,
-      "cumulativeUnlockedFormatterPct": 70.87,
-      "cumulativeUnlockedRoutes": 901,
-      "cumulativeUnlockedRoutePct": 80.37,
+      "cumulativeUnlockedFormatters": 454,
+      "cumulativeUnlockedFormatterPct": 70.72,
+      "cumulativeUnlockedRoutes": 900,
+      "cumulativeUnlockedRoutePct": 80.29,
       "exampleEntryPoints": [
         "commerceMode:medusa_product",
         "htmlMode:auto_dealer_html",
@@ -346,10 +346,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 495,
-      "cumulativeUnlockedFormatterPct": 77.1,
-      "cumulativeUnlockedRoutes": 941,
-      "cumulativeUnlockedRoutePct": 83.94,
+      "cumulativeUnlockedFormatters": 494,
+      "cumulativeUnlockedFormatterPct": 76.95,
+      "cumulativeUnlockedRoutes": 940,
+      "cumulativeUnlockedRoutePct": 83.85,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:arc_xp_html",
@@ -361,8 +361,8 @@
       "rank": 13,
       "primitive": "array-filter",
       "description": "Predicate filtering on array items (numeric bounds, multi-field boolean conditions, substring/prefix match)",
-      "formattersRequiring": 35,
-      "routesRequiring": 45,
+      "formattersRequiring": 36,
+      "routesRequiring": 46,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
@@ -1651,7 +1651,6 @@
         "htmlMode:fec_html",
         "htmlMode:financial_regulators_html",
         "htmlMode:fpds_sam_awards_html",
-        "htmlMode:fred_html",
         "htmlMode:ftc_cases_html",
         "htmlMode:grants_gov_html",
         "htmlMode:home_depot_lowes_html",
@@ -1668,10 +1667,10 @@
         "htmlMode:uspto_ppubs_html",
         "htmlMode:uspto_tsdr_html"
       ],
-      "adapterCount": 33,
-      "routeCount": 33,
-      "removableFunctions": 33,
-      "differencesSummary": "33 entry points (33 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+bullets+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 32,
+      "routeCount": 32,
+      "removableFunctions": 32,
+      "differencesSummary": "32 entry points (32 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+bullets+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_htmlMode_html_dom_to_title_meta_bullets_links_records",
         "params": [
@@ -27199,6 +27198,10 @@
         "wave2cEconRunHTMLResult"
       ],
       "file": "internal/extract/wave2c_econ.go",
+      "modeHelpers": [
+        "wave2cEconFredIsChrome",
+        "wave2cEconFredObservationsTable"
+      ],
       "docComment": "",
       "hasDocComment": false,
       "adapterCount": 1,
@@ -27216,6 +27219,8 @@
       "calls": [
         "(HTMLNode).DLMap",
         "(HTMLNode).First",
+        "(HTMLNode).IsDescendantOf",
+        "(HTMLNode).SameNode",
         "(HTMLNode).Select",
         "(HTMLNode).TableRows",
         "(HTMLNode).Text",
@@ -27282,6 +27287,8 @@
         "walkSubtreeElementsDOM",
         "wave2cEconBoolPtr",
         "wave2cEconCleanCompositeTitle",
+        "wave2cEconFredIsChrome",
+        "wave2cEconFredObservationsTable",
         "wave2cEconIntPtr",
         "wave2cEconIsGenericTitle",
         "wave2cEconPickNonGenericTitle",
@@ -27308,19 +27315,30 @@
       "outputShape": {
         "hasTitle": true,
         "hasBullets": true,
-        "hasTable": false,
+        "hasTable": true,
         "hasSections": false,
         "hasLinks": true,
         "hasStructuredRecords": true,
         "hasMetadataFields": true,
-        "fixtureVerified": false,
+        "fixtureVerified": true,
         "inputKind": "html"
       },
-      "fixtures": [],
-      "astNormalizedHash": "5b8d2777ad157b13fc2074ac460866c8f34be8fb5ac7dd52674065c850923caf",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
+      "fixtures": [
+        {
+          "file": "internal/extract/adapters/finance/fred/fixtures/series-html.json",
+          "adapterId": "fred",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "html",
+          "url": "https://fred.stlouisfed.org/series/GDP"
+        }
+      ],
+      "astNormalizedHash": "6d93c2e242f481860bb0268f22e925ccbbc8680577f850cdad38d44d7f760d27",
+      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+table+links+records",
       "expressibility": "needs-primitive:html-table-kv",
       "missingPrimitives": [
+        "array-dedupe-merge",
+        "array-filter",
         "html-select-all",
         "html-table-kv",
         "negative-shell-guard",

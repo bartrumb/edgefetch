@@ -437,6 +437,7 @@ export type DeclarativeJsonMode =
   | 'stockist_locations'
   | 'storemapper_locations'
   | 'storerocket_locations'
+  | 'yext_locator'
   | 'khoros_message'
   | 'statuspage_v2'
   | 'aem_model'

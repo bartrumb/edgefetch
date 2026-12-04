@@ -20,6 +20,10 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/musicbrainz-coverart",
 	"commerce-social/podcasts-apple-lookup",
 	"developer/bgp-asn",
+	// P10 shared defaults across variants (one store-locator row shape, several envelopes)
+	"commerce-social/stockist",
+	"commerce-social/storemapper",
+	"commerce-social/storerocket",
 }
 
 type dslV2MigrationGoldenCase struct {

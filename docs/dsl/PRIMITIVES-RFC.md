@@ -90,7 +90,7 @@ recordTypes:
   - `array` keeps scalar elements of a JSON array (objects, nested arrays and nulls dropped), or splits a string on `sep`, dropping empty parts.
 - A value that cannot be coerced is omitted. It emits `null` instead with a per-field `keepEmpty`, or with scope-wide `keepEmptyRecordFields`.
 - `pagination.totalPath` may point at an array; its length becomes the total.
-- YAML anchors and merge keys are rejected by the manifest compiler. Variants that share typed records therefore repeat them, until P10 `defaults` lands.
+- YAML anchors and merge keys are rejected by the manifest compiler. Variants that share typed records can put them in P10 `defaults`.
 
 **Evidence:** a fixture scan found 101 recorded fixtures across about 95 adapters whose legacy Go output has non-string record values. Several `justification:` lines named string-only records as the blocker.
 
@@ -302,7 +302,7 @@ sections:
 
 Go and the compiler share one case table (`internal/extract/dsl/testdata/collection_validation_cases.json`), so both return identical messages. The fuzz target is `FuzzDSLCollectionSources`.
 
-The `yext-locator` twin is migrated, and its Wave 2A platform companion twin formats through the same `dslV2` spec, via `FormatMode: json:adapter:<id>`. The `stockist`, `storemapper` and `storerocket` locators stay on their Go formatters.
+The `yext-locator` twin is migrated. The `yext_locator` jsonMode name stays compiled in and runs the same `dslV2` spec (`formatAdapterDSLV2CompanionJSON`), so its Wave 2A platform companion twin and older packs keep working. The `stockist`, `storemapper` and `storerocket` locators moved to dslV2 with P10 (#329).
 
 ---
 
@@ -363,12 +363,31 @@ sections:
 
 ### P10. Shared definitions across variants: `defaults`
 
-Spec-level `defaults: { vars, emit }` that every variant inherits and may override key by key.
+> **Implemented** (as shipped). Reference: [DSL-V2-RFC §3.3.2](../adapters/DSL-V2-RFC.md).
 
+**Shape:** `defaults: { guard, source, collections, vars, emit, section }` at spec level.
+- `section` is merged into every `emit.sections[]` entry, so variants that only differ in `arrayPath` share one row shape.
+- `defaults` is inherited by every `variants[].extract`, by `fallback`, and by the spec's own body. The own body inherits only when it has its own `source` or has no variants.
+
+**Precedence:** the branch always wins.
+- Blocks merge per key. Named maps (`vars`, `collections`, `recordFields`, `recordTypes`, `itemVars`) merge per entry.
+- Lists and nested blocks are replaced whole.
+- A nested `defaults` beats its parent's.
+- A branch cannot delete an inherited key.
+
+**Bounds:**
+- Resolved at decode time in Go (loader and WASM). No runtime merge cost.
+- Every validator bound applies to the merged branches.
+- The expanded spec is capped at 1 MiB.
+
+**Migrated:** `stockist` (2 routes), `storemapper`, `storerocket`. Each is one spec: `defaults` holds the shared store-locator row, and variants dispatch on its envelope (`locations` / `stores` / `results.locations` / root array).
+- Goldens are byte-identical to the legacy Go output.
+- `formatLocatorEnvelopeJSON` and `formatStoreRocketLocationsJSON` are deleted.
+- The platform-companion modes now run the adapter's `dslV2` spec.
+
+**Original sizing:**
 - No new capability: it removes the copy-pasted vars and emit blocks (Congress repeats one var chain 7 times).
 - Sample: 11 functions / ~51 routes would shrink their YAML by 40–70%.
-
-**Bounds:** shallow merge only, resolved at compile time.
 
 ---
 

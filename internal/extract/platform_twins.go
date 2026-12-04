@@ -568,7 +568,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 						FetchURL:             target,
 						Accept:               "application/json",
 						RequiresPageKeyOptIn: true,
-						FormatMode:           PlatformTwinAdapterFormatMode("yext-locator"),
+						FormatMode:           "json:yext_locator",
 					}
 				}
 			case "ecwid":
@@ -770,7 +770,7 @@ func DiscoverPlatformCompanionTwin(rawHTML string, in PlatformTwinDiscoveryInput
 				if target := validatePlatformCandidateURL("yext-locator", cand, pageHost, in.SelfHost); target != "" {
 					return PlatformTwinCandidate{
 						Matched: true, AdapterID: "yext-locator", FetchURL: target, Accept: "application/json",
-						RequiresPageKeyOptIn: true, FormatMode: PlatformTwinAdapterFormatMode("yext-locator"),
+						RequiresPageKeyOptIn: true, FormatMode: "json:yext_locator",
 					}
 				}
 			}

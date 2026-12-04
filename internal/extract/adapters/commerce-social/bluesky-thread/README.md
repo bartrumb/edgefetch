@@ -21,7 +21,7 @@ Upgrades bsky.app post URLs to public.api.bsky.app ATProto getPostThread JSON wi
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bluesky-thread

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -46,19 +47,20 @@ func buildMCPCanonicalToolDefinitions() []map[string]any {
 	sType := map[string]any{"type": "string"}
 	iType := map[string]any{"type": "integer"}
 	bType := map[string]any{"type": "boolean"}
+	allowLargeType := map[string]any{"type": "boolean", "default": false, "description": "Return more than 40000 characters inline. Many MCP clients reject tool results over ~25K tokens."}
 
 	return []map[string]any{
 		{"name": "list_agents", "description": "List connected EdgeFetch worker nodes and capabilities.", "inputSchema": objProp(nil, map[string]any{})},
-		{"name": "fetch_url", "description": "Fetch one public HTTPS URL with status, headers, timing, and body.", "inputSchema": objProp([]string{"url"}, map[string]any{"url": sType, "kind": sType, "target": sType, "respectRobots": bType})},
-		{"name": "fetch_batch", "description": "Fetch 1..25 public HTTPS URLs politely with per-host pacing.", "inputSchema": objProp([]string{"urls"}, map[string]any{"urls": map[string]any{"type": "array", "items": sType}, "target": sType, "respectRobots": bType})},
-		{"name": "scrape", "description": "Scrape a public HTTPS URL into sanitized GitHub-Flavored Markdown.", "inputSchema": objProp([]string{"url"}, map[string]any{"url": sType, "query": sType, "maxChars": iType, "renderMode": sType, "respectRobots": bType})},
+		{"name": "fetch_url", "description": "Fetch one public HTTPS URL with status, headers, timing, and body. " + mcpInlineCapDoc, "inputSchema": objProp([]string{"url"}, map[string]any{"url": sType, "kind": sType, "target": sType, "respectRobots": bType, "allowLarge": allowLargeType})},
+		{"name": "fetch_batch", "description": "Fetch 1..25 public HTTPS URLs politely with per-host pacing. " + mcpInlineCapDoc, "inputSchema": objProp([]string{"urls"}, map[string]any{"urls": map[string]any{"type": "array", "items": sType}, "target": sType, "respectRobots": bType, "allowLarge": allowLargeType})},
+		{"name": "scrape", "description": "Scrape a public HTTPS URL into sanitized GitHub-Flavored Markdown. " + mcpInlineCapDoc, "inputSchema": objProp([]string{"url"}, map[string]any{"url": sType, "query": sType, "maxChars": iType, "renderMode": sType, "respectRobots": bType, "allowLarge": allowLargeType})},
 		{"name": "extract", "description": "Extract structured JSON across 1..10 URLs via schema or prompt.", "inputSchema": objProp([]string{"urls"}, map[string]any{"urls": map[string]any{"type": "array", "items": sType}, "prompt": sType, "schema": map[string]any{"type": "object"}})},
 		{"name": "map", "description": "Discover site URLs from /llms.txt, /sitemap.xml, and page links.", "inputSchema": objProp([]string{"url"}, map[string]any{"url": sType, "search": sType, "limit": iType})},
 		{"name": "crawl", "description": "Crawl a site up to limit pages or inspect/cancel an existing crawlId.", "inputSchema": objProp(nil, map[string]any{"url": sType, "crawlId": sType, "limit": iType, "maxDepth": iType, "cancel": bType, "respectRobots": bType})},
 		{"name": "search", "description": "Search the public web and optionally scrape result pages.", "inputSchema": objProp([]string{"query"}, map[string]any{"query": sType, "limit": iType, "scrape": bType})},
 		{"name": "search_collection", "description": "Search indexed Markdown pages inside a named collection.", "inputSchema": objProp([]string{"query"}, map[string]any{"collectionId": sType, "query": sType, "limit": iType})},
 		{"name": "interact", "description": "Execute interactive browser actions in a caller-bound session.", "inputSchema": objProp(nil, map[string]any{"url": sType, "sessionId": sType, "actions": map[string]any{"type": "array"}, "close": bType})},
-		{"name": "read_artifact", "description": "Read a slice of a stored Markdown or raw artifact by artifactId.", "inputSchema": objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "offset": iType, "limit": iType})},
+		{"name": "read_artifact", "description": "Read a slice of a stored Markdown or raw artifact by artifactId. " + mcpInlineCapDoc, "inputSchema": objProp([]string{"artifactId"}, map[string]any{"artifactId": sType, "offset": iType, "limit": iType, "allowLarge": allowLargeType})},
 		{"name": "jobs", "description": "Discover and filter structured job postings from ATS boards and JSON-LD. Results include coverage (none|partial|full) and complete; count 0 with coverage none means no board could be read. company resolves through the careers page like domains; boardSource is discovered or guess.", "inputSchema": objProp(nil, map[string]any{"url": sType, "company": sType, "domain": sType, "query": sType, "remoteOnly": bType, "limit": iType})},
 		{"name": "find_extractors", "description": "Search built-in declarative keyless site adapters.", "inputSchema": objProp(nil, map[string]any{"query": sType, "category": sType, "limit": iType})},
 		{"name": "catalog", "description": "Extract normalized Shopify or WooCommerce product catalogs and diffs.", "inputSchema": objProp(nil, map[string]any{"url": sType, "catalogId": sType, "platform": sType, "fields": sType, "maxPages": iType})},
@@ -191,6 +193,7 @@ func (h *RouteHandler) executeMCPToolCall(
 	case "read_artifact":
 		p := PrincipalFromContext(ctx)
 		artID := firstNonEmpty(strField(args["artifactId"]), strField(args["blobSha256"]))
+		limit, limitClamped := extract.ClampMCPInlineChars(intField(args["limit"], 0, 0, 1<<30), 32768, 262144, boolField(args["allowLarge"]))
 		pg, st, code := h.readArtifact(ctx, ArtifactSliceRequest{
 			ArtifactID:    artID,
 			OwnerID:       ownerID,
@@ -198,12 +201,16 @@ func (h *RouteHandler) executeMCPToolCall(
 			CallerIsOwner: p.IsTrueOwner(),
 			Format:        strField(args["format"]),
 			Offset:        intField(args["offset"], 0, 0, 1<<30),
-			Limit:         intField(args["limit"], 32768, 1, 262144),
+			Limit:         limit,
 		})
 		if st != http.StatusOK || pg == nil {
 			isErr = true
 			errReason = firstNonEmpty(code, "artifact_not_found")
 			return formatMCPToolPayload(map[string]any{"ok": false, "status": st, "error": errReason}, true)
+		}
+		if limitClamped && pg.NextOffset != nil {
+			pg.LimitClamped = true
+			pg.Hint = mcpInlineCapHint
 		}
 		return formatMCPToolPayload(pg, false)
 
@@ -244,7 +251,7 @@ func (h *RouteHandler) executeMCPToolCall(
 			return formatMCPToolPayload(map[string]any{"ok": false, "status": st, "error": dErr.Error()}, true)
 		}
 		isErr = st >= 400
-		payloadOut := map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": rep.Results, "summary": rep.Summary}
+		payloadOut := map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": capMCPFetchResultBodies(rep.Results, boolField(args["allowLarge"])), "summary": rep.Summary}
 		if len(rep.Trace) > 0 {
 			payloadOut["trace"] = rep.Trace
 			if bypassHost := crawl.RobotsBypassHostFromTrace(rep.Trace); bypassHost != "" {
@@ -293,7 +300,7 @@ func (h *RouteHandler) executeMCPToolCall(
 			return formatMCPToolPayload(map[string]any{"ok": false, "error": dErr.Error()}, true)
 		}
 		isErr = st >= 400
-		payloadOut := map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": rep.Results, "summary": rep.Summary}
+		payloadOut := map[string]any{"ok": !isErr, "via": via, "httpStatus": st, "results": capMCPFetchResultBodies(rep.Results, boolField(args["allowLarge"])), "summary": rep.Summary}
 		if len(rep.Trace) > 0 {
 			payloadOut["trace"] = rep.Trace
 			if bypassHost := crawl.RobotsBypassHostFromTrace(rep.Trace); bypassHost != "" {
@@ -313,6 +320,11 @@ func (h *RouteHandler) executeMCPToolCall(
 		var req ScrapeRequest
 		b, _ := json.Marshal(args)
 		_ = json.Unmarshal(b, &req)
+		if allowLarge := boolField(args["allowLarge"]); !allowLarge || req.MaxChars > 0 {
+			// Without allowLarge the inline Markdown is capped (default and explicit); the rest pages via
+			// markdownArtifactId + nextOffset exactly like any other truncated scrape.
+			req.MaxChars, _ = extract.ClampMCPInlineChars(req.MaxChars, extract.MCPSafeInlineChars, 500000, allowLarge)
+		}
 		out, _, st := h.ExecuteScrape(ctx, req, hdr, ownerID)
 		delete(out, "_etag")
 		if scTrace, ok := out["trace"].([]crawl.TraceStep); ok && len(scTrace) > 0 {
@@ -478,6 +490,52 @@ func (h *RouteHandler) executeMCPToolCall(
 		errReason = "unknown_tool"
 		return formatMCPUntrustedText("Unknown tool: "+name, true)
 	}
+}
+
+const mcpInlineCapDoc = "Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact."
+
+const mcpInlineCapHint = "Output capped at 40000 characters for MCP clients; call read_artifact with this artifactId and offset=nextOffset for the rest, or pass allowLarge:true."
+
+// capMCPFetchResultBodies trims each inline fetch body to extract.MCPSafeInlineChars (unless allowLarge) and adds
+// the paging fields (offset, nextOffset, hasMore, artifactId) the client needs to read the rest via read_artifact.
+func capMCPFetchResultBodies(results []crawl.Result, allowLarge bool) any {
+	capChars, _ := extract.ClampMCPInlineChars(0, extract.MCPSafeInlineChars, 0, allowLarge)
+	needsCap := false
+	for i := range results {
+		if !allowLarge && len(results[i].Body) > capChars {
+			needsCap = true
+			break
+		}
+	}
+	if !needsCap {
+		return results
+	}
+	out := make([]map[string]any, 0, len(results))
+	for i := range results {
+		r := results[i]
+		var m map[string]any
+		b, _ := json.Marshal(r)
+		_ = json.Unmarshal(b, &m)
+		if len(r.Body) > capChars {
+			cut := capChars
+			for cut > 0 && !utf8.RuneStart(r.Body[cut]) {
+				cut--
+			}
+			m["body"] = r.Body[:cut]
+			m["truncated"] = true
+			m["bodyPreviewTruncated"] = true
+			m["bodyOriginalChars"] = len(r.Body)
+			m["offset"] = 0
+			m["nextOffset"] = cut
+			m["hasMore"] = true
+			if r.Artifact != nil && r.Artifact.BlobSHA256 != "" {
+				m["artifactId"] = r.Artifact.BlobSHA256
+				m["hint"] = mcpInlineCapHint
+			}
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 func nonEmptySingleton(s string) []string {

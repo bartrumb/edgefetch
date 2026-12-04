@@ -9,6 +9,39 @@ permissions:
   contents: read
 
 jobs:
+  private-names:
+    name: Private Names Guard
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check added lines, file names and commit messages for private names
+        # Patterns live only in the PRIVATE_NAME_PATTERNS repository secret (newline-separated extended regexes,
+        # case-insensitive), never in this repo. Fork pull requests get no secrets, so the check skips with a notice.
+        # The script prints only file:line, paths and commit SHAs, never the patterns or the matching text.
+        env:
+          PRIVATE_NAME_PATTERNS: ${{ secrets.PRIVATE_NAME_PATTERNS }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            base="$PR_BASE"; head="$PR_HEAD"
+          elif [ -n "${PUSH_BEFORE:-}" ] && ! [[ "$PUSH_BEFORE" =~ ^0+$ ]] && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+            base="$PUSH_BEFORE"; head="$PUSH_AFTER"
+          else
+            head="${PUSH_AFTER:-HEAD}"
+            base="$(git rev-parse --verify --quiet "${head}^" || echo 4b825dc642cb6eb9a060e54bf8d69288fbee4904)"
+          fi
+          bash scripts/private-names-guard.sh "$base" "$head"
+
   go:
     name: Go Vet, Staticcheck, Govulncheck, Race Detector & Benchmarks
     runs-on: ubuntu-24.04

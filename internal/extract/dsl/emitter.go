@@ -957,7 +957,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	var pagDoc Document
 	pagDoc.Records = collectedRecords
 	if emit.Pagination != nil {
-		applyPaginationMeta(&pagDoc, emit.Pagination, rootObj, totalEmittedRows, totalPreLimitRows, lastEmittedRow)
+		applyPaginationMeta(&pagDoc, emit.Pagination, rootObj, totalEmittedRows, totalPreLimitRows, lastEmittedRow, lookup)
 		if pagDoc.Returned != nil {
 			resolved["_returned"] = strconv.Itoa(*pagDoc.Returned)
 		}
@@ -1339,7 +1339,7 @@ func renderKVTableBlock(
 	return tbl
 }
 
-func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]any, returnedCount int, preLimitCount int, lastRow map[string]any) {
+func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]any, returnedCount int, preLimitCount int, lastRow map[string]any, lookup func(string) string) {
 	ret := returnedCount
 	if ret == 0 && len(doc.Records) > 0 {
 		ret = len(doc.Records)
@@ -1355,8 +1355,15 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		}
 		hasTotal = true
 	}
-	if pag.TotalPath != "" {
-		if tf, ok := ValueToFloat(GetByDotPath(rootObj, pag.TotalPath)); ok && tf >= 0 {
+	if pag.TotalPath != "" || (pag.TotalVar != "" && lookup != nil) {
+		var totalVal any
+		if pag.TotalPath != "" {
+			totalVal = GetByDotPath(rootObj, pag.TotalPath)
+		} else if s := strings.TrimSpace(lookup(pag.TotalVar)); s != "" {
+			// PRIMITIVES-RFC P2: a computed total (e.g. `math max` over a meta total and `lenOf`).
+			totalVal = s
+		}
+		if tf, ok := ValueToFloat(totalVal); ok && tf >= 0 && !math.IsInf(tf, 0) {
 			const maxSafePaginationInt = 2147483647 // cross-arch deterministic ceiling (`amd64` + 32-bit `wasm`)
 			var cand int
 			if tf >= maxSafePaginationInt {

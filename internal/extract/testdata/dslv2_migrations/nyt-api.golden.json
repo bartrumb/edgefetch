@@ -1,0 +1,424 @@
+[
+  {
+    "fixture": "articlesearch.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New York Times API",
+      "markdown": "# New York Times API\n\n| Headline | Section | Published | URL |\n| --- | --- | --- | --- |\n| Example Search Hit One | Science | 2099-01-03T10:00:00+0000 | https://www.nytimes.com/2099/01/01/example/search-1.html |\n| Example Search Hit Two | - | 2099-01-04T11:00:00+0000 | https://www.nytimes.com/2099/01/01/example/search-2.html |",
+      "links": [
+        "https://www.nytimes.com/2099/01/01/example/search-1.html",
+        "https://www.nytimes.com/2099/01/01/example/search-2.html"
+      ],
+      "records": [
+        {
+          "abstract": "First synthetic hit.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-03T10:00:00+0000",
+          "section": "Science",
+          "source": "nyt-api",
+          "title": "Example Search Hit One",
+          "url": "https://www.nytimes.com/2099/01/01/example/search-1.html"
+        },
+        {
+          "abstract": "Lead paragraph fallback.",
+          "publishedAt": "2099-01-04T11:00:00+0000",
+          "source": "nyt-api",
+          "title": "Example Search Hit Two",
+          "url": "https://www.nytimes.com/2099/01/01/example/search-2.html"
+        }
+      ],
+      "total": 3,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "articlesearch.json",
+    "case": "negative:status-error",
+    "ok": false
+  },
+  {
+    "fixture": "articlesearch.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "articlesearch.json",
+    "case": "negative:fault-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New York Times — Home",
+      "markdown": "# New York Times — Home\n\n| Headline | Section | Published | URL |\n| --- | --- | --- | --- |\n| Grid Modernization Moves Forward | U.S. | 2026-11-28T05:00:00-05:00 | https://www.nytimes.com/2026/11/28/us/grid-modernization.html |",
+      "links": [
+        "https://www.nytimes.com/2026/11/28/us/grid-modernization.html"
+      ],
+      "records": [
+        {
+          "abstract": "Utilities and regulators agreed on regional transmission standards.",
+          "author": "By Elena Vance",
+          "publishedAt": "2026-11-28T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Grid Modernization Moves Forward",
+          "url": "https://www.nytimes.com/2026/11/28/us/grid-modernization.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-fault",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "mostpopular.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New York Times API",
+      "markdown": "# New York Times API\n\n| Headline | Section | Published | URL |\n| --- | --- | --- | --- |\n| Example Popular One | Health | 2099-01-05 | https://www.nytimes.com/2099/01/01/example/popular-1.html |\n| Example Popular Two | Arts | 2099-01-06 07:08:09 | https://www.nytimes.com/2099/01/01/example/popular-2.html |",
+      "links": [
+        "https://www.nytimes.com/2099/01/01/example/popular-1.html",
+        "https://www.nytimes.com/2099/01/01/example/popular-2.html"
+      ],
+      "records": [
+        {
+          "abstract": "Popular synthetic story.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-05",
+          "section": "Health",
+          "source": "nyt-api",
+          "title": "Example Popular One",
+          "url": "https://www.nytimes.com/2099/01/01/example/popular-1.html"
+        },
+        {
+          "publishedAt": "2099-01-06 07:08:09",
+          "section": "Arts",
+          "source": "nyt-api",
+          "title": "Example Popular Two",
+          "url": "https://www.nytimes.com/2099/01/01/example/popular-2.html"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "mostpopular.json",
+    "case": "negative:status-error",
+    "ok": false
+  },
+  {
+    "fixture": "mostpopular.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "mostpopular.json",
+    "case": "negative:fault-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "topstories-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New York Times — World",
+      "markdown": "# New York Times — World\n\n| Headline | Section | Published | URL |\n| --- | --- | --- | --- |\n| Example Story 01 | U.S. | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-1.html |\n| Example [Bracketed] \\| Piped Story | - | 2099-01-02T06:00:00-05:00 | - |\n| Example Story 04 | U.S. | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-4.html |\n| Example Story 05 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-5.html |\n| Example Story 06 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-6.html |\n| Example Story 07 | U.S. | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-7.html |\n| Example Story 08 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-8.html |\n| Example Story 09 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-9.html |\n| Example Story 10 | U.S. | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-10.html |\n| Example Story 11 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-11.html |\n| Example Story 12 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-12.html |\n| Example Story 13 | U.S. | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-13.html |\n| Example Story 14 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-14.html |\n| Example Story 15 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-15.html |\n| Example Story 16 | U.S. | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-16.html |\n| Example Story 17 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-17.html |\n| Example Story 18 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-18.html |\n| Example Story 19 | U.S. | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-19.html |\n| Example Story 20 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-20.html |\n| Example Story 21 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-21.html |\n| Example Story 22 | U.S. | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-22.html |\n| Example Story 23 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-23.html |\n| Example Story 24 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-24.html |\n| Example Story 25 | U.S. | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-25.html |\n| Example Story 26 | World | 2099-01-01T05:00:00-05:00 | https://www.nytimes.com/2099/01/01/example/story-26.html |",
+      "links": [
+        "https://www.nytimes.com/2099/01/01/example/story-1.html",
+        "https://www.nytimes.com/2099/01/01/example/story-4.html",
+        "https://www.nytimes.com/2099/01/01/example/story-5.html",
+        "https://www.nytimes.com/2099/01/01/example/story-6.html",
+        "https://www.nytimes.com/2099/01/01/example/story-7.html",
+        "https://www.nytimes.com/2099/01/01/example/story-8.html",
+        "https://www.nytimes.com/2099/01/01/example/story-9.html",
+        "https://www.nytimes.com/2099/01/01/example/story-10.html",
+        "https://www.nytimes.com/2099/01/01/example/story-11.html",
+        "https://www.nytimes.com/2099/01/01/example/story-12.html",
+        "https://www.nytimes.com/2099/01/01/example/story-13.html",
+        "https://www.nytimes.com/2099/01/01/example/story-14.html",
+        "https://www.nytimes.com/2099/01/01/example/story-15.html",
+        "https://www.nytimes.com/2099/01/01/example/story-16.html",
+        "https://www.nytimes.com/2099/01/01/example/story-17.html",
+        "https://www.nytimes.com/2099/01/01/example/story-18.html",
+        "https://www.nytimes.com/2099/01/01/example/story-19.html",
+        "https://www.nytimes.com/2099/01/01/example/story-20.html",
+        "https://www.nytimes.com/2099/01/01/example/story-21.html",
+        "https://www.nytimes.com/2099/01/01/example/story-22.html",
+        "https://www.nytimes.com/2099/01/01/example/story-23.html",
+        "https://www.nytimes.com/2099/01/01/example/story-24.html",
+        "https://www.nytimes.com/2099/01/01/example/story-25.html",
+        "https://www.nytimes.com/2099/01/01/example/story-26.html"
+      ],
+      "records": [
+        {
+          "abstract": "Synthetic abstract 1.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Example Story 01",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-1.html"
+        },
+        {
+          "publishedAt": "2099-01-02T06:00:00-05:00",
+          "source": "nyt-api",
+          "title": "Example [Bracketed] | Piped Story"
+        },
+        {
+          "abstract": "Synthetic abstract 4.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Example Story 04",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-4.html"
+        },
+        {
+          "abstract": "Synthetic abstract 5.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 05",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-5.html"
+        },
+        {
+          "abstract": "Synthetic abstract 6.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 06",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-6.html"
+        },
+        {
+          "abstract": "Synthetic abstract 7.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Example Story 07",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-7.html"
+        },
+        {
+          "abstract": "Synthetic abstract 8.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 08",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-8.html"
+        },
+        {
+          "abstract": "Synthetic abstract 9.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 09",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-9.html"
+        },
+        {
+          "abstract": "Synthetic abstract 10.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Example Story 10",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-10.html"
+        },
+        {
+          "abstract": "Synthetic abstract 11.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 11",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-11.html"
+        },
+        {
+          "abstract": "Synthetic abstract 12.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 12",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-12.html"
+        },
+        {
+          "abstract": "Synthetic abstract 13.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Example Story 13",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-13.html"
+        },
+        {
+          "abstract": "Synthetic abstract 14.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 14",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-14.html"
+        },
+        {
+          "abstract": "Synthetic abstract 15.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 15",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-15.html"
+        },
+        {
+          "abstract": "Synthetic abstract 16.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Example Story 16",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-16.html"
+        },
+        {
+          "abstract": "Synthetic abstract 17.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 17",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-17.html"
+        },
+        {
+          "abstract": "Synthetic abstract 18.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 18",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-18.html"
+        },
+        {
+          "abstract": "Synthetic abstract 19.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Example Story 19",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-19.html"
+        },
+        {
+          "abstract": "Synthetic abstract 20.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 20",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-20.html"
+        },
+        {
+          "abstract": "Synthetic abstract 21.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 21",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-21.html"
+        },
+        {
+          "abstract": "Synthetic abstract 22.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Example Story 22",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-22.html"
+        },
+        {
+          "abstract": "Synthetic abstract 23.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 23",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-23.html"
+        },
+        {
+          "abstract": "Synthetic abstract 24.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 24",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-24.html"
+        },
+        {
+          "abstract": "Synthetic abstract 25.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "U.S.",
+          "source": "nyt-api",
+          "title": "Example Story 25",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-25.html"
+        },
+        {
+          "abstract": "Synthetic abstract 26.",
+          "author": "By Example Reporter",
+          "publishedAt": "2099-01-01T05:00:00-05:00",
+          "section": "World",
+          "source": "nyt-api",
+          "title": "Example Story 26",
+          "url": "https://www.nytimes.com/2099/01/01/example/story-26.html"
+        }
+      ],
+      "total": 30,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "topstories-many.json",
+    "case": "negative:status-error",
+    "ok": false
+  },
+  {
+    "fixture": "topstories-many.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "topstories-many.json",
+    "case": "negative:fault-envelope",
+    "ok": false
+  }
+]

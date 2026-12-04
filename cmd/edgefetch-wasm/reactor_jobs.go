@@ -494,6 +494,23 @@ func handlePhase2JobsRPC(op string, payload json.RawMessage) (any, bool, error) 
 		}
 		return map[string]any{"boardSource": jobs.ClassifyBoardSource(p.Boards, p.GuessedHit)}, true, nil
 
+	case "jobs_fallback_search_plan":
+		var p jobs.FallbackSearchPlanInput
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return jobs.PlanFallbackSearch(p), true, nil
+
+	case "jobs_unverified_leads":
+		var p struct {
+			Hits  []jobs.FallbackSearchHit `json:"hits"`
+			Limit int                      `json:"limit"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"leads": jobs.BuildUnverifiedLeads(p.Hits, p.Limit)}, true, nil
+
 	default:
 		return nil, false, nil
 	}

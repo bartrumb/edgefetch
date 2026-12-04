@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"fmt"
 	"math"
 	"sort"
 	"strconv"
@@ -472,7 +473,8 @@ type RankedJobIndex struct {
 	Index      int    `json:"index"`
 	MatchedOn  string `json:"matchedOn"`
 	PayUnknown bool   `json:"payUnknown,omitempty"`
-	// PayVerified is false (never true) when StrictPay kept a posting whose pay was not checked.
+	// PayVerified is no longer set: StrictPay now excludes postings whose pay was not checked (see
+	// FilterAndRankResult.PayUnverifiedCount). The field stays so older callers decode unchanged.
 	PayVerified *bool `json:"payVerified,omitempty"`
 }
 
@@ -482,8 +484,14 @@ type FilterAndRankResult struct {
 	FinalIndices    []RankedJobIndex      `json:"finalIndices"`
 	MatchedTotal    int                   `json:"matchedTotal"`
 	PayUnknownCount *int                  `json:"payUnknownCount,omitempty"`
-	// PayUnverifiedCount counts matching postings (before the limit) kept under StrictPay with payVerified:false.
+	// PayUnverifiedCount counts the PayUnknownExcludedCount postings that were past the detail-enrichment limit
+	// (pay never checked).
 	PayUnverifiedCount int `json:"payUnverifiedCount"`
+	// PayUnknownExcludedCount counts postings that matched every other filter but were dropped by StrictPay because
+	// their pay is unknown (not listed, or not in USD).
+	PayUnknownExcludedCount int `json:"payUnknownExcludedCount"`
+	// Notes are client-facing notes about the filtering (for example how many postings StrictPay excluded).
+	Notes []string `json:"notes"`
 }
 
 func parseJSCompatibleTimestampMs(raw string) (int64, bool) {
@@ -531,6 +539,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		payUnverified[PayVerifyKey(u)] = true
 	}
 	payUnverifiedCount := 0
+	payUnknownExcludedCount := 0
 
 	for idx, rawJob := range params.Collected {
 		cleanURLKey := strings.ToLower(strings.TrimRight(rawJob.URL, "/"))
@@ -587,16 +596,15 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		}
 
 		payUnknown := false
-		var payVerified *bool
+		strictPayDrop, strictPayDropUnverified := false, false
 		if params.MinBase != nil {
 			if rawJob.Pay == nil || rawJob.Pay.Currency != "USD" {
 				if params.StrictPay {
-					// Pay was never checked (past the enrichment limit): return it flagged, never drop it silently.
-					if rawJob.Pay != nil || !payUnverified[PayVerifyKey(rawJob.URL)] {
-						continue
-					}
-					f := false
-					payVerified = &f
+					// strictPay never returns a posting whose pay is unknown. It is dropped once it passes every
+					// other filter, so the drop can be counted and reported (never silent); a posting past the
+					// detail-enrichment limit (pay never checked) is counted separately.
+					strictPayDrop = true
+					strictPayDropUnverified = rawJob.Pay == nil && payUnverified[PayVerifyKey(rawJob.URL)]
 				}
 				payUnknown = true
 			} else {
@@ -654,14 +662,17 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 
 		seenURLs[cleanURLKey] = true
 		seenKeys[dedupKey] = true
-		if payVerified != nil {
-			payUnverifiedCount++
+		if strictPayDrop {
+			payUnknownExcludedCount++
+			if strictPayDropUnverified {
+				payUnverifiedCount++
+			}
+			continue
 		}
 		matchedIndices = append(matchedIndices, RankedJobIndex{
-			Index:       idx,
-			MatchedOn:   matchedOn,
-			PayUnknown:  payUnknown,
-			PayVerified: payVerified,
+			Index:      idx,
+			MatchedOn:  matchedOn,
+			PayUnknown: payUnknown,
 		})
 	}
 
@@ -717,12 +728,22 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	if finalIndices == nil {
 		finalIndices = []RankedJobIndex{}
 	}
+	notes := []string{}
+	if payUnknownExcludedCount > 0 {
+		n := fmt.Sprintf("strictPay excluded %d matching posting(s) whose pay is unknown (not listed, or not in USD)", payUnknownExcludedCount)
+		if payUnverifiedCount > 0 {
+			n += fmt.Sprintf("; %d of them were past the detail enrichment limit, so their pay was never checked", payUnverifiedCount)
+		}
+		notes = append(notes, n+". Drop `strictPay` to see them flagged `payUnknown: true`.")
+	}
 	return FilterAndRankResult{
-		FinalJobs:          finalJobs,
-		FinalIndices:       finalIndices,
-		MatchedTotal:       matchedTotal,
-		PayUnknownCount:    payUnknownPtr,
-		PayUnverifiedCount: payUnverifiedCount,
+		FinalJobs:               finalJobs,
+		FinalIndices:            finalIndices,
+		MatchedTotal:            matchedTotal,
+		PayUnknownCount:         payUnknownPtr,
+		PayUnverifiedCount:      payUnverifiedCount,
+		PayUnknownExcludedCount: payUnknownExcludedCount,
+		Notes:                   notes,
 	}
 }
 

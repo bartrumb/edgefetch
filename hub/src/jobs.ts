@@ -140,7 +140,7 @@ export interface StructuredJobRecord {
   locations: string[];
   pay: NormalizedPay | null;
   payUnknown?: boolean;
-  /** `false` when `strictPay` kept a matching posting whose pay was never checked (past the enrichment limit). */
+  /** No longer set: `strictPay` now excludes postings whose pay was never checked (see `payUnverifiedCount`). */
   payVerified?: false;
   matchedOn?: 'phrase' | 'all_tokens' | 'company_filter';
   postedAt: string | null;
@@ -3058,7 +3058,7 @@ export async function executeJobsCall(params: {
       }
     }
 
-    // Go spends the enrichment limit on matching postings first; matches that do not fit stay unverified (payVerified:false).
+    // Go spends the enrichment limit on matching postings first; matches that do not fit stay unverified (excluded and counted under strictPay).
     const enrichPlan =
       detailEnrichCandidates.length > 0
         ? callCoreWasm<{ enrich: number[] | null; unverified: string[] | null }>('jobs_plan_detail_enrichment', {
@@ -3192,6 +3192,8 @@ export async function executeJobsCall(params: {
       matchedTotal: number;
       payUnknownCount?: number;
       payUnverifiedCount?: number;
+      payUnknownExcludedCount?: number;
+      notes?: string[] | null;
     }>('jobs_filter_and_rank', {
       collected,
       query,
@@ -3214,10 +3216,14 @@ export async function executeJobsCall(params: {
       ...collected[ri.index]!,
       matchedOn: ri.matchedOn,
       ...(ri.payUnknown ? { payUnknown: true } : {}),
-      ...(ri.payVerified === false ? { payVerified: false } : {}),
     }));
     const payUnknownCount = minBase !== undefined ? (rankOut.payUnknownCount ?? 0) : undefined;
     const payUnverifiedCount = minBase !== undefined && strictPay ? (rankOut.payUnverifiedCount ?? 0) : 0;
+    const payUnknownExcludedCount = minBase !== undefined && strictPay ? (rankOut.payUnknownExcludedCount ?? 0) : 0;
+    // Go (`jobs.FilterAndRankJobs`) writes the filtering notes, e.g. how many postings strictPay excluded.
+    for (const n of rankOut.notes ?? []) {
+      if (!notes.includes(n)) notes.push(n);
+    }
     const responseTruncated = anyBoardTruncated || rankOut.matchedTotal > limit;
     const resolvedTopCursor = primaryNextCursor;
 
@@ -3242,12 +3248,6 @@ export async function executeJobsCall(params: {
       );
     } else if (budgetExhausted && !notes.some((n) => n.includes('Scrape budget'))) {
       notes.push(`Scrape budget (${MAX_JOBS_TOTAL_SCRAPES}) exhausted before all candidate boards could be checked.`);
-    }
-    if (payUnverifiedCount > 0 && !notes.some((n) => n.includes('pay not verified'))) {
-      notes.push(
-        `${payUnverifiedCount} matching posting(s) past the detail enrichment limit had pay not verified; ` +
-          'they are returned with `payVerified: false` under `strictPay`.',
-      );
     }
     if (candidateUrls.size === 0 && collected.length === 0 && domainsInput.length === 0) {
       // Only blame configuration when no search provider is configured; otherwise the search ran and matched nothing.
@@ -3350,6 +3350,7 @@ export async function executeJobsCall(params: {
               minBaseMode,
               strictPay,
               payUnknownCount,
+              ...(payUnknownExcludedCount > 0 ? { payUnknownExcludedCount } : {}),
               ...(payUnverifiedCount > 0 ? { payUnverifiedCount } : {}),
             }
           : {}),

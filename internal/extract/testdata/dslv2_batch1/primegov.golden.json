@@ -1,5 +1,46 @@
 [
   {
+    "fixture": "api-archived.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PrimeGov Meetings (okc.primegov.com)",
+      "markdown": "# PrimeGov Meetings (okc.primegov.com)\n\n| Meeting | Date | Committee |\n|---|---|---|\n| City Council Regular Meeting | 2026-10-13T08:30:00 | City Council |\n| Airport Trust | 2026-10-15T09:00:00 | Oklahoma City Airport Trust |",
+      "links": [
+        "https://okc.primegov.com/Portal/Meeting?meetingTemplateId=8101"
+      ],
+      "records": [
+        {
+          "committee": "City Council",
+          "date": "2026-10-13T08:30:00",
+          "id": "8101",
+          "source": "primegov",
+          "title": "City Council Regular Meeting",
+          "url": "https://okc.primegov.com/Portal/Meeting?meetingTemplateId=8101"
+        },
+        {
+          "committee": "Oklahoma City Airport Trust",
+          "date": "2026-10-15T09:00:00",
+          "id": "8102",
+          "source": "primegov",
+          "title": "Airport Trust"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "api-archived.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-archived.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -42,5 +83,246 @@
     "fixture": "default.json",
     "case": "negative:empty-meetings-array",
     "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PrimeGov Meetings (okc.primegov.com)",
+      "markdown": "# PrimeGov Meetings (okc.primegov.com)\n\n| Meeting | Date | Committee |\n|---|---|---|\n| Planning Commission \\| Regular Session | 2026-12-10T18:00:00 | Planning Commission |\n| Board of Adjustment | 2026-12-11 | - |\n| Parks Advisory Board | - | Parks Advisory Board |\n| Budget Workshop | 2026-12-15 | City Council |",
+      "links": [
+        "https://okc.primegov.com/Portal/Meeting?meetingTemplateId=9001",
+        "https://okc.primegov.com/Portal/Meeting?meetingTemplateId=9002"
+      ],
+      "records": [
+        {
+          "committee": "Planning Commission",
+          "date": "2026-12-10T18:00:00",
+          "id": "9001",
+          "source": "primegov",
+          "title": "Planning Commission | Regular Session",
+          "url": "https://okc.primegov.com/Portal/Meeting?meetingTemplateId=9001"
+        },
+        {
+          "date": "2026-12-11",
+          "id": "9002",
+          "source": "primegov",
+          "title": "Board of Adjustment",
+          "url": "https://okc.primegov.com/Portal/Meeting?meetingTemplateId=9002"
+        },
+        {
+          "committee": "Parks Advisory Board",
+          "id": "9003",
+          "source": "primegov",
+          "title": "Parks Advisory Board"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-12-15",
+          "id": "9005",
+          "source": "primegov",
+          "title": "Budget Workshop",
+          "url": "https://okc.primegov.com/Portal/Meeting?meetingTemplateId=9001"
+        }
+      ],
+      "total": 5,
+      "returned": 4,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "multi.json",
+    "case": "negative:no-titled-meetings",
+    "ok": false
+  },
+  {
+    "fixture": "truncated.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PrimeGov Meetings (okc.primegov.com)",
+      "markdown": "# PrimeGov Meetings (okc.primegov.com)\n\n| Meeting | Date | Committee |\n|---|---|---|\n| Council Meeting 1 | 2026-11-01T17:00:00 | City Council |\n| Council Meeting 2 | 2026-11-02T17:00:00 | City Council |\n| Council Meeting 3 | 2026-11-03T17:00:00 | City Council |\n| Council Meeting 4 | 2026-11-04T17:00:00 | City Council |\n| Council Meeting 5 | 2026-11-05T17:00:00 | City Council |\n| Council Meeting 6 | 2026-11-06T17:00:00 | City Council |\n| Council Meeting 7 | 2026-11-07T17:00:00 | City Council |\n| Council Meeting 8 | 2026-11-08T17:00:00 | City Council |\n| Council Meeting 9 | 2026-11-09T17:00:00 | City Council |\n| Council Meeting 10 | 2026-11-10T17:00:00 | City Council |\n| Council Meeting 11 | 2026-11-11T17:00:00 | City Council |\n| Council Meeting 12 | 2026-11-12T17:00:00 | City Council |\n| Council Meeting 13 | 2026-11-13T17:00:00 | City Council |\n| Council Meeting 14 | 2026-11-14T17:00:00 | City Council |\n| Council Meeting 15 | 2026-11-15T17:00:00 | City Council |\n| Council Meeting 16 | 2026-11-16T17:00:00 | City Council |\n| Council Meeting 17 | 2026-11-17T17:00:00 | City Council |\n| Council Meeting 18 | 2026-11-18T17:00:00 | City Council |\n| Council Meeting 19 | 2026-11-19T17:00:00 | City Council |\n| Council Meeting 20 | 2026-11-20T17:00:00 | City Council |\n| Council Meeting 21 | 2026-11-21T17:00:00 | City Council |\n| Council Meeting 22 | 2026-11-22T17:00:00 | City Council |\n| Council Meeting 23 | 2026-11-23T17:00:00 | City Council |\n| Council Meeting 24 | 2026-11-24T17:00:00 | City Council |\n| Council Meeting 25 | 2026-11-25T17:00:00 | City Council |",
+      "records": [
+        {
+          "committee": "City Council",
+          "date": "2026-11-01T17:00:00",
+          "id": "7001",
+          "source": "primegov",
+          "title": "Council Meeting 1"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-02T17:00:00",
+          "id": "7002",
+          "source": "primegov",
+          "title": "Council Meeting 2"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-03T17:00:00",
+          "id": "7003",
+          "source": "primegov",
+          "title": "Council Meeting 3"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-04T17:00:00",
+          "id": "7004",
+          "source": "primegov",
+          "title": "Council Meeting 4"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-05T17:00:00",
+          "id": "7005",
+          "source": "primegov",
+          "title": "Council Meeting 5"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-06T17:00:00",
+          "id": "7006",
+          "source": "primegov",
+          "title": "Council Meeting 6"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-07T17:00:00",
+          "id": "7007",
+          "source": "primegov",
+          "title": "Council Meeting 7"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-08T17:00:00",
+          "id": "7008",
+          "source": "primegov",
+          "title": "Council Meeting 8"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-09T17:00:00",
+          "id": "7009",
+          "source": "primegov",
+          "title": "Council Meeting 9"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-10T17:00:00",
+          "id": "7010",
+          "source": "primegov",
+          "title": "Council Meeting 10"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-11T17:00:00",
+          "id": "7011",
+          "source": "primegov",
+          "title": "Council Meeting 11"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-12T17:00:00",
+          "id": "7012",
+          "source": "primegov",
+          "title": "Council Meeting 12"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-13T17:00:00",
+          "id": "7013",
+          "source": "primegov",
+          "title": "Council Meeting 13"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-14T17:00:00",
+          "id": "7014",
+          "source": "primegov",
+          "title": "Council Meeting 14"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-15T17:00:00",
+          "id": "7015",
+          "source": "primegov",
+          "title": "Council Meeting 15"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-16T17:00:00",
+          "id": "7016",
+          "source": "primegov",
+          "title": "Council Meeting 16"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-17T17:00:00",
+          "id": "7017",
+          "source": "primegov",
+          "title": "Council Meeting 17"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-18T17:00:00",
+          "id": "7018",
+          "source": "primegov",
+          "title": "Council Meeting 18"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-19T17:00:00",
+          "id": "7019",
+          "source": "primegov",
+          "title": "Council Meeting 19"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-20T17:00:00",
+          "id": "7020",
+          "source": "primegov",
+          "title": "Council Meeting 20"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-21T17:00:00",
+          "id": "7021",
+          "source": "primegov",
+          "title": "Council Meeting 21"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-22T17:00:00",
+          "id": "7022",
+          "source": "primegov",
+          "title": "Council Meeting 22"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-23T17:00:00",
+          "id": "7023",
+          "source": "primegov",
+          "title": "Council Meeting 23"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-24T17:00:00",
+          "id": "7024",
+          "source": "primegov",
+          "title": "Council Meeting 24"
+        },
+        {
+          "committee": "City Council",
+          "date": "2026-11-25T17:00:00",
+          "id": "7025",
+          "source": "primegov",
+          "title": "Council Meeting 25"
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true
+    }
   }
 ]

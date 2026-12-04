@@ -1,0 +1,12 @@
+{
+  "adapterId": "cfpb-complaints",
+  "mode": "twin",
+  "inputUrl": "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/3204968",
+  "expectedFetchUrl": "https://www.consumerfinance.gov/data-research/consumer-complaints/search/api/v1/3204968",
+  "mockPayload": "{\"took\":4,\"timed_out\":false,\"_shards\":{\"total\":5,\"successful\":5,\"skipped\":0,\"failed\":0},\"hits\":{\"total\":{\"value\":1,\"relation\":\"eq\"},\"max_score\":1.0,\"hits\":[{\"_index\":\"complaint-public-v1\",\"_id\":\"3204968\",\"_score\":1.0,\"_source\":{\"product\":\"Credit reporting, credit repair services, or other personal consumer reports\",\"date_sent_to_company\":\"2019-04-08T16:37:59.000Z\",\"issue\":\"Incorrect information on your report\",\"sub_product\":\"Credit reporting\",\"zip_code\":\"75115\",\"tags\":null,\"complaint_id\":\"3204968\",\"timely\":\"Yes\",\"company_response\":\"Closed with explanation\",\"date_indexed\":\"2026-09-28T17:33:58.382667+00:00\",\"submitted_via\":\"Web\",\"company\":\"Action Revenue Recovery, LLC\",\"date_received\":\"2019-04-08T16:37:54.000Z\",\"state\":\"TX\",\"company_public_response\":null,\"sub_issue\":\"Information belongs to someone else\"}}]}}",
+  "expectTitleIncludes": "CFPB Complaint #3204968 — Action Revenue",
+  "expectMarkdownIncludes": [
+    "# CFPB Complaint #3204968 — Action Revenue Recovery, LLC",
+    "- **Timely Response**: Yes"
+  ]
+}

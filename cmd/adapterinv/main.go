@@ -25,6 +25,7 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	repoRootFlag := fs.String("repo-root", "", "repository root path (auto-detected when empty)")
 	jsonOutFlag := fs.String("json-out", "", "custom path for INVENTORY.json (defaults to <repo-root>/docs/adapters/INVENTORY.json)")
 	mdOutFlag := fs.String("md-out", "", "custom path for INVENTORY.md (defaults to <repo-root>/docs/adapters/INVENTORY.md)")
+	spansJSONFlag := fs.Bool("spans-json", false, "print Go entry-point line spans for the committed INVENTORY.json as JSON on stdout and exit (no inventory build)")
 
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -51,6 +52,14 @@ func runCLI(args []string, stdout, stderr io.Writer) int {
 	mdPath := *mdOutFlag
 	if mdPath == "" {
 		mdPath = filepath.Join(repoRoot, "docs", "adapters", "INVENTORY.md")
+	}
+
+	if *spansJSONFlag {
+		if err := writeEntrySpansJSON(repoRoot, jsonPath, stdout, stderr); err != nil {
+			fmt.Fprintf(stderr, "adapterinv: --spans-json: %v\n", err)
+			return 1
+		}
+		return 0
 	}
 
 	rep, err := BuildInventoryReport(repoRoot)

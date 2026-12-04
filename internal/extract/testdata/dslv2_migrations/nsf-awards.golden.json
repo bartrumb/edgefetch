@@ -89,11 +89,6 @@
   },
   {
     "fixture": "awards-list.json",
-    "case": "negative:only-untitled",
-    "ok": false
-  },
-  {
-    "fixture": "awards-list.json",
     "case": "negative:error-envelope",
     "ok": false
   },

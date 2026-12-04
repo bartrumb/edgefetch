@@ -121,3 +121,30 @@ func TestDSLV2MigrationGolden(t *testing.T) {
 		}
 	}
 }
+
+// TestDSLV2NSFAwardsFormatterOnlyRejects covers legacy rejections whose payloads still look like live
+// data, so they cannot be fixture negativeCases (the hub harness also requires every 2xx negative to be
+// non-active for the content classifier):
+//   - any serviceNotification rejects even when awards are present (guard.rejectWhen lenGte);
+//   - awards without a title are skipped, so a list of only untitled awards rejects (failIfEmptyRows).
+func TestDSLV2NSFAwardsFormatterOnlyRejects(t *testing.T) {
+	const u = "https://api.nsf.gov/services/v1/awards.json?keyword=synthetic"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no nsf-awards twin for %s", u)
+	}
+	award := `{"id":"2400101","title":"Synthetic Award","awardeeName":"Example University"}`
+	if _, ok := tm.Format(`{"response":{"award":[` + award + `]}}`); !ok {
+		t.Fatal("control: a plain award list must format")
+	}
+	for _, body := range []string{
+		`{"response":{"serviceNotification":[{"notificationType":"ERROR"}],"award":[` + award + `]}}`,
+		`{"response":{"serviceNotification":[{"notificationType":"ERROR"}],"award":[` + award + `,` + award + `]}}`,
+		`{"response":{"award":[{"id":"2400103","agency":"NSF","title":"","awardeeName":"Skipped University"}]}}`,
+		`{"response":{"award":[{"id":"2400103","title":""},{"id":"","title":"No Id"}]}}`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
+		}
+	}
+}

@@ -2630,7 +2630,8 @@ func isAPIErrorJSONNestedResultCSGo(m map[string]any, depth int) (hasErr bool, h
 	}
 	for k, v := range m {
 		lk := strings.ToLower(k)
-		if lk == "error" || lk == "errors" || lk == "err" || lk == "errormessage" || lk == "webserviceerror" {
+		// servicenotification: NSF Awards API error envelope {"response":{"serviceNotification":[...]}}.
+		if lk == "error" || lk == "errors" || lk == "err" || lk == "errormessage" || lk == "webserviceerror" || lk == "servicenotification" {
 			if isNonEmptyJSONErrorValCSGo(v) {
 				hasErr = true
 			}

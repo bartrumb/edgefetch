@@ -15,17 +15,12 @@
     {
       "name": "service-notification",
       "status": 200,
-      "payload": "{\"response\":{\"serviceNotification\":[{\"notificationType\":\"ERROR\",\"notificationMessage\":\"Invalid parameter\"}],\"award\":[{\"id\":\"2400101\",\"agency\":\"NSF\",\"title\":\"Synthetic Quantum Sensing Testbed [Phase I]\",\"awardeeName\":\"Example State University\",\"awardeeCity\":\"SPRINGFIELD\",\"awardeeStateCode\":\"IL\",\"pdPIName\":\"Alex Placeholder\",\"fundsObligatedAmt\":\"499999\",\"date\":\"07/01/2026\",\"startDate\":\"09/01/2026\",\"expDate\":\"08/31/2029\",\"fundProgramName\":\"QII-Testbeds\",\"abstractText\":\"A synthetic abstract used only for fixture coverage.\"}]}}"
+      "payload": "{\"response\":{\"serviceNotification\":[{\"notificationType\":\"ERROR\",\"notificationMessage\":\"Invalid parameter: rpp\"}]}}"
     },
     {
       "name": "empty-awards",
       "status": 200,
       "payload": "{\"response\":{\"award\":[]}}"
-    },
-    {
-      "name": "only-untitled",
-      "status": 200,
-      "payload": "{\"response\":{\"award\":[{\"id\":\"2400103\",\"agency\":\"NSF\",\"title\":\"\",\"awardeeName\":\"Skipped University\"}]}}"
     },
     {
       "name": "error-envelope",

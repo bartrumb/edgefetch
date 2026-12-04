@@ -7,34 +7,31 @@ import (
 	"strings"
 )
 
-// goEntrySpanResolver derives `file:start-end` spans for INVENTORY.json entry points from gofmt-formatted Go source.
+// GoEntrySpanResolver derives `file:start-end` spans for INVENTORY.json entry points from gofmt-formatted Go source.
 // The committed docs/adapters/INVENTORY.json omits line spans (they churned on every unrelated Go edit), so
-// `adapter:where` reads them from the source instead: a top-level `func` spans from its `func` line to the first
+// consumers read them from the source instead: a top-level `func` spans from its `func` line to the first
 // following column-0 `}`, and an inline `Fn[case:mode]` entry point spans its `case "mode"` clause (or
-// `if ... == "mode" {` block) inside Fn. The same convention backs hub/scripts/go-entry-span.mjs for README links.
-type goEntrySpanResolver struct {
+// `if ... == "mode" {` block) inside Fn. This is the single implementation: `adapter:where` uses it directly, and
+// the hub's README `#L` link tooling gets the same spans from `go run ./cmd/adapterinv --spans-json`.
+type GoEntrySpanResolver struct {
 	repoRoot string
 	lines    map[string][]string
 }
 
 var inlineCaseEntryRe = regexp.MustCompile(`^(.*)\[case:([^\]]+)\]$`)
 
-func newGoEntrySpanResolver(repoRoot string) *goEntrySpanResolver {
-	return &goEntrySpanResolver{repoRoot: repoRoot, lines: map[string][]string{}}
+// NewGoEntrySpanResolver returns a resolver that reads (and caches) Go files under repoRoot.
+func NewGoEntrySpanResolver(repoRoot string) *GoEntrySpanResolver {
+	return &GoEntrySpanResolver{repoRoot: repoRoot, lines: map[string][]string{}}
 }
 
-// resolve returns the 1-based inclusive span, or (0, 0) when the source or declaration is unavailable.
-func (r *goEntrySpanResolver) resolve(file, function string) (int, int) {
+// Resolve returns the 1-based inclusive span of function (an INVENTORY.json `function` label) in the repo-relative
+// file, or (0, 0) when the source or declaration is unavailable.
+func (r *GoEntrySpanResolver) Resolve(file, function string) (int, int) {
 	if r == nil || r.repoRoot == "" || file == "" || function == "" {
 		return 0, 0
 	}
-	lines, ok := r.lines[file]
-	if !ok {
-		if b, err := os.ReadFile(filepath.Join(r.repoRoot, filepath.FromSlash(file))); err == nil {
-			lines = strings.Split(string(b), "\n")
-		}
-		r.lines[file] = lines
-	}
+	lines := r.fileLines(file)
 	if lines == nil {
 		return 0, 0
 	}
@@ -50,6 +47,17 @@ func (r *goEntrySpanResolver) resolve(file, function string) (int, int) {
 		return start, end
 	}
 	return goInlineModeSpan(lines, start, end, mode)
+}
+
+func (r *GoEntrySpanResolver) fileLines(file string) []string {
+	lines, ok := r.lines[file]
+	if !ok {
+		if b, err := os.ReadFile(filepath.Join(r.repoRoot, filepath.FromSlash(file))); err == nil {
+			lines = strings.Split(string(b), "\n")
+		}
+		r.lines[file] = lines
+	}
+	return lines
 }
 
 func goFuncSpan(lines []string, name string) (int, int) {

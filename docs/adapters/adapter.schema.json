@@ -5248,6 +5248,12 @@
                   "subsectionHeadingTemplate": {},
                   "subsectionsArrayPath": {},
                   "subsectionSubkeys": {},
+                  "tableSeparator": {
+                    "type": "string",
+                    "enum": [
+                      "compact"
+                    ]
+                  },
                   "textVar": {},
                   "treeComments": {},
                   "unlessVar": {},

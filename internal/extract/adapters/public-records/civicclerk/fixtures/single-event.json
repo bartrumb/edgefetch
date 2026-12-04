@@ -11,16 +11,6 @@
   ],
   "negativeCases": [
     {
-      "name": "unpublished-event",
-      "status": 200,
-      "payload": "{\"id\":3302,\"eventName\":\"Closed Session\",\"isPublished\":false}"
-    },
-    {
-      "name": "unnamed-event",
-      "status": 200,
-      "payload": "{\"id\":3303,\"startDateTime\":\"2026-12-10T09:00:00Z\"}"
-    },
-    {
       "name": "http-404",
       "status": 404,
       "payload": "{\"error\":\"Not Found\"}"

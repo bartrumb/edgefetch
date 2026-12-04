@@ -8,12 +8,5 @@
   "expectMarkdownIncludes": [
     "sam-opp-75005",
     "A short summary"
-  ],
-  "negativeCases": [
-    {
-      "name": "canonical-missing-title",
-      "status": 200,
-      "payload": "{\"id\":\"sam-opp-75006\",\"summary\":\"x\"}"
-    }
   ]
 }

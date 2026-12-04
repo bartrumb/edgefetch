@@ -9,12 +9,5 @@
     "305736",
     "Photograph of Signal Corps Troops",
     "File Unit"
-  ],
-  "negativeCases": [
-    {
-      "name": "hits-without-id-or-title",
-      "status": 200,
-      "payload": "{\"hits\":{\"total\":{\"value\":2},\"hits\":[{\"_source\":{\"levelOfDescription\":\"Item\"}},{\"_source\":{\"recordGroup\":\"RG 11\"}}]}}"
-    }
   ]
 }

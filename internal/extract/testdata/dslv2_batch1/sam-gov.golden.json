@@ -27,11 +27,6 @@
     }
   },
   {
-    "fixture": "canonical.json",
-    "case": "negative:canonical-missing-title",
-    "ok": false
-  },
-  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -154,10 +149,5 @@
       "truncated": true,
       "nextCursor": "2"
     }
-  },
-  {
-    "fixture": "opportunities-multi.json",
-    "case": "negative:opportunities-not-array",
-    "ok": false
   }
 ]

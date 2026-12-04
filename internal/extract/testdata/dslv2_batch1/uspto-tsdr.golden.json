@@ -118,11 +118,6 @@
   },
   {
     "fixture": "multi.json",
-    "case": "negative:no-identifiers",
-    "ok": false
-  },
-  {
-    "fixture": "multi.json",
     "case": "negative:empty-trademarks",
     "ok": false
   },

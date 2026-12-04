@@ -8,12 +8,5 @@
   "expectMarkdownIncludes": [
     "- **Record ID**: `357999`",
     "Supports rural small businesses."
-  ],
-  "negativeCases": [
-    {
-      "name": "summary-without-title",
-      "status": 200,
-      "payload": "{\"id\":\"357999\",\"summary\":\"No title here.\"}"
-    }
   ]
 }

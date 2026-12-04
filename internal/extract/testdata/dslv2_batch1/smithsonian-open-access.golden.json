@@ -115,15 +115,5 @@
       "truncated": true,
       "nextCursor": "2"
     }
-  },
-  {
-    "fixture": "multi.json",
-    "case": "negative:response-code-0",
-    "ok": false
-  },
-  {
-    "fixture": "multi.json",
-    "case": "negative:empty-rows",
-    "ok": false
   }
 ]

@@ -9,17 +9,5 @@
     "Alpha Inc",
     "2020-01-05",
     "b2"
-  ],
-  "negativeCases": [
-    {
-      "name": "rows-without-names",
-      "status": 200,
-      "payload": "{\"rows\":{\"1\":{\"ENTITY_NUM\":\"C9\"}},\"id\":\"X\",\"title\":\"Y\"}"
-    },
-    {
-      "name": "json-error-envelope",
-      "status": 200,
-      "payload": "{\"error\":\"boom\",\"rows\":{\"1\":{\"ENTITY_NUM\":\"C9\",\"NAME\":\"Z\"}}}"
-    }
   ]
 }

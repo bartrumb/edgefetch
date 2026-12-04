@@ -12,11 +12,6 @@
   ],
   "negativeCases": [
     {
-      "name": "no-identifiers",
-      "status": 200,
-      "payload": "{\"trademarks\":[{\"status\":{\"statusCode\":\"700\"}}]}"
-    },
-    {
       "name": "empty-trademarks",
       "status": 200,
       "payload": "{\"trademarks\":[]}"

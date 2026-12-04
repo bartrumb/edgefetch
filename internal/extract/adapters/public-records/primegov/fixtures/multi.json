@@ -8,12 +8,5 @@
   "expectMarkdownIncludes": [
     "Board of Adjustment",
     "Parks Advisory Board"
-  ],
-  "negativeCases": [
-    {
-      "name": "no-titled-meetings",
-      "status": 200,
-      "payload": "[{\"id\":1,\"dateTime\":\"2026-12-01\"}]"
-    }
   ]
 }

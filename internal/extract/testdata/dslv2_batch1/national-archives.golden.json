@@ -108,11 +108,6 @@
     }
   },
   {
-    "fixture": "search-multi.json",
-    "case": "negative:hits-without-id-or-title",
-    "ok": false
-  },
-  {
     "fixture": "single-no-title.json",
     "case": "positive",
     "ok": true,

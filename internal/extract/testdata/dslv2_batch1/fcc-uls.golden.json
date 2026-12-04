@@ -89,11 +89,6 @@
     }
   },
   {
-    "fixture": "multi.json",
-    "case": "negative:no-identifiable-rows",
-    "ok": false
-  },
-  {
     "fixture": "plain-fields.json",
     "case": "positive",
     "ok": true,

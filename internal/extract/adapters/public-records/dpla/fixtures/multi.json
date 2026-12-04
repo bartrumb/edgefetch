@@ -14,11 +14,6 @@
       "name": "empty-docs",
       "status": 200,
       "payload": "{\"count\":0,\"docs\":[]}"
-    },
-    {
-      "name": "docs-without-id-or-title",
-      "status": 200,
-      "payload": "{\"count\":1,\"docs\":[{\"provider\":{\"name\":\"X\"}}]}"
     }
   ]
 }

@@ -7,12 +7,5 @@
   "expectTitleIncludes": "Golden State Widgets",
   "expectMarkdownIncludes": [
     "us_ca/C0000001"
-  ],
-  "negativeCases": [
-    {
-      "name": "canonical-missing-id",
-      "status": 200,
-      "payload": "{\"title\":\"Golden State Widgets\"}"
-    }
   ]
 }

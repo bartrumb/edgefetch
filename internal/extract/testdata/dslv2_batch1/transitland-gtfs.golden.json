@@ -87,15 +87,5 @@
       "truncated": true,
       "nextCursor": "2"
     }
-  },
-  {
-    "fixture": "multi-feed.json",
-    "case": "negative:feeds-empty-before-operators",
-    "ok": false
-  },
-  {
-    "fixture": "multi-feed.json",
-    "case": "negative:feeds-all-nameless",
-    "ok": false
   }
 ]

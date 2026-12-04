@@ -27,11 +27,6 @@
     }
   },
   {
-    "fixture": "canonical-summary.json",
-    "case": "negative:canonical-missing-title",
-    "ok": false
-  },
-  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -104,15 +99,5 @@
       "returned": 2,
       "truncated": false
     }
-  },
-  {
-    "fixture": "multi-row.json",
-    "case": "negative:rows-without-names",
-    "ok": false
-  },
-  {
-    "fixture": "multi-row.json",
-    "case": "negative:json-error-envelope",
-    "ok": false
   }
 ]

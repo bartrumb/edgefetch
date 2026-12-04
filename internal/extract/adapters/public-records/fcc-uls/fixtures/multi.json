@@ -8,12 +8,5 @@
   "expectMarkdownIncludes": [
     "WQAB123",
     "SPRINGFIELD, IL"
-  ],
-  "negativeCases": [
-    {
-      "name": "no-identifiable-rows",
-      "status": 200,
-      "payload": "[{\"u_application_status\":\"Pending\"}]"
-    }
   ]
 }

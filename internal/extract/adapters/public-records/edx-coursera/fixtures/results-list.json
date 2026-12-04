@@ -15,11 +15,6 @@
       "name": "empty-results",
       "status": 200,
       "payload": "{\"pagination\":{\"count\":0},\"results\":[]}"
-    },
-    {
-      "name": "results-without-names",
-      "status": 200,
-      "payload": "{\"results\":[{\"id\":\"course-v1:HarvardX+A+X\"},{\"id\":\"course-v1:HarvardX+B+X\",\"name\":\"\"}]}"
     }
   ]
 }

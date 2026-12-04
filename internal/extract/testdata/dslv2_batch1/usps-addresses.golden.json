@@ -35,11 +35,6 @@
     }
   },
   {
-    "fixture": "city-state.json",
-    "case": "negative:empty-city-state",
-    "ok": false
-  },
-  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

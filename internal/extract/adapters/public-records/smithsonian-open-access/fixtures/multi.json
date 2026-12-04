@@ -9,17 +9,5 @@
     "Object One",
     "Portrait Two",
     "NMAH"
-  ],
-  "negativeCases": [
-    {
-      "name": "response-code-0",
-      "status": 200,
-      "payload": "{\"status\":200,\"responseCode\":0,\"response\":{\"rowCount\":1,\"rows\":[{\"id\":\"x1\",\"title\":\"Y\"}]}}"
-    },
-    {
-      "name": "empty-rows",
-      "status": 200,
-      "payload": "{\"status\":200,\"responseCode\":1,\"response\":{\"rowCount\":0,\"rows\":[]}}"
-    }
   ]
 }

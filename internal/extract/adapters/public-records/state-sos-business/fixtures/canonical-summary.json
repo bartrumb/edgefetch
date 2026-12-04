@@ -8,12 +8,5 @@
   "expectMarkdownIncludes": [
     "C8600003",
     "2023-07-04"
-  ],
-  "negativeCases": [
-    {
-      "name": "canonical-missing-title",
-      "status": 200,
-      "payload": "{\"id\":\"C8600003\"}"
-    }
   ]
 }

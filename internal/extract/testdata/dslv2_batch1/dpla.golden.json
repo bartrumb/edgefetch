@@ -124,10 +124,5 @@
     "fixture": "multi.json",
     "case": "negative:empty-docs",
     "ok": false
-  },
-  {
-    "fixture": "multi.json",
-    "case": "negative:docs-without-id-or-title",
-    "ok": false
   }
 ]

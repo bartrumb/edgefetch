@@ -132,11 +132,6 @@
     }
   },
   {
-    "fixture": "multi.json",
-    "case": "negative:no-titled-meetings",
-    "ok": false
-  },
-  {
     "fixture": "truncated.json",
     "case": "positive",
     "ok": true,

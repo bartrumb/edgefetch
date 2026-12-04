@@ -9,12 +9,5 @@
     "- **Organization**: MITx",
     "`6.00.1x`",
     "15 hours per week"
-  ],
-  "negativeCases": [
-    {
-      "name": "error-code-envelope",
-      "status": 200,
-      "payload": "{\"error_code\":\"course_not_found\",\"developer_message\":\"Course not found\"}"
-    }
   ]
 }

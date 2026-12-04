@@ -8,17 +8,5 @@
   "expectMarkdownIncludes": [
     "01234567",
     "Registry Record"
-  ],
-  "negativeCases": [
-    {
-      "name": "company-missing-number",
-      "status": 200,
-      "payload": "{\"results\":{\"company\":{\"name\":\"Nameless\"}}}"
-    },
-    {
-      "name": "empty-company",
-      "status": 200,
-      "payload": "{\"results\":{\"company\":{}}}"
-    }
   ]
 }

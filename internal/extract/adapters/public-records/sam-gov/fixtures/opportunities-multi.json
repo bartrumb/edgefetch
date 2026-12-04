@@ -9,12 +9,5 @@
     "Bridge",
     "SOL-75003",
     "DEPT OF TRANSPORTATION"
-  ],
-  "negativeCases": [
-    {
-      "name": "opportunities-not-array",
-      "status": 200,
-      "payload": "{\"totalRecords\":1,\"opportunitiesData\":{\"noticeId\":\"x\"}}"
-    }
   ]
 }

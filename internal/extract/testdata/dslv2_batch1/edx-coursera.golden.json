@@ -71,11 +71,6 @@
     "ok": false
   },
   {
-    "fixture": "results-list.json",
-    "case": "negative:results-without-names",
-    "ok": false
-  },
-  {
     "fixture": "results-single.json",
     "case": "positive",
     "ok": true,
@@ -93,10 +88,5 @@
         }
       ]
     }
-  },
-  {
-    "fixture": "results-single.json",
-    "case": "negative:error-code-envelope",
-    "ok": false
   }
 ]

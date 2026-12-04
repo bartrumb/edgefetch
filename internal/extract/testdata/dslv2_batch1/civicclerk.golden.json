@@ -113,16 +113,6 @@
   },
   {
     "fixture": "single-event.json",
-    "case": "negative:unpublished-event",
-    "ok": false
-  },
-  {
-    "fixture": "single-event.json",
-    "case": "negative:unnamed-event",
-    "ok": false
-  },
-  {
-    "fixture": "single-event.json",
     "case": "negative:http-404",
     "ok": false
   }

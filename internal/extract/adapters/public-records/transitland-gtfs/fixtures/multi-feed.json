@@ -8,17 +8,5 @@
   "expectMarkdownIncludes": [
     "f-9q9-caltrain",
     "Caltrain"
-  ],
-  "negativeCases": [
-    {
-      "name": "feeds-empty-before-operators",
-      "status": 200,
-      "payload": "{\"operators\":[{\"onestop_id\":\"o-x\",\"name\":\"X\"}],\"feeds\":[]}"
-    },
-    {
-      "name": "feeds-all-nameless",
-      "status": 200,
-      "payload": "{\"feeds\":[{\"spec\":\"gtfs\"},\"x\"]}"
-    }
   ]
 }

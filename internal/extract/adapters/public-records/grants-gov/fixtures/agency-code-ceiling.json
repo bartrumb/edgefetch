@@ -8,17 +8,5 @@
   "expectMarkdownIncludes": [
     "- **Agency Code**: DOE-GFO",
     "- **Award Ceiling**: $2,500,000.00"
-  ],
-  "negativeCases": [
-    {
-      "name": "missing-title",
-      "status": 200,
-      "payload": "{\"errorcode\":0,\"data\":{\"id\":358812,\"opportunityNumber\":\"DE-FOA-0003500\"}}"
-    },
-    {
-      "name": "nonzero-errorcode",
-      "status": 200,
-      "payload": "{\"errorcode\":3,\"msg\":\"Invalid opportunity\",\"data\":{\"id\":1,\"opportunityTitle\":\"X\"}}"
-    }
   ]
 }

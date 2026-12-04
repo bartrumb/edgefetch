@@ -1199,8 +1199,8 @@ func TestThreeStrikesAdaptive429BackoffCooldownAndKindAuto(t *testing.T) {
 	outRes := c.Run(context.Background(), []Request{
 		{ID: "out", URL: "http://out429.test/items", Kind: classify.KindPage},
 	}, Options{PauseMs: 1})
-	if outRes[0].Status != http.StatusTooManyRequests || outRes[0].Outcome != classify.OutcomeStop || outRes[0].Attempts != 3 || outRes[0].RetryAfterMs != 3000 || threeStrikeCalls.Load() != 3 {
-		t.Fatalf("expected 3 strikes and out (429 stop, RetryAfterMs=3000), got %+v", outRes[0])
+	if outRes[0].Status != http.StatusTooManyRequests || outRes[0].Outcome != classify.OutcomeRateLimited || outRes[0].Attempts != 3 || outRes[0].RetryAfterMs != 3000 || threeStrikeCalls.Load() != 3 {
+		t.Fatalf("expected 3 strikes and out (429 rate_limited, RetryAfterMs=3000), got %+v", outRes[0])
 	}
 
 	// 3. Deadline guard: Retry-After: 20 exceeds 5s caller deadline -> breaks on Strike 1 without sleeping!
@@ -1223,7 +1223,7 @@ func TestThreeStrikesAdaptive429BackoffCooldownAndKindAuto(t *testing.T) {
 		{ID: "cd", URL: "http://deadline429.test/other", Kind: classify.KindPage},
 	}, Options{PauseMs: 1})
 	hs.Release()
-	if cdRes[0].Status != http.StatusTooManyRequests || cdRes[0].Outcome != classify.OutcomeStop || cdRes[0].RetryAfterMs <= 0 || !strings.Contains(cdRes[0].Problem, "HTTP 429 host cooling down") {
+	if cdRes[0].Status != http.StatusTooManyRequests || cdRes[0].Outcome != classify.OutcomeRateLimited || cdRes[0].RetryAfterMs <= 0 || !strings.Contains(cdRes[0].Problem, "HTTP 429 host cooling down") {
 		t.Fatalf("expected cooling-down host Acquire timeout to report 429 + RetryAfterMs, got %+v", cdRes[0])
 	}
 
@@ -1840,8 +1840,8 @@ func TestR7HTTP402And429OverMaxBytesCapAndRobotsTimeoutClamp(t *testing.T) {
 	r429 := c.Run(context.Background(), []Request{
 		{ID: "r1", URL: "http://over429.test/items", Kind: classify.KindPage},
 	}, Options{PauseMs: 1, MaxBytes: 1024})
-	if r429[0].Status != http.StatusTooManyRequests || r429[0].Outcome != classify.OutcomeStop || r429[0].RetryAfterMs != 60000 {
-		t.Fatalf("expected HTTP 429 over MaxBytes to preserve 429 cooldown stop, got %+v", r429[0])
+	if r429[0].Status != http.StatusTooManyRequests || r429[0].Outcome != classify.OutcomeRateLimited || r429[0].RetryAfterMs != 60000 {
+		t.Fatalf("expected HTTP 429 over MaxBytes to preserve 429 cooldown rate_limited, got %+v", r429[0])
 	}
 }
 

@@ -56,8 +56,8 @@ type Outcome string
 const (
 	OutcomeOK              Outcome = "ok"
 	OutcomeChallenge       Outcome = "challenge"        // Edge anti-bot challenge (`cf-mitigated`) — never retried
-	OutcomeStop            Outcome = "stop"             // Origin answered 403, 429, or 503 — halt remaining URLs for this host
-	OutcomeRateLimited     Outcome = "rate_limited"     // Explicit rate-limit outcome — halts remaining URLs for this host
+	OutcomeStop            Outcome = "stop"             // Origin answered 403 or 503 — halt remaining URLs for this host
+	OutcomeRateLimited     Outcome = "rate_limited"     // Origin answered HTTP 429 (no WAF challenge) on any kind — halts remaining URLs for this host
 	OutcomePaymentRequired Outcome = "payment_required" // Origin answered HTTP 402 (e.g. x402 / Monetization Gateway) — halt host, never auto-pay
 	OutcomeNotFound        Outcome = "not_found"        // Document answered HTTP 404
 	OutcomeGone            Outcome = "gone"             // Document answered HTTP 410
@@ -71,7 +71,7 @@ const (
 // Classify evaluates status code, response headers, and body bytes to determine `(Outcome, problem)`.
 //
 // Note that Go `switch` cases do NOT fall through unless `fallthrough` is written explicitly, and multiple values
-// can share one `case 403, 429, 503:` branch cleanly.
+// can share one `case 403, 503:` branch cleanly.
 func Classify(kind Kind, status int, header map[string][]string, body []byte) (Outcome, string) {
 	if waf := ClassifyWAF(status, header, body); waf != nil {
 		return OutcomeChallenge, waf.Summary
@@ -79,12 +79,19 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 	if status == 402 {
 		return OutcomePaymentRequired, "http 402 payment required"
 	}
+	// A plain HTTP 429 (no WAF / edge challenge marker, handled above) is a rate limit on EVERY kind. Before this,
+	// `feed`/`json`/`catalog` fell through to the generic non-2xx `error` branch and page-like kinds returned `stop`,
+	// so worker-node results disagreed with the in-Worker container path (`rate_limited`) and outcome-keyed host
+	// cooldowns/failover skipped node 429s.
+	if status == 429 {
+		return OutcomeRateLimited, "HTTP 429"
+	}
 	ok := status >= 200 && status <= 299
 
 	switch kind {
 	case KindText:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		}
 		if !ok {
@@ -100,7 +107,7 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 
 	case KindPage:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		case 404:
 			return OutcomeNotFound, ""
@@ -127,7 +134,7 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 
 	case KindScrape, KindRender:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		case 404:
 			return OutcomeNotFound, fmt.Sprintf("HTTP %d", status)
@@ -141,7 +148,7 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 
 	case KindPDF:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		case 404:
 			return OutcomeNotFound, fmt.Sprintf("HTTP %d", status)
@@ -163,7 +170,7 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 
 	case KindBinary:
 		switch status {
-		case 403, 429, 503:
+		case 403, 503:
 			return OutcomeStop, fmt.Sprintf("HTTP %d", status)
 		case 404:
 			return OutcomeNotFound, fmt.Sprintf("HTTP %d", status)

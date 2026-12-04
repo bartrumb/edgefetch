@@ -1426,7 +1426,7 @@ func rateLimitedCooldownResult(r Request, remMs int64) Result {
 		Kind:         k,
 		Status:       http.StatusTooManyRequests,
 		RetryAfterMs: remMs,
-		Outcome:      classify.OutcomeStop,
+		Outcome:      classify.OutcomeRateLimited,
 		Problem:      fmt.Sprintf("HTTP 429 host cooling down (%dms remaining)", remMs),
 	}
 }

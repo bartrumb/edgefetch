@@ -76,6 +76,7 @@ const suiteSpecs = [
   ['test/tracker-blocking.test.ts', 'tracker-blocking.test.mjs'],
   ['test/auth-mcp-isolation.test.ts', 'auth-mcp-isolation.test.mjs'],
   ['test/telemetry-openapi-traces.test.ts', 'telemetry-openapi-traces.test.mjs'],
+  ['test/otel-crawl-problem.test.ts', 'otel-crawl-problem.test.mjs'],
   ['test/wasm-memory-budget.test.ts', 'wasm-memory-budget.test.mjs'],
   ['test/m7-core-regressions.test.ts', 'm7-core-regressions.test.mjs'],
   ['test/schema-software-app-header.test.ts', 'schema-software-app-header.test.mjs'],

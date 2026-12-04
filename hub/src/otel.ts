@@ -486,6 +486,10 @@ export function sanitizeSpanAttributes(attrs?: SpanAttributes): Record<string, s
   return out;
 }
 
+/** Bound for the `crawler.problem` fetch-span attribute (mirrors Go `otel.MaxSpanProblemBytes`). */
+export const MAX_SPAN_PROBLEM_CHARS = 200;
+const SPAN_PROBLEM_CONTROL_CHARS_RE = new RegExp('[\\u0000-\\u001f\\u007f]+', 'g');
+
 /** Extracts child OTLP spans from a Go `FetchReply` JSON body so non-OTLP Go nodes still appear in Hub waterfalls. */
 export function buildCrawlChildSpans(params: {
   traceId: string;
@@ -504,6 +508,7 @@ export function buildCrawlChildSpans(params: {
         kind?: unknown;
         status?: unknown;
         outcome?: unknown;
+        problem?: unknown;
         durationMs?: unknown;
         rendered?: boolean;
         blockedTrackers?: unknown;
@@ -528,6 +533,11 @@ export function buildCrawlChildSpans(params: {
       const safeStatus = Number.isFinite(rawStatus) ? Math.max(0, Math.min(999, Math.floor(rawStatus))) : 0;
       const safeOutcome = typeof r.outcome === 'string' ? r.outcome : 'unknown';
       const safeUrl = sanitizeUrlForSpan(typeof r.url === 'string' ? r.url : '');
+      // The Go classifier owns the problem text; the span only carries it bounded and with URL queries stripped.
+      const safeProblem =
+        typeof r.problem === 'string' && r.problem.trim()
+          ? sanitizeErrorMessageForSpan(r.problem.replace(SPAN_PROBLEM_CONTROL_CHARS_RE, ' ')).slice(0, MAX_SPAN_PROBLEM_CHARS).trim()
+          : '';
       const dnsMs = Number(r.timing?.dnsMs);
       const connectMs = Number(r.timing?.connectMs);
       const tlsMs = Number(r.timing?.tlsMs);
@@ -567,6 +577,7 @@ export function buildCrawlChildSpans(params: {
           'http.response.status_code': safeStatus,
           'crawler.via': params.via,
           'crawler.outcome': safeOutcome,
+          ...(safeProblem ? { 'crawler.problem': safeProblem } : {}),
           'crawler.rendered': Boolean(r.rendered),
           ...(typeof r.blockedTrackers === 'number' && Number.isFinite(r.blockedTrackers)
             ? { 'browser.blocked_trackers': Math.max(0, Math.floor(r.blockedTrackers)) }

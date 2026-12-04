@@ -2683,6 +2683,17 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			"unfilledFields": unfilled,
 		}, nil
 
+	case "budget_records":
+		var p struct {
+			Records     []json.RawMessage `json:"records"`
+			MaxChars    int               `json:"maxChars"`
+			MarkdownLen int               `json:"markdownLen"`
+		}
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		return extract.BudgetRecordsForMaxChars(p.Records, p.MaxChars, p.MarkdownLen), nil
+
 	case "extract_youtube":
 		var p struct {
 			RawHTML           string `json:"rawHtml"`

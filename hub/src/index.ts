@@ -219,7 +219,7 @@ import {
   type OtelEnvConfig,
 } from './otel';
 import { cloudflareOverflowFetch, isHostInAllowlist, parseHostAllowlist, validateCallRobotsPolicy } from './overflow';
-import { MAX_WASM_INPUT_BYTES } from './wasm-bridge';
+import { callCoreWasm, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
 import { readBodyTextCapped, safeDecodeURIComponent } from './safe-input';
 import {
   executeIngestPipeline,
@@ -2141,6 +2141,7 @@ export default {
                 }
                 dispatchSpan.setStatus(res.status >= 200 && res.status < 400);
                 if (!localTracer.suppressed && localTracer.sampled) {
+                  const workdaySpecForSpans = /:ats:(workday-(?:board|job))$/.exec(source)?.[1];
                   localTracer.recordSpans(
                     buildCrawlChildSpans({
                       traceId: localTracer.traceId,
@@ -2148,6 +2149,20 @@ export default {
                       via,
                       endTimeMs: Date.now(),
                       replyText: bodyText,
+                      ...(workdaySpecForSpans
+                        ? {
+                            // A guessed Workday site answering its unknown-site 422 (or another definitive CXS miss)
+                            // is an expected probe result, not a fetch error (Go: jobs.IsWorkdayDefinitiveMiss).
+                            isExpectedMiss: (it: { status: number; contentType: string; body: string }) =>
+                              callCoreWasm<{ ok: boolean }>('jobs_probe_policy', {
+                                kind: 'workday_definitive_miss',
+                                specId: workdaySpecForSpans,
+                                status: it.status,
+                                contentType: it.contentType,
+                                body: it.body,
+                              }).ok,
+                          }
+                        : {}),
                     }),
                   );
                 }

@@ -4806,47 +4806,16 @@ export async function executeScrapeCall(params: {
           }) &&
           (atsItem.status === 404 ||
             atsItem.status === 410 ||
-            // Workday CXS returns structured JSON `{"errorCode":"S22","errorCaseId":"...","httpStatus":403,"message":"permission denied"}`
-            // for closed/unpublished job requisitions and HTTP 422 / 500 JSON errors when `{tenant}`/`{site}`
-            // does not exist on that `wdN` cluster — verify exact schema so WAF 403/422 HTML challenges never match!
-            (() => {
-              if (
-                (atsSpec.id !== 'workday-job' && atsSpec.id !== 'workday-board') ||
-                (atsItem.status !== 403 && atsItem.status !== 422 && atsItem.status !== 500) ||
-                atsBody.length > 2048 ||
-                !atsBody.trimStart().startsWith('{')
-              ) {
-                return false;
-              }
-              if (typeof atsItem.contentType === 'string' && atsItem.contentType && !/json/i.test(atsItem.contentType)) {
-                return false;
-              }
-              try {
-                const parsedErr = JSON.parse(atsBody) as Record<string, unknown>;
-                if (!parsedErr || typeof parsedErr !== 'object') {
-                  return false;
-                }
-                const hasCaseId = typeof parsedErr.errorCaseId === 'string' && parsedErr.errorCaseId.length > 0;
-                const isCxsCode = typeof parsedErr.errorCode === 'string' && /^S\d{1,4}$/.test(parsedErr.errorCode);
-                if (atsSpec.id === 'workday-job' && atsItem.status === 403) {
-                  return hasCaseId && parsedErr.errorCode === 'S22' && parsedErr.httpStatus === 403;
-                }
-                if (atsItem.status === 422) {
-                  return hasCaseId && isCxsCode && parsedErr.httpStatus === 422;
-                }
-                if (atsItem.status === 500) {
-                  return (
-                    (hasCaseId && isCxsCode && parsedErr.httpStatus === 500) ||
-                    (parsedErr.errorCode === 'INTERNAL_SERVER_ERROR' &&
-                      typeof parsedErr.message === 'string' &&
-                      parsedErr.message.length > 0)
-                  );
-                }
-                return false;
-              } catch {
-                return false;
-              }
-            })())
+            // Workday CXS definitive miss (unknown tenant/site 422, structured 500, closed-requisition S22 403) is decided
+            // in Go (`jobs.IsWorkdayDefinitiveMiss`), which accepts only JSON envelopes (or an empty 422) that
+            // classify.ClassifyWAF does not flag, so a WAF 403/422 HTML challenge never matches.
+            callCoreWasm<{ ok: boolean }>('jobs_probe_policy', {
+              kind: 'workday_definitive_miss',
+              specId: atsSpec.id,
+              status: typeof atsItem.status === 'number' ? atsItem.status : 0,
+              contentType: typeof atsItem.contentType === 'string' ? atsItem.contentType : '',
+              body: atsBody,
+            }).ok)
         ) {
           // Authoritative hosted ATS API returned 404/410 (or Workday CXS structured S22/422/500): return immediately instead of triple-fetching
           // (`ats-*` -> `twin-*` -> HTML `scrape-1` -> 14s headless Chromium `auto-render-1` on `?error=true`)!

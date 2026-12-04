@@ -852,6 +852,33 @@ function resolveJobsCachePartition(
   return part;
 }
 
+/**
+ * Whether a failed jobs scrape may be re-run through another executor. The decision is Go's
+ * (`classify.RetryOnAnotherExecutor`): judged on the origin status (`upstreamStatus`, else the item `status`, else the
+ * route status when no origin answered) and the outcome.
+ */
+function shouldRetryJobsScrapeOnAnotherExecutor(res: JobsScrapeResponse): boolean {
+  const body = res.body ?? {};
+  const originStatus =
+    typeof body.upstreamStatus === 'number'
+      ? body.upstreamStatus
+      : typeof body.status === 'number'
+        ? body.status
+        : res.status;
+  return callCoreWasm<{ retry: boolean }>('jobs_probe_policy', {
+    kind: 'retry_other_executor',
+    status: originStatus,
+    outcome: typeof body.outcome === 'string' ? body.outcome : '',
+  }).retry;
+}
+
+/** A failed scrape whose answer is final for this call (never a budget stop or a retryable failure). */
+function isDefinitiveJobsScrapeMiss(res: JobsScrapeResponse): boolean {
+  if (res.status === 200 && res.body?.ok === true) return false;
+  if (res.body?.error === 'jobs_scrape_budget_exceeded') return false;
+  return !shouldRetryJobsScrapeOnAnotherExecutor(res);
+}
+
 function cloneJobsScrapeResponse(res: JobsScrapeResponse): JobsScrapeResponse {
   const body = res.body ?? {};
   return {
@@ -1608,6 +1635,14 @@ export async function executeJobsCall(params: {
       hostWaitQueues.clear();
     };
 
+    /**
+     * Per-call memo of definitive misses, keyed by the scrape cache key plus the exact requested URL (a miss on one
+     * spelling never answers for an alias the success cache would fold together). Never shared across calls.
+     */
+    const definitiveMisses = new Map<string, JobsScrapeResponse>();
+    const definitiveMissKey = (cacheKey: string, args: Record<string, unknown>): string =>
+      `${cacheKey}|${String(args.url).trim()}`;
+
     const executeScrape = async (
       args: Record<string, unknown>,
     ): Promise<{ status: number; body: Record<string, unknown> }> => {
@@ -1622,6 +1657,10 @@ export async function executeJobsCall(params: {
         }
         const cached = readJobsScrapeCache(cachePartition, cacheKey);
         if (cached) return cached;
+        // A guess that already got a definitive miss in this call (e.g. the same Workday site name probed for two
+        // domains of one brand) is answered from memory instead of being fetched again.
+        const knownMiss = definitiveMisses.get(definitiveMissKey(cacheKey, args));
+        if (knownMiss) return cloneJobsScrapeResponse(knownMiss);
         const existingFlight = cachePartition.inFlight.get(cacheKey);
         if (existingFlight) {
           const sharedRes = await withJobsItemTimeout(existingFlight);
@@ -1728,13 +1767,14 @@ export async function executeJobsCall(params: {
               const runRaw = (a: Record<string, unknown>) =>
                 activeTracer ? activeTracer.run(() => rawExecuteScrape(a)) : rawExecuteScrape(a);
               const first = await runRaw(routedArgs);
-              // Edge fetch failed (anything but success or a definitive 404/410): retry once through the normal route
-              // while budget remains, so an edge outage never costs results.
+              // Edge fetch failed for a reason another executor could change (transport error, 5xx, 408/425/429):
+              // retry once through the normal route while budget remains, so an edge outage never costs results. A
+              // definitive answer (deterministic 4xx such as Workday's unknown-site 422, not_found, challenge) is
+              // the same on every executor and is never re-run (Go policy: classify.RetryOnAnotherExecutor).
               if (
                 edgeRouted &&
                 !(first.status === 200 && first.body?.ok === true) &&
-                first.status !== 404 &&
-                first.status !== 410 &&
+                shouldRetryJobsScrapeOnAnotherExecutor(first) &&
                 wallDeadlineAt - Date.now() > 3_000
               ) {
                 return runRaw(args);
@@ -1748,6 +1788,8 @@ export async function executeJobsCall(params: {
         const out = await flightPromise;
         if (cacheKey && out.status === 200 && out.body?.ok === true) {
           writeJobsScrapeCache(cachePartition, cacheKey, out);
+        } else if (cacheKey && isDefinitiveJobsScrapeMiss(out)) {
+          definitiveMisses.set(definitiveMissKey(cacheKey, args), out);
         }
         if (boardCacheKey && out.status === 200 && out.body?.ok === true && out.body.boardCacheHit !== true && Array.isArray(out.body.jobs)) {
           await writeJobsBoardCache(env, boardCacheKey, out.body, Date.now());
@@ -1948,8 +1990,25 @@ export async function executeJobsCall(params: {
           const candidateSites = [
             ...new Set(['External', wdCapTenant, `${wdCapTenant}ExternalCareerSite`, `${wdUpperTenant}ExternalCareerSite`, wdTenant]),
           ];
-          for (const siteName of candidateSites) {
-            const wdBoardUrl = `https://${dom}/${siteName}`;
+          // Known-good boards for this tenant (jobs_known_boards) go first, so a learned site name ends the guessing.
+          const domLower = dom.toLowerCase();
+          const knownWdBoardUrls = (
+            await readKnownJobsBoards(env?.META, jobsKnownBoardCompanyKey(companyFilter || wdTenant), Date.now())
+          ).filter((u) => {
+            try {
+              return new URL(u).hostname.toLowerCase() === domLower;
+            } catch {
+              return false;
+            }
+          });
+          const wdProbeUrls = [...new Set([...knownWdBoardUrls, ...candidateSites.map((s) => `https://${dom}/${s}`)])];
+          for (const wdBoardUrl of wdProbeUrls) {
+            let siteName = '';
+            try {
+              siteName = new URL(wdBoardUrl).pathname.split('/').filter(Boolean).pop() ?? '';
+            } catch {
+              siteName = '';
+            }
             tried.push(wdBoardUrl);
             const r = await executeScrape({
               url: wdBoardUrl,
@@ -1981,6 +2040,14 @@ export async function executeJobsCall(params: {
                 foundForDom.push(entry);
                 discoveredBoards.push(entry);
                 candidateUrls.add(wdBoardUrl);
+                if (jobsArr.length > 0) {
+                  await recordKnownJobsBoards(
+                    env?.META,
+                    jobsKnownBoardCompanyKey(companyFilter || wdTenant),
+                    new Map([[wdBoardUrl, 'workday']]),
+                    Date.now(),
+                  );
+                }
                 return;
               }
             }

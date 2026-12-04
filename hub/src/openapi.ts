@@ -8,7 +8,13 @@
  *   `Host` header poisoning of `servers[].url` and OAuth 2.1 endpoint URLs.
  */
 
+import compiledBundleJson from './generated/compiled.json';
 import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS, TEXT_ACCEPTS } from './mcp';
+
+/** Built-in adapters that need no caller API key, counted from the generated manifest bundle (never hard-coded). */
+export const KEYLESS_ADAPTER_COUNT = (
+  (compiledBundleJson as { manifests?: Array<{ auth_mode?: string }> }).manifests ?? []
+).filter((m) => m.auth_mode !== 'key').length;
 
 export const DEFAULT_OPENAPI_ORIGIN = 'https://edgefetch.dev';
 export const DEFAULT_OPENAPI_VERSION = '2.8.44';
@@ -141,7 +147,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
       summary: 'Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.',
       version,
       description:
-        'EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and 49+ keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).',
+        `EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and ${KEYLESS_ADAPTER_COUNT} keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (\`POST /mcp\`).`,
       contact: {
         name: 'EdgeFetch',
         url: 'https://edgefetch.dev',
@@ -373,7 +379,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'listExtractors',
           summary: 'List built-in keyless site and API adapters',
           description:
-            'Lists EdgeFetch’s 49+ built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).',
+            `Lists EdgeFetch’s ${KEYLESS_ADAPTER_COUNT} built-in keyless site adapters (SEC EDGAR, Ashby/Greenhouse/Lever/Workday ATS, arXiv, OpenAlex, PubChem, NVD CVEs, npm, PyPI, Crates, Shopify, etc.).`,
           security: authReadSecurity(),
           parameters: [
             {
@@ -1143,7 +1149,7 @@ export function buildOpenApiSpec(options: BuildOpenApiOptions = {}): Record<stri
           operationId: 'runAgent',
           summary: 'Run autonomous multi-step web research and structured JSON extraction',
           description:
-            'Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all 49+ keyless site adapters with optional JSON Schema validation, SSE streaming (`Accept: text/event-stream`), and Zero Data Retention.',
+            `Executes a multi-step research loop with BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Workers AI, or local Ollama/vLLM), routing across all ${KEYLESS_ADAPTER_COUNT} keyless site adapters with optional JSON Schema validation, SSE streaming (\`Accept: text/event-stream\`), and Zero Data Retention.`,
           security: authFetchSecurity(),
           requestBody: {
             required: true,

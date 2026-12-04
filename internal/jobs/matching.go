@@ -459,9 +459,12 @@ type FilterAndRankParams struct {
 	MinBase                 *float64              `json:"minBase"`
 	MinBaseMode             string                `json:"minBaseMode"`
 	StrictPay               bool                  `json:"strictPay"`
-	PostedWithinDays        *float64              `json:"postedWithinDays"`
-	Limit                   int                   `json:"limit"`
-	NowMs                   int64                 `json:"nowMs"`
+	// PayUnverifiedURLs lists matching postings whose pay could not be checked because they were past the
+	// detail-enrichment limit (see PlanDetailEnrichment). Under StrictPay they are kept with payVerified:false.
+	PayUnverifiedURLs []string `json:"payUnverifiedUrls"`
+	PostedWithinDays  *float64 `json:"postedWithinDays"`
+	Limit             int      `json:"limit"`
+	NowMs             int64    `json:"nowMs"`
 }
 
 // RankedJobIndex records the surviving source index and computed relevance/pay flags.
@@ -469,6 +472,8 @@ type RankedJobIndex struct {
 	Index      int    `json:"index"`
 	MatchedOn  string `json:"matchedOn"`
 	PayUnknown bool   `json:"payUnknown,omitempty"`
+	// PayVerified is false (never true) when StrictPay kept a posting whose pay was not checked.
+	PayVerified *bool `json:"payVerified,omitempty"`
 }
 
 // FilterAndRankResult holds both the full ranked StructuredJobRecord slice and index mapping.
@@ -477,6 +482,8 @@ type FilterAndRankResult struct {
 	FinalIndices    []RankedJobIndex      `json:"finalIndices"`
 	MatchedTotal    int                   `json:"matchedTotal"`
 	PayUnknownCount *int                  `json:"payUnknownCount,omitempty"`
+	// PayUnverifiedCount counts matching postings (before the limit) kept under StrictPay with payVerified:false.
+	PayUnverifiedCount int `json:"payUnverifiedCount"`
 }
 
 func parseJSCompatibleTimestampMs(raw string) (int64, bool) {
@@ -519,6 +526,11 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	seenKeys := make(map[string]bool)
 	seenURLs := make(map[string]bool)
 	var matchedIndices []RankedJobIndex
+	payUnverified := make(map[string]bool, len(params.PayUnverifiedURLs))
+	for _, u := range params.PayUnverifiedURLs {
+		payUnverified[PayVerifyKey(u)] = true
+	}
+	payUnverifiedCount := 0
 
 	for idx, rawJob := range params.Collected {
 		cleanURLKey := strings.ToLower(strings.TrimRight(rawJob.URL, "/"))
@@ -575,10 +587,16 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		}
 
 		payUnknown := false
+		var payVerified *bool
 		if params.MinBase != nil {
 			if rawJob.Pay == nil || rawJob.Pay.Currency != "USD" {
 				if params.StrictPay {
-					continue
+					// Pay was never checked (past the enrichment limit): return it flagged, never drop it silently.
+					if rawJob.Pay != nil || !payUnverified[PayVerifyKey(rawJob.URL)] {
+						continue
+					}
+					f := false
+					payVerified = &f
 				}
 				payUnknown = true
 			} else {
@@ -636,10 +654,14 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 
 		seenURLs[cleanURLKey] = true
 		seenKeys[dedupKey] = true
+		if payVerified != nil {
+			payUnverifiedCount++
+		}
 		matchedIndices = append(matchedIndices, RankedJobIndex{
-			Index:      idx,
-			MatchedOn:  matchedOn,
-			PayUnknown: payUnknown,
+			Index:       idx,
+			MatchedOn:   matchedOn,
+			PayUnknown:  payUnknown,
+			PayVerified: payVerified,
 		})
 	}
 
@@ -680,6 +702,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		}
 		copied.MatchedOn = ri.MatchedOn
 		copied.PayUnknown = ri.PayUnknown
+		copied.PayVerified = ri.PayVerified
 		if ri.PayUnknown {
 			unknownCount++
 		}
@@ -695,10 +718,11 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		finalIndices = []RankedJobIndex{}
 	}
 	return FilterAndRankResult{
-		FinalJobs:       finalJobs,
-		FinalIndices:    finalIndices,
-		MatchedTotal:    matchedTotal,
-		PayUnknownCount: payUnknownPtr,
+		FinalJobs:          finalJobs,
+		FinalIndices:       finalIndices,
+		MatchedTotal:       matchedTotal,
+		PayUnknownCount:    payUnknownPtr,
+		PayUnverifiedCount: payUnverifiedCount,
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -548,13 +549,15 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 		}
 	}
 	sources := stringSliceField(firstNonEmptyAny(payload["sources"], payload["providers"]))
-	notConfigured := map[string]any{"ok": false, "error": websearch.NotConfiguredError, "message": websearch.NotConfiguredMessage}
+	notConfigured := map[string]any{"ok": false, "error": websearch.NotConfiguredError, "message": websearch.NotConfiguredMessage, "retryable": true}
 	if h.deps.ExecuteWebSearch == nil {
+		h.logSearchNotConfigured()
 		statusOut = http.StatusServiceUnavailable
 		return notConfigured, statusOut
 	}
 	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collection: col, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
 	if errors.Is(err, hubstore.ErrSearchNotConfigured) {
+		h.logSearchNotConfigured()
 		statusOut = http.StatusServiceUnavailable
 		return notConfigured, statusOut
 	}
@@ -1013,4 +1016,10 @@ func (h *RouteHandler) HandleSearchSpend(w http.ResponseWriter, r *http.Request)
 	}
 	days := intField(r.URL.Query().Get("days"), 30, 1, 400)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "days": days, "spend": hubstore.SearchSpend(days, time.Now())})
+}
+
+// logSearchNotConfigured puts the operator hint (which env vars to set) in the server log; the client
+// only gets the stable search_backend_unavailable code.
+func (h *RouteHandler) logSearchNotConfigured() {
+	slog.Warn("search_backend_unavailable", slog.String("hint", websearch.NotConfiguredOperatorHint))
 }

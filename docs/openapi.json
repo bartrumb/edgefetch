@@ -2279,6 +2279,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Search mode needed the job-board web search and it was unavailable: `{ ok: false, error: \"search_backend_unavailable\", retryable: true }`. Retry later or pass `company` / `domains`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5035,7 +5045,7 @@
           "strictPay": {
             "type": "boolean",
             "default": false,
-            "description": "When true and minBase is set, exclude postings that do not list compensation."
+            "description": "When true and minBase is set, exclude postings that do not list compensation. Matching postings whose pay could not be checked (past the detail-enrichment limit) are returned with payVerified: false and counted in payUnverifiedCount."
           },
           "postedWithinDays": {
             "type": "integer",
@@ -6767,6 +6777,10 @@
           },
           "message": {
             "type": "string"
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "True when the same request may succeed if retried later."
           }
         },
         "required": [
@@ -7895,7 +7909,7 @@
           "strictPay": {
             "type": "boolean",
             "default": false,
-            "description": "When true and minBase is set, exclude postings that do not list compensation."
+            "description": "When true and minBase is set, exclude postings that do not list compensation. Matching postings whose pay could not be checked (past the detail-enrichment limit) are returned with payVerified: false and counted in payUnverifiedCount."
           },
           "postedWithinDays": {
             "type": "integer",

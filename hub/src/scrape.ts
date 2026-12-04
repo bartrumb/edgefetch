@@ -8486,6 +8486,9 @@ export async function executeScrapeCall(params: {
     !alternateMarkdownBody &&
     !customShopifyDoc &&
     !cmsTwinDoc &&
+    // A Go `schema-*` adapter already rendered these JSON-LD fields as its own card; prepending the universal header
+    // again duplicated Category / Operating System bullets (live-bench #6).
+    !extracted?.extractorId?.startsWith('schema-') &&
     countTextWords(markdown) < 60
   ) {
     const topHeadingMatch = /^(#\s+[^\n]+)\n+([\s\S]*)$/.exec(markdown.trim());

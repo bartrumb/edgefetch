@@ -102,6 +102,13 @@ recordFields:
 
 ### P2. Scalar step family: `regex`, `math`, `joinNonEmpty`, `urlEncode`
 
+> **Implemented** (as shipped). Reference: [DSL-V2-RFC §3.2.1](../adapters/DSL-V2-RFC.md). Differences from the proposal below:
+> - `regex` defaults to `mode: match` and `group: 0`; `replace` rewrites at most 4096 matches and `to` is capped at 256 bytes.
+> - `math` treats the current value (`"."`, or no `args`) as the subject: a non-numeric subject yields empty instead of being skipped. Fixed `decimals` output is identical to `fmt` `%.Nf`, so migrated `Sprintf("%.2f")` formatters stay byte-identical.
+> - `urlDecode` also yields empty when the decoded bytes are not valid UTF-8.
+> - `pagination.totalVar` was added so a computed total (`math max` over `lenOf` and a meta count) can drive `total` / `truncated` / `nextCursor`.
+> - Migrated: `nyt-api` (3 routes, `nyt_api_json`), byte-identical to the deleted Go formatter on its fixtures. `first-epss` follows once P1 `recordTypes` lands (its records carry numeric `epss` / `percentile`).
+
 Four small step ops that share one PR because they share validation and fuzz plumbing.
 
 #### `regex`: RE2 match, capture or replace on the current value

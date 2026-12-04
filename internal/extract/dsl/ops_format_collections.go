@@ -1600,6 +1600,18 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "htmlToMd":
 			cur = capScalarOutput(convertHTMLScalarToMarkdown(ScalarToString(cur), origURL, opts))
 
+		case "regex":
+			cur = evalRegexStep(ScalarToString(cur), st)
+
+		case "math":
+			cur = evalMathStep(ScalarToString(cur), st, varLookup)
+
+		case "joinNonEmpty":
+			cur = evalJoinNonEmptyStep(st, varLookup)
+
+		case "urlEncode", "urlDecode":
+			cur = evalURLEscapeStep(ScalarToString(cur), st)
+
 		case "coalesce":
 			if strings.TrimSpace(ScalarToString(cur)) == "" {
 				for _, cand := range st.Values {
@@ -1928,7 +1940,9 @@ func evalStage2Var(
 	plainText = spec.Format == "plain_text"
 	composed = spec.MarkdownFormatted
 
-	if spec.Literal != "" {
+	if spec.LenOf != "" {
+		val = lenOfValue(GetByDotPath(activeObj, spec.LenOf))
+	} else if spec.Literal != "" {
 		val = spec.Literal
 	} else if spec.Template != "" {
 		allPresent := true
@@ -2461,7 +2475,7 @@ func evalStage2Var(
 	}
 
 	// If Steps were supplied ON TOP of a template/literal/fallback branch, run them here when not already run above.
-	if len(spec.Steps) > 0 && (spec.Literal != "" || spec.Template != "" || len(spec.CoalesceVars) > 0) {
+	if len(spec.Steps) > 0 && (spec.LenOf != "" || spec.Literal != "" || spec.Template != "" || len(spec.CoalesceVars) > 0) {
 		val = ScalarToString(runStepPipeline(val, spec.Steps, activeObj, varLookup, origURL, opts))
 	}
 

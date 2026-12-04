@@ -21,7 +21,7 @@ Upgrades packagist.org PHP Composer package pages to their official .json metada
 
 ## Fixtures & Testing
 
-- *(No recorded fixtures yet — record one with `--record` below)*
+- [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash
 npm --prefix hub run adapter:test -- packagist

@@ -355,6 +355,11 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 	if obj, isObj := parsed.(map[string]any); isObj && waveCommonIsJSONError(obj, &wave3MediaJSONErrOpts) {
 		return nil, false
 	}
+	if mode == "steam_store_json" && wave3MediaSteamIsAppDetails(parsed) {
+		// PRIMITIVES-RFC P5 / P10: appdetails (`{"620": {"success": true, "data": {...}}}`) runs the adapter's
+		// dslV2 route; the mode name stays compiled in for the appreviews and ISteamNews routes.
+		return formatAdapterDSLV2CompanionJSON("steam-store", trimmed, origURL)
+	}
 
 	var doc *DeclarativeFormattedDoc
 	var handled bool
@@ -2537,6 +2542,16 @@ func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID 
 
 // ── #383 Steam Store (`steam_store_json`) ────────────────────────────────────────────────────────
 
+// wave3MediaSteamIsAppDetails reports whether parsed is a Steam appdetails response rather than ISteamNews
+// (`appnews`) or appreviews (`query_summary`), which wave3MediaFormatSteamStoreJSON keeps on Go.
+func wave3MediaSteamIsAppDetails(parsed any) bool {
+	obj, ok := parsed.(map[string]any)
+	if !ok || len(obj) == 0 {
+		return false
+	}
+	return wave3MediaNestedMap(obj, "appnews") == nil && wave3MediaNestedMap(obj, "query_summary") == nil
+}
+
 func wave3MediaFormatSteamStoreJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)
 	if !ok || obj == nil {
@@ -2651,109 +2666,8 @@ func wave3MediaFormatSteamStoreJSON(parsed any, origURL string) (*DeclarativeFor
 		}, true
 	}
 
-	// 3. Steam appdetails (`{"620":{"success":true,"data":{...}}}`)
-	for appKey, rawVal := range obj {
-		entry, okE := rawVal.(map[string]any)
-		if !okE {
-			continue
-		}
-		if succ, okS := entry["success"].(bool); !okS || !succ {
-			return nil, false
-		}
-		data := wave3MediaNestedMap(entry, "data")
-		if data == nil {
-			return nil, false
-		}
-		name := wave3MediaPlain(data["name"], 240)
-		if name == "" {
-			return nil, false
-		}
-		appid := wave3MediaFirstNonEmpty(wave3MediaPlain(data["steam_appid"], 24), SanitizeSchemaPlainField(appKey, 24))
-		appType := wave3MediaPlain(data["type"], 32)
-		isFree, _ := data["is_free"].(bool)
-		shortDesc := wave3MediaPlain(data["short_description"], 1200)
-		var devs, pubs, genres []string
-		if dArr, okD := data["developers"].([]any); okD {
-			devs = wave3MediaJoinNamesArray(dArr, "", 6)
-		}
-		if pArr, okP := data["publishers"].([]any); okP {
-			pubs = wave3MediaJoinNamesArray(pArr, "", 6)
-		}
-		if gArr, okG := data["genres"].([]any); okG {
-			genres = wave3MediaJoinNamesArray(gArr, "description", 8)
-		}
-		relDate := ""
-		if rd := wave3MediaNestedMap(data, "release_date"); rd != nil {
-			relDate = wave3MediaPlain(rd["date"], 48)
-		}
-		priceDisp := ""
-		if isFree {
-			priceDisp = "Free"
-		} else if po := wave3MediaNestedMap(data, "price_overview"); po != nil {
-			priceDisp = wave3MediaPlain(po["final_formatted"], 40)
-			if priceDisp == "" {
-				if fin, okF := wave3MediaFloatVal(po["final"]); okF {
-					cur := wave3MediaPlain(po["currency"], 8)
-					priceDisp = fmt.Sprintf("%.2f %s", fin/100.0, cur)
-				}
-			}
-		}
-		metacritic := ""
-		if mc := wave3MediaNestedMap(data, "metacritic"); mc != nil {
-			metacritic = wave3MediaPlain(mc["score"], 16)
-		}
-
-		var bullets []string
-		bullets = append(bullets, "- **Steam App ID**: "+escapeDeclMarkdownBrackets(appid))
-		if appType != "" {
-			bullets = append(bullets, "- **Type**: "+escapeDeclMarkdownBrackets(appType))
-		}
-		if len(devs) > 0 {
-			bullets = append(bullets, "- **Developers**: "+escapeDeclMarkdownBrackets(strings.Join(devs, ", ")))
-		}
-		if len(pubs) > 0 {
-			bullets = append(bullets, "- **Publishers**: "+escapeDeclMarkdownBrackets(strings.Join(pubs, ", ")))
-		}
-		if relDate != "" {
-			bullets = append(bullets, "- **Release Date**: "+escapeDeclMarkdownBrackets(relDate))
-		}
-		if priceDisp != "" {
-			bullets = append(bullets, "- **Price**: "+escapeDeclMarkdownBrackets(priceDisp))
-		}
-		if len(genres) > 0 {
-			bullets = append(bullets, "- **Genres**: "+escapeDeclMarkdownBrackets(strings.Join(genres, ", ")))
-		}
-		if metacritic != "" {
-			bullets = append(bullets, "- **Metacritic**: "+escapeDeclMarkdownBrackets(metacritic))
-		}
-
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(name), strings.Join(bullets, "\n")}
-		if shortDesc != "" {
-			blocks = append(blocks, "## Description\n\n"+escapeDeclPlainTextPreservingNewlines(shortDesc))
-		}
-		rec := map[string]any{
-			"appid": appid,
-			"title": name,
-		}
-		if priceDisp != "" {
-			rec["price"] = priceDisp
-		}
-		if len(devs) > 0 {
-			rec["developers"] = devs
-		}
-		if len(genres) > 0 {
-			rec["genres"] = genres
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         name,
-			Author:        strings.Join(devs, ", "),
-			PublishedTime: relDate,
-			Description:   sliceRunesMax(shortDesc, 260),
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Records:       []map[string]any{rec},
-		}, true
-	}
-
+	// 3. Steam appdetails is served by the adapter's dslV2 route (PRIMITIVES-RFC P5); FormatWave3MediaLyricsJSONDoc
+	// dispatches it before reaching this formatter.
 	return nil, false
 }
 

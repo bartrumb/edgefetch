@@ -251,7 +251,7 @@ func TestCrawlHelpersNormalizationCapabilitiesAndCheckRobots(t *testing.T) {
 	if nt := notTried(Request{ID: "a"}, "why"); nt.Kind != classify.KindPage || nt.Outcome != classify.OutcomeNotTried {
 		t.Fatalf("unexpected notTried: %+v", nt)
 	}
-	if rl := rateLimitedCooldownResult(Request{ID: "a"}, 500); rl.Kind != classify.KindPage || rl.Status != 429 || rl.Outcome != classify.OutcomeStop {
+	if rl := rateLimitedCooldownResult(Request{ID: "a"}, 500); rl.Kind != classify.KindPage || rl.Status != 429 || rl.Outcome != classify.OutcomeRateLimited {
 		t.Fatalf("unexpected rateLimitedCooldownResult: %+v", rl)
 	}
 	if got := hostOf("://bad"); got != "://bad" {
@@ -333,8 +333,8 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 		r.Body = ""
 		return r
 	})
-	if sinkCalls.Load() == 0 || res1[2].Outcome != classify.OutcomeStop || res1[3].Outcome != classify.OutcomeStop {
-		t.Fatalf("expected 429 cooldown stop results on cancelled batch, got %+v", res1)
+	if sinkCalls.Load() == 0 || res1[2].Outcome != classify.OutcomeRateLimited || res1[3].Outcome != classify.OutcomeRateLimited {
+		t.Fatalf("expected 429 cooldown rate_limited results on cancelled batch, got %+v", res1)
 	}
 
 	// 1b. Deterministic RunWithSink ctx.Done() with remMs == 0: host 1 holds sem inside sink until host 2 hits ctx.Done().
@@ -467,7 +467,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 	hsAcq.NoteRateLimit(c2.Now(), 5*time.Second)
 	rAcqRem, _ := c2.runRequestWithRedirects(cCancel, Request{ID: "a1", URL: "http://acq.test/1", Kind: classify.KindRender}, Options{}.Normalize(), false, time.Millisecond, 0, 0, silentLog)
 	hsAcq.Release()
-	if rAcq0.Outcome != classify.OutcomeNotTried || rAcqRem.Outcome != classify.OutcomeStop {
+	if rAcq0.Outcome != classify.OutcomeNotTried || rAcqRem.Outcome != classify.OutcomeRateLimited {
 		t.Fatalf("unexpected Acquire fail outcomes: %+v / %+v", rAcq0, rAcqRem)
 	}
 
@@ -496,7 +496,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 	rSlp0, _ := c2.runRequestWithRedirects(context.Background(), Request{ID: "s0", URL: "http://slp.test/1", Kind: classify.KindRender}, Options{}.Normalize(), true, time.Millisecond, 0, 0, silentLog)
 	c2.hostStateFor("slp.test").NoteRateLimit(c2.Now(), 5*time.Second)
 	rSlpRem, _ := c2.runRequestWithRedirects(context.Background(), Request{ID: "sr", URL: "http://slp.test/2", Kind: classify.KindRender}, Options{}.Normalize(), true, time.Millisecond, 0, 0, silentLog)
-	if rSlp0.Outcome != classify.OutcomeNotTried || rSlpRem.Outcome != classify.OutcomeStop {
+	if rSlp0.Outcome != classify.OutcomeNotTried || rSlpRem.Outcome != classify.OutcomeRateLimited {
 		t.Fatalf("unexpected KindRender sleep fail outcomes: %+v / %+v", rSlp0, rSlpRem)
 	}
 
@@ -511,7 +511,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 	c2.hostStateFor("gapr.test").NoteRateLimit(c2.Now(), 5*time.Second)
 	c2.globalNext = c2.Now().Add(time.Second)
 	rGapRem, _ := c2.runRequestWithRedirects(context.Background(), Request{ID: "gr", URL: "http://gapr.test/1", Kind: classify.KindRender}, Options{}.Normalize(), false, 0, 0, 20*time.Millisecond, silentLog)
-	if rGap0.Outcome != classify.OutcomeNotTried || rGapRem.Outcome != classify.OutcomeStop {
+	if rGap0.Outcome != classify.OutcomeNotTried || rGapRem.Outcome != classify.OutcomeRateLimited {
 		t.Fatalf("unexpected KindRender gap fail outcomes: %+v / %+v", rGap0, rGapRem)
 	}
 	c2.Sleep = func(context.Context, time.Duration) error { return nil }
@@ -661,7 +661,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 	rHSlp0, _ := cAuto.runRequestWithRedirects(context.Background(), Request{ID: "hs0", URL: "http://wd.test/1", Kind: classify.KindPage}, Options{RespectRobots: Bool(false)}.Normalize(), true, time.Millisecond, 0, 0, silentLog)
 	cAuto.hostStateFor("wd.test").NoteRateLimit(cAuto.Now(), 5*time.Second)
 	rHSlpRem, _ := cAuto.runRequestWithRedirects(context.Background(), Request{ID: "hsr", URL: "http://wd.test/1", Kind: classify.KindPage}, Options{RespectRobots: Bool(false)}.Normalize(), true, time.Millisecond, 0, 0, silentLog)
-	if rHSlp0.Outcome != classify.OutcomeNotTried || rHSlpRem.Outcome != classify.OutcomeStop {
+	if rHSlp0.Outcome != classify.OutcomeNotTried || rHSlpRem.Outcome != classify.OutcomeRateLimited {
 		t.Fatalf("expected HTTP sleep fail outcomes, got %+v / %+v", rHSlp0, rHSlpRem)
 	}
 	cAuto.Sleep = func(_ context.Context, d time.Duration) error {
@@ -675,7 +675,7 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 	cAuto.hostStateFor("hgapr.test").NoteRateLimit(cAuto.Now(), 5*time.Second)
 	cAuto.globalNext = cAuto.Now().Add(time.Second)
 	rHGapRem, _ := cAuto.runRequestWithRedirects(context.Background(), Request{ID: "hgr", URL: "http://hgapr.test/1", Kind: classify.KindPage}, Options{RespectRobots: Bool(false)}.Normalize(), false, 0, 0, 20*time.Millisecond, silentLog)
-	if rHGap0.Outcome != classify.OutcomeNotTried || rHGapRem.Outcome != classify.OutcomeStop {
+	if rHGap0.Outcome != classify.OutcomeNotTried || rHGapRem.Outcome != classify.OutcomeRateLimited {
 		t.Fatalf("expected HTTP gap fail outcomes, got %+v / %+v", rHGap0, rHGapRem)
 	}
 }

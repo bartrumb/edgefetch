@@ -79,6 +79,9 @@ func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keep
 		var src any
 		if ts.Path != "" {
 			src = GetByDotPath(obj, ts.Path)
+			if ts.Type != "array" && PathHasFanOut(ts.Path) {
+				src = FirstNonEmptyPathValue(src) // P5: only `type: array` keeps the whole fan-out list
+			}
 		} else if tmpl, has := fields[rk]; has {
 			src = expandPlainTemplate(tmpl, lookup)
 		} else {

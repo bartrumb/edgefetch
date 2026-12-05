@@ -18,8 +18,8 @@ Official keyed Podcast Index v1.0 API adapter (PODCASTINDEX_API_KEY + PODCASTIND
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `podcast-index#twin-0` | hosts: `api.podcastindex.org`, prefix: `/api/1.0/` | `legacy/podcast_index_json` ([wave3MediaFormatPodcastIndexJSON](../../../wave3_media_lyrics.go#L1890-L2023)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed HMAC-signed Podcast Index API missing live fixture on route[1]. |
-| `twin` | `podcast-index#twin-1` | hosts: `podcastindex.org, www.podcastindex.org`, `/podcast/{feedId}` | `legacy/podcast_index_json` ([wave3MediaFormatPodcastIndexJSON](../../../wave3_media_lyrics.go#L1890-L2023)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed HMAC-signed Podcast Index API missing live fixture on route[1]. |
+| `twin` | `podcast-index#twin-0` | hosts: `api.podcastindex.org`, prefix: `/api/1.0/` | `legacy/podcast_index_json` ([wave3MediaFormatPodcastIndexJSON](../../../wave3_media_lyrics.go#L1895-L2028)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed HMAC-signed Podcast Index API missing live fixture on route[1]. |
+| `twin` | `podcast-index#twin-1` | hosts: `podcastindex.org, www.podcastindex.org`, `/podcast/{feedId}` | `legacy/podcast_index_json` ([wave3MediaFormatPodcastIndexJSON](../../../wave3_media_lyrics.go#L1895-L2028)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed HMAC-signed Podcast Index API missing live fixture on route[1]. |
 | `html` | `podcast-index` | hosts: `podcastindex.org, www.podcastindex.org` | `legacy/podcast_index_html` ([wave3MediaExtractSchemaEntityHTML](../../../wave3_media_lyrics.go#L118-L157)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Podcast Index adapter lacking a recorded HTML fixture for standalone HTML migration. |
 
 ## Fixtures & Testing

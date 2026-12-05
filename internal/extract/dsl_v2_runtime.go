@@ -383,7 +383,8 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			"coalesce", "lookup", "when", "boolMap",
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 			"count", "sum",
-			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode":
+			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode",
+			"checkDigit":
 		default:
 			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
 		}
@@ -461,6 +462,62 @@ func validateDSLV2ConditionsGo(v reflect.Value, path string, allowVars bool) err
 	return nil
 }
 
+// isDSLV2PathField reports whether a JSON field name holds dot-path expressions (`path`, `paths`,
+// `*Path`, `*Paths`, `lenOf`). Mirrors isDslV2PathKey in hub/scripts/adapter-schema-and-docs.mjs.
+func isDSLV2PathField(name string) bool {
+	return name == "path" || name == "paths" || name == "lenOf" ||
+		strings.HasSuffix(name, "Path") || strings.HasSuffix(name, "Paths")
+}
+
+// validateDSLV2PathsGo walks a spec and checks every path-ish string against the PRIMITIVES-RFC P5
+// bounds (dsl.ValidatePathExpr). inPath is true below a path-ish field (e.g. the elements of `paths`).
+func validateDSLV2PathsGo(v reflect.Value, path string, inPath bool) error {
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			return nil
+		}
+		return validateDSLV2PathsGo(v.Elem(), path, inPath)
+	case reflect.String:
+		if inPath {
+			if err := dsl.ValidatePathExpr(v.String()); err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+		}
+	case reflect.Slice, reflect.Array:
+		for i := 0; i < v.Len(); i++ {
+			if err := validateDSLV2PathsGo(v.Index(i), fmt.Sprintf("%s[%d]", path, i), inPath); err != nil {
+				return err
+			}
+		}
+	case reflect.Map:
+		iter := v.MapRange()
+		for iter.Next() {
+			if err := validateDSLV2PathsGo(iter.Value(), fmt.Sprintf("%s.%v", path, iter.Key()), inPath); err != nil {
+				return err
+			}
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			f := v.Type().Field(i)
+			if f.PkgPath != "" {
+				continue
+			}
+			name := strings.Split(f.Tag.Get("json"), ",")[0]
+			if name == "" || name == "-" {
+				name = f.Name
+			}
+			// Same rule as validateDslV2PathExprs in JS: the field name decides, and string fields of an
+			// object under a path-ish field (e.g. dynamicKeyPath.base) stay path-ish.
+			childIn := isDSLV2PathField(name) || (inPath && f.Type.Kind() == reflect.String)
+			if err := validateDSLV2PathsGo(v.Field(i), path+"."+name, childIn); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // validateDSLV2RecordTypesGo mirrors validateDslV2RecordTypes in hub/scripts/adapter-schema-and-docs.mjs (PRIMITIVES-RFC P1).
 func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) error {
 	if len(rt) > 64 {
@@ -489,6 +546,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	}
 	if depth == 0 {
 		if err := validateDSLV2ConditionsGo(reflect.ValueOf(spec), scope, true); err != nil {
+			return err
+		}
+		if err := validateDSLV2PathsGo(reflect.ValueOf(spec), scope, false); err != nil {
 			return err
 		}
 	}

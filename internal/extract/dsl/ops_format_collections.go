@@ -1611,6 +1611,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "urlEncode", "urlDecode":
 			cur = evalURLEscapeStep(ScalarToString(cur), st)
 
+		case "checkDigit":
+			cur = evalCheckDigitStep(ScalarToString(cur), st)
+
 		case "coalesce":
 			if strings.TrimSpace(ScalarToString(cur)) == "" {
 				for _, cand := range st.Values {
@@ -1707,6 +1710,26 @@ func convertHTMLScalarToMarkdown(s, origURL string, opts ExecuteOptions) string 
 		}
 	}
 	return stripTagsInlineLinear(stripScriptsStylesNoscriptLinear(s))
+}
+
+// varKeepsFanOutList reports whether a var consumes a P5 `[*]` fan-out as the whole list: `join`
+// (and `linksVars` over such a var), P4 `each`, and the list aggregations `count` / `sum`.
+// Every other var takes the first non-empty fan-out value.
+func varKeepsFanOutList(spec VarSpec) bool {
+	if spec.Join != "" || spec.Each != nil {
+		return true
+	}
+	return len(spec.Steps) > 0 && (spec.Steps[0].Op == "count" || spec.Steps[0].Op == "sum")
+}
+
+// varHasFanOutPath reports whether any of the var's `paths` contains a P5 `[*]` fan-out.
+func varHasFanOutPath(spec VarSpec) bool {
+	for _, p := range spec.Paths {
+		if PathHasFanOut(p) {
+			return true
+		}
+	}
+	return false
 }
 
 func formatExtractedValue(raw any, spec VarSpec, origURL string, opts ExecuteOptions) string {
@@ -2141,6 +2164,9 @@ func evalStage2Var(
 		if val == "" && len(spec.Paths) > 0 {
 			for _, p := range spec.Paths {
 				raw := GetByDotPath(activeObj, p)
+				if raw != nil && PathHasFanOut(p) && !varKeepsFanOutList(spec) {
+					raw = FirstNonEmptyPathValue(raw) // P5: a fan-out in `paths` yields its first non-empty value
+				}
 				if raw == nil {
 					continue
 				}

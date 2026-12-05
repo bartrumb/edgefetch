@@ -217,6 +217,7 @@ export const DSL_V2_STEP_OPS = new Set([
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum',
   'regex', 'math', 'joinNonEmpty', 'urlEncode', 'urlDecode',
+  'checkDigit',
 ]);
 
 export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array']);
@@ -233,6 +234,9 @@ export const DSL_V2_SCALAR_LIMITS = {
 export const DSL_V2_REGEX_MODES = new Set(['match', 'capture', 'replace']);
 export const DSL_V2_MATH_FNS = new Set(['max', 'min', 'add', 'sub', 'mul', 'div', 'round', 'abs']);
 export const DSL_V2_URL_ESCAPE_MODES = new Set(['query', 'path']);
+// PRIMITIVES-RFC P8; mirrored by dsl.ValidCheckDigitScheme (pinned by TestDSLV2CheckDigitSchemaAndCompilerAgree).
+export const DSL_V2_CHECK_DIGIT_SCHEMES = new Set(['gtin', 'isbn10', 'isbn13', 'issn', 'luhn']);
+export const DSL_V2_CHECK_DIGIT_NORMALIZE = new Set(['gtin14']);
 
 export const DSL_V2_CONDITION_OPS = new Set([
   'equals', 'notEquals', 'in', 'notIn', 'contains',
@@ -506,6 +510,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'values', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
     'date', 'currency', 'number', 'bytes', 'duration', 'unit',
     'pattern', 'mode', 'group', 'fn', 'args', 'decimals',
+    'scheme', 'normalize',
   ]),
   dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid']),
   currencyFormat: new Set([
@@ -784,6 +789,43 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
   }
   if (depth === 0) {
     validateDslV2SpecTemplateLiteralsJs(spec, ctxPath, 0);
+    validateDslV2PathExprs(spec, ctxPath, false);
+  }
+}
+
+// PRIMITIVES-RFC P5 path bounds (mirror of dsl.ValidatePathExpr / validateDSLV2PathsGo in Go).
+export const DSL_V2_MAX_PATH_FAN_OUTS = 2;
+
+// Field names that hold dot-path expressions: `path`, `paths`, `*Path`, `*Paths`, `lenOf`.
+export function isDslV2PathKey(key) {
+  return key === 'path' || key === 'paths' || key === 'lenOf' || key.endsWith('Path') || key.endsWith('Paths');
+}
+
+export function validateDslV2PathExpr(p, ctxPath) {
+  const fanOuts = p.split('[*]').length - 1;
+  if (fanOuts > DSL_V2_MAX_PATH_FAN_OUTS) {
+    throw new Error(`${ctxPath}: path "${p}" has ${fanOuts} [*] fan-outs (max ${DSL_V2_MAX_PATH_FAN_OUTS})`);
+  }
+  if (p.includes('[*][*]')) {
+    throw new Error(`${ctxPath}: path "${p}" chains [*][*]; use one [*] per segment`);
+  }
+}
+
+function validateDslV2PathExprs(v, ctxPath, inPath) {
+  if (typeof v === 'string') {
+    if (inPath) validateDslV2PathExpr(v, ctxPath);
+    return;
+  }
+  if (Array.isArray(v)) {
+    v.forEach((el, i) => validateDslV2PathExprs(el, `${ctxPath}[${i}]`, inPath));
+    return;
+  }
+  if (v && typeof v === 'object') {
+    for (const [k, child] of Object.entries(v)) {
+      // Map-valued fields keep the parent's path-ness only through arrays; object keys decide afresh,
+      // except under a path-ish map (e.g. `{ fieldPaths: { a: "x[*].y" } }`).
+      validateDslV2PathExprs(child, `${ctxPath}.${k}`, isDslV2PathKey(k) || (inPath && typeof child === 'string'));
+    }
   }
 }
 
@@ -1575,8 +1617,24 @@ function validateDslV2ScalarStep(st, sPath) {
         throw new Error(`${sPath}.mode: must be one of [${[...DSL_V2_URL_ESCAPE_MODES].join(', ')}]`);
       }
       break;
+    case 'checkDigit':
+      if (!DSL_V2_CHECK_DIGIT_SCHEMES.has(st.scheme)) {
+        throw new Error(`${sPath}.scheme: must be one of [${[...DSL_V2_CHECK_DIGIT_SCHEMES].join(', ')}] (got "${String(st.scheme)}")`);
+      }
+      if (st.normalize !== undefined) {
+        if (!DSL_V2_CHECK_DIGIT_NORMALIZE.has(st.normalize)) {
+          throw new Error(`${sPath}.normalize: must be one of [${[...DSL_V2_CHECK_DIGIT_NORMALIZE].join(', ')}]`);
+        }
+        if (st.scheme !== 'gtin') {
+          throw new Error(`${sPath}.normalize: gtin14 requires scheme gtin`);
+        }
+      }
+      break;
     default:
       break;
+  }
+  if (st.op !== 'checkDigit' && (st.scheme !== undefined || st.normalize !== undefined)) {
+    throw new Error(`${sPath}: scheme and normalize are only valid on checkDigit`);
   }
 }
 
@@ -2768,6 +2826,8 @@ export function generateAdapterSchemaObject({
                 fn: { type: 'string', enum: [...DSL_V2_MATH_FNS] },
                 args: { type: 'array', maxItems: DSL_V2_SCALAR_LIMITS.mathArgs, items: { type: 'string', maxLength: DSL_V2_SCALAR_LIMITS.argBytes } },
                 decimals: { type: 'integer', minimum: 0, maximum: DSL_V2_SCALAR_LIMITS.mathDecimals },
+                scheme: { type: 'string', enum: [...DSL_V2_CHECK_DIGIT_SCHEMES], description: 'checkDigit: identifier checksum scheme.' },
+                normalize: { type: 'string', enum: [...DSL_V2_CHECK_DIGIT_NORMALIZE], description: 'checkDigit: gtin14 left-pads a valid GTIN to 14 digits.' },
               }),
             },
           },

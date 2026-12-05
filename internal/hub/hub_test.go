@@ -303,7 +303,7 @@ func TestPeerHandoffOn429WithLoopPrevention(t *testing.T) {
 	hopHdr := http.Header{}
 	hopHdr.Set("X-EdgeFetch-Peer-Hop", "1")
 	rep2, via2, _, _ := hubA.DispatchOrFallback(context.Background(), hopCall, "auto", "", hopHdr)
-	if via2 != "local-hub" || rep2.Results[0].Outcome != "stop" || peerCalls != 1 {
+	if via2 != "local-hub" || rep2.Results[0].Outcome != "rate_limited" || peerCalls != 1 {
 		t.Fatalf("expected loop guard to prevent 2nd hop: via=%q outcome=%q peerCalls=%d", via2, rep2.Results[0].Outcome, peerCalls)
 	}
 }

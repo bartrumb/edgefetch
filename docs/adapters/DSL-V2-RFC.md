@@ -71,6 +71,27 @@ Because **Stage 2** operates on normalized bounded values (`null | bool | number
 | **Namespaced XML / RSS / Atom / JATS** (`#15`, 35 routes) | `xmlFeed: { itemTags, namespaces, fields }` | Prefix-aware tag & attribute reader (`dc:creator`, `atom:link@href`, `media:content@url`, JATS `<sec>/<p>`) producing the same `[]map[string]Value` rows for Stage 2. |
 | **Bounded CSV / TSV reader** (`#18`, 12 routes) | `delimited: { sep: ","\|"\t", header: true, maxRows }` | RFC 4180 streaming row reader (`maxRows <= 1000`, `maxBytes <= 2 MiB`) feeding Stage 2 array/table ops. |
 
+#### 3.1.1 Path expressions (`[-1]`, `[*]`, `*`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P5)
+
+Every path-ish field (`path`, `paths`, `lenOf`, and any key ending in `Path` / `Paths`) is resolved by `dsl.GetByDotPath`. Dot segments and bracket indices are interchangeable (`items.0.title` = `items[0].title`), and a key that itself contains `.` still resolves by direct lookup.
+
+| Syntax | Meaning |
+|---|---|
+| `[-1]` / `.-1` | Negative indices count from the end: `values[0].value[-1].value` is the latest reading. Out of range yields nothing. |
+| `[*]` | Fans out over every array element, resolves the rest of the path per element and flattens one level (an element result that is itself an array contributes its elements). Missing results are dropped, the list is capped at 2,000, and an empty fan-out yields nothing. |
+| `*` (map segment) | The value of the first key in sorted order, so `{"620": {...}}`-style dynamic keys unwrap deterministically (`*.data.name`). A literal `"*"` key wins. `*` does not match array elements; use `[*]`. |
+
+Who gets the whole fan-out list:
+
+- **Whole list:** a var with `join`, `each` (P4), or a first step of `count` / `sum`; `lenOf`; `recordTypes` with `type: array`; and `linksVars`, where a var that joins a fan-out contributes each joined item as its own link.
+- **First non-empty element:** every other consumer, i.e. plain var `paths`, table column `paths`, and scalar `recordTypes`. "Non-empty" means a non-blank scalar or a non-empty object or array.
+
+Bounds, enforced by the compiler (`validateDslV2PathExpr`) and the Go validator (`dsl.ValidatePathExpr`), which share one case table (`internal/extract/dsl/testdata/path_validation_cases.json`):
+
+- at most 2 `[*]` per path, with a deeper fan-out yielding nothing at runtime too;
+- no `[*][*]` (one fan-out per segment);
+- no JSONPath filters. Filtering stays in collections and P3 conditions.
+
 ### 3.2 Stage 2 — Guards, Scalar Ops, Formatters & Collection Ops
 | Group | Primitives | Hard Bounds & Behavior |
 |---|---|---|
@@ -80,7 +101,7 @@ Because **Stage 2** operates on normalized bounded values (`null | bool | number
 | **Logic & Lookup** (`#10`, 76 routes) | `coalesce`, `lookup` (`map` + `default`), `when` (`equals`, `in`, `contains`, `gt`, `lt`, `exists`) | Replaces hardcoded status-code / enum-to-label Go `switch` blocks with declarative lookup tables (`<= 256` entries) and typed comparisons. |
 | **Typed Formatters** (`#2`, `#5`, `#11`, `#16`, 626 routes) | `formatDate` (explicit layout list -> `isoDate` / `isoDateTime` / `MMM D, YYYY`), `formatCurrency` (`currencyPath` or symbol -> `$1,299.00` / ISO), `formatNumber` (`decimals`, `thousandsSep`, `scale`), `formatBytes`, `formatDuration`, `formatUnit` | Deterministic locale-independent Go formatters; invalid numbers/dates fall back cleanly to raw trimmed text or empty per `onInvalid: keep\|empty`. |
 | **Collection / Array Ops** (`#7`, `#13`, `#19`, `#20`, 194 routes) | `filter`, `dedupeBy` (key paths + `mergeFields` / `orBoolFields`), `sort` (`field`, `dir: asc\|desc`, `type: str\|num\|date\|bool`), `limit`, `groupBy` (`field`, `maxGroups <= 50`), `count`, `sum` | Bounded to `maxInputItems = 2000` (`O(n log n)` max for `sort`, `O(n)` for `filter` / `dedupeBy` / `groupBy` / `count` / `sum`). |
-| **Scalar step family** ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P2) | `regex`, `math`, `joinNonEmpty`, `urlEncode` / `urlDecode`; var `lenOf`; `pagination.totalVar` | See §3.2.1. RE2 only, every input, output and argument list is capped. |
+| **Scalar step family** ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P2) | `regex`, `math`, `joinNonEmpty`, `urlEncode` / `urlDecode`, `checkDigit` (P8); var `lenOf`; `pagination.totalVar` | See §3.2.1. RE2 only, every input, output and argument list is capped. |
 
 #### 3.2.1 Scalar step family (`regex`, `math`, `joinNonEmpty`, `urlEncode`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P2)
 
@@ -107,6 +128,7 @@ emit:
 | `math` | `fn` (`max`, `min`, `add`, `sub`, `mul`, `div`, `round`, `abs`), `args` (<= 8 templates, `"."` is the current value), `decimals` (0..6) | Folds left over the numeric operands; with no `args` the current value is the only operand. The current value is the subject: when it is not numeric the step yields `""`, so `mul(".", 100)` never turns a missing field into `100`. Other empty or non-numeric args are skipped. NaN and Inf are never accepted or emitted, overflow and `div` by zero yield `""`, `-0` becomes `0`. `round` is half away from zero at `decimals`. Output is `strconv.FormatFloat(v, 'f', -1)`, or exactly `decimals` fraction digits (identical to `fmt` `%.Nf`). |
 | `joinNonEmpty` | `values` (1..16 templates), `sep` (<= 16 bytes, default `" "`) | Joins the trimmed, non-empty expanded values. |
 | `urlEncode` / `urlDecode` | `mode` (`query` default: `url.QueryEscape`; `path`: `url.PathEscape`) | Invalid escapes, and escapes that decode to invalid UTF-8, decode to `""`. |
+| `checkDigit` ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P8) | `scheme` (`gtin`: GS1 mod-10 over 8/12/13/14 digits; `isbn13`: 978/979 prefix + mod-10; `isbn10`, `issn`: mod-11 with a trailing `X` = 10; `luhn`: 2+ digits), `normalize` (`gtin14`, gtin only) | Spaces and hyphens are stripped; any other non-digit (or a misplaced `X`) rejects. A valid value is returned compact (`X` upper-cased) or left-padded to 14 digits with `gtin14`; an invalid value yields `""`. Input over 72 bytes, or over 18 digits after stripping, yields `""`. |
 
 - **`lenOf: <path>`** is a var source like `paths`; it cannot be combined with `paths`, `literal`, `template` or `coalesceVars`, and its `steps` run on the count.
 - **`pagination.totalVar: <var>`** takes the total from a computed var instead of a payload path. It is mutually exclusive with `totalPath`; a non-numeric or infinite value sets no total.

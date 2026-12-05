@@ -486,6 +486,10 @@ export function sanitizeSpanAttributes(attrs?: SpanAttributes): Record<string, s
   return out;
 }
 
+/** Bound for the `crawler.problem` fetch-span attribute (mirrors Go `otel.MaxSpanProblemBytes`). */
+export const MAX_SPAN_PROBLEM_CHARS = 200;
+const SPAN_PROBLEM_CONTROL_CHARS_RE = new RegExp('[\\u0000-\\u001f\\u007f]+', 'g');
+
 /** Extracts child OTLP spans from a Go `FetchReply` JSON body so non-OTLP Go nodes still appear in Hub waterfalls. */
 export function buildCrawlChildSpans(params: {
   traceId: string;
@@ -493,6 +497,11 @@ export function buildCrawlChildSpans(params: {
   via: string;
   endTimeMs: number;
   replyText: string;
+  /**
+   * Optional Go-backed check for an expected miss (e.g. a guessed Workday site answering its deterministic
+   * unknown-site 422). A true result records the fetch as `not_found` instead of an `error` span.
+   */
+  isExpectedMiss?: (item: { status: number; outcome: string; contentType: string; body: string }) => boolean;
 }): OtlpSpanInput[] {
   const out: OtlpSpanInput[] = [];
   const safeEndMs = Number.isFinite(params.endTimeMs) ? Math.max(0, Math.floor(params.endTimeMs)) : Date.now();
@@ -504,6 +513,10 @@ export function buildCrawlChildSpans(params: {
         kind?: unknown;
         status?: unknown;
         outcome?: unknown;
+        problem?: unknown;
+        contentType?: unknown;
+        body?: unknown;
+        bodyEncoding?: unknown;
         durationMs?: unknown;
         rendered?: boolean;
         blockedTrackers?: unknown;
@@ -526,8 +539,27 @@ export function buildCrawlChildSpans(params: {
         typeof r.kind === 'string' && /^[a-z0-9_-]{1,24}$/i.test(r.kind.trim()) ? r.kind.trim().toLowerCase() : 'page';
       const rawStatus = Number(r.status);
       const safeStatus = Number.isFinite(rawStatus) ? Math.max(0, Math.min(999, Math.floor(rawStatus))) : 0;
-      const safeOutcome = typeof r.outcome === 'string' ? r.outcome : 'unknown';
+      const rawOutcome = typeof r.outcome === 'string' ? r.outcome : 'unknown';
+      let expectedMiss = false;
+      if (params.isExpectedMiss && rawOutcome !== 'ok') {
+        try {
+          expectedMiss = params.isExpectedMiss({
+            status: safeStatus,
+            outcome: rawOutcome,
+            contentType: typeof r.contentType === 'string' ? r.contentType : '',
+            body: typeof r.body === 'string' && r.bodyEncoding !== 'base64' ? r.body : '',
+          });
+        } catch {
+          expectedMiss = false;
+        }
+      }
+      const safeOutcome = expectedMiss ? 'not_found' : rawOutcome;
       const safeUrl = sanitizeUrlForSpan(typeof r.url === 'string' ? r.url : '');
+      // The Go classifier owns the problem text; the span only carries it bounded and with URL queries stripped.
+      const safeProblem =
+        typeof r.problem === 'string' && r.problem.trim()
+          ? sanitizeErrorMessageForSpan(r.problem.replace(SPAN_PROBLEM_CONTROL_CHARS_RE, ' ')).slice(0, MAX_SPAN_PROBLEM_CHARS).trim()
+          : '';
       const dnsMs = Number(r.timing?.dnsMs);
       const connectMs = Number(r.timing?.connectMs);
       const tlsMs = Number(r.timing?.tlsMs);
@@ -567,6 +599,8 @@ export function buildCrawlChildSpans(params: {
           'http.response.status_code': safeStatus,
           'crawler.via': params.via,
           'crawler.outcome': safeOutcome,
+          ...(safeProblem ? { 'crawler.problem': safeProblem } : {}),
+          ...(expectedMiss ? { 'edgefetch.expected_miss': true } : {}),
           'crawler.rendered': Boolean(r.rendered),
           ...(typeof r.blockedTrackers === 'number' && Number.isFinite(r.blockedTrackers)
             ? { 'browser.blocked_trackers': Math.max(0, Math.floor(r.blockedTrackers)) }

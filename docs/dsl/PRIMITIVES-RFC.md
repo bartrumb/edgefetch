@@ -270,6 +270,32 @@ labels:
 
 ### P5. Path extensions: last element and fan-out
 
+> **Implemented** as specified. Reference: [DSL-V2-RFC §3.1.1](../adapters/DSL-V2-RFC.md).
+>
+> - **Consumers:** "first non-empty" also applies to table column `paths` and scalar `recordTypes`. "Whole list" also covers P4 `each`, `lenOf`, and a first step of `count` / `sum`. In `linksVars`, a var that `join`s a fan-out contributes each item as its own link.
+> - **Validation:** both validators check every path-ish field (`path`, `paths`, `lenOf`, `*Path`, `*Paths`) and share one case table.
+> - **Engine:** `*` picks the smallest key without sorting, so no allocation.
+>
+> **Migrations:** 4 twin routes, byte-identical against legacy goldens captured first.
+>
+> - **`usgs-water` NWIS IV** (`/nwis/` and `monitoring-location/{siteNo}`): latest reading via `values[0].value[-1]`.
+> - **`steam-store` appdetails** (`/api/appdetails` and `/app/{appId}`): `*.data.*` unwraps the app-id key; `genres[*].description` with `each` handles dedupe, limit 8 and join.
+>
+> Both legacy mode names stay compiled in (P10). `usgs_water_json` keeps the OGC API shapes on Go and dispatches NWIS payloads to the dslV2 route. `steam_store_json` keeps appreviews and ISteamNews on Go and dispatches appdetails. The Go appdetails and NWIS branches are deleted.
+>
+> **Deliberate differences on payloads the fixtures do not exercise:**
+>
+> - **USGS:**
+>   - The title's site code comes from the first *named* series (legacy: the same, but only among series before the 25th emitted row).
+>   - Non-ISO `dateTime` values pass through unnormalized (legacy rewrote `MM/DD/YYYY`).
+>   - `"1,234"` readings are not comma-stripped before the `-999990` sentinel test.
+>   - `rejectJsonError` also rejects `status` / `code` 4xx–5xx envelopes.
+> - **Steam:**
+>   - `success: "true"` (a string) is accepted.
+>   - A developer or genre name containing `", "` splits into two record array items.
+>
+> **Not migrated:** `smithery_registry_json` (`connections[*].deploymentUrl`). It emits the typed `untrusted` and `remotes[]` invariants that discover_mcps and the Vault guard rely on, which deserves its own reviewed PR.
+
 - **`[-1]` / `.-1`:** negative indices count from the end.
 - **`[*]`:** fans out over every element and flattens one level, with at most 2,000 results. In `paths`, a fan-out yields the first non-empty result. In `join`, `linksVars` and P1 `type: array`, it yields the whole list.
 - **`*` as a map key segment:** yields the first value in sorted key order. Used to unwrap `{"620": {...}}`-style dynamic keys deterministically.
@@ -364,6 +390,8 @@ sections:
 ---
 
 ### P8. Identifier check-digit validation: `checkDigit`
+
+> **Implemented** as specified, in the P2 scalar step family. `isbn13` also requires the 978/979 prefix; spaces and hyphens are stripped before validation; raw input is capped at 72 bytes. Reference: [DSL-V2-RFC §3.2.1](../adapters/DSL-V2-RFC.md). The "Unlocks" estimate below assumed the Go formatters verify check digits. They only check shape (`NormalizeStrictGTIN` and the regex validators), which P2 `regex` already expresses, so moving a route to `checkDigit` deliberately tightens its output and is not a byte-identical migration.
 
 ```yaml
 - op: checkDigit

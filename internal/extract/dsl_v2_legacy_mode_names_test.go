@@ -28,6 +28,10 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"artifact_hub_json", "developer/artifact-hub", []string{"default.json", "api-direct.json"}, FormatWave3DevInfraJSONDoc},
 		{"bundlephobia_json", "developer/bundlephobia-packagephobia", []string{"default.json", "bundlephobia-page-twin.json", "bundlephobia-scoped-large.json"}, FormatWave3DevInfraJSONDoc},
 		{"packagephobia_json", "developer/bundlephobia-packagephobia", []string{"packagephobia-api.json", "packagephobia-publish-only.json"}, FormatWave3DevInfraJSONDoc},
+		// P5: only the NWIS IV branch moved to dslV2; the OGC API shapes stay on the Go mode (covered in wave2c_science_test.go).
+		{"usgs_water_json", "research-health/usgs-water", []string{"default.json", "nwis-site-multi.json", "nwis-truncated.json"}, FormatWave2cScienceJSONDoc},
+		// P5: only appdetails moved to dslV2; appreviews and ISteamNews stay on the Go mode.
+		{"steam_store_json", "commerce-social/steam-store", []string{"default.json", "appdetails-api-free.json", "appdetails-computed-price.json"}, FormatWave3MediaLyricsJSONDoc},
 		{"opengov_json", "public-records/opengov-portals", []string{"api-reports.json", "api-dataset-object.json", "transparency-results-truncated.json"}, FormatWave3GovJSONDoc},
 		{"coursedog_json", "public-records/coursedog", []string{"courses-list.json", "root-array.json", "self-object.json", "single-course.json"}, FormatWave3EduJSONDoc},
 		// DSL v2 batch 2 (research-health)

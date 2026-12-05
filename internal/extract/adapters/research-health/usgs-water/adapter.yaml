@@ -40,8 +40,95 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/usgs_water_json
-    justification: "Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON."
+    dslV2:
+      source: { kind: json }
+      guard: { rejectJsonError: true, rejectIfFieldTruthy: WebServiceError }
+      collections:
+        rows:
+          arrayPath: value.timeSeries
+          filter:
+            any:
+              - { field: "sourceInfo.siteCode[0].value", op: truthy }
+              - { field: "variable.variableCode[0].value", op: truthy }
+              - { field: "values[0].value[-1].value", op: gt, num: -999990 }
+        named:
+          arrayPath: value.timeSeries
+          filter: { any: [ { field: sourceInfo.siteName, op: truthy } ] }
+      vars:
+        seriesTotal: { lenOf: value.timeSeries }
+        rowCount: { steps: [ { op: count, path: rows } ] }
+        shown: { steps: [ { op: math, fn: min, args: [ "{rowCount}", "25" ] } ] }
+        siteName: { paths: [ "named[0].sourceInfo.siteName" ], steps: [ { op: stripTags } ], sliceMax: 200 }
+        siteCode: { paths: [ "named[0].sourceInfo.siteCode[0].value" ], sliceMax: 32 }
+      emit:
+        titleTemplate: "{siteName} (USGS {siteCode})"
+        titleWhenVar: siteCode
+        titleFallbackTemplate: "{siteName}"
+        bullets:
+          - { label: Time Series, template: "{shown} of {seriesTotal}" }
+        sections:
+          - heading: Latest Readings
+            arrayPath: rows
+            limit: 25
+            failIfEmptyRows: true
+            itemVars:
+              siteName: { paths: [ sourceInfo.siteName ], steps: [ { op: stripTags } ], sliceMax: 200 }
+              siteCode: { paths: [ "sourceInfo.siteCode[0].value" ], sliceMax: 32 }
+              varCode: { paths: [ "variable.variableCode[0].value" ], sliceMax: 32 }
+              varName: { paths: [ variable.variableName ], steps: [ { op: stripTags } ], sliceMax: 160 }
+              param: { coalesceVars: [ varCode, varName ] }
+              unit: { paths: [ variable.unit.unitCode ], steps: [ { op: stripTags } ], sliceMax: 32 }
+              # P5: `[-1]` is the most recent reading in the series; USGS marks missing values with -999999.
+              value:
+                paths: [ "values[0].value[-1].value" ]
+                steps: [ { op: when, when: { op: gt, num: -999990 }, else: "" } ]
+                sliceMax: 32
+              observed: { paths: [ "values[0].value[-1].dateTime" ], sliceMax: 64 }
+              lat:
+                paths: [ sourceInfo.geoLocation.geogLocation.latitude ]
+                steps:
+                  - op: when
+                    when:
+                      all:
+                        - { op: gte, num: -90 }
+                        - { op: lte, num: 90 }
+                        - { field: sourceInfo.geoLocation.geogLocation.longitude, op: gte, num: -180 }
+                        - { field: sourceInfo.geoLocation.geogLocation.longitude, op: lte, num: 180 }
+                    else: ""
+              lon:
+                paths: [ sourceInfo.geoLocation.geogLocation.longitude ]
+                steps:
+                  - op: when
+                    when:
+                      all:
+                        - { op: gte, num: -180 }
+                        - { op: lte, num: 180 }
+                        - { field: sourceInfo.geoLocation.geogLocation.latitude, op: gte, num: -90 }
+                        - { field: sourceInfo.geoLocation.geogLocation.latitude, op: lte, num: 90 }
+                    else: ""
+            columns:
+              - { header: Site, template: "{siteCode}" }
+              - { header: Parameter, template: "{param}" }
+              - { header: Value, template: "{value}" }
+              - { header: Unit, template: "{unit}" }
+              - { header: Observed, template: "{observed}" }
+            recordFields:
+              source: usgs-water
+              kind: timeseries
+              siteCode: "{siteCode}"
+              siteName: "{siteName}"
+              parameterCode: "{varCode}"
+              parameter: "{varName}"
+              unit: "{unit}"
+              value: "{value}"
+              dateTime: "{observed}"
+              lat: "{lat}"
+              lon: "{lon}"
+            recordTypes:
+              value: { type: number }
+              lat: { type: number }
+              lon: { type: number }
+        pagination: { totalPath: value.timeSeries, cursorMode: offset }
   - match:
       hosts:
         - api.waterdata.usgs.gov
@@ -68,5 +155,92 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/usgs_water_json
-    justification: "Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON."
+    dslV2:
+      source: { kind: json }
+      guard: { rejectJsonError: true, rejectIfFieldTruthy: WebServiceError }
+      collections:
+        rows:
+          arrayPath: value.timeSeries
+          filter:
+            any:
+              - { field: "sourceInfo.siteCode[0].value", op: truthy }
+              - { field: "variable.variableCode[0].value", op: truthy }
+              - { field: "values[0].value[-1].value", op: gt, num: -999990 }
+        named:
+          arrayPath: value.timeSeries
+          filter: { any: [ { field: sourceInfo.siteName, op: truthy } ] }
+      vars:
+        seriesTotal: { lenOf: value.timeSeries }
+        rowCount: { steps: [ { op: count, path: rows } ] }
+        shown: { steps: [ { op: math, fn: min, args: [ "{rowCount}", "25" ] } ] }
+        siteName: { paths: [ "named[0].sourceInfo.siteName" ], steps: [ { op: stripTags } ], sliceMax: 200 }
+        siteCode: { paths: [ "named[0].sourceInfo.siteCode[0].value" ], sliceMax: 32 }
+      emit:
+        titleTemplate: "{siteName} (USGS {siteCode})"
+        titleWhenVar: siteCode
+        titleFallbackTemplate: "{siteName}"
+        bullets:
+          - { label: Time Series, template: "{shown} of {seriesTotal}" }
+        sections:
+          - heading: Latest Readings
+            arrayPath: rows
+            limit: 25
+            failIfEmptyRows: true
+            itemVars:
+              siteName: { paths: [ sourceInfo.siteName ], steps: [ { op: stripTags } ], sliceMax: 200 }
+              siteCode: { paths: [ "sourceInfo.siteCode[0].value" ], sliceMax: 32 }
+              varCode: { paths: [ "variable.variableCode[0].value" ], sliceMax: 32 }
+              varName: { paths: [ variable.variableName ], steps: [ { op: stripTags } ], sliceMax: 160 }
+              param: { coalesceVars: [ varCode, varName ] }
+              unit: { paths: [ variable.unit.unitCode ], steps: [ { op: stripTags } ], sliceMax: 32 }
+              # P5: `[-1]` is the most recent reading in the series; USGS marks missing values with -999999.
+              value:
+                paths: [ "values[0].value[-1].value" ]
+                steps: [ { op: when, when: { op: gt, num: -999990 }, else: "" } ]
+                sliceMax: 32
+              observed: { paths: [ "values[0].value[-1].dateTime" ], sliceMax: 64 }
+              lat:
+                paths: [ sourceInfo.geoLocation.geogLocation.latitude ]
+                steps:
+                  - op: when
+                    when:
+                      all:
+                        - { op: gte, num: -90 }
+                        - { op: lte, num: 90 }
+                        - { field: sourceInfo.geoLocation.geogLocation.longitude, op: gte, num: -180 }
+                        - { field: sourceInfo.geoLocation.geogLocation.longitude, op: lte, num: 180 }
+                    else: ""
+              lon:
+                paths: [ sourceInfo.geoLocation.geogLocation.longitude ]
+                steps:
+                  - op: when
+                    when:
+                      all:
+                        - { op: gte, num: -180 }
+                        - { op: lte, num: 180 }
+                        - { field: sourceInfo.geoLocation.geogLocation.latitude, op: gte, num: -90 }
+                        - { field: sourceInfo.geoLocation.geogLocation.latitude, op: lte, num: 90 }
+                    else: ""
+            columns:
+              - { header: Site, template: "{siteCode}" }
+              - { header: Parameter, template: "{param}" }
+              - { header: Value, template: "{value}" }
+              - { header: Unit, template: "{unit}" }
+              - { header: Observed, template: "{observed}" }
+            recordFields:
+              source: usgs-water
+              kind: timeseries
+              siteCode: "{siteCode}"
+              siteName: "{siteName}"
+              parameterCode: "{varCode}"
+              parameter: "{varName}"
+              unit: "{unit}"
+              value: "{value}"
+              dateTime: "{observed}"
+              lat: "{lat}"
+              lon: "{lon}"
+            recordTypes:
+              value: { type: number }
+              lat: { type: number }
+              lon: { type: number }
+        pagination: { totalPath: value.timeSeries, cursorMode: offset }

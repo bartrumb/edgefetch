@@ -18,8 +18,8 @@ Public TVmaze REST API adapter for TV shows, embedded episodes, people, and sche
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `tvmaze#twin-0` | prefix: `/shows/` \| prefix: `/episodes/` \| prefix: `/people/` \| prefix: `/search/` | `legacy/tvmaze_json` ([wave3MediaFormatTVmazeJSON](../../../wave3_media_lyrics.go#L1207-L1403)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-shape TVMaze formatter missing route[0] fixture and emitting typed []string genres in records[]. |
-| `twin` | `tvmaze#twin-1` | `/shows/{showId}` \| `/shows/{showId}/{showSlug}` | `legacy/tvmaze_json` ([wave3MediaFormatTVmazeJSON](../../../wave3_media_lyrics.go#L1207-L1403)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-shape TVMaze formatter missing route[0] fixture and emitting typed []string genres in records[]. |
+| `twin` | `tvmaze#twin-0` | prefix: `/shows/` \| prefix: `/episodes/` \| prefix: `/people/` \| prefix: `/search/` | `legacy/tvmaze_json` ([wave3MediaFormatTVmazeJSON](../../../wave3_media_lyrics.go#L1212-L1408)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-shape TVMaze formatter missing route[0] fixture and emitting typed []string genres in records[]. |
+| `twin` | `tvmaze#twin-1` | `/shows/{showId}` \| `/shows/{showId}/{showSlug}` | `legacy/tvmaze_json` ([wave3MediaFormatTVmazeJSON](../../../wave3_media_lyrics.go#L1212-L1408)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-shape TVMaze formatter missing route[0] fixture and emitting typed []string genres in records[]. |
 | `html` | `tvmaze` | hosts: `www.tvmaze.com, tvmaze.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

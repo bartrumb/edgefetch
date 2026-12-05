@@ -1,0 +1,159 @@
+[
+  {
+    "fixture": "appdetails-api-free.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Fortress [Classic]",
+      "description": "A *sample* team game. Second line with [brackets] and tags \u0026 entities \u0026 more.",
+      "author": "Demo Studio, Placeholder Works",
+      "publishedTime": "To be announced",
+      "markdown": "# Example Fortress \\[Classic\\]\n\n- **Steam App ID**: 440\n- **Type**: game\n- **Developers**: Demo Studio, Placeholder Works\n- **Publishers**: Demo Studio\n- **Release Date**: To be announced\n- **Price**: Free\n- **Genres**: Action, Free to Play\n\n## Description\n\nA *sample* team game. Second line with \\[brackets\\] and tags \u0026 entities \u0026 more.",
+      "records": [
+        {
+          "appid": "440",
+          "developers": [
+            "Demo Studio",
+            "Placeholder Works"
+          ],
+          "genres": [
+            "Action",
+            "Free to Play"
+          ],
+          "price": "Free",
+          "title": "Example Fortress [Classic]"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "appdetails-api-free.json",
+    "case": "negative:http-403-appdetails-false",
+    "ok": false
+  },
+  {
+    "fixture": "appdetails-computed-price.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sample Expansion Pack",
+      "description": "Adds eight synthetic maps.",
+      "author": "Studio A, Studio B, Studio C, Studio D, Studio E, Studio F",
+      "publishedTime": "1 Mar, 2026",
+      "markdown": "# Sample Expansion Pack\n\n- **Steam App ID**: 730\n- **Type**: dlc\n- **Developers**: Studio A, Studio B, Studio C, Studio D, Studio E, Studio F\n- **Publishers**: Fictional Publishing\n- **Release Date**: 1 Mar, 2026\n- **Price**: 14.99 EUR\n- **Genres**: Genre 00, Genre 01, Genre 02, Genre 03, Genre 04, Genre 05, Genre 06, Genre 07\n- **Metacritic**: 81\n\n## Description\n\nAdds eight synthetic maps.",
+      "records": [
+        {
+          "appid": "730",
+          "developers": [
+            "Studio A",
+            "Studio B",
+            "Studio C",
+            "Studio D",
+            "Studio E",
+            "Studio F"
+          ],
+          "genres": [
+            "Genre 00",
+            "Genre 01",
+            "Genre 02",
+            "Genre 03",
+            "Genre 04",
+            "Genre 05",
+            "Genre 06",
+            "Genre 07"
+          ],
+          "price": "14.99 EUR",
+          "title": "Sample Expansion Pack"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Portal 2",
+      "description": "The Perpetual Testing Initiative has been expanded to allow you to design co-op puzzles for you and your friends!",
+      "author": "Valve",
+      "publishedTime": "Apr 18, 2011",
+      "markdown": "# Portal 2\n\n- **Steam App ID**: 620\n- **Type**: game\n- **Developers**: Valve\n- **Publishers**: Valve\n- **Release Date**: Apr 18, 2011\n- **Price**: $9.99\n- **Genres**: Action, Adventure\n- **Metacritic**: 95\n\n## Description\n\nThe Perpetual Testing Initiative has been expanded to allow you to design co-op puzzles for you and your friends!",
+      "records": [
+        {
+          "appid": "620",
+          "developers": [
+            "Valve"
+          ],
+          "genres": [
+            "Action",
+            "Adventure"
+          ],
+          "price": "$9.99",
+          "title": "Portal 2"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-appdetails-false",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:appreviews-html-homepage-redirect",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Portal 2",
+      "description": "The \"Perpetual Testing Initiative\" has been expanded to allow you to design co-op puzzles for you and your friends!",
+      "publishedTime": "Apr 18, 2011",
+      "markdown": "# Portal 2\n\n- **Price**: $9.99\n- **Release Date**: Apr 18, 2011\n\n## Description\n\nThe \"Perpetual Testing Initiative\" has been expanded to allow you to design co-op puzzles for you and your friends!",
+      "records": [
+        {
+          "price": "$9.99",
+          "title": "Portal 2"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:empty-csr-shell",
+    "ok": false
+  }
+]

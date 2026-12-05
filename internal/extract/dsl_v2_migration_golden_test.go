@@ -60,6 +60,9 @@ var dslV2MigrationGoldenAdapters = []string{
 	// Batch 2: developer package-registry twins
 	"developer/bundlephobia-packagephobia",
 	"developer/artifact-hub",
+	// P5 path extensions (`[-1]` latest reading, `[*]` fan-out, `*` dynamic-key unwrap)
+	"research-health/usgs-water",
+	"commerce-social/steam-store",
 }
 
 type dslV2MigrationGoldenCase struct {

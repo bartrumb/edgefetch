@@ -1178,7 +1178,7 @@ func (s *Server) completePending(jobID, jobNonce, siteID string, out jobOutcome)
 			if h == "" {
 				continue
 			}
-			if r.Outcome == classify.OutcomeStop || r.Outcome == classify.OutcomeChallenge {
+			if r.Outcome == classify.OutcomeStop || r.Outcome == classify.OutcomeRateLimited || r.Outcome == classify.OutcomeChallenge {
 				cd := defaultCooldownDur
 				if r.RetryAfterMs > 0 {
 					cd = time.Duration(r.RetryAfterMs) * time.Millisecond
@@ -1419,7 +1419,7 @@ func (s *Server) DispatchOrFallback(
 
 func replyHitStopOrChallenge(rep crawl.FetchReply) bool {
 	for _, r := range rep.Results {
-		if r.Outcome == classify.OutcomeStop || r.Outcome == classify.OutcomeChallenge || r.Outcome == classify.OutcomeNotTried {
+		if r.Outcome == classify.OutcomeStop || r.Outcome == classify.OutcomeRateLimited || r.Outcome == classify.OutcomeChallenge || r.Outcome == classify.OutcomeNotTried {
 			return true
 		}
 	}

@@ -1197,7 +1197,15 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		pushLink(l)
 	}
 	for _, lv := range emit.LinksVars {
-		pushLink(lookup(lv))
+		got := lookup(lv)
+		// P5: a var that joins a `[*]` fan-out contributes each joined item as its own link.
+		if vs, has := spec.Vars[lv]; has && vs.Join != "" && varHasFanOutPath(vs) {
+			for _, item := range strings.Split(got, vs.Join) {
+				pushLink(item)
+			}
+			continue
+		}
+		pushLink(got)
 	}
 	for _, lt := range emit.LinkTemplates {
 		pushLink(expandPlainTemplate(lt, lookup))
@@ -1466,6 +1474,9 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 	val := ""
 	for _, p := range col.Paths {
 		raw := GetByDotPath(itemObj, p)
+		if raw != nil && PathHasFanOut(p) {
+			raw = FirstNonEmptyPathValue(raw) // P5: a fan-out in a column path yields its first non-empty value
+		}
 		if raw == nil {
 			continue
 		}

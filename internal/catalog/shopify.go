@@ -116,6 +116,11 @@ func ResolveCustomDomainShopifyProductTwinURL(productURL string) *ShopifyProduct
 			prodIdx = i
 			break
 		}
+		// A scheme segment (`https:`) means the path embeds another site's absolute URL (archive or mirror replay,
+		// e.g. `/<ts>/https://<store>/products/<h>`): the twin would land on this host with that prefix dropped.
+		if strings.HasSuffix(seg, ":") {
+			return nil
+		}
 	}
 	if prodIdx < 0 || prodIdx+1 >= len(nonEmpty) {
 		return nil

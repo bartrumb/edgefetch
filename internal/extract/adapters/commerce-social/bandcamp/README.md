@@ -18,7 +18,7 @@ Extracts Bandcamp album, track, pricing, tag, and tracklist metadata from *.band
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bandcamp` | hosts: `*.bandcamp.com, bandcamp.com, www.bandcamp.com` | `legacy/bandcamp_html` ([wave3MediaExtractBandcampHTML](../../../wave3_media_lyrics.go#L2890-L3096)) | Migrate me: `needs-primitive:hydration-balanced-json` — Decodes HTML-escaped data-tralbum JSON attributes with tracklist duration formatting and lyrics. |
+| `html` | `bandcamp` | hosts: `*.bandcamp.com, bandcamp.com, www.bandcamp.com` | `legacy/bandcamp_html` ([wave3MediaExtractBandcampHTML](../../../wave3_media_lyrics.go#L2804-L3010)) | Migrate me: `needs-primitive:hydration-balanced-json` — Decodes HTML-escaped data-tralbum JSON attributes with tracklist duration formatting and lyrics. |
 
 ## Fixtures & Testing
 

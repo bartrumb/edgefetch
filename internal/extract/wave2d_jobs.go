@@ -3,7 +3,6 @@ package extract
 import (
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -92,10 +91,6 @@ var (
 			return false
 		},
 	}
-	wave2dJobsFinalizeOpts = waveFinalizeOpts{
-		MaxRecords:    wave2dJobsMaxRecords,
-		KeepOnEmptyMD: true,
-	}
 )
 
 // IsWave2dJobsJSONMode reports whether mode is handled by Category S US Jobs JSON formatters (#164, #166).
@@ -111,7 +106,9 @@ func IsWave2dJobsJSONMode(mode string) bool {
 	}
 }
 
-// FormatWave2dJobsJSONDoc formats a Category S US Jobs JSON payload into a DeclarativeFormattedDoc.
+// FormatWave2dJobsJSONDoc formats a Category S US Jobs JSON payload into a DeclarativeFormattedDoc. Every mode was
+// migrated to its adapter's `dslV2` twin route (DSL v2 batch 8); the names stay registered so packs and older
+// manifests that still say `uses: legacy/<mode>` keep loading and produce the adapter route's output.
 func FormatWave2dJobsJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if !IsWave2dJobsJSONMode(mode) {
 		return nil, false
@@ -119,30 +116,20 @@ func FormatWave2dJobsJSONDoc(mode string, raw []byte, params map[string]string, 
 	if len(raw) == 0 || len(raw) > wave2dJobsMaxJSONBytes {
 		return nil, false
 	}
-	trimmed := strings.TrimSpace(string(raw))
-	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
+	trimmed := []byte(strings.TrimSpace(string(raw)))
+	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
-	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
 	switch mode {
 	case "paycom_json":
-		doc, handled = wave2dJobsFormatPaycomJSON(parsed, origURL)
+		return formatAdapterDSLV2CompanionJSONParams("midmarket-career-portals", trimmed, origURL, params)
 	case "adp_wfn_json":
-		doc, handled = wave2dJobsFormatADPWfnJSON(parsed, origURL)
+		return formatAdapterDSLV2HostRouteJSON("midmarket-career-portals", "workforcenow.adp.com", trimmed, origURL)
 	case "eightfold_job_json":
-		doc, handled = wave2dJobsFormatEightfoldJobJSON(parsed, params, origURL)
-	case "eightfold_board_json":
-		doc, handled = wave2dJobsFormatEightfoldBoardJSON(parsed, params, origURL)
+		return formatAdapterDSLV2CompanionJSONParams("enterprise-ats-full", trimmed, origURL, params)
+	default: // eightfold_board_json: the board routes come after the two position routes.
+		return formatAdapterDSLV2PickRouteJSON("enterprise-ats-full", dslV2RouteHasPathEquals("/api/pcsx/search"), trimmed, origURL, params)
 	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave2dJobsFinalizeOpts), true
 }
 
 // FormatWave2dJobsJSONMode formats a Category S JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -946,213 +933,6 @@ func wave2dJobsExtractUSAJOBSHTML(rawHTML, baseURL, extractorID string) *Declara
 
 // ── #164 Mid-Market Career Portals (Paycom, Paycor, ADP WFN) ────────────────────────────────────
 
-func wave2dJobsFormatPaycomJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var items []any
-	total := 0
-	switch tv := parsed.(type) {
-	case []any:
-		items = tv
-		total = len(tv)
-	case map[string]any:
-		if _, hasErr := tv["error"]; hasErr {
-			return nil, false
-		}
-		if msg := strings.ToLower(wave2dJobsPlain(tv["message"], 200)); strings.Contains(msg, "does not exist") || strings.Contains(msg, "unavailable") {
-			return nil, false
-		}
-		for _, key := range []string{"jobs", "data", "results", "postings", "items"} {
-			if arr := wave2dJobsSlice(tv[key]); len(arr) > 0 {
-				items = arr
-				break
-			}
-		}
-		if t, ok := wave2dJobsIntFromAny(tv["total"]); ok && t >= len(items) {
-			total = t
-		} else {
-			total = len(items)
-		}
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-	limit := len(items)
-	if limit > wave2dJobsMaxRecords {
-		limit = wave2dJobsMaxRecords
-	}
-	recs := make([]map[string]any, 0, limit)
-	var links []string
-	var lines []string
-	lines = append(lines, fmt.Sprintf("# Paycom Open Positions (%d total)", total), "")
-	lines = append(lines, "| Title | Department | Location | URL |", "| --- | --- | --- | --- |")
-	for i := 0; i < limit; i++ {
-		jm := wave2dJobsMap(items[i])
-		if jm == nil {
-			continue
-		}
-		title := wave2dJobsCleanJobTitle(wave2dJobsFirstNonEmpty(
-			wave2dJobsPlain(jm["title"], 180),
-			wave2dJobsPlain(jm["jobTitle"], 180),
-			wave2dJobsPlain(jm["name"], 180),
-		))
-		if title == "" {
-			continue
-		}
-		dept := wave2dJobsFirstNonEmpty(wave2dJobsPlain(jm["department"], 100), wave2dJobsPlain(jm["category"], 100))
-		loc := wave2dJobsFirstNonEmpty(wave2dJobsPlain(jm["location"], 120), wave2dJobsPlain(jm["city"], 80))
-		jURL := waveCommonSafeHTTPSURL(wave2dJobsFirstNonEmpty(wave2dJobsPlain(jm["url"], 400), wave2dJobsPlain(jm["applyUrl"], 400)), origURL)
-		if jURL != "" {
-			links = append(links, jURL)
-		}
-		rec := map[string]any{"title": title}
-		if dept != "" {
-			rec["department"] = dept
-		}
-		if loc != "" {
-			rec["location"] = loc
-		}
-		if jURL != "" {
-			rec["url"] = jURL
-		}
-		recs = append(recs, rec)
-		lines = append(lines, fmt.Sprintf("| %s | %s | %s | %s |",
-			wave2dJobsEscapeMDCell(title),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(dept), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(loc), "-"),
-			wave2dJobsFirstNonEmpty(jURL, "-"),
-		))
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     fmt.Sprintf("Paycom Open Positions (%d total)", total),
-		Markdown:  strings.Join(lines, "\n"),
-		Links:     wave2dJobsDedupLinks(links, 30),
-		Records:   recs,
-		Total:     wave2dJobsIntPtr(total),
-		Returned:  wave2dJobsIntPtr(len(recs)),
-		Truncated: wave2dJobsBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
-func wave2dJobsFormatADPWfnJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	root := wave2dJobsMap(parsed)
-	if root == nil {
-		return nil, false
-	}
-	if _, hasErr := root["error"]; hasErr {
-		return nil, false
-	}
-	if confirm := wave2dJobsMap(root["confirmMessage"]); confirm != nil {
-		if wave2dJobsPlain(confirm["messageTypeCode"], 20) == "ERROR" {
-			return nil, false
-		}
-	}
-	items := wave2dJobsSlice(root["jobRequisitions"])
-	if len(items) == 0 {
-		return nil, false
-	}
-	total := len(items)
-	if meta := wave2dJobsMap(root["meta"]); meta != nil {
-		if t, ok := wave2dJobsIntFromAny(meta["totalNumber"]); ok && t >= len(items) {
-			total = t
-		}
-	}
-	limit := len(items)
-	if limit > wave2dJobsMaxRecords {
-		limit = wave2dJobsMaxRecords
-	}
-	recs := make([]map[string]any, 0, limit)
-	var links []string
-	var lines []string
-	lines = append(lines, fmt.Sprintf("# ADP Workforce Now Requisitions (%d total)", total), "")
-	lines = append(lines, "| Requisition | ID | Location | Type | Posted |", "| --- | --- | --- | --- | --- |")
-	for i := 0; i < limit; i++ {
-		jm := wave2dJobsMap(items[i])
-		if jm == nil {
-			continue
-		}
-		title := wave2dJobsCleanJobTitle(wave2dJobsPlain(jm["requisitionTitle"], 180))
-		if title == "" {
-			continue
-		}
-		reqID := wave2dJobsFirstNonEmpty(wave2dJobsPlain(jm["clientRequisitionID"], 60), wave2dJobsPlain(jm["itemID"], 60))
-		posted := wave2dJobsNormalizeDate(wave2dJobsPlain(jm["postDate"], 40))
-		workType := ""
-		if wtc := wave2dJobsMap(jm["workLevelCode"]); wtc != nil {
-			workType = wave2dJobsPlain(wtc["shortName"], 60)
-		}
-		loc := ""
-		if locs := wave2dJobsSlice(jm["requisitionLocations"]); len(locs) > 0 {
-			if l0 := wave2dJobsMap(locs[0]); l0 != nil {
-				if addr := wave2dJobsMap(l0["address"]); addr != nil {
-					var lp []string
-					if c := wave2dJobsPlain(addr["cityName"], 60); c != "" {
-						lp = append(lp, c)
-					}
-					if s := wave2dJobsMap(addr["countrySubdivisionLevel1"]); s != nil {
-						if sc := wave2dJobsPlain(s["codeValue"], 20); sc != "" {
-							lp = append(lp, sc)
-						}
-					}
-					loc = strings.Join(lp, ", ")
-				}
-				if loc == "" {
-					if nameCode := wave2dJobsMap(l0["nameCode"]); nameCode != nil {
-						loc = wave2dJobsPlain(nameCode["shortName"], 100)
-					}
-				}
-			}
-		}
-		rec := map[string]any{"title": title}
-		if reqID != "" {
-			rec["id"] = reqID
-		}
-		if loc != "" {
-			rec["location"] = loc
-		}
-		if workType != "" {
-			rec["employmentType"] = workType
-		}
-		if posted != "" {
-			rec["datePosted"] = posted
-		}
-		if u := waveCommonSafeHTTPSURL(origURL, origURL); u != "" {
-			links = append(links, u)
-		}
-		recs = append(recs, rec)
-		lines = append(lines, fmt.Sprintf("| %s | %s | %s | %s | %s |",
-			wave2dJobsEscapeMDCell(title),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(reqID), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(loc), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(workType), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(posted), "-"),
-		))
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     fmt.Sprintf("ADP Workforce Now Requisitions (%d total)", total),
-		Markdown:  strings.Join(lines, "\n"),
-		Links:     wave2dJobsDedupLinks(links, 30),
-		Records:   recs,
-		Total:     wave2dJobsIntPtr(total),
-		Returned:  wave2dJobsIntPtr(len(recs)),
-		Truncated: wave2dJobsBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
 func wave2dJobsExtractMidmarketHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)
 	if doc == nil {
@@ -1199,7 +979,9 @@ func wave2dJobsExtractMidmarketHTML(rawHTML, baseURL, extractorID string) *Decla
 		wave2dJobsExtractBalancedJSObjectAfterMarker(rawHTML, "configsFromHost"),
 	); cfg != nil {
 		if jobs := wave2dJobsSlice(cfg["jobs"]); len(jobs) > 0 {
-			if d, ok := wave2dJobsFormatPaycomJSON(map[string]any{"jobs": jobs}, baseURL); ok {
+			// The embedded jobs array goes through the Paycom JSON route's dslV2 spec (was legacy/paycom_json).
+			payload, _ := json.Marshal(map[string]any{"jobs": jobs}) // a nil payload (marshal error) never formats
+			if d, ok := formatAdapterDSLV2CompanionJSON("midmarket-career-portals", payload, baseURL); ok {
 				return &DeclarativePostFetchResult{
 					ExtractorID: extractorID,
 					Title:       d.Title,
@@ -1446,233 +1228,6 @@ func wave2dJobsExtractHourlySMBHTML(rawHTML, baseURL, extractorID string) *Decla
 }
 
 // ── #166 Enterprise ATS Full (Eightfold, Phenom, Avature, Cornerstone) ──────────────────────────
-
-func wave2dJobsFormatEightfoldJobJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	root := wave2dJobsMap(parsed)
-	if root == nil {
-		return nil, false
-	}
-	if statusCode, ok := wave2dJobsIntFromAny(root["status"]); ok && statusCode >= 400 {
-		return nil, false
-	}
-	if _, hasErr := root["error"]; hasErr {
-		return nil, false
-	}
-	data := wave2dJobsMap(root["data"])
-	if data == nil {
-		data = root
-	}
-	title := wave2dJobsCleanJobTitle(wave2dJobsFirstNonEmpty(
-		wave2dJobsPlain(data["name"], 220),
-		wave2dJobsPlain(data["title"], 220),
-	))
-	if title == "" {
-		return nil, false
-	}
-	posID := wave2dJobsFirstNonEmpty(
-		wave2dJobsPlain(data["id"], 64),
-		wave2dJobsPlain(data["displayJobId"], 64),
-		wave2dJobsPlain(data["atsJobId"], 64),
-		params["jobId"],
-	)
-	dept := wave2dJobsPlain(data["department"], 120)
-	workOpt := wave2dJobsFirstNonEmpty(wave2dJobsPlain(data["workLocationOption"], 60), wave2dJobsPlain(data["work_location_option"], 60))
-	loc := wave2dJobsPlain(data["location"], 140)
-	if loc == "" {
-		var locs []string
-		for _, el := range wave2dJobsSlice(data["locations"]) {
-			if s := wave2dJobsPlain(el, 80); s != "" {
-				locs = append(locs, s)
-			}
-		}
-		loc = strings.Join(locs, "; ")
-	}
-	posted := wave2dJobsNormalizeTimestampUnix(data["postedTs"])
-	if posted == "" {
-		posted = wave2dJobsNormalizeTimestampUnix(data["t_create"])
-	}
-	descRaw := wave2dJobsFirstNonEmpty(
-		jsonScalarToString(data["jobDescription"]),
-		jsonScalarToString(data["job_description"]),
-		jsonScalarToString(data["description"]),
-	)
-	descMD := wave2dJobsRichText(descRaw, origURL, 16000)
-	posURL := waveCommonSafeHTTPSURL(wave2dJobsFirstNonEmpty(
-		wave2dJobsPlain(data["canonicalPositionUrl"], 500),
-		wave2dJobsPlain(data["positionUrl"], 500),
-		origURL,
-	), origURL)
-
-	var lines []string
-	lines = append(lines, "# "+title, "")
-	if posID != "" {
-		lines = append(lines, "- **Position ID**: `"+posID+"`")
-	}
-	if dept != "" {
-		lines = append(lines, "- **Department**: "+dept)
-	}
-	if loc != "" {
-		lines = append(lines, "- **Location**: "+loc)
-	}
-	if workOpt != "" {
-		lines = append(lines, "- **Workplace**: "+workOpt)
-	}
-	if posted != "" {
-		lines = append(lines, "- **Posted**: "+posted)
-	}
-	if posURL != "" {
-		lines = append(lines, "- **URL**: "+posURL)
-	}
-	if descMD != "" {
-		lines = append(lines, "", "## Description", "", descMD)
-	}
-
-	rec := map[string]any{"title": title}
-	if posID != "" {
-		rec["id"] = posID
-	}
-	if dept != "" {
-		rec["department"] = dept
-	}
-	if loc != "" {
-		rec["location"] = loc
-	}
-	if posted != "" {
-		rec["datePosted"] = posted
-	}
-	if posURL != "" {
-		rec["url"] = posURL
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		PublishedTime: posted,
-		Markdown:      strings.Join(lines, "\n"),
-		Links:         wave2dJobsDedupLinks([]string{posURL}, 10),
-		Records:       []map[string]any{rec},
-		Total:         wave2dJobsIntPtr(1),
-		Returned:      wave2dJobsIntPtr(1),
-		Truncated:     wave2dJobsBoolPtr(false),
-	}, true
-}
-
-func wave2dJobsFormatEightfoldBoardJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	root := wave2dJobsMap(parsed)
-	if root == nil {
-		return nil, false
-	}
-	if statusCode, ok := wave2dJobsIntFromAny(root["status"]); ok && statusCode >= 400 {
-		return nil, false
-	}
-	if _, hasErr := root["error"]; hasErr {
-		return nil, false
-	}
-	data := wave2dJobsMap(root["data"])
-	if data == nil {
-		data = root
-	}
-	positions := wave2dJobsSlice(data["positions"])
-	if len(positions) == 0 {
-		return nil, false
-	}
-	total, okTotal := wave2dJobsIntFromAny(data["count"])
-	if !okTotal || total < len(positions) {
-		total = len(positions)
-	}
-	limit := len(positions)
-	if limit > wave2dJobsMaxRecords {
-		limit = wave2dJobsMaxRecords
-	}
-
-	boardHost := params["host"]
-	if boardHost == "" {
-		if u, err := url.Parse(origURL); err == nil {
-			boardHost = u.Hostname()
-		}
-	}
-	recs := make([]map[string]any, 0, limit)
-	var links []string
-	var lines []string
-	boardTitle := "Eightfold Careers"
-	if boardHost != "" {
-		boardTitle = boardHost + " — Open Positions"
-	}
-	lines = append(lines, fmt.Sprintf("# %s (%d total)", boardTitle, total), "")
-	lines = append(lines, "| Role | Department | Location | Workplace | Posted |", "| --- | --- | --- | --- | --- |")
-
-	for i := 0; i < limit; i++ {
-		pm := wave2dJobsMap(positions[i])
-		if pm == nil {
-			continue
-		}
-		title := wave2dJobsCleanJobTitle(wave2dJobsPlain(pm["name"], 180))
-		if title == "" {
-			continue
-		}
-		id := wave2dJobsPlain(pm["id"], 64)
-		dept := wave2dJobsPlain(pm["department"], 100)
-		workOpt := wave2dJobsPlain(pm["workLocationOption"], 40)
-		posted := wave2dJobsNormalizeTimestampUnix(pm["postedTs"])
-		var locs []string
-		for _, el := range wave2dJobsSlice(pm["locations"]) {
-			if s := wave2dJobsPlain(el, 80); s != "" {
-				locs = append(locs, s)
-			}
-		}
-		loc := strings.Join(locs, "; ")
-		posURL := waveCommonSafeHTTPSURL(wave2dJobsPlain(pm["positionUrl"], 400), origURL)
-		if posURL == "" && id != "" && boardHost != "" {
-			posURL = waveCommonSafeHTTPSURL("https://"+boardHost+"/careers/job/"+url.PathEscape(id), origURL)
-		}
-		if posURL != "" {
-			links = append(links, posURL)
-		}
-		rec := map[string]any{"title": title}
-		if id != "" {
-			rec["id"] = id
-		}
-		if dept != "" {
-			rec["department"] = dept
-		}
-		if loc != "" {
-			rec["location"] = loc
-		}
-		if posted != "" {
-			rec["datePosted"] = posted
-		}
-		if posURL != "" {
-			rec["url"] = posURL
-		}
-		recs = append(recs, rec)
-		titleCell := wave2dJobsEscapeMDCell(title)
-		if posURL != "" {
-			titleCell = "[" + titleCell + "](" + posURL + ")"
-		}
-		lines = append(lines, fmt.Sprintf("| %s | %s | %s | %s | %s |",
-			titleCell,
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(dept), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(loc), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(workOpt), "-"),
-			wave2dJobsFirstNonEmpty(wave2dJobsEscapeMDCell(posted), "-"),
-		))
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     fmt.Sprintf("%s (%d total)", boardTitle, total),
-		Markdown:  strings.Join(lines, "\n"),
-		Links:     wave2dJobsDedupLinks(links, 30),
-		Records:   recs,
-		Total:     wave2dJobsIntPtr(total),
-		Returned:  wave2dJobsIntPtr(len(recs)),
-		Truncated: wave2dJobsBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 func wave2dJobsExtractEnterpriseATSHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)

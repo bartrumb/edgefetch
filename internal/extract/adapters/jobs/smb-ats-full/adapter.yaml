@@ -30,8 +30,170 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/manatal_jobs_json
-    justification: "Dispatches between single Manatal job detail objects (with total/returned=1 metadata) and paginated career-page result lists across API and hosted board routes."
+    # Was legacy/manatal_jobs_json: one job object (position_name at the root) or a career-page `results` page of
+    # up to 25 valid roles; `next` becomes the cursor and marks the page truncated.
+    dslV2:
+      guard:
+        rejectWhen:
+          - { field: success, op: equals, value: "false", caseInsensitive: true }
+          - { all: [ { field: error, op: exists, caseInsensitive: true }, { field: error, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errors, op: exists, caseInsensitive: true }, { field: errors, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessages, op: exists, caseInsensitive: true }, { field: errorMessages, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error_message, op: exists, caseInsensitive: true }, { field: error_message, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessage, op: exists, caseInsensitive: true }, { field: errorMessage, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorCode, op: truthy, caseInsensitive: true }, { field: errorCode, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error-code, op: truthy, caseInsensitive: true }, { field: error-code, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error_description, op: exists, caseInsensitive: true }, { field: error_description, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: developer-message, op: exists, caseInsensitive: true }, { field: developer-message, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: fault, op: exists, caseInsensitive: true }, { field: fault, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: exception, op: exists, caseInsensitive: true }, { field: exception, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessageKey, op: exists, caseInsensitive: true }, { field: errorMessageKey, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { field: error_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: statusCode, op: gte, num: 400, caseInsensitive: true }
+          - { field: status_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: HTTP_status_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: status-code, op: gte, num: 400, caseInsensitive: true }
+          - { field: status, op: gte, num: 400, caseInsensitive: true }
+          - { field: code, op: gte, num: 400, caseInsensitive: true }
+      source: { kind: json }
+      collections:
+        rows: { arrayPaths: [ results ], caseInsensitive: true }
+      vars:
+        rawCount: { paths: [ results ], caseInsensitive: true, steps: [ { op: count } ] }
+        countRaw: { paths: [ count ], caseInsensitive: true, steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
+        metaTotal: { template: "{rawCount}", steps: [ { op: math, fn: max, args: [ ".", "{countRaw}" ] } ] }
+        firstOrg: { paths: [ "results[*].organization_name" ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+        nextUrl: { paths: [ next ], caseInsensitive: true, trim: true, sliceMax: 500, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+        slugV: { template: "{slug}", trim: true }
+        headName: { coalesceVars: [ firstOrg, slugV ] }
+      emit:
+        titleTemplate: "{headName} — Open Roles"
+        titleWhenVar: headName
+        titleFallbackTemplate: "Manatal Career Page"
+        metaLine:
+          - { template: "Showing {_returned} of {_total} open roles." }
+        sections:
+          - arrayPath: rows
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: title
+            failIfEmptyRows: true
+            collectLinkVars: [ url ]
+            itemVars:
+              rawTitle: { paths: [ position_name, title ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 200 }
+              normTitle: { template: "{rawTitle}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+              title:
+                template: "{rawTitle}"
+                steps:
+                  - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+                  - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job search - basic search", "job search-basic search", "job search | basic search", "job search|basic search", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "application error", "organization portal disabled" ] }
+                    op: when
+                    else: ""
+              mCity: { paths: [ city ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              mState: { paths: [ state ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              mCountry: { paths: [ country ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              locParts: { template: "", steps: [ { op: joinNonEmpty, values: [ "{mCity}", "{mState}", "{mCountry}" ], sep: ", " } ] }
+              locDisplay: { paths: [ location_display ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              locAny: { coalesceVars: [ locParts, locDisplay ] }
+              remote: { paths: [ is_remote ], caseInsensitive: true }
+              remoteLoc: { template: "{locAny}", steps: [ { op: when, when: { op: exists }, then: "{locAny} (Remote)", else: "Remote" } ] }
+              loc: { template: "{remote}", steps: [ { op: when, when: { op: equals, value: "true" }, then: "{remoteLoc}", else: "{locAny}" } ] }
+              org: { paths: [ organization_name ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              emp: { paths: [ contract_details ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              postRaw: { paths: [ created_at ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              isoDate: { template: "{postRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
+              slashDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^\d{1,2}/\d{1,2}/(?:19\d\d|20\d\d|2100)$' }, { op: formatDate, date: { inputLayouts: [ "1/2/2006" ] } } ] }
+              monthDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^[A-Z][a-z]+ \d{1,2}, \d{4}(?:, \d{1,2}:\d{2}:\d{2} [AP]M)?$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006", "Jan 2, 2006, 3:04:05 PM", "January 2, 2006, 3:04:05 PM" ] } } ] }
+              posted: { coalesceVars: [ isoDate, slashDate, monthDate ] }
+              itemId: { paths: [ id ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              hash: { paths: [ hash ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              slugEnc: { template: "{slugV}", steps: [ { op: urlEncode, mode: path } ] }
+              hashEnc: { template: "{hash}", steps: [ { op: urlEncode, mode: path } ] }
+              url: { template: "https://jobs.manatal.com/{slugEnc}/jobs/{hashEnc}", whenVars: [ slugEnc, hashEnc ] }
+              titleCell: { template: "{title}", sliceMax: 140 }
+              orgCell: { template: "{org}", sliceMax: 100 }
+              locCell: { template: "{loc}", sliceMax: 100 }
+            columns:
+              - { header: Role, template: "[{titleCell}]({url})", strictHttpsLink: true }
+              - { header: Company / Org, template: "{orgCell}" }
+              - { header: Location, template: "{locCell}" }
+              - { header: Type, template: "{emp}" }
+              - { header: Posted, template: "{posted}" }
+            recordFields:
+              title: "{title}"
+              id: "{itemId}"
+              company: "{org}"
+              location: "{loc}"
+              employmentType: "{emp}"
+              datePosted: "{posted}"
+              url: "{url}"
+        pagination: { totalVar: metaTotal, totalFromCollection: true, pageSize: 25, cursorMode: offset, truncatedVar: nextUrl, nextCursorPath: next }
+      variants:
+        - when:
+            condition:
+              all:
+                - { field: position_name, op: exists, caseInsensitive: true }
+                - { field: error, op: exists, not: true, caseInsensitive: true }
+                - { field: errors, op: exists, not: true, caseInsensitive: true }
+                - { field: errorMessage, op: exists, not: true, caseInsensitive: true }
+                - { field: errorMessageKey, op: exists, not: true, caseInsensitive: true }
+                - { field: errorCode, op: truthy, not: true, caseInsensitive: true }
+                - { field: status, op: gte, num: 400, not: true, caseInsensitive: true }
+                - { field: statusCode, op: gte, num: 400, not: true, caseInsensitive: true }
+                - { field: code, op: gte, num: 400, not: true, caseInsensitive: true }
+          extract:
+            guard: { requireVars: [ title ] }
+            source: { kind: json }
+            vars:
+              rawTitle: { paths: [ position_name ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 200 }
+              normTitle: { template: "{rawTitle}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+              title:
+                template: "{rawTitle}"
+                steps:
+                  - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+                  - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job search - basic search", "job search-basic search", "job search | basic search", "job search|basic search", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "application error", "organization portal disabled" ] }
+                    op: when
+                    else: ""
+              mCity: { paths: [ city ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              mState: { paths: [ state ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              mCountry: { paths: [ country ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              locParts: { template: "", steps: [ { op: joinNonEmpty, values: [ "{mCity}", "{mState}", "{mCountry}" ], sep: ", " } ] }
+              locDisplay: { paths: [ location_display ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              locAny: { coalesceVars: [ locParts, locDisplay ] }
+              remote: { paths: [ is_remote ], caseInsensitive: true }
+              remoteLoc: { template: "{locAny}", steps: [ { op: when, when: { op: exists }, then: "{locAny} (Remote)", else: "Remote" } ] }
+              loc: { template: "{remote}", steps: [ { op: when, when: { op: equals, value: "true" }, then: "{remoteLoc}", else: "{locAny}" } ] }
+              org: { paths: [ organization_name ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              emp: { paths: [ contract_details ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              postRaw: { paths: [ created_at ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              isoDate: { template: "{postRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
+              slashDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^\d{1,2}/\d{1,2}/(?:19\d\d|20\d\d|2100)$' }, { op: formatDate, date: { inputLayouts: [ "1/2/2006" ] } } ] }
+              monthDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^[A-Z][a-z]+ \d{1,2}, \d{4}(?:, \d{1,2}:\d{2}:\d{2} [AP]M)?$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006", "Jan 2, 2006, 3:04:05 PM", "January 2, 2006, 3:04:05 PM" ] } } ] }
+              posted: { coalesceVars: [ isoDate, slashDate, monthDate ] }
+              descRaw: { paths: [ description ], caseInsensitive: true, trim: true }
+              descMd: { template: "{descRaw}", steps: [ { op: when, when: { op: matches, value: '<[a-zA-Z!/]' }, else: "" }, { op: htmlToMd } ], markdownFormatted: true }
+              descPlain: { template: "{descRaw}", steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ] }
+              desc: { coalesceVars: [ descMd, descPlain ], markdownFormatted: true }
+            emit:
+              titleTemplate: "{title} — {org}"
+              titleWhenVar: org
+              titleFallbackTemplate: "{title}"
+              authorVar: org
+              publishedTimeVar: posted
+              bullets:
+                - { label: Company, template: "{org}", whenVar: org }
+                - { label: Location, template: "{loc}", whenVar: loc }
+                - { label: Contract, template: "{emp}", whenVar: emp }
+                - { label: Posted, template: "{posted}", whenVar: posted }
+              sections:
+                - { heading: Description, textVar: desc, whenVar: desc }
+              recordFields:
+                title: "{title}"
+                company: "{org}"
+                location: "{loc}"
+                employmentType: "{emp}"
+                datePosted: "{posted}"
+              pagination: { defaultTotal: 1 }
 
   # 2. Manatal hosted career board (jobs.manatal.com/<slug> -> api.manatal.com/open/v3/career-page/<slug>/jobs/)
   - match:
@@ -58,8 +220,170 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/manatal_jobs_json
-    justification: "Dispatches between single Manatal job detail objects (with total/returned=1 metadata) and paginated career-page result lists across API and hosted board routes."
+    # Was legacy/manatal_jobs_json: one job object (position_name at the root) or a career-page `results` page of
+    # up to 25 valid roles; `next` becomes the cursor and marks the page truncated.
+    dslV2:
+      guard:
+        rejectWhen:
+          - { field: success, op: equals, value: "false", caseInsensitive: true }
+          - { all: [ { field: error, op: exists, caseInsensitive: true }, { field: error, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errors, op: exists, caseInsensitive: true }, { field: errors, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessages, op: exists, caseInsensitive: true }, { field: errorMessages, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error_message, op: exists, caseInsensitive: true }, { field: error_message, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessage, op: exists, caseInsensitive: true }, { field: errorMessage, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorCode, op: truthy, caseInsensitive: true }, { field: errorCode, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error-code, op: truthy, caseInsensitive: true }, { field: error-code, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error_description, op: exists, caseInsensitive: true }, { field: error_description, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: developer-message, op: exists, caseInsensitive: true }, { field: developer-message, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: fault, op: exists, caseInsensitive: true }, { field: fault, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: exception, op: exists, caseInsensitive: true }, { field: exception, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessageKey, op: exists, caseInsensitive: true }, { field: errorMessageKey, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { field: error_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: statusCode, op: gte, num: 400, caseInsensitive: true }
+          - { field: status_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: HTTP_status_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: status-code, op: gte, num: 400, caseInsensitive: true }
+          - { field: status, op: gte, num: 400, caseInsensitive: true }
+          - { field: code, op: gte, num: 400, caseInsensitive: true }
+      source: { kind: json }
+      collections:
+        rows: { arrayPaths: [ results ], caseInsensitive: true }
+      vars:
+        rawCount: { paths: [ results ], caseInsensitive: true, steps: [ { op: count } ] }
+        countRaw: { paths: [ count ], caseInsensitive: true, steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
+        metaTotal: { template: "{rawCount}", steps: [ { op: math, fn: max, args: [ ".", "{countRaw}" ] } ] }
+        firstOrg: { paths: [ "results[*].organization_name" ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+        nextUrl: { paths: [ next ], caseInsensitive: true, trim: true, sliceMax: 500, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+        slugV: { template: "{slug}", trim: true }
+        headName: { coalesceVars: [ firstOrg, slugV ] }
+      emit:
+        titleTemplate: "{headName} — Open Roles"
+        titleWhenVar: headName
+        titleFallbackTemplate: "Manatal Career Page"
+        metaLine:
+          - { template: "Showing {_returned} of {_total} open roles." }
+        sections:
+          - arrayPath: rows
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: title
+            failIfEmptyRows: true
+            collectLinkVars: [ url ]
+            itemVars:
+              rawTitle: { paths: [ position_name, title ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 200 }
+              normTitle: { template: "{rawTitle}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+              title:
+                template: "{rawTitle}"
+                steps:
+                  - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+                  - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job search - basic search", "job search-basic search", "job search | basic search", "job search|basic search", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "application error", "organization portal disabled" ] }
+                    op: when
+                    else: ""
+              mCity: { paths: [ city ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              mState: { paths: [ state ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              mCountry: { paths: [ country ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              locParts: { template: "", steps: [ { op: joinNonEmpty, values: [ "{mCity}", "{mState}", "{mCountry}" ], sep: ", " } ] }
+              locDisplay: { paths: [ location_display ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              locAny: { coalesceVars: [ locParts, locDisplay ] }
+              remote: { paths: [ is_remote ], caseInsensitive: true }
+              remoteLoc: { template: "{locAny}", steps: [ { op: when, when: { op: exists }, then: "{locAny} (Remote)", else: "Remote" } ] }
+              loc: { template: "{remote}", steps: [ { op: when, when: { op: equals, value: "true" }, then: "{remoteLoc}", else: "{locAny}" } ] }
+              org: { paths: [ organization_name ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              emp: { paths: [ contract_details ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              postRaw: { paths: [ created_at ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              isoDate: { template: "{postRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
+              slashDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^\d{1,2}/\d{1,2}/(?:19\d\d|20\d\d|2100)$' }, { op: formatDate, date: { inputLayouts: [ "1/2/2006" ] } } ] }
+              monthDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^[A-Z][a-z]+ \d{1,2}, \d{4}(?:, \d{1,2}:\d{2}:\d{2} [AP]M)?$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006", "Jan 2, 2006, 3:04:05 PM", "January 2, 2006, 3:04:05 PM" ] } } ] }
+              posted: { coalesceVars: [ isoDate, slashDate, monthDate ] }
+              itemId: { paths: [ id ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              hash: { paths: [ hash ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              slugEnc: { template: "{slugV}", steps: [ { op: urlEncode, mode: path } ] }
+              hashEnc: { template: "{hash}", steps: [ { op: urlEncode, mode: path } ] }
+              url: { template: "https://jobs.manatal.com/{slugEnc}/jobs/{hashEnc}", whenVars: [ slugEnc, hashEnc ] }
+              titleCell: { template: "{title}", sliceMax: 140 }
+              orgCell: { template: "{org}", sliceMax: 100 }
+              locCell: { template: "{loc}", sliceMax: 100 }
+            columns:
+              - { header: Role, template: "[{titleCell}]({url})", strictHttpsLink: true }
+              - { header: Company / Org, template: "{orgCell}" }
+              - { header: Location, template: "{locCell}" }
+              - { header: Type, template: "{emp}" }
+              - { header: Posted, template: "{posted}" }
+            recordFields:
+              title: "{title}"
+              id: "{itemId}"
+              company: "{org}"
+              location: "{loc}"
+              employmentType: "{emp}"
+              datePosted: "{posted}"
+              url: "{url}"
+        pagination: { totalVar: metaTotal, totalFromCollection: true, pageSize: 25, cursorMode: offset, truncatedVar: nextUrl, nextCursorPath: next }
+      variants:
+        - when:
+            condition:
+              all:
+                - { field: position_name, op: exists, caseInsensitive: true }
+                - { field: error, op: exists, not: true, caseInsensitive: true }
+                - { field: errors, op: exists, not: true, caseInsensitive: true }
+                - { field: errorMessage, op: exists, not: true, caseInsensitive: true }
+                - { field: errorMessageKey, op: exists, not: true, caseInsensitive: true }
+                - { field: errorCode, op: truthy, not: true, caseInsensitive: true }
+                - { field: status, op: gte, num: 400, not: true, caseInsensitive: true }
+                - { field: statusCode, op: gte, num: 400, not: true, caseInsensitive: true }
+                - { field: code, op: gte, num: 400, not: true, caseInsensitive: true }
+          extract:
+            guard: { requireVars: [ title ] }
+            source: { kind: json }
+            vars:
+              rawTitle: { paths: [ position_name ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 200 }
+              normTitle: { template: "{rawTitle}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+              title:
+                template: "{rawTitle}"
+                steps:
+                  - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+                  - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job search - basic search", "job search-basic search", "job search | basic search", "job search|basic search", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "application error", "organization portal disabled" ] }
+                    op: when
+                    else: ""
+              mCity: { paths: [ city ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              mState: { paths: [ state ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              mCountry: { paths: [ country ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              locParts: { template: "", steps: [ { op: joinNonEmpty, values: [ "{mCity}", "{mState}", "{mCountry}" ], sep: ", " } ] }
+              locDisplay: { paths: [ location_display ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              locAny: { coalesceVars: [ locParts, locDisplay ] }
+              remote: { paths: [ is_remote ], caseInsensitive: true }
+              remoteLoc: { template: "{locAny}", steps: [ { op: when, when: { op: exists }, then: "{locAny} (Remote)", else: "Remote" } ] }
+              loc: { template: "{remote}", steps: [ { op: when, when: { op: equals, value: "true" }, then: "{remoteLoc}", else: "{locAny}" } ] }
+              org: { paths: [ organization_name ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              emp: { paths: [ contract_details ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              postRaw: { paths: [ created_at ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              isoDate: { template: "{postRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
+              slashDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^\d{1,2}/\d{1,2}/(?:19\d\d|20\d\d|2100)$' }, { op: formatDate, date: { inputLayouts: [ "1/2/2006" ] } } ] }
+              monthDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^[A-Z][a-z]+ \d{1,2}, \d{4}(?:, \d{1,2}:\d{2}:\d{2} [AP]M)?$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006", "Jan 2, 2006, 3:04:05 PM", "January 2, 2006, 3:04:05 PM" ] } } ] }
+              posted: { coalesceVars: [ isoDate, slashDate, monthDate ] }
+              descRaw: { paths: [ description ], caseInsensitive: true, trim: true }
+              descMd: { template: "{descRaw}", steps: [ { op: when, when: { op: matches, value: '<[a-zA-Z!/]' }, else: "" }, { op: htmlToMd } ], markdownFormatted: true }
+              descPlain: { template: "{descRaw}", steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ] }
+              desc: { coalesceVars: [ descMd, descPlain ], markdownFormatted: true }
+            emit:
+              titleTemplate: "{title} — {org}"
+              titleWhenVar: org
+              titleFallbackTemplate: "{title}"
+              authorVar: org
+              publishedTimeVar: posted
+              bullets:
+                - { label: Company, template: "{org}", whenVar: org }
+                - { label: Location, template: "{loc}", whenVar: loc }
+                - { label: Contract, template: "{emp}", whenVar: emp }
+                - { label: Posted, template: "{posted}", whenVar: posted }
+              sections:
+                - { heading: Description, textVar: desc, whenVar: desc }
+              recordFields:
+                title: "{title}"
+                company: "{org}"
+                location: "{loc}"
+                employmentType: "{emp}"
+                datePosted: "{posted}"
+              pagination: { defaultTotal: 1 }
 
   # 3. Freshteam & Zoho Recruit JSON endpoints
   - match:
@@ -78,8 +402,88 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/smb_ats_json
-    justification: "Recursively scans polymorphic Freshteam and Zoho Recruit JSON envelopes (root arrays and nested data/job_postings keys) with synthesized total/returned counts."
+    # Was legacy/smb_ats_json: the first job array found under the usual envelope keys (findArray), up to 25
+    # valid roles; the total is the valid-role count.
+    dslV2:
+      guard:
+        rejectWhen:
+          - { field: success, op: equals, value: "false", caseInsensitive: true }
+          - { all: [ { field: error, op: exists, caseInsensitive: true }, { field: error, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errors, op: exists, caseInsensitive: true }, { field: errors, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessages, op: exists, caseInsensitive: true }, { field: errorMessages, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error_message, op: exists, caseInsensitive: true }, { field: error_message, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessage, op: exists, caseInsensitive: true }, { field: errorMessage, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorCode, op: truthy, caseInsensitive: true }, { field: errorCode, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error-code, op: truthy, caseInsensitive: true }, { field: error-code, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error_description, op: exists, caseInsensitive: true }, { field: error_description, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: developer-message, op: exists, caseInsensitive: true }, { field: developer-message, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: fault, op: exists, caseInsensitive: true }, { field: fault, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: exception, op: exists, caseInsensitive: true }, { field: exception, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessageKey, op: exists, caseInsensitive: true }, { field: errorMessageKey, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { field: error_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: statusCode, op: gte, num: 400, caseInsensitive: true }
+          - { field: status_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: HTTP_status_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: status-code, op: gte, num: 400, caseInsensitive: true }
+          - { field: status, op: gte, num: 400, caseInsensitive: true }
+          - { field: code, op: gte, num: 400, caseInsensitive: true }
+      source: { kind: json, json: { wrapRootArrayAs: rootJobs } }
+      collections:
+        rows:
+          caseInsensitive: true
+          findArray:
+            keys: [ rootJobs, jobs, jobListings, results, data, postings, openings, positions, requisitionList, items ]
+            descend: [ props, pageProps, initialState, jobBoard, careerPage, data ]
+            itemKeys: [ title, position_name, job_title, name ]
+      emit:
+        titleTemplate: "SMB ATS Open Roles"
+        metaLine:
+          - { template: "Showing {_returned} of {_total} open roles." }
+        sections:
+          - arrayPath: rows
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: title
+            failIfEmptyRows: true
+            collectLinkVars: [ url ]
+            itemVars:
+              rawTitle: { paths: [ title, position_name, job_title, name ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 180 }
+              normTitle: { template: "{rawTitle}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+              title:
+                template: "{rawTitle}"
+                steps:
+                  - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+                  - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job search - basic search", "job search-basic search", "job search | basic search", "job search|basic search", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "application error", "organization portal disabled" ] }
+                    op: when
+                    else: ""
+              company: { paths: [ company, organization_name, department ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 100 }
+              locName: { paths: [ location, location_name ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              locCity: { paths: [ city ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 80 }
+              loc: { coalesceVars: [ locName, locCity ] }
+              emp: { paths: [ employmentType, employment_type, contract_details ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              postRaw: { paths: [ datePosted, posted_at, created_at ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              isoDate: { template: "{postRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
+              slashDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^\d{1,2}/\d{1,2}/(?:19\d\d|20\d\d|2100)$' }, { op: formatDate, date: { inputLayouts: [ "1/2/2006" ] } } ] }
+              monthDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^[A-Z][a-z]+ \d{1,2}, \d{4}(?:, \d{1,2}:\d{2}:\d{2} [AP]M)?$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006", "Jan 2, 2006, 3:04:05 PM", "January 2, 2006, 3:04:05 PM" ] } } ] }
+              posted: { coalesceVars: [ isoDate, slashDate, monthDate ] }
+              url: { paths: [ url, apply_url, job_url ], caseInsensitive: true, trim: true, sliceMax: 500, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+              titleCell: { template: "{title}", sliceMax: 140 }
+              orgCell: { template: "{company}", sliceMax: 100 }
+              locCell: { template: "{loc}", sliceMax: 100 }
+            columns:
+              - { header: Role, template: "[{titleCell}]({url})", strictHttpsLink: true }
+              - { header: Company / Org, template: "{orgCell}" }
+              - { header: Location, template: "{locCell}" }
+              - { header: Type, template: "{emp}" }
+              - { header: Posted, template: "{posted}" }
+            recordFields:
+              title: "{title}"
+              company: "{company}"
+              location: "{loc}"
+              employmentType: "{emp}"
+              datePosted: "{posted}"
+              url: "{url}"
+        pagination: { totalFromCollection: true, pageSize: 25, cursorMode: offset }
 
 htmlRoutes:
   - id: smb-ats-full

@@ -167,8 +167,8 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 	if !mm.UniversalEngine {
 		t.Fatalf("midmarket-career-portals must set universalEngine: true")
 	}
-	if m, ok := wave2dJobsTestResolveManifest(t, mm, "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=abc"); !ok || m.ExtractMode() != "adp_wfn_json" {
-		t.Fatalf("adp twin mismatch: ok=%v", ok)
+	if m, ok := wave2dJobsTestResolveManifest(t, mm, "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=abc"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
+		t.Fatalf("adp twin must be pure-data dslV2: ok=%v", ok)
 	}
 	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, mm, "https://pc00.paycomonline.com/v4/ats/web.php/portal/A38173/career-page"); !ok || mode != "midmarket_career_html" {
 		t.Fatalf("paycom portal HTML route mismatch: ok=%v mode=%q", ok, mode)

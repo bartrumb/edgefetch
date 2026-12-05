@@ -117,8 +117,92 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/neogov_json
-    justification: "Handles root-array vs case-insensitive agencyName/jobs/results/jobPostings envelopes and synthesizes non-null total/returned/truncated counts on array payloads."
+    # Was legacy/neogov_json: a root array, or the first jobs / results / data / items / jobPostings array of an
+    # envelope (keys case-insensitive). Up to 25 valid roles; the total is the larger of the envelope count
+    # (totalCount, then total), the root array length and the valid-role count.
+    dslV2:
+      guard:
+        rejectWhen:
+          - { field: success, op: equals, value: "false", caseInsensitive: true }
+          - { all: [ { field: error, op: exists, caseInsensitive: true }, { field: error, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errors, op: exists, caseInsensitive: true }, { field: errors, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessages, op: exists, caseInsensitive: true }, { field: errorMessages, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error_message, op: exists, caseInsensitive: true }, { field: error_message, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessage, op: exists, caseInsensitive: true }, { field: errorMessage, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorCode, op: truthy, caseInsensitive: true }, { field: errorCode, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error-code, op: truthy, caseInsensitive: true }, { field: error-code, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: error_description, op: exists, caseInsensitive: true }, { field: error_description, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: developer-message, op: exists, caseInsensitive: true }, { field: developer-message, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: fault, op: exists, caseInsensitive: true }, { field: fault, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: exception, op: exists, caseInsensitive: true }, { field: exception, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { all: [ { field: errorMessageKey, op: exists, caseInsensitive: true }, { field: errorMessageKey, op: equals, value: "false", not: true, caseInsensitive: true } ] }
+          - { field: error_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: statusCode, op: gte, num: 400, caseInsensitive: true }
+          - { field: status_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: HTTP_status_code, op: gte, num: 400, caseInsensitive: true }
+          - { field: status-code, op: gte, num: 400, caseInsensitive: true }
+          - { field: status, op: gte, num: 400, caseInsensitive: true }
+          - { field: code, op: gte, num: 400, caseInsensitive: true }
+      source:
+        kind: json
+        json: { wrapRootArrayAs: rootJobs }
+      collections:
+        rows: { arrayPaths: [ rootJobs, jobs, results, data, items, jobPostings ], caseInsensitive: true }
+      vars:
+        agency: { paths: [ agencyName ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+        rootCount: { paths: [ rootJobs ], steps: [ { op: count } ] }
+        totalCount: { paths: [ totalCount ], caseInsensitive: true, steps: [ { op: regex, mode: capture, pattern: '^\d+' }, { op: when, when: { op: gt, num: 0 }, else: "" } ] }
+        totalAlt: { paths: [ total ], caseInsensitive: true, steps: [ { op: regex, mode: capture, pattern: '^\d+' }, { op: when, when: { op: gt, num: 0 }, else: "" } ] }
+        metaTotal: { coalesceVars: [ totalCount, totalAlt, rootCount ] }
+      emit:
+        titleTemplate: "{agency} — NeoGov Jobs"
+        titleWhenVar: agency
+        titleFallbackTemplate: "NeoGov Public Sector Jobs"
+        metaLine:
+          - { template: "Showing {_returned} of {_total} open roles." }
+        sections:
+          - arrayPath: rows
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: title
+            failIfEmptyRows: true
+            collectLinkVars: [ url ]
+            itemVars:
+              rawTitle: { paths: [ title, jobTitle, Title ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 180 }
+              normTitle: { template: "{rawTitle}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+              title:
+                template: "{rawTitle}"
+                steps:
+                  - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+                  - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job search - basic search", "job search-basic search", "job search | basic search", "job search|basic search", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "application error", "organization portal disabled" ] }
+                    op: when
+                    else: ""
+              company: { paths: [ department, agency ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              loc: { paths: [ location, city ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 120 }
+              emp: { paths: [ jobType ], caseInsensitive: true, steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 60 }
+              postRaw: { paths: [ postedDate, openingDate ], caseInsensitive: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+              isoDate: { template: "{postRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
+              slashDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^\d{1,2}/\d{1,2}/(?:19\d\d|20\d\d|2100)$' }, { op: formatDate, date: { inputLayouts: [ "1/2/2006" ] } } ] }
+              monthDate: { template: "{postRaw}", steps: [ { op: regex, pattern: '^[A-Z][a-z]+ \d{1,2}, \d{4}(?:, \d{1,2}:\d{2}:\d{2} [AP]M)?$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006", "Jan 2, 2006, 3:04:05 PM", "January 2, 2006, 3:04:05 PM" ] } } ] }
+              posted: { coalesceVars: [ isoDate, slashDate, monthDate ] }
+              url: { paths: [ url, jobUrl ], caseInsensitive: true, trim: true, sliceMax: 500, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+              titleCell: { template: "{title}", sliceMax: 140 }
+              orgCell: { template: "{company}", sliceMax: 100 }
+              locCell: { template: "{loc}", sliceMax: 100 }
+            columns:
+              - { header: Role, template: "[{titleCell}]({url})", strictHttpsLink: true }
+              - { header: Company / Org, template: "{orgCell}" }
+              - { header: Location, template: "{locCell}" }
+              - { header: Type, template: "{emp}" }
+              - { header: Posted, template: "{posted}" }
+            recordFields:
+              title: "{title}"
+              company: "{company}"
+              location: "{loc}"
+              employmentType: "{emp}"
+              datePosted: "{posted}"
+              url: "{url}"
+        pagination: { totalVar: metaTotal, totalFromCollection: true, pageSize: 25, cursorMode: offset }
 
 htmlRoutes:
   - id: neogov

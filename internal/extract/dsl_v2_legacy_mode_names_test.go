@@ -126,6 +126,17 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"tyler_energov_json", "public-records/tyler-energov", []string{"api-entities.json", "api-result-entities.json", "api-result-single.json", "api-results.json", "api-single-object.json"}, FormatWave3GovJSONDoc},
 		{"arcgis_hub_json", "public-records/arcgis-hub", []string{"default.json", "search-geojson-capped.json", "search-geojson-multi.json", "v3-dataset-single.json", "v3-datasets-list.json"}, FormatWave3GovJSONDoc},
 		{"junar_tyler_json", "public-records/junar-tyler-data", []string{"catalog-results.json", "catalog-single-result.json", "datastream-guid-only.json", "datastream-single.json"}, FormatWave3GovJSONDoc},
+		// DSL v2 batch 8: wave2d / wave3 jobs twins (PRIMITIVES-RFC P19-P22). Modes whose specs read route params
+		// (cluster, slug, host, jobId) run through the resolved twin, as the runtime does.
+		{"paycom_json", "jobs/midmarket-career-portals", []string{"paycom-com-root-array.json", "paycom-net-envelope.json"}, FormatWave2dJobsJSONDoc},
+		{"adp_wfn_json", "jobs/midmarket-career-portals", []string{"default.json", "adp-address-location.json"}, FormatWave2dJobsJSONDoc},
+		{"eightfold_job_json", "jobs/enterprise-ats-full", []string{"default.json", "eightfold-job-api-flat.json", "eightfold-job-page-envelope.json"}, legacyJSONModeViaTwinForTest},
+		{"eightfold_board_json", "jobs/enterprise-ats-full", []string{"eightfold-board-api.json", "eightfold-board-domain.json", "eightfold-board-tenant.json"}, legacyJSONModeViaTwinForTest},
+		{"neogov_json", "jobs/neogov", []string{"json-envelope.json", "json-root-array.json"}, FormatWave3JobsPublicJSONDoc},
+		{"bullhorn_joborder_json", "jobs/bullhorn-career-portal", []string{"default.json", "joborder-entity.json", "joborder-search-mixed.json"}, legacyJSONModeViaTwinForTest},
+		{"staffing_ats_json", "jobs/staffing-ats-pack", []string{"ceipal-root-array.json", "crelate-api.json", "jobdiva-nested.json"}, FormatWave3JobsPublicJSONDoc},
+		{"manatal_jobs_json", "jobs/smb-ats-full", []string{"default.json", "manatal-board-no-org.json", "manatal-board-slug.json", "manatal-detail.json"}, legacyJSONModeViaTwinForTest},
+		{"smb_ats_json", "jobs/smb-ats-full", []string{"freshteam-json.json", "zoho-json.json"}, FormatWave3JobsPublicJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -229,6 +240,16 @@ func textModeForTest(fn func(mode, rawBody string, params map[string]string, ori
 	return func(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 		return fn(mode, string(raw), params, origURL)
 	}
+}
+
+// legacyJSONModeViaTwinForTest runs a legacy JSON mode the way a `uses: legacy/<mode>` route does: through the twin
+// resolved from origURL, so the mode sees that route's params.
+func legacyJSONModeViaTwinForTest(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	tm, ok := ResolveDeclarativeTwin(origURL)
+	if !ok {
+		tm = &DeclarativeTwinMatch{origURL: origURL}
+	}
+	return tm.formatJSONBytesTwin(raw, DeclarativeExtractSpec{JSONMode: mode})
 }
 
 // formatWave2aJSONModeForTest adapts FormatWave2aJSONPublic (the Wave 2A/2B jsonMode entry) to the table's signature.

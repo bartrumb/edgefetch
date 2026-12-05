@@ -181,8 +181,8 @@ func TestWave3JobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 	if !bh.UniversalEngine {
 		t.Fatalf("bullhorn-career-portal must set universalEngine: true")
 	}
-	if tm, ok := wave3JobsTestResolveManifest(t, bh, "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)"); !ok || tm.ExtractMode() != "bullhorn_joborder_json" {
-		t.Fatalf("bullhorn twin mismatch: ok=%v tm=%+v", ok, tm)
+	if tm, ok := wave3JobsTestResolveManifest(t, bh, "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
+		t.Fatalf("bullhorn twin must be pure-data dslV2: ok=%v tm=%+v", ok, tm)
 	}
 
 	// #228 taleo-full: searchjobs POST twin (requiring portal, pure-data DSL v2) + FTL HTML
@@ -211,8 +211,8 @@ func TestWave3JobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 
 	// #231 smb-ats-full: Manatal API + jobs.manatal.com upgrade
 	smb := parsed["smb-ats-full"]
-	if tm, ok := wave3JobsTestResolveManifest(t, smb, "https://api.manatal.com/open/v3/career-page/manatal/jobs/"); !ok || tm.ExtractMode() != "manatal_jobs_json" {
-		t.Fatalf("manatal API twin mismatch: ok=%v", ok)
+	if tm, ok := wave3JobsTestResolveManifest(t, smb, "https://api.manatal.com/open/v3/career-page/manatal/jobs/"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
+		t.Fatalf("manatal API twin must be pure-data dslV2: ok=%v", ok)
 	}
 	if tm, ok := wave3JobsTestResolveManifest(t, smb, "https://jobs.manatal.com/manatal"); !ok || tm.FetchURL != "https://api.manatal.com/open/v3/career-page/manatal/jobs/" {
 		t.Fatalf("jobs.manatal.com twin upgrade mismatch: ok=%v tm=%+v", ok, tm)

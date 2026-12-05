@@ -43,8 +43,88 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/eightfold_job_json
-    justification: "Unwraps optional data envelope, resolves canonicalPositionUrl/positionUrl with full requestUrl fallback, and emits single-posting total/returned/truncated metadata."
+    # Was legacy/eightfold_job_json: one position, optionally under a `data` envelope (the status / error guard
+    # reads the outer object only).
+    dslV2:
+      defaults:
+        source: { kind: json }
+        vars:
+          rawTitle: { paths: [ name, title ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 220 }
+          noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
+          normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+          title:
+            template: "{noSfx}"
+            steps:
+              - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+              - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] }
+                op: when
+                else: ""
+          posId: { paths: [ id, displayJobId, atsJobId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, fallbackTemplate: "{jobId}" }
+          dept: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+          workOpt: { paths: [ workLocationOption, work_location_option ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
+          ownLoc: { paths: [ location ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+          locList: { paths: [ locations ], each: { paths: [ _value ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }, join: "; " }
+          loc: { coalesceVars: [ ownLoc, locList ] }
+          postedTs: { paths: [ postedTs ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
+          createTs: { paths: [ t_create ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
+          tsRaw: { coalesceVars: [ postedTs ] }
+          tsDiv: { template: "{tsRaw}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+          tsDate:
+            template: "{tsRaw}"
+            steps:
+              - { op: when, when: { op: gt, num: 10000000000 }, then: "{tsDiv}", else: "{tsRaw}" }
+              - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
+              - { op: formatDate, date: { epochUnit: s } }
+          createDiv: { template: "{createTs}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+          createDate:
+            template: "{createTs}"
+            steps:
+              - { op: when, when: { op: gt, num: 10000000000 }, then: "{createDiv}", else: "{createTs}" }
+              - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
+              - { op: formatDate, date: { epochUnit: s } }
+          posted: { coalesceVars: [ tsDate, createDate ] }
+          descRaw: { paths: [ jobDescription, job_description, description ], trim: true }
+          descMd: { template: "{descRaw}", steps: [ { op: when, when: { op: matches, value: '<[a-zA-Z!/]' }, else: "" }, { op: htmlToMd } ], markdownFormatted: true }
+          descPlain: { template: "{descRaw}", steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ] }
+          desc: { coalesceVars: [ descMd, descPlain ], markdownFormatted: true }
+          ownUrl: { paths: [ canonicalPositionUrl, positionUrl ], trim: true, sliceMax: 500 }
+          urlRaw: { coalesceVars: [ ownUrl ], fallbackTemplate: "{requestUrl}" }
+          url: { template: "{urlRaw}", steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+        emit:
+          titleTemplate: "{title}"
+          titleWhenVar: title
+          publishedTimeVar: posted
+          bullets:
+            - { label: Position ID, template: "`{posId}`", whenVar: posId }
+            - { label: Department, template: "{dept}", whenVar: dept }
+            - { label: Location, template: "{loc}", whenVar: loc }
+            - { label: Workplace, template: "{workOpt}", whenVar: workOpt }
+            - { label: Posted, template: "{posted}", whenVar: posted }
+            - { label: URL, template: "{url}", whenVar: url }
+          sections:
+            - { heading: Description, textVar: desc, whenVar: desc }
+          linksVars: [ url ]
+          recordFields:
+            title: "{title}"
+            id: "{posId}"
+            department: "{dept}"
+            location: "{loc}"
+            datePosted: "{posted}"
+            url: "{url}"
+          pagination: { defaultTotal: 1 }
+      guard:
+        requireVars: [ title ]
+        rejectWhen:
+          - { field: status, op: gte, num: 400 }
+          - { field: error, op: exists }
+      source: { kind: json }
+      variants:
+        - when:
+            nonEmptyObjectPaths: [ data ]
+            condition: { all: [ { field: status, op: gte, num: 400, not: true }, { field: error, op: exists, not: true } ] }
+          extract:
+            guard: { requireVars: [ title ] }
+            source: { json: { rootPath: data } }
 
   - match:
       hostSubdomain:
@@ -69,8 +149,88 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/eightfold_job_json
-    justification: "Unwraps optional data envelope, resolves canonicalPositionUrl/positionUrl with full requestUrl fallback, and emits single-posting total/returned/truncated metadata."
+    # Was legacy/eightfold_job_json: one position, optionally under a `data` envelope (the status / error guard
+    # reads the outer object only).
+    dslV2:
+      defaults:
+        source: { kind: json }
+        vars:
+          rawTitle: { paths: [ name, title ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 220 }
+          noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
+          normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+          title:
+            template: "{noSfx}"
+            steps:
+              - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+              - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] }
+                op: when
+                else: ""
+          posId: { paths: [ id, displayJobId, atsJobId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, fallbackTemplate: "{jobId}" }
+          dept: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+          workOpt: { paths: [ workLocationOption, work_location_option ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
+          ownLoc: { paths: [ location ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+          locList: { paths: [ locations ], each: { paths: [ _value ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }, join: "; " }
+          loc: { coalesceVars: [ ownLoc, locList ] }
+          postedTs: { paths: [ postedTs ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
+          createTs: { paths: [ t_create ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
+          tsRaw: { coalesceVars: [ postedTs ] }
+          tsDiv: { template: "{tsRaw}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+          tsDate:
+            template: "{tsRaw}"
+            steps:
+              - { op: when, when: { op: gt, num: 10000000000 }, then: "{tsDiv}", else: "{tsRaw}" }
+              - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
+              - { op: formatDate, date: { epochUnit: s } }
+          createDiv: { template: "{createTs}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+          createDate:
+            template: "{createTs}"
+            steps:
+              - { op: when, when: { op: gt, num: 10000000000 }, then: "{createDiv}", else: "{createTs}" }
+              - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
+              - { op: formatDate, date: { epochUnit: s } }
+          posted: { coalesceVars: [ tsDate, createDate ] }
+          descRaw: { paths: [ jobDescription, job_description, description ], trim: true }
+          descMd: { template: "{descRaw}", steps: [ { op: when, when: { op: matches, value: '<[a-zA-Z!/]' }, else: "" }, { op: htmlToMd } ], markdownFormatted: true }
+          descPlain: { template: "{descRaw}", steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ] }
+          desc: { coalesceVars: [ descMd, descPlain ], markdownFormatted: true }
+          ownUrl: { paths: [ canonicalPositionUrl, positionUrl ], trim: true, sliceMax: 500 }
+          urlRaw: { coalesceVars: [ ownUrl ], fallbackTemplate: "{requestUrl}" }
+          url: { template: "{urlRaw}", steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+        emit:
+          titleTemplate: "{title}"
+          titleWhenVar: title
+          publishedTimeVar: posted
+          bullets:
+            - { label: Position ID, template: "`{posId}`", whenVar: posId }
+            - { label: Department, template: "{dept}", whenVar: dept }
+            - { label: Location, template: "{loc}", whenVar: loc }
+            - { label: Workplace, template: "{workOpt}", whenVar: workOpt }
+            - { label: Posted, template: "{posted}", whenVar: posted }
+            - { label: URL, template: "{url}", whenVar: url }
+          sections:
+            - { heading: Description, textVar: desc, whenVar: desc }
+          linksVars: [ url ]
+          recordFields:
+            title: "{title}"
+            id: "{posId}"
+            department: "{dept}"
+            location: "{loc}"
+            datePosted: "{posted}"
+            url: "{url}"
+          pagination: { defaultTotal: 1 }
+      guard:
+        requireVars: [ title ]
+        rejectWhen:
+          - { field: status, op: gte, num: 400 }
+          - { field: error, op: exists }
+      source: { kind: json }
+      variants:
+        - when:
+            nonEmptyObjectPaths: [ data ]
+            condition: { all: [ { field: status, op: gte, num: 400, not: true }, { field: error, op: exists, not: true } ] }
+          extract:
+            guard: { requireVars: [ title ] }
+            source: { json: { rootPath: data } }
 
   - match:
       hostSubdomain:
@@ -96,8 +256,78 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/eightfold_board_json
-    justification: "Shared across 3 Eightfold board search routes (/careers?domain=, /careers tenant default, /api/pcsx/search) without duplicating 215-line multi-variant DSL v2 YAML."
+    # Was legacy/eightfold_board_json: `positions` under an optional `data` envelope; a position without its own
+    # URL links /careers/job/<id> on the board host.
+    dslV2:
+      defaults:
+        guard:
+          rejectWhen:
+            - { field: status, op: gte, num: 400 }
+            - { field: error, op: exists }
+        source: { kind: json }
+        collections:
+          rows: { arrayPath: positions, limit: 25 }
+        vars:
+          metaTotal: { paths: [ count ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
+          itemCount: { paths: [ positions ], steps: [ { op: count } ] }
+          total: { template: "{itemCount}", steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ] } ] }
+        emit:
+          titleTemplate: "{host} — Open Positions ({total} total)"
+          sections:
+            - arrayPath: rows
+              requireItemVar: title
+              failIfEmptyRows: true
+              collectLinkVars: [ url ]
+              itemVars:
+                rawTitle: { paths: [ name ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 180 }
+                noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
+                normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+                title:
+                  template: "{noSfx}"
+                  steps:
+                    - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+                    - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] }
+                      op: when
+                      else: ""
+                id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                dept: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 100 }
+                workOpt: { paths: [ workLocationOption ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+                tsRaw: { paths: [ postedTs ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
+                tsDiv: { template: "{tsRaw}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+                tsDate:
+                  template: "{tsRaw}"
+                  steps:
+                    - { op: when, when: { op: gt, num: 10000000000 }, then: "{tsDiv}", else: "{tsRaw}" }
+                    - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
+                    - { op: formatDate, date: { epochUnit: s } }
+                loc: { paths: [ locations ], each: { paths: [ _value ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }, join: "; " }
+                ownUrl: { paths: [ positionUrl ], trim: true, sliceMax: 400, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+                idPath: { template: "{id}", steps: [ { op: urlEncode, mode: path } ] }
+                idUrl: { template: "https://{host}/careers/job/{idPath}", whenVars: [ id ] }
+                url: { coalesceVars: [ ownUrl, idUrl ] }
+              columns:
+                - { header: Role, template: "[{title}]({url})", strictHttpsLink: true }
+                - { header: Department, template: "{dept}" }
+                - { header: Location, template: "{loc}" }
+                - { header: Workplace, template: "{workOpt}" }
+                - { header: Posted, template: "{tsDate}" }
+              recordFields:
+                title: "{title}"
+                id: "{id}"
+                department: "{dept}"
+                location: "{loc}"
+                datePosted: "{tsDate}"
+                url: "{url}"
+          pagination: { totalVar: total, cursorMode: offset }
+      source: { kind: json }
+      variants:
+        - when: { nonEmptyObjectPaths: [ data ] }
+          extract:
+            collections:
+              rows: { arrayPath: data.positions, limit: 25 }
+            vars:
+              metaTotal: { paths: [ data.count ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
+              itemCount: { paths: [ data.positions ], steps: [ { op: count } ] }
 
   - match:
       hostSubdomain:
@@ -117,8 +347,78 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/eightfold_board_json
-    justification: "Shared across 3 Eightfold board search routes (/careers?domain=, /careers tenant default, /api/pcsx/search) without duplicating 215-line multi-variant DSL v2 YAML."
+    # Was legacy/eightfold_board_json: `positions` under an optional `data` envelope; a position without its own
+    # URL links /careers/job/<id> on the board host.
+    dslV2:
+      defaults:
+        guard:
+          rejectWhen:
+            - { field: status, op: gte, num: 400 }
+            - { field: error, op: exists }
+        source: { kind: json }
+        collections:
+          rows: { arrayPath: positions, limit: 25 }
+        vars:
+          metaTotal: { paths: [ count ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
+          itemCount: { paths: [ positions ], steps: [ { op: count } ] }
+          total: { template: "{itemCount}", steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ] } ] }
+        emit:
+          titleTemplate: "{host} — Open Positions ({total} total)"
+          sections:
+            - arrayPath: rows
+              requireItemVar: title
+              failIfEmptyRows: true
+              collectLinkVars: [ url ]
+              itemVars:
+                rawTitle: { paths: [ name ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 180 }
+                noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
+                normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+                title:
+                  template: "{noSfx}"
+                  steps:
+                    - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+                    - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] }
+                      op: when
+                      else: ""
+                id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                dept: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 100 }
+                workOpt: { paths: [ workLocationOption ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+                tsRaw: { paths: [ postedTs ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
+                tsDiv: { template: "{tsRaw}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+                tsDate:
+                  template: "{tsRaw}"
+                  steps:
+                    - { op: when, when: { op: gt, num: 10000000000 }, then: "{tsDiv}", else: "{tsRaw}" }
+                    - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
+                    - { op: formatDate, date: { epochUnit: s } }
+                loc: { paths: [ locations ], each: { paths: [ _value ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }, join: "; " }
+                ownUrl: { paths: [ positionUrl ], trim: true, sliceMax: 400, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+                idPath: { template: "{id}", steps: [ { op: urlEncode, mode: path } ] }
+                idUrl: { template: "https://{host}/careers/job/{idPath}", whenVars: [ id ] }
+                url: { coalesceVars: [ ownUrl, idUrl ] }
+              columns:
+                - { header: Role, template: "[{title}]({url})", strictHttpsLink: true }
+                - { header: Department, template: "{dept}" }
+                - { header: Location, template: "{loc}" }
+                - { header: Workplace, template: "{workOpt}" }
+                - { header: Posted, template: "{tsDate}" }
+              recordFields:
+                title: "{title}"
+                id: "{id}"
+                department: "{dept}"
+                location: "{loc}"
+                datePosted: "{tsDate}"
+                url: "{url}"
+          pagination: { totalVar: total, cursorMode: offset }
+      source: { kind: json }
+      variants:
+        - when: { nonEmptyObjectPaths: [ data ] }
+          extract:
+            collections:
+              rows: { arrayPath: data.positions, limit: 25 }
+            vars:
+              metaTotal: { paths: [ data.count ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
+              itemCount: { paths: [ data.positions ], steps: [ { op: count } ] }
 
   - match:
       hostSubdomain:
@@ -137,8 +437,78 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/eightfold_board_json
-    justification: "Shared across 3 Eightfold board search routes (/careers?domain=, /careers tenant default, /api/pcsx/search) without duplicating 215-line multi-variant DSL v2 YAML."
+    # Was legacy/eightfold_board_json: `positions` under an optional `data` envelope; a position without its own
+    # URL links /careers/job/<id> on the board host.
+    dslV2:
+      defaults:
+        guard:
+          rejectWhen:
+            - { field: status, op: gte, num: 400 }
+            - { field: error, op: exists }
+        source: { kind: json }
+        collections:
+          rows: { arrayPath: positions, limit: 25 }
+        vars:
+          metaTotal: { paths: [ count ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
+          itemCount: { paths: [ positions ], steps: [ { op: count } ] }
+          total: { template: "{itemCount}", steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ] } ] }
+        emit:
+          titleTemplate: "{host} — Open Positions ({total} total)"
+          sections:
+            - arrayPath: rows
+              requireItemVar: title
+              failIfEmptyRows: true
+              collectLinkVars: [ url ]
+              itemVars:
+                rawTitle: { paths: [ name ], steps: [ { op: stripTags }, { op: regex, mode: replace, pattern: '\s+', to: " " }, { op: trim } ], sliceMax: 180 }
+                noSfx: { template: "{rawTitle}", steps: [ { op: regex, mode: replace, pattern: '(?i)\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
+                normTitle: { template: "{noSfx}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
+                title:
+                  template: "{noSfx}"
+                  steps:
+                    - { op: when, when: { op: matches, ignoreCase: true, not: true, value: '^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' }, else: "" }
+                    - when: { var: normTitle, op: notIn, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] }
+                      op: when
+                      else: ""
+                id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                dept: { paths: [ department ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 100 }
+                workOpt: { paths: [ workLocationOption ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 40 }
+                tsRaw: { paths: [ postedTs ], steps: [ { op: regex, pattern: '^\d+(?:\.\d+)?$' } ] }
+                tsDiv: { template: "{tsRaw}", steps: [ { op: math, fn: div, args: [ ".", "1000" ] } ] }
+                tsDate:
+                  template: "{tsRaw}"
+                  steps:
+                    - { op: when, when: { op: gt, num: 10000000000 }, then: "{tsDiv}", else: "{tsRaw}" }
+                    - { op: when, when: { all: [ { op: gte, num: 946684800 }, { op: lte, num: 4102444800 } ] }, else: "" }
+                    - { op: formatDate, date: { epochUnit: s } }
+                loc: { paths: [ locations ], each: { paths: [ _value ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }, join: "; " }
+                ownUrl: { paths: [ positionUrl ], trim: true, sliceMax: 400, steps: [ { op: regex, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+                idPath: { template: "{id}", steps: [ { op: urlEncode, mode: path } ] }
+                idUrl: { template: "https://{host}/careers/job/{idPath}", whenVars: [ id ] }
+                url: { coalesceVars: [ ownUrl, idUrl ] }
+              columns:
+                - { header: Role, template: "[{title}]({url})", strictHttpsLink: true }
+                - { header: Department, template: "{dept}" }
+                - { header: Location, template: "{loc}" }
+                - { header: Workplace, template: "{workOpt}" }
+                - { header: Posted, template: "{tsDate}" }
+              recordFields:
+                title: "{title}"
+                id: "{id}"
+                department: "{dept}"
+                location: "{loc}"
+                datePosted: "{tsDate}"
+                url: "{url}"
+          pagination: { totalVar: total, cursorMode: offset }
+      source: { kind: json }
+      variants:
+        - when: { nonEmptyObjectPaths: [ data ] }
+          extract:
+            collections:
+              rows: { arrayPath: data.positions, limit: 25 }
+            vars:
+              metaTotal: { paths: [ data.count ], steps: [ { op: regex, mode: capture, pattern: '^-?\d+' } ] }
+              itemCount: { paths: [ data.positions ], steps: [ { op: count } ] }
 
 htmlRoutes:
   - id: enterprise-ats-full

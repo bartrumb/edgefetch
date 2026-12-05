@@ -312,6 +312,12 @@ func TestWave3CyclingOEMsFixturesGoldenAndNegative(t *testing.T) {
 			preloadedM = loadO2Manifest(id)
 		}
 
+		if fx.Mode == "twin" {
+			// Warm the one-time twin registry/manifest load outside the timed region
+			// (mirrors preloadedM for the HTML path) so the budget measures execution only.
+			ResolveDeclarativeTwinWithOptions(fx.InputURL, DeclarativeResolveOptions{})
+		}
+
 		start := time.Now()
 		if fx.Mode == "twin" {
 			doc, ok := wave3CyclingCPSCTwinFormat(t, fx.InputURL, fx.MockPayload)

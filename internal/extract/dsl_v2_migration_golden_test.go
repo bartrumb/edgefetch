@@ -47,6 +47,11 @@ var dslV2MigrationGoldenAdapters = []string{
 	"research-health/medlineplus",
 	"research-health/airnow",
 	"research-health/noaa-ncei-cdo",
+	// Batch 2: review-widget JSON twins (shared formatReviewsCommon layout)
+	"commerce-social/bazaarvoice",
+	"commerce-social/powerreviews",
+	"commerce-social/yotpo",
+	"commerce-social/okendo",
 }
 
 type dslV2MigrationGoldenCase struct {

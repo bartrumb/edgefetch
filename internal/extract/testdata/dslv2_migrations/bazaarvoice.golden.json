@@ -1,0 +1,93 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cordless Compact Drill Kit",
+      "markdown": "# Cordless Compact Drill Kit\n\n- **Total Reviews**: 12\n\n## Reviews\n\n### Great everyday performance\n**Author**: Taylor M. | **Rating**: 5\nRuns quietly and delivers consistent results out of the box.",
+      "records": [
+        {
+          "author": "Taylor M.",
+          "date": "2026-10-14T16:22:00.000+00:00",
+          "id": "291044512",
+          "rating": "5",
+          "text": "Runs quietly and delivers consistent results out of the box.",
+          "title": "Great everyday performance"
+        }
+      ],
+      "total": 12,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "data",
+      "markdown": "# data\n\n- **Average Rating**: 4.25\n- **Total Reviews**: 3\n\n## Reviews\n\n### \\[Updated\\] Solid grip\n**Author**: Sam P. | **Rating**: 4\nWorks well for daily use.\n\n**Author**: Riley\nNo headline on this one.",
+      "records": [
+        {
+          "author": "Sam P.",
+          "date": "2026-03-04",
+          "id": "syn-r1",
+          "rating": "4",
+          "text": "Works well for daily use.",
+          "title": "[Updated] Solid grip"
+        },
+        {
+          "author": "Riley",
+          "id": "syn-r2",
+          "text": "No headline on this one."
+        }
+      ],
+      "total": 3,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "reviews-shape.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

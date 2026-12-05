@@ -1,0 +1,350 @@
+[
+  {
+    "fixture": "api-debt-to-penny.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "U.S. Treasury Debt to the Penny",
+      "publishedTime": "2026-11-03",
+      "markdown": "# U.S. Treasury Debt to the Penny\n\n- **Returned**: 2 of 8123\n\n## Dataset Records\n\n| Record Date | Debt Held by the Public | Intragovernmental Holdings | Total Public Debt Outstanding |\n| --- | --- | --- | --- |\n| 2026-11-03 | 29001234567890.12 | 7122222222222.22 | 36123456789112.34 |\n| 2026-11-02 | 29000000000000.00 | 7100000000000.00 | 36100000000000.00 |",
+      "records": [
+        {
+          "debt_held_public_amt": "29001234567890.12",
+          "intragov_hold_amt": "7122222222222.22",
+          "record_date": "2026-11-03",
+          "source": "treasury-fiscal-data",
+          "tot_pub_debt_out_amt": "36123456789112.34"
+        },
+        {
+          "debt_held_public_amt": "29000000000000.00",
+          "intragov_hold_amt": "7100000000000.00",
+          "record_date": "2026-11-02",
+          "source": "treasury-fiscal-data",
+          "tot_pub_debt_out_amt": "36100000000000.00"
+        }
+      ],
+      "total": 8123,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "api-debt-to-penny.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-labels-truncated.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "U.S. Treasury Fiscal Data — avg interest rates",
+      "publishedTime": "2026-10-31",
+      "markdown": "# U.S. Treasury Fiscal Data — avg interest rates\n\n- **Returned**: 3 of 4512\n\n## Dataset Records\n\n| Record Date | Average Interest Rate Amount | Calendar Year | Fiscal Quarter Number | Fiscal Year | Security Description |\n| --- | --- | --- | --- | --- | --- |\n| 2026-10-31 | 4.512 | 2026 | 4 | 2026 | Treasury Bills |\n| 2026-10-31 | - | 2026 | 4 | 2026 | Treasury Notes |\n| 2026-10-31 | 3.874 | 2026 | - | 2026 | Treasury Bonds |",
+      "records": [
+        {
+          "avg_interest_rate_amt": "4.512",
+          "record_calendar_year": "2026",
+          "record_date": "2026-10-31",
+          "record_fiscal_quarter": "4",
+          "record_fiscal_year": "2026",
+          "security_desc": "Treasury Bills",
+          "source": "treasury-fiscal-data"
+        },
+        {
+          "record_calendar_year": "2026",
+          "record_date": "2026-10-31",
+          "record_fiscal_quarter": "4",
+          "record_fiscal_year": "2026",
+          "security_desc": "Treasury Notes",
+          "source": "treasury-fiscal-data"
+        },
+        {
+          "avg_interest_rate_amt": "3.874",
+          "record_calendar_year": "2026",
+          "record_date": "2026-10-31",
+          "record_fiscal_year": "2026",
+          "security_desc": "Treasury Bonds",
+          "source": "treasury-fiscal-data"
+        }
+      ],
+      "total": 4512,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "api-labels-truncated.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-no-labels.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "U.S. Treasury Fiscal Data — operating cash balance",
+      "publishedTime": "2026-11-01",
+      "markdown": "# U.S. Treasury Fiscal Data — operating cash balance\n\n- **Returned**: 25 of 27\n\n## Dataset Records\n\n| account_type | close_today_bal | record_date | table_nbr |\n| --- | --- | --- | --- |\n| Treasury General Account (TGA) Closing Balance | 801000.5 | 2026-11-01 | 1 |\n| - | 802001 | 2026-11-02 | 1 |\n| Treasury General Account (TGA) Closing Balance | 803001.5 | 2026-11-03 | 1 |\n| Treasury General Account (TGA) Closing Balance | 804002 | 2026-11-04 | 1 |\n| Treasury General Account (TGA) Closing Balance | 805002.5 | 2026-11-05 | 1 |\n| Treasury General Account (TGA) Closing Balance | 806003 | 2026-11-06 | 1 |\n| Treasury General Account (TGA) Closing Balance | 807003.5 | 2026-11-07 | 1 |\n| Treasury General Account (TGA) Closing Balance | 808004 | 2026-11-08 | 1 |\n| Treasury General Account (TGA) Closing Balance | 809004.5 | 2026-11-09 | 1 |\n| Treasury General Account (TGA) Closing Balance | 810005 | 2026-11-10 | 1 |\n| Treasury General Account (TGA) Closing Balance | 811005.5 | 2026-11-11 | 1 |\n| Treasury General Account (TGA) Closing Balance | 812006 | 2026-11-12 | 1 |\n| Treasury General Account (TGA) Closing Balance | 813006.5 | 2026-11-13 | 1 |\n| Treasury General Account (TGA) Closing Balance | 814007 | 2026-11-14 | 1 |\n| Treasury General Account (TGA) Closing Balance | 815007.5 | 2026-11-15 | 1 |\n| Treasury General Account (TGA) Closing Balance | 816008 | 2026-11-16 | 1 |\n| Treasury General Account (TGA) Closing Balance | 817008.5 | 2026-11-17 | 1 |\n| Treasury General Account (TGA) Closing Balance | 818009 | 2026-11-18 | 1 |\n| Treasury General Account (TGA) Closing Balance | 819009.5 | 2026-11-19 | 1 |\n| Treasury General Account (TGA) Closing Balance | 820010 | 2026-11-20 | 1 |\n| Treasury General Account (TGA) Closing Balance | 821010.5 | 2026-11-21 | 1 |\n| Treasury General Account (TGA) Closing Balance | 822011 | 2026-11-22 | 1 |\n| Treasury General Account (TGA) Closing Balance | 823011.5 | 2026-11-23 | 1 |\n| Treasury General Account (TGA) Closing Balance | 824012 | 2026-11-24 | 1 |\n| Treasury General Account (TGA) Closing Balance | 825012.5 | 2026-11-25 | 1 |",
+      "records": [
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "801000.5",
+          "record_date": "2026-11-01",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "close_today_bal": "802001",
+          "record_date": "2026-11-02",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "803001.5",
+          "record_date": "2026-11-03",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "804002",
+          "record_date": "2026-11-04",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "805002.5",
+          "record_date": "2026-11-05",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "806003",
+          "record_date": "2026-11-06",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "807003.5",
+          "record_date": "2026-11-07",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "808004",
+          "record_date": "2026-11-08",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "809004.5",
+          "record_date": "2026-11-09",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "810005",
+          "record_date": "2026-11-10",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "811005.5",
+          "record_date": "2026-11-11",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "812006",
+          "record_date": "2026-11-12",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "813006.5",
+          "record_date": "2026-11-13",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "814007",
+          "record_date": "2026-11-14",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "815007.5",
+          "record_date": "2026-11-15",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "816008",
+          "record_date": "2026-11-16",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "817008.5",
+          "record_date": "2026-11-17",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "818009",
+          "record_date": "2026-11-18",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "819009.5",
+          "record_date": "2026-11-19",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "820010",
+          "record_date": "2026-11-20",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "821010.5",
+          "record_date": "2026-11-21",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "822011",
+          "record_date": "2026-11-22",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "823011.5",
+          "record_date": "2026-11-23",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "824012",
+          "record_date": "2026-11-24",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        },
+        {
+          "account_type": "Treasury General Account (TGA) Closing Balance",
+          "close_today_bal": "825012.5",
+          "record_date": "2026-11-25",
+          "source": "treasury-fiscal-data",
+          "table_nbr": "1"
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "api-no-labels.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "canonical-summary.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Monthly Treasury Statement Table 1",
+      "description": "Summary of receipts, outlays, and the deficit or surplus of the U.S. Government.",
+      "publishedTime": "2026-11-12T14:30:00Z",
+      "markdown": "# Monthly Treasury Statement Table 1\n\n- **Record ID**: `mts_table_1`\n- **Updated**: 2026-11-12T14:30:00Z\n\nSummary of receipts, outlays, and the deficit or surplus of the U.S. Government.",
+      "links": [
+        "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/mts/mts_table_1"
+      ],
+      "records": [
+        {
+          "id": "mts_table_1",
+          "source": "treasury-fiscal-data",
+          "summary": "Summary of receipts, outlays, and the deficit or surplus of the U.S. Government.",
+          "title": "Monthly Treasury Statement Table 1",
+          "updatedAt": "2026-11-12T14:30:00Z",
+          "url": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v1/accounting/mts/mts_table_1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "canonical-summary.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "U.S. Treasury Debt to the Penny",
+      "publishedTime": "2026-10-30",
+      "markdown": "# U.S. Treasury Debt to the Penny\n\n- **Returned**: 1 of 1\n\n## Dataset Records\n\n| Record Date | Total Public Debt Outstanding |\n| --- | --- |\n| 2026-10-30 | 36123456789012.34 |",
+      "records": [
+        {
+          "record_date": "2026-10-30",
+          "source": "treasury-fiscal-data",
+          "tot_pub_debt_out_amt": "36123456789012.34"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-data-array",
+    "ok": false
+  }
+]

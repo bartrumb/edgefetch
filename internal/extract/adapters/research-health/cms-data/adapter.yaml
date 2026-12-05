@@ -22,8 +22,116 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/cms_data_json
-    justification: "Held on Go: multi-route CMS data API formatter with unfixtured secondary/HTML routes."
+    # P7 autoColumns (PRIMITIVES-RFC); the legacy cms_data_json mode name dispatches here.
+    dslV2:
+      defaults:
+        source: { kind: json }
+        guard: { rejectJsonError: true }
+      variants:
+        # DKAN datastore query `{ results, count }`: P7 autoColumns over the union of the first 5 rows' keys.
+        - when: { isArray: results }
+          extract:
+            vars:
+              count: { paths: [ count ] }
+              resultsLen: { lenOf: results }
+              total: { steps: [ { op: math, fn: max, args: [ "{count}", "{resultsLen}" ] } ] }
+            emit:
+              titleTemplate: CMS Provider Data Query
+              bullets:
+                - { label: Rows, template: "{_returned} returned of {_total}" }
+              sections:
+                - heading: Records
+                  arrayPath: results
+                  limit: 25
+                  failIfEmptyRows: true
+                  filter: { all: [ { op: lenGte, num: 1 } ] }
+                  autoColumns:
+                    from: unionKeysFirstN
+                    firstN: 5
+                    exclude: { prefixes: [ ":@" ] }
+                    maxCols: 6
+                    cellMaxChars: 100
+                    records: { keys: row, maxFields: 12, maxChars: 160 }
+                  recordFields: { source: cms-data }
+              pagination: { totalVar: total, cursorMode: offset }
+        # data-api v1 root array: the same flat-row table.
+        - when: { checkRootArray: true }
+          extract:
+            source: { kind: json, json: { wrapRootArrayAs: rows } }
+            vars:
+              total: { lenOf: rows }
+            emit:
+              titleTemplate: CMS Data API Rows
+              bullets:
+                - { label: Rows, template: "{_returned} returned of {_total}" }
+              sections:
+                - heading: Records
+                  arrayPath: rows
+                  limit: 25
+                  failIfEmptyRows: true
+                  filter: { all: [ { op: lenGte, num: 1 } ] }
+                  autoColumns:
+                    from: unionKeysFirstN
+                    firstN: 5
+                    exclude: { prefixes: [ ":@" ] }
+                    maxCols: 6
+                    cellMaxChars: 100
+                    records: { keys: row, maxFields: 12, maxChars: 160 }
+                  recordFields: { source: cms-data }
+              pagination: { totalVar: total, cursorMode: offset }
+        # DKAN metastore dataset item: one dataset record plus a Distributions table (first 10 entries).
+        - when: { hasPath: identifier }
+          extract:
+            guard: { rejectJsonError: true, requireVars: [ dsTitle, dsId ] }
+            vars:
+              dsTitle: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 240 }
+              dsId: { paths: [ identifier ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
+              dsIdPath: { template: "{dsId}", steps: [ { op: urlEncode, mode: path } ] }
+              desc: { paths: [ description ], steps: [ { op: stripTags } ], trim: true, sliceMax: 1500 }
+              descShort: { template: "{desc}", trim: true, sliceMax: 260 }
+              modified:
+                paths: [ modified ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '^(\d{4}-\d{2}-\d{2}).*$', to: "$1" }
+                  - { op: formatDate, date: { output: isoDate } }
+              publisher: { paths: [ publisher.name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 120 }
+              access: { paths: [ accessLevel ], steps: [ { op: stripTags } ], trim: true, sliceMax: 40 }
+              one: { literal: "1" }
+            emit:
+              titleTemplate: "{dsTitle}"
+              descriptionVar: descShort
+              authorVar: publisher
+              publishedTimeVar: modified
+              bullets:
+                - { label: Dataset ID, template: "`{dsId}`" }
+                - { label: Publisher, template: "{publisher}", whenVar: publisher }
+                - { label: Modified, template: "{modified}", whenVar: modified }
+                - { label: Access Level, template: "{access}", whenVar: access }
+              sections:
+                - { heading: Description, textVar: desc, whenVar: desc }
+                - heading: Distributions
+                  arrayPath: distribution
+                  limit: 10
+                  requireItemVar: hasRow
+                  itemVars:
+                    fmtRaw: { paths: [ format ], steps: [ { op: stripTags } ], trim: true, sliceMax: 32 }
+                    mediaType: { paths: [ mediaType ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
+                    fmt: { coalesceVars: [ fmtRaw, mediaType ] }
+                    url: { paths: [ downloadURL ], steps: [ { op: resolveUrl } ] }
+                    hasRow: { coalesceVars: [ fmt, url ] }
+                    fmtCell: { coalesceVars: [ fmt ], default: file }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Format, template: "{fmtCell}" }
+                    - { header: Download URL, template: "{url}" }
+              recordFields:
+                source: cms-data
+                identifier: "{dsId}"
+                title: "{dsTitle}"
+                url: "https://data.cms.gov/provider-data/dataset/{dsIdPath}"
+                publisher: "{publisher}"
+                modified: "{modified}"
+              pagination: { defaultTotal: 1, returnedVar: one }
   - match:
       exactSegments: true
       pathSegments:
@@ -38,8 +146,116 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/cms_data_json
-    justification: "Held on Go: multi-route CMS data API formatter with unfixtured secondary/HTML routes."
+    # P7 autoColumns (PRIMITIVES-RFC); the legacy cms_data_json mode name dispatches here.
+    dslV2:
+      defaults:
+        source: { kind: json }
+        guard: { rejectJsonError: true }
+      variants:
+        # DKAN datastore query `{ results, count }`: P7 autoColumns over the union of the first 5 rows' keys.
+        - when: { isArray: results }
+          extract:
+            vars:
+              count: { paths: [ count ] }
+              resultsLen: { lenOf: results }
+              total: { steps: [ { op: math, fn: max, args: [ "{count}", "{resultsLen}" ] } ] }
+            emit:
+              titleTemplate: CMS Provider Data Query
+              bullets:
+                - { label: Rows, template: "{_returned} returned of {_total}" }
+              sections:
+                - heading: Records
+                  arrayPath: results
+                  limit: 25
+                  failIfEmptyRows: true
+                  filter: { all: [ { op: lenGte, num: 1 } ] }
+                  autoColumns:
+                    from: unionKeysFirstN
+                    firstN: 5
+                    exclude: { prefixes: [ ":@" ] }
+                    maxCols: 6
+                    cellMaxChars: 100
+                    records: { keys: row, maxFields: 12, maxChars: 160 }
+                  recordFields: { source: cms-data }
+              pagination: { totalVar: total, cursorMode: offset }
+        # data-api v1 root array: the same flat-row table.
+        - when: { checkRootArray: true }
+          extract:
+            source: { kind: json, json: { wrapRootArrayAs: rows } }
+            vars:
+              total: { lenOf: rows }
+            emit:
+              titleTemplate: CMS Data API Rows
+              bullets:
+                - { label: Rows, template: "{_returned} returned of {_total}" }
+              sections:
+                - heading: Records
+                  arrayPath: rows
+                  limit: 25
+                  failIfEmptyRows: true
+                  filter: { all: [ { op: lenGte, num: 1 } ] }
+                  autoColumns:
+                    from: unionKeysFirstN
+                    firstN: 5
+                    exclude: { prefixes: [ ":@" ] }
+                    maxCols: 6
+                    cellMaxChars: 100
+                    records: { keys: row, maxFields: 12, maxChars: 160 }
+                  recordFields: { source: cms-data }
+              pagination: { totalVar: total, cursorMode: offset }
+        # DKAN metastore dataset item: one dataset record plus a Distributions table (first 10 entries).
+        - when: { hasPath: identifier }
+          extract:
+            guard: { rejectJsonError: true, requireVars: [ dsTitle, dsId ] }
+            vars:
+              dsTitle: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 240 }
+              dsId: { paths: [ identifier ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
+              dsIdPath: { template: "{dsId}", steps: [ { op: urlEncode, mode: path } ] }
+              desc: { paths: [ description ], steps: [ { op: stripTags } ], trim: true, sliceMax: 1500 }
+              descShort: { template: "{desc}", trim: true, sliceMax: 260 }
+              modified:
+                paths: [ modified ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '^(\d{4}-\d{2}-\d{2}).*$', to: "$1" }
+                  - { op: formatDate, date: { output: isoDate } }
+              publisher: { paths: [ publisher.name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 120 }
+              access: { paths: [ accessLevel ], steps: [ { op: stripTags } ], trim: true, sliceMax: 40 }
+              one: { literal: "1" }
+            emit:
+              titleTemplate: "{dsTitle}"
+              descriptionVar: descShort
+              authorVar: publisher
+              publishedTimeVar: modified
+              bullets:
+                - { label: Dataset ID, template: "`{dsId}`" }
+                - { label: Publisher, template: "{publisher}", whenVar: publisher }
+                - { label: Modified, template: "{modified}", whenVar: modified }
+                - { label: Access Level, template: "{access}", whenVar: access }
+              sections:
+                - { heading: Description, textVar: desc, whenVar: desc }
+                - heading: Distributions
+                  arrayPath: distribution
+                  limit: 10
+                  requireItemVar: hasRow
+                  itemVars:
+                    fmtRaw: { paths: [ format ], steps: [ { op: stripTags } ], trim: true, sliceMax: 32 }
+                    mediaType: { paths: [ mediaType ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
+                    fmt: { coalesceVars: [ fmtRaw, mediaType ] }
+                    url: { paths: [ downloadURL ], steps: [ { op: resolveUrl } ] }
+                    hasRow: { coalesceVars: [ fmt, url ] }
+                    fmtCell: { coalesceVars: [ fmt ], default: file }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Format, template: "{fmtCell}" }
+                    - { header: Download URL, template: "{url}" }
+              recordFields:
+                source: cms-data
+                identifier: "{dsId}"
+                title: "{dsTitle}"
+                url: "https://data.cms.gov/provider-data/dataset/{dsIdPath}"
+                publisher: "{publisher}"
+                modified: "{modified}"
+              pagination: { defaultTotal: 1, returnedVar: one }
 htmlRoutes:
   - id: cms-data
     match:

@@ -1,0 +1,19 @@
+{
+  "adapterId": "cms-data",
+  "mode": "twin",
+  "inputUrl": "https://data.cms.gov/data-api/v1/dataset/9767cb68-8ea9-4f0b-8179-9431abc89f11/data?size=2",
+  "expectedFetchUrl": "https://data.cms.gov/data-api/v1/dataset/9767cb68-8ea9-4f0b-8179-9431abc89f11/data?size=2",
+  "mockPayload": "[{\"Rndrng_NPI\":\"1003000126\",\"Rndrng_Prvdr_Last_Org_Name\":\"Enkeshafi\",\"Rndrng_Prvdr_State_Abrvtn\":\"MD\",\"Tot_Benes\":42,\"Tot_Srvcs\":105.5},{\"Rndrng_NPI\":\"1003000134\",\"Rndrng_Prvdr_Last_Org_Name\":\"Cibull\",\"Rndrng_Prvdr_State_Abrvtn\":\"IL\",\"Tot_Benes\":0,\"Tot_Srvcs\":null}]",
+  "expectTitleIncludes": "CMS Data API Rows",
+  "expectMarkdownIncludes": [
+    "Rndrng_NPI",
+    "Enkeshafi"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"error\",\"message\":\"Dataset not found\"}"
+    }
+  ]
+}

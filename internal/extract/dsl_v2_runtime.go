@@ -383,7 +383,8 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			"coalesce", "lookup", "when", "boolMap",
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 			"count", "sum",
-			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode":
+			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode",
+			"checkDigit":
 		default:
 			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
 		}

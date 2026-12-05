@@ -59,7 +59,7 @@ func compileStepRegex(pattern string, ignoreCase bool) (*regexp.Regexp, error) {
 	return re, nil
 }
 
-// ValidateScalarStep checks the compile-time bounds of a P2 step. Other ops return nil.
+// ValidateScalarStep checks the compile-time bounds of a P2 / P8 step. Other ops return nil.
 // It is shared by the Go manifest validator; hub/scripts/adapter-schema-and-docs.mjs mirrors it.
 func ValidateScalarStep(st StepSpec) error {
 	switch st.Op {
@@ -115,6 +115,22 @@ func ValidateScalarStep(st StepSpec) error {
 		default:
 			return fmt.Errorf("%s.mode %q must be query or path", st.Op, st.Mode)
 		}
+	case "checkDigit":
+		if !ValidCheckDigitScheme(st.Scheme) {
+			return fmt.Errorf("checkDigit.scheme %q must be one of gtin, isbn10, isbn13, issn, luhn", st.Scheme)
+		}
+		switch st.Normalize {
+		case "":
+		case "gtin14":
+			if st.Scheme != "gtin" {
+				return errors.New("checkDigit.normalize gtin14 requires scheme gtin")
+			}
+		default:
+			return fmt.Errorf("checkDigit.normalize %q must be gtin14", st.Normalize)
+		}
+	}
+	if st.Op != "checkDigit" && (st.Scheme != "" || st.Normalize != "") {
+		return fmt.Errorf("%s: scheme and normalize are only valid on checkDigit", st.Op)
 	}
 	return nil
 }
@@ -324,4 +340,121 @@ func lenOfValue(v any) string {
 		return strconv.Itoa(len(tv))
 	}
 	return ""
+}
+
+// PRIMITIVES-RFC P8: `checkDigit` validates a published identifier checksum. Spaces and hyphens are stripped;
+// any other character that is not a digit (or the ISBN-10 / ISSN trailing `X`) rejects the value. A valid
+// value is returned compact (digits, upper-case `X`); `normalize: gtin14` left-pads a valid GTIN to 14
+// digits. An invalid or over-long value yields "".
+const MaxCheckDigitChars = 18
+
+// ValidCheckDigitScheme reports whether s is a supported `checkDigit` scheme.
+func ValidCheckDigitScheme(s string) bool {
+	switch s {
+	case "gtin", "isbn10", "isbn13", "issn", "luhn":
+		return true
+	}
+	return false
+}
+
+func evalCheckDigitStep(in string, st StepSpec) string {
+	if len(in) > 4*MaxCheckDigitChars { // raw cap before any scanning
+		return ""
+	}
+	s := strings.TrimSpace(in)
+	if s == "" {
+		return ""
+	}
+	var buf [MaxCheckDigitChars]byte
+	n := 0
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c == ' ' || c == '-':
+			continue
+		case (c >= '0' && c <= '9') || c == 'X' || c == 'x':
+			if n == MaxCheckDigitChars {
+				return ""
+			}
+			if c == 'x' {
+				c = 'X'
+			}
+			buf[n] = c
+			n++
+		default:
+			return ""
+		}
+	}
+	if n == 0 {
+		return ""
+	}
+	d := buf[:n]
+	// `X` is only legal as the final check character of isbn10 / issn.
+	for i, c := range d {
+		if c == 'X' && (i != n-1 || (st.Scheme != "isbn10" && st.Scheme != "issn")) {
+			return ""
+		}
+	}
+	var ok bool
+	switch st.Scheme {
+	case "gtin":
+		ok = (n == 8 || n == 12 || n == 13 || n == 14) && gs1Mod10Valid(d)
+	case "isbn13":
+		ok = n == 13 && (string(d[:3]) == "978" || string(d[:3]) == "979") && gs1Mod10Valid(d)
+	case "isbn10":
+		ok = n == 10 && mod11Valid(d)
+	case "issn":
+		ok = n == 8 && mod11Valid(d)
+	case "luhn":
+		ok = n >= 2 && luhnValid(d)
+	}
+	if !ok {
+		return ""
+	}
+	if st.Normalize == "gtin14" && n < 14 {
+		return strings.Repeat("0", 14-n) + string(d)
+	}
+	return string(d)
+}
+
+// gs1Mod10Valid checks a GS1 mod-10 check digit: weights 3,1,3,... starting left of the check digit.
+func gs1Mod10Valid(d []byte) bool {
+	sum := 0
+	for i := len(d) - 2; i >= 0; i-- {
+		w := 1
+		if (len(d)-2-i)%2 == 0 {
+			w = 3
+		}
+		sum += int(d[i]-'0') * w
+	}
+	return (10-sum%10)%10 == int(d[len(d)-1]-'0')
+}
+
+// mod11Valid checks ISBN-10 (weights 10..1) and ISSN (weights 8..1) check characters, `X` = 10.
+func mod11Valid(d []byte) bool {
+	sum := 0
+	for i, c := range d {
+		v := int(c - '0')
+		if c == 'X' {
+			v = 10
+		}
+		sum += v * (len(d) - i)
+	}
+	return sum%11 == 0
+}
+
+// luhnValid checks the Luhn checksum (double every second digit from the right).
+func luhnValid(d []byte) bool {
+	sum := 0
+	for i := len(d) - 1; i >= 0; i-- {
+		v := int(d[i] - '0')
+		if (len(d)-1-i)%2 == 1 {
+			v *= 2
+			if v > 9 {
+				v -= 9
+			}
+		}
+		sum += v
+	}
+	return sum%10 == 0
 }

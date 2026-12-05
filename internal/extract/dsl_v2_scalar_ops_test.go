@@ -156,6 +156,8 @@ func p2MinimalStep(op string) dsl.StepSpec {
 		return dsl.StepSpec{Op: op, Fn: "max"}
 	case "joinNonEmpty":
 		return dsl.StepSpec{Op: op, Values: []string{"{a}"}}
+	case "checkDigit":
+		return dsl.StepSpec{Op: op, Scheme: "gtin"}
 	}
 	return dsl.StepSpec{Op: op}
 }

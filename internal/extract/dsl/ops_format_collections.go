@@ -1611,6 +1611,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "urlEncode", "urlDecode":
 			cur = evalURLEscapeStep(ScalarToString(cur), st)
 
+		case "checkDigit":
+			cur = evalCheckDigitStep(ScalarToString(cur), st)
+
 		case "coalesce":
 			if strings.TrimSpace(ScalarToString(cur)) == "" {
 				for _, cand := range st.Values {

@@ -217,6 +217,7 @@ export const DSL_V2_STEP_OPS = new Set([
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum',
   'regex', 'math', 'joinNonEmpty', 'urlEncode', 'urlDecode',
+  'checkDigit',
 ]);
 
 export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array']);
@@ -233,6 +234,9 @@ export const DSL_V2_SCALAR_LIMITS = {
 export const DSL_V2_REGEX_MODES = new Set(['match', 'capture', 'replace']);
 export const DSL_V2_MATH_FNS = new Set(['max', 'min', 'add', 'sub', 'mul', 'div', 'round', 'abs']);
 export const DSL_V2_URL_ESCAPE_MODES = new Set(['query', 'path']);
+// PRIMITIVES-RFC P8; mirrored by dsl.ValidCheckDigitScheme (pinned by TestDSLV2CheckDigitSchemaAndCompilerAgree).
+export const DSL_V2_CHECK_DIGIT_SCHEMES = new Set(['gtin', 'isbn10', 'isbn13', 'issn', 'luhn']);
+export const DSL_V2_CHECK_DIGIT_NORMALIZE = new Set(['gtin14']);
 
 export const DSL_V2_CONDITION_OPS = new Set([
   'equals', 'notEquals', 'in', 'notIn', 'contains',
@@ -506,6 +510,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'values', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
     'date', 'currency', 'number', 'bytes', 'duration', 'unit',
     'pattern', 'mode', 'group', 'fn', 'args', 'decimals',
+    'scheme', 'normalize',
   ]),
   dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid']),
   currencyFormat: new Set([
@@ -1575,8 +1580,24 @@ function validateDslV2ScalarStep(st, sPath) {
         throw new Error(`${sPath}.mode: must be one of [${[...DSL_V2_URL_ESCAPE_MODES].join(', ')}]`);
       }
       break;
+    case 'checkDigit':
+      if (!DSL_V2_CHECK_DIGIT_SCHEMES.has(st.scheme)) {
+        throw new Error(`${sPath}.scheme: must be one of [${[...DSL_V2_CHECK_DIGIT_SCHEMES].join(', ')}] (got "${String(st.scheme)}")`);
+      }
+      if (st.normalize !== undefined) {
+        if (!DSL_V2_CHECK_DIGIT_NORMALIZE.has(st.normalize)) {
+          throw new Error(`${sPath}.normalize: must be one of [${[...DSL_V2_CHECK_DIGIT_NORMALIZE].join(', ')}]`);
+        }
+        if (st.scheme !== 'gtin') {
+          throw new Error(`${sPath}.normalize: gtin14 requires scheme gtin`);
+        }
+      }
+      break;
     default:
       break;
+  }
+  if (st.op !== 'checkDigit' && (st.scheme !== undefined || st.normalize !== undefined)) {
+    throw new Error(`${sPath}: scheme and normalize are only valid on checkDigit`);
   }
 }
 
@@ -2768,6 +2789,8 @@ export function generateAdapterSchemaObject({
                 fn: { type: 'string', enum: [...DSL_V2_MATH_FNS] },
                 args: { type: 'array', maxItems: DSL_V2_SCALAR_LIMITS.mathArgs, items: { type: 'string', maxLength: DSL_V2_SCALAR_LIMITS.argBytes } },
                 decimals: { type: 'integer', minimum: 0, maximum: DSL_V2_SCALAR_LIMITS.mathDecimals },
+                scheme: { type: 'string', enum: [...DSL_V2_CHECK_DIGIT_SCHEMES], description: 'checkDigit: identifier checksum scheme.' },
+                normalize: { type: 'string', enum: [...DSL_V2_CHECK_DIGIT_NORMALIZE], description: 'checkDigit: gtin14 left-pads a valid GTIN to 14 digits.' },
               }),
             },
           },

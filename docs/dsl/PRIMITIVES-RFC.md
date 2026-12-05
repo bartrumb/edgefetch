@@ -365,6 +365,8 @@ sections:
 
 ### P8. Identifier check-digit validation: `checkDigit`
 
+> **Implemented** as specified, in the P2 scalar step family. `isbn13` also requires the 978/979 prefix; spaces and hyphens are stripped before validation; raw input is capped at 72 bytes. Reference: [DSL-V2-RFC §3.2.1](../adapters/DSL-V2-RFC.md). The "Unlocks" estimate below assumed the Go formatters verify check digits. They only check shape (`NormalizeStrictGTIN` and the regex validators), which P2 `regex` already expresses, so moving a route to `checkDigit` deliberately tightens its output and is not a byte-identical migration.
+
 ```yaml
 - op: checkDigit
   scheme: gtin      # gtin (8/12/13/14, mod-10) | isbn10 | isbn13 | issn | luhn

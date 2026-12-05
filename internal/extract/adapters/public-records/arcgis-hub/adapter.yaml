@@ -436,11 +436,52 @@ htmlRoutes:
             defaultTotal: 1
             omitFalseTruncated: true
       variants:
-        - when: { jsonLdType: Dataset }
-          extract: {}
-        - when: { jsonLdType: DataCatalog }
-          extract: {}
+        # Legacy arcgis_hub_html prefilter (the route runs on any host): an ArcGIS Hub marker in the first 64 KiB, or a Hub URL.
+        - when: { probeContains: [ "arcgis hub", "hub.arcgis.com", "opendata.arcgis.com", "arcgis-hub" ] }
+          extract:
+            variants:
+              - when: { jsonLdType: Dataset }
+                extract: {}
+              - when: { jsonLdType: DataCatalog }
+                extract: {}
+              - when: { probeContains: [ "<" ] }
+                extract:
+                  guard:
+                    requireVars: [ title, longBody ]
+        - when: { urlContains: "hub.arcgis.com" }
+          extract:
+            variants:
+              - when: { jsonLdType: Dataset }
+                extract: {}
+              - when: { jsonLdType: DataCatalog }
+                extract: {}
+              - when: { probeContains: [ "<" ] }
+                extract:
+                  guard:
+                    requireVars: [ title, longBody ]
+        - when: { urlContains: "opendata.arcgis.com" }
+          extract:
+            variants:
+              - when: { jsonLdType: Dataset }
+                extract: {}
+              - when: { jsonLdType: DataCatalog }
+                extract: {}
+              - when: { probeContains: [ "<" ] }
+                extract:
+                  guard:
+                    requireVars: [ title, longBody ]
+        - when: { urlContains: "opendata.dc.gov" }
+          extract:
+            variants:
+              - when: { jsonLdType: Dataset }
+                extract: {}
+              - when: { jsonLdType: DataCatalog }
+                extract: {}
+              - when: { probeContains: [ "<" ] }
+                extract:
+                  guard:
+                    requireVars: [ title, longBody ]
+        # Anything else is not this platform.
         - when: { probeContains: [ "<" ] }
           extract:
-            guard:
-              requireVars: [ title, longBody ]
+            guard: { rejectAnyProbe: [ "<" ] }

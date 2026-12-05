@@ -256,6 +256,7 @@ htmlRoutes:
     dslV2:
       defaults:
         guard:
+          requireAnyProbe: [ "energov" ]
           rejectNegativeShell: true
           rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action" ]
           requireVars: [ title, longBody ]
@@ -285,10 +286,32 @@ htmlRoutes:
             defaultTotal: 1
             omitFalseTruncated: true
       variants:
-        - when: { probeContains: [ "permitnumber", "casenumber", "<table" ] }
-          extract: {}
-        - when: { probeContains: [ "welcome to portal home" ] }
+        # Legacy tyler_energov_html prefilter (the route runs on any host): "energov" in the first 64 KiB (guard), plus a self-service marker or URL.
+        - when: { probeContains: [ "selfservice", "ng-app=\"app.main\"", "energovprod" ] }
           extract:
-            guard: { never: true }
+            variants:
+              - when: { probeContains: [ "permitnumber", "casenumber", "<table" ] }
+                extract: {}
+              - when: { probeContains: [ "welcome to portal home" ] }
+                extract:
+                  # The branch is only chosen when the probe has the marker, so this always rejects (never: true cannot
+                  # sit beside the inherited defaults guard keys).
+                  guard: { rejectAnyProbe: [ "welcome to portal home" ] }
+              - when: { probeContains: [ "<" ] }
+                extract: {}
+        - when: { urlContains: "selfservice" }
+          extract:
+            variants:
+              - when: { probeContains: [ "permitnumber", "casenumber", "<table" ] }
+                extract: {}
+              - when: { probeContains: [ "welcome to portal home" ] }
+                extract:
+                  # The branch is only chosen when the probe has the marker, so this always rejects (never: true cannot
+                  # sit beside the inherited defaults guard keys).
+                  guard: { rejectAnyProbe: [ "welcome to portal home" ] }
+              - when: { probeContains: [ "<" ] }
+                extract: {}
+        # Anything else is not this platform.
         - when: { probeContains: [ "<" ] }
-          extract: {}
+          extract:
+            guard: { rejectAnyProbe: [ "<" ] }

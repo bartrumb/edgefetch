@@ -121,6 +121,11 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		}},
 		{"shopify_filter_apps_json", "commerce-social/shopify-filter-apps", []string{"default.json", "globo-filters.json"}, FormatWave3StoreAddonsJSONDoc},
 		{"rebuy_searchanise_json", "commerce-social/rebuy-searchanise", []string{"default.json", "rebuy-data.json", "rebuy-products.json"}, FormatWave3StoreAddonsJSONDoc},
+		// DSL v2 batch 7 (RECLASSIFY batch 4): wave3 local-government JSON twins.
+		{"civicclerk_json", "public-records/civicclerk", []string{"api-event-single.json", "api-events-capped.json", "api-events-list.json"}, FormatWave3GovJSONDoc},
+		{"tyler_energov_json", "public-records/tyler-energov", []string{"api-entities.json", "api-result-entities.json", "api-result-single.json", "api-results.json", "api-single-object.json"}, FormatWave3GovJSONDoc},
+		{"arcgis_hub_json", "public-records/arcgis-hub", []string{"default.json", "search-geojson-capped.json", "search-geojson-multi.json", "v3-dataset-single.json", "v3-datasets-list.json"}, FormatWave3GovJSONDoc},
+		{"junar_tyler_json", "public-records/junar-tyler-data", []string{"catalog-results.json", "catalog-single-result.json", "datastream-guid-only.json", "datastream-single.json"}, FormatWave3GovJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -177,6 +182,14 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"sourceforge_launchpad_html", "developer/sourceforge-launchpad", []string{"sourceforge-project-html.json", "launchpad-project-html.json"}},
 		// DSL v2 batch 5: `__NEXT_DATA__` initialResult through the bundlephobia spec, else title + meta description.
 		{"bundle_packagephobia_html", "developer/bundlephobia-packagephobia", []string{"bundlephobia-page-html.json", "packagephobia-page-html.json"}},
+		// DSL v2 batch 7 (RECLASSIFY batch 4): wave3 local-government pages.
+		{"boarddocs_html", "public-records/boarddocs", []string{"agenda-many-items.json", "body-only.json", "default.json"}},
+		{"civicclerk_html", "public-records/civicclerk", []string{"html-portal-page.json"}},
+		{"primegov_html", "public-records/primegov", []string{"html-meeting.json", "html-table-archive.json"}},
+		{"agenda_portal_html", "public-records/agenda-portal-pack", []string{"civicweb-table-rows.json", "default.json", "novusagenda-links.json"}},
+		{"accela_html", "public-records/accela-citizen-access", []string{"default.json", "permit-number-only.json", "permit-type-only.json"}},
+		{"tyler_energov_html", "public-records/tyler-energov", []string{"default.json", "html-case-detail-title-fallback.json", "html-main-fallback.json"}},
+		{"arcgis_hub_html", "public-records/arcgis-hub", []string{"html-catalog-titletag.json", "html-dataset-jsonld.json", "html-main-ogtitle.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

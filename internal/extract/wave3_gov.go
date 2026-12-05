@@ -58,20 +58,35 @@ var (
 	wave3GovRxDateLike = newLazyRegexp(`\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4})\b`)
 )
 
+// wave3GovDSLV2HTMLModes maps the HTML modes migrated to their adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch 7).
+// The names stay registered as dispatchers so packs and older manifests that still say `uses: legacy/<mode>` keep
+// loading and produce the adapter route's output.
+var wave3GovDSLV2HTMLModes = map[string]string{
+	"boarddocs_html":     "boarddocs",
+	"civicclerk_html":    "civicclerk",
+	"primegov_html":      "primegov",
+	"agenda_portal_html": "agenda-portal-pack",
+	"accela_html":        "accela-citizen-access",
+	"tyler_energov_html": "tyler-energov",
+	"arcgis_hub_html":    "arcgis-hub",
+}
+
+// wave3GovDSLV2JSONModes maps the JSON modes migrated to their adapter's `dslV2` twin route (DSL v2 batch 7).
+var wave3GovDSLV2JSONModes = map[string]string{
+	"civicclerk_json":    "civicclerk",
+	"tyler_energov_json": "tyler-energov",
+	"arcgis_hub_json":    "arcgis-hub",
+	"junar_tyler_json":   "junar-tyler-data",
+}
+
 // registerBuiltinHTMLModesWave3Gov registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
 func registerBuiltinHTMLModesWave3Gov() {
+	registerDSLV2DispatchHTMLModes(wave3GovDSLV2HTMLModes)
 	for _, mode := range []string{
 		"govdelivery_html",
 		"municipal_cms_html",
-		"boarddocs_html",
-		"civicclerk_html",
-		"primegov_html",
-		"agenda_portal_html",
-		"accela_html",
-		"tyler_energov_html",
 		"opengov_html",
 		"public_bid_html",
-		"arcgis_hub_html",
 		"junar_tyler_html",
 	} {
 		m := mode
@@ -147,27 +162,8 @@ func FormatWave3GovJSONDoc(mode string, raw []byte, params map[string]string, or
 		// manifests that still say `uses: legacy/opengov_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("opengov-portals", trimmed, origURL)
 	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "civicclerk_json":
-		doc, handled = wave3GovFormatCivicClerkJSON(parsed, origURL)
-	case "tyler_energov_json":
-		doc, handled = wave3GovFormatEnerGovJSON(parsed, origURL)
-	case "arcgis_hub_json":
-		doc, handled = wave3GovFormatArcGISHubJSON(parsed, origURL)
-	case "junar_tyler_json":
-		doc, handled = wave3GovFormatJunarTylerJSON(parsed, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3GovFinalizeOpts), true
+	// Every other mode was migrated to its adapter's dslV2 twin route (DSL v2 batch 7).
+	return formatAdapterDSLV2CompanionJSON(wave3GovDSLV2JSONModes[mode], trimmed, origURL)
 }
 
 // FormatWave3GovJSONMode formats a Category A JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -243,6 +239,9 @@ func wave3GovDefaultExtractorID(mode string) string {
 }
 
 func wave3GovRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	if adapterID, ok := wave3GovDSLV2HTMLModes[mode]; ok {
+		return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
+	}
 	if len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
@@ -276,24 +275,10 @@ func wave3GovRunHTMLModeCore(mode, rawHTML, baseURL, extractorID string) *Declar
 		return wave3GovExtractGovDeliveryHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "municipal_cms_html":
 		return wave3GovExtractMunicipalCMSHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "boarddocs_html":
-		return wave3GovExtractBoardDocsHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "civicclerk_html":
-		return wave3GovExtractCivicClerkHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "primegov_html":
-		return wave3GovExtractPrimeGovHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "agenda_portal_html":
-		return wave3GovExtractAgendaPortalHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "accela_html":
-		return wave3GovExtractAccelaHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "tyler_energov_html":
-		return wave3GovExtractEnerGovHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "opengov_html":
 		return wave3GovExtractOpenGovHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "public_bid_html":
 		return wave3GovExtractPublicBidHTML(rawHTML, probeLower, baseURL, urlLower, extractorID)
-	case "arcgis_hub_html":
-		return wave3GovExtractArcGISHubHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "junar_tyler_html":
 		return wave3GovExtractJunarTylerHTML(rawHTML, probeLower, baseURL, urlLower, extractorID)
 	default:
@@ -315,40 +300,6 @@ func wave3GovMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 			strings.Contains(probeLower, "opencities") ||
 			strings.Contains(probeLower, "visioninternet") ||
 			strings.Contains(probeLower, "revizebaseurl")
-	case "boarddocs_html":
-		return strings.Contains(probeLower, "boarddocs") ||
-			strings.Contains(probeLower, "board.nsf") ||
-			strings.Contains(probeLower, "bd-get") ||
-			strings.Contains(urlLower, "boarddocs.com")
-	case "civicclerk_html":
-		return strings.Contains(probeLower, "civicclerk") ||
-			strings.Contains(urlLower, "civicclerk.com")
-	case "primegov_html":
-		return strings.Contains(probeLower, "primegov") ||
-			strings.Contains(probeLower, "publicportal") ||
-			strings.Contains(urlLower, "primegov.com")
-	case "agenda_portal_html":
-		return strings.Contains(probeLower, "escribemeetings") ||
-			strings.Contains(probeLower, "novusagenda") ||
-			strings.Contains(probeLower, "civicweb") ||
-			strings.Contains(probeLower, "agendasearch-") ||
-			strings.Contains(probeLower, "meetingtypelistbox") ||
-			strings.Contains(probeLower, "icompass") ||
-			strings.Contains(urlLower, "escribemeetings.com") ||
-			strings.Contains(urlLower, "novusagenda.com") ||
-			strings.Contains(urlLower, "civicweb.net")
-	case "accela_html":
-		return strings.Contains(probeLower, "accela") ||
-			strings.Contains(probeLower, "ctl00_placeholdermain_lblpermitnumber") ||
-			strings.Contains(probeLower, "ctl00_placeholdermain_lblpermittype") ||
-			strings.Contains(urlLower, "capdetail.aspx") ||
-			strings.Contains(urlLower, "/citizenaccess/")
-	case "tyler_energov_html":
-		return strings.Contains(probeLower, "energov") &&
-			(strings.Contains(probeLower, "selfservice") ||
-				strings.Contains(probeLower, `ng-app="app.main"`) ||
-				strings.Contains(probeLower, "energovprod") ||
-				strings.Contains(urlLower, "selfservice"))
 	case "opengov_html":
 		return strings.Contains(probeLower, "opengov") ||
 			strings.Contains(probeLower, "window.__og_zeus") ||
@@ -363,14 +314,6 @@ func wave3GovMatchesModePrefilter(mode, probeLower, urlLower string) bool {
 			strings.Contains(urlLower, "bidnetdirect.com") ||
 			strings.Contains(urlLower, "bonfirehub.com") ||
 			strings.Contains(urlLower, "bidsync.com")
-	case "arcgis_hub_html":
-		return strings.Contains(probeLower, "arcgis hub") ||
-			strings.Contains(probeLower, "hub.arcgis.com") ||
-			strings.Contains(probeLower, "opendata.arcgis.com") ||
-			strings.Contains(probeLower, "arcgis-hub") ||
-			strings.Contains(urlLower, "hub.arcgis.com") ||
-			strings.Contains(urlLower, "opendata.arcgis.com") ||
-			strings.Contains(urlLower, "opendata.dc.gov")
 	case "junar_tyler_html":
 		return strings.Contains(probeLower, "junar") ||
 			strings.Contains(probeLower, "datastreambox") ||
@@ -424,38 +367,6 @@ func wave3GovStringVal(v any) string {
 		return "false"
 	default:
 		return ""
-	}
-}
-
-func wave3GovFloatVal(v any) (float64, bool) {
-	switch tv := v.(type) {
-	case float64:
-		if math.IsNaN(tv) || math.IsInf(tv, 0) {
-			return 0, false
-		}
-		return tv, true
-	case int:
-		return float64(tv), true
-	case int64:
-		return float64(tv), true
-	case json.Number:
-		f, err := tv.Float64()
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	case string:
-		s := strings.TrimSpace(strings.ReplaceAll(tv, ",", ""))
-		if s == "" {
-			return 0, false
-		}
-		f, err := strconv.ParseFloat(s, 64)
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	default:
-		return 0, false
 	}
 }
 
@@ -1165,559 +1076,15 @@ func wave3GovFormatBoardDocsText(rawBody string, params map[string]string, origU
 	}, true
 }
 
-func wave3GovExtractBoardDocsHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	title := wave3GovFirstNonEmpty(waveCommonExtractH1(rawHTML), waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
-		return nil
-	}
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-	for _, lk := range wave3GovExtractLinks(rawHTML, baseURL, 35) {
-		lowU := strings.ToLower(lk.URL)
-		if strings.Contains(lowU, "board.nsf") || strings.Contains(lowU, "bd-get") || strings.Contains(lowU, "agenda") {
-			wave3GovAddLink(&links, seen, lk.URL, baseURL)
-			recs = append(recs, map[string]any{
-				"source": "boarddocs",
-				"title":  lk.Text,
-				"url":    lk.URL,
-			})
-		}
-	}
-	bodyFrag := wave3GovFirstNonEmpty(
-		wave3GovExtractByID(rawHTML, "div", "meeting-list"),
-		wave3GovExtractByID(rawHTML, "div", "agenda-content"),
-		wave3GovExtractByID(rawHTML, "main", "main"),
-	)
-	bodyMD := wave3GovFragToMD(bodyFrag, baseURL)
-	if len(recs) == 0 && len(strings.Fields(bodyMD)) < 15 {
-		return nil
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n- **Platform**: BoardDocs\n")
-	if bodyMD != "" {
-		md.WriteByte('\n')
-		md.WriteString(bodyMD)
-		md.WriteByte('\n')
-	}
-	capped, total, ret, trunc := wave3GovCapRecords(recs, len(recs))
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    md.String(),
-		Links:       links,
-		Records:     capped,
-		Total:       total,
-		Returned:    ret,
-		Truncated:   trunc,
-	}
-}
-
 // ── #205 CivicClerk (`civicclerk_json` & `civicclerk_html`) ──────────────────────────────────────
-
-func wave3GovFormatCivicClerkJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3GovMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
-		return nil, false
-	}
-
-	host := waveCommonHostOf(origURL)
-	var items []any
-	if valArr := wave3GovSlice(obj["value"]); valArr != nil {
-		items = valArr
-	} else if obj["eventName"] != nil || obj["id"] != nil {
-		items = []any{obj}
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, el := range items {
-		m := wave3GovMap(el)
-		if m == nil {
-			continue
-		}
-		if pub, hasPub := m["isPublished"].(bool); hasPub && !pub {
-			continue
-		}
-		name := wave3GovPlain(m["eventName"], 220)
-		if name == "" {
-			continue
-		}
-		id := wave3GovPlain(m["id"], 32)
-		start := wave3GovFirstNonEmpty(wave3GovPlain(m["startDateTime"], 40), wave3GovPlain(m["eventDate"], 40))
-		cat := wave3GovPlain(m["categoryName"], 120)
-		desc := wave3GovPlain(m["eventDescription"], 300)
-		agendaName := wave3GovPlain(m["agendaName"], 160)
-		mediaURL := SanitizeSchemaHTTPSURL(wave3GovStringVal(m["mediaSourcePath"]), origURL)
-		if mediaURL != "" {
-			wave3GovAddLink(&links, seen, mediaURL, origURL)
-		}
-		rec := map[string]any{
-			"source": "civicclerk",
-			"title":  name,
-		}
-		if id != "" {
-			rec["id"] = id
-		}
-		if start != "" {
-			rec["startDateTime"] = start
-		}
-		if cat != "" {
-			rec["category"] = cat
-		}
-		if agendaName != "" {
-			rec["agendaName"] = agendaName
-		}
-		if desc != "" {
-			rec["description"] = desc
-		}
-		if mediaURL != "" {
-			rec["url"] = mediaURL
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "CivicClerk Events"
-	if host != "" {
-		title = "CivicClerk Events (" + host + ")"
-	}
-	if len(recs) == 1 && wave3GovStringVal(recs[0]["title"]) != "" {
-		title = wave3GovStringVal(recs[0]["title"])
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n| Event | Date / Time | Category | Agenda |\n|---|---|---|---|\n")
-	capped, total, ret, trunc := wave3GovCapRecords(recs, len(items))
-	for _, r := range capped {
-		md.WriteString("| ")
-		md.WriteString(wave3GovMDCell(wave3GovStringVal(r["title"])))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["startDateTime"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["category"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["agendaName"]), "-")))
-		md.WriteString(" |\n")
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md.String(),
-		Links:     links,
-		Records:   capped,
-		Total:     total,
-		Returned:  ret,
-		Truncated: trunc,
-	}, true
-}
-
-func wave3GovExtractCivicClerkHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	// Reject unhydrated Vite SPA shell (<div id="root"></div> without event data)
-	if !strings.Contains(probeLower, "<article") && !strings.Contains(probeLower, "<table") && !hasJSONLDScriptToken(rawHTML) {
-		return nil
-	}
-	h1 := waveCommonExtractH1(rawHTML)
-	if h1 == "" || waveCommonIsNegativeTitle(h1, &wave3GovTitleOpts) || waveCommonIsGenericTitle(h1, &wave3GovTitleOpts) {
-		return nil
-	}
-	bodyMD := wave3GovFragToMD(rawHTML, baseURL)
-	if len(strings.Fields(bodyMD)) < 15 {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       h1,
-		Markdown:    "# " + h1 + "\n\n" + bodyMD,
-	}
-}
 
 // ── #206 PrimeGov (`primegov_html`; the JSON twins are `dsl: 2`) ────────────────────────────────────────────
 
-func wave3GovExtractPrimeGovHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := waveCommonExtractH1(rawHTML)
-	title := wave3GovFirstNonEmpty(h1, waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
-		return nil
-	}
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-	for _, lk := range wave3GovExtractLinks(rawHTML, baseURL, 35) {
-		lowU := strings.ToLower(lk.URL)
-		if strings.Contains(lowU, "/portal/meeting") || strings.Contains(lowU, "compileoutput") || strings.Contains(lowU, ".pdf") {
-			wave3GovAddLink(&links, seen, lk.URL, baseURL)
-			recs = append(recs, map[string]any{
-				"source": "primegov",
-				"title":  lk.Text,
-				"url":    lk.URL,
-			})
-		}
-	}
-	if len(recs) == 0 && !strings.Contains(probeLower, "<table") {
-		return nil
-	}
-	bodyMD := wave3GovFragToMD(wave3GovFirstNonEmpty(wave3GovExtractByClassSub(rawHTML, "div", "meeting"), rawHTML), baseURL)
-	if len(recs) == 0 && len(strings.Fields(bodyMD)) < 15 {
-		return nil
-	}
-	capped, total, ret, trunc := wave3GovCapRecords(recs, len(recs))
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + title + "\n\n" + bodyMD,
-		Links:       links,
-		Records:     capped,
-		Total:       total,
-		Returned:    ret,
-		Truncated:   trunc,
-	}
-}
-
 // ── #207 Agenda Portal Pack (`agenda_portal_html`) ───────────────────────────────────────────────
-
-func wave3GovExtractAgendaPortalHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	platform := "civicweb"
-	if strings.Contains(probeLower, "escribemeetings") || strings.Contains(probeLower, "meetingtypelistbox") {
-		platform = "escribe"
-	} else if strings.Contains(probeLower, "novusagenda") || strings.Contains(probeLower, "agendasearch-") {
-		platform = "novusagenda"
-	}
-
-	title := wave3GovFirstNonEmpty(waveCommonExtractH1(rawHTML), waveCommonExtractMetaBounded(rawHTML, "og:title"), waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
-		return nil
-	}
-
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, lk := range wave3GovExtractLinks(rawHTML, baseURL, 60) {
-		lowU := strings.ToLower(lk.URL)
-		if strings.Contains(lowU, "meeting.aspx") ||
-			strings.Contains(lowU, "meetinginformation.aspx") ||
-			strings.Contains(lowU, "agendapublic/meetings") ||
-			strings.Contains(lowU, "document.aspx") ||
-			strings.Contains(lowU, "fileopen.aspx") ||
-			strings.HasSuffix(lowU, ".pdf") {
-			if !seen[lk.URL] {
-				wave3GovAddLink(&links, seen, lk.URL, baseURL)
-				rec := map[string]any{
-					"source":   "agenda-portal-pack",
-					"platform": platform,
-					"title":    lk.Text,
-					"url":      lk.URL,
-				}
-				if dm := wave3GovRxDateLike.FindString(lk.Text); dm != "" {
-					rec["date"] = dm
-				}
-				recs = append(recs, rec)
-			}
-		}
-	}
-
-	// Fallback: check table rows for meeting rows if link paths differ
-	if len(recs) == 0 {
-		for _, cells := range waveCommonExtractTableRows(rawHTML, 40, 8) {
-			if len(cells) < 2 {
-				continue
-			}
-			rowTxt := waveCommonCleanText(cells[0])
-			if rowTxt == "" || len(rowTxt) < 4 {
-				continue
-			}
-			if dm := wave3GovRxDateLike.FindString(waveCommonCleanText(strings.Join(cells, " "))); dm != "" {
-				recs = append(recs, map[string]any{
-					"source":   "agenda-portal-pack",
-					"platform": platform,
-					"title":    rowTxt,
-					"date":     dm,
-					"url":      baseURL,
-				})
-			}
-		}
-	}
-
-	// Reject WebForms empty search views without meeting rows/agenda links
-	if len(recs) == 0 {
-		return nil
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n- **Agenda Platform**: ")
-	md.WriteString(platform)
-	md.WriteString("\n\n## Meetings & Agendas\n\n| Meeting / Document | URL |\n|---|---|\n")
-	capped, total, ret, trunc := wave3GovCapRecords(recs, len(recs))
-	for _, r := range capped {
-		md.WriteString("| ")
-		md.WriteString(wave3GovMDCell(wave3GovStringVal(r["title"])))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovStringVal(r["url"])))
-		md.WriteString(" |\n")
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    md.String(),
-		Links:       links,
-		Records:     capped,
-		Total:       total,
-		Returned:    ret,
-		Truncated:   trunc,
-	}
-}
 
 // ── #209 Accela Citizen Access (`accela_html`, strictly read-only GET) ───────────────────────────
 
-func wave3GovExtractAccelaHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	// Extract Accela ASP.NET permit record spans directly; NEVER submit forms.
-	permitNum := waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblPermitNumber"))
-	permitType := waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblPermitType"))
-	status := waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblRecordStatus"))
-	expDate := wave3GovFirstNonEmpty(
-		waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblExpirtionDate")),
-		waveCommonCleanText(wave3GovExtractByID(rawHTML, "span", "ctl00_PlaceHolderMain_lblExpirationDate")),
-	)
-	workLoc := waveCommonCleanText(wave3GovExtractByID(rawHTML, "div", "ctl00_PlaceHolderMain_divWorkLocation"))
-	projDesc := waveCommonCleanText(wave3GovExtractByID(rawHTML, "div", "ctl00_PlaceHolderMain_divProjectDescription"))
-
-	// Require at least permitNum or permitType (reject generic Default.aspx / "Message Bar" shells)
-	if permitNum == "" && permitType == "" {
-		return nil
-	}
-
-	title := wave3GovFirstNonEmpty(
-		strings.TrimSpace(permitNum+" - "+permitType),
-		permitNum,
-		permitType,
-	)
-	if permitNum == "" || permitType == "" {
-		title = wave3GovFirstNonEmpty(permitNum, permitType)
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	if docList := wave3GovExtractByID(rawHTML, "div", "ctl00_PlaceHolderMain_divDocumentlist"); docList != "" {
-		for _, lk := range wave3GovExtractLinks(docList, baseURL, 20) {
-			wave3GovAddLink(&links, seen, lk.URL, baseURL)
-		}
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n- **Platform**: Accela Citizen Access (Read-Only)\n")
-	if permitNum != "" {
-		md.WriteString("- **Permit Number**: `")
-		md.WriteString(permitNum)
-		md.WriteString("`\n")
-	}
-	if permitType != "" {
-		md.WriteString("- **Record Type**: ")
-		md.WriteString(permitType)
-		md.WriteByte('\n')
-	}
-	if status != "" {
-		md.WriteString("- **Record Status**: ")
-		md.WriteString(status)
-		md.WriteByte('\n')
-	}
-	if expDate != "" {
-		md.WriteString("- **Expiration Date**: ")
-		md.WriteString(expDate)
-		md.WriteByte('\n')
-	}
-	if workLoc != "" {
-		md.WriteString("- **Work Location**: ")
-		md.WriteString(workLoc)
-		md.WriteByte('\n')
-	}
-	if projDesc != "" {
-		md.WriteString("\n## Project Description\n\n")
-		md.WriteString(projDesc)
-		md.WriteByte('\n')
-	}
-
-	rec := map[string]any{
-		"source": "accela-citizen-access",
-		"title":  title,
-		"url":    baseURL,
-	}
-	if permitNum != "" {
-		rec["permitNumber"] = permitNum
-	}
-	if permitType != "" {
-		rec["permitType"] = permitType
-	}
-	if status != "" {
-		rec["status"] = status
-	}
-	if expDate != "" {
-		rec["expirationDate"] = expDate
-	}
-	if workLoc != "" {
-		rec["workLocation"] = workLoc
-	}
-
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: projDesc,
-		Markdown:    md.String(),
-		Links:       links,
-		Records:     []map[string]any{rec},
-		Total:       wave3GovIntPtr(1),
-		Returned:    wave3GovIntPtr(1),
-	}
-}
-
 // ── #210 Tyler EnerGov (`tyler_energov_json` & `tyler_energov_html`) ────────────────────────────
-
-func wave3GovFormatEnerGovJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3GovMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
-		return nil, false
-	}
-	var items []any
-	if res := wave3GovMap(obj["Result"]); res != nil {
-		if arr := wave3GovSlice(res["Entities"]); arr != nil {
-			items = arr
-		} else {
-			items = []any{res}
-		}
-	} else if arr := wave3GovSlice(obj["Entities"]); arr != nil {
-		items = arr
-	} else if arr := wave3GovSlice(obj["results"]); arr != nil {
-		items = arr
-	} else if obj["CaseNumber"] != nil || obj["PermitNumber"] != nil || obj["PlanNumber"] != nil {
-		items = []any{obj}
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	for _, el := range items {
-		m := wave3GovMap(el)
-		if m == nil {
-			continue
-		}
-		num := wave3GovFirstNonEmpty(
-			wave3GovPlain(m["CaseNumber"], 80),
-			wave3GovPlain(m["PermitNumber"], 80),
-			wave3GovPlain(m["PlanNumber"], 80),
-			wave3GovPlain(m["LicenseNumber"], 80),
-		)
-		typ := wave3GovFirstNonEmpty(wave3GovPlain(m["CaseType"], 120), wave3GovPlain(m["PermitType"], 120), wave3GovPlain(m["Type"], 120))
-		status := wave3GovFirstNonEmpty(wave3GovPlain(m["CaseStatus"], 80), wave3GovPlain(m["Status"], 80))
-		addr := wave3GovFirstNonEmpty(wave3GovPlain(m["AddressDisplay"], 180), wave3GovPlain(m["MainAddress"], 180))
-		if num == "" && typ == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "tyler-energov",
-			"title":  wave3GovFirstNonEmpty(num, typ),
-		}
-		if num != "" {
-			rec["recordNumber"] = num
-		}
-		if typ != "" {
-			rec["recordType"] = typ
-		}
-		if status != "" {
-			rec["status"] = status
-		}
-		if addr != "" {
-			rec["address"] = addr
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "Tyler EnerGov Records"
-	if len(recs) == 1 {
-		title = "EnerGov: " + wave3GovStringVal(recs[0]["title"])
-	}
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n| Record | Type | Status | Address |\n|---|---|---|---|\n")
-	capped, total, ret, trunc := wave3GovCapRecords(recs, len(items))
-	for _, r := range capped {
-		md.WriteString("| ")
-		md.WriteString(wave3GovMDCell(wave3GovStringVal(r["title"])))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["recordType"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["status"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["address"]), "-")))
-		md.WriteString(" |\n")
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md.String(),
-		Records:   capped,
-		Total:     total,
-		Returned:  ret,
-		Truncated: trunc,
-	}, true
-}
-
-func wave3GovExtractEnerGovHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	// Reject unhydrated AngularJS SelfService SPA shell ("Welcome to portal home")
-	if strings.Contains(probeLower, "welcome to portal home") &&
-		!strings.Contains(probeLower, "permitnumber") &&
-		!strings.Contains(probeLower, "casenumber") &&
-		!strings.Contains(probeLower, "<table") {
-		return nil
-	}
-	h1 := waveCommonExtractH1(rawHTML)
-	title := wave3GovFirstNonEmpty(h1, waveCommonCleanText(extractTitleLinearQuick(rawHTML)))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
-		return nil
-	}
-	detailFrag := wave3GovFirstNonEmpty(
-		wave3GovExtractByClassSub(rawHTML, "div", "permit-detail"),
-		wave3GovExtractByClassSub(rawHTML, "div", "case-detail"),
-		wave3GovExtractByID(rawHTML, "main", "main"),
-	)
-	bodyMD := wave3GovFragToMD(detailFrag, baseURL)
-	if len(strings.Fields(bodyMD)) < 12 {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + title + "\n\n- **Platform**: Tyler EnerGov\n\n" + bodyMD,
-		Records: []map[string]any{{
-			"source": "tyler-energov",
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:    wave3GovIntPtr(1),
-		Returned: wave3GovIntPtr(1),
-	}
-}
 
 // ── #211 OpenGov Portals (`opengov_json` & `opengov_html`) ───────────────────────────────────────
 
@@ -2041,343 +1408,7 @@ func wave3GovExtractPublicBidHTML(rawHTML, probeLower, baseURL, urlLower, extrac
 
 // ── #213 ArcGIS Hub (`arcgis_hub_json` & `arcgis_hub_html`) ────────────────────────────────────
 
-func wave3GovFormatArcGISHubJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3GovMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-	totalCount := 0
-
-	// 1. OGC Search GeoJSON FeatureCollection (/api/search/v1/collections/all/items)
-	if features := wave3GovSlice(obj["features"]); features != nil {
-		if len(features) == 0 {
-			return nil, false
-		}
-		if nm, okN := wave3GovFloatVal(obj["numberMatched"]); okN && int(nm) > len(features) {
-			totalCount = int(nm)
-		} else {
-			totalCount = len(features)
-		}
-		for _, el := range features {
-			fm := wave3GovMap(el)
-			if fm == nil {
-				continue
-			}
-			props := wave3GovMap(fm["properties"])
-			if props == nil {
-				continue
-			}
-			title := wave3GovPlain(props["title"], 220)
-			if title == "" {
-				continue
-			}
-			id := wave3GovFirstNonEmpty(wave3GovPlain(fm["id"], 96), wave3GovPlain(props["id"], 96))
-			owner := wave3GovFirstNonEmpty(wave3GovPlain(props["owner"], 120), wave3GovPlain(props["orgName"], 120))
-			mod := wave3GovPlain(props["modified"], 48)
-			desc := wave3GovPlain(props["description"], 260)
-			itemURL := SanitizeSchemaHTTPSURL(wave3GovStringVal(props["url"]), origURL)
-			if itemURL == "" {
-				if lks := wave3GovSlice(fm["links"]); lks != nil {
-					for _, lkEl := range lks {
-						if lm := wave3GovMap(lkEl); lm != nil && wave3GovStringVal(lm["rel"]) == "self" {
-							itemURL = SanitizeSchemaHTTPSURL(wave3GovStringVal(lm["href"]), origURL)
-							break
-						}
-					}
-				}
-			}
-			if itemURL != "" {
-				wave3GovAddLink(&links, seen, itemURL, origURL)
-			}
-			rec := map[string]any{
-				"source": "arcgis-hub",
-				"title":  title,
-			}
-			if id != "" {
-				rec["id"] = id
-			}
-			if owner != "" {
-				rec["owner"] = owner
-			}
-			if mod != "" {
-				rec["modified"] = mod
-			}
-			if desc != "" {
-				rec["description"] = desc
-			}
-			if itemURL != "" {
-				rec["url"] = itemURL
-			}
-			recs = append(recs, rec)
-		}
-	} else if dataRaw, exists := obj["data"]; exists {
-		// 2. JSON:API /api/v3/datasets
-		var items []any
-		if arr := wave3GovSlice(dataRaw); arr != nil {
-			items = arr
-		} else if single := wave3GovMap(dataRaw); single != nil {
-			items = []any{single}
-		}
-		if len(items) == 0 {
-			return nil, false
-		}
-		totalCount = len(items)
-		if meta := wave3GovMap(obj["meta"]); meta != nil {
-			if st := wave3GovMap(meta["stats"]); st != nil {
-				if tc, okT := wave3GovFloatVal(st["totalCount"]); okT && int(tc) > totalCount {
-					totalCount = int(tc)
-				}
-			}
-		}
-		for _, el := range items {
-			dm := wave3GovMap(el)
-			if dm == nil {
-				continue
-			}
-			attrs := wave3GovMap(dm["attributes"])
-			if attrs == nil {
-				attrs = dm
-			}
-			title := wave3GovFirstNonEmpty(wave3GovPlain(attrs["name"], 220), wave3GovPlain(attrs["title"], 220))
-			if title == "" {
-				continue
-			}
-			id := wave3GovPlain(dm["id"], 96)
-			owner := wave3GovFirstNonEmpty(wave3GovPlain(attrs["owner"], 120), wave3GovPlain(attrs["orgName"], 120))
-			mod := wave3GovPlain(attrs["modified"], 48)
-			desc := wave3GovPlain(attrs["description"], 260)
-			u := SanitizeSchemaHTTPSURL(wave3GovStringVal(attrs["url"]), origURL)
-			if u != "" {
-				wave3GovAddLink(&links, seen, u, origURL)
-			}
-			rec := map[string]any{
-				"source": "arcgis-hub",
-				"title":  title,
-			}
-			if id != "" {
-				rec["id"] = id
-			}
-			if owner != "" {
-				rec["owner"] = owner
-			}
-			if mod != "" {
-				rec["modified"] = mod
-			}
-			if desc != "" {
-				rec["description"] = desc
-			}
-			if u != "" {
-				rec["url"] = u
-			}
-			recs = append(recs, rec)
-		}
-	}
-
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	host := waveCommonHostOf(origURL)
-	docTitle := "ArcGIS Hub Datasets"
-	if host != "" {
-		docTitle = "ArcGIS Hub Datasets (" + host + ")"
-	}
-	if len(recs) == 1 {
-		docTitle = wave3GovStringVal(recs[0]["title"])
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(docTitle)
-	md.WriteString("\n\n| Dataset | Owner | Modified |\n|---|---|---|\n")
-	capped, total, ret, trunc := wave3GovCapRecords(recs, totalCount)
-	for _, r := range capped {
-		md.WriteString("| ")
-		md.WriteString(wave3GovMDCell(wave3GovStringVal(r["title"])))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["owner"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["modified"]), "-")))
-		md.WriteString(" |\n")
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:     docTitle,
-		Markdown:  md.String(),
-		Links:     links,
-		Records:   capped,
-		Total:     total,
-		Returned:  ret,
-		Truncated: trunc,
-	}, true
-}
-
-func wave3GovExtractArcGISHubHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	// Reject thin custom-domain ArcGIS Hub SPA roots (<title>ArcGIS Hub</title> without dataset JSON-LD or content)
-	var dsObj map[string]any
-	for _, obj := range extractJSONLDObjectsDeclHTML(rawHTML, 20) {
-		if wave3GovHasType(obj, "Dataset", "DataCatalog") {
-			dsObj = obj
-			break
-		}
-	}
-	h1 := waveCommonExtractH1(rawHTML)
-	title := wave3GovFirstNonEmpty(
-		wave3GovPlain(dsObj["name"], 220),
-		h1,
-		waveCommonExtractMetaBounded(rawHTML, "og:title"),
-		waveCommonCleanText(extractTitleLinearQuick(rawHTML)),
-	)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3GovTitleOpts) || waveCommonIsGenericTitle(title, &wave3GovTitleOpts) {
-		return nil
-	}
-	desc := wave3GovFirstNonEmpty(wave3GovPlain(dsObj["description"], 300), waveCommonExtractMetaBounded(rawHTML, "description"))
-	bodyMD := wave3GovFragToMD(wave3GovExtractByID(rawHTML, "main", "main"), baseURL)
-	if dsObj == nil && len(strings.Fields(bodyMD)) < 15 {
-		return nil
-	}
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n- **Platform**: ArcGIS Hub\n")
-	if desc != "" {
-		md.WriteString("\n## Description\n\n")
-		md.WriteString(desc)
-		md.WriteByte('\n')
-	}
-	if bodyMD != "" {
-		md.WriteByte('\n')
-		md.WriteString(bodyMD)
-		md.WriteByte('\n')
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    md.String(),
-		Records: []map[string]any{{
-			"source": "arcgis-hub",
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:    wave3GovIntPtr(1),
-		Returned: wave3GovIntPtr(1),
-	}
-}
-
 // ── #216 Junar & Tyler Data & Insights (`junar_tyler_json` & `junar_tyler_html`) ─────────────────
-
-func wave3GovFormatJunarTylerJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave3GovMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3GovJSONErrorOpts) {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-	totalCount := 0
-
-	// 1. Tyler Data & Insights /api/catalog/v1
-	if results := wave3GovSlice(obj["results"]); results != nil {
-		if len(results) == 0 {
-			return nil, false
-		}
-		totalCount = len(results)
-		if rs, okR := wave3GovFloatVal(obj["resultSetSize"]); okR && int(rs) > totalCount {
-			totalCount = int(rs)
-		}
-		for _, el := range results {
-			rm := wave3GovMap(el)
-			if rm == nil {
-				continue
-			}
-			res := wave3GovMap(rm["resource"])
-			if res == nil {
-				res = rm
-			}
-			name := wave3GovPlain(res["name"], 220)
-			if name == "" {
-				continue
-			}
-			id := wave3GovPlain(res["id"], 64)
-			typ := wave3GovPlain(res["type"], 48)
-			perm := SanitizeSchemaHTTPSURL(wave3GovStringVal(rm["permalink"]), origURL)
-			if perm != "" {
-				wave3GovAddLink(&links, seen, perm, origURL)
-			}
-			rec := map[string]any{
-				"source": "junar-tyler-data",
-				"title":  name,
-			}
-			if id != "" {
-				rec["id"] = id
-			}
-			if typ != "" {
-				rec["type"] = typ
-			}
-			if perm != "" {
-				rec["url"] = perm
-			}
-			recs = append(recs, rec)
-		}
-	} else if obj["guid"] != nil || obj["title"] != nil {
-		// 2. Junar /api/v2/datastreams/<guid>
-		title := wave3GovFirstNonEmpty(wave3GovPlain(obj["title"], 220), wave3GovPlain(obj["guid"], 80))
-		if title == "" {
-			return nil, false
-		}
-		rec := map[string]any{
-			"source": "junar-tyler-data",
-			"title":  title,
-			"id":     wave3GovPlain(obj["guid"], 80),
-			"url":    origURL,
-		}
-		if desc := wave3GovPlain(obj["description"], 300); desc != "" {
-			rec["description"] = desc
-		}
-		recs = append(recs, rec)
-		totalCount = 1
-	}
-
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	docTitle := "Open Data Catalog (" + wave3GovFirstNonEmpty(waveCommonHostOf(origURL), "portal") + ")"
-	if len(recs) == 1 {
-		docTitle = wave3GovStringVal(recs[0]["title"])
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(docTitle)
-	md.WriteString("\n\n| Dataset | ID | Type |\n|---|---|---|\n")
-	capped, total, ret, trunc := wave3GovCapRecords(recs, totalCount)
-	for _, r := range capped {
-		md.WriteString("| ")
-		md.WriteString(wave3GovMDCell(wave3GovStringVal(r["title"])))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["id"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["type"]), "datastream")))
-		md.WriteString(" |\n")
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:     docTitle,
-		Markdown:  md.String(),
-		Links:     links,
-		Records:   capped,
-		Total:     total,
-		Returned:  ret,
-		Truncated: trunc,
-	}, true
-}
 
 func wave3GovExtractJunarTylerHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
 	h1 := waveCommonExtractH1(rawHTML)

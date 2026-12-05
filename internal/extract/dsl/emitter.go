@@ -609,6 +609,72 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			return rows, len(rows)
 		}
 
+		// P7 `autoColumns`: the column keys and headers come from the rows (and an optional labels map).
+		if sec.AutoColumns != nil {
+			ac := sec.AutoColumns
+			tbl := resolveAutoColumns(ac, rawArr, rootObj)
+			var rows [][]string
+			if len(tbl.keys) > 0 {
+				for i, itemObj := range sliced {
+					itemMap, _ := evalRowMap(itemObj, i)
+					rowLookup := func(k string) string {
+						if v, has := itemMap[k]; has {
+							return v
+						}
+						if _, isRowSpec := sec.ItemVars[k]; !isRowSpec {
+							if fv, hasF := itemObj[k]; hasF {
+								return ScalarToString(fv)
+							}
+						}
+						return lookup(k)
+					}
+					if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
+						continue
+					}
+					for _, lv := range sec.CollectLinkVars {
+						pushLink(rowLookup(lv))
+					}
+					if ac.Records != nil || len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+						rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj)
+						if ac.Records != nil {
+							if rec == nil {
+								rec = make(map[string]any, len(tbl.keys))
+							}
+							tbl.addRecordFields(ac, itemObj, rec)
+						}
+						if len(rec) > 0 {
+							collectedRecords = append(collectedRecords, rec)
+						}
+					}
+					rows = append(rows, tbl.cells(ac, itemObj))
+					totalEmittedRows++
+					lastEmittedRow = itemObj
+				}
+			}
+			if len(rows) == 0 {
+				if sec.FailIfEmptyRows {
+					return nil, false
+				}
+				continue
+			}
+			emptyStr := "-"
+			if ac.EmptyValue != nil {
+				emptyStr = *ac.EmptyValue
+			}
+			colEmpty := make([]*string, len(tbl.headers))
+			for i := range colEmpty {
+				colEmpty[i] = &emptyStr
+			}
+			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr)), "shownCount": strconv.Itoa(len(rows))})
+			md := formatGFMTableSep(tbl.headers, rows, colEmpty, sec.TableSeparator)
+			if h != "" {
+				renderedSections = append(renderedSections, fmt.Sprintf("## %s\n\n%s", h, md))
+			} else {
+				renderedSections = append(renderedSections, md)
+			}
+			continue
+		}
+
 		// `GroupBy` (`#20`): partitions `sliced` into ordered `### <Group>` sub-tables or sub-lists!
 		if sec.GroupBy != nil {
 			groups := ApplyGroupBy(sliced, sec.GroupBy)
@@ -1344,6 +1410,12 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 	ret := returnedCount
 	if ret == 0 && len(doc.Records) > 0 {
 		ret = len(doc.Records)
+	}
+	if pag.ReturnedVar != "" && lookup != nil {
+		// P7: a computed returned count (e.g. one dataset record whose page also renders a distributions table).
+		if rf, ok := ValueToFloat(strings.TrimSpace(lookup(pag.ReturnedVar))); ok && rf >= 0 && rf < 2147483647 {
+			ret = int(math.Round(rf))
+		}
 	}
 	doc.Returned = &ret
 

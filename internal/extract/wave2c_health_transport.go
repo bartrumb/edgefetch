@@ -107,6 +107,11 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	if mode == "cms_data_json" {
+		// Migrated to the cms-data adapter's dslV2 spec (PRIMITIVES-RFC P7 autoColumns). The mode name stays so
+		// packs and manifests that still say `uses: legacy/cms_data_json` validate.
+		return formatAdapterDSLV2CompanionJSON("cms-data", []byte(trimmed), origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
 		return nil, false
@@ -116,8 +121,6 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 	switch mode {
 	case "nppes_npi_json":
 		doc, handled = wave2cHTFormatNPPESJSON(parsed, origURL)
-	case "cms_data_json":
-		doc, handled = wave2cHTFormatCMSDataJSON(parsed, origURL)
 	case "dailymed_list_json":
 		doc, handled = wave2cHTFormatDailyMedListJSON(parsed, origURL)
 	case "rxnorm_json":
@@ -649,113 +652,6 @@ func wave2cHTFormatNPPESJSON(parsed any, origURL string) (*DeclarativeFormattedD
 		doc.NextCursor = strconv.Itoa(len(recs))
 	}
 	return doc, true
-}
-
-// ── #96 CMS Data (Drupal/DKAN + data-api) JSON ───────────────────────────────────────────────────
-
-func wave2cHTFormatCMSDataJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch tv := parsed.(type) {
-	case map[string]any:
-		if waveCommonIsJSONError(tv, &wave2cHTJSONErrorOpts) {
-			return nil, false
-		}
-		// 1. DKAN datastore query: {"results": [...], "count": N, "schema": {...}}
-		if resArr, okRes := tv["results"].([]any); okRes {
-			if len(resArr) == 0 {
-				return nil, false
-			}
-			totalCount := len(resArr)
-			if c, okC := wave2cHTParseFloat(tv["count"]); okC && int(c) > totalCount {
-				totalCount = int(c)
-			}
-			return wave2cHTFormatFlatRowArray("cms-data", "CMS Provider Data Query", resArr, totalCount, origURL)
-		}
-		// 2. DKAN metastore item: {"identifier": "...", "title": "...", "description": "...", "distribution": [...]}
-		dsTitle := wave2cHTPlain(tv["title"], 240)
-		dsID := wave2cHTPlain(tv["identifier"], 80)
-		if dsTitle == "" || dsID == "" {
-			return nil, false
-		}
-		desc := wave2cHTStripInlineTags(jsonScalarToString(tv["description"]), 1500)
-		modified := wave2cHTNormalizeDate(jsonScalarToString(tv["modified"]))
-		publisher := ""
-		if pubMap, okPub := tv["publisher"].(map[string]any); okPub {
-			publisher = wave2cHTPlain(pubMap["name"], 120)
-		}
-		var bullets []string
-		bullets = append(bullets, "- **Dataset ID**: `"+dsID+"`")
-		if publisher != "" {
-			bullets = append(bullets, "- **Publisher**: "+publisher)
-		}
-		if modified != "" {
-			bullets = append(bullets, "- **Modified**: "+modified)
-		}
-		if acc := wave2cHTPlain(tv["accessLevel"], 40); acc != "" {
-			bullets = append(bullets, "- **Access Level**: "+acc)
-		}
-		var links []string
-		var distRows [][]string
-		if distArr, okD := tv["distribution"].([]any); okD {
-			for i, dItem := range distArr {
-				if i >= 10 {
-					break
-				}
-				dm, okDM := dItem.(map[string]any)
-				if !okDM {
-					continue
-				}
-				dFmt := wave2cHTFirstNonEmpty(wave2cHTPlain(dm["format"], 32), wave2cHTPlain(dm["mediaType"], 48))
-				dURL := SanitizeSchemaHTTPSURL(dm["downloadURL"], origURL)
-				if dURL != "" {
-					links = append(links, dURL)
-				}
-				if dFmt != "" || dURL != "" {
-					distRows = append(distRows, []string{wave2cHTFirstNonEmpty(dFmt, "file"), wave2cHTFirstNonEmpty(dURL, "-")})
-				}
-			}
-		}
-		rec := map[string]any{
-			"source":     "cms-data",
-			"identifier": dsID,
-			"title":      dsTitle,
-			"url":        "https://data.cms.gov/provider-data/dataset/" + url.PathEscape(dsID),
-		}
-		if publisher != "" {
-			rec["publisher"] = publisher
-		}
-		if modified != "" {
-			rec["modified"] = modified
-		}
-		blocks := []string{
-			"# " + escapeDeclMarkdownBrackets(dsTitle),
-			strings.Join(bullets, "\n"),
-		}
-		if desc != "" {
-			blocks = append(blocks, "## Description\n\n"+escapeDeclMarkdownBrackets(desc))
-		}
-		if len(distRows) > 0 {
-			blocks = append(blocks, "## Distributions\n\n"+formatDeclarativeGFMTable([]string{"Format", "Download URL"}, distRows))
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         dsTitle,
-			Description:   sliceRunesMax(desc, 260),
-			Author:        publisher,
-			PublishedTime: modified,
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Links:         links,
-			Records:       []map[string]any{rec},
-			Total:         wave2cHTIntPtr(1),
-			Returned:      wave2cHTIntPtr(1),
-			Truncated:     wave2cHTBoolPtr(false),
-		}, true
-	case []any:
-		if len(tv) == 0 {
-			return nil, false
-		}
-		return wave2cHTFormatFlatRowArray("cms-data", "CMS Data API Rows", tv, len(tv), origURL)
-	default:
-		return nil, false
-	}
 }
 
 func wave2cHTFormatFlatRowArray(source, title string, arr []any, totalCount int, origURL string) (*DeclarativeFormattedDoc, bool) {

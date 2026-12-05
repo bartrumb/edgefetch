@@ -1,0 +1,20 @@
+{
+  "adapterId": "cms-data",
+  "mode": "twin",
+  "inputUrl": "https://data.cms.gov/provider-data/dataset/xubh-q36u",
+  "expectedFetchUrl": "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/xubh-q36u",
+  "mockPayload": "{\"identifier\":\"xubh-q36u\",\"title\":\"Hospital General Information\",\"description\":\"<p>A list of all hospitals that have been registered with Medicare.</p><p>Ratings &amp; other details.</p>\",\"modified\":\"2026-10-15T08:00:00\",\"accessLevel\":\"public\",\"publisher\":{\"name\":\"Centers for Medicare & Medicaid Services (CMS)\"},\"distribution\":[{\"format\":\"csv\",\"mediaType\":\"text/csv\",\"downloadURL\":\"https://data.cms.gov/provider-data/sites/default/files/resources/xubh-q36u.csv\"},{\"mediaType\":\"application/json\",\"downloadURL\":\"http://data.cms.gov/provider-data/api/1/datastore/query/xubh-q36u/0\"}]}",
+  "expectTitleIncludes": "Hospital General Information",
+  "expectMarkdownIncludes": [
+    "xubh-q36u",
+    "Distributions",
+    "Ratings & other details"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"error\",\"message\":\"Dataset not found\"}"
+    }
+  ]
+}

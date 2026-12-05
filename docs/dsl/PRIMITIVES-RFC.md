@@ -364,7 +364,44 @@ Deliberate differences, which only show up off the fixtures:
 
 ### P7. Data-driven columns: `autoColumns`
 
-**Shape**
+> **Implemented**, narrower than the sketch below. Reference: [DSL-V2-RFC §3.3.3](../adapters/DSL-V2-RFC.md). Code: `internal/extract/dsl/auto_columns.go`; compiler `validateSectionAutoColumnsV2` in `hub/scripts/adapter-schema-and-docs.mjs`.
+>
+> - **Key sources:** `firstRowKeys`, `unionKeysFirstN` (`firstN` ≤ 50, default 5) and `labels`, which takes the keys of the `labelsPath` map that the first row has. A one-level `fallback` key source runs when the primary yields no keys. `labelsPath` also names headers for every source.
+> - **Order:** sorted, not source order. JSON objects decode to Go maps, so source key order does not survive decoding; sorting keeps output deterministic. `unionKeysFirstN` is first-seen order, with each row's keys visited sorted. `pinFirst` then moves keys to the front.
+> - **`exclude`:** `prefixes` and `keys` (≤ 16 each).
+> - **Caps:** `maxCols` ≤ 32 (default 8), `headerMaxChars` / `cellMaxChars` ≤ 1000 (defaults 64 / 160), `emptyValue` (default `-`). At most 512 keys are read per row.
+> - **`records`:** an object, not `true`. `keys: columns` keys each record by the column keys. `keys: row` uses every row key after `exclude`, sorted, up to `maxFields` (≤ 32) non-empty values. `maxChars` truncates values.
+> - **Enabling addition, `pagination.returnedVar`:** a var whose number becomes `{_returned}` and the page's `returned`. The CMS metastore detail page reports one record without a row section.
+> - **Deferred:** `from: headerRow` and the `headerRowMatrix` JSON source option (Census, Nasdaq Data Link). No migrated route needs them yet.
+> - **Agreement:** Go and the compiler share `internal/extract/dsl/testdata/auto_columns_validation_cases.json`, down to the message. The hub test also pins the limits to the Go constants. The fuzz target is `FuzzDSLAutoColumns`.
+>
+> **Migrations:** 4 twin routes, byte-identical against legacy goldens captured first on synthetic fixtures.
+>
+> - **`treasury-fiscal-data`** (`/services/api/fiscal_service/` and `/datasets/debt-to-the-penny`):
+>   - `from: labels` over `meta.labels`, pinning `record_date`, with a `firstRowKeys` fallback, 6 columns and `records: { keys: columns }`.
+>   - The dataset title from the URL slug is P2 `regex` steps plus a `lookup`.
+>   - The canonical `title`/`summary` shape is a second variant.
+> - **`cms-data`** (`/provider-data/api/`, `/data-api/v1/` and `/provider-data/dataset/{id}`):
+>   - `unionKeysFirstN` over the first 5 rows, excluding `:@` keys, 6 columns, 100-char cells and `records: { keys: row, maxFields: 12 }`.
+>   - The metastore item uses a fixed Distributions table and `pagination.returnedVar`.
+>
+> Both legacy mode names (`treasury_fiscal_json`, `cms_data_json`) stay compiled in and dispatch every shape to the dslV2 route. The Go formatters are deleted.
+>
+> **Deliberate differences on payloads the fixtures do not exercise:**
+>
+> - **Text:**
+>   - Cells and headers escape Markdown brackets.
+>   - Plain-text conversion is the DSL's (`stripTagsInlineLinear` plus the Stage 3 sanitizer), not `SanitizeSchemaPlainField`.
+>   - The metastore description strips tags inline instead of removing dangerous subtrees first.
+> - **Columns:**
+>   - When the first array element is not an object, the first *object* row supplies the keys. Legacy rejected the page.
+>   - Non-object elements do not count toward the 5-row union scan or the first-10 distributions.
+>   - A first row that is an empty object falls back or renders. Legacy Treasury rejected it.
+> - **Totals:** `meta.total-count` / `count` are rounded, not truncated.
+> - **Treasury title:** only the last URL path segment is tried for the dataset slug. Legacy walked back through earlier segments. The slug is not percent-decoded twice, and the host is the fallback title source.
+> - **Guard:** `rejectJsonError` replaces legacy's JSON-error check, so it also rejects `status` / `code` 4xx–5xx envelopes.
+
+**Shape (original sketch)**
 
 ```yaml
 sections:

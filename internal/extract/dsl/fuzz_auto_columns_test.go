@@ -1,0 +1,81 @@
+package dsl
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
+
+// FuzzDSLAutoColumns drives PRIMITIVES-RFC P7 `autoColumns` with arbitrary JSON bodies and specs. Every spec the
+// validator accepts runs over every body. Invariants: no panic; deterministic Markdown and records (key order
+// never depends on map iteration); a table never wider than `maxCols` (<= MaxAutoColumns); records never wider
+// than their cap; valid UTF-8 output.
+func FuzzDSLAutoColumns(f *testing.F) {
+	seeds := []struct{ body, ac string }{
+		{`{"meta":{"labels":{"a":"Ay","b":"Bee"}},"data":[{"b":2,"a":"x","c":null}]}`, `{"from":"labels","labelsPath":"meta.labels","pinFirst":["b"],"fallback":{"from":"firstRowKeys"},"maxCols":6,"records":{"keys":"columns"}}`},
+		{`{"data":[{":@id":1,"x":"<b>a|b</b>"},{"y":"[l](https://e.example/)"},{},7]}`, `{"from":"unionKeysFirstN","firstN":3,"exclude":{"prefixes":[":@"]},"records":{"keys":"row","maxFields":2,"maxChars":3}}`},
+		{`{"data":[{"k":{"nested":true},"j":[1,2]}]}`, `{"from":"firstRowKeys","emptyValue":"","cellMaxChars":1,"headerMaxChars":1}`},
+		{`{"labels":{"a":"\u200bA\n"},"data":[{"a":"é́"}]}`, `{"from":"labels","labelsPath":"labels","exclude":{"keys":["a"]},"fallback":{"from":"unionKeysFirstN"}}`},
+		{`{"data":[]}`, `{"from":"firstRowKeys"}`},
+		{`{"data":{"a":1}}`, `{"from":"firstRowKeys","maxCols":32}`},
+		{`[{"a":1}]`, `{"from":"firstRowKeys"}`},
+	}
+	for _, s := range seeds {
+		f.Add(s.body, s.ac)
+	}
+	f.Fuzz(func(t *testing.T, body, acJSON string) {
+		if len(body) > 1<<16 || len(acJSON) > 4096 {
+			return
+		}
+		var ac AutoColumnsSpec
+		if err := json.Unmarshal([]byte(acJSON), &ac); err != nil {
+			return
+		}
+		sec := SectionSpec{Heading: "Rows", ArrayPath: "data", Limit: 25, AutoColumns: &ac}
+		if ValidateSectionAutoColumns(sec) != "" {
+			return
+		}
+		spec := Spec{Source: SourceSpec{Kind: "json"}, Emit: EmitSpec{TitleTemplate: "T", Sections: []SectionSpec{sec}}}
+		in := Input{Body: body, URL: "https://example.com/"}
+		doc, ok := Execute(spec, in, ExecuteOptions{})
+		again, okAgain := Execute(spec, in, ExecuteOptions{})
+		if ok != okAgain || (ok && (doc.Markdown != again.Markdown || len(doc.Records) != len(again.Records))) {
+			t.Fatal("non-deterministic output")
+		}
+		if !ok || doc == nil {
+			return
+		}
+		if !utf8.ValidString(doc.Markdown) {
+			t.Fatal("invalid UTF-8 Markdown")
+		}
+		maxCols := ac.MaxCols
+		if maxCols <= 0 {
+			maxCols = DefaultAutoColumns
+		}
+		if _, after, found := strings.Cut(doc.Markdown, "## Rows\n\n"); found {
+			header, _, _ := strings.Cut(after, "\n")
+			if cols := strings.Count(header, " | ") + 1; cols > maxCols {
+				t.Fatalf("%d columns, cap %d: %q", cols, maxCols, header)
+			}
+		}
+		recCap := maxCols
+		if ac.Records != nil && ac.Records.Keys == "row" {
+			recCap = MaxAutoColumnsRecordFields
+		}
+		for i, rec := range doc.Records {
+			if len(rec) > recCap {
+				t.Fatalf("record has %d fields, cap %d", len(rec), recCap)
+			}
+			if !jsonEqual(rec, again.Records[i]) {
+				t.Fatalf("record %d differs between runs", i)
+			}
+		}
+	})
+}
+
+func jsonEqual(a, b any) bool {
+	ja, errA := json.Marshal(a)
+	jb, errB := json.Marshal(b)
+	return errA == nil && errB == nil && string(ja) == string(jb)
+}

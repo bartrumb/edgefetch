@@ -1,0 +1,169 @@
+[
+  {
+    "fixture": "data-api-rows.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CMS Data API Rows",
+      "markdown": "# CMS Data API Rows\n\n- **Rows**: 2 returned of 2\n\n## Records\n\n| Rndrng_NPI | Rndrng_Prvdr_Last_Org_Name | Rndrng_Prvdr_State_Abrvtn | Tot_Benes | Tot_Srvcs |\n| --- | --- | --- | --- | --- |\n| 1003000126 | Enkeshafi | MD | 42 | 105.5 |\n| 1003000134 | Cibull | IL | 0 | - |",
+      "records": [
+        {
+          "Rndrng_NPI": "1003000126",
+          "Rndrng_Prvdr_Last_Org_Name": "Enkeshafi",
+          "Rndrng_Prvdr_State_Abrvtn": "MD",
+          "Tot_Benes": "42",
+          "Tot_Srvcs": "105.5",
+          "source": "cms-data"
+        },
+        {
+          "Rndrng_NPI": "1003000134",
+          "Rndrng_Prvdr_Last_Org_Name": "Cibull",
+          "Rndrng_Prvdr_State_Abrvtn": "IL",
+          "Tot_Benes": "0",
+          "source": "cms-data"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "data-api-rows.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "dataset-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hospital General Information",
+      "description": "A list of all hospitals that have been registered with Medicare. Ratings \u0026 other details.",
+      "author": "Centers for Medicare \u0026 Medicaid Services (CMS)",
+      "publishedTime": "2026-10-15",
+      "markdown": "# Hospital General Information\n\n- **Dataset ID**: `xubh-q36u`\n- **Publisher**: Centers for Medicare \u0026 Medicaid Services (CMS)\n- **Modified**: 2026-10-15\n- **Access Level**: public\n\n## Description\n\nA list of all hospitals that have been registered with Medicare. Ratings \u0026 other details.\n\n## Distributions\n\n| Format | Download URL |\n| --- | --- |\n| csv | https://data.cms.gov/provider-data/sites/default/files/resources/xubh-q36u.csv |\n| application/json | - |",
+      "links": [
+        "https://data.cms.gov/provider-data/sites/default/files/resources/xubh-q36u.csv"
+      ],
+      "records": [
+        {
+          "identifier": "xubh-q36u",
+          "modified": "2026-10-15",
+          "publisher": "Centers for Medicare \u0026 Medicaid Services (CMS)",
+          "source": "cms-data",
+          "title": "Hospital General Information",
+          "url": "https://data.cms.gov/provider-data/dataset/xubh-q36u"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "dataset-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "datastore-query.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CMS Provider Data Query",
+      "markdown": "# CMS Provider Data Query\n\n- **Rows**: 3 returned of 5384\n\n## Records\n\n| city | facility_id | facility_name | state | address | county_name |\n| --- | --- | --- | --- | --- | --- |\n| Dothan | 010001 | Southeast Health Medical Center | AL | - | - |\n| Boaz | 010005 | Marshall Medical Centers | AL | 2505 U S Highway 431 North | Marshall |\n| Florence | 010006 | North Alabama Medical Center | AL | 1701 Veterans Drive, North Alabama Medical Center Campus, Outpatient Rehabilitation Building, Second | Lauderdale |",
+      "records": [
+        {
+          "city": "Dothan",
+          "facility_id": "010001",
+          "facility_name": "Southeast Health Medical Center",
+          "source": "cms-data",
+          "state": "AL"
+        },
+        {
+          "address": "2505 U S Highway 431 North",
+          "city": "Boaz",
+          "county_name": "Marshall",
+          "facility_id": "010005",
+          "facility_name": "Marshall Medical Centers",
+          "source": "cms-data",
+          "state": "AL",
+          "zip_code": "35957"
+        },
+        {
+          "address": "1701 Veterans Drive, North Alabama Medical Center Campus, Outpatient Rehabilitation Building, Second Floor East Wing Suite 200",
+          "city": "Florence",
+          "county_name": "Lauderdale",
+          "emergency_services": "Yes",
+          "facility_id": "010006",
+          "facility_name": "North Alabama Medical Center",
+          "hospital_overall_rating": "2",
+          "hospital_ownership": "Proprietary",
+          "hospital_type": "Acute Care Hospitals",
+          "services_note": "Comprehensive outpatient rehabilitation facility services including physical therapy, occupational therapy and speech pathology",
+          "source": "cms-data",
+          "state": "AL",
+          "telephone_number": "(256) 768-8400"
+        }
+      ],
+      "total": 5384,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "datastore-query.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "National Downloadable File",
+      "description": "The National Downloadable File contains information about physicians and other clinicians enrolled in Medicare.",
+      "author": "Centers for Medicare \u0026 Medicaid Services (CMS)",
+      "publishedTime": "2026-11-01",
+      "markdown": "# National Downloadable File\n\n- **Dataset ID**: `mj5m-pzi6`\n- **Publisher**: Centers for Medicare \u0026 Medicaid Services (CMS)\n- **Modified**: 2026-11-01\n- **Access Level**: public\n\n## Description\n\nThe National Downloadable File contains information about physicians and other clinicians enrolled in Medicare.\n\n## Distributions\n\n| Format | Download URL |\n| --- | --- |\n| csv | https://data.cms.gov/provider-data/sites/default/files/resources/mj5m-pzi6.csv |",
+      "links": [
+        "https://data.cms.gov/provider-data/sites/default/files/resources/mj5m-pzi6.csv"
+      ],
+      "records": [
+        {
+          "identifier": "mj5m-pzi6",
+          "modified": "2026-11-01",
+          "publisher": "Centers for Medicare \u0026 Medicaid Services (CMS)",
+          "source": "cms-data",
+          "title": "National Downloadable File",
+          "url": "https://data.cms.gov/provider-data/dataset/mj5m-pzi6"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-pqdc-spa-shell",
+    "ok": false
+  }
+]

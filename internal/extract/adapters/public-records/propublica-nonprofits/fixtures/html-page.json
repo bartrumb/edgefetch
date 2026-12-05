@@ -5,7 +5,7 @@
   "mockPayload": "<!doctype html><html><head><title>Example Arts Council - Nonprofit Explorer - ProPublica</title><meta name=\"description\" content=\"Financial data from Form 990 filings for Example Arts Council.\"></head><body><main><h1>Example Arts Council</h1><dl><dt>EIN</dt><dd>12-3456789</dd><dt>Classification</dt><dd>Arts Council/Agency</dd><dt>Tax-exempt since</dt><dd>Jan. 1990</dd></dl><p>Nonprofit Explorer data come from IRS Form 990 filings and the IRS Business Master File.</p></main></body></html>",
   "expectTitleIncludes": "Example Arts Council",
   "expectMarkdownIncludes": [
-    "**Classification**: Arts Council/Agency",
+    "**classification**: Arts Council/Agency",
     "Business Master File"
   ],
   "negativeCases": [

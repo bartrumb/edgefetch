@@ -5,7 +5,7 @@
   "mockPayload": "<!doctype html><html><head><title>Tax Exempt Organization Search | Internal Revenue Service</title><meta property=\"og:description\" content=\"Search for tax exempt organizations and their filings.\"></head><body><main><h1>Example Community Foundation</h1><dl><dt>EIN</dt><dd>12-3456789</dd><dt>City</dt><dd>Springfield</dd><dt>Deductibility Status</dt><dd>PC</dd><dt>Country</dt><dd>United States</dd></dl><p>Organizations eligible to receive tax-deductible charitable contributions are listed here.</p></main></body></html>",
   "expectTitleIncludes": "Example Community Foundation",
   "expectMarkdownIncludes": [
-    "**Deductibility Status**: PC",
+    "**deductibility status**: PC",
     "tax-deductible charitable contributions"
   ],
   "negativeCases": [

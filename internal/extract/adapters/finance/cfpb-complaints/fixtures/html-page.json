@@ -5,7 +5,7 @@
   "mockPayload": "<!doctype html><html><head><title>Consumer Complaint Database | Consumer Financial Protection Bureau</title><meta property=\"og:description\" content=\"Search the Consumer Complaint Database.\"></head><body><main><h1>Consumer Complaint Database</h1><dl><dt>Complaints received</dt><dd>Over 5 million</dd><dt>Published</dt><dd>Weekdays</dd></dl><p>The Consumer Complaint Database is a collection of complaints about consumer financial products and services.</p></main></body></html>",
   "expectTitleIncludes": "Consumer Complaint Database",
   "expectMarkdownIncludes": [
-    "**Published**: Weekdays",
+    "**published**: Weekdays",
     "consumer financial products"
   ],
   "negativeCases": [

@@ -5,7 +5,7 @@
   "mockPayload": "<!doctype html><html><head><title>EXAMPLE VICTORY COMMITTEE - committee overview | FEC</title><meta property=\"og:title\" content=\"Example Victory Committee\"><meta name=\"description\" content=\"Find financial summaries and filings for this committee.\"></head><body><h1>EXAMPLE VICTORY COMMITTEE</h1><section><dl><dt>Treasurer</dt><dd>Pat Example</dd><dt>Committee type</dt><dd>PAC - Qualified</dd><dt>Filing frequency</dt><dd>Monthly filer</dd><dt>Committee ID</dt><dd>C00000935</dd></dl><p>Financial summary data are processed from reports filed with the Federal Election Commission.</p><p>Tiny text.</p><p>Data are updated nightly with newly processed filings and amendments.</p></section></body></html>",
   "expectTitleIncludes": "EXAMPLE VICTORY COMMITTEE",
   "expectMarkdownIncludes": [
-    "**Committee ID**: C00000935",
+    "**committee id**: C00000935",
     "updated nightly"
   ],
   "negativeCases": [

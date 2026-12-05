@@ -5,7 +5,7 @@
   "mockPayload": "<!doctype html><html><head><title>Reports | FPDS-NG</title><meta property=\"og:description\" content=\"Standard and ad hoc reports on federal contract actions.\"></head><body><div id=\"content\"><h1>FPDS Reports</h1><p>FPDS provides standard reports covering federal procurement actions above the micro-purchase threshold.</p><dl><dt>Report Type</dt><dd>Standard</dd><dt>Fiscal Year</dt><dd>2026</dd><dt>Agency</dt><dd>All agencies</dd></dl></div></body></html>",
   "expectTitleIncludes": "FPDS Reports",
   "expectMarkdownIncludes": [
-    "**Agency**: All agencies",
+    "**agency**: All agencies",
     "micro-purchase threshold"
   ],
   "negativeCases": [

@@ -499,10 +499,78 @@ sections:
 
 ### P12. XML tree mode and tree flatten (lowest priority)
 
+> **Implemented: `xml.mode: tree`** (as shipped). Reference: [DSL-V2-RFC §3.1.3](../adapters/DSL-V2-RFC.md). Code: `internal/extract/dsl/xml_tree.go`; compiler `validateXmlTreeV2` in `hub/scripts/adapter-schema-and-docs.mjs`. `flattenTree` is not implemented: no migrated route needed it.
+
+The proposal:
+
 - **`xml.mode: tree`:** bounded XML-to-JSON (`@attr`, `#text`, `#tag`, repeated elements become arrays, depth ≤ 24) so every JSON feature applies.
 - **`flattenTree {childrenPath, maxDepth ≤ 4, depthField}`:** flattens nested children into rows with a depth field.
 
 **Unlocks:** DailyMed SPL, MedlinePlus, DBLP, ECFR; possibly AEM later. About 4–7 routes in the sample.
+
+**As shipped:**
+
+```yaml
+source:
+  kind: xml
+  xml:
+    mode: tree
+    requireAnyTags: [ nlmSearchResult ]
+    tree:
+      foldCase: true                 # lower-case element and attribute keys
+      namespaces: { dc: "http://purl.org/dc/elements/1.1/" }   # bound prefix -> `dc:creator`; others use the local name
+      alwaysArray: [ document ]      # keys that are arrays even when single
+      mixedText: { content: "" }     # flatten all descendant text, joined with the separator
+      keyAttr: { content: name }     # <content name="title"> is keyed `title`
+      select:
+        docs: { tags: [ document ], maxItems: 1000 }   # outermost matches in document order, with `#tag`
+      maxBytes: 2097152              # also maxDepth, maxNodes, maxAttrs
+```
+
+- **Mapping:** the document element is written under its own key. A leaf without attributes is its text (untrimmed). An element with attributes or children is an object: `@attr` keys, `#text` for direct text that is not whitespace-only, and child keys. Repeated siblings become arrays in document order.
+- **Additions to the proposal**, each needed by a migrated route and generic beyond it:
+  - `keyAttr`: name/value vocabularies key elements by an attribute (MedlinePlus `<content name="FullSummary">`, Solr `<str name="id">`, property lists `<entry key="...">`).
+  - `select`: polymorphic record lists (DBLP `article` / `inproceedings` / `phdthesis` / ...) become one list of objects with `#tag`, read by sections with `arrayPath`.
+  - `mixedText`: inline markup inside a text field (`<title>A <i>b</i></title>`, highlighted search snippets) becomes one string.
+- **Security bounds:**
+  - `encoding/xml` with no entity map: the five predefined entities and character references decode; any other reference stays literal.
+  - A DOCTYPE, or any other `<!...>` declaration, rejects the document. No DTD is read, so there is no external entity resolution (XXE) and no entity expansion (billion laughs).
+  - A non-UTF-8 encoding declaration stops the parse. A syntax error keeps what was read before it, like the legacy token loops.
+  - `maxBytes` ≤ 4 MiB (default 2 MiB, larger bodies rejected); `maxDepth` ≤ 32 (default 24, deeper subtrees skipped); `maxNodes` ≤ 50,000 (default 20,000, parsing stops); `maxAttrs` ≤ 64 per element (default 32); names ≤ 128 bytes; ≤ 64 names per list or map; ≤ 16 namespaces; ≤ 8 selects, `maxItems` ≤ 1,000 (default 500); separators ≤ 8 bytes.
+  - Conversion is iterative over the depth-bounded tree, so no recursion depth depends on input.
+- **Agreement:** Go and the compiler share `internal/extract/dsl/testdata/xml_tree_validation_cases.json`, down to the message. The hub test pins the limits to the Go constants. The fuzz target is `FuzzDSLXMLTree`.
+
+> **Migrations:** 2 twin routes, byte-identical against legacy goldens captured first on synthetic fixtures. Both legacy mode names (`medlineplus_xml`, `dblp_xml`) stay compiled in and dispatch to the dslV2 routes. Their Go formatters are deleted.
+>
+> - **`medlineplus`** (`wsearch.nlm.nih.gov/ws/query`): `keyAttr` + `mixedText` turn each `<document>` into `{title, organizationname, fullsummary, snippet, @url}`; a `collection` keeps the first 25 documents with a title or full summary; total is `math max` of `<count>` and the kept length.
+> - **`dblp`** (`/rec/*.xml`): `select` lists the publication records of every kind; P4 `each` builds the author list, P1 `recordTypes` keeps it an array.
+>
+> **Not migrated (reason):** the other `xml-feed-namespaces` entry points cannot be byte-identical yet.
+>
+> - `cbo_rss_xml`, `gao_rss_xml`: legacy scans up to 200 `<item>`/`<entry>` blocks as text, counts every raw block ("Feed Items") and collects links from all 200, but emits 25 rows. The DSL has no separate uncapped count and link list.
+> - `cisa_advisories_rss`, `exploit_db_rss`: the CVE list is every regex match in title and raw description (≤ 10), upper-cased and deduped into an array. `regex` has no find-all-to-array mode. `NextCursor` depends on another `<item` after the 25-row cap.
+> - `chocolatey_xml`: ranks entries by `isLatestVersion`, then stable before prerelease, then version. P9 `sort.type: version` covers only the last key; the rank-then-version order is an open gap (also needed by snapcraft).
+> - `edge_cloud_changelog_xml`, `medium_rss_xml`, `newsletter_rss_xml`, `newswire_rss_xml`, `npr_pbs_rss_xml`: each field takes whichever candidate tag (`pubDate` / `published` / `updated` / ...) comes first in document order; `coalesce` uses a fixed priority. The feed total also counts titled items past the 25-row cap.
+> - `dailymed_spl_xml`: section bodies are cut at 2,400 raw bytes of text runs before whitespace collapse and the 1,200-character cap; the DSL cuts after cleanup.
+> - `fpds_atom_xml`: PIID, signed date, amount and agency are the first descendant with that local name at any depth (award and IDV records nest differently); paths have no recursive descent. Any XML error fails the whole document.
+> - `google_shopping_feed_xml`: parses `g:price` / `g:sale_price` into an amount plus a currency from the code or symbol, with the sale price inheriting the currency; matches the literal `g:` prefix, not the namespace.
+> - `kml_placemarks`: stays in Go (section 5): its own tokenizer that skips heavy geometry, Folder ancestry and lat/lon reordering.
+> - `ofac_sdn_xml`: keeps only complete `<sdnEntry>` blocks of a Range-cut file and reports the cut tail; the tree closes a partial last entry and keeps it.
+> - `bigcommerce_sitemap` (catalog): returns typed catalog records, handles `urlset` vs `sitemapindex`, and needs `parse-json-in-string`.
+>
+> **Deliberate differences on payloads the fixtures do not exercise:**
+>
+> - **Both:**
+>   - A DOCTYPE (or other `<!...>` declaration) rejects the payload. The legacy decoders skipped it.
+>   - Text cleanup is the DSL's (`stripTags` plus the Stage 3 sanitizer), not `SanitizeSchemaPlainField`: `<` and `>` in text are not re-escaped as `&lt;` / `&gt;`, and unsafe Markdown links are not neutralized first in table cells. MedlinePlus strips `<script>` / `<style>` blocks with a `regex` step; other dangerous subtrees (`iframe`, `object`, ...) lose only their tags.
+>   - Field filters test the raw values: an element whose text is only markup (`&lt;b&gt;&lt;/b&gt;`) counts as present.
+>   - Over-long element names (> 128 bytes), more than 64 attributes, more than 20,000 elements or nesting deeper than 24 are cut by the tree bounds.
+> - **MedlinePlus:** a `<content>` element with attributes other than `name`, or a second non-empty title, is read through `[*]` (first non-empty raw value), not the legacy first non-empty *cleaned* value. A `<count>` above 2,147,483,647 is capped there. Text split across many runs is not cut at 3,000 bytes before cleaning.
+> - **DBLP:**
+>   - The author list is `author` elements, or `editor` elements when there is no author; legacy merged both in document order.
+>   - The venue is the first of `booktitle`, `journal`, `school`, `publisher` in that order; legacy took whichever came first in the document.
+>   - A record title that is only dots is dropped; legacy kept the remainder after removing one trailing dot.
+>   - Elements nested inside fields (other than inline markup in a title, which both drop) are not read as fields. Legacy read the most recently opened element at any depth inside a record.
 
 ---
 

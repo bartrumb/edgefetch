@@ -774,6 +774,26 @@ func formatYotpoReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 	return formatReviewsCommon(title, avgRating, totalCount, reviews, truncated), true
 }
 
+// formatAdapterDSLV2XMLRoute runs the first `dslV2` twin route of a registered adapter whose spec reads an XML
+// source. Legacy XML mode names kept for migrated routes use it when the adapter's first dslV2 route reads another
+// format (dblp: the JSON search API route comes before the record XML route).
+func formatAdapterDSLV2XMLRoute(adapterID string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		if spec := m.Routes[i].DSLV2; spec != nil && spec.Source.Kind == "xml" {
+			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
+		}
+	}
+	return nil, false
+}
+
 // formatAdapterDSLV2HostRouteJSON runs the first `dslV2` twin route of a registered adapter whose match lists
 // host. Legacy mode names kept for migrated routes use it when the adapter's first dslV2 route serves another host.
 func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {

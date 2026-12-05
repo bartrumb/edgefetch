@@ -162,6 +162,11 @@ func FormatWave2cHealthTransportTextDoc(mode string, rawBody string, params map[
 	if !IsWave2cHealthTransportTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave2cHTMaxJSONBytes {
 		return nil, false
 	}
+	if mode == "medlineplus_xml" {
+		// Migrated to the medlineplus adapter's dslV2 spec (PRIMITIVES-RFC P12 XML tree). The mode name stays so
+		// packs and manifests that still say `uses: legacy/medlineplus_xml` validate.
+		return formatAdapterDSLV2XMLRoute("medlineplus", []byte(rawBody), origURL)
+	}
 	cleanRaw := strings.TrimSpace(strings.TrimPrefix(stripInvisibleAndNUL(rawBody), "\ufeff"))
 	if cleanRaw == "" || cleanRaw[0] != '<' {
 		return nil, false
@@ -175,8 +180,6 @@ func FormatWave2cHealthTransportTextDoc(mode string, rawBody string, params map[
 	switch mode {
 	case "dailymed_spl_xml":
 		doc, handled = wave2cHTFormatDailyMedSPLXML(cleanRaw, params, origURL)
-	case "medlineplus_xml":
-		doc, handled = wave2cHTFormatMedlinePlusXML(cleanRaw, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1397,196 +1400,6 @@ func wave2cHTFormatMedlinePlusConnectJSON(parsed any, origURL string) (*Declarat
 		Returned:    wave2cHTIntPtr(len(recs)),
 		Truncated:   wave2cHTBoolPtr(truncated),
 	}, true
-}
-
-func wave2cHTFormatMedlinePlusXML(rawXML string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	dec := xml.NewDecoder(strings.NewReader(rawXML))
-	dec.Strict = false
-
-	type mlpDoc struct {
-		url     string
-		title   string
-		org     string
-		summary string
-		snippet string
-	}
-	var (
-		isRoot      bool
-		inTerm      bool
-		inCount     bool
-		inDocument  bool
-		inContent   bool
-		contentName string
-		termBuf     strings.Builder
-		countBuf    strings.Builder
-		valBuf      strings.Builder
-		curDoc      mlpDoc
-		docs        []mlpDoc
-		tokens      int
-	)
-
-	for {
-		tok, err := dec.Token()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			break
-		}
-		tokens++
-		if tokens > wave2cHTMaxXMLTokens {
-			break
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			name := strings.ToLower(t.Name.Local)
-			switch name {
-			case "nlmsearchresult":
-				isRoot = true
-			case "term":
-				if isRoot && !inDocument {
-					inTerm = true
-					termBuf.Reset()
-				}
-			case "count":
-				if isRoot && !inDocument {
-					inCount = true
-					countBuf.Reset()
-				}
-			case "document":
-				if isRoot && len(docs) < wave2cHTMaxRecords {
-					inDocument = true
-					curDoc = mlpDoc{}
-					for _, a := range t.Attr {
-						if strings.EqualFold(a.Name.Local, "url") {
-							curDoc.url = SanitizeSchemaHTTPSURL(a.Value, origURL)
-						}
-					}
-				}
-			case "content":
-				if inDocument {
-					inContent = true
-					contentName = ""
-					valBuf.Reset()
-					for _, a := range t.Attr {
-						if strings.EqualFold(a.Name.Local, "name") {
-							contentName = strings.ToLower(strings.TrimSpace(a.Value))
-						}
-					}
-				}
-			}
-		case xml.EndElement:
-			name := strings.ToLower(t.Name.Local)
-			switch name {
-			case "term":
-				inTerm = false
-			case "count":
-				inCount = false
-			case "content":
-				if inContent {
-					cleanVal := wave2cHTStripInlineTags(valBuf.String(), 800)
-					switch contentName {
-					case "title":
-						if curDoc.title == "" {
-							curDoc.title = cleanVal
-						}
-					case "organizationname":
-						if curDoc.org == "" {
-							curDoc.org = cleanVal
-						}
-					case "fullsummary":
-						if curDoc.summary == "" {
-							curDoc.summary = cleanVal
-						}
-					case "snippet":
-						if curDoc.snippet == "" {
-							curDoc.snippet = cleanVal
-						}
-					}
-					inContent = false
-				}
-			case "document":
-				if inDocument {
-					if curDoc.title != "" || curDoc.summary != "" {
-						docs = append(docs, curDoc)
-					}
-					inDocument = false
-				}
-			}
-		case xml.CharData:
-			txt := string(t)
-			if inTerm && termBuf.Len() < 160 {
-				termBuf.WriteString(txt)
-			} else if inCount && countBuf.Len() < 32 {
-				countBuf.WriteString(txt)
-			} else if inContent && valBuf.Len() < 3000 {
-				valBuf.WriteString(txt)
-			}
-		}
-	}
-
-	if !isRoot || len(docs) == 0 {
-		return nil, false
-	}
-	term := SanitizeSchemaPlainField(termBuf.String(), 120)
-	totalCount := len(docs)
-	if cnt, errC := strconv.Atoi(strings.TrimSpace(countBuf.String())); errC == nil && cnt > totalCount {
-		totalCount = cnt
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-	for _, d := range docs {
-		sum := wave2cHTFirstNonEmpty(d.summary, d.snippet)
-		rec := map[string]any{
-			"source": "medlineplus",
-			"title":  d.title,
-		}
-		if d.url != "" {
-			rec["url"] = d.url
-			if !seenLinks[d.url] {
-				seenLinks[d.url] = true
-				links = append(links, d.url)
-			}
-		}
-		if d.org != "" {
-			rec["organization"] = d.org
-		}
-		if sum != "" {
-			rec["summary"] = sliceRunesMax(sum, 260)
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2cHTFirstNonEmpty(d.title, "-"),
-			wave2cHTFirstNonEmpty(d.org, "-"),
-			wave2cHTFirstNonEmpty(sliceRunesMax(sum, 140), "-"),
-		})
-	}
-	title := "MedlinePlus Health Topics"
-	if term != "" {
-		title = "MedlinePlus Search: " + term
-	}
-	truncated := totalCount > len(recs)
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Results**: %d returned of %d", len(recs), totalCount),
-		"## Topics\n\n" + formatDeclarativeGFMTable([]string{"Topic", "Organization", "Summary"}, rows),
-	}
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2cHTIntPtr(totalCount),
-		Returned:  wave2cHTIntPtr(len(recs)),
-		Truncated: wave2cHTBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── #100 CDC/HealthData & #117 BTS Socrata JSON ──────────────────────────────────────────────────

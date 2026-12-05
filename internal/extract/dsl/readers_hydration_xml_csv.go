@@ -832,6 +832,14 @@ func readXMLSource(input Input, spec *XMLFeedSpec, opts ExecuteOptions) (*stage1
 		}
 	}
 
+	if spec.Mode == "tree" {
+		rootObj, okTree := readXMLTree(clean, spec.Tree)
+		if !okTree {
+			return nil, false
+		}
+		return &stage1Result{rootObj: rootObj}, true
+	}
+
 	if spec.Mode == "jats_article" {
 		title := sanitizeMetaField(extractXMLTagText(clean, "article-title"), opts.Sanitizer)
 		if title == "" {

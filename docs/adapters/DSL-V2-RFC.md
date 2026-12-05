@@ -71,6 +71,7 @@ Because **Stage 2** operates on normalized bounded values (`null | bool | number
 | **Namespaced XML / RSS / Atom / JATS** (`#15`, 35 routes) | `xmlFeed: { itemTags, namespaces, fields }` | Prefix-aware tag & attribute reader (`dc:creator`, `atom:link@href`, `media:content@url`, JATS `<sec>/<p>`) producing the same `[]map[string]Value` rows for Stage 2. |
 | **Bounded CSV / TSV reader** (`#18`, 12 routes) | `delimited: { sep: ","\|"\t", header: true, maxRows }` | RFC 4180 streaming row reader (`maxRows <= 1000`, `maxBytes <= 2 MiB`) feeding Stage 2 array/table ops. |
 | **HTML inside a JSON string field** ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P13) | `json: { htmlFragments: [{ path, maxBytes, selectAll, tables, dlKv }] }` | Runs the HTML source's bounded `selectAll` / `tables` / `dlKv` over HTML stored in a JSON string and writes each named result into the root object (§3.1.2). At most 4 fragments, 16 outputs each, 2 MiB parsed per spec. |
+| **XML as a JSON-like tree** ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P12) | `xml: { mode: tree, tree: { foldCase, namespaces, alwaysArray, mixedText, keyAttr, select } }` | Bounded XML-to-JSON (`@attr`, `#text`, repeated elements as arrays) so every JSON feature applies (§3.1.3). No DTDs (DOCTYPE rejects), no entity expansion; ≤ 4 MiB, depth ≤ 32, ≤ 50,000 elements. |
 
 #### 3.1.1 Path expressions (`[-1]`, `[*]`, `*`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P5)
 
@@ -126,6 +127,44 @@ dslV2:
 - **Outputs:** names must be identifiers (≤ 64 chars), unique across the spec, and at most 16 per fragment. `kv` tables and `dlKv` keep document order for `kvTables`. The parsed root shared by variant predicates is copied, never written.
 - **Budget:** at most 4 fragments and 2 MiB parsed per spec. A fragment that would exceed the remaining budget is cut to it, and later fragments write nothing.
 - **Validation:** `dsl.ValidateHTMLFragments` (Go) and `validateJsonHtmlFragmentsV2` (compiler) return the same messages and share `internal/extract/dsl/testdata/html_fragments_validation_cases.json`.
+
+#### 3.1.3 XML as a JSON-like tree (`source.xml.mode: tree`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P12)
+
+The feed modes (`items`, `items_table`, `jats_article`) read fixed item and field tags. Tree mode turns the whole document into the same values the JSON source produces (`map[string]any`, `[]any`, `string`), so paths, `each`, collections, conditions and sections read XML exactly like JSON:
+
+```yaml
+dslV2:
+  source:
+    kind: xml
+    xml:
+      mode: tree
+      requireAnyTags: [ nlmSearchResult ]   # optional 64 KiB "<tag" probe, as in the other modes
+      tree:
+        foldCase: true                      # lower-case element and attribute keys
+        keyAttr: { content: name }          # <content name="title">..</content> is written as "title"
+        mixedText: { content: "" }          # flatten descendants' text, joined with the separator
+        alwaysArray: [ title, author ]      # these keys are arrays even when they occur once
+        namespaces: { dc: "http://purl.org/dc/elements/1.1/" }   # bound prefixes stay in keys: dc:creator
+        select:
+          docs: { tags: [ document ], maxItems: 1000 }          # outermost matches, in document order -> root.docs
+  collections:
+    kept: { arrayPath: docs, limit: 25 }
+  emit:
+    sections:
+      - { heading: Topics, arrayPath: kept, columns: [ { header: Topic, template: "{title}" } ] }
+```
+
+- **Mapping:**
+  - the document element is written under its own key (`<rss>` -> `rss`);
+  - a leaf element without attributes is its text, entity-decoded and untrimmed;
+  - an element with attributes or children is an object: attributes are `@name`, direct text that is not whitespace-only is `#text`, children are keys;
+  - repeated sibling keys become an array in document order (`alwaysArray` forces it for single children);
+  - an element key is its local name, or `prefix:local` when `namespaces` binds the prefix to the element's namespace URI; `xmlns` declarations are dropped.
+- **`keyAttr`** keys an element by one of its attributes, for name/value vocabularies (`<content name="...">`, Solr `<str name="...">`). The attribute is dropped. A value that is not a valid key keeps the element name and the attribute. `mixedText` and `select.tags` match the element name; `alwaysArray` matches the resulting key.
+- **`select`** writes the outermost descendants whose name is in `tags` into the root under the output name, each as an object carrying `#tag` (a text leaf becomes `{"#tag", "#text"}`). It flattens polymorphic record lists (DBLP `article` / `inproceedings` / `phdthesis`) into one list.
+- **Safety:** `encoding/xml` with no entity map: only the five predefined entities and character references decode, and other references stay literal (`&foo;`). A DOCTYPE or any other `<!...>` declaration rejects the document, so no DTD is read: no external entities, no entity expansion. A non-UTF-8 encoding declaration stops the parse. A syntax error keeps what was read before it.
+- **Bounds:** `maxBytes` (default 2 MiB, max 4 MiB; larger bodies are rejected), `maxDepth` (default 24, max 32; deeper subtrees are skipped), `maxNodes` (default 20,000, max 50,000; parsing stops), `maxAttrs` (default 32, max 64 per element), names ≤ 128 bytes, ≤ 64 entries in `alwaysArray` / `mixedText` / `keyAttr` / each `select.tags`, ≤ 16 namespaces, ≤ 8 selects with `maxItems` ≤ 1,000 (default 500), separators ≤ 8 bytes. Conversion is iterative.
+- **Validation:** `dsl.ValidateXMLTree` (Go) and `validateXmlTreeV2` (compiler) return the same messages and share `internal/extract/dsl/testdata/xml_tree_validation_cases.json`. Tree mode takes only `requireAnyTags` and `tree`; the feed-mode keys are rejected with it. The fuzz target is `FuzzDSLXMLTree`.
 
 ### 3.2 Stage 2 — Guards, Scalar Ops, Formatters & Collection Ops
 | Group | Primitives | Hard Bounds & Behavior |

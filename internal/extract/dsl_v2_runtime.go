@@ -628,9 +628,12 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	}
 	if xm := spec.Source.XML; xm != nil {
 		switch xm.Mode {
-		case "", "items", "items_table", "jats_article":
+		case "", "items", "items_table", "jats_article", "tree":
 		default:
 			return fmt.Errorf("%s.source.xml.mode %q is invalid", scope, xm.Mode)
+		}
+		if msg := dsl.ValidateXMLTree(xm); msg != "" {
+			return fmt.Errorf("%s.%s", scope, msg)
 		}
 		if xm.MaxItems < 0 || xm.MaxItems > dsl.MaxXMLItems {
 			return fmt.Errorf("%s.source.xml.maxItems (%d) out of range 0..%d", scope, xm.MaxItems, dsl.MaxXMLItems)
@@ -747,7 +750,8 @@ func dslSpecHasNonJatsXMLSource(spec dsl.Spec, depth int) bool {
 	if depth > 5 {
 		return false
 	}
-	if spec.Source.Kind == "xml" && (spec.Source.XML == nil || spec.Source.XML.Mode != "jats_article") {
+	// Feed-item modes run the full Markdown sanitizer; `jats_article` and `tree` (JSON-like values) do not.
+	if spec.Source.Kind == "xml" && (spec.Source.XML == nil || (spec.Source.XML.Mode != "jats_article" && spec.Source.XML.Mode != "tree")) {
 		return true
 	}
 	for _, v := range spec.Variants {

@@ -30,6 +30,13 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"yext_locator", "commerce-social/yext-locator", []string{"answers-modules.json"}, func(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatWave2aJSONPublic(mode, raw, origURL, nil)
 		}},
+		// Site-search widget companion modes (PRIMITIVES-RFC P10 policy).
+		{"bloomreach_discovery", "commerce-social/bloomreach-discovery", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"constructor_io", "commerce-social/constructor-io", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"coveo", "developer/coveo", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"klevu", "commerce-social/klevu", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"algolia_search", "developer/algolia", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"searchspring_search", "commerce-social/searchspring", []string{"default.json"}, formatWave2aJSONModeForTest},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

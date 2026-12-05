@@ -25,8 +25,122 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    uses: legacy/coveo
-    justification: "Extracts free-text query terms from arbitrary request URL query params without restricting route matching; shared with platform_twins.go."
+    # The coveo jsonMode (platform companion twin) runs this same spec (PRIMITIVES-RFC P10 policy).
+    dslV2:
+      variants:
+        - when: { isArray: results }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectWhen:
+                - { field: meta.responseCode, op: gte, num: 400 }
+              requireVars: [ docTitle ]
+            source: { kind: json }
+            collections:
+              items:
+                arrayPath: results
+                filter:
+                  any:
+                    - { field: title, op: truthy }
+                    - { field: clickUri, op: truthy }
+                    - { field: printableUri, op: truthy }
+                    - { field: uri, op: truthy }
+                    - { field: uniqueId, op: truthy }
+            vars:
+              query: { queryParams: [ q, query, term, search, keyword ], sliceMax: 200, trim: true }
+              rawLen: { lenOf: results }
+              totalNum: { paths: [ totalCount ], steps: [ { op: regex, pattern: '^([0-9]+)(?:\.[0-9]+)?$', mode: capture, group: 1 } ] }
+              totalFiltered: { paths: [ totalCountFiltered ], steps: [ { op: regex, pattern: '^([0-9]+)(?:\.[0-9]+)?$', mode: capture, group: 1 } ] }
+              total: { coalesceVars: [ totalNum, totalFiltered, rawLen ] }
+              firstUrl: { paths: [ items.0.clickUri, items.0.printableUri, items.0.uri ], sliceMax: 500, trim: true, steps: [ { op: resolveUrl } ] }
+              firstSlug:
+                coalesceVars: [ firstUrl ]
+                steps:
+                  - { op: regex, pattern: '^https://[^/?#]+(?:/[^?#]*)?/([^/?#]+)/?(?:[?#].*)?$', mode: capture, group: 1 }
+                  - { op: urlDecode, mode: path }
+                  - { op: regex, pattern: '(?i)\.(?:html?|json|xml)$', mode: replace, to: "" }
+                  - { op: regex, pattern: '^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$', mode: replace, to: "" }
+                  - { op: regex, pattern: '[A-Za-z]', mode: match }
+                  - { op: regex, pattern: '^.{3,}$', mode: match }
+                  - { op: replaceLiteral, from: "-", to: " " }
+                  - { op: replaceLiteral, from: "_", to: " " }
+              firstId: { paths: [ items.0.uniqueId ], sliceMax: 120, trim: true }
+              firstTitleRaw: { paths: [ items.0.title ], sliceMax: 240, trim: true }
+              firstTitle: { coalesceVars: [ firstTitleRaw, firstSlug, firstId ], sliceMax: 240, trim: true }
+              docTitle: { template: "Search Results: {query}", whenVars: [ query ], fallbackVar: firstTitle }
+              hasRows: { lenOf: items, steps: [ { op: when, when: { op: gt, num: 0 }, then: "y", else: "" } ] }
+              noResults: { literal: "No results returned." }
+            emit:
+              titleTemplate: "{docTitle}"
+              bullets:
+                - { label: Query, template: "`{query}`", whenVar: query }
+                - { label: Total Results, template: "{total}" }
+              sections:
+                - heading: Results
+                  arrayPath: items
+                  limit: 25
+                  requireItemVar: title
+                  itemVars:
+                    url: { paths: [ clickUri, printableUri, uri ], sliceMax: 500, trim: true, steps: [ { op: resolveUrl } ] }
+                    uid: { paths: [ uniqueId ], sliceMax: 120, trim: true }
+                    slug:
+                      coalesceVars: [ url ]
+                      steps:
+                        - { op: regex, pattern: '^https://[^/?#]+(?:/[^?#]*)?/([^/?#]+)/?(?:[?#].*)?$', mode: capture, group: 1 }
+                        - { op: urlDecode, mode: path }
+                        - { op: regex, pattern: '(?i)\.(?:html?|json|xml)$', mode: replace, to: "" }
+                        - { op: regex, pattern: '^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$', mode: replace, to: "" }
+                        - { op: regex, pattern: '[A-Za-z]', mode: match }
+                        - { op: regex, pattern: '^.{3,}$', mode: match }
+                        - { op: replaceLiteral, from: "-", to: " " }
+                        - { op: replaceLiteral, from: "_", to: " " }
+                    titleRaw: { paths: [ title ], sliceMax: 240, trim: true }
+                    title: { coalesceVars: [ titleRaw, slug, uid ], sliceMax: 240, trim: true }
+                    excerpt: { paths: [ excerpt ], sliceMax: 240, trim: true }
+                    source: { paths: [ raw.source ], sliceMax: 120, trim: true }
+                    brand: { paths: [ raw.ec_brand ], sliceMax: 120, trim: true }
+                    priceRaw: { paths: [ raw.ec_price ], trim: true }
+                    priceNum:
+                      coalesceVars: [ priceRaw ]
+                      steps:
+                        - { op: regex, pattern: '^[$€£¥]+', mode: replace, to: "" }
+                        - { op: trim }
+                        - { op: replaceLiteral, from: ",", to: "" }
+                        - { op: regex, pattern: '^[0-9]+(?:\.[0-9]+)?$' }
+                    priceStr:
+                      coalesceVars: [ priceNum ]
+                      steps:
+                        - { op: when, when: { var: priceRaw, op: matches, value: '^[0-9]+(?:\.[0-9]+)?$' }, then: "{priceNum}", else: "" }
+                        - { op: math, fn: round, decimals: 2 }
+                    priceDisp: { coalesceVars: [ priceStr, priceRaw ], whenVars: [ priceNum ], sliceMax: 40, trim: true }
+                    curr: { paths: [ raw.ec_currency ], trim: true, upper: true, steps: [ { op: regex, pattern: '^[A-Z]{3}$' } ] }
+                    currRec: { coalesceVars: [ curr ], whenVars: [ priceNum ] }
+                    priceCell:
+                      coalesceVars: [ priceDisp ]
+                      default: "-"
+                      steps:
+                        - { op: when, when: { all: [ { var: currRec, op: truthy }, { var: priceDisp, op: contains, valueVar: currRec, ignoreCase: true, not: true } ] }, then: "{currRec} {priceDisp}", else: "{priceDisp}" }
+                    uidCell: { coalesceVars: [ uid ], default: "-" }
+                    brandCell: { coalesceVars: [ brand, source ], default: "-" }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Product, template: "{title}" }
+                    - { header: ID / SKU, template: "{uidCell}", code: true }
+                    - { header: Brand, template: "{brandCell}" }
+                    - { header: Price, template: "{priceCell}" }
+                  recordFields:
+                    title: "{title}"
+                    id: "{uid}"
+                    excerpt: "{excerpt}"
+                    source: "{source}"
+                    brand: "{brand}"
+                    price: "{priceNum}"
+                    currency: "{currRec}"
+                    url: "{url}"
+                  recordTypes:
+                    price: number
+                - { textVar: noResults, unlessVar: hasRows }
+              pagination: { totalVar: total, omitFalseTruncated: true, cursorMode: offset }
 
 htmlRoutes:
   - id: coveo

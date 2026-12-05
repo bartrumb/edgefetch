@@ -1,0 +1,56 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: shirt",
+      "markdown": "# Search Results: shirt\n\n- **Query**: `shirt`\n- **Total Results**: 2\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| Classic Oxford Shirt | `cio-101` | Harbor | USD 68.50 |\n| Heavyweight Flannel Shirt | `cio-102` | Harbor | USD 74.00 |",
+      "links": [
+        "https://shop.example.com/products/classic-oxford-shirt",
+        "https://shop.example.com/products/heavyweight-flannel-shirt"
+      ],
+      "records": [
+        {
+          "brand": "Harbor",
+          "currency": "USD",
+          "description": "Breathable cotton oxford shirt.",
+          "id": "cio-101",
+          "price": 68.5,
+          "title": "Classic Oxford Shirt",
+          "url": "https://shop.example.com/products/classic-oxford-shirt"
+        },
+        {
+          "brand": "Harbor",
+          "currency": "USD",
+          "id": "cio-102",
+          "price": 74,
+          "title": "Heavyweight Flannel Shirt",
+          "url": "https://shop.example.com/products/heavyweight-flannel-shirt"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

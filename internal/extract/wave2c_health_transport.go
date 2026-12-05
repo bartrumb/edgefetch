@@ -107,6 +107,14 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	// Migrated to the adapters' dslV2 routes (DSL v2 batch 2). The mode names stay so packs and manifests that still
+	// say `uses: legacy/<mode>` (the frozen pack baseline) keep validating.
+	switch mode {
+	case "dailymed_list_json":
+		return formatAdapterDSLV2CompanionJSON("dailymed", []byte(trimmed), origURL)
+	case "medlineplus_connect_json":
+		return formatAdapterDSLV2CompanionJSON("medlineplus", []byte(trimmed), origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
 		return nil, false
@@ -118,12 +126,8 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 		doc, handled = wave2cHTFormatNPPESJSON(parsed, origURL)
 	case "cms_data_json":
 		doc, handled = wave2cHTFormatCMSDataJSON(parsed, origURL)
-	case "dailymed_list_json":
-		doc, handled = wave2cHTFormatDailyMedListJSON(parsed, origURL)
 	case "rxnorm_json":
 		doc, handled = wave2cHTFormatRxNormJSON(parsed, origURL)
-	case "medlineplus_connect_json":
-		doc, handled = wave2cHTFormatMedlinePlusConnectJSON(parsed, origURL)
 	case "cdc_healthdata_json":
 		doc, handled = wave2cHTFormatSocrataHealthTransportJSON(parsed, "cdc-wonder-healthdata", "CDC / HealthData.gov", origURL)
 	case "fmcsa_safer_json":
@@ -853,102 +857,6 @@ func wave2cHTFormatFlatRowArray(source, title string, arr []any, totalCount int,
 
 // ── #97 DailyMed JSON & SPL XML ──────────────────────────────────────────────────────────────────
 
-func wave2cHTFormatDailyMedListJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
-		return nil, false
-	}
-	dataArr, okData := obj["data"].([]any)
-	if !okData || len(dataArr) == 0 {
-		return nil, false
-	}
-	totalCount := len(dataArr)
-	if meta, okM := obj["metadata"].(map[string]any); okM {
-		if te, okTE := wave2cHTParseFloat(meta["total_elements"]); okTE && int(te) > totalCount {
-			totalCount = int(te)
-		}
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, item := range dataArr {
-		if len(recs) >= wave2cHTMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		setid := wave2cHTPlain(m["setid"], 64)
-		title := wave2cHTPlain(m["title"], 240)
-		drugName := wave2cHTPlain(m["drug_name"], 200)
-		nameType := wave2cHTPlain(m["name_type"], 40)
-		pubDate := wave2cHTNormalizeDate(jsonScalarToString(m["published_date"]))
-		splVer := wave2cHTPlain(m["spl_version"], 24)
-		display := wave2cHTFirstNonEmpty(title, drugName)
-		if display == "" && setid == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "dailymed",
-		}
-		if setid != "" {
-			rec["setid"] = setid
-			xmlURL := "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/" + url.PathEscape(setid) + ".xml"
-			rec["url"] = xmlURL
-			if !seenLinks[xmlURL] {
-				seenLinks[xmlURL] = true
-				links = append(links, xmlURL)
-			}
-		}
-		if display != "" {
-			rec["title"] = display
-		}
-		if splVer != "" {
-			rec["splVersion"] = splVer
-		}
-		if pubDate != "" {
-			rec["publishedDate"] = pubDate
-		}
-		if nameType != "" {
-			rec["nameType"] = nameType
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2cHTFirstNonEmpty(setid, "-"),
-			wave2cHTFirstNonEmpty(display, "-"),
-			wave2cHTFirstNonEmpty(pubDate, nameType, "-"),
-			wave2cHTFirstNonEmpty(splVer, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := fmt.Sprintf("DailyMed Catalog (%d entries)", totalCount)
-	truncated := totalCount > len(recs)
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d", len(recs), totalCount),
-		"## Results\n\n" + formatDeclarativeGFMTable([]string{"SetID / Key", "Title / Drug Name", "Published / Type", "SPL Ver"}, rows),
-	}
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2cHTIntPtr(totalCount),
-		Returned:  wave2cHTIntPtr(len(recs)),
-		Truncated: wave2cHTBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
 func wave2cHTFormatDailyMedSPLXML(rawXML string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	dec := xml.NewDecoder(strings.NewReader(rawXML))
 	dec.Strict = false
@@ -1403,105 +1311,6 @@ func wave2cHTFormatRxNormJSON(parsed any, origURL string) (*DeclarativeFormatted
 }
 
 // ── #99 MedlinePlus Connect JSON & wsearch XML ───────────────────────────────────────────────────
-
-func wave2cHTFormatMedlinePlusConnectJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
-		return nil, false
-	}
-	feed, okF := obj["feed"].(map[string]any)
-	if !okF || feed == nil {
-		return nil, false
-	}
-	entries, okE := feed["entry"].([]any)
-	if !okE || len(entries) == 0 {
-		return nil, false
-	}
-	feedTitle := "MedlinePlus Connect"
-	if tMap, okT := feed["title"].(map[string]any); okT {
-		if ft := wave2cHTPlain(tMap["_value"], 200); ft != "" {
-			feedTitle = ft
-		}
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	var firstSummary string
-
-	for _, eItem := range entries {
-		if len(recs) >= wave2cHTMaxRecords {
-			break
-		}
-		em, okEM := eItem.(map[string]any)
-		if !okEM {
-			continue
-		}
-		eTitle := ""
-		if tm, okTM := em["title"].(map[string]any); okTM {
-			eTitle = wave2cHTPlain(tm["_value"], 200)
-		}
-		eSum := ""
-		if sm, okSM := em["summary"].(map[string]any); okSM {
-			eSum = wave2cHTStripInlineTags(jsonScalarToString(sm["_value"]), 800)
-		}
-		eURL := ""
-		if lArr, okL := em["link"].([]any); okL && len(lArr) > 0 {
-			if lm, okLM := lArr[0].(map[string]any); okLM {
-				eURL = SanitizeSchemaHTTPSURL(lm["href"], origURL)
-			}
-		}
-		eUpd := ""
-		if um, okUM := em["updated"].(map[string]any); okUM {
-			eUpd = wave2cHTNormalizeDate(jsonScalarToString(um["_value"]))
-		}
-		if eTitle == "" && eSum == "" {
-			continue
-		}
-		if firstSummary == "" {
-			firstSummary = eSum
-		}
-		if eURL != "" {
-			links = append(links, eURL)
-		}
-		rec := map[string]any{
-			"source": "medlineplus",
-			"title":  eTitle,
-		}
-		if eURL != "" {
-			rec["url"] = eURL
-		}
-		if eUpd != "" {
-			rec["updated"] = eUpd
-		}
-		if eSum != "" {
-			rec["summary"] = sliceRunesMax(eSum, 260)
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{wave2cHTFirstNonEmpty(eTitle, "-"), wave2cHTFirstNonEmpty(eUpd, "-"), wave2cHTFirstNonEmpty(sliceRunesMax(eSum, 120), "-")})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	truncated := len(entries) > len(recs)
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(feedTitle),
-		"## Topics\n\n" + formatDeclarativeGFMTable([]string{"Title", "Updated", "Summary"}, rows),
-	}
-	if len(recs) == 1 && firstSummary != "" {
-		blocks = append(blocks, "## Summary\n\n"+escapeDeclMarkdownBrackets(firstSummary))
-	}
-	return &DeclarativeFormattedDoc{
-		Title:       feedTitle,
-		Description: sliceRunesMax(firstSummary, 260),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     recs,
-		Total:       wave2cHTIntPtr(len(entries)),
-		Returned:    wave2cHTIntPtr(len(recs)),
-		Truncated:   wave2cHTBoolPtr(truncated),
-	}, true
-}
 
 func wave2cHTFormatMedlinePlusXML(rawXML string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	dec := xml.NewDecoder(strings.NewReader(rawXML))

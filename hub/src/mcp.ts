@@ -2360,7 +2360,7 @@ async function handleToolCallInner(
       formatted = {
         ...topDnsFields,
         via: res.via,
-        httpStatus: firstItem?.outcome === 'dns_not_found' ? 502 : res.status,
+        httpStatus: firstItem?.outcome === 'dns_not_found' ? 422 : res.status,
         ...pacingEchoFields,
         ...(res.stageTimingsMs ? { stageTimingsMs: res.stageTimingsMs } : {}),
         ...truncatedObj,

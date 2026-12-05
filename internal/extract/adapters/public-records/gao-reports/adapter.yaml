@@ -116,7 +116,8 @@ htmlRoutes:
         textDate: { regexExtract: { pattern: '(?:^|[^0-9A-Za-z_])(\d{4}-\d{2}-\d{2})', group: 1 } }
         published: { coalesceVars: [ metaDate, textDate ] }
         desc: { metaKeys: [ "description" ] }
-        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+        # The product page puts a site-wide "Jump To" menu and a share bar inside <main>; leave them out of the body.
+        body: { cssHtmlToMd: [ "main", "article", "body" ], cssHtmlToMdExclude: [ ".jumptocontainer", ".social-share" ] }
         content: { coalesceVars: [ body, desc ] }
         docLinks:
           paths: [ "anchors[*]" ]

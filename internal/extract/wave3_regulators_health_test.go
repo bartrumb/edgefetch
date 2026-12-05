@@ -199,6 +199,17 @@ func TestWave3RegulatorsHealthHTMLExtractorsAndNegatives(t *testing.T) {
 	if raw, ok := RunWave3RegulatorsHealthHTMLMode("gao_reports_html", gaoGood, "https://www.gao.gov/products/gao-27-108423"); !ok || !strings.Contains(raw, "GAO-27-108423") {
 		t.Fatalf("gao_reports_html positive failed: ok=%v raw=%s", ok, raw)
 	}
+	// Production trace: the live product page nests a site-wide "Jump To" menu and a share bar inside <main>.
+	gaoChrome := `<!doctype html><html><head><title>Federal Spending Transparency | U.S. GAO</title></head><body class="page-node-type-product"><main id="main-content"><div class="jumptocontainer"><a href="#block-jump">Jump To:</a><nav id="block-jump"><header>Jump To</header><ul><li><a href="">Elder Abuse</a></li><li><a href="">Flood Insurance</a></li><li><a href="">CARES Act Oversight Reports</a></li></ul></nav></div><section class="social-share"><ul><li><a href="#">Share on Facebook</a></li></ul></section><h1>Federal Spending Transparency</h1><span>GAO-24-106214</span><h2>What GAO Found</h2><p>Agencies must report spending data on USAspending.gov.</p></main></body></html>`
+	if raw, ok := RunWave3RegulatorsHealthHTMLMode("gao_reports_html", gaoChrome, "https://www.gao.gov/products/gao-24-106214"); !ok || !strings.Contains(raw, "USAspending.gov") {
+		t.Fatalf("gao_reports_html chrome page failed: ok=%v raw=%s", ok, raw)
+	} else {
+		for _, leak := range []string{"Elder Abuse", "Flood Insurance", "CARES Act", "Jump To", "Share on Facebook"} {
+			if strings.Contains(raw, leak) {
+				t.Errorf("gao_reports_html leaked page chrome %q: %s", leak, raw)
+			}
+		}
+	}
 	if _, ok := RunWave3RegulatorsHealthHTMLMode("gao_reports_html", `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>Reference #18.errors.edgesuite.net</p></body></html>`, "https://www.gao.gov/reports-testimonies"); ok {
 		t.Fatalf("gao_reports_html must reject Akamai Access Denied")
 	}

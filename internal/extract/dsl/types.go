@@ -490,16 +490,19 @@ type VarSpec struct {
 	FirstNonMatchingKey    string               `json:"firstNonMatchingKey,omitempty"`
 
 	// HTML DOM / Meta / JSON-LD selectors (when Source.Kind == "html"):
-	EmbeddedPaths    []string          `json:"embeddedPaths,omitempty"`
-	JSONLdPaths      []string          `json:"jsonLdPaths,omitempty"`
-	AllMetaKey       string            `json:"allMetaKey,omitempty"`
-	MetaKeys         []string          `json:"metaKeys,omitempty"`
-	StripRegexSuffix string            `json:"stripRegexSuffix,omitempty"`
-	CSSText          []string          `json:"cssText,omitempty"`
-	CSSAttr          *CSSAttrSpec      `json:"cssAttr,omitempty"`
-	CSSAllText       *CSSAllTextSpec   `json:"cssAllText,omitempty"`
-	CSSHTMLToMd      []string          `json:"cssHtmlToMd,omitempty"`
-	RegexExtract     *RegexExtractSpec `json:"regexExtract,omitempty"`
+	EmbeddedPaths    []string        `json:"embeddedPaths,omitempty"`
+	JSONLdPaths      []string        `json:"jsonLdPaths,omitempty"`
+	AllMetaKey       string          `json:"allMetaKey,omitempty"`
+	MetaKeys         []string        `json:"metaKeys,omitempty"`
+	StripRegexSuffix string          `json:"stripRegexSuffix,omitempty"`
+	CSSText          []string        `json:"cssText,omitempty"`
+	CSSAttr          *CSSAttrSpec    `json:"cssAttr,omitempty"`
+	CSSAllText       *CSSAllTextSpec `json:"cssAllText,omitempty"`
+	CSSHTMLToMd      []string        `json:"cssHtmlToMd,omitempty"`
+	// CSSHTMLToMdExclude drops descendants matching any of these selectors from the cssHtmlToMd container before the
+	// Markdown conversion (in-page navigation, share bars, "Jump To" menus inside <main>).
+	CSSHTMLToMdExclude []string          `json:"cssHtmlToMdExclude,omitempty"`
+	RegexExtract       *RegexExtractSpec `json:"regexExtract,omitempty"`
 
 	// Template / Conditional composition:
 	Template         string   `json:"template,omitempty"`

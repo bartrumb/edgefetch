@@ -317,7 +317,7 @@ test('A.2: dns_not_found returns non-retryable NXDOMAIN error (never robots_unre
       }),
     }),
   });
-  assert.equal(scrapeNx.status, 502);
+  assert.equal(scrapeNx.status, 422);
   assert.equal(scrapeNx.body.ok, false);
   assert.equal(scrapeNx.body.error, 'dns_not_found');
   assert.equal(scrapeNx.body.retryable, false);

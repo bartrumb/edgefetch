@@ -2,7 +2,7 @@
   "adapterId": "medlineplus",
   "mode": "twin",
   "inputUrl": "https://connect.medlineplus.gov/service?mainSearchCriteria.v.cs=2.16.840.1.113883.6.69&mainSearchCriteria.v.c=637188",
-  "expectedFetchUrl": "https://connect.medlineplus.gov/service?mainSearchCriteria.v.cs=2.16.840.1.113883.6.69&mainSearchCriteria.v.c=637188&knowledgeResponseType=application%2Fjson",
+  "expectedFetchUrl": "https://connect.medlineplus.gov/service?knowledgeResponseType=application%2Fjson&mainSearchCriteria.v.c=637188&mainSearchCriteria.v.cs=2.16.840.1.113883.6.69",
   "mockPayload": "{\"feed\":{\"title\":{\"_value\":\"MedlinePlus Connect: Drug Information\"},\"entry\":[{\"title\":{\"_value\":\"Metformin\"},\"link\":[{\"href\":\"https://medlineplus.gov/druginfo/meds/a696005.html\"}],\"updated\":{\"_value\":\"2023-11-02\"},\"summary\":{\"_value\":\"<p>Metformin is used alone or with other medications, including insulin, to treat type 2 diabetes. Metformin is in a class of drugs called biguanides. It helps to control the amount of glucose in your blood. It decreases the amount of glucose you absorb from your food and the amount of glucose made by your liver.</p>\"}}]}}",
   "expectTitleIncludes": "MedlinePlus Connect: Drug Information",
   "expectMarkdownIncludes": [

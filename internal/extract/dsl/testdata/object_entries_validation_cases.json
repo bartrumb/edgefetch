@@ -1,0 +1,334 @@
+[
+  {
+    "name": "collection valueField",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "collections": {
+        "facts": {
+          "objectEntries": {
+            "paths": [
+              "dl"
+            ],
+            "valueField": "value"
+          },
+          "limit": 20
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "facts",
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "collection valueField with keyField",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "collections": {
+        "facts": {
+          "objectEntries": {
+            "paths": [
+              "dl"
+            ],
+            "keyField": "label",
+            "valueField": "text"
+          },
+          "limit": 20
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "facts",
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "collection without valueField",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "collections": {
+        "facts": {
+          "objectEntries": {
+            "paths": [
+              "dl"
+            ]
+          },
+          "limit": 20
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "facts",
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "section valueField",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "objectEntries": {
+              "paths": [
+                "dl"
+              ],
+              "valueField": "value"
+            },
+            "limit": 20,
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "collection valueField equals default keyField",
+    "valid": false,
+    "error": "collections.facts.objectEntries.valueField must differ from keyField",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "collections": {
+        "facts": {
+          "objectEntries": {
+            "paths": [
+              "dl"
+            ],
+            "valueField": "key"
+          },
+          "limit": 20
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "facts",
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "collection valueField equals keyField",
+    "valid": false,
+    "error": "collections.facts.objectEntries.valueField must differ from keyField",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "collections": {
+        "facts": {
+          "objectEntries": {
+            "paths": [
+              "dl"
+            ],
+            "keyField": "k",
+            "valueField": "k"
+          },
+          "limit": 20
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "facts",
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "collection valueField with spaces",
+    "valid": false,
+    "error": "collections.facts.objectEntries.valueField must not have leading or trailing spaces",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "collections": {
+        "facts": {
+          "objectEntries": {
+            "paths": [
+              "dl"
+            ],
+            "valueField": " value"
+          },
+          "limit": 20
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "facts",
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "collection valueField too long",
+    "valid": false,
+    "error": "collections.facts.objectEntries.valueField must be <= 64 chars",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "collections": {
+        "facts": {
+          "objectEntries": {
+            "paths": [
+              "dl"
+            ],
+            "valueField": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+          },
+          "limit": 20
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "facts",
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "section valueField equals keyField",
+    "valid": false,
+    "error": "objectEntries.valueField must differ from keyField",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "objectEntries": {
+              "paths": [
+                "dl"
+              ],
+              "valueField": "key"
+            },
+            "limit": 20,
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "section valueField too long",
+    "valid": false,
+    "error": "objectEntries.valueField must be <= 64 chars",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "dlKv": {
+            "dl": {}
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "objectEntries": {
+              "paths": [
+                "dl"
+              ],
+              "valueField": "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv"
+            },
+            "limit": 20,
+            "itemTemplate": "**{key}**: {value}"
+          }
+        ]
+      }
+    }
+  }
+]

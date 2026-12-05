@@ -719,6 +719,10 @@ type UnitFormatSpec struct {
 type ObjectEntriesSpec struct {
 	Paths    []string `json:"paths"`
 	KeyField string   `json:"keyField,omitempty"` // defaults to "key"
+	// ValueField (PRIMITIVES-RFC P24) also turns scalar entries (string, number, bool) into rows
+	// `{<keyField>: key, <valueField>: value}`, e.g. the string map a `dlKv` reader yields. Without it scalar
+	// entries are skipped. See ValidateObjectEntries.
+	ValueField string `json:"valueField,omitempty"`
 }
 
 // CollectionPipelineSpec transforms a source array into a filtered/deduped/sorted/sliced collection or aggregate.

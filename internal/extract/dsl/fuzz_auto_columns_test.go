@@ -20,6 +20,11 @@ func FuzzDSLAutoColumns(f *testing.F) {
 		{`{"data":[]}`, `{"from":"firstRowKeys"}`},
 		{`{"data":{"a":1}}`, `{"from":"firstRowKeys","maxCols":32}`},
 		{`[{"a":1}]`, `{"from":"firstRowKeys"}`},
+		// PRIMITIVES-RFC P23 headerRow / headerFallback / skipEmptyRows.
+		{`{"data":[{"col0":"Name","col1":"","col2":"<i>Score</i>"},{"col0":"a","col2":"1"},{"col0":"","col1":""},{"col1":"|"}]}`, `{"from":"headerRow","maxCols":2,"headerFallback":"Col {n}","skipEmptyRows":true}`},
+		{`{"data":[{"col0":"H"}]}`, `{"from":"headerRow","headerFallback":"{n}{n}","cellMaxChars":1}`},
+		{`{"data":[{"x":"no col keys"},{"x":"y"}]}`, `{"from":"headerRow","skipEmptyRows":true}`},
+		{`{"data":[{"a":""},{"a":""},{"b":"x"}]}`, `{"from":"firstRowKeys","skipEmptyRows":true,"emptyValue":""}`},
 	}
 	for _, s := range seeds {
 		f.Add(s.body, s.ac)

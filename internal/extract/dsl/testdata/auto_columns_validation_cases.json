@@ -138,7 +138,7 @@
   {
     "name": "unknown from",
     "valid": false,
-    "error": "autoColumns.from \"allKeys\" must be one of firstRowKeys, unionKeysFirstN, labels",
+    "error": "autoColumns.from \"allKeys\" must be one of firstRowKeys, unionKeysFirstN, labels, headerRow",
     "spec": {
       "source": {
         "kind": "json"
@@ -160,7 +160,7 @@
   {
     "name": "missing from",
     "valid": false,
-    "error": "autoColumns.from \"\" must be one of firstRowKeys, unionKeysFirstN, labels",
+    "error": "autoColumns.from \"\" must be one of firstRowKeys, unionKeysFirstN, labels, headerRow",
     "spec": {
       "source": {
         "kind": "json"
@@ -711,6 +711,168 @@
             "heading": "Rows",
             "autoColumns": {
               "from": "firstRowKeys"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerRow with headerFallback and skipEmptyRows",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "maxCols": 6,
+              "headerMaxChars": 80,
+              "cellMaxChars": 140,
+              "headerFallback": "Col {n}",
+              "skipEmptyRows": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "skipEmptyRows on firstRowKeys",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "skipEmptyRows": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerRow with fallback",
+    "valid": false,
+    "error": "autoColumns.from headerRow cannot be combined with fallback, labelsPath, pinFirst or exclude",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "fallback": {
+                "from": "firstRowKeys"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerRow with pinFirst",
+    "valid": false,
+    "error": "autoColumns.from headerRow cannot be combined with fallback, labelsPath, pinFirst or exclude",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "pinFirst": [
+                "col0"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerFallback without headerRow",
+    "valid": false,
+    "error": "autoColumns.headerFallback only applies to from headerRow",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "headerFallback": "Col {n}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "headerFallback too long",
+    "valid": false,
+    "error": "autoColumns.headerFallback must be <= 64 chars",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "headerRow",
+              "headerFallback": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "fallback from headerRow",
+    "valid": false,
+    "error": "autoColumns.fallback.from headerRow is not supported (headerRow is a primary source only)",
+    "spec": {
+      "source": {
+        "kind": "html"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "grid",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "fallback": {
+                "from": "headerRow"
+              }
             }
           }
         ]

@@ -1462,6 +1462,9 @@ func extractObjectEntries(rootObj map[string]any, spec *ObjectEntriesSpec) ([]ma
 		for _, k := range keys[:capLen] {
 			sub, isSub := m[k].(map[string]any)
 			if !isSub {
+				if spec.ValueField != "" && scalarRowValue(m[k]) {
+					rows = append(rows, map[string]any{keyField: k, spec.ValueField: m[k]})
+				}
 				continue
 			}
 			cloned := make(map[string]any, len(sub)+1)

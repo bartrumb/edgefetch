@@ -3,6 +3,7 @@ package dsl
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -25,6 +26,8 @@ const (
 	MaxAutoColumnsRecordFields = 32
 	// MaxAutoColumnsRowKeys caps the keys read from one row (key collection stays bounded on wide rows).
 	MaxAutoColumnsRowKeys = 512
+	// MaxAutoColumnsHeaderFallback caps `headerFallback` (PRIMITIVES-RFC P23).
+	MaxAutoColumnsHeaderFallback = 64
 
 	defaultAutoColumnsHeaderChars = 64
 	defaultAutoColumnsCellChars   = 160
@@ -35,6 +38,10 @@ const (
 	AutoColumnsFromFirstRowKeys    = "firstRowKeys"
 	AutoColumnsFromUnionKeysFirstN = "unionKeysFirstN"
 	AutoColumnsFromLabels          = "labels"
+	// AutoColumnsFromHeaderRow (PRIMITIVES-RFC P23) takes the column labels from the first row of a positional
+	// table (`col0`, `col1`, ... keys, as the HTML `tables` reader with `hasHeader: false` and the delimited
+	// reader with `header: false` produce) and renders the remaining rows under them.
+	AutoColumnsFromHeaderRow = "headerRow"
 )
 
 // AutoColumnsExclude drops candidate keys before they become columns or row-mode record fields.
@@ -81,6 +88,12 @@ type AutoColumnsSpec struct {
 	HeaderMaxChars int     `json:"headerMaxChars,omitempty"`
 	CellMaxChars   int     `json:"cellMaxChars,omitempty"`
 	EmptyValue     *string `json:"emptyValue,omitempty"`
+	// HeaderFallback (P23, `from: headerRow` only) labels a column whose header cell is blank. `{n}` expands to
+	// the 1-based column number ("Col {n}" -> "Col 2"). Unset, the positional key (`col1`) is the label.
+	HeaderFallback string `json:"headerFallback,omitempty"`
+	// SkipEmptyRows (P23) drops a row whose rendered cells are all blank. A dropped row neither renders, nor
+	// emits a record, nor uses a `limit` slot.
+	SkipEmptyRows bool `json:"skipEmptyRows,omitempty"`
 
 	Records *AutoColumnsRecordsSpec `json:"records,omitempty"`
 }
@@ -91,7 +104,7 @@ func (ac *AutoColumnsSpec) primarySource() AutoColumnsKeySource {
 
 func validAutoColumnsFrom(from string) bool {
 	switch from {
-	case AutoColumnsFromFirstRowKeys, AutoColumnsFromUnionKeysFirstN, AutoColumnsFromLabels:
+	case AutoColumnsFromFirstRowKeys, AutoColumnsFromUnionKeysFirstN, AutoColumnsFromLabels, AutoColumnsFromHeaderRow:
 		return true
 	}
 	return false
@@ -99,7 +112,7 @@ func validAutoColumnsFrom(from string) bool {
 
 func validateAutoColumnsKeySource(scope string, src AutoColumnsKeySource, labelsPath string) string {
 	if !validAutoColumnsFrom(src.From) {
-		return fmt.Sprintf("%s.from %q must be one of firstRowKeys, unionKeysFirstN, labels", scope, src.From)
+		return fmt.Sprintf("%s.from %q must be one of firstRowKeys, unionKeysFirstN, labels, headerRow", scope, src.From)
 	}
 	if src.From == AutoColumnsFromLabels && strings.TrimSpace(labelsPath) == "" {
 		return fmt.Sprintf("%s.from labels requires autoColumns.labelsPath", scope)
@@ -160,6 +173,19 @@ func ValidateSectionAutoColumns(sec SectionSpec) string {
 	}
 	if msg := validateAutoColumnsKeySource("autoColumns", ac.primarySource(), ac.LabelsPath); msg != "" {
 		return msg
+	}
+	if ac.From == AutoColumnsFromHeaderRow {
+		if ac.Fallback != nil || ac.LabelsPath != "" || len(ac.PinFirst) > 0 || ac.Exclude != nil {
+			return "autoColumns.from headerRow cannot be combined with fallback, labelsPath, pinFirst or exclude"
+		}
+	} else if ac.HeaderFallback != "" {
+		return "autoColumns.headerFallback only applies to from headerRow"
+	}
+	if len(ac.HeaderFallback) > MaxAutoColumnsHeaderFallback {
+		return fmt.Sprintf("autoColumns.headerFallback must be <= %d chars", MaxAutoColumnsHeaderFallback)
+	}
+	if ac.Fallback != nil && ac.Fallback.From == AutoColumnsFromHeaderRow {
+		return "autoColumns.fallback.from headerRow is not supported (headerRow is a primary source only)"
 	}
 	if ac.Fallback != nil {
 		if msg := validateAutoColumnsKeySource("autoColumns.fallback", *ac.Fallback, ac.LabelsPath); msg != "" {
@@ -355,8 +381,56 @@ func resolveAutoColumns(ac *AutoColumnsSpec, rows []map[string]any, rootObj map[
 	return autoColumnsTable{keys: keys, headers: headers}
 }
 
-// cells renders one row's cells (plain text, Markdown brackets escaped, emptyValue for blanks).
-func (t autoColumnsTable) cells(ac *AutoColumnsSpec, row map[string]any) []string {
+// headerRowKeys returns the positional keys `col0`, `col1`, ... that the header row carries, in column order,
+// stopping at the first missing index and at maxCols (P23).
+func headerRowKeys(header map[string]any, maxCols int) []string {
+	keys := make([]string, 0, minInt(len(header), maxCols))
+	for i := 0; i < maxCols; i++ {
+		k := "col" + strconv.Itoa(i)
+		if _, has := header[k]; !has {
+			break
+		}
+		keys = append(keys, k)
+	}
+	return keys
+}
+
+// resolveAutoColumnsHeaderRow picks the columns of a `from: headerRow` section (P23): the header row's positional
+// keys, labelled by its cells. A blank header cell takes `headerFallback` ({n} = 1-based column) or the key.
+func resolveAutoColumnsHeaderRow(ac *AutoColumnsSpec, header map[string]any) autoColumnsTable {
+	if header == nil {
+		return autoColumnsTable{}
+	}
+	maxCols := ac.MaxCols
+	if maxCols <= 0 {
+		maxCols = DefaultAutoColumns
+	}
+	if maxCols > MaxAutoColumns {
+		maxCols = MaxAutoColumns
+	}
+	headerMax := ac.HeaderMaxChars
+	if headerMax <= 0 {
+		headerMax = defaultAutoColumnsHeaderChars
+	}
+	keys := headerRowKeys(header, maxCols)
+	headers := make([]string, len(keys))
+	for i, k := range keys {
+		h := autoColumnsPlain(header[k], headerMax)
+		if h == "" {
+			if ac.HeaderFallback != "" {
+				h = strings.TrimSpace(stripInvisibleSmugglingChars(strings.ReplaceAll(ac.HeaderFallback, "{n}", strconv.Itoa(i+1))))
+			} else {
+				h = k
+			}
+		}
+		headers[i] = escapeMarkdownBrackets(h)
+	}
+	return autoColumnsTable{keys: keys, headers: headers}
+}
+
+// cells renders one row's cells (plain text, Markdown brackets escaped, emptyValue for blanks). nonEmpty reports
+// whether any cell had a value before emptyValue was substituted (P23 `skipEmptyRows`).
+func (t autoColumnsTable) cells(ac *AutoColumnsSpec, row map[string]any) (out []string, nonEmpty bool) {
 	cellMax := ac.CellMaxChars
 	if cellMax <= 0 {
 		cellMax = defaultAutoColumnsCellChars
@@ -365,15 +439,16 @@ func (t autoColumnsTable) cells(ac *AutoColumnsSpec, row map[string]any) []strin
 	if ac.EmptyValue != nil {
 		emptyStr = *ac.EmptyValue
 	}
-	out := make([]string, len(t.keys))
+	out = make([]string, len(t.keys))
 	for i, k := range t.keys {
 		if v := autoColumnsPlain(row[k], cellMax); v != "" {
 			out[i] = escapeMarkdownBrackets(v)
+			nonEmpty = true
 		} else {
 			out[i] = emptyStr
 		}
 	}
-	return out
+	return out, nonEmpty
 }
 
 // addRecordFields writes the row's auto record fields into rec. They are written after `recordFields` /

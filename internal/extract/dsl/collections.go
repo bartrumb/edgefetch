@@ -313,6 +313,9 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 	}
 	if cp.ObjectEntries != nil {
 		sources++
+		if msg := ValidateObjectEntries(cp.ObjectEntries); msg != "" {
+			return fmt.Sprintf("collections.%s.%s", name, msg)
+		}
 	}
 	if cp.ParallelArrays != nil {
 		sources++

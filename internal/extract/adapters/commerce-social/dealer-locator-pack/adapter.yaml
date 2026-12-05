@@ -68,5 +68,10 @@ htmlRoutes:
   - id: dealer-locator-pack
     match:
       exactSegments: false
-    uses: legacy/dealer_locator_pack_html
-    justification: "Companion no-op HTML route yielding universalEngine pages to primary storefront extractors."
+    mode: dsl_v2
+    # Companion no-op (was legacy/dealer_locator_pack_html): the probe guard requires and rejects the same needle, so the
+    # route never emits and the page falls through to the twin upgrades and primary extractors.
+    dslV2:
+      guard: { requireAnyProbe: [ "<" ], rejectAnyProbe: [ "<" ] }
+      source: { kind: html }
+      emit: { titleTemplate: "" }

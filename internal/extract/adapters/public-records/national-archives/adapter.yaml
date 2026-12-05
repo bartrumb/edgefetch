@@ -23,8 +23,171 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/national_archives_json
-    justification: "Requires National Archives Catalog API key and walks deeply nested OPA result/description hierarchies; 1 route lacks fixture."
+    # Hits come wrapped as { body: { hits } } (v2 search) or a root { hits }; each hit's `_source` (or the hit
+    # itself) may nest a `record` object. A bare record object is also accepted. One hit renders the record's
+    # own title, description and Scope & Content; several render "U.S. National Archives Catalog".
+    dslV2:
+      variants:
+        - when:
+            hasPath: body.hits.hits.0
+          extract:
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
+            vars:
+              cnt: { paths: [ body.hits.hits ], steps: [ { op: count } ] }
+              t0: { paths: [ body.hits.hits.0._source.title, body.hits.hits.0._source.record.title, body.hits.hits.0.title, body.hits.hits.0.record.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+              n0: { paths: [ body.hits.hits.0._source.naId, body.hits.hits.0._source.record.naId, body.hits.hits.0.naId, body.hits.hits.0.record.naId ], steps: [ { op: stripTags }, { op: trim }, { op: when, when: { op: gte, num: 0 }, else: "" } ], sliceMax: 32 }
+              scope0: { paths: [ body.hits.hits.0._source.scopeAndContentNote, body.hits.hits.0._source.record.scopeAndContentNote, body.hits.hits.0.scopeAndContentNote, body.hits.hits.0.record.scopeAndContentNote ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 500 }
+              nTitle: { template: "NARA Record {n0}", whenVars: [ n0 ] }
+              singleTitle: { coalesceVars: [ t0, nTitle ] }
+              docTitle: { template: "{singleTitle}", steps: [ { op: when, when: { var: cnt, op: equals, value: "1" }, else: "U.S. National Archives Catalog" } ] }
+              descV: { template: "{scope0}", steps: [ { op: when, when: { var: cnt, op: equals, value: "1" }, else: "" } ] }
+            emit:
+              titleTemplate: "{docTitle}"
+              descriptionVar: descV
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} archival records"
+              sections:
+                - heading: Archival Records
+                  arrayPath: body.hits.hits
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: keep
+                  itemVars:
+                    naId: { paths: [ _source.naId, _source.record.naId, naId, record.naId ], steps: [ { op: stripTags }, { op: trim }, { op: when, when: { op: gte, num: 0 }, else: "" } ], sliceMax: 32 }
+                    title: { paths: [ _source.title, _source.record.title, title, record.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240, markdownFormatted: true }
+                    level: { paths: [ _source.levelOfDescription, _source.record.levelOfDescription, levelOfDescription, record.levelOfDescription ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+                    rg: { paths: [ _source.recordGroup, _source.record.recordGroupNumber, _source.recordGroupNumber, recordGroup, record.recordGroupNumber, recordGroupNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+                    keep: { template: "{naId}{title}" }
+                    url: { template: "https://catalog.archives.gov/id/{naId}", whenVars: [ naId ] }
+                  columns:
+                    - { header: NAID, template: "{naId}" }
+                    - { header: Title, template: "{title}" }
+                    - { header: Level, template: "{level}" }
+                    - { header: Record Group, template: "{rg}" }
+                  collectLinkVars: [ url ]
+                  recordFields:
+                    source: national-archives
+                    naId: "{naId}"
+                    url: "{url}"
+                    title: "{title}"
+                    levelOfDescription: "{level}"
+                    recordGroup: "{rg}"
+                    scopeAndContentNote: "{descV}"
+                - heading: Scope & Content
+                  textVar: descV
+              pagination:
+                totalPath: body.hits.total.value
+                totalFromCollection: true
+                cursorMode: offset
+        - when:
+            hasPath: hits.hits.0
+          extract:
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
+            vars:
+              cnt: { paths: [ hits.hits ], steps: [ { op: count } ] }
+              t0: { paths: [ hits.hits.0._source.title, hits.hits.0._source.record.title, hits.hits.0.title, hits.hits.0.record.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+              n0: { paths: [ hits.hits.0._source.naId, hits.hits.0._source.record.naId, hits.hits.0.naId, hits.hits.0.record.naId ], steps: [ { op: stripTags }, { op: trim }, { op: when, when: { op: gte, num: 0 }, else: "" } ], sliceMax: 32 }
+              scope0: { paths: [ hits.hits.0._source.scopeAndContentNote, hits.hits.0._source.record.scopeAndContentNote, hits.hits.0.scopeAndContentNote, hits.hits.0.record.scopeAndContentNote ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 500 }
+              nTitle: { template: "NARA Record {n0}", whenVars: [ n0 ] }
+              singleTitle: { coalesceVars: [ t0, nTitle ] }
+              docTitle: { template: "{singleTitle}", steps: [ { op: when, when: { var: cnt, op: equals, value: "1" }, else: "U.S. National Archives Catalog" } ] }
+              descV: { template: "{scope0}", steps: [ { op: when, when: { var: cnt, op: equals, value: "1" }, else: "" } ] }
+            emit:
+              titleTemplate: "{docTitle}"
+              descriptionVar: descV
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} archival records"
+              sections:
+                - heading: Archival Records
+                  arrayPath: hits.hits
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: keep
+                  itemVars:
+                    naId: { paths: [ _source.naId, _source.record.naId, naId, record.naId ], steps: [ { op: stripTags }, { op: trim }, { op: when, when: { op: gte, num: 0 }, else: "" } ], sliceMax: 32 }
+                    title: { paths: [ _source.title, _source.record.title, title, record.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240, markdownFormatted: true }
+                    level: { paths: [ _source.levelOfDescription, _source.record.levelOfDescription, levelOfDescription, record.levelOfDescription ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+                    rg: { paths: [ _source.recordGroup, _source.record.recordGroupNumber, _source.recordGroupNumber, recordGroup, record.recordGroupNumber, recordGroupNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+                    keep: { template: "{naId}{title}" }
+                    url: { template: "https://catalog.archives.gov/id/{naId}", whenVars: [ naId ] }
+                  columns:
+                    - { header: NAID, template: "{naId}" }
+                    - { header: Title, template: "{title}" }
+                    - { header: Level, template: "{level}" }
+                    - { header: Record Group, template: "{rg}" }
+                  collectLinkVars: [ url ]
+                  recordFields:
+                    source: national-archives
+                    naId: "{naId}"
+                    url: "{url}"
+                    title: "{title}"
+                    levelOfDescription: "{level}"
+                    recordGroup: "{rg}"
+                    scopeAndContentNote: "{descV}"
+                - heading: Scope & Content
+                  textVar: descV
+              pagination:
+                totalPath: hits.total.value
+                totalFromCollection: true
+                cursorMode: offset
+        - when:
+            hasAnyPath: [ naId, title ]
+          extract:
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
+            vars:
+              t0: { paths: [ title, record.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+              n0: { paths: [ naId, record.naId ], steps: [ { op: stripTags }, { op: trim }, { op: when, when: { op: gte, num: 0 }, else: "" } ], sliceMax: 32 }
+              scope0: { paths: [ scopeAndContentNote, record.scopeAndContentNote ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 500 }
+              nTitle: { template: "NARA Record {n0}", whenVars: [ n0 ] }
+              docTitle: { coalesceVars: [ t0, nTitle ] }
+            emit:
+              titleTemplate: "{docTitle}"
+              descriptionVar: scope0
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} archival records"
+              sections:
+                - heading: Archival Records
+                  singleObjectPath: "."
+                  failIfEmptyRows: true
+                  requireItemVar: keep
+                  itemVars:
+                    naId: { paths: [ naId, record.naId ], steps: [ { op: stripTags }, { op: trim }, { op: when, when: { op: gte, num: 0 }, else: "" } ], sliceMax: 32 }
+                    title: { paths: [ title, record.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240, markdownFormatted: true }
+                    level: { paths: [ levelOfDescription, record.levelOfDescription ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+                    rg: { paths: [ recordGroup, record.recordGroupNumber, recordGroupNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+                    keep: { template: "{naId}{title}" }
+                    url: { template: "https://catalog.archives.gov/id/{naId}", whenVars: [ naId ] }
+                  columns:
+                    - { header: NAID, template: "{naId}" }
+                    - { header: Title, template: "{title}" }
+                    - { header: Level, template: "{level}" }
+                    - { header: Record Group, template: "{rg}" }
+                  collectLinkVars: [ url ]
+                  recordFields:
+                    source: national-archives
+                    naId: "{naId}"
+                    url: "{url}"
+                    title: "{title}"
+                    levelOfDescription: "{level}"
+                    recordGroup: "{rg}"
+                    scopeAndContentNote: "{scope0}"
+                - heading: Scope & Content
+                  textVar: scope0
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
 
   - match:
       hosts:

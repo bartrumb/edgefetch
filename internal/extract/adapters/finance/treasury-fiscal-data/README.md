@@ -18,12 +18,16 @@ Upgrades fiscaldata.treasury.gov dataset pages to keyless api.fiscaldata.treasur
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `treasury-fiscal-data#twin-0` | hosts: `api.fiscaldata.treasury.gov`, prefix: `/services/api/fiscal_service/` | `legacy/treasury_fiscal_json` ([wave2cMoneyFormatTreasuryFiscalJSON](../../../wave2c_money.go#L1571-L1689)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dynamically derives table column keys and human-readable headers from runtime meta.labels dictionary with record_date priority sorting. |
-| `twin` | `treasury-fiscal-data#twin-1` | hosts: `fiscaldata.treasury.gov`, prefix: `/datasets/debt-to-the-penny` | `legacy/treasury_fiscal_json` ([wave2cMoneyFormatTreasuryFiscalJSON](../../../wave2c_money.go#L1571-L1689)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dynamically derives table column keys and human-readable headers from runtime meta.labels dictionary with record_date priority sorting. |
-| `html` | `treasury-fiscal-data` | hosts: `fiscaldata.treasury.gov` | `legacy/treasury_fiscal_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Grants.gov, and IRS TEOS. |
+| `twin` | `treasury-fiscal-data#twin-0` | hosts: `api.fiscaldata.treasury.gov`, prefix: `/services/api/fiscal_service/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `treasury-fiscal-data#twin-1` | hosts: `fiscaldata.treasury.gov`, prefix: `/datasets/debt-to-the-penny` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `treasury-fiscal-data` | hosts: `fiscaldata.treasury.gov` | `legacy/treasury_fiscal_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2117-L2185)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Grants.gov, and IRS TEOS. |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-debt-to-penny.json`](./fixtures/api-debt-to-penny.json)
+- [`fixtures/api-labels-truncated.json`](./fixtures/api-labels-truncated.json)
+- [`fixtures/api-no-labels.json`](./fixtures/api-no-labels.json)
+- [`fixtures/canonical-summary.json`](./fixtures/canonical-summary.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

@@ -18,12 +18,13 @@ Extracts CBO publication and cost-estimate RSS feeds and HTML publication pages 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cbo` | prefix: `/publications/` | `legacy/cbo_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L588-L706)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave3K2FormatRSSXML with gao-reports for regex publication/report ID extraction and non-trimmed 240-rune summary slicing. |
-| `html` | `cbo` | `*` | `legacy/cbo_html` ([wave3K2ExtractCBOHTML](../../../wave3_regulators_health.go#L776-L843)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests CBO RSS XML twin); HTML publication fallback lacks dedicated HTML fixture. |
+| `twin` | `cbo` | prefix: `/publications/` | `legacy/cbo_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L395-L513)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave3K2FormatRSSXML with gao-reports for regex publication/report ID extraction and non-trimmed 240-rune summary slicing. |
+| `html` | `cbo` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/publication-html.json`](./fixtures/publication-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cbo

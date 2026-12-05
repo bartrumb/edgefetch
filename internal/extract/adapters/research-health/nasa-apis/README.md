@@ -19,8 +19,8 @@ NASA api.nasa.gov (APOD, NeoWs, EPIC with DEMO_KEY fallback or configured NASA_A
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nasa-apis#twin-0` | prefix: `/planetary/apod` \| prefix: `/neo/` \| prefix: `/EPIC/` | `legacy/nasa_apis_json` ([wave2cScienceFormatNasaApisJSON](../../../wave2c_science.go#L1521-L1902)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA Open APIs (NASA_API_KEY across APOD/NeoWs/DONKI) with unfixtured secondary routes. |
-| `twin` | `nasa-apis#twin-1` | prefix: `/search` \| prefix: `/asset/` \| prefix: `/metadata/` | `legacy/nasa_apis_json` ([wave2cScienceFormatNasaApisJSON](../../../wave2c_science.go#L1521-L1902)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA Open APIs (NASA_API_KEY across APOD/NeoWs/DONKI) with unfixtured secondary routes. |
+| `twin` | `nasa-apis#twin-0` | prefix: `/planetary/apod` \| prefix: `/neo/` \| prefix: `/EPIC/` | `legacy/nasa_apis_json` ([wave2cScienceFormatNasaApisJSON](../../../wave2c_science.go#L1352-L1733)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA Open APIs (NASA_API_KEY across APOD/NeoWs/DONKI) with unfixtured secondary routes. |
+| `twin` | `nasa-apis#twin-1` | prefix: `/search` \| prefix: `/asset/` \| prefix: `/metadata/` | `legacy/nasa_apis_json` ([wave2cScienceFormatNasaApisJSON](../../../wave2c_science.go#L1352-L1733)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NASA Open APIs (NASA_API_KEY across APOD/NeoWs/DONKI) with unfixtured secondary routes. |
 
 ## Fixtures & Testing
 

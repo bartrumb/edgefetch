@@ -18,9 +18,9 @@ U.S. Bureau of Labor Statistics publicAPI v1 (pub) and v2 (key) time-series JSON
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bls#twin-0` | hosts: `api.bls.gov`, prefix: `/publicAPI/v1/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L281-L393)) | Migrate me: `needs-primitive:array-filter` — Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads. |
-| `twin` | `bls#twin-1` | hosts: `api.bls.gov`, prefix: `/publicAPI/v2/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L281-L393)) | Migrate me: `needs-primitive:array-filter` — Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads. |
-| `html` | `bls` | hosts: `bls.gov, www.bls.gov, data.bls.gov` | `legacy/bls_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1289-L1350)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests BLS API twin); shares compact wave2cEconExtractSpaGuardedHTML fallback helper. |
+| `twin` | `bls#twin-0` | hosts: `api.bls.gov`, prefix: `/publicAPI/v1/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L284-L396)) | Migrate me: `needs-primitive:array-filter` — Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads. |
+| `twin` | `bls#twin-1` | hosts: `api.bls.gov`, prefix: `/publicAPI/v2/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L284-L396)) | Migrate me: `needs-primitive:array-filter` — Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads. |
+| `html` | `bls` | hosts: `bls.gov, www.bls.gov, data.bls.gov` | `legacy/bls_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1221-L1282)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests BLS API twin); shares compact wave2cEconExtractSpaGuardedHTML fallback helper. |
 
 ## Fixtures & Testing
 

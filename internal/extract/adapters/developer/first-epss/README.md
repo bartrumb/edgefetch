@@ -5,7 +5,7 @@ Extracts CVE exploit probability scores, percentiles, and scoring dates from FIR
 
 - **ID:** `first-epss`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `api.first.org`
 
@@ -17,11 +17,12 @@ Extracts CVE exploit probability scores, percentiles, and scoring dates from FIR
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `first-epss` | hosts: `api.first.org`, prefix: `/data/v1/epss` | `legacy/first_epss_json` ([wave3SecFormatFirstEPSSJSON](../../../wave3_security_intel.go#L919-L1017)) | Migrate me: `needs-primitive:date-format` — Emits typed numeric epss: float64 and percentile: float64 records with dual decimal/percentage formatting. |
+| `twin` | `first-epss` | hosts: `api.first.org`, prefix: `/data/v1/epss` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/multi.json`](./fixtures/multi.json)
 
 ```bash
 npm --prefix hub run adapter:test -- first-epss

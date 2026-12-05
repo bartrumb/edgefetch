@@ -18,9 +18,9 @@ USGS NWIS Water Services (WaterML JSON and tab-delimited RDB) and api.waterdata.
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `usgs-water#twin-0` | hosts: `waterservices.usgs.gov`, prefix: `/nwis/`, query: `format` | `legacy/usgs_water_rdb` ([FormatWave2cScienceTextDoc](../../../wave2c_science.go#L133-L145)) | Migrate me: `needs-primitive:csv-tsv-table` — Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON. |
+| `twin` | `usgs-water#twin-0` | hosts: `waterservices.usgs.gov`, prefix: `/nwis/`, query: `format` | `legacy/usgs_water_rdb` ([FormatWave2cScienceTextDoc](../../../wave2c_science.go#L137-L149)) | Migrate me: `needs-primitive:csv-tsv-table` — Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON. |
 | `twin` | `usgs-water#twin-1` | hosts: `waterservices.usgs.gov`, prefix: `/nwis/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `usgs-water#twin-2` | hosts: `api.waterdata.usgs.gov`, prefix: `/ogcapi/` | `legacy/usgs_water_json` ([formatAdapterDSLV2HostRouteJSON](../../../wave2a_extractors.go#L774-L795)) | Migrate me: `already-expressible` — Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON. |
+| `twin` | `usgs-water#twin-2` | hosts: `api.waterdata.usgs.gov`, prefix: `/ogcapi/` | `legacy/usgs_water_json` ([formatAdapterDSLV2HostRouteJSON](../../../wave2a_extractors.go#L349-L370)) | Migrate me: `already-expressible` — Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON. |
 | `twin` | `usgs-water#twin-3` | hosts: `waterdata.usgs.gov`, `/monitoring-location/{siteNo}` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing

@@ -18,13 +18,17 @@ MedlinePlus Health Topics XML web service, MedlinePlus Connect JSON API, and med
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medlineplus#twin-0` | hosts: `wsearch.nlm.nih.gov`, equals: `/ws/query` | `legacy/medlineplus_xml` ([wave2cHTFormatMedlinePlusXML](../../../wave2c_health_transport.go#L1402-L1590)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
-| `twin` | `medlineplus#twin-1` | hosts: `connect.medlineplus.gov`, equals: `/service` | `legacy/medlineplus_connect_json` ([wave2cHTFormatMedlinePlusConnectJSON](../../../wave2c_health_transport.go#L1303-L1400)) | Migrate me: `needs-primitive:date-format` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
-| `html` | `medlineplus` | hosts: `medlineplus.gov, www.medlineplus.gov` | `legacy/medlineplus_html` ([wave2cHTExtractMedlinePlusHTML](../../../wave2c_health_transport.go#L2245-L2301)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
+| `twin` | `medlineplus#twin-0` | hosts: `wsearch.nlm.nih.gov`, equals: `/ws/query` | Pure Data (`DSL v2`, `text` twin) | - |
+| `twin` | `medlineplus#twin-1` | hosts: `connect.medlineplus.gov`, equals: `/service` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `medlineplus` | hosts: `medlineplus.gov, www.medlineplus.gov` | `legacy/medlineplus_html` ([wave2cHTExtractMedlinePlusHTML](../../../wave2c_health_transport.go#L1863-L1919)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes. |
 
 ## Fixtures & Testing
 
+- [`fixtures/connect-json.json`](./fixtures/connect-json.json)
+- [`fixtures/connect-single.json`](./fixtures/connect-single.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/search-many-truncated.json`](./fixtures/search-many-truncated.json)
+- [`fixtures/search-no-term.json`](./fixtures/search-no-term.json)
 
 ```bash
 npm --prefix hub run adapter:test -- medlineplus

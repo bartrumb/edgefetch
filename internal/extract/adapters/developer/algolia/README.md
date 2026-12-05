@@ -5,7 +5,7 @@ Opt-in page-key adapter for Algolia search index JSON twins; defaults OFF and fa
 
 - **ID:** `algolia`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `latency-dsn.algolia.net`
@@ -18,8 +18,8 @@ Opt-in page-key adapter for Algolia search index JSON twins; defaults OFF and fa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `algolia` | host: `*.algolia.net`, `/1/indexes/{indexName}/{op?}` | `legacy/algolia_search` ([formatAlgoliaSearchJSON](../../../wave2a_extractors.go#L256-L363)) | Migrate me: `needs-primitive:currency-format` — Shared with platform_twins.go POST search companion discovery and handles multi-index dynamic hit field fallbacks. |
-| `html` | `algolia` | `*` | `legacy/algolia_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — No-op HTML companion placeholder; extraction occurs via platform_twins.go Algolia index query upgrade. |
+| `twin` | `algolia` | host: `*.algolia.net`, `/1/indexes/{indexName}/{op?}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `algolia` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

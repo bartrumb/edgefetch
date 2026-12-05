@@ -5,7 +5,7 @@ Extracts public Yotpo reviews widget JSON payloads and discovers Yotpo widget ma
 
 - **ID:** `yotpo`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `api-cdn.yotpo.com`, `api.yotpo.com`
@@ -18,12 +18,13 @@ Extracts public Yotpo reviews widget JSON payloads and discovers Yotpo widget ma
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `yotpo` | hosts: `api-cdn.yotpo.com, api.yotpo.com`, `/v1/widget/{appKey}/products/{productId}/reviews.json` | `legacy/yotpo_reviews` ([formatYotpoReviewsJSON](../../../wave2a_extractors.go#L696-L770)) | Migrate me: `needs-primitive:date-format` — Shared Go review-widget formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
-| `html` | `yotpo` | `*` | `legacy/yotpo_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `twin` | `yotpo` | hosts: `api-cdn.yotpo.com, api.yotpo.com`, `/v1/widget/{appKey}/products/{productId}/reviews.json` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `yotpo` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/reviews-shape.json`](./fixtures/reviews-shape.json)
 
 ```bash
 npm --prefix hub run adapter:test -- yotpo

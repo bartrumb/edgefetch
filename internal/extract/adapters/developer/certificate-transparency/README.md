@@ -17,12 +17,13 @@ Extracts Certificate Transparency log issuances from api.certspotter.com and crt
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `certificate-transparency#twin-0` | hosts: `api.certspotter.com`, prefix: `/v1/issuances` | `legacy/cert_transparency_json` ([wave3SecFormatCertTransparencyJSON](../../../wave3_security_intel.go#L2684-L2799)) | Migrate me: `needs-primitive:date-format` — Emits typed dnsNames: []string and revoked: bool fields across Cert Spotter and crt.sh JSON schemas. |
-| `twin` | `certificate-transparency#twin-1` | hosts: `crt.sh`, query: `output` | `legacy/cert_transparency_json` ([wave3SecFormatCertTransparencyJSON](../../../wave3_security_intel.go#L2684-L2799)) | Migrate me: `needs-primitive:date-format` — Splits newline-delimited crt.sh name_value SANs into typed dnsNames: []string records. |
-| `html` | `certificate-transparency` | hosts: `crt.sh` | `legacy/cert_transparency_html` ([wave3SecExtractCertTransparencyHTML](../../../wave3_security_intel.go#L2801-L2819)) | Migrate me: `needs-primitive:html-table-kv` — Extracts dynamic-header crt.sh certificate search tables with row-count pagination. |
+| `twin` | `certificate-transparency#twin-0` | hosts: `api.certspotter.com`, prefix: `/v1/issuances` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `certificate-transparency#twin-1` | hosts: `crt.sh`, query: `output` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `certificate-transparency` | hosts: `crt.sh` | `legacy/cert_transparency_html` ([wave3SecExtractCertTransparencyHTML](../../../wave3_security_intel.go#L1935-L1953)) | Migrate me: `needs-primitive:html-table-kv` — Extracts dynamic-header crt.sh certificate search tables with row-count pagination. |
 
 ## Fixtures & Testing
 
+- [`fixtures/crt-sh.json`](./fixtures/crt-sh.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

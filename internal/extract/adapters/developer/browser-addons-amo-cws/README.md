@@ -20,7 +20,7 @@ Extracts browser extension metadata, versions, permissions, and user ratings fro
 |---|---|---|---|---|
 | `twin` | `browser-addons-amo-cws#twin-0` | hosts: `addons.mozilla.org`, prefix: `/api/v5/addons/addon/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `browser-addons-amo-cws#twin-1` | hosts: `addons.mozilla.org`, `/firefox/addon/{slug}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `browser-addons-amo-cws` | hosts: `chromewebstore.google.com`, prefix: `/detail/` | `legacy/chrome_web_store_html` ([wave3DevExtractCWSHTML](../../../wave3_dev_infra.go#L1370-L1428)) | Migrate me: `needs-primitive:string-split-join` — Scans 1.63 MiB Chrome Web Store HTML past byte 262144 for AF_initDataCallback, late <h1>/<meta>, and noise-filtered version/user counts under 75ms. |
+| `html` | `browser-addons-amo-cws` | hosts: `chromewebstore.google.com`, prefix: `/detail/` | `legacy/chrome_web_store_html` ([wave3DevExtractCWSHTML](../../../wave3_dev_infra.go#L1256-L1314)) | Migrate me: `needs-primitive:string-split-join` — Scans 1.63 MiB Chrome Web Store HTML past byte 262144 for AF_initDataCallback, late <h1>/<meta>, and noise-filtered version/user counts under 75ms. |
 
 ## Fixtures & Testing
 

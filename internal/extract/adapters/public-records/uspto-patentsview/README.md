@@ -19,15 +19,19 @@ USPTO Open Data Portal (api.uspto.gov) patent application and PatentsView API JS
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `uspto-patentsview#twin-0` | hosts: `api.uspto.gov`, prefix: `/api/v1/patent/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `uspto-patentsview#twin-1` | hosts: `api.patentsview.org`, prefix: `/api/v1/` | `legacy/uspto_patentsview_json` ([wave2cIpFormatPatentsViewJSON](../../../wave2c_ip_archives.go#L485-L737)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures. |
-| `twin` | `uspto-patentsview#twin-2` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patent/{patentId}` | `legacy/uspto_patentsview_json` ([wave2cIpFormatPatentsViewJSON](../../../wave2c_ip_archives.go#L485-L737)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures. |
-| `twin` | `uspto-patentsview#twin-3` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patents/{patentId}` | `legacy/uspto_patentsview_json` ([wave2cIpFormatPatentsViewJSON](../../../wave2c_ip_archives.go#L485-L737)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures. |
-| `html` | `uspto-patentsview` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov` | `legacy/uspto_patentsview_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2291-L2400)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests PatentsView API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
+| `twin` | `uspto-patentsview#twin-1` | hosts: `api.patentsview.org`, prefix: `/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `uspto-patentsview#twin-2` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patent/{patentId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `uspto-patentsview#twin-3` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov`, `/patents/{patentId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `uspto-patentsview` | hosts: `patentsview.org, www.patentsview.org, search.patentsview.org, data.uspto.gov` | `legacy/uspto_patentsview_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L1439-L1548)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests PatentsView API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/multi-application.json`](./fixtures/multi-application.json)
+- [`fixtures/patent-page-default.json`](./fixtures/patent-page-default.json)
+- [`fixtures/patents-page-multi-application.json`](./fixtures/patents-page-multi-application.json)
+- [`fixtures/patentsview-api-multi.json`](./fixtures/patentsview-api-multi.json)
+- [`fixtures/patentsview-api-single.json`](./fixtures/patentsview-api-single.json)
 
 ```bash
 npm --prefix hub run adapter:test -- uspto-patentsview

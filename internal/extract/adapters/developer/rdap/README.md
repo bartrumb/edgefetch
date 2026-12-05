@@ -22,9 +22,9 @@ Universal RFC 9083 RDAP JSON extractor for domain, IP, autnum, and entity lookup
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `rdap#twin-0` | hosts: `data.iana.org`, prefix: `/rdap/` | `legacy/rdap_bootstrap_json` ([wave3SecFormatRDAPBootstrapJSON](../../../wave3_security_intel.go#L2823-L2900)) | Migrate me: `needs-primitive:date-format` — Unpacks 3D IANA RDAP bootstrap services [[[prefixes],[urls]]] tuples into typed string-slice records. |
-| `twin` | `rdap#twin-1` | prefix: `/domain/` \| prefix: `/ip/` \| prefix: `/autnum/` \| prefix: `/entity/` \| `*` \| `*` \| `*` \| `*` | `legacy/rdap_json` ([wave3SecFormatRDAPJSON](../../../wave3_security_intel.go#L2928-L3083)) | Migrate me: `needs-primitive:date-format` — Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records. |
-| `twin` | `rdap#twin-2` | `*` \| `*` \| `*` \| `*` | `legacy/rdap_json` ([wave3SecFormatRDAPJSON](../../../wave3_security_intel.go#L2928-L3083)) | Migrate me: `needs-primitive:date-format` — Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records. |
+| `twin` | `rdap#twin-0` | hosts: `data.iana.org`, prefix: `/rdap/` | `legacy/rdap_bootstrap_json` ([wave3SecFormatRDAPBootstrapJSON](../../../wave3_security_intel.go#L1957-L2034)) | Migrate me: `needs-primitive:date-format` — Unpacks 3D IANA RDAP bootstrap services [[[prefixes],[urls]]] tuples into typed string-slice records. |
+| `twin` | `rdap#twin-1` | prefix: `/domain/` \| prefix: `/ip/` \| prefix: `/autnum/` \| prefix: `/entity/` \| `*` \| `*` \| `*` \| `*` | `legacy/rdap_json` ([wave3SecFormatRDAPJSON](../../../wave3_security_intel.go#L2062-L2217)) | Migrate me: `needs-primitive:date-format` — Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records. |
+| `twin` | `rdap#twin-2` | `*` \| `*` \| `*` \| `*` | `legacy/rdap_json` ([wave3SecFormatRDAPJSON](../../../wave3_security_intel.go#L2062-L2217)) | Migrate me: `needs-primitive:date-format` — Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records. |
 
 ## Fixtures & Testing
 

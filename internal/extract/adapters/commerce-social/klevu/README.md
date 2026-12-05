@@ -5,7 +5,7 @@ Opt-in page-key adapter for Klevu v2 POST search JSON endpoints; defaults OFF an
 
 - **ID:** `klevu`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `eucs15v2.ksearchnet.com`
@@ -18,8 +18,8 @@ Opt-in page-key adapter for Klevu v2 POST search JSON endpoints; defaults OFF an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `klevu` | host: `*.ksearchnet.com`, equals: `/cs/v2/search` | `legacy/klevu` ([formatKlevuJSON](../../../wave2b_search_reviews_locators.go#L473-L593)) | Migrate me: `needs-primitive:currency-format` — Shared Go search-companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
-| `html` | `klevu` | `*` | `legacy/klevu_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `twin` | `klevu` | host: `*.ksearchnet.com`, equals: `/cs/v2/search` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `klevu` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

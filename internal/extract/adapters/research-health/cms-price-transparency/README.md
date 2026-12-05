@@ -21,16 +21,20 @@ Universal engine for hospital /cms-hpt.txt discovery files, bounded Range-stream
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cms-price-transparency#twin-0` | equals: `/cms-hpt.txt` | `legacy/cms_hpt_txt` ([wave3K2FormatCMSHPTTxt](../../../wave3_regulators_health.go#L1288-L1431)) | `needs-code:custom-markup-parser` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
-| `twin` | `cms-price-transparency#twin-1` | `*` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L265-L308)) | `needs-code:streaming-partial-json` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
-| `twin` | `cms-price-transparency#twin-2` | `*` | `legacy/cms_mrf_csv` ([wave3K2FormatCMSArchiveDoc](../../../wave3_regulators_health.go#L1265-L1286)) | Migrate me: `needs-primitive:csv-tsv-table` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
-| `twin` | `cms-price-transparency#twin-3` | hosts: `transparency-in-coverage.uhc.com`, prefix: `/api/v1/uhc/blobs` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L265-L308)) | `needs-code:streaming-partial-json` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
-| `twin` | `cms-price-transparency#twin-4` | `*` \| `*` \| `*` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L265-L308)) | `needs-code:streaming-partial-json` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
-| `html` | `cms-price-transparency` | `*` | `legacy/cms_price_transparency_html` ([wave3K2ExtractCMSPriceHTML](../../../wave3_regulators_health.go#L1955-L1980)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
+| `twin` | `cms-price-transparency#twin-0` | equals: `/cms-hpt.txt` | Pure Data (`DSL v2`, `text` twin) | - |
+| `twin` | `cms-price-transparency#twin-1` | `*` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L183-L226)) | `needs-code:streaming-partial-json` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
+| `twin` | `cms-price-transparency#twin-2` | `*` | `legacy/cms_mrf_csv` ([wave3K2FormatCMSArchiveDoc](../../../wave3_regulators_health.go#L715-L736)) | Migrate me: `needs-primitive:csv-tsv-table` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
+| `twin` | `cms-price-transparency#twin-3` | hosts: `transparency-in-coverage.uhc.com`, prefix: `/api/v1/uhc/blobs` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L183-L226)) | `needs-code:streaming-partial-json` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
+| `twin` | `cms-price-transparency#twin-4` | `*` \| `*` \| `*` | `legacy/cms_mrf_json` ([FormatWave3RegulatorsHealthJSONDoc](../../../wave3_regulators_health.go#L183-L226)) | `needs-code:streaming-partial-json` — Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
+| `html` | `cms-price-transparency` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/hpt-hospital-name.json`](./fixtures/hpt-hospital-name.json)
+- [`fixtures/hpt-many-locations.json`](./fixtures/hpt-many-locations.json)
+- [`fixtures/hpt-multi-location.json`](./fixtures/hpt-multi-location.json)
+- [`fixtures/price-transparency-page-html.json`](./fixtures/price-transparency-page-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cms-price-transparency

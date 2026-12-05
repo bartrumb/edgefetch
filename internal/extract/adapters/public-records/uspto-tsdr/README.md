@@ -19,8 +19,8 @@ USPTO Trademark Status & Document Retrieval (TSDR) API JSON adapter with keyless
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `uspto-tsdr#twin-0` | hosts: `tsdrapi.uspto.gov`, prefix: `/ts/cd/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `uspto-tsdr#twin-1` | hosts: `tsdr.uspto.gov`, `/statusview/{caseNum}` | `legacy/uspto_tsdr_json` ([wave2cIpFormatTsdrJSON](../../../wave2c_ip_archives.go#L741-L881)) | Migrate me: `needs-primitive:date-format` — Requires USPTO ODP API key across case/status TSDR endpoints; secondary route lacks a committed twin fixture. |
-| `html` | `uspto-tsdr` | hosts: `tsdr.uspto.gov` | `legacy/uspto_tsdr_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2291-L2400)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests USPTO TSDR XML/JSON twin); HTML status fallback lacks dedicated HTML fixture. |
+| `twin` | `uspto-tsdr#twin-1` | hosts: `tsdr.uspto.gov`, `/statusview/{caseNum}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `uspto-tsdr` | hosts: `tsdr.uspto.gov` | `legacy/uspto_tsdr_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L1439-L1548)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests USPTO TSDR XML/JSON twin); HTML status fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
@@ -28,6 +28,10 @@ USPTO Trademark Status & Document Retrieval (TSDR) API JSON adapter with keyless
 - [`fixtures/invalid-serial.json`](./fixtures/invalid-serial.json)
 - [`fixtures/multi.json`](./fixtures/multi.json)
 - [`fixtures/serial-only.json`](./fixtures/serial-only.json)
+- [`fixtures/statusview-default.json`](./fixtures/statusview-default.json)
+- [`fixtures/statusview-invalid-serial.json`](./fixtures/statusview-invalid-serial.json)
+- [`fixtures/statusview-multi.json`](./fixtures/statusview-multi.json)
+- [`fixtures/statusview-serial-only.json`](./fixtures/statusview-serial-only.json)
 
 ```bash
 npm --prefix hub run adapter:test -- uspto-tsdr

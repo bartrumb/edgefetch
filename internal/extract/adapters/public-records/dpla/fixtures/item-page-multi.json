@@ -1,0 +1,19 @@
+{
+  "adapterId": "dpla",
+  "mode": "twin",
+  "inputUrl": "https://dp.la/item/b1e5d2c3a4f5e6d7c8b9a0f1e2d3c4b5",
+  "expectedFetchUrl": "https://api.dp.la/v2/items/b1e5d2c3a4f5e6d7c8b9a0f1e2d3c4b5",
+  "mockPayload": "{\"count\":40,\"start\":0,\"limit\":2,\"docs\":[{\"id\":\"aaaa1111bbbb2222cccc3333dddd4444\",\"isShownAt\":\"https://collections.example.org/item/1\",\"provider\":{\"name\":\"Provider A\"},\"dataProvider\":\"Data Provider A\",\"sourceResource\":{\"title\":[\"First bridge\",\"Alt bridge title\"],\"creator\":[\"Creator One\",\"Creator Two\"],\"date\":[\"1920\"],\"type\":[\"text\",\"image\"],\"description\":[\"Desc one.\"]}},{\"id\":\"eeee5555ffff6666\",\"provider\":{\"name\":\"Provider B\"},\"sourceResource\":{\"title\":\"Plain string bridge\",\"type\":\"image\"}}]}",
+  "expectTitleIncludes": "Digital Public Library",
+  "expectMarkdownIncludes": [
+    "First bridge, Alt bridge title",
+    "Plain string bridge"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-docs",
+      "status": 200,
+      "payload": "{\"count\":0,\"docs\":[]}"
+    }
+  ]
+}

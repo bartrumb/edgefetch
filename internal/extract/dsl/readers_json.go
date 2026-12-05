@@ -17,6 +17,8 @@ type stage1Result struct {
 	htmlCtx      *htmlReadContext
 	directDoc    *Document // populated by specialized XML/text/preset readers that emit directly
 	varLinks     []string  // links from top-level `collectLinks` vars' HTML-to-Markdown conversion, in order
+	// fragOrderedKeys holds the source order of `kv` table and `dlKv` outputs of `source.json.htmlFragments`.
+	fragOrderedKeys map[string][]string
 }
 
 // capJSONArraysAndCheckLimitsLinear verifies max nesting depth and (when maxKeys > 0) max object key count
@@ -183,7 +185,7 @@ func extractInertiaDataPageBytes(rawHTML string) ([]byte, bool) {
 	return []byte(unesc), true
 }
 
-func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*stage1Result, bool, bool) {
+func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *variantEvalCache) (*stage1Result, bool, bool) {
 	var js JSONSourceSpec
 	if spec != nil {
 		js = *spec
@@ -310,11 +312,18 @@ func readJSONSource(input Input, spec *JSONSourceSpec, vc *variantEvalCache) (*s
 		rootObj = cloned
 	}
 
+	var fragOrderedKeys map[string][]string
+	if len(js.HTMLFragments) > 0 {
+		fragOrderedKeys = make(map[string][]string)
+		rootObj = applyHTMLFragments(rootObj, js.HTMLFragments, input, opts, fragOrderedKeys)
+	}
+
 	return &stage1Result{
-		rootObj:      rootObj,
-		rawJSONBytes: rawBytes,
-		unwrappedArr: unwrappedArray,
-		usedFindIn:   usedFindIn,
+		rootObj:         rootObj,
+		rawJSONBytes:    rawBytes,
+		unwrappedArr:    unwrappedArray,
+		usedFindIn:      usedFindIn,
+		fragOrderedKeys: fragOrderedKeys,
 	}, false, true
 }
 

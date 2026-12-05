@@ -45,6 +45,10 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"cms_hpt_txt", "research-health/cms-price-transparency", []string{"hpt-multi-location.json", "hpt-many-locations.json", "hpt-hospital-name.json"}, textModeForTest(FormatWave3RegulatorsHealthTextDoc)},
 		{"javadoc_element_list_text", "developer/javadoc-dokka", []string{"element-list.json", "dokka-package-list.json", "package-list-plain.json"}, textModeForTest(FormatWave2dDevTextDoc)},
 		{"opengtindb_text", "commerce-social/open-product-wikidata-gtin", []string{"default.json", "gtin-only.json", "name-invalid-gtin-field.json"}, textModeForTest(FormatWave3GTINIdentityTextDoc)},
+		// HTML selection over a JSON string field (`source.json.htmlFragments`): both judge-me shapes.
+		{"judgeme_reviews", "commerce-social/judge-me", []string{"default.json", "api-reviews-json.json", "widget-html-many.json", "widget-html-no-product.json", "widget-json-product-title.json"}, formatWave2aJSONModeForTest},
+		// Root-array list and Weaknesses / Categories / Views objects (P7 pagination.returnedVar).
+		{"mitre_cwe_json", "developer/mitre-cwe-capec", []string{"default.json", "cwe-list-root-array.json", "weakness-mitigations.json", "category-unnamed.json", "view-definition-page.json"}, FormatWave3SecurityIntelJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

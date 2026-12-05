@@ -214,6 +214,11 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// Migrated to the confluence-public adapter's dslV2 spec (PRIMITIVES-RFC P3). The mode name stays so packs
 		// and manifests that still say `uses: legacy/confluence_public` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("confluence-public", rawBytes, origURL)
+	case "judgeme_reviews":
+		// Migrated to the judge-me adapter's dslV2 spec (HTML selection over a JSON string field,
+		// `source.json.htmlFragments`). The mode name stays so packs that still say `uses: legacy/judgeme_reviews`
+		// keep working.
+		return formatAdapterDSLV2CompanionJSON("judge-me", rawBytes, origURL)
 	default:
 		return formatWave2bJSONMode(mode, parsed, params, origURL)
 	}

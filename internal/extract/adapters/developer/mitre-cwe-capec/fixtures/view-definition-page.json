@@ -1,0 +1,12 @@
+{
+  "adapterId": "mitre-cwe-capec",
+  "mode": "twin",
+  "inputUrl": "https://cwe.mitre.org/data/definitions/1000.html",
+  "expectedFetchUrl": "https://cwe-api.mitre.org/api/v1/cwe/weakness/1000",
+  "mockPayload": "{\"Weaknesses\":[],\"Views\":[{\"ID\":\"1000\",\"Name\":\"Research Concepts\",\"Status\":\"Draft\",\"Description\":\"This view is organized according to abstractions of behaviors.\"}]}",
+  "expectTitleIncludes": "CWE-1000: Research Concepts",
+  "expectMarkdownIncludes": [
+    "CWE View",
+    "Draft"
+  ]
+}

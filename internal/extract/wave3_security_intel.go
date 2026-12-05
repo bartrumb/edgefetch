@@ -279,6 +279,11 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 		// manifests that still say `uses: legacy/bgp_asn_ripe_json` (the frozen pack baseline) keep validating.
 		return formatAdapterDSLV2CompanionJSON("bgp-asn", trimmed, origURL)
 	}
+	if mode == "mitre_cwe_json" {
+		// Migrated to the mitre-cwe-capec adapter's dslV2 spec (P10 variants + P7 pagination.returnedVar). The mode
+		// name stays so packs that still say `uses: legacy/mitre_cwe_json` keep validating.
+		return formatAdapterDSLV2CompanionJSON("mitre-cwe-capec", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -291,8 +296,6 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 		doc, handled = wave3SecFormatCISAKEVJSON(parsed, origURL)
 	case "first_epss_json":
 		doc, handled = wave3SecFormatFirstEPSSJSON(parsed, origURL)
-	case "mitre_cwe_json":
-		doc, handled = wave3SecFormatMitreCWEJSON(parsed, origURL)
 	case "cve_org_json":
 		doc, handled = wave3SecFormatCVEOrgJSON(parsed, origURL)
 	case "vendor_csaf_json":
@@ -1348,158 +1351,6 @@ func wave3SecExtractMitreAttackHTML(rawHTML, baseURL, extractorID string) *Decla
 }
 
 // ── #318 MITRE CWE & CAPEC (JSON + XHTML) ────────────────────────────────────────────────────────
-
-func wave3SecFormatMitreCWEJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if arr, isArr := parsed.([]any); isArr {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		var records []map[string]any
-		var rows [][]string
-		for _, it := range arr {
-			if len(records) >= wave3SecMaxRecords {
-				break
-			}
-			m, ok := it.(map[string]any)
-			if !ok {
-				continue
-			}
-			id := wave3SecPlain(m["ID"], 32)
-			typ := wave3SecPlain(m["Type"], 64)
-			name := wave3SecPlain(m["Name"], 160)
-			if id == "" {
-				continue
-			}
-			records = append(records, map[string]any{
-				"id":   "CWE-" + id,
-				"type": typ,
-				"name": name,
-			})
-			rows = append(rows, []string{"`CWE-" + id + "`", wave3SecFirstNonEmpty(typ, "-"), wave3SecFirstNonEmpty(name, "-")})
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		title := fmt.Sprintf("MITRE %s", wave3SecStringVal(records[0]["id"]))
-		var md strings.Builder
-		md.WriteString("# " + title + "\n\n")
-		md.WriteString(formatDeclarativeGFMTable([]string{"ID", "Type", "Name"}, rows))
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md.String(),
-			Records:  records,
-			Total:    wave3SecIntPtr(len(arr)),
-			Returned: wave3SecIntPtr(len(records)),
-		}, true
-	}
-
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
-		return nil, false
-	}
-	var items []any
-	kindLabel := "CWE Weakness"
-	for _, key := range []string{"Weaknesses", "Categories", "Views"} {
-		if arr, okA := obj[key].([]any); okA && len(arr) > 0 {
-			items = arr
-			if key == "Categories" {
-				kindLabel = "CWE Category"
-			} else if key == "Views" {
-				kindLabel = "CWE View"
-			}
-			break
-		}
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-	first, okF := items[0].(map[string]any)
-	if !okF {
-		return nil, false
-	}
-	cweID := wave3SecPlain(first["ID"], 32)
-	name := wave3SecFirstNonEmpty(wave3SecPlain(first["Name"], 200), "Unknown Weakness")
-	if cweID == "" {
-		return nil, false
-	}
-	cweCode := "CWE-" + cweID
-	title := fmt.Sprintf("%s: %s", cweCode, name)
-	desc := wave3SecPlain(first["Description"], 1600)
-	extDesc := wave3SecPlain(first["ExtendedDescription"], 1600)
-	abstraction := wave3SecPlain(first["Abstraction"], 48)
-	status := wave3SecPlain(first["Status"], 48)
-	likelihood := wave3SecPlain(first["LikelihoodOfExploit"], 48)
-
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	md.WriteString("- **Type**: " + kindLabel + "\n")
-	if abstraction != "" {
-		md.WriteString("- **Abstraction**: " + abstraction + "\n")
-	}
-	if status != "" {
-		md.WriteString("- **Status**: " + status + "\n")
-	}
-	if likelihood != "" {
-		md.WriteString("- **Likelihood of Exploit**: " + likelihood + "\n")
-	}
-	if desc != "" {
-		md.WriteString("\n## Description\n\n" + desc + "\n")
-	}
-	if extDesc != "" {
-		md.WriteString("\n## Extended Description\n\n" + extDesc + "\n")
-	}
-	if mitArr, okM := first["PotentialMitigations"].([]any); okM && len(mitArr) > 0 {
-		var mRows [][]string
-		for _, rm := range mitArr {
-			if len(mRows) >= 12 {
-				break
-			}
-			mm, okMM := rm.(map[string]any)
-			if !okMM {
-				continue
-			}
-			phase := "-"
-			if ps, okPS := mm["Phase"].([]any); okPS && len(ps) > 0 {
-				var pList []string
-				for _, p := range ps {
-					if s := wave3SecPlain(p, 48); s != "" {
-						pList = append(pList, s)
-					}
-				}
-				if len(pList) > 0 {
-					phase = strings.Join(pList, ", ")
-				}
-			}
-			mDesc := wave3SecPlain(mm["Description"], 240)
-			if mDesc != "" {
-				mRows = append(mRows, []string{phase, mDesc})
-			}
-		}
-		if len(mRows) > 0 {
-			md.WriteString("\n## Potential Mitigations\n\n" + formatDeclarativeGFMTable([]string{"Phase", "Mitigation"}, mRows))
-		}
-	}
-
-	rec := map[string]any{
-		"id":          cweCode,
-		"name":        name,
-		"abstraction": abstraction,
-		"status":      status,
-	}
-	if likelihood != "" {
-		rec["likelihoodOfExploit"] = likelihood
-	}
-	cweURL := fmt.Sprintf("https://cwe.mitre.org/data/definitions/%s.html", cweID)
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: SanitizeSchemaPlainField(desc, 300),
-		Markdown:    md.String(),
-		Links:       []string{cweURL},
-		Records:     []map[string]any{rec},
-		Total:       wave3SecIntPtr(1),
-		Returned:    wave3SecIntPtr(1),
-	}, true
-}
 
 func wave3SecExtractMitreCWECAPECHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)

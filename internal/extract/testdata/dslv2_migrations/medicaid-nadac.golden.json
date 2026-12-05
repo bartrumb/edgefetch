@@ -1,0 +1,200 @@
+[
+  {
+    "fixture": "api-datastore.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Medicaid NADAC Data — Datastore Query",
+      "markdown": "# Medicaid NADAC Data — Datastore Query\n\n- **Total Matching Rows**: 1432\n\n| as_of_date | brief_indicationdescription | classification_for_rate_setting | drug_class | drug_product |\n| --- | --- | --- | --- | --- |\n| 2020-09-25 | INSOMNIA | Brand | Legend | DAYVIGO 5 MG TABLET |\n| 2020-09-25 | HYPERCHOLESTEROLEMIA | Brand | Legend | NEXLETOL 180 MG TABLET |\n| 2020-09-25 | RHEUMATOID ARTHRITIS | Brand | Legend | OTREXUP 25 MG/0.4 ML AUTO‚ÄêINJ |\n| 2020-09-25 | RHEUMATOID ARTHRITIS | Brand | Legend | RINVOQ ER 15 MG TABLET |\n| 2020-09-25 | ANTIHISTAMINE | Generic | OTC | CHLD ALLRGY RLF 12.5MG CHEW TB |",
+      "records": [
+        {
+          "as_of_date": "2020-09-25",
+          "brief_indicationdescription": "INSOMNIA",
+          "classification_for_rate_setting": "Brand",
+          "drug_class": "Legend",
+          "drug_product": "DAYVIGO 5 MG TABLET",
+          "nadac_rate": "8.7826",
+          "ncpdp_billing_unit_standard": "EA",
+          "number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0": "1",
+          "package_size": "30",
+          "primary_reason_code": "New Drug/New Generic"
+        },
+        {
+          "as_of_date": "2020-09-25",
+          "brief_indicationdescription": "HYPERCHOLESTEROLEMIA",
+          "classification_for_rate_setting": "Brand",
+          "drug_class": "Legend",
+          "drug_product": "NEXLETOL 180 MG TABLET",
+          "nadac_rate": "10.53491",
+          "ncpdp_billing_unit_standard": "EA",
+          "number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0": "1",
+          "package_size": "30",
+          "primary_reason_code": "New on COD File"
+        },
+        {
+          "as_of_date": "2020-09-25",
+          "brief_indicationdescription": "RHEUMATOID ARTHRITIS",
+          "classification_for_rate_setting": "Brand",
+          "drug_class": "Legend",
+          "drug_product": "OTREXUP 25 MG/0.4 ML AUTO‚ÄêINJ",
+          "nadac_rate": "391.29167",
+          "ncpdp_billing_unit_standard": "ML",
+          "number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0": "1",
+          "package_size": "1.6",
+          "primary_reason_code": "First Time Enough Qualifying Observations"
+        },
+        {
+          "as_of_date": "2020-09-25",
+          "brief_indicationdescription": "RHEUMATOID ARTHRITIS",
+          "classification_for_rate_setting": "Brand",
+          "drug_class": "Legend",
+          "drug_product": "RINVOQ ER 15 MG TABLET",
+          "nadac_rate": "161.02094",
+          "ncpdp_billing_unit_standard": "EA",
+          "number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0": "1",
+          "package_size": "30",
+          "primary_reason_code": "First Time Enough Qualifying Observations"
+        },
+        {
+          "as_of_date": "2020-09-25",
+          "brief_indicationdescription": "ANTIHISTAMINE",
+          "classification_for_rate_setting": "Generic",
+          "drug_class": "OTC",
+          "drug_product": "CHLD ALLRGY RLF 12.5MG CHEW TB",
+          "nadac_rate": "0.1",
+          "ncpdp_billing_unit_standard": "EA",
+          "number_of_active_ndcs_within_the_rategroup_that_are_on_the__0bb0": "1",
+          "package_size": "20",
+          "primary_reason_code": "First Time Enough Qualifying Observations"
+        }
+      ],
+      "total": 1432,
+      "returned": 5,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "api-datastore.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "api-datastore.json",
+    "case": "negative:api-error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "api-datastore.json",
+    "case": "negative:soft-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "api-datastore.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "api-metastore.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NADAC (National Average Drug Acquisition Cost) 2026",
+      "description": "National Average Drug Acquisition Cost (NADAC) weekly reference data for the calendar year.",
+      "publishedTime": "2026-11-30T18:07:00+00:00",
+      "markdown": "# NADAC (National Average Drug Acquisition Cost) 2026\n\n- **Identifier**: `fbb83258-11c7-47f5-8b18-5f8e79f7e704`\n- **Publisher**: data.medicaid.gov\n- **Modified**: 2026-11-30T18:07:00+00:00\n\nNational Average Drug Acquisition Cost (NADAC) weekly reference data for the calendar year.\n\n## Distributions\n\n| Format | URL |\n| --- | --- |\n| csv | [Download](https://download.medicaid.gov/data/nadac-national-average-drug-acquisition-cost-12-02-2026.csv) |",
+      "links": [
+        "https://download.medicaid.gov/data/nadac-national-average-drug-acquisition-cost-12-02-2026.csv"
+      ],
+      "records": [
+        {
+          "identifier": "fbb83258-11c7-47f5-8b18-5f8e79f7e704",
+          "modified": "2026-11-30T18:07:00+00:00",
+          "publisher": "data.medicaid.gov",
+          "title": "NADAC (National Average Drug Acquisition Cost) 2026"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-metastore.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "api-metastore.json",
+    "case": "negative:api-error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "api-metastore.json",
+    "case": "negative:soft-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "api-metastore.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "dataset-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NADAC (National Average Drug Acquisition Cost) 2027",
+      "description": "Weekly NADAC files for covered outpatient drugs.",
+      "markdown": "# NADAC (National Average Drug Acquisition Cost) 2027\n\n- **Source**: data.medicaid.gov\n\n# NADAC (National Average Drug Acquisition Cost) 2027\n\nThe NADAC file provides a national average of the prices pharmacies pay to acquire prescription and over-the-counter covered outpatient drugs.\n\n## Dataset details\n\n- Update frequency: Weekly\n- Publisher: Centers for Medicare \u0026 Medicaid Services"
+    }
+  },
+  {
+    "fixture": "dataset-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "dataset-page-html.json",
+    "case": "negative:dkan-react-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NADAC (National Average Drug Acquisition Cost) 2026",
+      "description": "Weekly National Average Drug Acquisition Cost pricing file for covered outpatient drugs.",
+      "publishedTime": "2026-11-25",
+      "markdown": "# NADAC (National Average Drug Acquisition Cost) 2026\n\n- **Identifier**: `fbb83258-11c7-47f5-8b18-5f8e79f7e704`\n- **Publisher**: Center for Medicaid and CHIP Services\n- **Modified**: 2026-11-25\n\nWeekly National Average Drug Acquisition Cost pricing file for covered outpatient drugs.\n\n## Distributions\n\n| Format | URL |\n| --- | --- |\n| csv | [Download](https://download.medicaid.gov/data/nadac-national-average-drug-acquisition-cost-11-25-2026.csv) |",
+      "links": [
+        "https://download.medicaid.gov/data/nadac-national-average-drug-acquisition-cost-11-25-2026.csv"
+      ],
+      "records": [
+        {
+          "identifier": "fbb83258-11c7-47f5-8b18-5f8e79f7e704",
+          "modified": "2026-11-25",
+          "publisher": "Center for Medicaid and CHIP Services",
+          "title": "NADAC (National Average Drug Acquisition Cost) 2026"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-dkan-react-shell",
+    "ok": false
+  }
+]

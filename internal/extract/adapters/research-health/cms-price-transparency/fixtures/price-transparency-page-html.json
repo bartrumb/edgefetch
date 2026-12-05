@@ -1,0 +1,24 @@
+{
+  "adapterId": "cms-price-transparency",
+  "mode": "html",
+  "inputUrl": "https://stanfordhealthcare.org/for-patients-visitors/price-transparency.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Price Transparency | Example Health</title><meta name=\"description\" content=\"Standard charges and machine-readable files under 45 CFR 180.\"></head><body><header><a href=\"/\">Home</a> <a href=\"/billing.html\">Billing</a></header><main><h1>Price Transparency</h1><p>Under 45 CFR 180, hospitals publish a machine-readable file of standard charges for all items and services.</p><h2>Machine-readable files</h2><ul><li><a href=\"/content/dam/prices/123456789_example-hospital_standardcharges.json\">Example Hospital standard charges (JSON)</a></li><li><a href=\"/cms-hpt.txt\">cms-hpt.txt index</a></li><li><a href=\"https://www.cms.gov/priorities/key-initiatives/hospital-price-transparency\">CMS hospital price transparency rule</a></li></ul><p>Questions about an estimate? <a href=\"/billing.html\">Contact billing</a>.</p></main></body></html>",
+  "expectTitleIncludes": "Price Transparency",
+  "expectMarkdownIncludes": [
+    "CMS Price Transparency",
+    "45 CFR 180",
+    "machine-readable file of standard charges"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page not found</h1><p>standardcharges</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Scheduled maintenance</h1><p>cms-hpt.txt is temporarily unavailable.</p></body></html>"
+    }
+  ]
+}

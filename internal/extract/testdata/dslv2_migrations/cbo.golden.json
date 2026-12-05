@@ -1,0 +1,83 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CBO All Publications",
+      "markdown": "# CBO All Publications\n\n- **Feed Items**: 1\n\n| Title | Published | Summary |\n| --- | --- | --- |\n| [Cost Estimate for H.R. 4120, Infrastructure Modernization Act](https://www.cbo.gov/publication/62899) | Wed, 25 Nov 2026 14:00:00 +0000 | CBO estimates enacting H.R. 4120 would increase direct spending by $1.4 billion over 2027-2036. |",
+      "links": [
+        "https://www.cbo.gov/publication/62899"
+      ],
+      "records": [
+        {
+          "publicationId": "62899",
+          "published": "Wed, 25 Nov 2026 14:00:00 +0000",
+          "summary": "CBO estimates enacting H.R. 4120 would increase direct spending by $1.4 billion over 2027-2036.",
+          "title": "Cost Estimate for H.R. 4120, Infrastructure Modernization Act",
+          "url": "https://www.cbo.gov/publication/62899"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:datadome-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "publication-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The Budget and Economic Outlook: 2027 to 2037",
+      "description": "CBO projects federal deficits and debt over the coming decade.",
+      "publishedTime": "2027-01-15T10:00:00-05:00",
+      "markdown": "# The Budget and Economic Outlook: 2027 to 2037\n\n- **Source**: Congressional Budget Office (CBO)\n- **Publication ID**: `61234`\n- **Published**: 2027-01-15T10:00:00-05:00\n\n# The Budget and Economic Outlook: 2027 to 2037\n\nIn CBO's projections, the federal budget deficit totals $1.9 trillion in fiscal year 2027 and grows over the decade.\n\n## Key findings\n\n- Debt held by the public rises to 118 percent of GDP.\n- Net interest outlays exceed defense spending.\n\n[Full report (PDF)](https://www.cbo.gov/system/files/2027-01/61234-Outlook.pdf) and [data supplement](https://www.cbo.gov/publication/61235).",
+      "links": [
+        "https://www.cbo.gov/system/files/2027-01/61234-Outlook.pdf",
+        "https://www.cbo.gov/publication/61235"
+      ],
+      "records": [
+        {
+          "publicationId": "61234",
+          "published": "2027-01-15T10:00:00-05:00",
+          "title": "The Budget and Economic Outlook: 2027 to 2037"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "publication-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "publication-html.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "publication-html.json",
+    "case": "negative:waf-challenge",
+    "ok": false
+  }
+]

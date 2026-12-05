@@ -1,0 +1,24 @@
+{
+  "adapterId": "healthcare-gov-marketplace",
+  "mode": "html",
+  "inputUrl": "https://www.healthcare.gov/glossary/premium-tax-credit/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Premium Tax Credit | HealthCare.gov</title><meta property=\"og:title\" content=\"Premium Tax Credit - Glossary\"><meta name=\"description\" content=\"A tax credit that lowers your monthly insurance payment.\"></head><body><header><a href=\"/\">HealthCare.gov</a></header><main><h1>Premium tax credit</h1><p>A tax credit you can use to lower your monthly insurance payment (called your premium) when you enroll in a plan through the Health Insurance Marketplace.</p><p>Your tax credit is based on the income estimate and household information you put on your Marketplace application.</p><ul><li>Use all of it in advance to lower your premium</li><li>Use some in advance and get the rest when you file</li></ul></main></body></html>",
+  "expectTitleIncludes": "Premium tax credit",
+  "expectMarkdownIncludes": [
+    "HealthCare.gov",
+    "Health Insurance Marketplace",
+    "Use all of it in advance"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page not found | HealthCare.gov</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>We're doing scheduled maintenance</h1><p>healthcare.gov</p></body></html>"
+    }
+  ]
+}

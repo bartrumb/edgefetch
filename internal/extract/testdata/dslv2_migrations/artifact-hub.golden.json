@@ -67,5 +67,25 @@
     "fixture": "default.json",
     "case": "negative:empty-csr-shell",
     "ok": false
+  },
+  {
+    "fixture": "docs-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Repositories guide",
+      "description": "Artifact Hub indexes Helm charts, OPA policies, Falco rules, and many other kinds of cloud native packages from repositories that publishers add. This guide explains how each repository kind is laid out, which metadata files the tracker reads, how often reposi",
+      "markdown": "# Repositories guide\n\nArtifact Hub indexes Helm charts, OPA policies, Falco rules, and many other kinds of cloud native packages from repositories that publishers add. This guide explains how each repository kind is laid out, which metadata files the tracker reads, how often repositories are processed, and how verified publisher and official status work for organizations and users who own the repositories listed here.\n\n# Repositories guide\n\nThis guide describes how to add repositories to Artifact Hub.\n\n## Helm charts repositories\n\nCharts repositories are processed every 30 minutes by the tracker.\n\n- Add an `artifacthub-repo.yml` file to claim ownership\n- Use annotations to provide extra metadata"
+    }
+  },
+  {
+    "fixture": "docs-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "docs-page-html.json",
+    "case": "negative:generic-shell",
+    "ok": false
   }
 ]

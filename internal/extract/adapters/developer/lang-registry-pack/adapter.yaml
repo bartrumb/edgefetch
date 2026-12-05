@@ -152,8 +152,81 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/anaconda_json
-    justification: "Selects newest non-prerelease semver across scalar versions[] when latest_version is an rc/beta prerelease."
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard: { rejectJsonError: true, requireVars: [ name ] }
+      # PRIMITIVES-RFC P9: the newest stable version across latest_version and the first 50 versions[] strings,
+      # else the newest of any kind, else latest_version as given.
+      collections:
+        verLatest: { arrayPath: latest_version, scalarRows: true }
+        verHead:
+          arrayPath: versions
+          scalarRows: true
+          filter: { all: [ { field: _value, op: truthy } ] }
+          limit: 50
+        verCands:
+          arrayPath: verHead
+          concat: [ verLatest ]
+          filter:
+            all:
+              - { field: _value, op: lenLte, num: 64 }
+              - { field: _value, op: matches, value: '^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+        verStable:
+          arrayPath: verCands
+          filter: { all: [ { field: _value, op: prerelease, not: true } ] }
+          sort: [ { field: _value, dir: desc, type: version } ]
+          limit: 1
+        verNewest:
+          arrayPath: verCands
+          sort: [ { field: _value, dir: desc, type: version } ]
+          limit: 1
+      vars:
+        name: { paths: [ name ], sliceMax: 160 }
+        ver: { paths: [ verStable.0._value, verNewest.0._value, latest_version ], sliceMax: 64 }
+        owner: { paths: [ owner.login ], sliceMax: 100 }
+        summary: { paths: [ summary ], sliceMax: 800 }
+        metaDesc: { paths: [ summary ], sliceMax: 300 }
+        license: { paths: [ license ], sliceMax: 160 }
+        homeUrl: { paths: [ home ], requireHttps: true, sliceMax: 400 }
+        devUrl: { paths: [ dev_url ], requireHttps: true, sliceMax: 400 }
+        docUrl: { paths: [ doc_url ], requireHttps: true, sliceMax: 400 }
+        htmlUrl: { paths: [ html_url ], requireHttps: true, sliceMax: 400 }
+        # doc.Links carry the normalized URL (a bare origin gains its root "/"); bullets show it as given.
+        htmlLink: { coalesceVars: [ htmlUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        homeLink: { coalesceVars: [ homeUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        devLink: { coalesceVars: [ devUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        docLink: { coalesceVars: [ docUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        ownerParen: { template: "({owner})", whenVars: [ owner ] }
+        titleText:
+          literal: "-"
+          steps:
+            - { op: joinNonEmpty, values: [ "{name}", "{ver}", "{ownerParen}" ] }
+      emit:
+        titleTemplate: "{titleText}"
+        descriptionVar: metaDesc
+        bullets:
+          - { label: Channel, template: "`{owner}`", whenVar: owner }
+          - { label: Latest Stable, template: "`{ver}`", whenVar: ver }
+          - { label: License, template: "{license}", whenVar: license }
+          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
+          - { label: Repository, template: "{devUrl}", whenVar: devUrl }
+          - { label: Docs, template: "{docUrl}", whenVar: docUrl }
+        bodyVar: summary
+        linksVars: [ htmlLink, homeLink, devLink, docLink ]
+        keepEmptyRecordFields: true
+        recordFields:
+          source: "lang-registry-pack"
+          ecosystem: "anaconda"
+          name: "{name}"
+          channel: "{owner}"
+          version: "{ver}"
+          license: "{license}"
+          url: "{htmlUrl}"
+        recordTypes:
+          license: { omitEmpty: true }
+          url: { omitEmpty: true }
+        pagination: { defaultTotal: 1 }
 
   - match:
       hosts:
@@ -184,8 +257,81 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/anaconda_json
-    justification: "Selects newest non-prerelease semver across scalar versions[] when latest_version is an rc/beta prerelease."
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard: { rejectJsonError: true, requireVars: [ name ] }
+      # PRIMITIVES-RFC P9: the newest stable version across latest_version and the first 50 versions[] strings,
+      # else the newest of any kind, else latest_version as given.
+      collections:
+        verLatest: { arrayPath: latest_version, scalarRows: true }
+        verHead:
+          arrayPath: versions
+          scalarRows: true
+          filter: { all: [ { field: _value, op: truthy } ] }
+          limit: 50
+        verCands:
+          arrayPath: verHead
+          concat: [ verLatest ]
+          filter:
+            all:
+              - { field: _value, op: lenLte, num: 64 }
+              - { field: _value, op: matches, value: '^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+        verStable:
+          arrayPath: verCands
+          filter: { all: [ { field: _value, op: prerelease, not: true } ] }
+          sort: [ { field: _value, dir: desc, type: version } ]
+          limit: 1
+        verNewest:
+          arrayPath: verCands
+          sort: [ { field: _value, dir: desc, type: version } ]
+          limit: 1
+      vars:
+        name: { paths: [ name ], sliceMax: 160 }
+        ver: { paths: [ verStable.0._value, verNewest.0._value, latest_version ], sliceMax: 64 }
+        owner: { paths: [ owner.login ], sliceMax: 100 }
+        summary: { paths: [ summary ], sliceMax: 800 }
+        metaDesc: { paths: [ summary ], sliceMax: 300 }
+        license: { paths: [ license ], sliceMax: 160 }
+        homeUrl: { paths: [ home ], requireHttps: true, sliceMax: 400 }
+        devUrl: { paths: [ dev_url ], requireHttps: true, sliceMax: 400 }
+        docUrl: { paths: [ doc_url ], requireHttps: true, sliceMax: 400 }
+        htmlUrl: { paths: [ html_url ], requireHttps: true, sliceMax: 400 }
+        # doc.Links carry the normalized URL (a bare origin gains its root "/"); bullets show it as given.
+        htmlLink: { coalesceVars: [ htmlUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        homeLink: { coalesceVars: [ homeUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        devLink: { coalesceVars: [ devUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        docLink: { coalesceVars: [ docUrl ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        ownerParen: { template: "({owner})", whenVars: [ owner ] }
+        titleText:
+          literal: "-"
+          steps:
+            - { op: joinNonEmpty, values: [ "{name}", "{ver}", "{ownerParen}" ] }
+      emit:
+        titleTemplate: "{titleText}"
+        descriptionVar: metaDesc
+        bullets:
+          - { label: Channel, template: "`{owner}`", whenVar: owner }
+          - { label: Latest Stable, template: "`{ver}`", whenVar: ver }
+          - { label: License, template: "{license}", whenVar: license }
+          - { label: Homepage, template: "{homeUrl}", whenVar: homeUrl }
+          - { label: Repository, template: "{devUrl}", whenVar: devUrl }
+          - { label: Docs, template: "{docUrl}", whenVar: docUrl }
+        bodyVar: summary
+        linksVars: [ htmlLink, homeLink, devLink, docLink ]
+        keepEmptyRecordFields: true
+        recordFields:
+          source: "lang-registry-pack"
+          ecosystem: "anaconda"
+          name: "{name}"
+          channel: "{owner}"
+          version: "{ver}"
+          license: "{license}"
+          url: "{htmlUrl}"
+        recordTypes:
+          license: { omitEmpty: true }
+          url: { omitEmpty: true }
+        pagination: { defaultTotal: 1 }
 
 htmlRoutes:
   - id: lang-registry-pack

@@ -311,8 +311,88 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/winget_json
-    justification: "Selects newest non-preview semver across scalar Versions[] array."
+    dslV2:
+      dsl: 2
+      # One package shape (`defaults`); the variants only choose the object: the `Package` envelope or the root.
+      defaults:
+        source: { kind: json }
+        guard: { rejectJsonError: true, requireVars: [ name ] }
+        # PRIMITIVES-RFC P9: the newest stable version across the first 100 Versions[] strings, else the newest
+        # of any kind, else Version as given.
+        collections:
+          verHead:
+            arrayPath: Versions
+            scalarRows: true
+            filter: { all: [ { field: _value, op: truthy } ] }
+            limit: 100
+          verCands:
+            arrayPath: verHead
+            filter:
+              all:
+                - { field: _value, op: lenLte, num: 64 }
+                - { field: _value, op: matches, value: '^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+          verStable:
+            arrayPath: verCands
+            filter: { all: [ { field: _value, op: prerelease, not: true } ] }
+            sort: [ { field: _value, dir: desc, type: version } ]
+            limit: 1
+          verNewest:
+            arrayPath: verCands
+            sort: [ { field: _value, dir: desc, type: version } ]
+            limit: 1
+        vars:
+          pkgId: { paths: [ Id ], sliceMax: 160 }
+          name: { paths: [ Latest.Name, Name, Id ], sliceMax: 160 }
+          ver: { paths: [ verStable.0._value, verNewest.0._value, Version ], sliceMax: 64 }
+          publisher: { paths: [ Latest.Publisher, Publisher ], sliceMax: 160 }
+          desc: { paths: [ Latest.Description, Description ], sliceMax: 800 }
+          metaDesc: { coalesceVars: [ desc ], sliceMax: 300 }
+          license: { paths: [ Latest.License, License ], sliceMax: 160 }
+          homepage: { paths: [ Latest.Homepage, Homepage ], requireHttps: true, sliceMax: 400 }
+          homeLink: { coalesceVars: [ homepage ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          updatedAt:
+            paths: [ UpdatedAt ]
+            sliceMax: 48
+            steps:
+              - op: regex
+                pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
+          titleText:
+            literal: "-"
+            steps:
+              - { op: joinNonEmpty, values: [ "{name}", "{ver}", "(Winget)" ] }
+        emit:
+          titleTemplate: "{titleText}"
+          descriptionVar: metaDesc
+          authorVar: publisher
+          publishedTimeVar: updatedAt
+          bullets:
+            - { label: Package ID, template: "`{pkgId}` (`winget install --id {pkgId}`)", whenVar: pkgId }
+            - { label: Latest Stable, template: "`{ver}`", whenVar: ver }
+            - { label: Publisher, template: "{publisher}", whenVar: publisher }
+            - { label: License, template: "{license}", whenVar: license }
+            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+            - { label: Homepage, template: "{homepage}", whenVar: homepage }
+          bodyVar: desc
+          linksVars: [ homeLink ]
+          keepEmptyRecordFields: true
+          recordFields:
+            source: "os-package-pack"
+            ecosystem: "winget"
+            id: "{pkgId}"
+            name: "{name}"
+            version: "{ver}"
+            publisher: "{publisher}"
+            publishedAt: "{updatedAt}"
+          recordTypes:
+            publisher: { omitEmpty: true }
+            publishedAt: { omitEmpty: true }
+          pagination: { defaultTotal: 1 }
+      variants:
+        - when: { nonEmptyObjectPaths: [ Package ] }
+          extract:
+            source: { json: { rootPath: Package } }
+      # No `Package` envelope: the root object is the package (the spec body inherits `defaults`).
+      source: { kind: json }
 
   - match:
       hosts:
@@ -333,8 +413,88 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/winget_json
-    justification: "Selects newest non-preview semver across scalar Versions[] array."
+    dslV2:
+      dsl: 2
+      # One package shape (`defaults`); the variants only choose the object: the `Package` envelope or the root.
+      defaults:
+        source: { kind: json }
+        guard: { rejectJsonError: true, requireVars: [ name ] }
+        # PRIMITIVES-RFC P9: the newest stable version across the first 100 Versions[] strings, else the newest
+        # of any kind, else Version as given.
+        collections:
+          verHead:
+            arrayPath: Versions
+            scalarRows: true
+            filter: { all: [ { field: _value, op: truthy } ] }
+            limit: 100
+          verCands:
+            arrayPath: verHead
+            filter:
+              all:
+                - { field: _value, op: lenLte, num: 64 }
+                - { field: _value, op: matches, value: '^v?\d+(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+          verStable:
+            arrayPath: verCands
+            filter: { all: [ { field: _value, op: prerelease, not: true } ] }
+            sort: [ { field: _value, dir: desc, type: version } ]
+            limit: 1
+          verNewest:
+            arrayPath: verCands
+            sort: [ { field: _value, dir: desc, type: version } ]
+            limit: 1
+        vars:
+          pkgId: { paths: [ Id ], sliceMax: 160 }
+          name: { paths: [ Latest.Name, Name, Id ], sliceMax: 160 }
+          ver: { paths: [ verStable.0._value, verNewest.0._value, Version ], sliceMax: 64 }
+          publisher: { paths: [ Latest.Publisher, Publisher ], sliceMax: 160 }
+          desc: { paths: [ Latest.Description, Description ], sliceMax: 800 }
+          metaDesc: { coalesceVars: [ desc ], sliceMax: 300 }
+          license: { paths: [ Latest.License, License ], sliceMax: 160 }
+          homepage: { paths: [ Latest.Homepage, Homepage ], requireHttps: true, sliceMax: 400 }
+          homeLink: { coalesceVars: [ homepage ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          updatedAt:
+            paths: [ UpdatedAt ]
+            sliceMax: 48
+            steps:
+              - op: regex
+                pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
+          titleText:
+            literal: "-"
+            steps:
+              - { op: joinNonEmpty, values: [ "{name}", "{ver}", "(Winget)" ] }
+        emit:
+          titleTemplate: "{titleText}"
+          descriptionVar: metaDesc
+          authorVar: publisher
+          publishedTimeVar: updatedAt
+          bullets:
+            - { label: Package ID, template: "`{pkgId}` (`winget install --id {pkgId}`)", whenVar: pkgId }
+            - { label: Latest Stable, template: "`{ver}`", whenVar: ver }
+            - { label: Publisher, template: "{publisher}", whenVar: publisher }
+            - { label: License, template: "{license}", whenVar: license }
+            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+            - { label: Homepage, template: "{homepage}", whenVar: homepage }
+          bodyVar: desc
+          linksVars: [ homeLink ]
+          keepEmptyRecordFields: true
+          recordFields:
+            source: "os-package-pack"
+            ecosystem: "winget"
+            id: "{pkgId}"
+            name: "{name}"
+            version: "{ver}"
+            publisher: "{publisher}"
+            publishedAt: "{updatedAt}"
+          recordTypes:
+            publisher: { omitEmpty: true }
+            publishedAt: { omitEmpty: true }
+          pagination: { defaultTotal: 1 }
+      variants:
+        - when: { nonEmptyObjectPaths: [ Package ] }
+          extract:
+            source: { json: { rootPath: Package } }
+      # No `Package` envelope: the root object is the package (the spec body inherits `defaults`).
+      source: { kind: json }
 
   - match:
       hosts:

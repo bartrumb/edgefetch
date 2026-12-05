@@ -1465,6 +1465,12 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 			doc.Truncated = &trunc
 		}
 	}
+	if pag.TotalOnly {
+		// PRIMITIVES-RFC P9 enabling option: a page that knows its total but reports no returned count
+		// (and so no truncation). ValidatePagination rejects the returned/truncation options alongside it.
+		doc.Returned = nil
+		doc.Truncated = nil
+	}
 	if pag.NextCursorPath != "" {
 		doc.NextCursor = sanitizeMetaField(ScalarToString(GetByDotPath(rootObj, pag.NextCursorPath)), nil)
 	} else if doc.Truncated != nil && *doc.Truncated {

@@ -1,6 +1,7 @@
 package dsl
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -41,8 +42,32 @@ func objectRowsFromArray(arr []any) []map[string]any {
 	return rows
 }
 
-// collectionSourceRows resolves the `arrayPath` / `arrayPaths` (+ `asArray`) source: the first candidate
-// that yields at least one object row wins. With a single legacy `arrayPath` and no `asArray` this is
+// scalarRowValue reports whether el is a scalar that `scalarRows` wraps (string, number or bool).
+func scalarRowValue(el any) bool {
+	switch el.(type) {
+	case string, bool, float64, json.Number, int, int64:
+		return true
+	}
+	return false
+}
+
+// rowsFromArrayWithScalars is objectRowsFromArray plus P9 `scalarRows`: scalar elements become
+// {"_value": el}; null and nested arrays are skipped.
+func rowsFromArrayWithScalars(arr []any) []map[string]any {
+	capLen := minInt(len(arr), MaxCollectionItems)
+	rows := make([]map[string]any, 0, capLen)
+	for _, el := range arr[:capLen] {
+		if obj, ok := el.(map[string]any); ok {
+			rows = append(rows, obj)
+		} else if scalarRowValue(el) {
+			rows = append(rows, map[string]any{EachScalarKey: el})
+		}
+	}
+	return rows
+}
+
+// collectionSourceRows resolves the `arrayPath` / `arrayPaths` (+ `asArray`, `scalarRows`) source: the first
+// candidate that yields at least one row wins. With a single legacy `arrayPath` and neither option this is
 // exactly the pre-P6 behaviour.
 func collectionSourceRows(rootObj map[string]any, cp CollectionPipelineSpec) []map[string]any {
 	paths := collectionSourcePaths(cp)
@@ -52,12 +77,20 @@ func collectionSourceRows(rootObj map[string]any, cp CollectionPipelineSpec) []m
 		}
 		switch v := GetByDotPath(rootObj, p).(type) {
 		case []any:
-			if rows := objectRowsFromArray(v); len(rows) > 0 {
+			if cp.ScalarRows {
+				if rows := rowsFromArrayWithScalars(v); len(rows) > 0 {
+					return rows
+				}
+			} else if rows := objectRowsFromArray(v); len(rows) > 0 {
 				return rows
 			}
 		case map[string]any:
 			if cp.AsArray && len(v) > 0 {
 				return []map[string]any{v}
+			}
+		default:
+			if cp.ScalarRows && scalarRowValue(v) {
+				return []map[string]any{{EachScalarKey: v}}
 			}
 		}
 	}
@@ -292,6 +325,12 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 	}
 	if cp.AsArray && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 {
 		return fmt.Sprintf("collections.%s.asArray requires arrayPath or arrayPaths", name)
+	}
+	if cp.ScalarRows && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 {
+		return fmt.Sprintf("collections.%s.scalarRows requires arrayPath or arrayPaths", name)
+	}
+	if msg := ValidateSortKeys(cp.Sort); msg != "" {
+		return fmt.Sprintf("collections.%s.%s", name, msg)
 	}
 	if sources == 0 && len(cp.Concat) == 0 {
 		return fmt.Sprintf("collections.%s needs a source (arrayPath, arrayPaths, objectEntries, parallelArrays) or concat", name)

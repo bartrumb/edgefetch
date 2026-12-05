@@ -23,7 +23,8 @@ func ValidConditionOp(op string) bool {
 	case "equals", "notEquals", "in", "notIn", "contains",
 		"prefix", "notPrefix", "suffix", "notSuffix",
 		"gt", "gte", "lt", "lte", "exists", "truthy",
-		"matches", "lenEq", "lenGte", "lenLte":
+		"matches", "lenEq", "lenGte", "lenLte",
+		"prerelease":
 		return true
 	}
 	return false
@@ -173,6 +174,10 @@ func validateConditionNode(c ConditionSpec, allowVars bool, depth int, leaves *i
 		}
 		if _, err := compileConditionRegex(c.Value, c.IgnoreCase); err != nil {
 			return fmt.Errorf("matches pattern: %w", err)
+		}
+	case "prerelease":
+		if c.Value != "" || c.ValueVar != "" || len(c.Values) > 0 || c.Num != nil {
+			return fmt.Errorf("prerelease takes no value, valueVar, values or num")
 		}
 	case "lenEq", "lenGte", "lenLte":
 		if c.Num == nil && c.ValueVar == "" {

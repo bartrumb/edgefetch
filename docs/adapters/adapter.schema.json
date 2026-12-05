@@ -5786,12 +5786,20 @@
                 ],
                 "description": "regex: match|capture|replace. urlEncode/urlDecode: query|path."
               },
+              "normalize": {
+                "type": "string",
+                "enum": [
+                  "gtin14"
+                ],
+                "description": "checkDigit: gtin14 left-pads a valid GTIN to 14 digits."
+              },
               "number": {},
               "op": {
                 "type": "string",
                 "enum": [
                   "boolMap",
                   "case",
+                  "checkDigit",
                   "coalesce",
                   "count",
                   "demoteH1",
@@ -5834,6 +5842,17 @@
                 "description": "regex: RE2 pattern (no lookaround or backreferences)."
               },
               "prefix": {},
+              "scheme": {
+                "type": "string",
+                "enum": [
+                  "gtin",
+                  "isbn10",
+                  "isbn13",
+                  "issn",
+                  "luhn"
+                ],
+                "description": "checkDigit: identifier checksum scheme."
+              },
               "sep": {},
               "suffix": {},
               "then": {},

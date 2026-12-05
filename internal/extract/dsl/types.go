@@ -522,7 +522,8 @@ type StepSpec struct {
 	//   "coalesce", "lookup", "when", "boolMap",
 	//   "formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 	//   "count", "sum",
-	//   "regex", "math", "joinNonEmpty", "urlEncode", "urlDecode" (PRIMITIVES-RFC P2, ops_scalar.go)
+	//   "regex", "math", "joinNonEmpty", "urlEncode", "urlDecode" (PRIMITIVES-RFC P2, ops_scalar.go),
+	//   "checkDigit" (PRIMITIVES-RFC P8, ops_scalar.go)
 	Op string `json:"op"`
 
 	// Path / parseJson options:
@@ -560,6 +561,10 @@ type StepSpec struct {
 	Fn       string   `json:"fn,omitempty"`       // math: max|min|add|sub|mul|div|round|abs
 	Args     []string `json:"args,omitempty"`     // math operands: templates, or "." for the current value
 	Decimals *int     `json:"decimals,omitempty"` // math: fixed output decimals 0..6
+
+	// PRIMITIVES-RFC P8 checkDigit (ops_scalar.go).
+	Scheme    string `json:"scheme,omitempty"`    // gtin | isbn10 | isbn13 | issn | luhn
+	Normalize string `json:"normalize,omitempty"` // gtin14: left-pad a valid GTIN to 14 digits
 
 	// Typed formatter options:
 	Date     *DateFormatSpec     `json:"date,omitempty"`

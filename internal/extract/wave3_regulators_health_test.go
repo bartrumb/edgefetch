@@ -81,7 +81,7 @@ func TestWave3RegulatorsHealthManifestsAndRoutingPrecedence(t *testing.T) {
 	if tm, ok := wave3K2ResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports/IN11532.html"); !ok || tm.FetchURL != "https://www.everycrsreport.com/reports/IN11532.json" {
 		t.Fatalf("everycrsreport .html twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3K2ResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports.csv"); !ok || tm.RouteExtractTextMode() != "everycrs_csv" {
+	if tm, ok := wave3K2ResolveManifest(t, ecrs, "https://www.everycrsreport.com/reports.csv"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("everycrsreport /reports.csv route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 

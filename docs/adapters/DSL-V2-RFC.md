@@ -69,7 +69,8 @@ Because **Stage 2** operates on normalized bounded values (`null | bool | number
 | **HTML `<table>` & `<dl>` KV/rows** (`#6`, 130 routes) | `htmlTable: { css, mode: rows\|kv }` / `htmlDlKv: { css }` | Parses spec `<dl>/<dt>/<dd>` pairs and 2-column KV or headered data `<table>` elements into structured objects/arrays (`maxRows <= 500`, `maxCols <= 32`) using linear tag scanning (zero `<tr.*?>` regexes). |
 | **Balanced SSR hydration JSON** (`#12`, 59 routes) | `hydrationJson: { scriptId?, assignPrefix?, maxBytes }` | Extracts `#__NEXT_DATA__`, `__NUXT_DATA__`, or `window.__INITIAL_STATE__ = {...}` via linear brace-balanced JSON slicing (`maxBytes <= 512 KiB`, `maxDepth <= 24`). |
 | **Namespaced XML / RSS / Atom / JATS** (`#15`, 35 routes) | `xmlFeed: { itemTags, namespaces, fields }` | Prefix-aware tag & attribute reader (`dc:creator`, `atom:link@href`, `media:content@url`, JATS `<sec>/<p>`) producing the same `[]map[string]Value` rows for Stage 2. |
-| **Bounded CSV / TSV reader** (`#18`, 12 routes) | `delimited: { sep: ","\|"\t", header: true, maxRows }` | RFC 4180 streaming row reader (`maxRows <= 1000`, `maxBytes <= 2 MiB`) feeding Stage 2 array/table ops. |
+| **Bounded CSV / TSV reader** (`#18`, 12 routes) | `delimited: { sep: ","\|"\t", header: true, maxRows }` | RFC 4180 streaming row reader (`maxRows <= 2000`, `maxBytes <= 2 MiB`) feeding Stage 2 array/table ops. Header projection, `where` and partial-line options: §3.1.2. |
+| **Line readers** ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P11) | `text: { mode: lines\|keyValue, lines: {...} }` | Line-classified rows and `key: value` directives with skipped regions, allow-listed keys and blank-line blocks (`<= 5,000` lines). §3.1.2. |
 
 #### 3.1.1 Path expressions (`[-1]`, `[*]`, `*`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P5)
 
@@ -91,6 +92,65 @@ Bounds, enforced by the compiler (`validateDslV2PathExpr`) and the Go validator 
 - at most 2 `[*]` per path, with a deeper fan-out yielding nothing at runtime too;
 - no `[*][*]` (one fan-out per segment);
 - no JSONPath filters. Filtering stays in collections and P3 conditions.
+
+#### 3.1.2 Line readers: CSV/TSV projection, `lines` and `keyValue` ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P11)
+
+All three readers strip a UTF-8 BOM, cut the body at a UTF-8 boundary and read it line by line in one pass. Their bounds are shared by the Go validator (`dsl.ValidateLineReaderSource`) and the compiler (`validateLineReaderSourceV2`), which return the same messages from one case table (`internal/extract/dsl/testdata/line_readers_validation_cases.json`).
+
+**`source.delimited`** (CSV/TSV, `encoding/csv`):
+
+| Key | Meaning | Bounds / default |
+| --- | --- | --- |
+| `sep` | Field separator. | `,` (default), `\t`, `;`, `\|` |
+| `header` / `columns` | Use the first row as keys, or name the columns explicitly. | `columns` ≤ 64 |
+| `headerCase: lower` | Lower-case header keys. | |
+| `requireHeaders` / `requireAnyHeaders` | Every / at least one of these keys must be in the header, else the page fails. | ≤ 16 each, 1..64 bytes |
+| `minColumns` | The header row must have at least this many cells. | 0..64 |
+| `comment` | One printable ASCII comment character (not `"` or the separator). | |
+| `skipRows` | Rows skipped after the header (e.g. an RDB format row). | 0..16 |
+| `strictQuotes` | RFC 4180 quoting; a bare `"` ends the read. Default is lazy quotes. | |
+| `fixedFields` | Every record must have the header's field count; a mismatch ends the read. | |
+| `dropPartialLastLine` | Drops an unterminated last line (a Range-cut body), keeping the header. | |
+| `where` | A P3 condition on each row (no `var` / `valueVar`). Only matching rows are kept. | |
+| `maxRows` / `maxBytes` | Rows kept / bytes read. | ≤ 2,000 / ≤ 2 MiB |
+| `intoField` | Root key for the rows. | default `rows` |
+
+- **Root:** `rows`, `headers`, `rowCount` (kept), `matchedRows` (all rows that passed `where`, counted past `maxRows` up to 100,000 scanned rows), `partialLastLine`, `scanTruncated` and `bodyBytes`.
+- **Errors:** a malformed record ends the read; the page fails only if no row was kept. Blank rows are skipped. Values are trimmed.
+
+**`source.text.mode: lines`**: each kept line becomes `{ text, line }` under `lines` (or `intoField`).
+
+| Key | Meaning |
+| --- | --- |
+| `set: [{ prefix, field }]` | A line with this prefix sets a root field (last wins) and is not a row. |
+| `sticky: [{ prefix, field }]` | A line with this prefix sets a field copied onto every following row (e.g. `module:`). |
+| `commentPrefixes` / `stripPrefixes` | Lines with a comment prefix are dropped; a strip prefix is removed first (e.g. `- ` dash-escaping). |
+| `skipBlocks: [{ start, end }]` | Skips from a `start`-prefixed line through an `end`-prefixed line, or through the next blank line when `end` is empty (PGP armor). |
+| `rejectChars` / `maxLineBytes` | Drops lines that contain any of these bytes or are longer. |
+| `maxLines` | Lines read (`linesTruncated` reports the cut). |
+
+Root: the rows, `rowCount` (every kept line, including those past the 2,000-row cap) and the `set` fields. A body with no kept line fails.
+
+**`source.text.mode: keyValue`**: `key<sep>value` lines (first `sep`, default `:`), with the same `skipBlocks`, `stripPrefixes`, `commentPrefixes`, `rejectChars` and `maxLines`.
+
+| Key | Meaning |
+| --- | --- |
+| `sep` | Separator, no surrounding whitespace (e.g. `=`). |
+| `keyCase: lower` | Lower-case keys. |
+| `allowKeys` | Only these keys are kept (≤ 64). |
+| `blocks: blank` | Groups entries into blocks split by blank lines (`blocks`, `blockCount`); a block is a `{ key: value }` map, last value wins. |
+| `newBlockOnRepeat` | Starts a new block when one of these keys repeats inside the open block. Requires `blocks: blank`. |
+
+- **Root:** `entries` (`{ key, value, line, keyIndex }`, `keyIndex` = order of first appearance), `fields` (`key → [values]`, ≤ 256 values per key), `keys`, `entryCount` and `linesTruncated`.
+- Lines with an empty key or value are skipped. A body with no entry fails.
+
+**Emitter additions:**
+
+- `guard.rejectAnyProbe`: rejects the page when any needle occurs in the 64 KiB ASCII-lowercased probe (HTML shells and WAF pages served where a text file is expected).
+- `pagination.truncatedVar`: a non-empty var forces `truncated: true` even when `total <= returned` (a Range-cut prefix).
+- Section `recordLimit` (≤ 500): caps the records a `columns` table emits while rows keep rendering up to `limit`.
+
+`FuzzDSLLineReaders` runs all three readers with every option on arbitrary bodies and checks the document invariants.
 
 ### 3.2 Stage 2 — Guards, Scalar Ops, Formatters & Collection Ops
 | Group | Primitives | Hard Bounds & Behavior |

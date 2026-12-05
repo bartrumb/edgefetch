@@ -307,18 +307,9 @@ func FormatWave3GTINIdentityTextDoc(mode, rawBody string, params map[string]stri
 	if !IsWave3GTINIdentityTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
-	if len(rawBody) > wave3GTINMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3GTINMaxTextBytes)
-	}
-	trimmed := strings.TrimSpace(rawBody)
-	if trimmed == "" || strings.HasPrefix(trimmed, "<") {
-		return nil, false
-	}
-	doc, handled := wave3GTINFormatOpenGTINDBText(trimmed, params, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3GTINFinalizeOpts), true
+	// Migrated to the open-product-wikidata-gtin adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode
+	// name stays so packs and manifests that still say `uses: legacy/opengtindb_text` validate.
+	return formatAdapterDSLV2CompanionText("open-product-wikidata-gtin", "", rawBody, origURL)
 }
 
 // FormatWave3GTINIdentityTextMode formats a Category Q text payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -1493,109 +1484,6 @@ func wave3GTINExtractUPCItemDBBarcodeLookupHTML(rawHTML, baseURL, extractorID st
 }
 
 // ── #371 Open Product Data & Wikidata GTIN (`opengtindb_text`, `wikidata_gtin_sparql_json`, HTML) ─
-
-func wave3GTINFormatOpenGTINDBText(rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	lines := strings.Split(strings.ReplaceAll(rawBody, "\r\n", "\n"), "\n")
-	fields := make(map[string]string)
-	sawErrorLine := false
-	errCode := ""
-
-	for _, rawLine := range lines {
-		line := strings.TrimSpace(rawLine)
-		if line == "" || line == "---" {
-			continue
-		}
-		eq := strings.IndexByte(line, '=')
-		if eq <= 0 {
-			continue
-		}
-		k := strings.ToLower(strings.TrimSpace(line[:eq]))
-		v := SanitizeSchemaPlainField(strings.TrimSpace(line[eq+1:]), 280)
-		if k == "error" {
-			sawErrorLine = true
-			errCode = v
-			continue
-		}
-		if v != "" {
-			if _, exists := fields[k]; !exists {
-				fields[k] = v
-			}
-		}
-	}
-
-	if !sawErrorLine || errCode != "0" {
-		return nil, false
-	}
-
-	gtin := wave3GTINValidStrict(wave3GTINFirstNonEmpty(
-		fields["ean"],
-		fields["gtin"],
-		params["ean"],
-		wave3GTINExtractQueryParam(origURL, "ean", "gtin"),
-	))
-	name := wave3GTINFirstNonEmpty(fields["detailname"], fields["name"])
-	if name == "" && gtin == "" {
-		return nil, false
-	}
-
-	vendor := fields["vendor"]
-	mainCat := fields["maincat"]
-	subCat := fields["subcat"]
-	origin := fields["origin"]
-	descr := fields["descr"]
-
-	title := wave3GTINFirstNonEmpty(name, "OpenGTINdb Product")
-	if gtin != "" && name != "" {
-		title = fmt.Sprintf("%s (GTIN %s)", name, gtin)
-	}
-
-	rec := map[string]any{}
-	var bullets []string
-	if gtin != "" {
-		rec["gtin"] = gtin
-		bullets = append(bullets, "- **GTIN**: `"+gtin+"`")
-	}
-	if name != "" {
-		rec["title"] = name
-	}
-	if vendor != "" {
-		rec["brand"] = vendor
-		bullets = append(bullets, "- **Vendor / Brand**: "+escapeDeclMarkdownBrackets(vendor))
-	}
-	if mainCat != "" || subCat != "" {
-		cat := strings.TrimSpace(mainCat)
-		if subCat != "" {
-			if cat != "" {
-				cat += " / " + subCat
-			} else {
-				cat = subCat
-			}
-		}
-		rec["category"] = cat
-		bullets = append(bullets, "- **Category**: "+escapeDeclMarkdownBrackets(cat))
-	}
-	if origin != "" {
-		rec["origin"] = origin
-		bullets = append(bullets, "- **Origin**: "+escapeDeclMarkdownBrackets(origin))
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if descr != "" {
-		rec["description"] = descr
-		blocks = append(blocks, "## Description\n\n"+escapeDeclMarkdownBlock(descr))
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: sliceRunesMax(descr, 260),
-		Author:      vendor,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Records:     []map[string]any{rec},
-	}, true
-}
 
 func wave3GTINFormatWikidataSPARQLJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	obj, ok := parsed.(map[string]any)

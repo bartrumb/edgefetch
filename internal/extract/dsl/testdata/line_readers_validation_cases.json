@@ -1,0 +1,1281 @@
+[
+  {
+    "name": "delimited full CSV projection",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "sep": ",",
+          "header": true,
+          "headerCase": "lower",
+          "requireHeaders": [
+            "id",
+            "title"
+          ],
+          "requireAnyHeaders": [
+            "number",
+            "title"
+          ],
+          "minColumns": 2,
+          "comment": "#",
+          "skipRows": 1,
+          "strictQuotes": true,
+          "fixedFields": true,
+          "dropPartialLastLine": true,
+          "maxRows": 2000,
+          "maxBytes": 2097152,
+          "intoField": "rows",
+          "where": {
+            "all": [
+              {
+                "field": "id",
+                "op": "truthy"
+              },
+              {
+                "field": "id",
+                "op": "matches",
+                "value": "^[0-9]+$"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited TSV with explicit columns",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "sep": "\t",
+          "header": false,
+          "columns": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited bare",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {}
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited sep",
+    "valid": false,
+    "error": "source.delimited.sep \":\" must be one of , \\t ; |",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "sep": ":"
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited maxRows over cap",
+    "valid": false,
+    "error": "source.delimited.maxRows (2001) out of range 0..2000",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "maxRows": 2001
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited maxRows negative",
+    "valid": false,
+    "error": "source.delimited.maxRows (-1) out of range 0..2000",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "maxRows": -1
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited maxBytes over cap",
+    "valid": false,
+    "error": "source.delimited.maxBytes (2097153) out of range 0..2097152",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "maxBytes": 2097153
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited too many columns",
+    "valid": false,
+    "error": "source.delimited.columns has 65 entries (max 64)",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "header": false,
+          "columns": [
+            "k0",
+            "k1",
+            "k2",
+            "k3",
+            "k4",
+            "k5",
+            "k6",
+            "k7",
+            "k8",
+            "k9",
+            "k10",
+            "k11",
+            "k12",
+            "k13",
+            "k14",
+            "k15",
+            "k16",
+            "k17",
+            "k18",
+            "k19",
+            "k20",
+            "k21",
+            "k22",
+            "k23",
+            "k24",
+            "k25",
+            "k26",
+            "k27",
+            "k28",
+            "k29",
+            "k30",
+            "k31",
+            "k32",
+            "k33",
+            "k34",
+            "k35",
+            "k36",
+            "k37",
+            "k38",
+            "k39",
+            "k40",
+            "k41",
+            "k42",
+            "k43",
+            "k44",
+            "k45",
+            "k46",
+            "k47",
+            "k48",
+            "k49",
+            "k50",
+            "k51",
+            "k52",
+            "k53",
+            "k54",
+            "k55",
+            "k56",
+            "k57",
+            "k58",
+            "k59",
+            "k60",
+            "k61",
+            "k62",
+            "k63",
+            "k64"
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited headerCase",
+    "valid": false,
+    "error": "source.delimited.headerCase \"upper\" must be empty or lower",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "headerCase": "upper"
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited requireHeaders too many",
+    "valid": false,
+    "error": "source.delimited.requireHeaders has 17 entries (max 16)",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "requireHeaders": [
+            "k0",
+            "k1",
+            "k2",
+            "k3",
+            "k4",
+            "k5",
+            "k6",
+            "k7",
+            "k8",
+            "k9",
+            "k10",
+            "k11",
+            "k12",
+            "k13",
+            "k14",
+            "k15",
+            "k16"
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited requireHeaders empty entry",
+    "valid": false,
+    "error": "source.delimited.requireHeaders entries must be 1..64 bytes",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "requireHeaders": [
+            ""
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited requireAnyHeaders long entry",
+    "valid": false,
+    "error": "source.delimited.requireAnyHeaders entries must be 1..64 bytes",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "requireAnyHeaders": [
+            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited minColumns",
+    "valid": false,
+    "error": "source.delimited.minColumns (65) out of range 0..64",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "minColumns": 65
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited comment two chars",
+    "valid": false,
+    "error": "source.delimited.comment must be one printable ASCII character other than the quote and the separator",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "comment": "//"
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited comment equals sep",
+    "valid": false,
+    "error": "source.delimited.comment must be one printable ASCII character other than the quote and the separator",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "sep": ";",
+          "comment": ";"
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited comment quote",
+    "valid": false,
+    "error": "source.delimited.comment must be one printable ASCII character other than the quote and the separator",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "comment": "\""
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited skipRows",
+    "valid": false,
+    "error": "source.delimited.skipRows (17) out of range 0..16",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "skipRows": 17
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "delimited intoField long",
+    "valid": false,
+    "error": "source.delimited.intoField must be <= 64 chars",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "intoField": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text lines full",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "maxLines": 5000,
+            "commentPrefixes": [
+              "$dokka."
+            ],
+            "stripPrefixes": [
+              "- "
+            ],
+            "skipBlocks": [
+              {
+                "start": "-----BEGIN",
+                "end": "-----END"
+              },
+              {
+                "start": "HEADER"
+              }
+            ],
+            "rejectChars": "<>{} \t",
+            "maxLineBytes": 256,
+            "set": [
+              {
+                "prefix": "$dokka.format:",
+                "field": "dokkaFormat"
+              }
+            ],
+            "sticky": [
+              {
+                "prefix": "module:",
+                "field": "module"
+              }
+            ],
+            "intoField": "packages"
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text lines without options",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines"
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text keyValue full",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "keyValue",
+          "lines": {
+            "sep": "=",
+            "keyCase": "lower",
+            "allowKeys": [
+              "contact",
+              "expires"
+            ],
+            "blocks": "blank",
+            "newBlockOnRepeat": [
+              "contact"
+            ],
+            "commentPrefixes": [
+              "#"
+            ],
+            "skipBlocks": [
+              {
+                "start": "-----BEGIN PGP SIGNED MESSAGE-----",
+                "end": ""
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text plain mode unchanged",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "plain"
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text mode unknown",
+    "valid": false,
+    "error": "source.text.mode \"csv\" must be one of plain, yaml_frontmatter_card, code_or_markdown_by_path, lines, keyValue",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "csv"
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text lines on plain mode",
+    "valid": false,
+    "error": "source.text.lines requires mode lines or keyValue",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "plain",
+          "lines": {}
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text maxLines",
+    "valid": false,
+    "error": "source.text.lines.maxLines (5001) out of range 0..5000",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "maxLines": 5001
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text commentPrefixes too many",
+    "valid": false,
+    "error": "source.text.lines.commentPrefixes has 17 entries (max 16)",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "commentPrefixes": [
+              "k0",
+              "k1",
+              "k2",
+              "k3",
+              "k4",
+              "k5",
+              "k6",
+              "k7",
+              "k8",
+              "k9",
+              "k10",
+              "k11",
+              "k12",
+              "k13",
+              "k14",
+              "k15",
+              "k16"
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text stripPrefixes empty",
+    "valid": false,
+    "error": "source.text.lines.stripPrefixes entries must be 1..64 bytes",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "stripPrefixes": [
+              ""
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text skipBlocks too many",
+    "valid": false,
+    "error": "source.text.lines.skipBlocks has 9 entries (max 8)",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "skipBlocks": [
+              {
+                "start": "a"
+              },
+              {
+                "start": "a"
+              },
+              {
+                "start": "a"
+              },
+              {
+                "start": "a"
+              },
+              {
+                "start": "a"
+              },
+              {
+                "start": "a"
+              },
+              {
+                "start": "a"
+              },
+              {
+                "start": "a"
+              },
+              {
+                "start": "a"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text skipBlocks empty start",
+    "valid": false,
+    "error": "source.text.lines.skipBlocks[0] start must be 1..64 bytes and end at most 64 bytes",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "skipBlocks": [
+              {
+                "start": "",
+                "end": "x"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text skipBlocks long end",
+    "valid": false,
+    "error": "source.text.lines.skipBlocks[0] start must be 1..64 bytes and end at most 64 bytes",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "keyValue",
+          "lines": {
+            "skipBlocks": [
+              {
+                "start": "a",
+                "end": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text rejectChars long",
+    "valid": false,
+    "error": "source.text.lines.rejectChars must be <= 32 bytes",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "rejectChars": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text maxLineBytes",
+    "valid": false,
+    "error": "source.text.lines.maxLineBytes (65537) out of range 0..65536",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "maxLineBytes": 65537
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "text intoField long",
+    "valid": false,
+    "error": "source.text.lines.intoField must be <= 64 chars",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "intoField": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "lines with keyValue options",
+    "valid": false,
+    "error": "source.text.lines: sep, keyCase, allowKeys, blocks and newBlockOnRepeat only apply to mode keyValue",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "sep": "="
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "lines set too many",
+    "valid": false,
+    "error": "source.text.lines.set has 9 entries (max 8)",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "set": [
+              {
+                "prefix": "p0:",
+                "field": "f0"
+              },
+              {
+                "prefix": "p1:",
+                "field": "f1"
+              },
+              {
+                "prefix": "p2:",
+                "field": "f2"
+              },
+              {
+                "prefix": "p3:",
+                "field": "f3"
+              },
+              {
+                "prefix": "p4:",
+                "field": "f4"
+              },
+              {
+                "prefix": "p5:",
+                "field": "f5"
+              },
+              {
+                "prefix": "p6:",
+                "field": "f6"
+              },
+              {
+                "prefix": "p7:",
+                "field": "f7"
+              },
+              {
+                "prefix": "p8:",
+                "field": "f8"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "lines sticky empty prefix",
+    "valid": false,
+    "error": "source.text.lines.sticky[0].prefix must be 1..64 bytes",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "sticky": [
+              {
+                "prefix": "",
+                "field": "module"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "lines set reserved field",
+    "valid": false,
+    "error": "source.text.lines.set[0].field \"text\" must be an identifier other than text, line, rowCount, linesTruncated, lines and intoField",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "set": [
+              {
+                "prefix": "a:",
+                "field": "text"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "lines sticky non-identifier field",
+    "valid": false,
+    "error": "source.text.lines.sticky[0].field \"my-module\" must be an identifier other than text, line, rowCount, linesTruncated, lines and intoField",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "sticky": [
+              {
+                "prefix": "m:",
+                "field": "my-module"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "lines sticky field equals intoField",
+    "valid": false,
+    "error": "source.text.lines.sticky[0].field \"pkgs\" must be an identifier other than text, line, rowCount, linesTruncated, lines and intoField",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines",
+          "lines": {
+            "intoField": "pkgs",
+            "sticky": [
+              {
+                "prefix": "m:",
+                "field": "pkgs"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "keyValue with set",
+    "valid": false,
+    "error": "source.text.lines: set and sticky only apply to mode lines",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "keyValue",
+          "lines": {
+            "set": [
+              {
+                "prefix": "a:",
+                "field": "a"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "keyValue sep with spaces",
+    "valid": false,
+    "error": "source.text.lines.sep must be at most 64 bytes with no surrounding whitespace",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "keyValue",
+          "lines": {
+            "sep": " = "
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "keyValue keyCase",
+    "valid": false,
+    "error": "source.text.lines.keyCase \"upper\" must be empty or lower",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "keyValue",
+          "lines": {
+            "keyCase": "upper"
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "keyValue allowKeys too many",
+    "valid": false,
+    "error": "source.text.lines.allowKeys has 65 entries (max 64)",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "keyValue",
+          "lines": {
+            "allowKeys": [
+              "k0",
+              "k1",
+              "k2",
+              "k3",
+              "k4",
+              "k5",
+              "k6",
+              "k7",
+              "k8",
+              "k9",
+              "k10",
+              "k11",
+              "k12",
+              "k13",
+              "k14",
+              "k15",
+              "k16",
+              "k17",
+              "k18",
+              "k19",
+              "k20",
+              "k21",
+              "k22",
+              "k23",
+              "k24",
+              "k25",
+              "k26",
+              "k27",
+              "k28",
+              "k29",
+              "k30",
+              "k31",
+              "k32",
+              "k33",
+              "k34",
+              "k35",
+              "k36",
+              "k37",
+              "k38",
+              "k39",
+              "k40",
+              "k41",
+              "k42",
+              "k43",
+              "k44",
+              "k45",
+              "k46",
+              "k47",
+              "k48",
+              "k49",
+              "k50",
+              "k51",
+              "k52",
+              "k53",
+              "k54",
+              "k55",
+              "k56",
+              "k57",
+              "k58",
+              "k59",
+              "k60",
+              "k61",
+              "k62",
+              "k63",
+              "k64"
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "keyValue blocks",
+    "valid": false,
+    "error": "source.text.lines.blocks \"rule\" must be empty or blank",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "keyValue",
+          "lines": {
+            "blocks": "rule"
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "keyValue newBlockOnRepeat without blocks",
+    "valid": false,
+    "error": "source.text.lines.newBlockOnRepeat requires blocks blank",
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "keyValue",
+          "lines": {
+            "newBlockOnRepeat": [
+              "location-name"
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "section recordLimit",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "delimited"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "rows",
+            "limit": 50,
+            "recordLimit": 25,
+            "columns": [
+              {
+                "header": "A",
+                "template": "{a}"
+              }
+            ],
+            "recordFields": {
+              "a": "{a}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "section recordLimit over cap",
+    "valid": false,
+    "error": "recordLimit (501) out of range 0..500",
+    "spec": {
+      "source": {
+        "kind": "delimited"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "rows",
+            "recordLimit": 501,
+            "columns": [
+              {
+                "header": "A",
+                "template": "{a}"
+              }
+            ],
+            "recordFields": {
+              "a": "{a}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "section recordLimit without columns",
+    "valid": false,
+    "error": "recordLimit requires columns and recordFields or recordTypes",
+    "spec": {
+      "source": {
+        "kind": "delimited"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "rows",
+            "recordLimit": 5,
+            "itemTemplate": "{a}",
+            "recordFields": {
+              "a": "{a}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "section recordLimit without records",
+    "valid": false,
+    "error": "recordLimit requires columns and recordFields or recordTypes",
+    "spec": {
+      "source": {
+        "kind": "delimited"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "rows",
+            "recordLimit": 5,
+            "columns": [
+              {
+                "header": "A",
+                "template": "{a}"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "pagination truncatedVar and guard rejectAnyProbe",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "text",
+        "text": {
+          "mode": "lines"
+        }
+      },
+      "guard": {
+        "rejectAnyProbe": [
+          "<html",
+          "cf-turnstile"
+        ]
+      },
+      "vars": {
+        "cut": {
+          "template": "true"
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalVar": "rowCount",
+          "truncatedVar": "cut"
+        }
+      }
+    }
+  }
+]

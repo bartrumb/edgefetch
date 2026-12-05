@@ -372,6 +372,20 @@ export function validateSectionEmptyRecordV2(sec) {
   return '';
 }
 
+/** P11 section `recordLimit` checks shared with Go `dsl.ValidateSectionRecordLimit` ('' when valid or unused). */
+export function validateSectionRecordLimitV2(sec) {
+  const n = sec?.recordLimit;
+  if (n === undefined || n === 0) return '';
+  if (!Number.isInteger(n) || n < 0 || n > DSL_V2_LINE_READER_LIMITS.maxSectionRecordLimit) {
+    return `recordLimit (${n}) out of range 0..${DSL_V2_LINE_READER_LIMITS.maxSectionRecordLimit}`;
+  }
+  const hasRecords = (sec.recordFields && Object.keys(sec.recordFields).length > 0) || (sec.recordTypes && Object.keys(sec.recordTypes).length > 0);
+  if (!Array.isArray(sec.columns) || sec.columns.length === 0 || !hasRecords) {
+    return 'recordLimit requires columns and recordFields or recordTypes';
+  }
+  return '';
+}
+
 // P7 `autoColumns` bounds (PRIMITIVES-RFC). Mirrors `internal/extract/dsl/auto_columns.go` (`MaxAutoColumns`,
 // `MaxAutoColumnsFirstN`, `MaxAutoColumnsListEntries`, `MaxAutoColumnsChars`, `MaxAutoColumnsRecordFields`);
 // hub/test/adapter-dsl-auto-columns.test.ts keeps the two in sync.
@@ -460,6 +474,130 @@ export function validateSectionAutoColumnsV2(sec) {
   return '';
 }
 
+// P11 line-reader bounds (PRIMITIVES-RFC). Mirrors `internal/extract/dsl/line_readers.go` and the delimited caps in
+// `types.go`; hub/test/adapter-dsl-line-readers.test.ts keeps the two in sync.
+export const DSL_V2_LINE_READER_LIMITS = Object.freeze({
+  maxDelimitedRows: 2000,
+  maxDelimitedBytes: 2097152,
+  maxDelimitedCols: 64,
+  maxDelimitedSkipRows: 16,
+  maxTextLines: 5000,
+  maxListEntries: 16,
+  maxPrefixBytes: 64,
+  maxSkipBlocks: 8,
+  maxFields: 8,
+  maxAllowKeys: 64,
+  maxLineBytes: 65536,
+  maxRejectChars: 32,
+  maxSectionRecordLimit: 500,
+});
+export const DSL_V2_TEXT_MODES = new Set(['plain', 'yaml_frontmatter_card', 'code_or_markdown_by_path', 'lines', 'keyValue']);
+const LINE_READER_RESERVED_FIELDS = new Set(['text', 'line', 'rowCount', 'linesTruncated', 'lines']);
+const utf8Len = (v) => Buffer.byteLength(String(v), 'utf8');
+
+function validateLineReaderListV2(scope, list, max) {
+  const arr = Array.isArray(list) ? list : [];
+  if (arr.length > max) return `${scope} has ${arr.length} entries (max ${max})`;
+  for (const p of arr) {
+    if (typeof p !== 'string' || p === '' || utf8Len(p) > DSL_V2_LINE_READER_LIMITS.maxPrefixBytes) {
+      return `${scope} entries must be 1..${DSL_V2_LINE_READER_LIMITS.maxPrefixBytes} bytes`;
+    }
+  }
+  return '';
+}
+
+const goQuote = (v) => JSON.stringify(String(v ?? ''));
+
+/** P11 `source.delimited` / `source.text` checks shared with Go `dsl.ValidateLineReaderSource` ('' when valid or unused). */
+export function validateLineReaderSourceV2(source) {
+  const L = DSL_V2_LINE_READER_LIMITS;
+  const dl = source?.delimited;
+  if (dl !== undefined && dl !== null) {
+    const sep = dl.sep ?? '';
+    if (!['', ',', '\t', ';', '|'].includes(sep)) return `source.delimited.sep ${goQuote(sep)} must be one of , \\t ; |`;
+    if (!dslV2IntIn(dl.maxRows ?? 0, 0, L.maxDelimitedRows)) return `source.delimited.maxRows (${dl.maxRows}) out of range 0..${L.maxDelimitedRows}`;
+    if (!dslV2IntIn(dl.maxBytes ?? 0, 0, L.maxDelimitedBytes)) return `source.delimited.maxBytes (${dl.maxBytes}) out of range 0..${L.maxDelimitedBytes}`;
+    const cols = Array.isArray(dl.columns) ? dl.columns : [];
+    if (cols.length > L.maxDelimitedCols) return `source.delimited.columns has ${cols.length} entries (max ${L.maxDelimitedCols})`;
+    const hc = dl.headerCase ?? '';
+    if (hc !== '' && hc !== 'lower') return `source.delimited.headerCase ${goQuote(hc)} must be empty or lower`;
+    let msg = validateLineReaderListV2('source.delimited.requireHeaders', dl.requireHeaders, L.maxListEntries);
+    if (msg) return msg;
+    msg = validateLineReaderListV2('source.delimited.requireAnyHeaders', dl.requireAnyHeaders, L.maxListEntries);
+    if (msg) return msg;
+    if (!dslV2IntIn(dl.minColumns ?? 0, 0, L.maxDelimitedCols)) return `source.delimited.minColumns (${dl.minColumns}) out of range 0..${L.maxDelimitedCols}`;
+    const cm = dl.comment ?? '';
+    if (cm !== '') {
+      const c = cm.charCodeAt(0);
+      if (cm.length !== 1 || c <= 0x20 || c > 0x7e || cm === '"' || cm === (sep || ',')) {
+        return 'source.delimited.comment must be one printable ASCII character other than the quote and the separator';
+      }
+    }
+    if (!dslV2IntIn(dl.skipRows ?? 0, 0, L.maxDelimitedSkipRows)) return `source.delimited.skipRows (${dl.skipRows}) out of range 0..${L.maxDelimitedSkipRows}`;
+    if (String(dl.intoField ?? '').length > 64) return 'source.delimited.intoField must be <= 64 chars';
+  }
+  const tx = source?.text;
+  if (tx === undefined || tx === null) return '';
+  const mode = tx.mode ?? '';
+  if (mode !== '' && !DSL_V2_TEXT_MODES.has(mode)) {
+    return `source.text.mode ${goQuote(mode)} must be one of plain, yaml_frontmatter_card, code_or_markdown_by_path, lines, keyValue`;
+  }
+  const lr = tx.lines;
+  if (lr === undefined || lr === null) return '';
+  if (mode !== 'lines' && mode !== 'keyValue') return 'source.text.lines requires mode lines or keyValue';
+  if (!dslV2IntIn(lr.maxLines ?? 0, 0, L.maxTextLines)) return `source.text.lines.maxLines (${lr.maxLines}) out of range 0..${L.maxTextLines}`;
+  let msg = validateLineReaderListV2('source.text.lines.commentPrefixes', lr.commentPrefixes, L.maxListEntries);
+  if (msg) return msg;
+  msg = validateLineReaderListV2('source.text.lines.stripPrefixes', lr.stripPrefixes, L.maxListEntries);
+  if (msg) return msg;
+  const blocks = Array.isArray(lr.skipBlocks) ? lr.skipBlocks : [];
+  if (blocks.length > L.maxSkipBlocks) return `source.text.lines.skipBlocks has ${blocks.length} entries (max ${L.maxSkipBlocks})`;
+  for (const [i, b] of blocks.entries()) {
+    const start = String(b?.start ?? '');
+    if (start === '' || utf8Len(start) > L.maxPrefixBytes || utf8Len(b?.end ?? '') > L.maxPrefixBytes) {
+      return `source.text.lines.skipBlocks[${i}] start must be 1..${L.maxPrefixBytes} bytes and end at most ${L.maxPrefixBytes} bytes`;
+    }
+  }
+  if (utf8Len(lr.rejectChars ?? '') > L.maxRejectChars) return `source.text.lines.rejectChars must be <= ${L.maxRejectChars} bytes`;
+  if (!dslV2IntIn(lr.maxLineBytes ?? 0, 0, L.maxLineBytes)) return `source.text.lines.maxLineBytes (${lr.maxLineBytes}) out of range 0..${L.maxLineBytes}`;
+  if (String(lr.intoField ?? '').length > 64) return 'source.text.lines.intoField must be <= 64 chars';
+  const setList = Array.isArray(lr.set) ? lr.set : [];
+  const stickyList = Array.isArray(lr.sticky) ? lr.sticky : [];
+  if (mode === 'lines') {
+    if ((lr.sep ?? '') !== '' || (lr.keyCase ?? '') !== '' || (lr.allowKeys ?? []).length > 0 || (lr.blocks ?? '') !== '' ||
+      (lr.newBlockOnRepeat ?? []).length > 0) {
+      return 'source.text.lines: sep, keyCase, allowKeys, blocks and newBlockOnRepeat only apply to mode keyValue';
+    }
+    for (const [name, list] of [['set', setList], ['sticky', stickyList]]) {
+      if (list.length > L.maxFields) return `source.text.lines.${name} has ${list.length} entries (max ${L.maxFields})`;
+      for (const [i, pf] of list.entries()) {
+        const prefix = String(pf?.prefix ?? '');
+        if (prefix === '' || utf8Len(prefix) > L.maxPrefixBytes) return `source.text.lines.${name}[${i}].prefix must be 1..${L.maxPrefixBytes} bytes`;
+        const field = String(pf?.field ?? '');
+        if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(field) || LINE_READER_RESERVED_FIELDS.has(field) || field === (lr.intoField ?? '')) {
+          return `source.text.lines.${name}[${i}].field ${goQuote(field)} must be an identifier other than text, line, rowCount, linesTruncated, lines and intoField`;
+        }
+      }
+    }
+    return '';
+  }
+  if (setList.length > 0 || stickyList.length > 0) return 'source.text.lines: set and sticky only apply to mode lines';
+  const sepKV = String(lr.sep ?? '');
+  if (utf8Len(sepKV) > L.maxPrefixBytes || sepKV.trim() !== sepKV) {
+    return `source.text.lines.sep must be at most ${L.maxPrefixBytes} bytes with no surrounding whitespace`;
+  }
+  const kc = lr.keyCase ?? '';
+  if (kc !== '' && kc !== 'lower') return `source.text.lines.keyCase ${goQuote(kc)} must be empty or lower`;
+  msg = validateLineReaderListV2('source.text.lines.allowKeys', lr.allowKeys, L.maxAllowKeys);
+  if (msg) return msg;
+  const bl = lr.blocks ?? '';
+  if (bl !== '' && bl !== 'blank') return `source.text.lines.blocks ${goQuote(bl)} must be empty or blank`;
+  msg = validateLineReaderListV2('source.text.lines.newBlockOnRepeat', lr.newBlockOnRepeat, L.maxListEntries);
+  if (msg) return msg;
+  if ((lr.newBlockOnRepeat ?? []).length > 0 && bl === '') return 'source.text.lines.newBlockOnRepeat requires blocks blank';
+  return '';
+}
+
 // PRIMITIVES-RFC P3 bounds (mirrors dsl.MaxConditionDepth / MaxConditionLeaves / MaxConditionRegexBytes).
 export const DSL_V2_CONDITION_MAX_DEPTH = 3;
 export const DSL_V2_CONDITION_MAX_LEAVES = 16;
@@ -544,10 +682,20 @@ export const DSL_V2_SCHEMA_KEYS = {
     'channelTitleFallbackParam', 'firstItemVars', 'fields', 'intoField',
   ]),
   xmlField: new Set(['tags', 'all', 'join', 'splitColonPart', 'sliceMax', 'stripTags', 'default']),
-  delimitedSource: new Set(['sep', 'header', 'columns', 'maxRows', 'maxBytes', 'intoField']),
-  textSource: new Set(['mode', 'pathParam', 'rejectHtmlSoft404', 'blankLineBeforeFences']),
+  delimitedSource: new Set([
+    'sep', 'header', 'columns', 'maxRows', 'maxBytes', 'intoField',
+    'headerCase', 'requireHeaders', 'requireAnyHeaders', 'minColumns', 'comment', 'skipRows',
+    'strictQuotes', 'fixedFields', 'where', 'dropPartialLastLine',
+  ]),
+  textSource: new Set(['mode', 'pathParam', 'rejectHtmlSoft404', 'blankLineBeforeFences', 'lines']),
+  lineReader: new Set([
+    'maxLines', 'commentPrefixes', 'stripPrefixes', 'skipBlocks', 'rejectChars', 'maxLineBytes',
+    'set', 'sticky', 'sep', 'keyCase', 'allowKeys', 'blocks', 'newBlockOnRepeat', 'intoField',
+  ]),
+  lineBlock: new Set(['start', 'end']),
+  linePrefixField: new Set(['prefix', 'field']),
   guard: new Set([
-    'requireAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
+    'requireAnyProbe', 'rejectAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen',
   ]),
@@ -640,13 +788,13 @@ export const DSL_V2_SCHEMA_KEYS = {
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
     'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'emptyText', 'failIfEmptyRows',
     'itemVars', 'requireItemVar', 'columns', 'autoColumns', 'tableSeparator', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
-    'collectLinkVars', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'emptyRecordFields',
+    'collectLinkVars', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'recordLimit', 'emptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
     'subsectionBodyVar', 'subsectionSubkeys',
   ]),
   appendDelta: new Set(['baseVar', 'minExtraChars']),
   codeByPath: new Set(['sourceVar', 'pathParam', 'rawIfMarkdown']),
-  pagination: new Set(['totalPath', 'totalVar', 'returnedVar', 'totalFromCollection', 'defaultTotal', 'omitFalseTruncated', 'nextCursorPath', 'cursorMode', 'idField']),
+  pagination: new Set(['totalPath', 'totalVar', 'returnedVar', 'truncatedVar', 'totalFromCollection', 'defaultTotal', 'omitFalseTruncated', 'nextCursorPath', 'cursorMode', 'idField']),
 };
 
 /**
@@ -1064,13 +1212,27 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
     }
     if (spec.source.delimited !== undefined) {
       assertKeysFn(spec.source.delimited, DSL_V2_SCHEMA_KEYS.delimitedSource, `${ctxPath}.source.delimited`);
-      if (spec.source.delimited.maxRows !== undefined && (!Number.isInteger(spec.source.delimited.maxRows) || spec.source.delimited.maxRows < 0 || spec.source.delimited.maxRows > 1000)) {
-        throw new Error(`${ctxPath}.source.delimited.maxRows: must be 0..1000`);
+      if (spec.source.delimited?.where !== undefined) {
+        validateConditionV2(spec.source.delimited.where, `${ctxPath}.source.delimited.where`, assertKeysFn, meta, { allowVars: false });
       }
     }
     if (spec.source.text !== undefined) {
       assertKeysFn(spec.source.text, DSL_V2_SCHEMA_KEYS.textSource, `${ctxPath}.source.text`);
+      const lr = spec.source.text?.lines;
+      if (lr !== undefined) {
+        assertKeysFn(lr, DSL_V2_SCHEMA_KEYS.lineReader, `${ctxPath}.source.text.lines`);
+        for (const [i, b] of (Array.isArray(lr?.skipBlocks) ? lr.skipBlocks : []).entries()) {
+          assertKeysFn(b, DSL_V2_SCHEMA_KEYS.lineBlock, `${ctxPath}.source.text.lines.skipBlocks[${i}]`);
+        }
+        for (const key of ['set', 'sticky']) {
+          for (const [i, pf] of (Array.isArray(lr?.[key]) ? lr[key] : []).entries()) {
+            assertKeysFn(pf, DSL_V2_SCHEMA_KEYS.linePrefixField, `${ctxPath}.source.text.lines.${key}[${i}]`);
+          }
+        }
+      }
     }
+    const lineErr = validateLineReaderSourceV2(spec.source);
+    if (lineErr) throw new Error(`${ctxPath}.${lineErr}`);
   }
 }
 
@@ -1591,6 +1753,8 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
   }
   const emptyRecErr = validateSectionEmptyRecordV2(sec);
   if (emptyRecErr) throw new Error(`${secPath}.${emptyRecErr}`);
+  const recLimitErr = validateSectionRecordLimitV2(sec);
+  if (recLimitErr) throw new Error(`${secPath}.${recLimitErr}`);
   if (sec.autoColumns !== undefined) {
     const ac = sec.autoColumns;
     assertKeysFn(ac, DSL_V2_SCHEMA_KEYS.autoColumns, `${secPath}.autoColumns`);
@@ -1674,6 +1838,9 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
     }
     if (pg.returnedVar !== undefined && (typeof pg.returnedVar !== 'string' || pg.returnedVar.length === 0 || pg.returnedVar.length > 64)) {
       throw new Error(`${ctxPath}.pagination.returnedVar: must be a var name of 1..64 chars`);
+    }
+    if (pg.truncatedVar !== undefined && (typeof pg.truncatedVar !== 'string' || pg.truncatedVar.length === 0 || pg.truncatedVar.length > 64)) {
+      throw new Error(`${ctxPath}.pagination.truncatedVar: must be a var name of 1..64 chars`);
     }
   }
 }
@@ -2765,14 +2932,60 @@ export function generateAdapterSchemaObject({
                 type: 'object',
                 additionalProperties: false,
                 properties: propsFromSet(DSL_V2_SCHEMA_KEYS.delimitedSource, {
-                  maxRows: { type: 'integer', minimum: 0, maximum: 1000 },
-                  maxBytes: { type: 'integer', minimum: 0, maximum: 2097152 },
+                  maxRows: { type: 'integer', minimum: 0, maximum: DSL_V2_LINE_READER_LIMITS.maxDelimitedRows },
+                  maxBytes: { type: 'integer', minimum: 0, maximum: DSL_V2_LINE_READER_LIMITS.maxDelimitedBytes },
+                  headerCase: { type: 'string', enum: ['', 'lower'] },
+                  requireHeaders: { type: 'array', maxItems: DSL_V2_LINE_READER_LIMITS.maxListEntries, items: { type: 'string', minLength: 1 } },
+                  requireAnyHeaders: { type: 'array', maxItems: DSL_V2_LINE_READER_LIMITS.maxListEntries, items: { type: 'string', minLength: 1 } },
+                  minColumns: { type: 'integer', minimum: 0, maximum: DSL_V2_LINE_READER_LIMITS.maxDelimitedCols },
+                  comment: { type: 'string', maxLength: 1 },
+                  skipRows: { type: 'integer', minimum: 0, maximum: DSL_V2_LINE_READER_LIMITS.maxDelimitedSkipRows },
+                  strictQuotes: { type: 'boolean' },
+                  fixedFields: { type: 'boolean' },
+                  where: { type: 'object' },
+                  dropPartialLastLine: { type: 'boolean' },
                 }),
               },
               text: {
                 type: 'object',
                 additionalProperties: false,
-                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.textSource),
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.textSource, {
+                  mode: { type: 'string', enum: [...DSL_V2_TEXT_MODES] },
+                  lines: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: propsFromSet(DSL_V2_SCHEMA_KEYS.lineReader, {
+                      maxLines: { type: 'integer', minimum: 0, maximum: DSL_V2_LINE_READER_LIMITS.maxTextLines },
+                      commentPrefixes: { type: 'array', maxItems: DSL_V2_LINE_READER_LIMITS.maxListEntries, items: { type: 'string', minLength: 1 } },
+                      stripPrefixes: { type: 'array', maxItems: DSL_V2_LINE_READER_LIMITS.maxListEntries, items: { type: 'string', minLength: 1 } },
+                      skipBlocks: {
+                        type: 'array',
+                        maxItems: DSL_V2_LINE_READER_LIMITS.maxSkipBlocks,
+                        items: {
+                          type: 'object',
+                          additionalProperties: false,
+                          required: ['start'],
+                          properties: propsFromSet(DSL_V2_SCHEMA_KEYS.lineBlock, { start: { type: 'string', minLength: 1 } }),
+                        },
+                      },
+                      maxLineBytes: { type: 'integer', minimum: 0, maximum: DSL_V2_LINE_READER_LIMITS.maxLineBytes },
+                      set: {
+                        type: 'array',
+                        maxItems: DSL_V2_LINE_READER_LIMITS.maxFields,
+                        items: { type: 'object', additionalProperties: false, required: ['prefix', 'field'], properties: propsFromSet(DSL_V2_SCHEMA_KEYS.linePrefixField) },
+                      },
+                      sticky: {
+                        type: 'array',
+                        maxItems: DSL_V2_LINE_READER_LIMITS.maxFields,
+                        items: { type: 'object', additionalProperties: false, required: ['prefix', 'field'], properties: propsFromSet(DSL_V2_SCHEMA_KEYS.linePrefixField) },
+                      },
+                      keyCase: { type: 'string', enum: ['', 'lower'] },
+                      allowKeys: { type: 'array', maxItems: DSL_V2_LINE_READER_LIMITS.maxAllowKeys, items: { type: 'string', minLength: 1 } },
+                      blocks: { type: 'string', enum: ['', 'blank'] },
+                      newBlockOnRepeat: { type: 'array', maxItems: DSL_V2_LINE_READER_LIMITS.maxListEntries, items: { type: 'string', minLength: 1 } },
+                    }),
+                  },
+                }),
               },
             }),
           },

@@ -216,8 +216,41 @@ routes:
       headers:
         Range: bytes=0-524287
       maxBytes: 1048576
-    uses: legacy/everycrs_csv
-    justification: "Streams Range-bounded /reports.csv tolerating truncated EOF rows while emitting Returned=25, Truncated=true with nil Total."
+    # PRIMITIVES-RFC P11: the delimited reader tolerates the Range-cut final row; the page is always a prefix of
+    # the index, so `truncatedVar` forces truncated=true without a total.
+    dslV2:
+      guard: { requireVars: [ firstRow ] }
+      source:
+        kind: delimited
+        delimited:
+          headerCase: lower
+          requireAnyHeaders: [ number, title ]
+          minColumns: 2
+          strictQuotes: true
+          where: { any: [ { field: number, op: truthy }, { field: title, op: truthy } ] }
+      vars:
+        firstRow: { paths: [ "rows[0].number", "rows[0].title" ] }
+        prefixOnly: { template: "true" }
+      emit:
+        titleTemplate: EveryCRSReport Index
+        sections:
+          - arrayPath: rows
+            limit: 25
+            keepEmptyRecordFields: true
+            itemVars:
+              htmlUrl: { paths: [ latesthtml, url ], steps: [ { op: resolveUrl } ] }
+              pdfUrl: { paths: [ latestpdf ], steps: [ { op: resolveUrl } ] }
+            collectLinkVars: [ htmlUrl, pdfUrl ]
+            columns:
+              - { header: Report, template: "`{number}`" }
+              - { header: Title, template: "[{title}]({htmlUrl})" }
+              - { header: Latest Date, paths: [ latestpubdate ] }
+            recordFields:
+              number: "{number}"
+              title: "{title}"
+              latestPubDate: "{latestpubdate}"
+              url: "{htmlUrl}"
+        pagination: { truncatedVar: prefixOnly }
 
 htmlRoutes:
   - id: everycrsreport

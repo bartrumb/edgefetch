@@ -38,8 +38,51 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 262144
-    uses: legacy/opengtindb_text
-    justification: "Parses custom OpenGTINDB --- delimited key=value plain-text blocks and validates strict mod-10 GTIN check digits."
+    # PRIMITIVES-RFC P11: `text.mode: keyValue` with `sep: "="` reads the OpenGTINdb answer; `error=0` is required and
+    # the GTIN must be 8 or 12..14 digits.
+    dslV2:
+      guard: { requireVars: [ okAnswer, hasOutput ] }
+      source:
+        kind: text
+        text:
+          mode: keyValue
+          lines: { sep: "=", keyCase: lower }
+      vars:
+        okAnswer: { paths: [ "fields.error[0]" ], steps: [ { op: regex, pattern: '^0$' } ] }
+        gtinField: { paths: [ "fields.ean[0]", "fields.gtin[0]" ] }
+        gtinParam: { queryParams: [ ean, gtin ] }
+        gtin: { coalesceVars: [ gtinField, gtinParam ], steps: [ { op: regex, pattern: '^(?:[0-9]{8}|[0-9]{12,14})$' } ] }
+        name: { paths: [ "fields.detailname[0]", "fields.name[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
+        vendor: { paths: [ "fields.vendor[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
+        mainCat: { paths: [ "fields.maincat[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
+        subCat: { paths: [ "fields.subcat[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
+        origin: { paths: [ "fields.origin[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
+        descr: { paths: [ "fields.descr[0]" ], steps: [ { op: stripTags } ], sliceMax: 280 }
+        metaDesc: { coalesceVars: [ descr ], sliceMax: 260 }
+        category: { steps: [ { op: joinNonEmpty, values: [ "{mainCat}", "{subCat}" ], sep: " / " } ] }
+        hasOutput: { coalesceVars: [ name, gtin ] }
+        nameWithGtin: { template: "{name} (GTIN {gtin})", whenVars: [ name, gtin ] }
+        titleText: { coalesceVars: [ nameWithGtin, name ] }
+      emit:
+        titleTemplate: "{titleText}"
+        titleWhenVar: titleText
+        titleFallbackTemplate: OpenGTINdb Product
+        descriptionVar: metaDesc
+        authorVar: vendor
+        bullets:
+          - { label: GTIN, template: "`{gtin}`", whenVar: gtin }
+          - { label: Vendor / Brand, template: "{vendor}" }
+          - { label: Category, template: "{category}" }
+          - { label: Origin, template: "{origin}" }
+        sections:
+          - { heading: Description, textVar: descr }
+        recordFields:
+          gtin: "{gtin}"
+          title: "{name}"
+          brand: "{vendor}"
+          category: "{category}"
+          origin: "{origin}"
+          description: "{descr}"
 
   - match:
       hosts:

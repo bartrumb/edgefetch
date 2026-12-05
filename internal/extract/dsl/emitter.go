@@ -566,6 +566,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 
 		// Helper to render a slice of rows as a GFM `Columns` table or bullet list (reused by `GroupBy`!).
+		secRecords := 0
 		renderTableRows := func(subset []map[string]any) ([][]string, int) {
 			rows := make([][]string, 0, len(subset))
 			for i, itemObj := range subset {
@@ -593,9 +594,10 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				for _, lv := range sec.CollectLinkVars {
 					pushLink(rowLookup(lv))
 				}
-				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+				if (len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0) && (sec.RecordLimit <= 0 || secRecords < sec.RecordLimit) {
 					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
+						secRecords++
 					}
 				}
 				row := make([]string, len(sec.Columns))
@@ -1458,12 +1460,16 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		tot = *pag.DefaultTotal
 		hasTotal = true
 	}
+	forceTrunc := pag.TruncatedVar != "" && lookup != nil && strings.TrimSpace(lookup(pag.TruncatedVar)) != ""
 	if hasTotal {
 		doc.Total = &tot
-		trunc := tot > ret
+		trunc := tot > ret || forceTrunc
 		if trunc || !pag.OmitFalseTruncated {
 			doc.Truncated = &trunc
 		}
+	} else if forceTrunc {
+		trunc := true
+		doc.Truncated = &trunc
 	}
 	if pag.NextCursorPath != "" {
 		doc.NextCursor = sanitizeMetaField(ScalarToString(GetByDotPath(rootObj, pag.NextCursorPath)), nil)

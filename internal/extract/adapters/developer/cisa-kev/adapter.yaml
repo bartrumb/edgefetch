@@ -41,8 +41,91 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 4194304
-    uses: legacy/cisa_kev_csv
-    justification: "Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over CISA KEV CSV rows."
+    # PRIMITIVES-RFC P11: the delimited reader projects the lower-cased header, keeps rows with a valid CVE ID
+    # (`where`) and counts every match over the whole bounded body (`matchedRows`); `?cve=` narrows the rows.
+    dslV2:
+      guard: { requireVars: [ hasOutput ] }
+      source:
+        kind: delimited
+        delimited:
+          headerCase: lower
+          requireHeaders: [ cveid, vendorproject ]
+          minColumns: 4
+          strictQuotes: true
+          fixedFields: true
+          where: { field: cveid, op: matches, value: '^[Cc][Vv][Ee]-[0-9]{4}-[0-9]{4,16}$' }
+      collections:
+        matched:
+          arrayPath: rows
+          filter:
+            any:
+              - { var: cveFilter, op: truthy, not: true }
+              - { field: cveid, op: equals, valueVar: cveFilter, ignoreCase: true }
+      vars:
+        cveFilter:
+          queryParams: [ cve, CVE ]
+          steps:
+            - { op: case, case: upper }
+            - { op: regex, pattern: '^CVE-[0-9]{4}-[0-9]{4,16}$' }
+        matchedCount: { steps: [ { op: count, path: matched } ] }
+        filteredCount: { coalesceVars: [ matchedCount ], whenVars: [ cveFilter ] }
+        totalMatched: { coalesceVars: [ filteredCount, matchedRows ] }
+        shown: { steps: [ { op: math, fn: min, args: [ "{matchedCount}", "25" ] } ] }
+        isMiss:
+          coalesceVars: [ cveFilter ]
+          steps:
+            - op: when
+              when: { all: [ { var: matchedCount, op: equals, value: "0" }, { var: matchedRows, op: gt, num: 0 } ] }
+              else: ""
+        firstCve: { paths: [ "matched[0].cveid" ] }
+        hasOutput: { coalesceVars: [ firstCve, isMiss ] }
+        missText: { template: "No matching KEV entry found for {cveFilter}.", whenVars: [ isMiss ] }
+      emit:
+        titleTemplate: "CISA KEV — {cveFilter}"
+        titleWhenVar: cveFilter
+        titleFallbackTemplate: CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)
+        bullets:
+          - { label: Total Catalog Entries, template: "{matchedRows}", whenVar: isMiss }
+          - { label: Total Matching Entries, template: "{totalMatched}", unlessVar: isMiss }
+          - { label: Returned, template: "{shown}" }
+        bodyVar: missText
+        sections:
+          - arrayPath: matched
+            limit: 25
+            keepEmptyRecordFields: true
+            itemVars:
+              cve: { paths: [ cveid ], steps: [ { op: stripTags }, { op: case, case: upper } ], sliceMax: 240 }
+              vendor: { paths: [ vendorproject ], steps: [ { op: stripTags } ], sliceMax: 240 }
+              product: { paths: [ product ], steps: [ { op: stripTags } ], sliceMax: 240 }
+              vulnName: { paths: [ vulnerabilityname ], steps: [ { op: stripTags } ], sliceMax: 240 }
+              added: { paths: [ dateadded ], steps: [ { op: stripTags } ], sliceMax: 48 }
+              due: { paths: [ duedate ], steps: [ { op: stripTags } ], sliceMax: 48 }
+              dateAdded:
+                coalesceVars: [ added ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2}).*$', to: "$1" }
+                  - { op: regex, mode: replace, pattern: '^.*?(?:^|[^0-9A-Za-z_])([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[^0-9A-Za-z_].*)?$', to: "$1" }
+              dueDate:
+                coalesceVars: [ due ]
+                steps:
+                  - { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2}).*$', to: "$1" }
+                  - { op: regex, mode: replace, pattern: '^.*?(?:^|[^0-9A-Za-z_])([0-9]{4}-[0-9]{2}-[0-9]{2})(?:[^0-9A-Za-z_].*)?$', to: "$1" }
+              ransomware: { paths: [ knownransomwarecampaignuse ], steps: [ { op: stripTags } ], sliceMax: 240 }
+            columns:
+              - { header: CVE, template: "{cve}", code: true }
+              - { header: Vendor, template: "{vendor}" }
+              - { header: Product, template: "{product}" }
+              - { header: Date Added, template: "{dateAdded}" }
+              - { header: Due Date, template: "{dueDate}" }
+              - { header: Ransomware, template: "{ransomware}" }
+            recordFields:
+              cveID: "{cve}"
+              vendorProject: "{vendor}"
+              product: "{product}"
+              name: "{vulnName}"
+              dateAdded: "{dateAdded}"
+              dueDate: "{dueDate}"
+        pagination: { totalVar: totalMatched }
 
 htmlRoutes:
   - id: cisa-kev

@@ -55,9 +55,11 @@ import {
   r2PrivateScrapeCacheKey,
   SCRAPE_PIPELINE_VERSION,
 } from '../src/storage';
+import { buildCrawlChildSpans } from '../src/otel';
 import { tryFetchWaybackSnapshot } from '../src/waf';
 import {
   acquireIsolateByteBudget,
+  callCoreWasm,
   MAX_ISOLATE_IN_FLIGHT_BYTES,
   MAX_WASM_INPUT_BYTES,
   resetIsolateBudgetForTests,
@@ -182,6 +184,90 @@ test('M4-2: Workday CXS 422 (with query/offset) and 500 JSON fast-exit as 404 no
   });
   assert.notEqual(cf422.status, 404);
   assert.ok(html422Calls >= 1);
+});
+
+test('M4-2b: a Workday unknown-site 422 without the S-code envelope (or with an empty body) is a definitive not_found: one fetch, no HTML fallback', async () => {
+  for (const [label, body] of [
+    ['json without case id', JSON.stringify({ errorCode: 'HTTP_422', httpStatus: 422, message: 'Unprocessable Entity' })],
+    ['empty body', ''],
+  ] as const) {
+    resetIsolateBudgetForTests();
+    const fetched: string[] = [];
+    const res = await executeScrapeCall({
+      payload: { url: 'https://synthco.wd5.myworkdayjobs.com/SYNTHCOExternalCareerSite', discoverLlmsTxt: false },
+      env: {},
+      executeHubFetch: async (_target, rawCall) => {
+        const req0 = (JSON.parse(rawCall) as { requests: Array<{ url: string }> }).requests[0]!;
+        fetched.push(req0.url);
+        return {
+          status: 200,
+          via: 'container',
+          bodyText: JSON.stringify({
+            results: [
+              {
+                id: 'ats-workday-board',
+                url: req0.url,
+                finalUrl: req0.url,
+                status: 422,
+                outcome: 'error',
+                contentType: 'application/json',
+                body,
+              },
+            ],
+          }),
+        };
+      },
+    });
+    assert.equal(res.status, 404, `${label}: ${JSON.stringify(res.body).slice(0, 300)}`);
+    assert.equal(res.body.outcome, 'not_found', label);
+    assert.equal(res.body.retryable, false, label);
+    assert.equal(res.body.upstreamStatus, 422, label);
+    assert.deepEqual(
+      fetched,
+      ['https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/SYNTHCOExternalCareerSite/jobs'],
+      `${label}: only the CXS API is asked; the HTML board page is never fetched`,
+    );
+  }
+});
+
+test('M4-2c: fetch spans record a Workday unknown-site 422 as not_found (non-error) only through the Go expected-miss check', () => {
+  const replyText = JSON.stringify({
+    results: [
+      {
+        id: 'ats-workday-board',
+        url: 'https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/External/jobs',
+        status: 422,
+        outcome: 'error',
+        contentType: 'application/json',
+        body: JSON.stringify({ errorCode: 'S17', errorCaseId: 'case-9', httpStatus: 422 }),
+      },
+      {
+        id: 'ats-workday-board-waf',
+        url: 'https://synthco.wd5.myworkdayjobs.com/wday/cxs/synthco/Careers/jobs',
+        status: 422,
+        outcome: 'error',
+        contentType: 'text/html',
+        body: '<html><title>Access denied</title></html>',
+      },
+    ],
+  });
+  const isExpectedMiss = (it: { status: number; contentType: string; body: string }) =>
+    callCoreWasm<{ ok: boolean }>('jobs_probe_policy', {
+      kind: 'workday_definitive_miss',
+      specId: 'workday-board',
+      status: it.status,
+      contentType: it.contentType,
+      body: it.body,
+    }).ok;
+  const base = { traceId: 'a'.repeat(32), parentSpanId: 'b'.repeat(16), via: 'container', endTimeMs: Date.now(), replyText };
+  const [miss, waf] = buildCrawlChildSpans({ ...base, isExpectedMiss });
+  assert.equal(miss!.statusOk, true);
+  assert.equal(miss!.attributes?.['crawler.outcome'], 'not_found');
+  assert.equal(miss!.attributes?.['edgefetch.expected_miss'], true);
+  assert.equal(waf!.statusOk, false, 'a WAF-looking 422 stays an error span');
+  assert.equal(waf!.attributes?.['crawler.outcome'], 'error');
+  const [plain] = buildCrawlChildSpans(base);
+  assert.equal(plain!.statusOk, false, 'without the check (non-Workday sources) a 422 stays an error span');
 });
 
 test('M4-3: api.nhtsa.gov 403 reuses twinFetchRes without duplicate request; F06.T2.1 warns on primaryBodyOmitted/truncated', async () => {
@@ -6163,7 +6249,10 @@ test('TS-1..TS-5 & TS-7: UTF-8 binary check, bad_json rejection, privacy headers
       }),
     }),
   });
-  assert.equal(wdRedirectRes.status, 422);
+  // The same-tenant cluster shift is trusted, so the CXS 422 JSON answer is Workday's definitive miss (Go:
+  // jobs.IsWorkdayDefinitiveMiss accepts any non-WAF JSON 422): fast-exit as not_found instead of re-fetching the HTML.
+  assert.equal(wdRedirectRes.status, 404);
+  assert.equal(wdRedirectRes.body.upstreamStatus, 422);
 
   // TS-5: parsers: [] on non-PDF text/html with formats:['markdown'] & checkPromptInjection:true must extract markdown and reject injection (never return rawBase64 200).
   const injWithEmptyParsers = await executeScrapeCall({

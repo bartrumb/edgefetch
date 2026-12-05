@@ -24,6 +24,10 @@ func TestClassify429IsRateLimitedOnEveryKind(t *testing.T) {
 			if aout, _ := ClassifyAuto(k, true, 429, hdr, nil); aout != OutcomeRateLimited {
 				t.Fatalf("ClassifyAuto(%s, 429) outcome = %q, want %q", k, aout, OutcomeRateLimited)
 			}
+			// A 429 depends on the egress IP, so another worker node or the container may succeed.
+			if !RetryOnAnotherExecutor(429, string(out)) {
+				t.Fatalf("RetryOnAnotherExecutor(429, %q) = false for %s, want true", out, k)
+			}
 		})
 	}
 }

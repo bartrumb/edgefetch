@@ -2478,7 +2478,10 @@ func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string,
 		}
 	}
 
-	if len(reg.universal) == 0 {
+	// Universal (any-domain) routes build twins from `{host}` plus path segments. On the Wayback replay host the path
+	// belongs to the archived site, so `/web/<ts>/https://<store>/products/<h>.json` would yield
+	// `https://web.archive.org/products/<h>.json` (always 404). Only adapters that list the replay host itself apply.
+	if len(reg.universal) == 0 || IsWaybackReplayHost(host) {
 		return nil, false
 	}
 

@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 var (
@@ -46,6 +48,13 @@ type WooCommerceProductTwinURL struct {
 	StoreAPIURL string `json:"storeApiUrl"`
 }
 
+// isCustomDomainTwinHost reports whether rawHost (lower-cased) can be the storefront origin of a custom-domain twin:
+// a public, fully qualified hostname that is not the Wayback replay host, whose paths embed another site's URL.
+func isCustomDomainTwinHost(rawHost string) bool {
+	return rawHost != "" && !strings.HasSuffix(rawHost, ".") && strings.Contains(rawHost, ".") &&
+		IsSafePublicHostname(rawHost, "") && !extract.IsWaybackReplayHost(rawHost)
+}
+
 func parseHTTPSHostAndRawPath(productURL string) (host string, rawPath string, ok bool) {
 	s := strings.TrimSpace(productURL)
 	if len(s) <= len("https://") || !strings.EqualFold(s[:8], "https://") || strings.IndexByte(s, '\\') >= 0 {
@@ -60,7 +69,7 @@ func parseHTTPSHostAndRawPath(productURL string) (host string, rawPath string, o
 			return "", "", false
 		}
 		rawHost := strings.ToLower(u.Hostname())
-		if rawHost == "" || strings.HasSuffix(rawHost, ".") || !strings.Contains(rawHost, ".") || !IsSafePublicHostname(rawHost, "") {
+		if !isCustomDomainTwinHost(rawHost) {
 			return "", "", false
 		}
 		rp := u.EscapedPath()
@@ -90,7 +99,7 @@ func parseHTTPSHostAndRawPath(productURL string) (host string, rawPath string, o
 		return "", "", false
 	}
 	rawHost := strings.ToLower(uHost.Hostname())
-	if rawHost == "" || strings.HasSuffix(rawHost, ".") || !strings.Contains(rawHost, ".") || !IsSafePublicHostname(rawHost, "") {
+	if !isCustomDomainTwinHost(rawHost) {
 		return "", "", false
 	}
 	tail := rest[endAuth:]

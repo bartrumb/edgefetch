@@ -493,8 +493,33 @@ jobs:
             -d '{"maxSeconds":45,"options":{"includeBody":false,"timeoutMs":35000},"requests":[{"id":"smoke","url":"https://example.com/","kind":"render","formats":["markdown"],"interact":{"actions":[{"type":"wait","selector":"p","waitMs":5000}]}},{"id":"webgl","url":"https://get.webgl.org/","kind":"render","formats":["markdown"],"waitForMs":2500}]}' \
             http://127.0.0.1:18081/fetch)
           echo "${sb_resp}"
-          echo "${sb_resp}" | grep -q '"id":"smoke".*"outcome":"ok"'
-          echo "${sb_resp}" | grep -q '"id":"webgl".*"outcome":"ok"'
+          # Judge each request on its own result object (a greedy grep across the one-line JSON could match the wrong id).
+          # `webgl` depends on third-party get.webgl.org, and the SSRF guard + robots check forbid serving a local page instead.
+          # An unreachable robots.txt there (`outcome: stop` + `robots_unreachable`) is a network flake, so skip with a warning;
+          # any other non-ok outcome (sandbox, seccomp, crash, render error) still fails hard.
+          sb_status=$(printf '%s' "${sb_resp}" | python3 -c '
+          import json, sys
+          doc = json.load(sys.stdin)
+          res = {r.get("id"): r for r in doc.get("results", [])}
+          def verdict(rid):
+              r = res.get(rid)
+              if r is None:
+                  return "missing"
+              if r.get("outcome") == "ok":
+                  return "ok"
+              if rid == "webgl" and r.get("outcome") == "stop" and "robots_unreachable" in (r.get("problem") or ""):
+                  return "skip-network"
+              return "fail"
+          print(verdict("smoke"), verdict("webgl"))
+          ')
+          echo "sb_status=${sb_status}"
+          set -- ${sb_status}
+          test "$1" = "ok"
+          case "$2" in
+            ok) ;;
+            skip-network) echo "::warning::ef-seccomp-smoke webgl request skipped (network): get.webgl.org robots.txt unreachable from this runner; WebGL not exercised" ;;
+            *) echo "ERROR: webgl request failed under seccomp sandbox: $2"; exit 1 ;;
+          esac
           echo "${sb_resp}" | grep -q '"rendered":true'
           docker logs ef-seccomp-smoke 2>&1 | grep -q '"sandbox":"on"'
           docker stop ef-seccomp-smoke

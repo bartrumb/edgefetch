@@ -16,6 +16,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
@@ -214,6 +215,38 @@ func scrubRawURL(raw string) string {
 // credentials, JSON-escaped slashes, query strings, `#fragments`, and inline Bearer/Basic/token secrets.
 func RedactEmbeddedURLs(s string) string {
 	return politeness.RedactEmbeddedURLs(s)
+}
+
+// MaxSpanProblemBytes bounds the `crawler.problem` fetch-span attribute.
+const MaxSpanProblemBytes = 200
+
+// SpanProblemAttr is the fetch-span attribute that carries the classifier's bounded, sanitized problem/reason string
+// (for example `HTTP 403`, `robots_unreachable: ...`, or a WAF challenge summary) so `stop`/`challenge`/`error`
+// outcomes are diagnosable from traces alone.
+const SpanProblemAttr = "crawler.problem"
+
+// SanitizeSpanProblem prepares a classifier problem string for the `crawler.problem` span attribute: embedded URLs
+// lose query strings, fragments, and userinfo, inline secrets are redacted, control characters collapse to spaces,
+// and the result is truncated to [MaxSpanProblemBytes] on a UTF-8 boundary. Linear in `len(problem)`.
+func SanitizeSpanProblem(problem string) string {
+	if len(problem) > 4*MaxSpanProblemBytes {
+		problem = problem[:4*MaxSpanProblemBytes] // bound redaction work; the tail is dropped by truncation anyway
+	}
+	s := strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, politeness.RedactEmbeddedURLs(problem))
+	s = strings.TrimSpace(s)
+	if len(s) <= MaxSpanProblemBytes {
+		return s
+	}
+	cut := MaxSpanProblemBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return strings.TrimSpace(s[:cut])
 }
 
 // ActiveSpan tracks an in-flight OTLP span and exports it once on `End`.

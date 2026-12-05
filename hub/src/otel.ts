@@ -486,6 +486,10 @@ export function sanitizeSpanAttributes(attrs?: SpanAttributes): Record<string, s
   return out;
 }
 
+/** Bound for the `crawler.problem` fetch-span attribute (mirrors Go `otel.MaxSpanProblemBytes`). */
+export const MAX_SPAN_PROBLEM_CHARS = 200;
+const SPAN_PROBLEM_CONTROL_CHARS_RE = new RegExp('[\\u0000-\\u001f\\u007f]+', 'g');
+
 /** Extracts child OTLP spans from a Go `FetchReply` JSON body so non-OTLP Go nodes still appear in Hub waterfalls. */
 export function buildCrawlChildSpans(params: {
   traceId: string;
@@ -509,6 +513,7 @@ export function buildCrawlChildSpans(params: {
         kind?: unknown;
         status?: unknown;
         outcome?: unknown;
+        problem?: unknown;
         contentType?: unknown;
         body?: unknown;
         bodyEncoding?: unknown;
@@ -550,6 +555,11 @@ export function buildCrawlChildSpans(params: {
       }
       const safeOutcome = expectedMiss ? 'not_found' : rawOutcome;
       const safeUrl = sanitizeUrlForSpan(typeof r.url === 'string' ? r.url : '');
+      // The Go classifier owns the problem text; the span only carries it bounded and with URL queries stripped.
+      const safeProblem =
+        typeof r.problem === 'string' && r.problem.trim()
+          ? sanitizeErrorMessageForSpan(r.problem.replace(SPAN_PROBLEM_CONTROL_CHARS_RE, ' ')).slice(0, MAX_SPAN_PROBLEM_CHARS).trim()
+          : '';
       const dnsMs = Number(r.timing?.dnsMs);
       const connectMs = Number(r.timing?.connectMs);
       const tlsMs = Number(r.timing?.tlsMs);
@@ -589,6 +599,7 @@ export function buildCrawlChildSpans(params: {
           'http.response.status_code': safeStatus,
           'crawler.via': params.via,
           'crawler.outcome': safeOutcome,
+          ...(safeProblem ? { 'crawler.problem': safeProblem } : {}),
           ...(expectedMiss ? { 'edgefetch.expected_miss': true } : {}),
           'crawler.rendered': Boolean(r.rendered),
           ...(typeof r.blockedTrackers === 'number' && Number.isFinite(r.blockedTrackers)

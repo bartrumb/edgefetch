@@ -10,8 +10,10 @@
 //     on [KindPDF] or valid RFC 8259 JSON on [KindJSON]).
 //   - [OutcomeChallenge]: anti-bot edge mitigation (`cf-mitigated` header) — halts remaining queued URLs for
 //     the same host immediately and is never retried.
-//   - [OutcomeStop]: origin rate-limit or block (`403`, `429`, `503`) — halts remaining queued URLs for the
-//     same host (`not_tried`) and records cooldowns in `internal/politeness`.
+//   - [OutcomeRateLimited]: plain origin `429` (no WAF challenge marker) on every [Kind] — halts remaining queued
+//     URLs for the same host (`not_tried`) and records Retry-After cooldowns in `internal/politeness`.
+//   - [OutcomeStop]: origin block or overload (`403`, `503`) — halts remaining queued URLs for the same host
+//     (`not_tried`).
 //   - [OutcomeGone]: permanent/missing document (`404`, `410`).
 //   - [OutcomeSkip] / [OutcomeError] / [OutcomeNotTried]: non-fatal skips, transport/schema errors, or
 //     short-circuited sibling requests.

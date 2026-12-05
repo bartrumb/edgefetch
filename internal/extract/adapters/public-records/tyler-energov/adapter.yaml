@@ -31,6 +31,11 @@ routes:
       defaults:
         guard:
           rejectJsonError: true
+          # wave3 gov JSON error envelopes (waveCommonIsJSONError): a truthy `error`, or a failing status / code word.
+          rejectIfAnyFieldTruthy: [ error ]
+          rejectWhen:
+            - { field: status, op: in, ignoreCase: true, values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ] }
+            - { field: code, op: in, ignoreCase: true, values: [ not_found, unauthorized ] }
         source: { kind: json }
         vars:
           oneNum: { paths: [ kept.0.CaseNumber, kept.0.PermitNumber, kept.0.PlanNumber, kept.0.LicenseNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }

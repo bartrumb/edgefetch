@@ -25,8 +25,181 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/arcgis_hub_json
-    justification: "Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON."
+    # Was legacy/arcgis_hub_json: an OGC search GeoJSON FeatureCollection (features[].properties) or a JSON:API
+    # /api/v3/datasets document (data[] or one data object; attributes, else the item itself). Untitled items are
+    # skipped; a lone kept item titles the document; the total is max(raw items, numberMatched / meta.stats.totalCount);
+    # every kept item's https URL (else its rel=self link) is a link.
+    dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+          # wave3 gov JSON error envelopes (waveCommonIsJSONError): a truthy `error`, or a failing status / code word.
+          rejectIfAnyFieldTruthy: [ error ]
+          rejectWhen:
+            - { field: status, op: in, ignoreCase: true, values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ] }
+            - { field: code, op: in, ignoreCase: true, values: [ not_found, unauthorized ] }
+        source: { kind: json }
+        vars:
+          docTitle:
+            paths: [ kept ]
+            steps:
+              - { op: count }
+              - { op: when, when: { op: equals, value: "1" }, then: "{oneTitle}", else: "" }
+              - { op: coalesce, values: [ "ArcGIS Hub Datasets ({host})" ] }
+        emit:
+          titleTemplate: "{docTitle}"
+      variants:
+        - when: { isArray: features }
+          extract:
+            collections:
+              kept:
+                arrayPath: features
+                filter: { all: [ { field: properties.title, op: truthy } ] }
+            vars:
+              oneTitle: { paths: [ kept.0.properties.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              matched: { paths: [ numberMatched ], steps: [ { op: regex, mode: capture, pattern: '^\d+' } ] }
+              total: { lenOf: features, steps: [ { op: math, fn: max, args: [ ".", "{matched}" ] } ] }
+            emit:
+              sections:
+                # Every kept item contributes its link, not only the 25 rendered rows.
+                - arrayPath: features
+                  requireItemVar: name
+                  itemVars:
+                    name: { paths: [ properties.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id, properties.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ properties.owner, properties.orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ properties.modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ properties.description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    propUrl: { paths: [ properties.url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    selfUrl: { paths: [ links ], preferWhere: { path: rel, equals: self }, subField: href, steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    url: { coalesceVars: [ propUrl, selfUrl ] }
+                    hidden: { literal: "" }
+                  itemBlockTemplate: "{hidden}"
+                  collectLinkVars: [ url ]
+                - arrayPath: features
+                  limit: 25
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    name: { paths: [ properties.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id, properties.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ properties.owner, properties.orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ properties.modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ properties.description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    propUrl: { paths: [ properties.url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    selfUrl: { paths: [ links ], preferWhere: { path: rel, equals: self }, subField: href, steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    url: { coalesceVars: [ propUrl, selfUrl ] }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Dataset, template: "{name}" }
+                    - { header: Owner, template: "{owner}", emptyValue: "-" }
+                    - { header: Modified, template: "{modified}", emptyValue: "-" }
+                  recordFields:
+                    source: "arcgis-hub"
+                    title: "{name}"
+                    id: "{rowId}"
+                    owner: "{owner}"
+                    modified: "{modified}"
+                    description: "{description}"
+                    url: "{url}"
+              pagination:
+                totalVar: total
+                omitFalseTruncated: true
+        - when: { isArray: data }
+          extract:
+            collections:
+              kept:
+                arrayPath: data
+                filter:
+                  any:
+                    - { field: attributes.name, op: truthy }
+                    - { field: attributes.title, op: truthy }
+                    - { field: name, op: truthy }
+                    - { field: title, op: truthy }
+            vars:
+              oneTitle: { paths: [ kept.0.attributes.name, kept.0.attributes.title, kept.0.name, kept.0.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              statTotal: { paths: [ meta.stats.totalCount ], steps: [ { op: regex, mode: capture, pattern: '^\d+' } ] }
+              total: { lenOf: data, steps: [ { op: math, fn: max, args: [ ".", "{statTotal}" ] } ] }
+            emit:
+              sections:
+                # Every kept item contributes its link, not only the 25 rendered rows.
+                - arrayPath: data
+                  requireItemVar: name
+                  itemVars:
+                    name: { paths: [ attributes.name, attributes.title, name, title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ attributes.owner, attributes.orgName, owner, orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ attributes.modified, modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ attributes.description, description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    url: { paths: [ attributes.url, url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    hidden: { literal: "" }
+                  itemBlockTemplate: "{hidden}"
+                  collectLinkVars: [ url ]
+                - arrayPath: data
+                  limit: 25
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    name: { paths: [ attributes.name, attributes.title, name, title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ attributes.owner, attributes.orgName, owner, orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ attributes.modified, modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ attributes.description, description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    url: { paths: [ attributes.url, url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Dataset, template: "{name}" }
+                    - { header: Owner, template: "{owner}", emptyValue: "-" }
+                    - { header: Modified, template: "{modified}", emptyValue: "-" }
+                  recordFields:
+                    source: "arcgis-hub"
+                    title: "{name}"
+                    id: "{rowId}"
+                    owner: "{owner}"
+                    modified: "{modified}"
+                    description: "{description}"
+                    url: "{url}"
+              pagination:
+                totalVar: total
+                omitFalseTruncated: true
+        - when: { nonEmptyObjectPaths: [ data ] }
+          extract:
+            vars:
+              oneTitle: { paths: [ data.attributes.name, data.attributes.title, data.name, data.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              docTitle: { template: "{oneTitle}" }
+              statTotal: { paths: [ meta.stats.totalCount ], steps: [ { op: regex, mode: capture, pattern: '^\d+' } ] }
+              total: { literal: "1", steps: [ { op: math, fn: max, args: [ ".", "{statTotal}" ] } ] }
+            emit:
+              sections:
+                - singleObjectPath: data
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    name: { paths: [ attributes.name, attributes.title, name, title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ attributes.owner, attributes.orgName, owner, orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ attributes.modified, modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ attributes.description, description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    url: { paths: [ attributes.url, url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Dataset, template: "{name}" }
+                    - { header: Owner, template: "{owner}", emptyValue: "-" }
+                    - { header: Modified, template: "{modified}", emptyValue: "-" }
+                  recordFields:
+                    source: "arcgis-hub"
+                    title: "{name}"
+                    id: "{rowId}"
+                    owner: "{owner}"
+                    modified: "{modified}"
+                    description: "{description}"
+                    url: "{url}"
+              pagination:
+                totalVar: total
+                omitFalseTruncated: true
 
   - match:
       pathPrefix: /api/search/v1/
@@ -35,12 +208,239 @@ routes:
       kind: json
       accept: "application/geo+json, application/json"
       maxBytes: 4194304
-    uses: legacy/arcgis_hub_json
-    justification: "Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON."
+    # Was legacy/arcgis_hub_json: an OGC search GeoJSON FeatureCollection (features[].properties) or a JSON:API
+    # /api/v3/datasets document (data[] or one data object; attributes, else the item itself). Untitled items are
+    # skipped; a lone kept item titles the document; the total is max(raw items, numberMatched / meta.stats.totalCount);
+    # every kept item's https URL (else its rel=self link) is a link.
+    dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+          # wave3 gov JSON error envelopes (waveCommonIsJSONError): a truthy `error`, or a failing status / code word.
+          rejectIfAnyFieldTruthy: [ error ]
+          rejectWhen:
+            - { field: status, op: in, ignoreCase: true, values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ] }
+            - { field: code, op: in, ignoreCase: true, values: [ not_found, unauthorized ] }
+        source: { kind: json }
+        vars:
+          docTitle:
+            paths: [ kept ]
+            steps:
+              - { op: count }
+              - { op: when, when: { op: equals, value: "1" }, then: "{oneTitle}", else: "" }
+              - { op: coalesce, values: [ "ArcGIS Hub Datasets ({host})" ] }
+        emit:
+          titleTemplate: "{docTitle}"
+      variants:
+        - when: { isArray: features }
+          extract:
+            collections:
+              kept:
+                arrayPath: features
+                filter: { all: [ { field: properties.title, op: truthy } ] }
+            vars:
+              oneTitle: { paths: [ kept.0.properties.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              matched: { paths: [ numberMatched ], steps: [ { op: regex, mode: capture, pattern: '^\d+' } ] }
+              total: { lenOf: features, steps: [ { op: math, fn: max, args: [ ".", "{matched}" ] } ] }
+            emit:
+              sections:
+                # Every kept item contributes its link, not only the 25 rendered rows.
+                - arrayPath: features
+                  requireItemVar: name
+                  itemVars:
+                    name: { paths: [ properties.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id, properties.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ properties.owner, properties.orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ properties.modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ properties.description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    propUrl: { paths: [ properties.url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    selfUrl: { paths: [ links ], preferWhere: { path: rel, equals: self }, subField: href, steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    url: { coalesceVars: [ propUrl, selfUrl ] }
+                    hidden: { literal: "" }
+                  itemBlockTemplate: "{hidden}"
+                  collectLinkVars: [ url ]
+                - arrayPath: features
+                  limit: 25
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    name: { paths: [ properties.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id, properties.id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ properties.owner, properties.orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ properties.modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ properties.description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    propUrl: { paths: [ properties.url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    selfUrl: { paths: [ links ], preferWhere: { path: rel, equals: self }, subField: href, steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    url: { coalesceVars: [ propUrl, selfUrl ] }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Dataset, template: "{name}" }
+                    - { header: Owner, template: "{owner}", emptyValue: "-" }
+                    - { header: Modified, template: "{modified}", emptyValue: "-" }
+                  recordFields:
+                    source: "arcgis-hub"
+                    title: "{name}"
+                    id: "{rowId}"
+                    owner: "{owner}"
+                    modified: "{modified}"
+                    description: "{description}"
+                    url: "{url}"
+              pagination:
+                totalVar: total
+                omitFalseTruncated: true
+        - when: { isArray: data }
+          extract:
+            collections:
+              kept:
+                arrayPath: data
+                filter:
+                  any:
+                    - { field: attributes.name, op: truthy }
+                    - { field: attributes.title, op: truthy }
+                    - { field: name, op: truthy }
+                    - { field: title, op: truthy }
+            vars:
+              oneTitle: { paths: [ kept.0.attributes.name, kept.0.attributes.title, kept.0.name, kept.0.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              statTotal: { paths: [ meta.stats.totalCount ], steps: [ { op: regex, mode: capture, pattern: '^\d+' } ] }
+              total: { lenOf: data, steps: [ { op: math, fn: max, args: [ ".", "{statTotal}" ] } ] }
+            emit:
+              sections:
+                # Every kept item contributes its link, not only the 25 rendered rows.
+                - arrayPath: data
+                  requireItemVar: name
+                  itemVars:
+                    name: { paths: [ attributes.name, attributes.title, name, title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ attributes.owner, attributes.orgName, owner, orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ attributes.modified, modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ attributes.description, description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    url: { paths: [ attributes.url, url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    hidden: { literal: "" }
+                  itemBlockTemplate: "{hidden}"
+                  collectLinkVars: [ url ]
+                - arrayPath: data
+                  limit: 25
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    name: { paths: [ attributes.name, attributes.title, name, title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ attributes.owner, attributes.orgName, owner, orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ attributes.modified, modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ attributes.description, description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    url: { paths: [ attributes.url, url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Dataset, template: "{name}" }
+                    - { header: Owner, template: "{owner}", emptyValue: "-" }
+                    - { header: Modified, template: "{modified}", emptyValue: "-" }
+                  recordFields:
+                    source: "arcgis-hub"
+                    title: "{name}"
+                    id: "{rowId}"
+                    owner: "{owner}"
+                    modified: "{modified}"
+                    description: "{description}"
+                    url: "{url}"
+              pagination:
+                totalVar: total
+                omitFalseTruncated: true
+        - when: { nonEmptyObjectPaths: [ data ] }
+          extract:
+            vars:
+              oneTitle: { paths: [ data.attributes.name, data.attributes.title, data.name, data.title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              docTitle: { template: "{oneTitle}" }
+              statTotal: { paths: [ meta.stats.totalCount ], steps: [ { op: regex, mode: capture, pattern: '^\d+' } ] }
+              total: { literal: "1", steps: [ { op: math, fn: max, args: [ ".", "{statTotal}" ] } ] }
+            emit:
+              sections:
+                - singleObjectPath: data
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    name: { paths: [ attributes.name, attributes.title, name, title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96 }
+                    owner: { paths: [ attributes.owner, attributes.orgName, owner, orgName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    modified: { paths: [ attributes.modified, modified ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    description: { paths: [ attributes.description, description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 260 }
+                    url: { paths: [ attributes.url, url ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Dataset, template: "{name}" }
+                    - { header: Owner, template: "{owner}", emptyValue: "-" }
+                    - { header: Modified, template: "{modified}", emptyValue: "-" }
+                  recordFields:
+                    source: "arcgis-hub"
+                    title: "{name}"
+                    id: "{rowId}"
+                    owner: "{owner}"
+                    modified: "{modified}"
+                    description: "{description}"
+                    url: "{url}"
+              pagination:
+                totalVar: total
+                omitFalseTruncated: true
 
 htmlRoutes:
   - id: arcgis-hub
     match:
       exactSegments: false
-    uses: legacy/arcgis_hub_html
-    justification: Twin-primary adapter (default.json tests ArcGIS Hub API twin); HTML fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    # Was legacy/arcgis_hub_html: dataset page. Title: JSON-LD Dataset / DataCatalog name > h1 > og:title > <title> (a
+    # generic or negative title rejects); description: JSON-LD description > meta description; main#main is the
+    # Markdown body. Without dataset JSON-LD the body needs at least 15 words (thin Hub SPA roots reject).
+    dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action" ]
+          requireVars: [ title ]
+        source:
+          kind: html
+          html:
+            jsonLdTypes: [ Dataset, DataCatalog ]
+        vars:
+          ldName: { jsonLdPaths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+          h1: { cssText: [ "h1" ] }
+          ogTitle: { metaKeys: [ "og:title" ] }
+          docTitle: { cssText: [ "title" ] }
+          title:
+            coalesceVars: [ ldName, h1, ogTitle, docTitle ]
+            steps:
+              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', to: "" }
+              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*(?:\||-|•)\s*civicclerk)?)\s*$', to: "" }
+          ldDesc: { jsonLdPaths: [ description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
+          metaDesc: { metaKeys: [ "description" ] }
+          desc: { coalesceVars: [ ldDesc, metaDesc ] }
+          body: { cssHtmlToMd: [ "main#main" ] }
+          longBody:
+            template: "{body}"
+            steps: [ { op: regex, pattern: '\S+(?:\s+\S+){14}' } ]
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          bullets:
+            - { label: Platform, template: "ArcGIS Hub" }
+          bodyVar: desc
+          bodyFallbackHeading: Description
+          sections:
+            - { textVar: body, whenVar: body }
+          recordFields:
+            source: "arcgis-hub"
+            title: "{title}"
+            url: "{requestUrl}"
+          pagination:
+            defaultTotal: 1
+            omitFalseTruncated: true
+      variants:
+        - when: { jsonLdType: Dataset }
+          extract: {}
+        - when: { jsonLdType: DataCatalog }
+          extract: {}
+        - when: { probeContains: [ "<" ] }
+          extract:
+            guard:
+              requireVars: [ title, longBody ]

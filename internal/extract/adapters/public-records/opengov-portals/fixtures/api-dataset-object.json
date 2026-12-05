@@ -1,0 +1,19 @@
+{
+  "adapterId": "opengov-portals",
+  "mode": "twin",
+  "inputUrl": "https://sampletown.opengov.com/api/v2/datasets/ds-7",
+  "expectedFetchUrl": "https://sampletown.opengov.com/api/v2/datasets/ds-7",
+  "mockPayload": "{\"id\":\"ds-7\",\"title\":\"General Fund Revenues\",\"description\":\"Monthly revenue by source.\",\"updated_at\":\"2026-10-01\"}",
+  "expectTitleIncludes": "sampletown.opengov.com",
+  "expectMarkdownIncludes": [
+    "General Fund Revenues",
+    "ds-7"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"status\":\"error\",\"message\":\"Report not found\"}"
+    }
+  ]
+}

@@ -15,6 +15,10 @@ import (
 //
 // Regenerate only on purpose: UPDATE_DSLV2_MIGRATION_GOLDEN=1 go test ./internal/extract -run TestDSLV2MigrationGolden
 var dslV2MigrationGoldenAdapters = []string{
+	// P6 collection sources (`arrayPaths`, root rows, `unnest`)
+	"commerce-social/yext-locator",
+	"public-records/opengov-portals",
+	"public-records/coursedog",
 	// P3 ConditionSpec everywhere (variant when.condition lenEq, guard.rejectWhen lenGte / any-contains, step matches)
 	"research-health/nsf-awards",
 	"developer/confluence-public",
@@ -233,6 +237,83 @@ func TestDSLV2PuppetForgeConditionRules(t *testing.T) {
 	for _, body := range []string{
 		`{"slug":"bad slug","name":"bad name","owner":{"username":"examplecorp"}}`,
 		`{"owner":{"username":"examplecorp"}}`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
+		}
+	}
+}
+
+// TestDSLV2YextLocatorFormatterOnlyRejects covers yext-locator rejections whose 2xx payloads the hub content
+// classifier treats as active, so they cannot be fixture negativeCases: Answers modules whose results carry no
+// `data` rows, and empty or missing module and entity lists.
+func TestDSLV2YextLocatorFormatterOnlyRejects(t *testing.T) {
+	const u = "https://liveapi.yext.com/v2/accounts/me/answers/query"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no yext-locator twin for %s", u)
+	}
+	if _, ok := tm.Format(`{"response":{"modules":[{"results":[{"data":{"id":"e1","name":"Sample Clinic"}}]}]}}`); !ok {
+		t.Fatal("control: a module with one data row must format")
+	}
+	for _, body := range []string{
+		`{"response":{"modules":[{"results":[{"highlightedFields":{}}]}]}}`,
+		`{"response":{"modules":[]}}`,
+		`{"response":{"entities":[]}}`,
+		`{"response":{}}`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
+		}
+	}
+}
+
+// TestDSLV2OpenGovFormatterOnlyRejects covers opengov-portals JSON rejections whose 2xx payloads cannot be fixture
+// negativeCases: empty envelopes, rows without a title or name, and error envelopes. A lone root object is only a
+// row when no envelope array matched and it carries a title or name.
+func TestDSLV2OpenGovFormatterOnlyRejects(t *testing.T) {
+	const u = "https://exampleville.opengov.com/api/v1/reports"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no opengov-portals twin for %s", u)
+	}
+	if doc, ok := tm.Format(`{"reports":[{"id":"r1","name":"Sample Budget"}]}`); !ok || doc.Title != "OpenGov Transparency (exampleville.opengov.com)" {
+		t.Fatalf("control: a named report must format, got ok=%v", ok)
+	}
+	for _, body := range []string{
+		`{"data":[]}`,
+		`{"data":[{"id":"r1","description":"no title or name"}]}`,
+		`{"status":"error","message":"Report not found"}`,
+		`{"error":"not found"}`,
+		`{"id":"r1"}`,
+		`[]`,
+	} {
+		if doc, ok := tm.Format(body); ok {
+			t.Errorf("must reject, got title %q for %s", doc.Title, body)
+		}
+	}
+}
+
+// TestDSLV2CoursedogFormatterOnlyRejects covers coursedog JSON rejections whose 2xx payloads the hub content
+// classifier treats as active, so they cannot be fixture negativeCases: an in-body `statusCode >= 400` that still
+// carries course rows, plus `error` envelopes and payloads without any course code or name.
+func TestDSLV2CoursedogFormatterOnlyRejects(t *testing.T) {
+	const u = "https://app.coursedog.com/api/v1/cm/demo/courses/search"
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	if !ok {
+		t.Fatalf("no coursedog twin for %s", u)
+	}
+	if doc, ok := tm.Format(`{"items":[{"code":"SYN-101","name":"Synthetic Foundations"}]}`); !ok || doc.Title != "SYN-101 — Synthetic Foundations" {
+		t.Fatalf("control: one course must format with a code — name title, got ok=%v", ok)
+	}
+	for _, body := range []string{
+		`{"statusCode":500,"data":[{"code":"SYN-101","name":"Synthetic Foundations"}]}`,
+		`{"statusCode":404,"message":"Not Found"}`,
+		`{"error":"Unauthorized","data":[{"code":"SYN-101"}]}`,
+		`{"data":[{"description":"no code or name"}]}`,
+		`{"results":[{"description":"No code and no name: skipped by both formatters."}]}`,
+		`{"meta":{"page":1}}`,
+		`[]`,
 	} {
 		if doc, ok := tm.Format(body); ok {
 			t.Errorf("must reject, got title %q for %s", doc.Title, body)

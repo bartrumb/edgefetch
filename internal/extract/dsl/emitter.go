@@ -192,9 +192,9 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		return input.Params[name]
 	}
 
-	// 5. Evaluate named Stage 2 collection pipelines into `rootObj`.
+	// 5. Evaluate named Stage 2 collection pipelines into `rootObj` (dependencies first, then by name).
 	if len(spec.Collections) > 0 {
-		for _, colName := range sortedMapKeys(spec.Collections) {
+		for _, colName := range collectionEvalOrder(spec.Collections) {
 			cp := spec.Collections[colName]
 			rows := runCollectionPipeline(rootObj, cp, input.Params, lookup)
 			anyRows := make([]any, len(rows))
@@ -293,7 +293,22 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	totalPreLimitRows := 0
 	var lastEmittedRow map[string]any
 
+	// P6 `emptyRecordFields`: a collection-backed section that emits no rows contributes one fallback record.
+	// The check runs when the next section starts (or after the last one), so every `continue` path is covered.
+	var pendingEmptyRecord map[string]string
+	pendingKeepEmpty := false
+	pendingRowsBefore := 0
+	flushEmptyRecord := func() {
+		if pendingEmptyRecord != nil && totalEmittedRows == pendingRowsBefore {
+			if rec := expandEmptyRecordFields(pendingEmptyRecord, pendingKeepEmpty, lookup); rec != nil {
+				collectedRecords = append(collectedRecords, rec)
+			}
+		}
+		pendingEmptyRecord = nil
+	}
+
 	for _, sec := range emit.Sections {
+		flushEmptyRecord()
 		if sec.WhenVar != "" && lookup(sec.WhenVar) == "" {
 			continue
 		}
@@ -402,6 +417,12 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				}
 			}
 			continue
+		}
+
+		if len(sec.EmptyRecordFields) > 0 {
+			pendingEmptyRecord = sec.EmptyRecordFields
+			pendingKeepEmpty = sec.KeepEmptyRecordFields
+			pendingRowsBefore = totalEmittedRows
 		}
 
 		// Gather array items for collection-backed section.
@@ -911,6 +932,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			}
 		}
 	}
+	flushEmptyRecord()
 
 	if (len(emit.RecordFields) > 0 || len(emit.RecordTypes) > 0) && len(collectedRecords) == 0 {
 		if rec := buildRecord(emit.RecordFields, emit.RecordTypes, emit.KeepEmptyRecordFields, lookup, rootObj); rec != nil {

@@ -196,7 +196,9 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 	case "storerocket_locations":
 		return formatAdapterDSLV2CompanionJSON("storerocket", rawBytes, origURL)
 	case "yext_locator":
-		return formatYextLocatorJSON(parsed, origURL)
+		// Migrated to the yext-locator adapter's dslV2 spec (PRIMITIVES-RFC P6). The mode name stays so the
+		// platform companion twin and packs that still say `uses: legacy/yext_locator` keep working.
+		return formatAdapterDSLV2CompanionJSON("yext-locator", rawBytes, origURL)
 	case "khoros_message":
 		return formatKhorosMessageJSON(parsed, origURL, nil)
 	case "statuspage_v2":
@@ -767,117 +769,6 @@ func formatYotpoReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 	return formatReviewsCommon(title, avgRating, totalCount, reviews, truncated), true
 }
 
-func formatLocationsCommon(rawLocs []any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	truncated := false
-	for _, rl := range rawLocs {
-		if len(recs) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		lm, okLM := rl.(map[string]any)
-		if !okLM {
-			continue
-		}
-		id := firstNonEmptyWave2a(wave2aPlain(lm["id"], 80), wave2aPlain(lm["slug"], 80))
-		if meta, okM := lm["meta"].(map[string]any); okM && id == "" {
-			id = wave2aPlain(meta["id"], 80)
-		}
-		name := wave2aPlain(lm["name"], 200)
-		if name == "" {
-			continue
-		}
-		addr := firstNonEmptyWave2a(
-			wave2aPlain(lm["address_line_1"], 200),
-			wave2aPlain(lm["address_line_one"], 200),
-			wave2aPlain(lm["address"], 200),
-		)
-		city := wave2aPlain(lm["city"], 100)
-		state := wave2aPlain(lm["state"], 80)
-		postal := firstNonEmptyWave2a(
-			wave2aPlain(lm["postal_code"], 40),
-			wave2aPlain(lm["postalCode"], 40),
-			wave2aPlain(lm["postcode"], 40),
-			wave2aPlain(lm["zip"], 40),
-		)
-		country := wave2aPlain(lm["country"], 40)
-		phone := firstNonEmptyWave2a(wave2aPlain(lm["phone"], 60), wave2aPlain(lm["mainPhone"], 60))
-		siteURL := SanitizeSchemaHTTPSURL(firstNonEmptyWave2a(
-			wave2aPlain(lm["website"], 400),
-			wave2aPlain(lm["websiteUrl"], 400),
-			wave2aPlain(lm["url"], 400),
-		), origURL)
-		if addrObj, okAO := lm["address"].(map[string]any); okAO {
-			addr = firstNonEmptyWave2a(addr, wave2aPlain(addrObj["line1"], 200))
-			city = firstNonEmptyWave2a(city, wave2aPlain(addrObj["city"], 100))
-			state = firstNonEmptyWave2a(state, wave2aPlain(addrObj["region"], 80))
-			postal = firstNonEmptyWave2a(postal, wave2aPlain(addrObj["postalCode"], 40))
-			country = firstNonEmptyWave2a(country, wave2aPlain(addrObj["countryCode"], 40))
-		}
-		if siteURL != "" {
-			links = append(links, siteURL)
-		}
-		rec := map[string]any{
-			"name": name,
-		}
-		if id != "" {
-			rec["id"] = id
-		}
-		if addr != "" {
-			rec["address"] = addr
-		}
-		if city != "" {
-			rec["city"] = city
-		}
-		if state != "" {
-			rec["state"] = state
-		}
-		if postal != "" {
-			rec["postalCode"] = postal
-		}
-		if country != "" {
-			rec["country"] = country
-		}
-		if phone != "" {
-			rec["phone"] = phone
-		}
-		if siteURL != "" {
-			rec["url"] = siteURL
-		}
-		recs = append(recs, rec)
-		cityState := strings.TrimSpace(strings.Trim(fmt.Sprintf("%s, %s %s", city, state, postal), ", "))
-		rows = append(rows, []string{
-			escapeDeclMarkdownBrackets(name),
-			firstNonEmptyWave2a(addr, "-"),
-			firstNonEmptyWave2a(cityState, "-"),
-			firstNonEmptyWave2a(phone, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := firstNonEmptyWave2a(wave2aPlain(recs[0]["name"], 200), ExtractSlugTitleFromURL(origURL))
-	md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" +
-		fmt.Sprintf("- **Locations**: %d\n\n", len(rawLocs)) +
-		"## Locations\n\n" +
-		formatDeclarativeGFMTable([]string{"Name", "Address", "City / State / Postal", "Phone"}, rows)
-	outDoc := &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Links:    links,
-		Records:  recs,
-		Total:    wave2aIntPtr(len(rawLocs)),
-		Returned: wave2aIntPtr(len(recs)),
-	}
-	if truncated {
-		outDoc.Truncated = wave2aBoolPtr(true)
-		outDoc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return outDoc, true
-}
-
 // formatAdapterDSLV2HostRouteJSON runs the first `dslV2` twin route of a registered adapter whose match lists
 // host. Legacy mode names kept for migrated routes use it when the adapter's first dslV2 route serves another host.
 func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -919,41 +810,6 @@ func formatAdapterDSLV2CompanionJSON(adapterID string, rawBytes []byte, origURL 
 		if spec := m.Routes[i].DSLV2; spec != nil {
 			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
 		}
-	}
-	return nil, false
-}
-
-func formatYextLocatorJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	if resp, okR := obj["response"].(map[string]any); okR {
-		if ents, okE := resp["entities"].([]any); okE {
-			return formatLocationsCommon(ents, origURL)
-		}
-		if mods, okM := resp["modules"].([]any); okM {
-			var combined []any
-			for _, rm := range mods {
-				if mm, okMM := rm.(map[string]any); okMM {
-					if resArr, okRA := mm["results"].([]any); okRA {
-						for _, rr := range resArr {
-							if rObj, okRO := rr.(map[string]any); okRO {
-								if data, okD := rObj["data"].(map[string]any); okD {
-									combined = append(combined, data)
-								}
-							}
-						}
-					}
-				}
-			}
-			if len(combined) > 0 {
-				return formatLocationsCommon(combined, origURL)
-			}
-		}
-	}
-	if locs, okL := obj["locations"].([]any); okL {
-		return formatLocationsCommon(locs, origURL)
 	}
 	return nil, false
 }

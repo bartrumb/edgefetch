@@ -1,0 +1,31 @@
+{
+  "adapterId": "grants-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.grants.gov/v1/api/fetchOpportunity?opportunityId=357601",
+  "expectedFetchUrl": "https://api.grants.gov/v1/api/fetchOpportunity?opportunityId=357601",
+  "mockPayload": "{\"errorcode\":0,\"msg\":\"Webservice Succeeds\",\"data\":{\"id\":357601,\"opportunityNumber\":\"FOA-76-2026\",\"opportunityTitle\":\"NSF Regional Innovation Engines Grant\",\"owningAgencyCode\":\"NSF\",\"opportunityCategory\":{\"description\":\"Discretionary\"},\"synopsis\":{\"agencyName\":\"National Science Foundation\",\"agencyContactEmail\":\"grants@example.gov\",\"postingDate\":\"2026-10-01\",\"responseDate\":\"2026-12-15\",\"awardCeiling\":\"15000000\",\"awardFloor\":\"1000000\",\"estimatedFunding\":\"50000000\",\"synopsisDesc\":\"<p>Supports regional innovation ecosystems.</p>\"}}}",
+  "expectTitleIncludes": "NSF Regional Innovation Engines Grant",
+  "expectMarkdownIncludes": [
+    "357601",
+    "FOA-76-2026",
+    "National Science Foundation",
+    "$15,000,000.00"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errorcode\":1,\"msg\":\"Opportunity not found\"}"
+    },
+    {
+      "name": "missing-auth-token-403",
+      "status": 403,
+      "payload": "{\"message\":\"Missing Authentication Token\"}"
+    },
+    {
+      "name": "empty-nuxt-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Grants.gov</title></head><body><div id=\"__nuxt\"></div><script src=\"app.js\"></script></body></html>"
+    }
+  ]
+}

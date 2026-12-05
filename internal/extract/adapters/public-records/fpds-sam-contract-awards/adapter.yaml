@@ -174,8 +174,113 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/fpds_sam_awards_json
-    justification: "Requires api.sam.gov API key for /contract-awards/v1/search; route has no committed twin fixture."
+    dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+          # Legacy rejects error envelopes even when data keys are also present.
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+        source: { kind: json }
+        vars:
+          totalRecords: { paths: [ totalRecords ] }
+        emit:
+          titleTemplate: "SAM.gov Contract Awards"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total}" }
+          pagination: { totalVar: rawTotal }
+        section:
+          heading: Contract Awards
+          limit: 25
+          requireItemVar: hasKey
+          failIfEmptyRows: true
+          itemVars:
+            piidA: { paths: [ piid ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+            piidB: { paths: [ awardId ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+            piidC: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+            piid: { coalesceVars: [ piidA, piidB, piidC ], markdownFormatted: true }
+            titleA: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+            titleB: { paths: [ descriptionOfRequirement ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+            ttl: { coalesceVars: [ titleA, titleB, piid ] }
+            hasKey: { coalesceVars: [ piid, ttl ] }
+            agencyA: { paths: [ awardingAgencyName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
+            agencyB: { paths: [ departmentName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
+            agency: { coalesceVars: [ agencyA, agencyB ] }
+            recipA: { paths: [ recipientName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
+            recipB: { paths: [ vendorName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
+            recipient: { coalesceVars: [ recipA, recipB ], markdownFormatted: true }
+            amtA: { paths: [ obligatedAmount ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+            amtB: { paths: [ baseAndAllOptionsValue ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+            amt: { coalesceVars: [ amtA, amtB ], markdownFormatted: true }
+            signedRaw: { paths: [ dateSigned, signedDate ] }
+            signed: { template: "{signedRaw}", steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
+          columns:
+            - { header: PIID, template: "{piid}" }
+            - { header: Description, template: "{ttl}" }
+            - { header: Recipient, template: "{recipient}" }
+            - { header: Obligated, template: "{amt}" }
+            - { header: Signed, template: "{signed}" }
+          recordFields:
+            source: fpds-sam-contract-awards
+            piid: "{piid}"
+            title: "{ttl}"
+            agency: "{agency}"
+            recipient: "{recipient}"
+            obligatedAmount: "{amt}"
+            signedDate: "{signed}"
+      # Legacy reads the first of awardSummary / results / data / contractAwards that is an array; an empty one rejects.
+      # The total is max(len(list), totalRecords).
+      variants:
+        - when: { isArray: awardSummary }
+          extract:
+            vars: { rawTotal: { lenOf: awardSummary, steps: [ { op: math, fn: max, args: [ ".", "{totalRecords}" ] } ] } }
+            collections: { kept: { arrayPath: awardSummary, filter: { any: [ { field: piid, op: truthy }, { field: awardId, op: truthy }, { field: id, op: truthy }, { field: title, op: truthy }, { field: descriptionOfRequirement, op: truthy } ] }, limit: 25 } }
+            emit: { sections: [ { arrayPath: kept } ] }
+        - when: { isArray: results }
+          extract:
+            vars: { rawTotal: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{totalRecords}" ] } ] } }
+            collections: { kept: { arrayPath: results, filter: { any: [ { field: piid, op: truthy }, { field: awardId, op: truthy }, { field: id, op: truthy }, { field: title, op: truthy }, { field: descriptionOfRequirement, op: truthy } ] }, limit: 25 } }
+            emit: { sections: [ { arrayPath: kept } ] }
+        - when: { isArray: data }
+          extract:
+            vars: { rawTotal: { lenOf: data, steps: [ { op: math, fn: max, args: [ ".", "{totalRecords}" ] } ] } }
+            collections: { kept: { arrayPath: data, filter: { any: [ { field: piid, op: truthy }, { field: awardId, op: truthy }, { field: id, op: truthy }, { field: title, op: truthy }, { field: descriptionOfRequirement, op: truthy } ] }, limit: 25 } }
+            emit: { sections: [ { arrayPath: kept } ] }
+        - when: { isArray: contractAwards }
+          extract:
+            vars: { rawTotal: { lenOf: contractAwards, steps: [ { op: math, fn: max, args: [ ".", "{totalRecords}" ] } ] } }
+            collections: { kept: { arrayPath: contractAwards, filter: { any: [ { field: piid, op: truthy }, { field: awardId, op: truthy }, { field: id, op: truthy }, { field: title, op: truthy }, { field: descriptionOfRequirement, op: truthy } ] }, limit: 25 } }
+            emit: { sections: [ { arrayPath: kept } ] }
+        # Canonical `{ id, title, summary, updatedAt }` record summary.
+        - when: { hasPath: id }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ id, title ]
+            vars:
+              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
+              summaryDesc: { template: "{summary}", sliceMax: 280 }
+              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: summaryDesc
+              publishedTimeVar: updatedAt
+              bullets:
+                - { label: Record ID, template: "`{id}`" }
+                - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+              bodyVar: summary
+              linkTemplates: [ "{requestUrl}" ]
+              recordFields:
+                source: fpds-sam-contract-awards
+                id: "{id}"
+                title: "{title}"
+                summary: "{summary}"
+                updatedAt: "{updatedAt}"
+                url: "{requestUrl}"
+              pagination:
+                defaultTotal: 1
 
 htmlRoutes:
   - id: fpds-sam-contract-awards

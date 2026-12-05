@@ -1,0 +1,174 @@
+[
+  {
+    "fixture": "api-filing-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senate LDA Filing cccc2222-0000-0000-0000-000000000009",
+      "markdown": "# Senate LDA Filing cccc2222-0000-0000-0000-000000000009\n\n- **Filing UUID**: `cccc2222-0000-0000-0000-000000000009`\n- **Filing Type**: Year-End Report\n- **Period**: year_end\n- **Expenses**: $5,000.00",
+      "records": [
+        {
+          "expenses": "$5,000.00",
+          "filingPeriod": "year_end",
+          "filingType": "Year-End Report",
+          "filingUuid": "cccc2222-0000-0000-0000-000000000009",
+          "source": "senate-lda"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-filing-detail.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "api-filing-detail.json",
+    "case": "negative:no-uuid",
+    "ok": false
+  },
+  {
+    "fixture": "api-filing-detail.json",
+    "case": "negative:canonical",
+    "ok": true,
+    "doc": {
+      "title": "Canonical LDA Summary",
+      "description": "Short.",
+      "publishedTime": "2026-01-02",
+      "markdown": "# Canonical LDA Summary\n\n- **Record ID**: `lda-canon-1`\n- **Updated**: 2026-01-02\n\nShort.",
+      "links": [
+        "https://lda.gov/api/v1/filings/cccc2222-0000-0000-0000-000000000009/"
+      ],
+      "records": [
+        {
+          "id": "lda-canon-1",
+          "source": "senate-lda",
+          "summary": "Short.",
+          "title": "Canonical LDA Summary",
+          "updatedAt": "2026-01-02",
+          "url": "https://lda.gov/api/v1/filings/cccc2222-0000-0000-0000-000000000009/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-filings-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senate LDA Lobbying Disclosures",
+      "markdown": "# Senate LDA Lobbying Disclosures\n\n- **Returned**: 2 of 250\n\n## Filings\n\n| UUID | Type | Year / Period | Registrant | Client |\n| --- | --- | --- | --- | --- |\n| aaaa1111-0000-0000-0000-000000000001 | Registration | 2026 Q1 | Alpha LLC | Beta Corp |\n| aaaa1111-0000-0000-0000-000000000003 | Q2 | - | - | - |",
+      "links": [
+        "https://lda.gov/filings/public/filing/aaaa/print/"
+      ],
+      "records": [
+        {
+          "clientDescription": "Widgets",
+          "clientName": "Beta Corp",
+          "documentUrl": "https://lda.gov/filings/public/filing/aaaa/print/",
+          "dtPosted": "2026-01-05T10:00:00-05:00",
+          "filingPeriod": "Q1",
+          "filingType": "Registration",
+          "filingUuid": "aaaa1111-0000-0000-0000-000000000001",
+          "filingYear": "2026",
+          "income": "$20,000.00",
+          "registrantLocation": "Washington, DC",
+          "registrantName": "Alpha LLC",
+          "source": "senate-lda"
+        },
+        {
+          "filingType": "Q2",
+          "filingUuid": "aaaa1111-0000-0000-0000-000000000003",
+          "source": "senate-lda"
+        }
+      ],
+      "total": 250,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senate LDA Filing: Civic Grid Advisors LLC for Clean Grid Coalition",
+      "publishedTime": "2026-04-20T14:30:00Z",
+      "markdown": "# Senate LDA Filing: Civic Grid Advisors LLC for Clean Grid Coalition\n\n- **Filing UUID**: `a934e791-d564-4fd3-8b78-041f8cfcf115`\n- **Filing Type**: 1st Quarter - Report\n- **Period**: 2026 1st Quarter (Jan 1 - Mar 31)\n- **Posted**: 2026-04-20T14:30:00Z\n- **Registrant**: Civic Grid Advisors LLC\n- **Client**: Clean Grid Coalition\n- **Expenses**: $40,000.00\n- **Document**: [Official Filing Document](https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/print/)\n\n## Lobbying Activities\n\n| Issue | Description |\n| --- | --- |\n| Energy/Nuclear | Grid modernization legislation |",
+      "links": [
+        "https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/print/"
+      ],
+      "records": [
+        {
+          "clientDescription": "Energy transmission policy",
+          "clientName": "Clean Grid Coalition",
+          "documentUrl": "https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/print/",
+          "dtPosted": "2026-04-20T14:30:00Z",
+          "expenses": "$40,000.00",
+          "filingPeriod": "1st Quarter (Jan 1 - Mar 31)",
+          "filingType": "1st Quarter - Report",
+          "filingUuid": "a934e791-d564-4fd3-8b78-041f8cfcf115",
+          "filingYear": "2026",
+          "registrantLocation": "Washington, DC",
+          "registrantName": "Civic Grid Advisors LLC",
+          "source": "senate-lda"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:senate-503-maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-api-results",
+    "ok": false
+  },
+  {
+    "fixture": "filing-registrant-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senate LDA Filing: Example [Policy] Group (0b8a5f0e-1111-4c2d-9e3f-222233334444)",
+      "publishedTime": "2025-04-15",
+      "markdown": "# Senate LDA Filing: Example \\[Policy\\] Group (0b8a5f0e-1111-4c2d-9e3f-222233334444)\n\n- **Filing UUID**: `0b8a5f0e-1111-4c2d-9e3f-222233334444`\n- **Filing Type**: RR\n- **Period**: 2025 mid_year\n- **Posted**: 2025-04-15\n- **Registrant**: Example [Policy] Group\n- **Income**: $125,000.00\n\n## Lobbying Activities\n\n| Issue | Description |\n| --- | --- |\n| T0 | - |\n| T1 | Issue \\| 1 |\n| T2 | - |\n| T5 | Issue \\| 5 |\n| T6 | - |\n| T7 | Issue \\| 7 |\n| T8 | - |\n| T9 | Issue \\| 9 |\n| T10 | - |\n| T11 | Issue \\| 11 |\n| T12 | - |\n| T13 | Issue \\| 13 |\n| T14 | - |\n| T15 | Issue \\| 15 |\n| T16 | - |",
+      "records": [
+        {
+          "dtPosted": "2025-04-15",
+          "filingPeriod": "mid_year",
+          "filingType": "RR",
+          "filingUuid": "0b8a5f0e-1111-4c2d-9e3f-222233334444",
+          "filingYear": "2025",
+          "income": "$125,000.00",
+          "registrantName": "Example [Policy] Group",
+          "source": "senate-lda"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

@@ -1,0 +1,222 @@
+[
+  {
+    "fixture": "api-candidate-district.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SMITH, ALEX (H0CA05123) — FEC",
+      "description": "FEC campaign finance summary for SMITH, ALEX (H0CA05123)",
+      "markdown": "# SMITH, ALEX (H0CA05123) — FEC\n\n- **FEC ID**: `H0CA05123`\n- **Party**: REP\n- **Office**: H\n- **State**: CA (District 05)\n- **Status**: Incumbent\n- **Election Cycles**: 2020, 2022\n- **FEC Profile**: [SMITH, ALEX](https://www.fec.gov/data/candidate/H0CA05123/)",
+      "links": [
+        "https://www.fec.gov/data/candidate/H0CA05123/"
+      ],
+      "records": [
+        {
+          "candidateId": "H0CA05123",
+          "cycles": [
+            "2020",
+            "2022"
+          ],
+          "district": "05",
+          "id": "H0CA05123",
+          "incumbentChallenge": "Incumbent",
+          "name": "SMITH, ALEX",
+          "office": "H",
+          "party": "REP",
+          "source": "fec",
+          "state": "CA",
+          "url": "https://www.fec.gov/data/candidate/H0CA05123/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-candidates-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FEC Campaign Finance Search Results",
+      "markdown": "# FEC Campaign Finance Search Results\n\n- **Returned**: 3 of 120\n\n## Results\n\n| FEC ID | Name | Party / Type | Office | State |\n| --- | --- | --- | --- | --- |\n| H0CA05123 | SMITH, ALEX | REPUBLICAN PARTY | House | CA |\n| H2TX07001 | SMITH \\| PAT \\[JR\\] | IND | H | TX |\n| C00999999 | SMITH FOR CONGRESS | House | - | - |",
+      "links": [
+        "https://www.fec.gov/data/candidate/H0CA05123/",
+        "https://www.fec.gov/data/candidate/H2TX07001/",
+        "https://www.fec.gov/data/committee/C00999999/"
+      ],
+      "records": [
+        {
+          "candidateId": "H0CA05123",
+          "district": "05",
+          "id": "H0CA05123",
+          "name": "SMITH, ALEX",
+          "office": "House",
+          "party": "REPUBLICAN PARTY",
+          "source": "fec",
+          "state": "CA",
+          "url": "https://www.fec.gov/data/candidate/H0CA05123/"
+        },
+        {
+          "candidateId": "H2TX07001",
+          "id": "H2TX07001",
+          "name": "SMITH | PAT [JR]",
+          "office": "H",
+          "party": "IND",
+          "source": "fec",
+          "state": "TX",
+          "url": "https://www.fec.gov/data/candidate/H2TX07001/"
+        },
+        {
+          "committeeId": "C00999999",
+          "committeeType": "House",
+          "id": "C00999999",
+          "name": "SMITH FOR CONGRESS",
+          "source": "fec",
+          "url": "https://www.fec.gov/data/committee/C00999999/"
+        }
+      ],
+      "total": 120,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "api-canonical.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Committee [Totals] Summary",
+      "description": "Synthetic summary of committee totals.",
+      "publishedTime": "2026-11-02T10:00:00Z",
+      "markdown": "# Committee \\[Totals\\] Summary\n\n- **Record ID**: `C00000001-totals`\n- **Updated**: 2026-11-02T10:00:00Z\n\nSynthetic summary of committee totals.",
+      "links": [
+        "https://api.open.fec.gov/v1/committee/C00000001/totals/"
+      ],
+      "records": [
+        {
+          "id": "C00000001-totals",
+          "source": "fec",
+          "summary": "Synthetic summary of committee totals.",
+          "title": "Committee [Totals] Summary",
+          "updatedAt": "2026-11-02T10:00:00Z",
+          "url": "https://api.open.fec.gov/v1/committee/C00000001/totals/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-canonical.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "api-canonical.json",
+    "case": "negative:all-invalid",
+    "ok": false
+  },
+  {
+    "fixture": "api-canonical.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "committee.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ACTBLUE [EXAMPLE] PAC (C00401224) — FEC",
+      "description": "FEC campaign finance summary for ACTBLUE [EXAMPLE] PAC (C00401224)",
+      "markdown": "# ACTBLUE \\[EXAMPLE\\] PAC (C00401224) — FEC\n\n- **FEC ID**: `C00401224`\n- **State**: MA\n- **Committee Type**: PAC with Non-Contribution Account - Nonqualified\n- **Treasurer**: DOE, JANE\n- **Election Cycles**: 2020, 2022, 2024, 2026\n- **Receipts**: $1,234,567.50\n- **Disbursements**: $1,000.00\n- **Cash on Hand**: -$42.10\n- **FEC Profile**: [ACTBLUE \\[EXAMPLE\\] PAC](https://www.fec.gov/data/committee/C00401224/)",
+      "links": [
+        "https://www.fec.gov/data/committee/C00401224/"
+      ],
+      "records": [
+        {
+          "cashOnHand": "-$42.10",
+          "committeeId": "C00401224",
+          "committeeType": "PAC with Non-Contribution Account - Nonqualified",
+          "cycles": [
+            "2020",
+            "2022",
+            "2024",
+            "2026"
+          ],
+          "disbursements": "$1,000.00",
+          "id": "C00401224",
+          "name": "ACTBLUE [EXAMPLE] PAC",
+          "receipts": "$1,234,567.50",
+          "source": "fec",
+          "state": "MA",
+          "treasurerName": "DOE, JANE",
+          "url": "https://www.fec.gov/data/committee/C00401224/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BARTLETT, HAMILTON ALLEN SMITH (S8FL00216) — FEC",
+      "description": "FEC campaign finance summary for BARTLETT, HAMILTON ALLEN SMITH (S8FL00216)",
+      "markdown": "# BARTLETT, HAMILTON ALLEN SMITH (S8FL00216) — FEC\n\n- **FEC ID**: `S8FL00216`\n- **Party**: DEMOCRATIC PARTY\n- **Office**: Senate\n- **State**: FL\n- **Status**: Challenger\n- **Election Cycles**: 2018\n- **FEC Profile**: [BARTLETT, HAMILTON ALLEN SMITH](https://www.fec.gov/data/candidate/S8FL00216/)",
+      "links": [
+        "https://www.fec.gov/data/candidate/S8FL00216/"
+      ],
+      "records": [
+        {
+          "candidateId": "S8FL00216",
+          "cycles": [
+            "2018"
+          ],
+          "district": "00",
+          "id": "S8FL00216",
+          "incumbentChallenge": "Challenger",
+          "name": "BARTLETT, HAMILTON ALLEN SMITH",
+          "office": "Senate",
+          "party": "DEMOCRATIC PARTY",
+          "source": "fec",
+          "state": "FL",
+          "url": "https://www.fec.gov/data/candidate/S8FL00216/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-waf-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-api-results",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:missing-api-key-error",
+    "ok": false
+  }
+]

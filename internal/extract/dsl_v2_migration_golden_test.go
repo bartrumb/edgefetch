@@ -105,6 +105,17 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/wordpress-org-plugins",
 	"developer/endoflife-date",
 	"commerce-social/carrier-tracking-official",
+	// Batch 6 (RECLASSIFY batch 3): wave2c money / elections / contracts twins. sam-gov, grants-gov, opencorporates
+	// and state-sos-business already had a dslV2 first route; their legacy secondary routes reuse it.
+	"public-records/fec",
+	"public-records/senate-lda",
+	"public-records/sam-gov",
+	"public-records/grants-gov",
+	"public-records/fpds-sam-contract-awards",
+	"public-records/propublica-nonprofits",
+	"public-records/irs-teos",
+	"public-records/opencorporates",
+	"public-records/state-sos-business",
 }
 
 type dslV2MigrationGoldenCase struct {

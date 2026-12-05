@@ -98,6 +98,16 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"carrier_tracking_json", "commerce-social/carrier-tracking-official", []string{"default.json", "ups-track.json", "fedex-track.json", "usps-no-events.json"}, FormatWave3RegulatorsHealthJSONDoc},
 		{"gao_rss_xml", "public-records/gao-reports", []string{"rss-feed.json"}, textModeForTest(FormatWave3RegulatorsHealthTextDoc)},
 		{"cbo_rss_xml", "public-records/cbo", []string{"default.json", "atom-feed.json"}, textModeForTest(FormatWave3RegulatorsHealthTextDoc)},
+		// DSL v2 batch 6 (RECLASSIFY batch 3): wave2c money / elections / contracts twins.
+		{"fec_json", "public-records/fec", []string{"default.json", "committee.json", "api-candidates-search.json", "api-candidate-district.json", "api-canonical.json"}, FormatWave2cMoneyJSONDoc},
+		{"senate_lda_json", "public-records/senate-lda", []string{"default.json", "filing-registrant-only.json", "api-filings-list.json", "api-filing-detail.json"}, FormatWave2cMoneyJSONDoc},
+		{"sam_gov_json", "public-records/sam-gov", []string{"api-opportunities.json", "api-prod-opportunities.json", "api-entity-information.json", "api-prod-entity-information.json"}, FormatWave2cMoneyJSONDoc},
+		{"grants_gov_json", "public-records/grants-gov", []string{"api-fetch-opportunity.json"}, FormatWave2cMoneyJSONDoc},
+		{"fpds_sam_awards_json", "public-records/fpds-sam-contract-awards", []string{"sam-awards-summary.json", "sam-awards-data.json"}, FormatWave2cMoneyJSONDoc},
+		{"propublica_nonprofit_json", "public-records/propublica-nonprofits", []string{"default.json", "api-organization.json", "api-short-ein.json"}, FormatWave2cMoneyJSONDoc},
+		{"irs_teos_json", "public-records/irs-teos", []string{"default.json", "all-search.json"}, FormatWave2cMoneyJSONDoc},
+		{"opencorporates_json", "public-records/opencorporates", []string{"api-company.json"}, FormatWave2cMoneyJSONDoc},
+		{"state_sos_json", "public-records/state-sos-business", []string{"api-records.json"}, FormatWave2cMoneyJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

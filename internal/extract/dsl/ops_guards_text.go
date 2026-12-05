@@ -807,6 +807,10 @@ func evalConditionLeaf(cond ConditionSpec, currentVal any, obj any, varLookup fu
 		target = varLookup(cond.Var)
 	} else if cond.Field != "" && obj != nil {
 		target = GetByDotPath(obj, cond.Field)
+		if target == nil && cond.CaseInsensitive {
+			// PRIMITIVES-RFC P19: the exact path missed; retry with case-insensitive object keys.
+			target = GetByDotPathFold(obj, cond.Field)
+		}
 	}
 
 	strVal := ScalarToString(target)

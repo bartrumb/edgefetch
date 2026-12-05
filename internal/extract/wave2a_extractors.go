@@ -395,6 +395,39 @@ func formatAdapterDSLV2CompanionJSONParams(adapterID string, rawBytes []byte, or
 	return nil, false
 }
 
+// formatAdapterDSLV2PickRouteJSON runs the first `dslV2` twin route of a registered adapter that pick accepts, with
+// the route params the spec's templates may read. Legacy mode names kept for migrated routes use it when the adapter
+// has several dslV2 routes with different specs (smb-ats-full: the Manatal routes come before the Freshteam / Zoho
+// route).
+func formatAdapterDSLV2PickRouteJSON(adapterID string, pick func(*DeclarativeRouteSpec) bool, rawBytes []byte, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		spec := m.Routes[i].DSLV2.Spec()
+		if spec == nil || !pick(&m.Routes[i]) {
+			continue
+		}
+		return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
+	}
+	return nil, false
+}
+
+// dslV2RouteHasTwinID picks the route whose twin `id` is id.
+func dslV2RouteHasTwinID(id string) func(*DeclarativeRouteSpec) bool {
+	return func(r *DeclarativeRouteSpec) bool { return r.Twin.ID == id }
+}
+
+// dslV2RouteHasPathEquals picks the route whose `match.pathEquals` lists path.
+func dslV2RouteHasPathEquals(path string) func(*DeclarativeRouteSpec) bool {
+	return func(r *DeclarativeRouteSpec) bool { return slices.Contains(r.Match.PathEquals, path) }
+}
+
 // formatAdapterDSLV2AnyRouteJSON runs a registered adapter's `dslV2` twin routes in order and returns the first one
 // that formats the payload. Legacy mode names that accepted several payload shapes use it when the adapter split
 // those shapes across routes (endoflife-date: the v1 API object route and the `/api/*.json` root-array route).

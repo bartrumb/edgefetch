@@ -797,6 +797,65 @@ text: { paths: [ text ], steps: [ { op: sanitizeUntrusted } ], sliceMax: 600 }
 
 The FFIEC route builds data-driven columns from a payload that is not an array of objects. P7 `autoColumns` derives columns only from arrays of objects. Extending it would need a new collection shape or a second `autoColumns` mode for a single route, which breaks the "general, bounded primitive" rule (section 2). The route stays in Go until a second route needs the same shape.
 
+### P19–P22. Listing primitives: `caseInsensitive` conditions, `limitAfterRequire`, `pageSize`, `findArray`
+
+Four gaps shared by the jobs listing formatters (wave2d / wave3). They are numbered after P18, which was considered and skipped. Shared validation messages live in `internal/extract/dsl/listing_primitives.go` and `find_array.go`. Go (`TestDSLV2ListingPrimitivesValidation`) and the hub (`hub/test/adapter-dsl-listing-primitives.test.ts`) run the same case table, `internal/extract/dsl/testdata/listing_primitives_validation_cases.json`. The hub test also pins the messages and bounds to the Go constants.
+
+#### P19. `caseInsensitive` on a condition's `field`
+
+```yaml
+guard:
+  rejectWhen:
+    - { field: errorMessage, op: exists, caseInsensitive: true }
+    - { field: status, op: gte, num: 400, caseInsensitive: true }
+```
+
+- **Lookup:** the exact path is tried first. Only when it resolves to nothing is it retried with P15's fold lookup (`GetByDotPathFold`), so the lexicographically smallest folding key wins.
+- **Scope:** condition leaves with `field`, in guards, variant `when.condition`, `when` steps and filters. It is rejected on a leaf without `field` and on an `all` / `any` group.
+- **Why:** the shared legacy JSON error check reads its error and status keys in any case. P15 covered vars and collections but not conditions.
+
+#### P20. Section `limitAfterRequire`
+
+```yaml
+sections:
+  - { arrayPath: rows, limit: 25, limitAfterRequire: true, requireItemVar: title, columns: [ ... ] }
+```
+
+- **Behaviour:** every row is evaluated, and `limit` caps the rows that pass `requireItemVar` instead of the raw rows. The section's pre-limit count (`{_total}`, `pagination.totalFromCollection`) becomes the number of rows that passed.
+- **Validation:** needs `requireItemVar` and `columns`, and cannot be combined with `groupBy`, `autoColumns` or `recordLimit`.
+- **Bounds:** rows are still bounded by the collection cap (2000).
+- **Why:** listing formatters collect every valid row and then keep the first 25. Slicing raw rows first drops valid rows that sit behind invalid ones.
+
+#### P21. `pagination.pageSize`
+
+```yaml
+pagination: { totalVar: metaTotal, totalFromCollection: true, pageSize: 25, cursorMode: offset }
+```
+
+- **Behaviour:** `truncated` becomes `total > pageSize || returned > pageSize` (or `truncatedVar` is set) instead of `total > returned`. The cursor rules are unchanged.
+- **Validation:** 1–2000, and cannot be combined with `omitTruncated` or `totalOnly`.
+- **Why:** listing formatters report "truncated" only when the total does not fit one page of 25, even when fewer rows were valid.
+
+#### P22. `findArray` collection source
+
+```yaml
+collections:
+  rows:
+    caseInsensitive: true
+    findArray:
+      keys: [ rootJobs, jobs, results, data, postings ]
+      descend: [ props, pageProps, initialState, data ]
+      itemKeys: [ title, position_name, name ]
+      maxDepth: 8
+```
+
+- **Walk:** at an object, each `keys` entry is tried in order. An array is a candidate, and an object is searched in turn. Then each `descend` entry whose value is an object is searched. The first array with at least one object that has a non-empty `itemKeys` value wins (item keys fold when the collection sets `caseInsensitive`). A root array is reached through `source.json.wrapRootArrayAs`.
+- **Bounds:** at most `maxDepth` levels (default and cap 8) and 16 entries in each key list. Keys are single object keys, not paths. Each node is visited at most once, so the walk is linear.
+- **Validation:** `keys` and `itemKeys` are required, and `findArray` cannot be combined with another collection source.
+- **Why:** staffing and SMB ATS APIs nest the same row array under different envelopes.
+
+**Migrated with P19–P22:** `neogov_json`, `bullhorn_joborder_json`, `staffing_ats_json`, `manatal_jobs_json` (2 routes) and `smb_ats_json`. The wave2d jobs JSON routes (`paycom_json` ×2, `adp_wfn_json`, `eightfold_job_json` ×2, `eightfold_board_json` ×3) moved in the same batch with existing primitives. `usajobs_html` and `enterprise_ats_full_html` stay in Go: they need JobPosting JSON-LD normalization (including `baseSalary` formatting), SPA-shell checks and a balanced JavaScript-object reader for Phenom's `phApp.ddo`.
+
 
 ---
 

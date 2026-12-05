@@ -317,6 +317,12 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 	if cp.ParallelArrays != nil {
 		sources++
 	}
+	if msg := ValidateFindArray(name, cp); msg != "" {
+		return msg
+	}
+	if cp.FindArray != nil {
+		sources++
+	}
 	if sources > 1 {
 		return fmt.Sprintf("collections.%s: use only one of arrayPath/arrayPaths, objectEntries or parallelArrays", name)
 	}
@@ -337,14 +343,14 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 	if cp.ScalarRows && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 {
 		return fmt.Sprintf("collections.%s.scalarRows requires arrayPath or arrayPaths", name)
 	}
-	if cp.CaseInsensitive && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 {
+	if cp.CaseInsensitive && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 && cp.FindArray == nil {
 		return fmt.Sprintf("collections.%s.caseInsensitive %s", name, CaseInsensitiveErrCollection)
 	}
 	if msg := ValidateSortKeys(cp.Sort); msg != "" {
 		return fmt.Sprintf("collections.%s.%s", name, msg)
 	}
 	if sources == 0 && len(cp.Concat) == 0 {
-		return fmt.Sprintf("collections.%s needs a source (arrayPath, arrayPaths, objectEntries, parallelArrays) or concat", name)
+		return fmt.Sprintf("collections.%s needs a source (arrayPath, arrayPaths, findArray, objectEntries, parallelArrays) or concat", name)
 	}
 	if len(cp.Unnest) > MaxUnnestStages {
 		return fmt.Sprintf("collections.%s.unnest has %d stages (max %d)", name, len(cp.Unnest), MaxUnnestStages)

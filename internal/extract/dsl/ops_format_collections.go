@@ -1508,6 +1508,8 @@ func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, pa
 		rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
 	} else if cp.ArrayPath != "" || len(cp.ArrayPaths) > 0 {
 		rawArr = collectionSourceRows(rootObj, cp)
+	} else if cp.FindArray != nil {
+		rawArr = findArrayRows(rootObj, cp.FindArray, cp.CaseInsensitive) // PRIMITIVES-RFC P22
 	}
 	// P6: source -> unnest -> concat -> filter -> dedupe -> sort -> limit.
 	if len(cp.Unnest) > 0 {

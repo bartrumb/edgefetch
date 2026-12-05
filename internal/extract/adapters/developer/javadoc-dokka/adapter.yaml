@@ -24,8 +24,47 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 1048576
-    uses: legacy/javadoc_element_list_text
-    justification: "Stateful module:/$dokka.format: line-by-line manifest parser with dynamic origin hostname heading."
+    # PRIMITIVES-RFC P11: `text.mode: lines` sets the Dokka format, carries the current `module:` onto each package
+    # line (`sticky`) and drops `$dokka.` directives and lines that cannot be package names.
+    dslV2:
+      guard:
+        rejectAnyProbe: [ "<!doctype html", "<html" ]
+      source:
+        kind: text
+        text:
+          mode: lines
+          lines:
+            set: [ { prefix: "$dokka.format:", field: dokkaFormat } ]
+            sticky: [ { prefix: "module:", field: module } ]
+            commentPrefixes: [ "$dokka." ]
+            rejectChars: "<>{} \t"
+            maxLineBytes: 256
+      vars:
+        label:
+          template: "Dokka package-list ({dokkaFormat})"
+          whenVars: [ dokkaFormat ]
+          fallbackTemplate: Javadoc element-list
+      emit:
+        titleTemplate: "{label} ({host})"
+        titleWhenVar: host
+        titleFallbackTemplate: "{label}"
+        bullets:
+          - { label: Total Packages, template: "{rowCount}" }
+        sections:
+          - arrayPath: lines
+            limit: 25
+            itemVars:
+              mod: { paths: [ module ], steps: [ { op: stripTags } ], sliceMax: 120 }
+              pkg: { paths: [ text ], steps: [ { op: stripTags } ], sliceMax: 180 }
+            requireItemVar: pkg
+            columns:
+              - { header: Module, template: "{mod}", emptyValue: "-" }
+              - { header: Package, template: "{pkg}" }
+            recordFields:
+              source: javadoc-dokka
+              package: "{pkg}"
+              module: "{mod}"
+        pagination: { totalVar: rowCount, cursorMode: offset }
 
 htmlRoutes:
   - id: javadoc-dokka

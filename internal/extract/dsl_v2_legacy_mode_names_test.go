@@ -50,6 +50,14 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"yext_locator", "commerce-social/yext-locator", []string{"answers-modules.json"}, func(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatWave2aJSONPublic(mode, raw, origURL, nil)
 		}},
+		// P11 line readers: CSV/TSV `delimited` header projection and `text.mode: lines | keyValue`.
+		{"cisa_kev_csv", "developer/cisa-kev", []string{"csv-catalog.json", "csv-truncated.json", "csv-cve-filter-hit.json", "csv-cve-filter-miss.json"}, textModeForTest(FormatWave3SecurityIntelTextDoc)},
+		{"security_txt_text", "developer/security-txt", []string{"default.json", "pgp-signed.json", "minimal-tel.json"}, textModeForTest(FormatWave3SecurityIntelTextDoc)},
+		{"exploit_db_csv", "developer/exploit-db", []string{"csv-index.json", "csv-many.json", "csv-terminated.json"}, textModeForTest(FormatWave3SecurityIntelTextDoc)},
+		{"everycrs_csv", "public-records/everycrsreport", []string{"reports-csv.json", "reports-csv-many.json", "reports-csv-title-only.json"}, textModeForTest(FormatWave3RegulatorsHealthTextDoc)},
+		{"cms_hpt_txt", "research-health/cms-price-transparency", []string{"hpt-multi-location.json", "hpt-many-locations.json", "hpt-hospital-name.json"}, textModeForTest(FormatWave3RegulatorsHealthTextDoc)},
+		{"javadoc_element_list_text", "developer/javadoc-dokka", []string{"element-list.json", "dokka-package-list.json", "package-list-plain.json"}, textModeForTest(FormatWave2dDevTextDoc)},
+		{"opengtindb_text", "commerce-social/open-product-wikidata-gtin", []string{"default.json", "gtin-only.json", "name-invalid-gtin-field.json"}, textModeForTest(FormatWave3GTINIdentityTextDoc)},
 		// Site-search widget companion modes (PRIMITIVES-RFC P10 policy).
 		{"bloomreach_discovery", "commerce-social/bloomreach-discovery", []string{"default.json"}, formatWave2aJSONModeForTest},
 		{"constructor_io", "commerce-social/constructor-io", []string{"default.json"}, formatWave2aJSONModeForTest},
@@ -100,6 +108,13 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		if _, ok := tc.format(tc.mode, []byte(`{"error":"not found"}`), nil, "https://example.com/"); ok {
 			t.Errorf("%s accepted an error envelope", tc.mode)
 		}
+	}
+}
+
+// textModeForTest adapts a text-mode entry (string body) to the table's []byte signature.
+func textModeForTest(fn func(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool)) func(string, []byte, map[string]string, string) (*DeclarativeFormattedDoc, bool) {
+	return func(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+		return fn(mode, string(raw), params, origURL)
 	}
 }
 

@@ -21,7 +21,7 @@ const (
 	MaxHydrationDepth    = 24        // Max brace/bracket depth in SSR hydration JSON
 	MaxXMLItems          = 1000      // Max items extracted by xmlFeed
 	MaxDelimitedBytes    = 2 << 20   // 2 MiB max CSV/TSV input
-	MaxDelimitedRows     = 1000      // Max data rows extracted from CSV/TSV
+	MaxDelimitedRows     = 2000      // Max data rows kept from CSV/TSV (= MaxCollectionItems, PRIMITIVES-RFC P11)
 	MaxDelimitedCols     = 64        // Max columns per CSV/TSV row
 	MaxVariants          = 8         // Max multi-shape dispatch branches
 	MaxParseJSONBytes    = 256 << 10 // 256 KiB max embedded JSON string for parseJson
@@ -324,7 +324,11 @@ type XMLFieldSpec struct {
 	Default        string   `json:"default,omitempty"`
 }
 
-// DelimitedSpec configures RFC 4180 streaming CSV / TSV reading (`maxBytes <= 2 MiB`, `maxRows <= 1000`).
+// DelimitedSpec configures the bounded RFC 4180 CSV / TSV reader (`maxBytes <= 2 MiB`, `maxRows <= 2000`).
+//
+// PRIMITIVES-RFC P11 adds header projection and row selection (line_readers.go): header key normalization and
+// required headers, comment lines, skipped descriptor rows, a strict field-count mode, a per-row `where` filter
+// counted over the whole bounded input, and Range-cut partial last line handling.
 type DelimitedSpec struct {
 	Sep       string   `json:"sep,omitempty"`    // "," (default) or "\t" or ";" or "|"
 	Header    *bool    `json:"header,omitempty"` // defaults to true
@@ -332,11 +336,23 @@ type DelimitedSpec struct {
 	MaxRows   int      `json:"maxRows,omitempty"`
 	MaxBytes  int      `json:"maxBytes,omitempty"`
 	IntoField string   `json:"intoField,omitempty"` // defaults to "rows"
+
+	// P11 options (line_readers.go):
+	HeaderCase          string         `json:"headerCase,omitempty"`          // "" (as written, trimmed) | "lower"
+	RequireHeaders      []string       `json:"requireHeaders,omitempty"`      // every name must be a header key
+	RequireAnyHeaders   []string       `json:"requireAnyHeaders,omitempty"`   // at least one name must be a header key
+	MinColumns          int            `json:"minColumns,omitempty"`          // the header row needs at least this many fields
+	Comment             string         `json:"comment,omitempty"`             // one character; lines starting with it are skipped
+	SkipRows            int            `json:"skipRows,omitempty"`            // data rows dropped right after the header
+	StrictQuotes        bool           `json:"strictQuotes,omitempty"`        // a malformed quote ends the read (default: lazy quotes)
+	FixedFields         bool           `json:"fixedFields,omitempty"`         // a row whose field count differs from the first record ends the read
+	Where               *ConditionSpec `json:"where,omitempty"`               // row filter (fields only): failing rows are neither kept nor counted
+	DropPartialLastLine bool           `json:"dropPartialLastLine,omitempty"` // drop an unterminated last line (Range-cut bodies)
 }
 
 // TextSourceSpec configures plain-text / frontmatter / code-by-path twins.
 type TextSourceSpec struct {
-	Mode              string `json:"mode,omitempty"` // "plain" (default) | "yaml_frontmatter_card" | "code_or_markdown_by_path"
+	Mode              string `json:"mode,omitempty"` // "plain" (default) | "yaml_frontmatter_card" | "code_or_markdown_by_path" | "lines" | "keyValue"
 	PathParam         string `json:"pathParam,omitempty"`
 	RejectHTMLSoft404 *bool  `json:"rejectHtmlSoft404,omitempty"`
 	// BlankLineBeforeFences inserts a blank line before a fenced code block that directly follows a non-blank line
@@ -344,6 +360,9 @@ type TextSourceSpec struct {
 	// fail-closed sanitizer trusts a fence only after a blank line, so without this a CommonMark-valid fence that
 	// interrupts a paragraph is escaped as text. Opt-in; code bodies are never changed.
 	BlankLineBeforeFences bool `json:"blankLineBeforeFences,omitempty"`
+
+	// Lines configures `mode: lines` and `mode: keyValue` (PRIMITIVES-RFC P11, line_readers.go).
+	Lines *LineReaderSpec `json:"lines,omitempty"`
 }
 
 // ── Stage 2: Guards, Scalar Ops, Formatters & Bounded Collection Ops ────────────────────────────
@@ -352,6 +371,9 @@ type TextSourceSpec struct {
 type GuardSpec struct {
 	// 64 KiB ASCII-lowercase probe substring prefilter (at least one needle must appear if non-empty).
 	RequireAnyProbe []string `json:"requireAnyProbe,omitempty"`
+	// PRIMITIVES-RFC P11: the same 64 KiB ASCII-lowercase probe, rejecting when any needle appears (e.g. an HTML
+	// shell or WAF page served where a plain-text file is expected).
+	RejectAnyProbe []string `json:"rejectAnyProbe,omitempty"`
 
 	// Negative HTML shell guard (`#3`: 404/403/410/429/5xx/WAF/maintenance/login/empty-CSR + adapter-scoped genericTitles).
 	RejectNegativeShell     bool     `json:"rejectNegativeShell,omitempty"`
@@ -926,6 +948,9 @@ type SectionSpec struct {
 	RecordFields          map[string]string         `json:"recordFields,omitempty"`
 	RecordTypes           map[string]RecordTypeSpec `json:"recordTypes,omitempty"`
 	KeepEmptyRecordFields bool                      `json:"keepEmptyRecordFields,omitempty"`
+	// RecordLimit (P11) caps the records a `columns` table section emits while its rows keep rendering up to
+	// `limit` (e.g. a 50-row index table with 25 records); 0 means one record per rendered row.
+	RecordLimit int `json:"recordLimit,omitempty"`
 	// EmptyRecordFields (P6) emits exactly one fallback record, expanded against top-level vars, when the
 	// section's source yields no rows (`<= MaxEmptyRecordFields` keys).
 	EmptyRecordFields map[string]string `json:"emptyRecordFields,omitempty"`
@@ -953,10 +978,11 @@ type CodeByPathSpec struct {
 
 // PaginationSpec populates Document.Total, Returned, Truncated, and NextCursor.
 type PaginationSpec struct {
-	TotalPath           string `json:"totalPath,omitempty"`   // numeric field, or an array whose length is the total
-	TotalVar            string `json:"totalVar,omitempty"`    // P2: integer total from a computed var (e.g. math max of meta total and lenOf)
-	ReturnedVar         string `json:"returnedVar,omitempty"` // P7: integer returned count from a computed var instead of the emitted row count
-	TotalOnly           bool   `json:"totalOnly,omitempty"`   // P9: Total alone; Returned, Truncated and the derived cursor stay unset (NextCursorPath still applies)
+	TotalPath           string `json:"totalPath,omitempty"`    // numeric field, or an array whose length is the total
+	TotalVar            string `json:"totalVar,omitempty"`     // P2: integer total from a computed var (e.g. math max of meta total and lenOf)
+	ReturnedVar         string `json:"returnedVar,omitempty"`  // P7: integer returned count from a computed var instead of the emitted row count
+	TruncatedVar        string `json:"truncatedVar,omitempty"` // P11: a non-empty var forces truncated=true (e.g. a Range-cut body) even when total <= returned
+	TotalOnly           bool   `json:"totalOnly,omitempty"`    // P9: Total alone; Returned, Truncated and the derived cursor stay unset (NextCursorPath still applies)
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`

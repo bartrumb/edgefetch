@@ -1,0 +1,12 @@
+{
+  "adapterId": "cms-price-transparency",
+  "mode": "twin",
+  "inputUrl": "https://hospital.example.org/cms-hpt.txt",
+  "expectedFetchUrl": "https://hospital.example.org/cms-hpt.txt",
+  "mockPayload": "hospital-name: Solo Hospital\nmrf-url: https://h.example.org/m.json\n",
+  "expectTitleIncludes": "Solo Hospital",
+  "expectMarkdownIncludes": [
+    "Solo Hospital"
+  ],
+  "negativeCases": []
+}

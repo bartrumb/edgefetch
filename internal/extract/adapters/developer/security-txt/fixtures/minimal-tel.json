@@ -1,0 +1,12 @@
+{
+  "adapterId": "security-txt",
+  "mode": "twin",
+  "inputUrl": "https://sub.example.net/security.txt",
+  "expectedFetchUrl": "https://sub.example.net/security.txt",
+  "mockPayload": "CONTACT: TEL:+44-20-0000\n",
+  "expectTitleIncludes": "security.txt",
+  "expectMarkdownIncludes": [
+    "TEL:+44-20-0000"
+  ],
+  "negativeCases": []
+}

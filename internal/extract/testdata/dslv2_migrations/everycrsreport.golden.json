@@ -1,0 +1,390 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Federal Grants and Cooperative Agreements: Overview",
+      "description": "Examines statutory authorities governing federal grants and cooperative agreements.",
+      "publishedTime": "2026-10-14",
+      "markdown": "# Federal Grants and Cooperative Agreements: Overview\n\n- **Report Number**: `IN11532`\n- **Type**: CRS Insight\n- **Latest Version**: 2026-10-14\n- **Active**: true\n- **Source**: EveryCRSReport\n- **Official Link**: [https://crsreports.congress.gov/product/pdf/IN/IN11532](https://crsreports.congress.gov/product/pdf/IN/IN11532)\n\n## Summary\n\nExamines statutory authorities governing federal grants and cooperative agreements.\n\n## Versions\n\n| Date | Title | Formats |\n| --- | --- | --- |\n| 2026-10-14 | Federal Grants and Cooperative Agreements: Overview | PDF, HTML |",
+      "links": [
+        "https://www.everycrsreport.com/files/2026-10-14_IN11532.pdf",
+        "https://www.everycrsreport.com/reports/IN11532.html",
+        "https://crsreports.congress.gov/product/pdf/IN/IN11532"
+      ],
+      "records": [
+        {
+          "date": "2026-10-14",
+          "formats": "PDF, HTML",
+          "number": "IN11532",
+          "title": "Federal Grants and Cooperative Agreements: Overview"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json",
+    "ok": false
+  },
+  {
+    "fixture": "reports-csv-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EveryCRSReport Index",
+      "markdown": "# EveryCRSReport Index\n\n| Report | Title | Latest Date |\n| --- | --- | --- |\n| `R10000` | [Report 0](https://www.everycrsreport.com/reports/R10000.html) | 2024-01-01 |\n| `R10001` | [Report 1](https://www.everycrsreport.com/reports/R10001.html) | 2024-01-01 |\n| `R10002` | [Report 2](https://www.everycrsreport.com/reports/R10002.html) | 2024-01-01 |\n| `R10003` | [Report 3](https://www.everycrsreport.com/reports/R10003.html) | 2024-01-01 |\n| `R10004` | [Report 4](https://www.everycrsreport.com/reports/R10004.html) | 2024-01-01 |\n| `R10005` | [Report 5](https://www.everycrsreport.com/reports/R10005.html) | 2024-01-01 |\n| `R10006` | [Report 6](https://www.everycrsreport.com/reports/R10006.html) | 2024-01-01 |\n| `R10007` | [Report 7](https://www.everycrsreport.com/reports/R10007.html) | 2024-01-01 |\n| `R10008` | [Report 8](https://www.everycrsreport.com/reports/R10008.html) | 2024-01-01 |\n| `R10009` | [Report 9](https://www.everycrsreport.com/reports/R10009.html) | 2024-01-01 |\n| `R10010` | [Report 10](https://www.everycrsreport.com/reports/R10010.html) | 2024-01-01 |\n| `R10011` | [Report 11](https://www.everycrsreport.com/reports/R10011.html) | 2024-01-01 |\n| `R10012` | [Report 12](https://www.everycrsreport.com/reports/R10012.html) | 2024-01-01 |\n| `R10013` | [Report 13](https://www.everycrsreport.com/reports/R10013.html) | 2024-01-01 |\n| `R10014` | [Report 14](https://www.everycrsreport.com/reports/R10014.html) | 2024-01-01 |\n| `R10015` | [Report 15](https://www.everycrsreport.com/reports/R10015.html) | 2024-01-01 |\n| `R10016` | [Report 16](https://www.everycrsreport.com/reports/R10016.html) | 2024-01-01 |\n| `R10017` | [Report 17](https://www.everycrsreport.com/reports/R10017.html) | 2024-01-01 |\n| `R10018` | [Report 18](https://www.everycrsreport.com/reports/R10018.html) | 2024-01-01 |\n| `R10019` | [Report 19](https://www.everycrsreport.com/reports/R10019.html) | 2024-01-01 |\n| `R10020` | [Report 20](https://www.everycrsreport.com/reports/R10020.html) | 2024-01-01 |\n| `R10021` | [Report 21](https://www.everycrsreport.com/reports/R10021.html) | 2024-01-01 |\n| `R10022` | [Report 22](https://www.everycrsreport.com/reports/R10022.html) | 2024-01-01 |\n| `R10023` | [Report 23](https://www.everycrsreport.com/reports/R10023.html) | 2024-01-01 |\n| `R10024` | [Report 24](https://www.everycrsreport.com/reports/R10024.html) | 2024-01-01 |",
+      "links": [
+        "https://www.everycrsreport.com/reports/R10000.html",
+        "https://www.everycrsreport.com/reports/R10001.html",
+        "https://www.everycrsreport.com/reports/R10002.html",
+        "https://www.everycrsreport.com/reports/R10003.html",
+        "https://www.everycrsreport.com/reports/R10004.html",
+        "https://www.everycrsreport.com/reports/R10005.html",
+        "https://www.everycrsreport.com/reports/R10006.html",
+        "https://www.everycrsreport.com/reports/R10007.html",
+        "https://www.everycrsreport.com/reports/R10008.html",
+        "https://www.everycrsreport.com/reports/R10009.html",
+        "https://www.everycrsreport.com/reports/R10010.html",
+        "https://www.everycrsreport.com/reports/R10011.html",
+        "https://www.everycrsreport.com/reports/R10012.html",
+        "https://www.everycrsreport.com/reports/R10013.html",
+        "https://www.everycrsreport.com/reports/R10014.html",
+        "https://www.everycrsreport.com/reports/R10015.html",
+        "https://www.everycrsreport.com/reports/R10016.html",
+        "https://www.everycrsreport.com/reports/R10017.html",
+        "https://www.everycrsreport.com/reports/R10018.html",
+        "https://www.everycrsreport.com/reports/R10019.html",
+        "https://www.everycrsreport.com/reports/R10020.html",
+        "https://www.everycrsreport.com/reports/R10021.html",
+        "https://www.everycrsreport.com/reports/R10022.html",
+        "https://www.everycrsreport.com/reports/R10023.html",
+        "https://www.everycrsreport.com/reports/R10024.html"
+      ],
+      "records": [
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10000",
+          "title": "Report 0",
+          "url": "https://www.everycrsreport.com/reports/R10000.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10001",
+          "title": "Report 1",
+          "url": "https://www.everycrsreport.com/reports/R10001.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10002",
+          "title": "Report 2",
+          "url": "https://www.everycrsreport.com/reports/R10002.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10003",
+          "title": "Report 3",
+          "url": "https://www.everycrsreport.com/reports/R10003.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10004",
+          "title": "Report 4",
+          "url": "https://www.everycrsreport.com/reports/R10004.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10005",
+          "title": "Report 5",
+          "url": "https://www.everycrsreport.com/reports/R10005.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10006",
+          "title": "Report 6",
+          "url": "https://www.everycrsreport.com/reports/R10006.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10007",
+          "title": "Report 7",
+          "url": "https://www.everycrsreport.com/reports/R10007.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10008",
+          "title": "Report 8",
+          "url": "https://www.everycrsreport.com/reports/R10008.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10009",
+          "title": "Report 9",
+          "url": "https://www.everycrsreport.com/reports/R10009.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10010",
+          "title": "Report 10",
+          "url": "https://www.everycrsreport.com/reports/R10010.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10011",
+          "title": "Report 11",
+          "url": "https://www.everycrsreport.com/reports/R10011.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10012",
+          "title": "Report 12",
+          "url": "https://www.everycrsreport.com/reports/R10012.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10013",
+          "title": "Report 13",
+          "url": "https://www.everycrsreport.com/reports/R10013.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10014",
+          "title": "Report 14",
+          "url": "https://www.everycrsreport.com/reports/R10014.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10015",
+          "title": "Report 15",
+          "url": "https://www.everycrsreport.com/reports/R10015.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10016",
+          "title": "Report 16",
+          "url": "https://www.everycrsreport.com/reports/R10016.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10017",
+          "title": "Report 17",
+          "url": "https://www.everycrsreport.com/reports/R10017.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10018",
+          "title": "Report 18",
+          "url": "https://www.everycrsreport.com/reports/R10018.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10019",
+          "title": "Report 19",
+          "url": "https://www.everycrsreport.com/reports/R10019.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10020",
+          "title": "Report 20",
+          "url": "https://www.everycrsreport.com/reports/R10020.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10021",
+          "title": "Report 21",
+          "url": "https://www.everycrsreport.com/reports/R10021.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10022",
+          "title": "Report 22",
+          "url": "https://www.everycrsreport.com/reports/R10022.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10023",
+          "title": "Report 23",
+          "url": "https://www.everycrsreport.com/reports/R10023.html"
+        },
+        {
+          "latestPubDate": "2024-01-01",
+          "number": "R10024",
+          "title": "Report 24",
+          "url": "https://www.everycrsreport.com/reports/R10024.html"
+        }
+      ],
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "reports-csv-title-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EveryCRSReport Index",
+      "markdown": "# EveryCRSReport Index\n\n| Report | Title | Latest Date |\n| --- | --- | --- |\n| `` | Only a title | - |",
+      "records": [
+        {
+          "latestPubDate": "",
+          "number": "",
+          "title": "Only a title",
+          "url": ""
+        }
+      ],
+      "returned": 1,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "reports-csv.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EveryCRSReport Index",
+      "markdown": "# EveryCRSReport Index\n\n| Report | Title | Latest Date |\n| --- | --- | --- |\n| `R12345` | [Budget \\[FY2025\\] Overview, Part 1](https://www.everycrsreport.com/files/2024/R12345.html) | 2024-05-01 |\n| `IN11532` | [Tariffs \u0026 Trade](https://www.everycrsreport.com/reports/IN11532.html) | 2024-06-02 |\n| `` | [Untitled Number Missing](https://www.everycrsreport.com/reports/x.html) | 2024-07-01 |\n| `RL9'9` | Backtick `code` title | 2024-08-01 |",
+      "links": [
+        "https://www.everycrsreport.com/files/2024/R12345.html",
+        "https://www.everycrsreport.com/files/2024/R12345.pdf",
+        "https://www.everycrsreport.com/reports/IN11532.html",
+        "https://www.everycrsreport.com/reports/x.html"
+      ],
+      "records": [
+        {
+          "latestPubDate": "2024-05-01",
+          "number": "R12345",
+          "title": "Budget [FY2025] Overview, Part 1",
+          "url": "https://www.everycrsreport.com/files/2024/R12345.html"
+        },
+        {
+          "latestPubDate": "2024-06-02",
+          "number": "IN11532",
+          "title": "Tariffs \u0026 Trade",
+          "url": "https://www.everycrsreport.com/reports/IN11532.html"
+        },
+        {
+          "latestPubDate": "2024-07-01",
+          "number": "",
+          "title": "Untitled Number Missing",
+          "url": "https://www.everycrsreport.com/reports/x.html"
+        },
+        {
+          "latestPubDate": "2024-08-01",
+          "number": "RL9`9",
+          "title": "Backtick `code` title",
+          "url": ""
+        }
+      ],
+      "returned": 4,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "reports-csv.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "reports-csv.json",
+    "case": "negative:no-number-or-title-column",
+    "ok": false
+  },
+  {
+    "fixture": "reports-csv.json",
+    "case": "negative:single-column-header",
+    "ok": false
+  },
+  {
+    "fixture": "reports-csv.json",
+    "case": "negative:header-only",
+    "ok": false
+  },
+  {
+    "fixture": "route-0-report-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "TRICARE Cost-Sharing Changes in 2027",
+      "publishedTime": "2026-11-27",
+      "markdown": "# TRICARE Cost-Sharing Changes in 2027\n\n- **Report Number**: `IN11532`\n- **Type**: Insight\n- **Latest Version**: 2026-11-27\n- **Active**: true\n- **Source**: Congress.gov, CRSReports.Congress.gov\n- **Official Link**: [https://www.congress.gov/crs-product/IN11532](https://www.congress.gov/crs-product/IN11532)\n\n## Versions\n\n| Date | Title | Formats |\n| --- | --- | --- |\n| 2026-11-27 | TRICARE Cost-Sharing Changes in 2027 | PDF, HTML |\n| 2025-11-17 | TRICARE Cost-Sharing Changes in 2026 | PDF, HTML |\n| 2024-11-13 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |\n| 2023-11-13 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |\n| 2022-11-14 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |\n| 2021-12-06 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |\n| 2020-11-16 | TRICARE Cost-Sharing Changes in 2025 | PDF, HTML |",
+      "links": [
+        "https://www.congress.gov/crs_external_products/IN/PDF/IN11532/IN11532.9.pdf",
+        "https://www.congress.gov/crs_external_products/IN/HTML/IN11532.web.html",
+        "https://www.congress.gov/crs-product/IN11532",
+        "https://www.congress.gov/crs_external_products/IN/PDF/IN11532/IN11532.8.pdf",
+        "https://crsreports.congress.gov/product/pdf/IN/IN11532/6",
+        "https://crsreports.congress.gov/product/details?prodcode=IN11532",
+        "https://crsreports.congress.gov/product/pdf/IN/IN11532/4",
+        "https://crsreports.congress.gov/product/pdf/IN/IN11532/3",
+        "https://crsreports.congress.gov/product/pdf/IN/IN11532/2",
+        "https://crsreports.congress.gov/product/pdf/IN/IN11532/1"
+      ],
+      "records": [
+        {
+          "date": "2026-11-27",
+          "formats": "PDF, HTML",
+          "number": "IN11532",
+          "title": "TRICARE Cost-Sharing Changes in 2027"
+        },
+        {
+          "date": "2025-11-17",
+          "formats": "PDF, HTML",
+          "number": "IN11532",
+          "title": "TRICARE Cost-Sharing Changes in 2026"
+        },
+        {
+          "date": "2024-11-13",
+          "formats": "PDF, HTML",
+          "number": "IN11532",
+          "title": "TRICARE Cost-Sharing Changes in 2025"
+        },
+        {
+          "date": "2023-11-13",
+          "formats": "PDF, HTML",
+          "number": "IN11532",
+          "title": "TRICARE Cost-Sharing Changes in 2025"
+        },
+        {
+          "date": "2022-11-14",
+          "formats": "PDF, HTML",
+          "number": "IN11532",
+          "title": "TRICARE Cost-Sharing Changes in 2025"
+        },
+        {
+          "date": "2021-12-06",
+          "formats": "PDF, HTML",
+          "number": "IN11532",
+          "title": "TRICARE Cost-Sharing Changes in 2025"
+        },
+        {
+          "date": "2020-11-16",
+          "formats": "PDF, HTML",
+          "number": "IN11532",
+          "title": "TRICARE Cost-Sharing Changes in 2025"
+        }
+      ],
+      "total": 7,
+      "returned": 7,
+      "truncated": false
+    }
+  }
+]

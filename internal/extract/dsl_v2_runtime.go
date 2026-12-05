@@ -408,6 +408,7 @@ var (
 	dslConditionSpecType  = reflect.TypeOf(dsl.ConditionSpec{})
 	dslGuardSpecType      = reflect.TypeOf(dsl.GuardSpec{})
 	dslShapePredicateType = reflect.TypeOf(dsl.ShapePredicate{})
+	dslDelimitedSpecType  = reflect.TypeOf(dsl.DelimitedSpec{})
 )
 
 // validateDSLV2ConditionsGo walks a spec and checks every ConditionSpec against the PRIMITIVES-RFC P3 bounds
@@ -451,7 +452,8 @@ func validateDSLV2ConditionsGo(v reflect.Value, path string, allowVars bool) err
 			}
 			childAllow := allowVars
 			if (v.Type() == dslGuardSpecType && (f.Name == "RejectWhen" || f.Name == "RequireWhen")) ||
-				(v.Type() == dslShapePredicateType && f.Name == "Condition") {
+				(v.Type() == dslShapePredicateType && f.Name == "Condition") ||
+				(v.Type() == dslDelimitedSpecType && f.Name == "Where") {
 				childAllow = false
 			}
 			if err := validateDSLV2ConditionsGo(v.Field(i), path+"."+name, childAllow); err != nil {
@@ -655,25 +657,8 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			}
 		}
 	}
-	if dl := spec.Source.Delimited; dl != nil {
-		switch dl.Sep {
-		case "", ",", "\t", ";", "|":
-		default:
-			return fmt.Errorf("%s.source.delimited.sep %q is invalid", scope, dl.Sep)
-		}
-		if dl.MaxRows < 0 || dl.MaxRows > dsl.MaxDelimitedRows {
-			return fmt.Errorf("%s.source.delimited.maxRows (%d) out of range 0..%d", scope, dl.MaxRows, dsl.MaxDelimitedRows)
-		}
-		if dl.MaxBytes < 0 || dl.MaxBytes > dsl.MaxDelimitedBytes {
-			return fmt.Errorf("%s.source.delimited.maxBytes (%d) out of range 0..%d", scope, dl.MaxBytes, dsl.MaxDelimitedBytes)
-		}
-	}
-	if tx := spec.Source.Text; tx != nil {
-		switch tx.Mode {
-		case "", "plain", "yaml_frontmatter_card", "code_or_markdown_by_path":
-		default:
-			return fmt.Errorf("%s.source.text.mode %q is invalid", scope, tx.Mode)
-		}
+	if msg := dsl.ValidateLineReaderSource(spec.Source); msg != "" {
+		return fmt.Errorf("%s.%s", scope, msg)
 	}
 	for ck, col := range spec.Collections {
 		if col.Limit < 0 || col.Limit > dsl.MaxCollectionItems {
@@ -729,6 +714,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.emit.sections[%d].groupBy.maxGroups (%d) out of range 0..%d", scope, i, sec.GroupBy.MaxGroups, dsl.MaxGroups)
 		}
 		if msg := dsl.ValidateSectionEmptyRecord(sec); msg != "" {
+			return fmt.Errorf("%s.emit.sections[%d].%s", scope, i, msg)
+		}
+		if msg := dsl.ValidateSectionRecordLimit(sec); msg != "" {
 			return fmt.Errorf("%s.emit.sections[%d].%s", scope, i, msg)
 		}
 		if msg := dsl.ValidateSectionAutoColumns(sec); msg != "" {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -364,6 +365,31 @@ func formatAdapterDSLV2CompanionJSON(adapterID string, rawBytes []byte, origURL 
 		if spec := m.Routes[i].DSLV2; spec != nil {
 			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
 		}
+	}
+	return nil, false
+}
+
+// formatAdapterDSLV2CompanionText runs a migrated text/CSV legacy mode through the adapter's dslV2 twin route. With
+// pathEquals set it picks the dslV2 route whose `match.pathEquals` lists that path (adapters with several dslV2
+// routes); otherwise the first dslV2 route.
+func formatAdapterDSLV2CompanionText(adapterID, pathEquals, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		spec := m.Routes[i].DSLV2
+		if spec == nil {
+			continue
+		}
+		if pathEquals != "" && !slices.Contains(m.Routes[i].Match.PathEquals, pathEquals) {
+			continue
+		}
+		return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, nil)
 	}
 	return nil, false
 }

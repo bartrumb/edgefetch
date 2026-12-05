@@ -275,10 +275,16 @@ func ValidateSortKeys(keys []SortKeySpec) string {
 	return ""
 }
 
-// ValidatePagination checks the P9 `totalOnly` option ("" when valid or unused). It mirrors
+// ValidatePagination checks the P11 `truncatedVar` bound and the P9 `totalOnly` option ("" when valid or unused). It mirrors
 // validatePaginationV2 in hub/scripts/adapter-schema-and-docs.mjs.
 func ValidatePagination(pg *PaginationSpec) string {
-	if pg == nil || !pg.TotalOnly {
+	if pg == nil {
+		return ""
+	}
+	if len(pg.TruncatedVar) > 64 {
+		return "pagination.truncatedVar must be a var name of 1..64 chars"
+	}
+	if !pg.TotalOnly {
 		return ""
 	}
 	if pg.TotalPath == "" && pg.TotalVar == "" && !pg.TotalFromCollection && pg.DefaultTotal == nil {

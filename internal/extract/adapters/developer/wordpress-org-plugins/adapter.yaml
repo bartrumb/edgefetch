@@ -24,8 +24,46 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/wordpress_plugin_json
-    justification: "Disallowed by api.wordpress.org/robots.txt for /plugins/info/ so no live fixture can be recorded; kept on Go legacy formatter per fixture gate."
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ name, slug ] }
+      source: { kind: json }
+      vars:
+        name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 180 } ] }
+        slug: { paths: [ slug ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 200 }, { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' } ] }
+        ver: { paths: [ version ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+        requires: { paths: [ requires ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+        tested: { paths: [ tested ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+        reqPHP: { paths: [ requires_php ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+        author: { paths: [ author ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+        rating: { paths: [ rating ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
+        installs: { paths: [ active_installs ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+        updated: { paths: [ last_updated ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 }, { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 } ] }
+        homepage: { paths: [ homepage ], requireHttps: true }
+        dl: { paths: [ download_link ], requireHttps: true }
+        secDesc: { paths: [ sections.description ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 2500 } ] }
+        shortDesc: { paths: [ short_description ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 1000 } ] }
+        desc: { coalesceVars: [ secDesc, shortDesc ] }
+        descMeta: { template: "{desc}", steps: [ { op: truncate, maxChars: 260 } ] }
+      emit:
+        titleTemplate: "{name}"
+        descriptionVar: descMeta
+        authorVar: author
+        publishedTimeVar: updated
+        bullets:
+          - { label: Slug, template: "`{slug}`" }
+          - { label: Version, template: "`{ver}`", whenVar: ver }
+          - { label: Author, template: "{author}", whenVar: author }
+          - { label: Active Installations, template: "{installs}", whenVar: installs }
+          - { label: Rating, template: "{rating}", whenVar: rating }
+          - { label: Requires WordPress, template: "{requires}", whenVar: requires }
+          - { label: Tested up to, template: "{tested}", whenVar: tested }
+          - { label: Requires PHP, template: "{reqPHP}", whenVar: reqPHP }
+          - { label: Last Updated, template: "{updated}", whenVar: updated }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+        linksVars: [ homepage, dl ]
+        keepEmptyRecordFields: true
+        recordFields: { slug: "{slug}", name: "{name}", version: "{ver}", activeInstalls: "{installs}" }
 
 htmlRoutes:
   - id: wordpress-org-plugins

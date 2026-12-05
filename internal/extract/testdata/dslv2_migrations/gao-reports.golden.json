@@ -39,5 +39,59 @@
     "fixture": "default.json",
     "case": "negative:akamai-access-denied",
     "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GAO Reports \u0026 Testimonies",
+      "markdown": "# GAO Reports \u0026 Testimonies\n\n- **Feed Items**: 4\n\n| Title | Published | Summary |\n| --- | --- | --- |\n| [Federal Grants: Agencies Should Improve Oversight (GAO-27-108500)](https://www.gao.gov/products/gao-27-108500) | Tue, 24 Nov 2026 12:00:00 -0500 | What GAO Found: agencies did not consistently monitor grant recipients \u0026 subrecipients. |\n| [Cybersecurity: Progress on Zero Trust](https://www.gao.gov/products/gao-27-108501t) | Mon, 23 Nov 2026 09:30:00 -0500 | Testimony before the Subcommittee on Cybersecurity. This testimony summarizes prior work on federal zero trust architecture adoption. This t |\n| [Medicare \\[Part D\\] drug pricing](https://www.gao.gov/products/gao-27-108502) | Fri, 20 Nov 2026 08:00:00 -0500 | - |",
+      "links": [
+        "https://www.gao.gov/products/gao-27-108500",
+        "https://www.gao.gov/products/gao-27-108501t",
+        "https://www.gao.gov/products/gao-27-108502"
+      ],
+      "records": [
+        {
+          "published": "Tue, 24 Nov 2026 12:00:00 -0500",
+          "reportId": "GAO-27-108500",
+          "summary": "What GAO Found: agencies did not consistently monitor grant recipients \u0026 subrecipients.",
+          "title": "Federal Grants: Agencies Should Improve Oversight (GAO-27-108500)",
+          "url": "https://www.gao.gov/products/gao-27-108500"
+        },
+        {
+          "published": "Mon, 23 Nov 2026 09:30:00 -0500",
+          "reportId": "GAO-27-108501T",
+          "summary": "Testimony before the Subcommittee on Cybersecurity. This testimony summarizes prior work on federal zero trust architecture adoption. This testimony summarizes prior work on federal zero trust architecture adoption. This testimony summarize",
+          "title": "Cybersecurity: Progress on Zero Trust",
+          "url": "https://www.gao.gov/products/gao-27-108501t"
+        },
+        {
+          "published": "Fri, 20 Nov 2026 08:00:00 -0500",
+          "reportId": "GAO-27-108502",
+          "title": "Medicare [Part D] drug pricing",
+          "url": "https://www.gao.gov/products/gao-27-108502"
+        }
+      ],
+      "total": 4,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:maintenance",
+    "ok": false
   }
 ]

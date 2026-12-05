@@ -1,0 +1,113 @@
+[
+  {
+    "fixture": "change-detail-sparse.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Add [[link]] parser test",
+      "author": "wiki-dev",
+      "publishedTime": "2026-11-12",
+      "markdown": "# Add \\[\\[link\\]\\] parser test\n\n- **Change-Id**: `Ibbb0000000000002`\n- **Project**: `mediawiki/core`\n- **Branch**: `REL1_45`\n- **Status**: NEW\n- **Owner**: wiki-dev\n- **Diff Stats**: +5 / -0\n- **Created**: 2026-11-01\n- **Updated**: 2026-11-12\n\n## Recent Messages\n\n| Date | Author | Message |\n| --- | --- | --- |\n| 2026-11-01 | Reviewer 0 | Patch Set 1: Code-Review+1 |\n| 2026-11-02 | bot-1 | Patch Set 2: Code-Review+1 |\n| 2026-11-03 | - | Patch Set 3: Code-Review+1 |\n| 2026-11-04 | Reviewer 3 | Patch Set 4: Code-Review+1 |\n| 2026-11-06 | - | Patch Set 6: Code-Review+1 |\n| 2026-11-07 | Reviewer 6 | Patch Set 7: Code-Review+1 |\n| 2026-11-08 | bot-7 | Patch Set 8: Code-Review+1 |\n| 2026-11-09 | - | Patch Set 9: Code-Review+1 |\n| 2026-11-10 | Reviewer 9 | Patch Set 10: Code-Review+1 |",
+      "links": [
+        "https://gerrit.wikimedia.org/r/changes/987654/detail"
+      ],
+      "records": [
+        {
+          "branch": "REL1_45",
+          "changeId": "Ibbb0000000000002",
+          "number": "",
+          "project": "mediawiki/core",
+          "status": "NEW",
+          "subject": "Add [[link]] parser test",
+          "updated": "2026-11-12"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "changes-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Gerrit Changes",
+      "markdown": "# Gerrit Changes\n\n| # | Project | Branch | Status | Updated | Subject |\n| --- | --- | --- | --- | --- | --- |\n| 1010181 | openstack/nova | master | MERGED | 2026-11-12 | Fix \\[scheduler\\] race in placement |\n| 1010190 | openstack/neutron | stable/2026.1 | NEW | 2026-11-13 | Bump requirements \\| pins |\n| 1010200 | openstack/glance | - | - | - | Docs: tweak install guide |",
+      "records": [
+        {
+          "branch": "master",
+          "changeId": "Iaaa0000000000001",
+          "number": "1010181",
+          "project": "openstack/nova",
+          "status": "MERGED",
+          "subject": "Fix [scheduler] race in placement",
+          "updated": "2026-11-12"
+        },
+        {
+          "branch": "stable/2026.1",
+          "number": "1010190",
+          "project": "openstack/neutron",
+          "status": "NEW",
+          "subject": "Bump requirements | pins",
+          "updated": "2026-11-13"
+        },
+        {
+          "branch": "-",
+          "changeId": "Iccc0000000000003",
+          "number": "1010200",
+          "project": "openstack/glance",
+          "status": "-",
+          "subject": "Docs: tweak install guide"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Change 1010181: Fix scheduler race in placement allocation",
+      "author": "OpenDev Contributor",
+      "publishedTime": "2026-11-12",
+      "markdown": "# Change 1010181: Fix scheduler race in placement allocation\n\n- **Change Number**: `1010181`\n- **Change-Id**: `I0123456789abcdef`\n- **Project**: `openstack/nova`\n- **Branch**: `master`\n- **Topic**: bug/2050000\n- **Status**: MERGED\n- **Owner**: OpenDev Contributor\n- **Diff Stats**: +42 / -7\n- **Created**: 2026-11-10\n- **Updated**: 2026-11-12\n\n## Recent Messages\n\n| Date | Author | Message |\n| --- | --- | --- |\n| 2026-11-12 | Zuul | Change has been successfully merged |",
+      "links": [
+        "https://review.opendev.org/changes/1010181/detail"
+      ],
+      "records": [
+        {
+          "branch": "master",
+          "changeId": "I0123456789abcdef",
+          "number": "1010181",
+          "project": "openstack/nova",
+          "status": "MERGED",
+          "subject": "Fix scheduler race in placement allocation",
+          "updated": "2026-11-12"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:polygerrit-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:xssi-empty-array",
+    "ok": false
+  }
+]

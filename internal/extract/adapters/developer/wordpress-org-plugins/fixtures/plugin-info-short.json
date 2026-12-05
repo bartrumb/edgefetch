@@ -1,0 +1,12 @@
+{
+  "adapterId": "wordpress-org-plugins",
+  "mode": "twin",
+  "inputUrl": "https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&slug=hello-dolly",
+  "expectedFetchUrl": "https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&slug=hello-dolly",
+  "mockPayload": "{\"name\":\"Hello Dolly\",\"slug\":\"hello-dolly\",\"version\":\"trunk\",\"requires\":\"4.6\",\"rating\":88.5,\"active_installs\":\"400000\",\"last_updated\":\"2026-10-02\",\"short_description\":\"This is not just a plugin, it symbolizes the hope of an entire generation.\",\"download_link\":\"https://downloads.wordpress.org/plugin/hello-dolly.1.7.2.zip\"}",
+  "expectTitleIncludes": "Hello Dolly",
+  "expectMarkdownIncludes": [
+    "`hello-dolly`",
+    "2026-10-02"
+  ]
+}

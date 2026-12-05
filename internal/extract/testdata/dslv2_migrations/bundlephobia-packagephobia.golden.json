@@ -1,5 +1,27 @@
 [
   {
+    "fixture": "bundlephobia-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "react@19.2.0 Bundle Size (Bundlephobia)",
+      "description": "React is a JavaScript library for building user interfaces.",
+      "markdown": "# react@19.2.0 Bundle Size (Bundlephobia)\n\n- **Package**: `react`\n- **Version**: `19.2.0`\n- **Minified Size**: 7.34 KiB (7517 B)\n- **Minified + Gzipped Size**: 2.81 KiB (2873 B)\n- **Dependencies**: 0\n- **Tree-shakeable ES Module**: false\n- **Repository**: https://github.com/facebook/react\n\n## Description\n\nReact is a JavaScript library for building user interfaces.",
+      "links": [
+        "https://github.com/facebook/react"
+      ],
+      "records": [
+        {
+          "dependencyCount": "0",
+          "gzip": "2873",
+          "name": "react",
+          "size": "7517",
+          "version": "19.2.0"
+        }
+      ]
+    }
+  },
+  {
     "fixture": "bundlephobia-page-twin.json",
     "case": "positive",
     "ok": true,
@@ -105,6 +127,16 @@
           "version": "2.3.1"
         }
       ]
+    }
+  },
+  {
+    "fixture": "packagephobia-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "tiny-pkg",
+      "description": "Find the cost of adding tiny-pkg to your project: 12 kB install size.",
+      "markdown": "# tiny-pkg\n\nFind the cost of adding tiny-pkg to your project: 12 kB install size."
     }
   },
   {

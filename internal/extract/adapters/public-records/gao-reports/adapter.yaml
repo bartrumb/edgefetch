@@ -23,8 +23,56 @@ routes:
       kind: text
       accept: application/rss+xml
       maxBytes: 1048576
-    uses: legacy/gao_rss_xml
-    justification: "Extracts uppercase GAO report IDs across title+URL via regex and preserves non-trimmed 240-rune summaries in wave3K2FormatRSSXML."
+    dslV2:
+      # Legacy wave3K2FormatRSSXML probe: challenge / WAF markers (waveDefaultHardWAFMarkers + K2 hard body markers).
+      guard:
+        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+      source:
+        kind: xml
+        xml:
+          requireAnyTags: [ rss, feed, channel ]
+          itemTags: [ item, entry ]
+          maxItems: 200
+          fields:
+            title: { tags: [ title ] }
+            link: { tags: [ link, link@href, guid ] }
+            date: { tags: [ pubDate, published, updated, dc:date ] }
+            desc: { tags: [ description, summary ] }
+      vars:
+        chTitle: { paths: [ channelTitle ], steps: [ { op: coalesce, values: [ "GAO Reports & Testimonies" ] } ] }
+        cnt: { paths: [ itemCount ] }
+      emit:
+        titleTemplate: "{chTitle}"
+        bullets:
+          - { label: Feed Items, template: "{cnt}" }
+        sections:
+          - arrayPath: items
+            filter: { any: [ { field: title, op: truthy }, { field: link, op: truthy } ] }
+            limit: 25
+            failIfEmptyRows: true
+            itemVars:
+              title: { paths: [ title ] }
+              url: { paths: [ link ], steps: [ { op: resolveUrl } ], requireHttps: true }
+              pub: { paths: [ date ] }
+              sum: { paths: [ desc ], steps: [ { op: truncate, maxChars: 240 } ] }
+              cell: { paths: [ desc ], steps: [ { op: truncate, maxChars: 140 } ] }
+              rid: { template: "{title} {url}", steps: [ { op: regex, pattern: '(?i)\b(GAO-\d{2}-\d{4,7}[A-Z]?)\b', mode: capture, group: 1 }, { op: case, case: upper } ] }
+              pidRaw: { paths: [ link ], steps: [ { op: regex, pattern: '(?i)/publication/(\d+)', mode: capture, group: 1 } ] }
+              pid: { template: "{rid}|{pidRaw}", steps: [ { op: regex, pattern: '^\|(\d+)$', mode: capture, group: 1 } ] }
+            columns:
+              - { header: Title, template: "[{title}]({url})", strictHttpsLink: true }
+              - { header: Published, template: "{pub}" }
+              - { header: Summary, template: "{cell}" }
+            collectLinkVars: [ url ]
+            keepEmptyRecordFields: true
+            recordFields: { title: "{title}", published: "{pub}", url: "{url}", summary: "{sum}", reportId: "{rid}", publicationId: "{pid}" }
+            recordTypes:
+              published: { omitEmpty: true }
+              url: { omitEmpty: true }
+              summary: { omitEmpty: true }
+              reportId: { omitEmpty: true }
+              publicationId: { omitEmpty: true }
+        pagination: { totalVar: cnt }
 
 htmlRoutes:
   - id: gao-reports

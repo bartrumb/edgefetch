@@ -1,0 +1,11 @@
+{
+  "adapterId": "carrier-tracking-official",
+  "mode": "twin",
+  "inputUrl": "https://apis.usps.com/tracking/v3/tracking/9400111899223344550000",
+  "expectedFetchUrl": "https://apis.usps.com/tracking/v3/tracking/9400111899223344550000",
+  "mockPayload": "{\"trackingNumber\":\"9400111899223344550000\",\"statusCategory\":\"Pre-Shipment\",\"status\":\"Label Created, not yet in system\",\"mailClass\":\"Priority Mail\"}",
+  "expectTitleIncludes": "USPS Tracking: 9400111899223344550000",
+  "expectMarkdownIncludes": [
+    "Label Created"
+  ]
+}

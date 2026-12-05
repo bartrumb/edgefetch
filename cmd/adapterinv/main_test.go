@@ -76,8 +76,10 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// DSL v2 batch 3 moved 21 companion no-op HTML modes and 4 wave2c IP jsonModes to dslV2 routes (589 -> 564).
 	// DSL v2 batch 4 moved 15 wave3 regulators / dev-infra HTML modes to dslV2 htmlRoutes (564 -> 546); the mode
 	// names stay registered as dispatchers but no longer count as Go entry points.
-	if rep1.Summary.DistinctEntryPoints.Total < 540 {
-		t.Fatalf("expected >= 540 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 5 moved the remaining batch-2 wave3 dev-infra / regulators twins (gerrit, wordpress, endoflife,
+	// cbo / gao RSS, healthcare marketplace, carrier tracking) and bundle_packagephobia_html to dslV2 (546 -> 538).
+	if rep1.Summary.DistinctEntryPoints.Total < 530 {
+		t.Fatalf("expected >= 530 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

@@ -274,5 +274,119 @@ htmlRoutes:
         - bundlephobia.com
         - packagephobia.com
       exactSegments: false
-    uses: legacy/bundle_packagephobia_html
-    justification: "No recorded fixture; bundlephobia.com serves CSR SPA shell and packagephobia.com/robots.txt returned HTTP 429"
+    mode: dsl_v2
+    # Was legacy/bundle_packagephobia_html: the bundlephobia JSON spec run over `__NEXT_DATA__`
+    # props.pageProps.initialResult, else the page title and meta description.
+    dslV2:
+      variants:
+        - when: { cssExists: "script#__NEXT_DATA__" }
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "just a moment...", "captcha-delivery.com", "vercel security checkpoint", "scheduled maintenance", "down for maintenance", "packagenotfounderror" ]
+              rejectJsonError: true
+              requireVars: [ name ]
+              requireWhen:
+                - any:
+                    - { field: size, op: exists }
+                    - { field: gzip, op: exists }
+            source: { kind: json, json: { embeddedFrom: script_id, scriptId: __NEXT_DATA__, rootPath: props.pageProps.initialResult } }
+            vars:
+              name:
+                paths: [ name ]
+                steps:
+                  - { op: regex, pattern: '\s+', mode: replace, to: " " }
+                  - { op: trim }
+                  - { op: truncate, maxChars: 200 }
+                  - { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' }
+              version:
+                paths: [ version ]
+                steps:
+                  - { op: regex, pattern: '\s+', mode: replace, to: " " }
+                  - { op: trim }
+                  - { op: truncate, maxChars: 64 }
+                  - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
+              desc:
+                paths: [ description ]
+                markdownFormatted: true
+                steps:
+                  - { op: stripTags }
+                  - { op: regex, pattern: '\s+', mode: replace, to: " " }
+                  - { op: trim }
+                  - { op: replaceLiteral, from: "<", to: "&lt;" }
+                  - { op: replaceLiteral, from: ">", to: "&gt;" }
+                  - { op: truncate, maxChars: 800 }
+              descMeta:
+                template: "{desc}"
+                steps: [ { op: truncate, maxChars: 260 } ]
+              repo: { paths: [ repository ], requireHttps: true }
+              sizeRaw: { paths: [ size ], sliceMax: 24, trim: true }
+              gzipRaw: { paths: [ gzip ], sliceMax: 24, trim: true }
+              depCount: { paths: [ dependencyCount ], sliceMax: 24, trim: true }
+              esm: { paths: [ hasJSModule ], steps: [ { op: regex, pattern: '^(?:true|false)$' } ] }
+              sizeB: { paths: [ size ], steps: [ { op: math, fn: round, decimals: 0 } ] }
+              sizeKiB: { paths: [ size ], steps: [ { op: math, fn: div, args: [ ".", "1024" ], decimals: 2 } ] }
+              sizeMiB: { paths: [ size ], steps: [ { op: math, fn: div, args: [ ".", "1048576" ], decimals: 2 } ] }
+              sizeTiny: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 0 }, then: "{sizeB} B", else: "" } ] }
+              sizeLow: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 1024 }, then: "{sizeKiB} KiB ({sizeB} B)", else: "{sizeTiny}" } ] }
+              sizeTxt: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 1048576 }, then: "{sizeMiB} MiB ({sizeB} B)", else: "{sizeLow}" } ] }
+              gzipB: { paths: [ gzip ], steps: [ { op: math, fn: round, decimals: 0 } ] }
+              gzipKiB: { paths: [ gzip ], steps: [ { op: math, fn: div, args: [ ".", "1024" ], decimals: 2 } ] }
+              gzipMiB: { paths: [ gzip ], steps: [ { op: math, fn: div, args: [ ".", "1048576" ], decimals: 2 } ] }
+              gzipTiny: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 0 }, then: "{gzipB} B", else: "" } ] }
+              gzipLow: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 1024 }, then: "{gzipKiB} KiB ({gzipB} B)", else: "{gzipTiny}" } ] }
+              gzipTxt: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 1048576 }, then: "{gzipMiB} MiB ({gzipB} B)", else: "{gzipLow}" } ] }
+              titleVer: { template: "@{version}", whenVars: [ version ] }
+            emit:
+              titleTemplate: "{name}{titleVer} Bundle Size (Bundlephobia)"
+              descriptionVar: descMeta
+              bullets:
+                - { label: Package, template: "`{name}`" }
+                - { label: Version, template: "`{version}`", whenVar: version }
+                - { label: Minified Size, template: "{sizeTxt}", whenVar: sizeB }
+                - { label: Minified + Gzipped Size, template: "{gzipTxt}", whenVar: gzipB }
+                - { label: Dependencies, template: "{depCount}", whenVar: depCount }
+                - { label: Tree-shakeable ES Module, template: "{esm}", whenVar: esm }
+                - { label: Repository, template: "{repo}", whenVar: repo }
+              sections:
+                - { heading: Description, textVar: desc, whenVar: desc }
+              linksVars: [ repo ]
+              keepEmptyRecordFields: true
+              recordFields:
+                name: "{name}"
+                version: "{version}"
+                size: "{sizeRaw}"
+                gzip: "{gzipRaw}"
+                dependencyCount: "{depCount}"
+            fallback:
+              guard:
+                rejectNegativeShell: true
+                rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "just a moment...", "captcha-delivery.com", "vercel security checkpoint", "scheduled maintenance", "down for maintenance", "packagenotfounderror" ]
+                requireVars: [ title, desc ]
+              source: { kind: html }
+              vars:
+                h1: { cssText: [ "h1" ], sliceMax: 240 }
+                ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
+                docTitle: { cssText: [ "title" ], sliceMax: 240 }
+                title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+                desc: { metaKeys: [ "og:description", "description" ] }
+              emit:
+                titleTemplate: "{title}"
+                descriptionVar: desc
+                introVar: desc
+      fallback:
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "just a moment...", "captcha-delivery.com", "vercel security checkpoint", "scheduled maintenance", "down for maintenance", "packagenotfounderror" ]
+          requireVars: [ title, desc ]
+        source: { kind: html }
+        vars:
+          h1: { cssText: [ "h1" ], sliceMax: 240 }
+          ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
+          docTitle: { cssText: [ "title" ], sliceMax: 240 }
+          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+          desc: { metaKeys: [ "og:description", "description" ] }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          introVar: desc

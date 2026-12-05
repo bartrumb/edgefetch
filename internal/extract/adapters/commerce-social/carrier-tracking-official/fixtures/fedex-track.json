@@ -1,0 +1,12 @@
+{
+  "adapterId": "carrier-tracking-official",
+  "mode": "twin",
+  "inputUrl": "https://apis.fedex.com/track/v1/trackingnumbers",
+  "expectedFetchUrl": "https://apis.fedex.com/track/v1/trackingnumbers",
+  "mockPayload": "{\"transactionId\":\"t-1\",\"output\":{\"completeTrackResults\":[{\"trackingNumber\":\"784592018372\",\"trackResults\":[{\"trackingNumberInfo\":{\"trackingNumber\":\"784592018372\",\"carrierCode\":\"FDXE\"},\"latestStatusDetail\":{\"code\":\"DL\",\"statusByLocale\":\"Delivered\",\"description\":\"Delivered\"},\"scanEvents\":[{\"date\":\"2026-11-24T10:12:00-06:00\",\"eventDescription\":\"Delivered\",\"scanLocation\":{\"city\":\"MEMPHIS\",\"stateOrProvinceCode\":\"TN\",\"countryCode\":\"US\"}},{\"date\":\"2026-11-24T07:40:00-06:00\",\"eventDescription\":\"On FedEx vehicle for delivery\",\"scanLocation\":{\"city\":\"MEMPHIS\",\"stateOrProvinceCode\":\"\",\"countryCode\":\"US\"}}]}]}]}}",
+  "expectTitleIncludes": "FedEx Tracking: 784592018372",
+  "expectMarkdownIncludes": [
+    "Delivered",
+    "MEMPHIS, TN, US"
+  ]
+}

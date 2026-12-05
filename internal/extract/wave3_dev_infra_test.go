@@ -103,12 +103,12 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #329 gerrit: universalEngine, min_interval_ms=2000, kind=text, textMode=gerrit_json
+	// #329 gerrit: universalEngine, min_interval_ms=2000, kind=text, dslV2 route (`embeddedFrom: xssi`; was textMode=gerrit_json)
 	gerrit := byID["gerrit"]
 	if !gerrit.UniversalEngine || gerrit.MinIntervalMs != 2000 {
 		t.Fatalf("gerrit must have universalEngine=true and min_interval_ms=2000: %+v", gerrit)
 	}
-	if tm, ok := wave3DevResolveManifest(t, gerrit, "https://gerrit.wikimedia.org/r/changes/?q=status:merged&n=2"); !ok || tm.route.Twin.Kind != "text" || tm.RouteExtractTextMode() != "gerrit_json" {
+	if tm, ok := wave3DevResolveManifest(t, gerrit, "https://gerrit.wikimedia.org/r/changes/?q=status:merged&n=2"); !ok || tm.route.Twin.Kind != "text" || tm.route.DSLV2 == nil {
 		t.Fatalf("gerrit /r/changes/ route failed: ok=%v tm=%+v", ok, tm)
 	}
 

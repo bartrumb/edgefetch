@@ -27,8 +27,102 @@ routes:
       requestBody: '{"household":{"income":52000,"people":[{"age":30,"aptc_eligible":true,"uses_tobacco":false}]},"market":"Individual","place":{"zipcode":"27360","state":"NC","countyfips":"37057"},"year":2026}'
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/healthcare_marketplace_json
-    justification: "Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback."
+    dslV2:
+      defaults:
+        guard: { rejectJsonError: true }
+        source: { kind: json }
+      variants:
+        - when: { nonEmptyArray: plans }
+          extract:
+            emit:
+              titleTemplate: "HealthCare.gov Marketplace Plans"
+              sections:
+                - arrayPath: plans
+                  filter: { any: [ { field: id, op: truthy }, { field: name, op: truthy } ] }
+                  limit: 25
+                  failIfEmptyRows: true
+                  itemVars:
+                    id: { paths: [ id ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 200 } ] }
+                    metal: { paths: [ metal_level ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+                    ptype: { paths: [ type ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+                    issuer: { paths: [ issuer.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+                    prem: { paths: [ premium ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
+                    credit: { paths: [ premium_w_credit ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
+                    shown: { coalesceVars: [ credit, prem ] }
+                    link: { paths: [ benefits_url, brochure_url ], requireHttps: true }
+                  columns:
+                    - { header: Plan ID, template: "`{id}`" }
+                    - { header: Plan Name, template: "{name}" }
+                    - { header: Issuer, template: "{issuer}" }
+                    - { header: Metal, template: "{metal}" }
+                    - { header: Type, template: "{ptype}" }
+                    - { header: Premium, template: "{shown}" }
+                  collectLinkVars: [ link ]
+                  keepEmptyRecordFields: true
+                  recordFields: { id: "{id}", name: "{name}", issuer: "{issuer}", metalLevel: "{metal}", planType: "{ptype}", premium: "{prem}", premiumWithCredit: "{credit}" }
+              pagination: { totalPath: plans }
+        - when: { nonEmptyObjectPaths: [ plan ] }
+          extract:
+            guard: { rejectJsonError: true, requireVars: [ title ] }
+            vars:
+              id: { paths: [ plan.id ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              name: { paths: [ plan.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 200 } ] }
+              metal: { paths: [ plan.metal_level ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+              ptype: { paths: [ plan.type ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+              prem: { paths: [ plan.premium ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
+              title: { coalesceVars: [ name, id ] }
+            emit:
+              titleTemplate: "{title}"
+              bullets:
+                - { label: Plan ID, template: "`{id}`", whenVar: id }
+                - { label: Metal Level, template: "{metal}", whenVar: metal }
+                - { label: Plan Type, template: "{ptype}", whenVar: ptype }
+                - { label: Premium, template: "${prem}", whenVar: prem }
+              keepEmptyRecordFields: true
+              recordFields: { id: "{id}", name: "{name}", metalLevel: "{metal}", planType: "{ptype}", premium: "{prem}" }
+        - when: { nonEmptyArray: states }
+          extract:
+            emit:
+              titleTemplate: "HealthCare.gov Marketplace States"
+              sections:
+                - arrayPath: states
+                  filter: { any: [ { field: abbrev, op: truthy }, { field: name, op: truthy } ] }
+                  limit: 25
+                  failIfEmptyRows: true
+                  itemVars:
+                    abbr: { paths: [ abbrev ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+                    model: { paths: [ marketplace_model ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                  columns:
+                    - { header: State, template: "{abbr}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Model, template: "{model}" }
+                  keepEmptyRecordFields: true
+                  recordFields: { abbrev: "{abbr}", name: "{name}", marketplaceModel: "{model}" }
+              pagination: { totalPath: states }
+        - when: { nonEmptyArray: counties }
+          extract:
+            emit:
+              titleTemplate: "HealthCare.gov Marketplace Counties"
+              sections:
+                - arrayPath: counties
+                  filter: { any: [ { field: fips, op: truthy }, { field: name, op: truthy } ] }
+                  limit: 25
+                  failIfEmptyRows: true
+                  itemVars:
+                    fips: { paths: [ fips ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+                    state: { paths: [ state ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    zip: { paths: [ zipcode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                  columns:
+                    - { header: FIPS, template: "`{fips}`" }
+                    - { header: County, template: "{name}" }
+                    - { header: State, template: "{state}" }
+                    - { header: ZIP, template: "{zip}" }
+                  keepEmptyRecordFields: true
+                  recordFields: { fips: "{fips}", name: "{name}", state: "{state}", zipcode: "{zip}" }
+              pagination: { totalPath: counties }
   - match:
       hosts:
         - marketplace.api.healthcare.gov
@@ -43,8 +137,102 @@ routes:
       method: GET
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/healthcare_marketplace_json
-    justification: "Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback."
+    dslV2:
+      defaults:
+        guard: { rejectJsonError: true }
+        source: { kind: json }
+      variants:
+        - when: { nonEmptyArray: plans }
+          extract:
+            emit:
+              titleTemplate: "HealthCare.gov Marketplace Plans"
+              sections:
+                - arrayPath: plans
+                  filter: { any: [ { field: id, op: truthy }, { field: name, op: truthy } ] }
+                  limit: 25
+                  failIfEmptyRows: true
+                  itemVars:
+                    id: { paths: [ id ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 200 } ] }
+                    metal: { paths: [ metal_level ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+                    ptype: { paths: [ type ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+                    issuer: { paths: [ issuer.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+                    prem: { paths: [ premium ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
+                    credit: { paths: [ premium_w_credit ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
+                    shown: { coalesceVars: [ credit, prem ] }
+                    link: { paths: [ benefits_url, brochure_url ], requireHttps: true }
+                  columns:
+                    - { header: Plan ID, template: "`{id}`" }
+                    - { header: Plan Name, template: "{name}" }
+                    - { header: Issuer, template: "{issuer}" }
+                    - { header: Metal, template: "{metal}" }
+                    - { header: Type, template: "{ptype}" }
+                    - { header: Premium, template: "{shown}" }
+                  collectLinkVars: [ link ]
+                  keepEmptyRecordFields: true
+                  recordFields: { id: "{id}", name: "{name}", issuer: "{issuer}", metalLevel: "{metal}", planType: "{ptype}", premium: "{prem}", premiumWithCredit: "{credit}" }
+              pagination: { totalPath: plans }
+        - when: { nonEmptyObjectPaths: [ plan ] }
+          extract:
+            guard: { rejectJsonError: true, requireVars: [ title ] }
+            vars:
+              id: { paths: [ plan.id ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              name: { paths: [ plan.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 200 } ] }
+              metal: { paths: [ plan.metal_level ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+              ptype: { paths: [ plan.type ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+              prem: { paths: [ plan.premium ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 24 } ] }
+              title: { coalesceVars: [ name, id ] }
+            emit:
+              titleTemplate: "{title}"
+              bullets:
+                - { label: Plan ID, template: "`{id}`", whenVar: id }
+                - { label: Metal Level, template: "{metal}", whenVar: metal }
+                - { label: Plan Type, template: "{ptype}", whenVar: ptype }
+                - { label: Premium, template: "${prem}", whenVar: prem }
+              keepEmptyRecordFields: true
+              recordFields: { id: "{id}", name: "{name}", metalLevel: "{metal}", planType: "{ptype}", premium: "{prem}" }
+        - when: { nonEmptyArray: states }
+          extract:
+            emit:
+              titleTemplate: "HealthCare.gov Marketplace States"
+              sections:
+                - arrayPath: states
+                  filter: { any: [ { field: abbrev, op: truthy }, { field: name, op: truthy } ] }
+                  limit: 25
+                  failIfEmptyRows: true
+                  itemVars:
+                    abbr: { paths: [ abbrev ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+                    model: { paths: [ marketplace_model ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                  columns:
+                    - { header: State, template: "{abbr}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Model, template: "{model}" }
+                  keepEmptyRecordFields: true
+                  recordFields: { abbrev: "{abbr}", name: "{name}", marketplaceModel: "{model}" }
+              pagination: { totalPath: states }
+        - when: { nonEmptyArray: counties }
+          extract:
+            emit:
+              titleTemplate: "HealthCare.gov Marketplace Counties"
+              sections:
+                - arrayPath: counties
+                  filter: { any: [ { field: fips, op: truthy }, { field: name, op: truthy } ] }
+                  limit: 25
+                  failIfEmptyRows: true
+                  itemVars:
+                    fips: { paths: [ fips ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    name: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+                    state: { paths: [ state ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    zip: { paths: [ zipcode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                  columns:
+                    - { header: FIPS, template: "`{fips}`" }
+                    - { header: County, template: "{name}" }
+                    - { header: State, template: "{state}" }
+                    - { header: ZIP, template: "{zip}" }
+                  keepEmptyRecordFields: true
+                  recordFields: { fips: "{fips}", name: "{name}", state: "{state}", zipcode: "{zip}" }
+              pagination: { totalPath: counties }
 htmlRoutes:
   - id: healthcare-gov-marketplace
     match:

@@ -1,5 +1,31 @@
 [
   {
+    "fixture": "counties.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HealthCare.gov Marketplace Counties",
+      "markdown": "# HealthCare.gov Marketplace Counties\n\n| FIPS | County | State | ZIP |\n| --- | --- | --- | --- |\n| `37057` | Davidson County | NC | 27360 |\n| `37151` | Randolph County | NC | - |",
+      "records": [
+        {
+          "fips": "37057",
+          "name": "Davidson County",
+          "state": "NC",
+          "zipcode": "27360"
+        },
+        {
+          "fips": "37151",
+          "name": "Randolph County",
+          "state": "NC",
+          "zipcode": ""
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -61,5 +87,92 @@
     "fixture": "help-page-html.json",
     "case": "negative:maintenance",
     "ok": false
+  },
+  {
+    "fixture": "plan-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Blue Advantage Silver 3500",
+      "markdown": "# Blue Advantage Silver 3500\n\n- **Plan ID**: `11512NC0100020`\n- **Metal Level**: Silver\n- **Plan Type**: EPO\n- **Premium**: $412.5",
+      "records": [
+        {
+          "id": "11512NC0100020",
+          "metalLevel": "Silver",
+          "name": "Blue Advantage Silver 3500",
+          "planType": "EPO",
+          "premium": "412.5"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "plans-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HealthCare.gov Marketplace Plans",
+      "markdown": "# HealthCare.gov Marketplace Plans\n\n| Plan ID | Plan Name | Issuer | Metal | Type | Premium |\n| --- | --- | --- | --- | --- | --- |\n| `11512NC0100020` | Blue Advantage Silver 3500 | Blue Cross and Blue Shield of North Carolina | Silver | EPO | 124.2 |\n| `54332NC0040007` | Ambetter \\[Balanced\\] Care 11 | Ambetter of North Carolina Inc. | Gold | HMO | 530 |\n| `77777NC0000001` | - | - | Bronze | - | - |",
+      "links": [
+        "https://www.bluecrossnc.com/plans/2026/silver-3500",
+        "https://www.ambetterofnorthcarolina.com/brochure.pdf"
+      ],
+      "records": [
+        {
+          "id": "11512NC0100020",
+          "issuer": "Blue Cross and Blue Shield of North Carolina",
+          "metalLevel": "Silver",
+          "name": "Blue Advantage Silver 3500",
+          "planType": "EPO",
+          "premium": "412.5",
+          "premiumWithCredit": "124.2"
+        },
+        {
+          "id": "54332NC0040007",
+          "issuer": "Ambetter of North Carolina Inc.",
+          "metalLevel": "Gold",
+          "name": "Ambetter [Balanced] Care 11",
+          "planType": "HMO",
+          "premium": "530",
+          "premiumWithCredit": ""
+        },
+        {
+          "id": "77777NC0000001",
+          "issuer": "",
+          "metalLevel": "Bronze",
+          "name": "",
+          "planType": "",
+          "premium": "",
+          "premiumWithCredit": ""
+        }
+      ],
+      "total": 4,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "states.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HealthCare.gov Marketplace States",
+      "markdown": "# HealthCare.gov Marketplace States\n\n| State | Name | Model |\n| --- | --- | --- |\n| NC | North Carolina | FFM |\n| CA | California | SBM |",
+      "records": [
+        {
+          "abbrev": "NC",
+          "marketplaceModel": "FFM",
+          "name": "North Carolina"
+        },
+        {
+          "abbrev": "CA",
+          "marketplaceModel": "SBM",
+          "name": "California"
+        }
+      ],
+      "total": 3,
+      "returned": 2,
+      "truncated": true
+    }
   }
 ]

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync }
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { build, stop as stopEsbuild } from 'esbuild';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
 import { createNodeWasmPlugin, createWorkerdWasmExternalPlugin } from './esbuild-wasm-plugin.mjs';
 import { buildWorkerdBundle } from '../test/e2e-wave2/harness.mjs';
@@ -192,11 +192,11 @@ try {
   const buildTasks = [];
   if (!wave2Only) {
     buildTasks.push(
-      ...activeSpecs.map(([entry, outName]) => buildNodeTestBundle(entry, join(dir, outName))),
+      ...activeSpecs.map(([entry, outName]) => () => buildNodeTestBundle(entry, join(dir, outName))),
       ...(filterSubstr
         ? []
         : [
-            build({
+            () => build({
               entryPoints: ['test/workerd-harness-entry.ts'],
               bundle: true,
               platform: 'neutral',
@@ -212,10 +212,20 @@ try {
     );
   }
   if (wave2TestFiles.length > 0) {
-    buildTasks.push(buildWorkerdBundle(wave2Outfile));
+    buildTasks.push(() => buildWorkerdBundle(wave2Outfile));
   }
 
-  await Promise.all(buildTasks);
+  // Bounded build concurrency, then stop the esbuild service. Started all at once, the ~88 bundles (each with the hub
+  // source, the WASM glue and, under --coverage, inline source maps and no tree shaking) took the esbuild process to
+  // ~9 GiB, and it kept ~2.6 GiB for the whole test run. On a 16 GiB CI runner that left ~1.2 GiB free before the
+  // first test file started, and the runner was shut down mid-suite ("lost communication").
+  const buildQueue = [...buildTasks];
+  await Promise.all(
+    Array.from({ length: Math.min(4, buildQueue.length) }, async () => {
+      while (buildQueue.length > 0) await buildQueue.shift()();
+    }),
+  );
+  await stopEsbuild();
 
   const covDir = join(dir, 'v8-coverage');
   if (coverageEnabled && !wave2Only) {

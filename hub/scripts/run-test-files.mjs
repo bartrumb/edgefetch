@@ -44,6 +44,17 @@ function sessionProcesses(sid) {
   }
 }
 
+function printTopHostProcesses(n) {
+  if (isWin) return;
+  try {
+    const top = execFileSync('ps', ['-eo', 'pid=,ppid=,rss=,args=', '--sort=-rss'], { encoding: 'utf8', timeout: 5_000 });
+    console.log(`[test-runner] host processes using the most memory (pid, ppid, rss KiB, command):`);
+    for (const line of top.split('\n').slice(0, n)) console.log(`[test-runner]   ${line.trim().slice(0, 160)}`);
+  } catch {
+    // ps unavailable.
+  }
+}
+
 function killTree(pid, procs = []) {
   if (isWin) {
     try {
@@ -82,6 +93,7 @@ export async function runTestFiles({ label, files, concurrency, env, fileTimeout
   console.log(
     `[test-runner] ${label}: ${files.length} file(s), concurrency ${concurrency}, per-file limit ${fmtSecs(fileTimeoutMs)}; ${hostStats()}`,
   );
+  printTopHostProcesses(3);
 
   const heartbeat = setInterval(() => {
     const parts = [...running.values()].map((r) => {
@@ -106,6 +118,8 @@ export async function runTestFiles({ label, files, concurrency, env, fileTimeout
       const rssKiB = sessionProcesses(r.pid).reduce((sum, p) => sum + p.rssKiB, 0);
       if (!worst || rssKiB > worst.rssKiB) worst = { r, rssKiB };
     }
+    // The memory may be held outside the test files (it was: an idle esbuild service), so show the host's top users.
+    printTopHostProcesses(8);
     worst?.r.abort?.(
       'LOW MEMORY',
       `holds ${(worst.rssKiB / 1024).toFixed(0)} MiB with ${hostStats()} (floor ${(lowMemFloor / GiB).toFixed(2)} GiB)`,

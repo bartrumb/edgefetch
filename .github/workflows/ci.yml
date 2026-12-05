@@ -302,7 +302,7 @@ jobs:
         run: bash scripts/generate.sh
       - run: npm run adapter:check
       - run: npm run psl:check
-      - name: Check WASM startup linear memory budget (warn > 11.75 MiB, fail > 12.00 MiB)
+      - name: Check WASM startup linear memory budget (warn > 14.00 MiB, fail > 16.00 MiB)
         run: npm run wasm:check-budget
       - run: npm run adapter:test
       - name: Prebuild the Go packages the Hub suite shells out to

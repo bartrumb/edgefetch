@@ -2,7 +2,7 @@
  * Signed, Versioned Adapter Pack WebCrypto Verifier & Dark-Gated Loader (`hub/src/pack-verify.ts`).
  *
  * Enforces `docs/adapters/PACKS-RFC.md`:
- *  - Zero Go stdlib `crypto/*` in `edgefetch-core.wasm` (`<= 12.00 MiB` WASM linearMemory invariant):
+ *  - Zero Go stdlib `crypto/*` in `edgefetch-core.wasm` (`<= 16.00 MiB` WASM linearMemory invariant):
  *    Ed25519 signature verification (`crypto.subtle.verify('Ed25519', ...)`), SHA-256 digest verification
  *    (`crypto.subtle.digest('SHA-256', ...)`), and bounded `<= 8 MiB` streaming gzip decompression
  *    (`DecompressionStream('gzip')`) run in thin WebCrypto platform glue BEFORE any JSON parsing or WASM call.

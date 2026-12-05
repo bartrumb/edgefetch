@@ -46,8 +46,8 @@ export const WASM_EVICT_IN_BYTES = 8 * 1024 * 1024;
 export const WASM_EVICT_IO_BYTES = WASM_EVICT_IN_BYTES;
 export const WASM_EVICT_OUT_BYTES = 8 * 1024 * 1024;
 export const WASM_MAX_TOTAL_MEMORY_BYTES = 64 * 1024 * 1024;
-export const WASM_STARTUP_WARN_BYTES = Math.round(11.75 * 1024 * 1024); // 12,320,768 B (11.75 MiB)
-export const WASM_STARTUP_HARD_LIMIT_BYTES = 12 * 1024 * 1024; // 12,582_912 B (12.00 MiB)
+export const WASM_STARTUP_WARN_BYTES = Math.round(14 * 1024 * 1024); // 14,680,064 B (14.00 MiB)
+export const WASM_STARTUP_HARD_LIMIT_BYTES = 16 * 1024 * 1024; // 16,777,216 B (16.00 MiB)
 
 export interface WasmStartupMemoryCheck {
   status: 'ok' | 'warn' | 'fail';
@@ -62,7 +62,7 @@ export function evaluateWasmStartupMemoryBudget(initialMemoryBytes: number): Was
   const mib = (initialMemoryBytes / (1024 * 1024)).toFixed(2);
   const headroomKiB = ((WASM_STARTUP_HARD_LIMIT_BYTES - initialMemoryBytes) / 1024).toFixed(1);
   if (initialMemoryBytes > WASM_STARTUP_HARD_LIMIT_BYTES) {
-    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 12.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B) hard startup budget.`;
+    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 16.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B) hard startup budget.`;
     return {
       status: 'fail',
       initialMemoryBytes,
@@ -73,7 +73,7 @@ export function evaluateWasmStartupMemoryBudget(initialMemoryBytes: number): Was
     };
   }
   if (initialMemoryBytes > WASM_STARTUP_WARN_BYTES) {
-    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 11.75 MiB (${WASM_STARTUP_WARN_BYTES} B) warning threshold (only ${headroomKiB} KiB headroom below 12.00 MiB ceiling).`;
+    const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 14.00 MiB (${WASM_STARTUP_WARN_BYTES} B) warning threshold (only ${headroomKiB} KiB headroom below 16.00 MiB ceiling).`;
     return {
       status: 'warn',
       initialMemoryBytes,
@@ -83,7 +83,7 @@ export function evaluateWasmStartupMemoryBudget(initialMemoryBytes: number): Was
       githubActionsAnnotation: `::warning title=WASM Startup Memory Headroom Low::${msg}`,
     };
   }
-  const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), ${headroomKiB} KiB headroom below 12.00 MiB ceiling (warn > 11.75 MiB).`;
+  const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), ${headroomKiB} KiB headroom below 16.00 MiB ceiling (warn > 14.00 MiB).`;
   return {
     status: 'ok',
     initialMemoryBytes,

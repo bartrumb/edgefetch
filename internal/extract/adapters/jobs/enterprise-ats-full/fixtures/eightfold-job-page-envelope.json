@@ -1,0 +1,19 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://acme.eightfold.ai/careers/job/77001",
+  "expectedFetchUrl": "https://acme.eightfold.ai/api/pcsx/position_details?position_id=77001",
+  "mockPayload": "{\"status\":200,\"data\":{\"name\":\"\",\"title\":\"Site Reliability Engineer Job Details\",\"department\":\"Infrastructure\",\"locations\":[\"Remote, US\",\"\",\"Denver, CO\"],\"workLocationOption\":\"remote_local\",\"postedTs\":\"1764000000\",\"positionUrl\":\"/careers/job/77001\",\"description\":\"<h2>About</h2><ul><li>Operate Kubernetes fleets</li><li>Own incident response</li></ul>\"}}",
+  "expectTitleIncludes": "Site Reliability Engineer",
+  "expectMarkdownIncludes": [
+    "Infrastructure",
+    "Denver, CO"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-json",
+      "status": 200,
+      "payload": "{}"
+    }
+  ]
+}

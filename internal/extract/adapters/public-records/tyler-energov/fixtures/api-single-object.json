@@ -1,0 +1,18 @@
+{
+  "adapterId": "tyler-energov",
+  "mode": "twin",
+  "inputUrl": "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/cases/case/xyz",
+  "expectedFetchUrl": "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/cases/case/xyz",
+  "mockPayload": "{\"CaseNumber\":\"ENF26-0050\",\"CaseType\":\"Enforcement\",\"CaseStatus\":\"Pending\",\"AddressDisplay\":\"50 Shore Blvd\"}",
+  "expectTitleIncludes": "EnerGov: ENF26-0050",
+  "expectMarkdownIncludes": [
+    "Enforcement"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NotFound\",\"message\":\"Not found\"}}"
+    }
+  ]
+}

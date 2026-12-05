@@ -1,0 +1,23 @@
+{
+  "adapterId": "municipal-cms-pack",
+  "mode": "html",
+  "inputUrl": "https://www.culvercity.gov/Services/Library",
+  "mockPayload": "<!doctype html><html><head><title>Exampleton Library</title><meta name=\"generator\" content=\"visionInternet\"></head><body><article><h2>Library Hours</h2><p>The Exampleton public library is open every weekday from nine in the morning until eight in the evening, and on Saturdays until five.</p><a href=\"/library/events\">Library events</a></article></body></html>",
+  "expectTitleIncludes": "Exampleton Library",
+  "expectMarkdownIncludes": [
+    "opencities",
+    "Library Hours"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

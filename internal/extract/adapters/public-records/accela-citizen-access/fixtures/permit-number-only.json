@@ -1,0 +1,24 @@
+{
+  "adapterId": "accela-citizen-access",
+  "mode": "html",
+  "inputUrl": "https://aca-prod.accela.com/EXAMPLECITY/Cap/CapDetail.aspx?Module=Building&TabName=Building&agencyCode=EXAMPLECITY&capID1=REC26&capID2=00000&capID3=00ABC",
+  "mockPayload": "<!doctype html><html><head><title>Accela Citizen Access</title></head><body><form id=\"aspnetForm\"><span id=\"ctl00_PlaceHolderMain_lblPermitNumber\"> BLD-2026-00417 </span><span id=\"ctl00_PlaceHolderMain_lblRecordStatus\">Issued &amp; Active</span><span id=\"ctl00_PlaceHolderMain_lblExpirationDate\">12/31/2027</span><div id=\"ctl00_PlaceHolderMain_divWorkLocation\"><div>450 Example Ave</div><div>Example City, CA 90001</div></div><div id=\"ctl00_PlaceHolderMain_divDocumentlist\"><table><tr><td><a href=\"/EXAMPLECITY/Cap/Document.aspx?docId=11\">Plan Set.pdf</a></td></tr><tr><td><a href=\"https://aca-prod.accela.com/EXAMPLECITY/Cap/Document.aspx?docId=12\">Permit Card.pdf</a></td></tr><tr><td><a href=\"javascript:void(0)\">Upload</a></td></tr></table></div></form></body></html>",
+  "expectTitleIncludes": "BLD-2026-00417",
+  "expectMarkdownIncludes": [
+    "BLD-2026-00417",
+    "450 Example Ave"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "message-bar-shell",
+      "payload": "<!doctype html><html><head><title>Accela Citizen Access</title></head><body><h1>Message Bar</h1><div id=\"ctl00_PlaceHolderMain_divWorkLocation\">Somewhere</div><p>Accela Citizen Access home.</p></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "junar-tyler-data",
+  "mode": "twin",
+  "inputUrl": "https://demo.junar.com/api/v2/datastreams/TRAFFIC-COUNTS/",
+  "expectedFetchUrl": "https://demo.junar.com/api/v2/datastreams/TRAFFIC-COUNTS/",
+  "mockPayload": "{\"guid\":\"TRAFFIC-COUNTS\",\"title\":null,\"result\":{\"fArray\":[]}}",
+  "expectTitleIncludes": "TRAFFIC-COUNTS",
+  "expectMarkdownIncludes": [
+    "TRAFFIC-COUNTS"
+  ],
+  "negativeCases": []
+}

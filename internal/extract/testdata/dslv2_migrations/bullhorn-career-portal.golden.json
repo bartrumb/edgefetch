@@ -1,0 +1,143 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bullhorn Career Portal (public-rest33) — Open Jobs",
+      "markdown": "# Bullhorn Career Portal (public-rest33) — Open Jobs\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| Registered Nurse - ICU | Healthcare | Denver, CO, United States | Contract | 2026-11-20 |\n| Clinical Informatics Analyst | Health IT | Austin, TX, United States | Full-Time | 2026-11-21 |",
+      "records": [
+        {
+          "datePosted": "2026-11-20",
+          "department": "Healthcare",
+          "employmentType": "Contract",
+          "id": "10421",
+          "location": "Denver, CO, United States",
+          "title": "Registered Nurse - ICU"
+        },
+        {
+          "datePosted": "2026-11-21",
+          "department": "Health IT",
+          "employmentType": "Full-Time",
+          "id": "10422",
+          "location": "Austin, TX, United States",
+          "title": "Clinical Informatics Analyst"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:bad-corp-token",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-results-json",
+    "ok": false
+  },
+  {
+    "fixture": "joborder-entity.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Registered Nurse - ICU",
+      "publishedTime": "2026-11-20",
+      "markdown": "# Registered Nurse - ICU\n\n- **Category**: Healthcare\n- **Location**: Denver, CO, United States\n- **Employment Type**: Contract\n- **Published**: 2026-11-20\n\n## Description\n\nProvide **critical care** nursing for a 24-bed intensive care unit.\n\n- Three 12-hour shifts\n- BLS and ACLS required\n\n[Apply online](https://public-rest33.bullhornstaffing.com/apply/10421)",
+      "records": [
+        {
+          "datePosted": "2026-11-20",
+          "employmentType": "Contract",
+          "id": "10421",
+          "location": "Denver, CO, United States",
+          "title": "Registered Nurse - ICU"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "joborder-entity.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "joborder-entity.json",
+    "case": "negative:bad-corp-token",
+    "ok": false
+  },
+  {
+    "fixture": "joborder-entity.json",
+    "case": "negative:entity-without-title",
+    "ok": false
+  },
+  {
+    "fixture": "joborder-search-mixed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bullhorn Career Portal (public-rest91) — Open Jobs",
+      "markdown": "# Bullhorn Career Portal (public-rest91) — Open Jobs\n\nShowing 4 of 50 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| Forklift Operator | Warehouse | CA | Temp | 2026-11-20 |\n| Payroll Specialist | - | Toronto, ON | Direct Hire | 2026-11-21 |\n| Line Cook \\| Evenings | - | Halifax, NS, Canada | - | - |\n| Data Entry Clerk | - | - | - | - |",
+      "records": [
+        {
+          "datePosted": "2026-11-20",
+          "department": "Warehouse",
+          "employmentType": "Temp",
+          "id": "20001",
+          "location": "CA",
+          "title": "Forklift Operator"
+        },
+        {
+          "datePosted": "2026-11-21",
+          "employmentType": "Direct Hire",
+          "id": "20002",
+          "location": "Toronto, ON",
+          "title": "Payroll Specialist"
+        },
+        {
+          "id": "20005",
+          "location": "Halifax, NS, Canada",
+          "title": "Line Cook | Evenings"
+        },
+        {
+          "id": "20006",
+          "title": "Data Entry Clerk"
+        }
+      ],
+      "total": 50,
+      "returned": 4,
+      "truncated": true,
+      "nextCursor": "4"
+    }
+  },
+  {
+    "fixture": "joborder-search-mixed.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "joborder-search-mixed.json",
+    "case": "negative:empty-results-json",
+    "ok": false
+  }
+]

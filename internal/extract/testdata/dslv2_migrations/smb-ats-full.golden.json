@@ -1,0 +1,257 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Manatal — Open Roles",
+      "markdown": "# Manatal — Open Roles\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| Senior Backend Engineer | Manatal | Bangkok, Thailand (Remote) | Full-time | 2026-11-15 |\n| Product Designer | Manatal | Remote, Global (Remote) | Full-time | 2026-11-16 |",
+      "records": [
+        {
+          "company": "Manatal",
+          "datePosted": "2026-11-15",
+          "employmentType": "Full-time",
+          "id": "2883259",
+          "location": "Bangkok, Thailand (Remote)",
+          "title": "Senior Backend Engineer"
+        },
+        {
+          "company": "Manatal",
+          "datePosted": "2026-11-16",
+          "employmentType": "Full-time",
+          "id": "2883260",
+          "location": "Remote, Global (Remote)",
+          "title": "Product Designer"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-results-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:homerun-404-redirect-shell",
+    "ok": false
+  },
+  {
+    "fixture": "freshteam-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SMB ATS Open Roles",
+      "markdown": "# SMB ATS Open Roles\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Customer Success Lead](https://examplecorp.freshteam.com/jobs/abc/customer-success-lead) | Support | Chennai | Full Time | 2026-11-01 |\n| [QA Engineer \\| Automation](https://examplecorp.freshteam.com/jobs/def/qa-engineer) | Example Corp | Pune | - | 2026-11-03 |",
+      "links": [
+        "https://examplecorp.freshteam.com/jobs/abc/customer-success-lead",
+        "https://examplecorp.freshteam.com/jobs/def/qa-engineer"
+      ],
+      "records": [
+        {
+          "company": "Support",
+          "datePosted": "2026-11-01",
+          "employmentType": "Full Time",
+          "location": "Chennai",
+          "title": "Customer Success Lead",
+          "url": "https://examplecorp.freshteam.com/jobs/abc/customer-success-lead"
+        },
+        {
+          "company": "Example Corp",
+          "datePosted": "2026-11-03",
+          "location": "Pune",
+          "title": "QA Engineer | Automation",
+          "url": "https://examplecorp.freshteam.com/jobs/def/qa-engineer"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "freshteam-json.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "freshteam-json.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "manatal-board-no-org.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "acme-labs — Open Roles",
+      "markdown": "# acme-labs — Open Roles\n\nShowing 1 of 1 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Lab Technician](https://jobs.manatal.com/acme-labs/jobs/ZZ9) | - | Kenya | - | - |",
+      "links": [
+        "https://jobs.manatal.com/acme-labs/jobs/ZZ9"
+      ],
+      "records": [
+        {
+          "id": "9",
+          "location": "Kenya",
+          "title": "Lab Technician",
+          "url": "https://jobs.manatal.com/acme-labs/jobs/ZZ9"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "manatal-board-no-org.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "manatal-board-slug.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Corp — Open Roles",
+      "markdown": "# Example Corp — Open Roles\n\nShowing 3 of 60 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Talent Partner](https://jobs.manatal.com/examplecorp/jobs/AAA111) | - | Singapore | Contract | 2026-11-16 |\n| [Office Manager](https://jobs.manatal.com/examplecorp/jobs/BBB%20222) | Example Corp | Kuala Lumpur, Selangor, Malaysia | - | 2026-11-12 |\n| Support Engineer | Example Corp | Remote | - | - |",
+      "links": [
+        "https://jobs.manatal.com/examplecorp/jobs/AAA111",
+        "https://jobs.manatal.com/examplecorp/jobs/BBB%20222"
+      ],
+      "records": [
+        {
+          "datePosted": "2026-11-16",
+          "employmentType": "Contract",
+          "id": "1",
+          "location": "Singapore",
+          "title": "Talent Partner",
+          "url": "https://jobs.manatal.com/examplecorp/jobs/AAA111"
+        },
+        {
+          "company": "Example Corp",
+          "datePosted": "2026-11-12",
+          "id": "2",
+          "location": "Kuala Lumpur, Selangor, Malaysia",
+          "title": "Office Manager",
+          "url": "https://jobs.manatal.com/examplecorp/jobs/BBB%20222"
+        },
+        {
+          "company": "Example Corp",
+          "id": "3",
+          "location": "Remote",
+          "title": "Support Engineer"
+        }
+      ],
+      "total": 60,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "https://api.manatal.com/open/v3/career-page/examplecorp/jobs/?page=2"
+    }
+  },
+  {
+    "fixture": "manatal-board-slug.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "manatal-board-slug.json",
+    "case": "negative:empty-results-json",
+    "ok": false
+  },
+  {
+    "fixture": "manatal-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senior Backend Engineer — Example Corp",
+      "author": "Example Corp",
+      "publishedTime": "2026-11-15",
+      "markdown": "# Senior Backend Engineer — Example Corp\n\n- **Company**: Example Corp\n- **Location**: Bangkok, Thailand (Remote)\n- **Contract**: Full-time\n- **Posted**: 2026-11-15\n\n## Description\n\nBuild *scalable* recruitment APIs.\n\n- Go\n- Python",
+      "records": [
+        {
+          "company": "Example Corp",
+          "datePosted": "2026-11-15",
+          "employmentType": "Full-time",
+          "location": "Bangkok, Thailand (Remote)",
+          "title": "Senior Backend Engineer"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "manatal-detail.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "manatal-detail.json",
+    "case": "negative:not-found-detail",
+    "ok": false
+  },
+  {
+    "fixture": "zoho-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SMB ATS Open Roles",
+      "markdown": "# SMB ATS Open Roles\n\nShowing 2 of 2 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Recruitment Coordinator](https://examplecorp.zohorecruit.com/jobs/Careers/501) | Example Recruit | Austin | Full time | 2026-10-30 |\n| Payroll Analyst | - | Remote | Contract | - |",
+      "links": [
+        "https://examplecorp.zohorecruit.com/jobs/Careers/501"
+      ],
+      "records": [
+        {
+          "company": "Example Recruit",
+          "datePosted": "2026-10-30",
+          "employmentType": "Full time",
+          "location": "Austin",
+          "title": "Recruitment Coordinator",
+          "url": "https://examplecorp.zohorecruit.com/jobs/Careers/501"
+        },
+        {
+          "employmentType": "Contract",
+          "location": "Remote",
+          "title": "Payroll Analyst"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "zoho-json.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "zoho-json.json",
+    "case": "negative:empty-data",
+    "ok": false
+  },
+  {
+    "fixture": "zoho-json.json",
+    "case": "negative:invalid-token",
+    "ok": false
+  }
+]

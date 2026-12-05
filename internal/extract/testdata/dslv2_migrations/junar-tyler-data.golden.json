@@ -1,0 +1,436 @@
+[
+  {
+    "fixture": "catalog-results.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Data Catalog (data.tylertech.com)",
+      "markdown": "# Open Data Catalog (data.tylertech.com)\n\n| Dataset | ID | Type |\n|---|---|---|\n| Building Permits | abcd-1234 | dataset |\n| Restaurant Inspections \\| 2026 | efgh-5678 | datastream |\n| Crime Map | ijkl-9012 | map |\n| Building Permits | abcd-1234 | dataset |",
+      "links": [
+        "https://data.tylertech.com/d/abcd-1234",
+        "https://data.tylertech.com/d/efgh-5678"
+      ],
+      "records": [
+        {
+          "id": "abcd-1234",
+          "source": "junar-tyler-data",
+          "title": "Building Permits",
+          "type": "dataset",
+          "url": "https://data.tylertech.com/d/abcd-1234"
+        },
+        {
+          "id": "efgh-5678",
+          "source": "junar-tyler-data",
+          "title": "Restaurant Inspections | 2026",
+          "url": "https://data.tylertech.com/d/efgh-5678"
+        },
+        {
+          "id": "ijkl-9012",
+          "source": "junar-tyler-data",
+          "title": "Crime Map",
+          "type": "map"
+        },
+        {
+          "id": "abcd-1234",
+          "source": "junar-tyler-data",
+          "title": "Building Permits",
+          "type": "dataset",
+          "url": "https://data.tylertech.com/d/abcd-1234"
+        }
+      ],
+      "total": 340,
+      "returned": 4,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "catalog-results.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-results.json",
+    "case": "negative:unnamed-results",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-results.json",
+    "case": "negative:no-known-shape",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-results.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-single-result.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Water Quality Samples",
+      "markdown": "# Water Quality Samples\n\n| Dataset | ID | Type |\n|---|---|---|\n| Water Quality Samples | wq-0001 | datastream |",
+      "links": [
+        "https://data.tylertech.com/d/wq-0001"
+      ],
+      "records": [
+        {
+          "id": "wq-0001",
+          "source": "junar-tyler-data",
+          "title": "Water Quality Samples",
+          "url": "https://data.tylertech.com/d/wq-0001"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "datastream-guid-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "TRAFFIC-COUNTS",
+      "markdown": "# TRAFFIC-COUNTS\n\n| Dataset | ID | Type |\n|---|---|---|\n| TRAFFIC-COUNTS | TRAFFIC-COUNTS | datastream |",
+      "records": [
+        {
+          "id": "TRAFFIC-COUNTS",
+          "source": "junar-tyler-data",
+          "title": "TRAFFIC-COUNTS",
+          "url": "https://demo.junar.com/api/v2/datastreams/TRAFFIC-COUNTS/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "datastream-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Parks Locations",
+      "markdown": "# Parks Locations\n\n| Dataset | ID | Type |\n|---|---|---|\n| Parks Locations | PARKS-LOCATIONS | datastream |",
+      "records": [
+        {
+          "description": "All municipal parks with addresses and amenities.",
+          "id": "PARKS-LOCATIONS",
+          "source": "junar-tyler-data",
+          "title": "Parks Locations",
+          "url": "https://demo.junar.com/api/v2/datastreams/PARKS-LOCATIONS/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "datastream-single.json",
+    "case": "negative:blank-title-and-guid",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Business Registry 2018",
+      "description": "Active business registry dataset for City of Palo Alto.",
+      "markdown": "# Business Registry 2018\n\n- **Platform**: Junar / Tyler Open Data\n\n# Business Registry 2018\n\nActive municipal business registry records published via Junar Open Data portal.\n\n[Download CSV](https://data.paloalto.gov/dataviews/251890/business-registry-2018/data.csv)",
+      "links": [
+        "https://data.paloalto.gov/dataviews/251890/business-registry-2018/data.csv"
+      ],
+      "records": [
+        {
+          "source": "junar-tyler-data",
+          "title": "Download CSV",
+          "url": "https://data.paloalto.gov/dataviews/251890/business-registry-2018/data.csv"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:tyler-login-redirect",
+    "ok": false
+  },
+  {
+    "fixture": "html-datastream-links.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Parking Occupancy Dashboard",
+      "description": "Hourly garage occupancy.",
+      "markdown": "# Parking Occupancy Dashboard\n\n- **Platform**: Junar / Tyler Open Data\n\nGarage occupancy sampled hourly.\n\n[Download CSV](https://data.paloalto.gov/dataviews/300100/parking-occupancy/data.csv) [API \u0026 datastream](https://data.paloalto.gov/datastreams/PARK-OCC/) [Garage list](https://data.paloalto.gov/dataviews/300101/garage-list/) [About](https://data.paloalto.gov/about) [Duplicate](https://data.paloalto.gov/datastreams/PARK-OCC/) [Permit zones](https://data.paloalto.gov/dataviews/300103/permits/)",
+      "links": [
+        "https://data.paloalto.gov/dataviews/300100/parking-occupancy/data.csv",
+        "https://data.paloalto.gov/datastreams/PARK-OCC/",
+        "https://data.paloalto.gov/dataviews/300101/garage-list/",
+        "https://data.paloalto.gov/dataviews/300103/permits/"
+      ],
+      "records": [
+        {
+          "source": "junar-tyler-data",
+          "title": "Download CSV",
+          "url": "https://data.paloalto.gov/dataviews/300100/parking-occupancy/data.csv"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "API \u0026 datastream",
+          "url": "https://data.paloalto.gov/datastreams/PARK-OCC/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Garage list",
+          "url": "https://data.paloalto.gov/dataviews/300101/garage-list/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Permit zones",
+          "url": "https://data.paloalto.gov/dataviews/300103/permits/"
+        }
+      ],
+      "total": 4,
+      "returned": 4
+    }
+  },
+  {
+    "fixture": "html-datatable-thin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Street Sweeping Schedule",
+      "markdown": "# Street Sweeping Schedule\n\n- **Platform**: Junar / Tyler Open Data\n\n| Mon |\n| --- |",
+      "records": [
+        {
+          "source": "junar-tyler-data",
+          "title": "Street Sweeping Schedule",
+          "url": "https://data.paloalto.gov/dataviews/300200/street-sweeping/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback-record.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Data Home",
+      "markdown": "# Open Data Home\n\n- **Platform**: Junar / Tyler Open Data\n\nBrowse published datasets about city services, budgets, utilities and public safety from the Junar portal.\n\n[About the portal](https://data.paloalto.gov/about)",
+      "records": [
+        {
+          "source": "junar-tyler-data",
+          "title": "Open Data Home",
+          "url": "https://data.paloalto.gov/home"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-fallback-record.json",
+    "case": "negative:generic-search-title",
+    "ok": false
+  },
+  {
+    "fixture": "html-fallback-record.json",
+    "case": "negative:thin-no-links",
+    "ok": false
+  },
+  {
+    "fixture": "html-many-links.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "All Junar Dataviews",
+      "markdown": "# All Junar Dataviews\n\n- **Platform**: Junar / Tyler Open Data",
+      "links": [
+        "https://data.paloalto.gov/dataviews/400001/view-1/",
+        "https://data.paloalto.gov/dataviews/400002/view-2/",
+        "https://data.paloalto.gov/dataviews/400003/view-3/",
+        "https://data.paloalto.gov/dataviews/400004/view-4/",
+        "https://data.paloalto.gov/dataviews/400005/view-5/",
+        "https://data.paloalto.gov/dataviews/400006/view-6/",
+        "https://data.paloalto.gov/dataviews/400007/view-7/",
+        "https://data.paloalto.gov/dataviews/400008/view-8/",
+        "https://data.paloalto.gov/dataviews/400009/view-9/",
+        "https://data.paloalto.gov/dataviews/400010/view-10/",
+        "https://data.paloalto.gov/dataviews/400011/view-11/",
+        "https://data.paloalto.gov/dataviews/400012/view-12/",
+        "https://data.paloalto.gov/dataviews/400013/view-13/",
+        "https://data.paloalto.gov/dataviews/400014/view-14/",
+        "https://data.paloalto.gov/dataviews/400015/view-15/",
+        "https://data.paloalto.gov/dataviews/400016/view-16/",
+        "https://data.paloalto.gov/dataviews/400017/view-17/",
+        "https://data.paloalto.gov/dataviews/400018/view-18/",
+        "https://data.paloalto.gov/dataviews/400019/view-19/",
+        "https://data.paloalto.gov/dataviews/400020/view-20/",
+        "https://data.paloalto.gov/dataviews/400021/view-21/",
+        "https://data.paloalto.gov/dataviews/400022/view-22/",
+        "https://data.paloalto.gov/dataviews/400023/view-23/",
+        "https://data.paloalto.gov/dataviews/400024/view-24/",
+        "https://data.paloalto.gov/dataviews/400025/view-25/",
+        "https://data.paloalto.gov/dataviews/400026/view-26/",
+        "https://data.paloalto.gov/dataviews/400027/view-27/",
+        "https://data.paloalto.gov/dataviews/400028/view-28/",
+        "https://data.paloalto.gov/dataviews/400029/view-29/",
+        "https://data.paloalto.gov/dataviews/400030/view-30/"
+      ],
+      "records": [
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 1",
+          "url": "https://data.paloalto.gov/dataviews/400001/view-1/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 2",
+          "url": "https://data.paloalto.gov/dataviews/400002/view-2/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 3",
+          "url": "https://data.paloalto.gov/dataviews/400003/view-3/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 4",
+          "url": "https://data.paloalto.gov/dataviews/400004/view-4/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 5",
+          "url": "https://data.paloalto.gov/dataviews/400005/view-5/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 6",
+          "url": "https://data.paloalto.gov/dataviews/400006/view-6/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 7",
+          "url": "https://data.paloalto.gov/dataviews/400007/view-7/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 8",
+          "url": "https://data.paloalto.gov/dataviews/400008/view-8/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 9",
+          "url": "https://data.paloalto.gov/dataviews/400009/view-9/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 10",
+          "url": "https://data.paloalto.gov/dataviews/400010/view-10/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 11",
+          "url": "https://data.paloalto.gov/dataviews/400011/view-11/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 12",
+          "url": "https://data.paloalto.gov/dataviews/400012/view-12/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 13",
+          "url": "https://data.paloalto.gov/dataviews/400013/view-13/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 14",
+          "url": "https://data.paloalto.gov/dataviews/400014/view-14/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 15",
+          "url": "https://data.paloalto.gov/dataviews/400015/view-15/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 16",
+          "url": "https://data.paloalto.gov/dataviews/400016/view-16/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 17",
+          "url": "https://data.paloalto.gov/dataviews/400017/view-17/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 18",
+          "url": "https://data.paloalto.gov/dataviews/400018/view-18/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 19",
+          "url": "https://data.paloalto.gov/dataviews/400019/view-19/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 20",
+          "url": "https://data.paloalto.gov/dataviews/400020/view-20/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 21",
+          "url": "https://data.paloalto.gov/dataviews/400021/view-21/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 22",
+          "url": "https://data.paloalto.gov/dataviews/400022/view-22/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 23",
+          "url": "https://data.paloalto.gov/dataviews/400023/view-23/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 24",
+          "url": "https://data.paloalto.gov/dataviews/400024/view-24/"
+        },
+        {
+          "source": "junar-tyler-data",
+          "title": "Dataview 25",
+          "url": "https://data.paloalto.gov/dataviews/400025/view-25/"
+        }
+      ],
+      "total": 30,
+      "returned": 25,
+      "truncated": true
+    }
+  }
+]

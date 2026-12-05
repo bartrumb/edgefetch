@@ -1,0 +1,19 @@
+{
+  "adapterId": "smb-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://jobs.manatal.com/acme-labs",
+  "expectedFetchUrl": "https://api.manatal.com/open/v3/career-page/acme-labs/jobs/",
+  "mockPayload": "{\"count\":1,\"next\":null,\"previous\":null,\"results\":[{\"id\":9,\"hash\":\"ZZ9\",\"position_name\":\"Lab Technician\",\"country\":\"Kenya\"}]}",
+  "expectTitleIncludes": "acme-labs — Open Roles",
+  "expectMarkdownIncludes": [
+    "Lab Technician",
+    "Kenya"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    }
+  ]
+}

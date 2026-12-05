@@ -1,0 +1,366 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senior Civil Engineer — County of Los Angeles",
+      "author": "County of Los Angeles",
+      "publishedTime": "2026-11-20",
+      "markdown": "# Senior Civil Engineer — County of Los Angeles\n\n- **Company**: County of Los Angeles\n- **Location**: Los Angeles, CA, US\n- **Employment Type**: FULL_TIME\n- **Posted**: 2026-11-20\n- **URL**: https://www.governmentjobs.com/careers/lacounty/jobs/4567890/senior-civil-engineer\n\n## Description\n\nLead structural design and capital infrastructure inspections for county public works projects.",
+      "links": [
+        "https://www.governmentjobs.com/careers/lacounty/jobs/4567890/senior-civil-engineer"
+      ],
+      "records": [
+        {
+          "company": "County of Los Angeles",
+          "datePosted": "2026-11-20",
+          "employmentType": "FULL_TIME",
+          "location": "Los Angeles, CA, US",
+          "title": "Senior Civil Engineer",
+          "url": "https://www.governmentjobs.com/careers/lacounty/jobs/4567890/senior-civil-engineer"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "json-envelope.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City of Exampleville — NeoGov Jobs",
+      "markdown": "# City of Exampleville — NeoGov Jobs\n\nShowing 5 of 40 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Civil Engineer II](https://www.governmentjobs.com/careers/examplecity/jobs/101/civil-engineer) | Public Works | Exampleville, CA | Full Time | 2026-11-20 |\n| [Senior Librarian](https://www.governmentjobs.com/careers/examplecity/jobs/102) | Library Services | Northside | - | 2026-11-18 |\n| Library Assistant \\| Part-Time | Library Services | Main Branch | Part Time | 2026-11-03 |\n| Park Ranger | - | North Park | - | - |\n| Water Treatment Operator | Utilities | - | - | 2026-01-05 |",
+      "links": [
+        "https://www.governmentjobs.com/careers/examplecity/jobs/101/civil-engineer",
+        "https://www.governmentjobs.com/careers/examplecity/jobs/102"
+      ],
+      "records": [
+        {
+          "company": "Public Works",
+          "datePosted": "2026-11-20",
+          "employmentType": "Full Time",
+          "location": "Exampleville, CA",
+          "title": "Civil Engineer II",
+          "url": "https://www.governmentjobs.com/careers/examplecity/jobs/101/civil-engineer"
+        },
+        {
+          "company": "Library Services",
+          "datePosted": "2026-11-18",
+          "location": "Northside",
+          "title": "Senior Librarian",
+          "url": "https://www.governmentjobs.com/careers/examplecity/jobs/102"
+        },
+        {
+          "company": "Library Services",
+          "datePosted": "2026-11-03",
+          "employmentType": "Part Time",
+          "location": "Main Branch",
+          "title": "Library Assistant | Part-Time"
+        },
+        {
+          "location": "North Park",
+          "title": "Park Ranger"
+        },
+        {
+          "company": "Utilities",
+          "datePosted": "2026-01-05",
+          "title": "Water Treatment Operator"
+        }
+      ],
+      "total": 40,
+      "returned": 5,
+      "truncated": true,
+      "nextCursor": "5"
+    }
+  },
+  {
+    "fixture": "json-envelope.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "json-envelope.json",
+    "case": "negative:api-error",
+    "ok": false
+  },
+  {
+    "fixture": "json-envelope.json",
+    "case": "negative:empty-jobs",
+    "ok": false
+  },
+  {
+    "fixture": "json-root-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NeoGov Public Sector Jobs",
+      "markdown": "# NeoGov Public Sector Jobs\n\nShowing 25 of 27 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Teacher Position 01](https://www.schooljobs.com/careers/exampleisd/jobs/4001) | Example ISD | Lakeside | Full Time | 2026-10-01 |\n| [Teacher Position 02](https://www.schooljobs.com/careers/exampleisd/jobs/4002) | Example ISD | Lakeside | Substitute | 2026-10-02 |\n| [Teacher Position 03](https://www.schooljobs.com/careers/exampleisd/jobs/4003) | Example ISD | Lakeside | Full Time | 2026-10-03 |\n| [Teacher Position 04](https://www.schooljobs.com/careers/exampleisd/jobs/4004) | Example ISD | Lakeside | Substitute | 2026-10-04 |\n| [Teacher Position 05](https://www.schooljobs.com/careers/exampleisd/jobs/4005) | Example ISD | Lakeside | Full Time | 2026-10-05 |\n| [Teacher Position 06](https://www.schooljobs.com/careers/exampleisd/jobs/4006) | Example ISD | Lakeside | Substitute | 2026-10-06 |\n| [Teacher Position 07](https://www.schooljobs.com/careers/exampleisd/jobs/4007) | Example ISD | Lakeside | Full Time | 2026-10-07 |\n| [Teacher Position 08](https://www.schooljobs.com/careers/exampleisd/jobs/4008) | Example ISD | Lakeside | Substitute | 2026-10-08 |\n| [Teacher Position 09](https://www.schooljobs.com/careers/exampleisd/jobs/4009) | Example ISD | Lakeside | Full Time | 2026-10-09 |\n| [Teacher Position 10](https://www.schooljobs.com/careers/exampleisd/jobs/4010) | Example ISD | Lakeside | Substitute | 2026-10-10 |\n| [Teacher Position 11](https://www.schooljobs.com/careers/exampleisd/jobs/4011) | Example ISD | Lakeside | Full Time | 2026-10-11 |\n| [Teacher Position 12](https://www.schooljobs.com/careers/exampleisd/jobs/4012) | Example ISD | Lakeside | Substitute | 2026-10-12 |\n| [Teacher Position 13](https://www.schooljobs.com/careers/exampleisd/jobs/4013) | Example ISD | Lakeside | Full Time | 2026-10-13 |\n| [Teacher Position 14](https://www.schooljobs.com/careers/exampleisd/jobs/4014) | Example ISD | Lakeside | Substitute | 2026-10-14 |\n| [Teacher Position 15](https://www.schooljobs.com/careers/exampleisd/jobs/4015) | Example ISD | Lakeside | Full Time | 2026-10-15 |\n| [Teacher Position 16](https://www.schooljobs.com/careers/exampleisd/jobs/4016) | Example ISD | Lakeside | Substitute | 2026-10-16 |\n| [Teacher Position 17](https://www.schooljobs.com/careers/exampleisd/jobs/4017) | Example ISD | Lakeside | Full Time | 2026-10-17 |\n| [Teacher Position 18](https://www.schooljobs.com/careers/exampleisd/jobs/4018) | Example ISD | Lakeside | Substitute | 2026-10-18 |\n| [Teacher Position 19](https://www.schooljobs.com/careers/exampleisd/jobs/4019) | Example ISD | Lakeside | Full Time | 2026-10-19 |\n| [Teacher Position 20](https://www.schooljobs.com/careers/exampleisd/jobs/4020) | Example ISD | Lakeside | Substitute | 2026-10-20 |\n| [Teacher Position 21](https://www.schooljobs.com/careers/exampleisd/jobs/4021) | Example ISD | Lakeside | Full Time | 2026-10-21 |\n| [Teacher Position 22](https://www.schooljobs.com/careers/exampleisd/jobs/4022) | Example ISD | Lakeside | Substitute | 2026-10-22 |\n| [Teacher Position 23](https://www.schooljobs.com/careers/exampleisd/jobs/4023) | Example ISD | Lakeside | Full Time | 2026-10-23 |\n| [Teacher Position 24](https://www.schooljobs.com/careers/exampleisd/jobs/4024) | Example ISD | Lakeside | Substitute | 2026-10-24 |\n| [Teacher Position 25](https://www.schooljobs.com/careers/exampleisd/jobs/4025) | Example ISD | Lakeside | Full Time | 2026-10-25 |",
+      "links": [
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4001",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4002",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4003",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4004",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4005",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4006",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4007",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4008",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4009",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4010",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4011",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4012",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4013",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4014",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4015",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4016",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4017",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4018",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4019",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4020",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4021",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4022",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4023",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4024",
+        "https://www.schooljobs.com/careers/exampleisd/jobs/4025"
+      ],
+      "records": [
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-01",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 01",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4001"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-02",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 02",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4002"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-03",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 03",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4003"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-04",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 04",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4004"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-05",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 05",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4005"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-06",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 06",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4006"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-07",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 07",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4007"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-08",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 08",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4008"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-09",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 09",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4009"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-10",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 10",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4010"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-11",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 11",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4011"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-12",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 12",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4012"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-13",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 13",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4013"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-14",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 14",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4014"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-15",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 15",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4015"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-16",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 16",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4016"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-17",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 17",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4017"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-18",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 18",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4018"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-19",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 19",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4019"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-20",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 20",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4020"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-21",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 21",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4021"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-22",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 22",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4022"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-23",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 23",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4023"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-24",
+          "employmentType": "Substitute",
+          "location": "Lakeside",
+          "title": "Teacher Position 24",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4024"
+        },
+        {
+          "company": "Example ISD",
+          "datePosted": "2026-10-25",
+          "employmentType": "Full Time",
+          "location": "Lakeside",
+          "title": "Teacher Position 25",
+          "url": "https://www.schooljobs.com/careers/exampleisd/jobs/4025"
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "json-root-array.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "json-root-array.json",
+    "case": "negative:empty-array",
+    "ok": false
+  }
+]

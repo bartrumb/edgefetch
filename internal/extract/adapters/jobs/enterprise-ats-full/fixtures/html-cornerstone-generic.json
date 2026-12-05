@@ -1,0 +1,28 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://acme.csod.com/ux/ats/careersite/4/home/requisition/812?c=acme",
+  "mockPayload": "<!doctype html><html><head><title>Careers</title></head><body><h1 data-automation-id=\"jobTitle\">Clinical Educator</h1><main><h2>Overview</h2><p>Design and deliver clinical onboarding for new nursing staff across three hospital campuses.</p><p><a href=\"/ux/ats/careersite/4/home/requisition/812/apply\">Apply</a></p></main></body></html>",
+  "expectTitleIncludes": "Clinical Educator",
+  "expectMarkdownIncludes": [
+    "clinical onboarding"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    },
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "short-main",
+      "payload": "<!doctype html><html><head><title>Clinical Educator</title></head><body><h1>Clinical Educator</h1><main><p>Short.</p></main></body></html>"
+    }
+  ]
+}

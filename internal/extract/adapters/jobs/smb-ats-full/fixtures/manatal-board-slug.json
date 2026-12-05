@@ -1,0 +1,25 @@
+{
+  "adapterId": "smb-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://jobs.manatal.com/examplecorp",
+  "expectedFetchUrl": "https://api.manatal.com/open/v3/career-page/examplecorp/jobs/",
+  "mockPayload": "{\"count\":60,\"next\":\"https://api.manatal.com/open/v3/career-page/examplecorp/jobs/?page=2\",\"previous\":null,\"results\":[{\"id\":1,\"hash\":\"AAA111\",\"organization_name\":\"\",\"position_name\":\"Talent Partner\",\"location_display\":\"Singapore\",\"is_remote\":false,\"contract_details\":\"Contract\",\"created_at\":\"2026-11-16\"},{\"id\":2,\"hash\":\"BBB 222\",\"organization_name\":\"Example Corp\",\"title\":\"Office Manager\",\"city\":\"Kuala Lumpur\",\"state\":\"Selangor\",\"country\":\"Malaysia\",\"created_at\":\"11/12/2026\"},{\"id\":3,\"organization_name\":\"Example Corp\",\"position_name\":\"Support Engineer\",\"is_remote\":true},{\"id\":4,\"hash\":\"DDD444\",\"position_name\":\"Careers\"}]}",
+  "expectTitleIncludes": "Example Corp — Open Roles",
+  "expectMarkdownIncludes": [
+    "Talent Partner",
+    "Office Manager",
+    "Support Engineer"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "empty-results-json",
+      "status": 200,
+      "payload": "{\"count\":0,\"next\":null,\"previous\":null,\"results\":[]}"
+    }
+  ]
+}

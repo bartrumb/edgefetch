@@ -1,0 +1,222 @@
+[
+  {
+    "fixture": "adp-address-location.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ADP Workforce Now Requisitions (5 total)",
+      "markdown": "# ADP Workforce Now Requisitions (5 total)\n\n| Requisition | ID | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| Staff Accountant | 9201090140011_7 | Springfield, IL | Full-Time | 2026-11-14 |\n| Plant \\| Maintenance Technician | R-77 | Peoria Plant | - | 2026-11-20 |\n| Receptionist | - | - | Part-Time | 2026-11-21 |\n| Analyst | - | - | - | - |",
+      "links": [
+        "https://recruiting.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=00000000-0000-4000-8000-000000000001\u0026lang=en_US"
+      ],
+      "records": [
+        {
+          "datePosted": "2026-11-14",
+          "employmentType": "Full-Time",
+          "id": "9201090140011_7",
+          "location": "Springfield, IL",
+          "title": "Staff Accountant"
+        },
+        {
+          "datePosted": "2026-11-20",
+          "id": "R-77",
+          "location": "Peoria Plant",
+          "title": "Plant | Maintenance Technician"
+        },
+        {
+          "datePosted": "2026-11-21",
+          "employmentType": "Part-Time",
+          "title": "Receptionist"
+        },
+        {
+          "title": "Analyst"
+        }
+      ],
+      "total": 5,
+      "returned": 4,
+      "truncated": true,
+      "nextCursor": "4"
+    }
+  },
+  {
+    "fixture": "adp-address-location.json",
+    "case": "negative:empty-requisitions",
+    "ok": false
+  },
+  {
+    "fixture": "adp-address-location.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "adp-address-location.json",
+    "case": "negative:confirm-message-error",
+    "ok": false
+  },
+  {
+    "fixture": "adp-address-location.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ADP Workforce Now Requisitions (1 total)",
+      "markdown": "# ADP Workforce Now Requisitions (1 total)\n\n| Requisition | ID | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| Director of Individual Giving | 1143 | Highland Park, IL, US | Full-Time | 2026-11-14 |",
+      "links": [
+        "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=7a48330e-b9d5-4122-9051-71a47afa46d5"
+      ],
+      "records": [
+        {
+          "datePosted": "2026-11-14",
+          "employmentType": "Full-Time",
+          "id": "1143",
+          "location": "Highland Park, IL, US",
+          "title": "Director of Individual Giving"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-error-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-requisitions-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-html-shell",
+    "ok": false
+  },
+  {
+    "fixture": "paycom-com-root-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Paycom Open Positions (2 total)",
+      "markdown": "# Paycom Open Positions (2 total)\n\n| Title | Department | Location | URL |\n| --- | --- | --- | --- |\n| Registered Nurse | Clinical | Omaha, NE | https://acme.paycomonline.com/v4/ats/web.php/jobs/ViewJobDetails?job=201 |\n| Medical Assistant | Clinical | Lincoln | - |",
+      "links": [
+        "https://acme.paycomonline.com/v4/ats/web.php/jobs/ViewJobDetails?job=201"
+      ],
+      "records": [
+        {
+          "department": "Clinical",
+          "location": "Omaha, NE",
+          "title": "Registered Nurse",
+          "url": "https://acme.paycomonline.com/v4/ats/web.php/jobs/ViewJobDetails?job=201"
+        },
+        {
+          "department": "Clinical",
+          "location": "Lincoln",
+          "title": "Medical Assistant"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "paycom-com-root-array.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "paycom-com-root-array.json",
+    "case": "negative:results-key-total-below-items",
+    "ok": true,
+    "doc": {
+      "title": "Paycom Open Positions (2 total)",
+      "markdown": "# Paycom Open Positions (2 total)\n\n| Title | Department | Location | URL |\n| --- | --- | --- | --- |\n| Line Cook | - | - | - |\n| Prep Cook | - | - | - |",
+      "records": [
+        {
+          "title": "Line Cook"
+        },
+        {
+          "title": "Prep Cook"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "paycom-com-root-array.json",
+    "case": "negative:message-unavailable",
+    "ok": false
+  },
+  {
+    "fixture": "paycom-net-envelope.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Paycom Open Positions (40 total)",
+      "markdown": "# Paycom Open Positions (40 total)\n\n| Title | Department | Location | URL |\n| --- | --- | --- | --- |\n| Warehouse Associate | Operations | Tulsa, OK | https://acme.paycomonline.net/v4/ats/web.php/jobs/ViewJobDetails?job=101 |\n| Payroll Specialist | Finance | Dallas | https://acme.paycomonline.net/v4/ats/web.php/jobs/ViewJobDetails?job=102 |\n| Forklift \\| Reach Truck Operator | - | - | - |",
+      "links": [
+        "https://acme.paycomonline.net/v4/ats/web.php/jobs/ViewJobDetails?job=101",
+        "https://acme.paycomonline.net/v4/ats/web.php/jobs/ViewJobDetails?job=102"
+      ],
+      "records": [
+        {
+          "department": "Operations",
+          "location": "Tulsa, OK",
+          "title": "Warehouse Associate",
+          "url": "https://acme.paycomonline.net/v4/ats/web.php/jobs/ViewJobDetails?job=101"
+        },
+        {
+          "department": "Finance",
+          "location": "Dallas",
+          "title": "Payroll Specialist",
+          "url": "https://acme.paycomonline.net/v4/ats/web.php/jobs/ViewJobDetails?job=102"
+        },
+        {
+          "title": "Forklift | Reach Truck Operator"
+        }
+      ],
+      "total": 40,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "paycom-net-envelope.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "paycom-net-envelope.json",
+    "case": "negative:empty-jobs",
+    "ok": false
+  },
+  {
+    "fixture": "paycom-net-envelope.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "paycom-net-envelope.json",
+    "case": "negative:message-does-not-exist",
+    "ok": false
+  },
+  {
+    "fixture": "paycom-net-envelope.json",
+    "case": "negative:only-generic-titles",
+    "ok": false
+  }
+]

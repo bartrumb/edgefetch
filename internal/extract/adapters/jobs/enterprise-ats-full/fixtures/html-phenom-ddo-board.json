@@ -1,0 +1,18 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://careers.phenom.com/us/en/search-results",
+  "mockPayload": "<!doctype html><html><head><title>Search results | Acme Robotics Careers</title></head><body><header><nav><a href=\"/us/en/home\">Acme Robotics Careers home</a></nav></header><main><p>Browse open roles across engineering, sales and operations at Acme Robotics locations nationwide.</p></main><script>phApp.ddo = {\"eagerLoadRefineSearch\": {\"totalHits\": 48, \"data\": {\"jobs\": [{\"title\": \"Robotics Engineer\", \"category\": \"Engineering\", \"location\": \"Columbus, OH\", \"postedDate\": \"2026-11-01T00:00:00.000+0000\", \"applyUrl\": \"https://careers.phenom.com/us/en/job/RE-1/robotics-engineer\"}, {\"title\": \"Jobs\", \"category\": \"Engineering\"}, {\"title\": \"Sales Lead | Midwest\", \"cityState\": \"Chicago, IL\", \"postedDate\": \"11/03/2026\", \"url\": \"/us/en/job/SL-2/sales-lead\"}, {\"title\": \"Recruiter\", \"postedDate\": \"Nov 4, 2026\"}]}}};</script></body></html>",
+  "expectTitleIncludes": "Acme Robotics Careers",
+  "expectMarkdownIncludes": [
+    "Robotics Engineer",
+    "Chicago, IL"
+  ],
+  "negativeCases": [
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

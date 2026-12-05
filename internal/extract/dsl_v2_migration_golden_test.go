@@ -124,6 +124,23 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/rebuy-searchanise",
 	"commerce-social/threads-api",
 	"commerce-social/substack-notes-beehiiv",
+	// Batch 7 (RECLASSIFY batch 4): wave3 gov agenda / permit / open-data routes and wave3 / wave2d jobs routes.
+	"public-records/municipal-cms-pack",
+	"public-records/boarddocs",
+	"public-records/civicclerk",
+	"public-records/primegov",
+	"public-records/agenda-portal-pack",
+	"public-records/accela-citizen-access",
+	"public-records/tyler-energov",
+	"public-records/arcgis-hub",
+	"public-records/junar-tyler-data",
+	"jobs/neogov",
+	"jobs/bullhorn-career-portal",
+	"jobs/staffing-ats-pack",
+	"jobs/smb-ats-full",
+	"jobs/usajobs",
+	"jobs/midmarket-career-portals",
+	"jobs/enterprise-ats-full",
 }
 
 type dslV2MigrationGoldenCase struct {

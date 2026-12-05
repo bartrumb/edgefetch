@@ -1,0 +1,407 @@
+[
+  {
+    "fixture": "ceipal-root-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Staffing ATS Open Roles",
+      "markdown": "# Staffing ATS Open Roles\n\nShowing 25 of 27 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Java Developer 01](https://jobsapi.ceipal.com/jobs/view/9001) | Example Consulting | Dallas | C2H | 2026-09-01 |\n| [Java Developer 02](https://jobsapi.ceipal.com/jobs/view/9002) | Example Consulting | Dallas | C2H | 2026-09-02 |\n| [Java Developer 03](https://jobsapi.ceipal.com/jobs/view/9003) | Example Consulting | Dallas | C2H | 2026-09-03 |\n| [Java Developer 04](https://jobsapi.ceipal.com/jobs/view/9004) | Example Consulting | Dallas | C2H | 2026-09-04 |\n| [Java Developer 05](https://jobsapi.ceipal.com/jobs/view/9005) | Example Consulting | Dallas | C2H | 2026-09-05 |\n| [Java Developer 06](https://jobsapi.ceipal.com/jobs/view/9006) | Example Consulting | Dallas | C2H | 2026-09-06 |\n| [Java Developer 07](https://jobsapi.ceipal.com/jobs/view/9007) | Example Consulting | Dallas | C2H | 2026-09-07 |\n| [Java Developer 08](https://jobsapi.ceipal.com/jobs/view/9008) | Example Consulting | Dallas | C2H | 2026-09-08 |\n| [Java Developer 09](https://jobsapi.ceipal.com/jobs/view/9009) | Example Consulting | Dallas | C2H | 2026-09-09 |\n| [Java Developer 10](https://jobsapi.ceipal.com/jobs/view/9010) | Example Consulting | Dallas | C2H | 2026-09-10 |\n| [Java Developer 11](https://jobsapi.ceipal.com/jobs/view/9011) | Example Consulting | Dallas | C2H | 2026-09-11 |\n| [Java Developer 12](https://jobsapi.ceipal.com/jobs/view/9012) | Example Consulting | Dallas | C2H | 2026-09-12 |\n| [Java Developer 13](https://jobsapi.ceipal.com/jobs/view/9013) | Example Consulting | Dallas | C2H | 2026-09-13 |\n| [Java Developer 14](https://jobsapi.ceipal.com/jobs/view/9014) | Example Consulting | Dallas | C2H | 2026-09-14 |\n| [Java Developer 15](https://jobsapi.ceipal.com/jobs/view/9015) | Example Consulting | Dallas | C2H | 2026-09-15 |\n| [Java Developer 16](https://jobsapi.ceipal.com/jobs/view/9016) | Example Consulting | Dallas | C2H | 2026-09-16 |\n| [Java Developer 17](https://jobsapi.ceipal.com/jobs/view/9017) | Example Consulting | Dallas | C2H | 2026-09-17 |\n| [Java Developer 18](https://jobsapi.ceipal.com/jobs/view/9018) | Example Consulting | Dallas | C2H | 2026-09-18 |\n| [Java Developer 19](https://jobsapi.ceipal.com/jobs/view/9019) | Example Consulting | Dallas | C2H | 2026-09-19 |\n| [Java Developer 20](https://jobsapi.ceipal.com/jobs/view/9020) | Example Consulting | Dallas | C2H | 2026-09-20 |\n| [Java Developer 21](https://jobsapi.ceipal.com/jobs/view/9021) | Example Consulting | Dallas | C2H | 2026-09-21 |\n| [Java Developer 22](https://jobsapi.ceipal.com/jobs/view/9022) | Example Consulting | Dallas | C2H | 2026-09-22 |\n| [Java Developer 23](https://jobsapi.ceipal.com/jobs/view/9023) | Example Consulting | Dallas | C2H | 2026-09-23 |\n| [Java Developer 24](https://jobsapi.ceipal.com/jobs/view/9024) | Example Consulting | Dallas | C2H | 2026-09-24 |\n| [Java Developer 25](https://jobsapi.ceipal.com/jobs/view/9025) | Example Consulting | Dallas | C2H | 2026-09-25 |",
+      "links": [
+        "https://jobsapi.ceipal.com/jobs/view/9001",
+        "https://jobsapi.ceipal.com/jobs/view/9002",
+        "https://jobsapi.ceipal.com/jobs/view/9003",
+        "https://jobsapi.ceipal.com/jobs/view/9004",
+        "https://jobsapi.ceipal.com/jobs/view/9005",
+        "https://jobsapi.ceipal.com/jobs/view/9006",
+        "https://jobsapi.ceipal.com/jobs/view/9007",
+        "https://jobsapi.ceipal.com/jobs/view/9008",
+        "https://jobsapi.ceipal.com/jobs/view/9009",
+        "https://jobsapi.ceipal.com/jobs/view/9010",
+        "https://jobsapi.ceipal.com/jobs/view/9011",
+        "https://jobsapi.ceipal.com/jobs/view/9012",
+        "https://jobsapi.ceipal.com/jobs/view/9013",
+        "https://jobsapi.ceipal.com/jobs/view/9014",
+        "https://jobsapi.ceipal.com/jobs/view/9015",
+        "https://jobsapi.ceipal.com/jobs/view/9016",
+        "https://jobsapi.ceipal.com/jobs/view/9017",
+        "https://jobsapi.ceipal.com/jobs/view/9018",
+        "https://jobsapi.ceipal.com/jobs/view/9019",
+        "https://jobsapi.ceipal.com/jobs/view/9020",
+        "https://jobsapi.ceipal.com/jobs/view/9021",
+        "https://jobsapi.ceipal.com/jobs/view/9022",
+        "https://jobsapi.ceipal.com/jobs/view/9023",
+        "https://jobsapi.ceipal.com/jobs/view/9024",
+        "https://jobsapi.ceipal.com/jobs/view/9025"
+      ],
+      "records": [
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-01",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 01",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9001"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-02",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 02",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9002"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-03",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 03",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9003"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-04",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 04",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9004"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-05",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 05",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9005"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-06",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 06",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9006"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-07",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 07",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9007"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-08",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 08",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9008"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-09",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 09",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9009"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-10",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 10",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9010"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-11",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 11",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9011"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-12",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 12",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9012"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-13",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 13",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9013"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-14",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 14",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9014"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-15",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 15",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9015"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-16",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 16",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9016"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-17",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 17",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9017"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-18",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 18",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9018"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-19",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 19",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9019"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-20",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 20",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9020"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-21",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 21",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9021"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-22",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 22",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9022"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-23",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 23",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9023"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-24",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 24",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9024"
+        },
+        {
+          "company": "Example Consulting",
+          "datePosted": "2026-09-25",
+          "employmentType": "C2H",
+          "location": "Dallas",
+          "title": "Java Developer 25",
+          "url": "https://jobsapi.ceipal.com/jobs/view/9025"
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "ceipal-root-array.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "ceipal-root-array.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "crelate-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Staffing ATS Open Roles",
+      "markdown": "# Staffing ATS Open Roles\n\nShowing 4 of 30 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Senior Embedded Firmware Engineer](https://jobs.crelate.com/portal/examplestaffing/job/abc123) | Example Staffing | San Diego, CA | Contract | 2026-11-21 |\n| [Clinical Research Coordinator](https://jobs.crelate.com/portal/examplestaffing/apply/def456) | Example Health | Remote | Full-Time | 2026-11-19 |\n| Accounts Payable Clerk \\| Temp | Finance | Phoenix | Temporary | 2026-11-02 |\n| Warehouse Associate | Logistics | - | - | - |",
+      "links": [
+        "https://jobs.crelate.com/portal/examplestaffing/job/abc123",
+        "https://jobs.crelate.com/portal/examplestaffing/apply/def456"
+      ],
+      "records": [
+        {
+          "company": "Example Staffing",
+          "datePosted": "2026-11-21",
+          "employmentType": "Contract",
+          "location": "San Diego, CA",
+          "title": "Senior Embedded Firmware Engineer",
+          "url": "https://jobs.crelate.com/portal/examplestaffing/job/abc123"
+        },
+        {
+          "company": "Example Health",
+          "datePosted": "2026-11-19",
+          "employmentType": "Full-Time",
+          "location": "Remote",
+          "title": "Clinical Research Coordinator",
+          "url": "https://jobs.crelate.com/portal/examplestaffing/apply/def456"
+        },
+        {
+          "company": "Finance",
+          "datePosted": "2026-11-02",
+          "employmentType": "Temporary",
+          "location": "Phoenix",
+          "title": "Accounts Payable Clerk | Temp"
+        },
+        {
+          "company": "Logistics",
+          "title": "Warehouse Associate"
+        }
+      ],
+      "total": 30,
+      "returned": 4,
+      "truncated": true,
+      "nextCursor": "4"
+    }
+  },
+  {
+    "fixture": "crelate-api.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "crelate-api.json",
+    "case": "negative:api-error",
+    "ok": false
+  },
+  {
+    "fixture": "crelate-api.json",
+    "case": "negative:empty-jobs",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senior Embedded Firmware Engineer — Promotive Staffing",
+      "author": "Promotive Staffing",
+      "publishedTime": "2026-11-21",
+      "markdown": "# Senior Embedded Firmware Engineer — Promotive Staffing\n\n- **Company**: Promotive Staffing\n- **Location**: San Diego, CA, US\n- **Employment Type**: CONTRACT\n- **Posted**: 2026-11-21\n- **URL**: https://jobs.crelate.com/portal/promotive\n\n## Description\n\nDesign real-time RTOS firmware in C and Rust for industrial robotics.",
+      "links": [
+        "https://jobs.crelate.com/portal/promotive"
+      ],
+      "records": [
+        {
+          "company": "Promotive Staffing",
+          "datePosted": "2026-11-21",
+          "employmentType": "CONTRACT",
+          "location": "San Diego, CA, US",
+          "title": "Senior Embedded Firmware Engineer",
+          "url": "https://jobs.crelate.com/portal/promotive"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:organization-portal-disabled",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "jobdiva-nested.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Staffing ATS Open Roles",
+      "markdown": "# Staffing ATS Open Roles\n\nShowing 2 of 12 open roles.\n\n| Role | Company / Org | Location | Type | Posted |\n| --- | --- | --- | --- | --- |\n| [Network Administrator](https://www2.jobdiva.com/portal/job/5001) | Example Systems | Columbus, OH | Contract | 2026-11-10 |\n| Help Desk Analyst | - | Akron | - | 2026-11-11 |",
+      "links": [
+        "https://www2.jobdiva.com/portal/job/5001"
+      ],
+      "records": [
+        {
+          "company": "Example Systems",
+          "datePosted": "2026-11-10",
+          "employmentType": "Contract",
+          "location": "Columbus, OH",
+          "title": "Network Administrator",
+          "url": "https://www2.jobdiva.com/portal/job/5001"
+        },
+        {
+          "datePosted": "2026-11-11",
+          "location": "Akron",
+          "title": "Help Desk Analyst"
+        }
+      ],
+      "total": 12,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "jobdiva-nested.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "jobdiva-nested.json",
+    "case": "negative:empty-envelope",
+    "ok": false
+  }
+]

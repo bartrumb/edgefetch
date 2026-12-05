@@ -1,0 +1,35 @@
+{
+  "adapterId": "midmarket-career-portals",
+  "mode": "twin",
+  "inputUrl": "https://recruiting.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=00000000-0000-4000-8000-000000000001&lang=en_US",
+  "expectedFetchUrl": "https://recruiting.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=00000000-0000-4000-8000-000000000001&lang=en_US",
+  "mockPayload": "{\"jobRequisitions\":[{\"itemID\":\"9201090140011_7\",\"requisitionTitle\":\"Staff Accountant Job Details\",\"postDate\":\"11/14/2026\",\"requisitionLocations\":[{\"address\":{\"cityName\":\"Springfield\",\"countrySubdivisionLevel1\":{\"codeValue\":\"IL\"}}}],\"workLevelCode\":{\"shortName\":\"Full-Time\"}},{\"clientRequisitionID\":\"R-77\",\"requisitionTitle\":\"Plant | Maintenance Technician\",\"postDate\":\"2026-11-20T08:30:00Z\",\"requisitionLocations\":[{\"address\":{\"cityName\":\"\"},\"nameCode\":{\"shortName\":\"Peoria Plant\"}}]},{\"requisitionTitle\":\"Jobs\"},{\"requisitionTitle\":\"Receptionist\",\"postDate\":\"Nov 21, 2026\",\"requisitionLocations\":[],\"workLevelCode\":{\"shortName\":\"Part-Time\"}},{\"requisitionTitle\":\"Analyst\",\"postDate\":\"not a date\"}],\"meta\":{\"totalNumber\":2}}",
+  "expectTitleIncludes": "ADP Workforce Now Requisitions",
+  "expectMarkdownIncludes": [
+    "Staff Accountant",
+    "Springfield, IL",
+    "Peoria Plant"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-requisitions",
+      "status": 200,
+      "payload": "{\"jobRequisitions\":[]}"
+    },
+    {
+      "name": "error-envelope",
+      "status": 200,
+      "payload": "{\"error\":{\"code\":\"400\"}}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "confirm-message-error",
+      "payload": "{\"confirmMessage\":{\"messageTypeCode\":\"ERROR\"},\"jobRequisitions\":[{\"requisitionTitle\":\"Clerk\"}]}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[{\"requisitionTitle\":\"Clerk\"}]"
+    }
+  ]
+}

@@ -1,0 +1,318 @@
+[
+  {
+    "fixture": "civicweb-table-rows.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sampleville Meeting Portal",
+      "markdown": "# Sampleville Meeting Portal\n\n- **Agenda Platform**: civicweb\n\n## Meetings \u0026 Agendas\n\n| Meeting / Document | URL |\n|---|---|\n| Regular Council | https://sampleville.civicweb.net/Portal/ |\n| Finance \u0026 Audit \\| Committee | https://sampleville.civicweb.net/Portal/ |",
+      "records": [
+        {
+          "date": "Dec 2, 2026",
+          "platform": "civicweb",
+          "source": "agenda-portal-pack",
+          "title": "Regular Council",
+          "url": "https://sampleville.civicweb.net/Portal/"
+        },
+        {
+          "date": "12/9/2026",
+          "platform": "civicweb",
+          "source": "agenda-portal-pack",
+          "title": "Finance \u0026 Audit | Committee",
+          "url": "https://sampleville.civicweb.net/Portal/"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "civicweb-table-rows.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "civicweb-table-rows.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "London City Council Public Meetings - eSCRIBE",
+      "markdown": "# London City Council Public Meetings - eSCRIBE\n\n- **Agenda Platform**: escribe\n\n## Meetings \u0026 Agendas\n\n| Meeting / Document | URL |\n|---|---|\n| City Council Meeting - 2026-12-01 | https://pub-london.escribemeetings.com/Meeting.aspx?Id=44120\u0026Agenda=Merged |",
+      "links": [
+        "https://pub-london.escribemeetings.com/Meeting.aspx?Id=44120\u0026Agenda=Merged"
+      ],
+      "records": [
+        {
+          "date": "2026-12-01",
+          "platform": "escribe",
+          "source": "agenda-portal-pack",
+          "title": "City Council Meeting - 2026-12-01",
+          "url": "https://pub-london.escribemeetings.com/Meeting.aspx?Id=44120\u0026Agenda=Merged"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "novusagenda-links.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Exampleton Public Agendas",
+      "markdown": "# Exampleton Public Agendas\n\n- **Agenda Platform**: novusagenda\n\n## Meetings \u0026 Agendas\n\n| Meeting / Document | URL |\n|---|---|\n| Minutes Dec 3, 2026 | https://exampleton.novusagenda.com/agendapublic/document.aspx?id=9\u0026type=minutes |\n| Packet without date | https://exampleton.novusagenda.com/files/agenda-packet.pdf |\n| Item 1 \\| Council 2026-11-01 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=100\u0026MeetingID=0 |\n| Item 3 \\| Council November 3, 2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=102\u0026MeetingID=2 |\n| Item 5 \\| Council 11/5/2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=104\u0026MeetingID=4 |\n| Item 7 \\| Council 2026-11-07 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=106\u0026MeetingID=6 |\n| Item 9 \\| Council November 9, 2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=108\u0026MeetingID=8 |\n| Item 11 \\| Council 11/11/2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=110\u0026MeetingID=10 |\n| Item 13 \\| Council 2026-11-13 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=112\u0026MeetingID=12 |\n| Item 15 \\| Council November 15, 2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=114\u0026MeetingID=14 |\n| Item 17 \\| Council 11/17/2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=116\u0026MeetingID=16 |\n| Item 19 \\| Council 2026-11-19 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=118\u0026MeetingID=18 |\n| Item 21 \\| Council November 21, 2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=120\u0026MeetingID=20 |\n| Item 23 \\| Council 11/23/2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=122\u0026MeetingID=22 |\n| Item 25 \\| Council 2026-11-25 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=124\u0026MeetingID=24 |\n| Item 27 \\| Council November 27, 2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=126\u0026MeetingID=26 |\n| Item 29 \\| Council 11/29/2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=128\u0026MeetingID=28 |\n| Item 31 \\| Council 2026-11-31 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=130\u0026MeetingID=30 |\n| Item 33 \\| Council November 33, 2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=132\u0026MeetingID=32 |\n| Item 35 \\| Council 11/35/2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=134\u0026MeetingID=34 |\n| Item 37 \\| Council 2026-11-37 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=136\u0026MeetingID=36 |\n| Item 39 \\| Council November 39, 2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=138\u0026MeetingID=38 |\n| Item 41 \\| Council 11/41/2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=140\u0026MeetingID=40 |\n| Item 43 \\| Council 2026-11-43 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=142\u0026MeetingID=42 |\n| Item 45 \\| Council November 45, 2026 | https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=144\u0026MeetingID=44 |",
+      "links": [
+        "https://exampleton.novusagenda.com/agendapublic/document.aspx?id=9\u0026type=minutes",
+        "https://exampleton.novusagenda.com/files/agenda-packet.pdf",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=100\u0026MeetingID=0",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=102\u0026MeetingID=2",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=104\u0026MeetingID=4",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=106\u0026MeetingID=6",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=108\u0026MeetingID=8",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=110\u0026MeetingID=10",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=112\u0026MeetingID=12",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=114\u0026MeetingID=14",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=116\u0026MeetingID=16",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=118\u0026MeetingID=18",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=120\u0026MeetingID=20",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=122\u0026MeetingID=22",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=124\u0026MeetingID=24",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=126\u0026MeetingID=26",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=128\u0026MeetingID=28",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=130\u0026MeetingID=30",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=132\u0026MeetingID=32",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=134\u0026MeetingID=34",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=136\u0026MeetingID=36",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=138\u0026MeetingID=38",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=140\u0026MeetingID=40",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=142\u0026MeetingID=42",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=144\u0026MeetingID=44",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=146\u0026MeetingID=46",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=148\u0026MeetingID=48",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=150\u0026MeetingID=50",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=152\u0026MeetingID=52",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=154\u0026MeetingID=54",
+        "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=156\u0026MeetingID=56"
+      ],
+      "records": [
+        {
+          "date": "Dec 3, 2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Minutes Dec 3, 2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/document.aspx?id=9\u0026type=minutes"
+        },
+        {
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Packet without date",
+          "url": "https://exampleton.novusagenda.com/files/agenda-packet.pdf"
+        },
+        {
+          "date": "2026-11-01",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 1 | Council 2026-11-01",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=100\u0026MeetingID=0"
+        },
+        {
+          "date": "November 3, 2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 3 | Council November 3, 2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=102\u0026MeetingID=2"
+        },
+        {
+          "date": "11/5/2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 5 | Council 11/5/2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=104\u0026MeetingID=4"
+        },
+        {
+          "date": "2026-11-07",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 7 | Council 2026-11-07",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=106\u0026MeetingID=6"
+        },
+        {
+          "date": "November 9, 2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 9 | Council November 9, 2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=108\u0026MeetingID=8"
+        },
+        {
+          "date": "11/11/2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 11 | Council 11/11/2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=110\u0026MeetingID=10"
+        },
+        {
+          "date": "2026-11-13",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 13 | Council 2026-11-13",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=112\u0026MeetingID=12"
+        },
+        {
+          "date": "November 15, 2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 15 | Council November 15, 2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=114\u0026MeetingID=14"
+        },
+        {
+          "date": "11/17/2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 17 | Council 11/17/2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=116\u0026MeetingID=16"
+        },
+        {
+          "date": "2026-11-19",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 19 | Council 2026-11-19",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=118\u0026MeetingID=18"
+        },
+        {
+          "date": "November 21, 2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 21 | Council November 21, 2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=120\u0026MeetingID=20"
+        },
+        {
+          "date": "11/23/2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 23 | Council 11/23/2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=122\u0026MeetingID=22"
+        },
+        {
+          "date": "2026-11-25",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 25 | Council 2026-11-25",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=124\u0026MeetingID=24"
+        },
+        {
+          "date": "November 27, 2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 27 | Council November 27, 2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=126\u0026MeetingID=26"
+        },
+        {
+          "date": "11/29/2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 29 | Council 11/29/2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=128\u0026MeetingID=28"
+        },
+        {
+          "date": "2026-11-31",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 31 | Council 2026-11-31",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=130\u0026MeetingID=30"
+        },
+        {
+          "date": "November 33, 2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 33 | Council November 33, 2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=132\u0026MeetingID=32"
+        },
+        {
+          "date": "11/35/2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 35 | Council 11/35/2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=134\u0026MeetingID=34"
+        },
+        {
+          "date": "2026-11-37",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 37 | Council 2026-11-37",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=136\u0026MeetingID=36"
+        },
+        {
+          "date": "November 39, 2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 39 | Council November 39, 2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=138\u0026MeetingID=38"
+        },
+        {
+          "date": "11/41/2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 41 | Council 11/41/2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=140\u0026MeetingID=40"
+        },
+        {
+          "date": "2026-11-43",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 43 | Council 2026-11-43",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=142\u0026MeetingID=42"
+        },
+        {
+          "date": "November 45, 2026",
+          "platform": "novusagenda",
+          "source": "agenda-portal-pack",
+          "title": "Item 45 | Council November 45, 2026",
+          "url": "https://exampleton.novusagenda.com/agendapublic/Meetings/ViewMeeting?ItemID=144\u0026MeetingID=44"
+        }
+      ],
+      "total": 31,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "novusagenda-links.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "novusagenda-links.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "novusagenda-links.json",
+    "case": "negative:no-meeting-rows",
+    "ok": false
+  }
+]

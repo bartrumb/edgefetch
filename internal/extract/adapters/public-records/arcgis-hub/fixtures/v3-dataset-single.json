@@ -1,0 +1,11 @@
+{
+  "adapterId": "arcgis-hub",
+  "mode": "twin",
+  "inputUrl": "https://opendata.dc.gov/api/v3/datasets/ds-777?fields%5Bdatasets%5D=name%2Cdescription%2Cowner%2Cmodified%2Ccreated%2Curl%2CorgName%2CrecordCount%2ClicenseInfo%2Ctags%2ChubType",
+  "mockPayload": "{\"data\":{\"id\":\"ds-777\",\"type\":\"dataset\",\"attributes\":{\"name\":\"Public Wi-Fi Hotspots\",\"orgName\":\"Technology Office\",\"modified\":\"2026-09-09T09:09:09Z\",\"description\":\"Locations of free public Wi-Fi.\",\"url\":\"/datasets/public-wifi\"}},\"meta\":{\"stats\":{\"totalCount\":1}}}",
+  "expectTitleIncludes": "Public Wi-Fi Hotspots",
+  "expectMarkdownIncludes": [
+    "Technology Office"
+  ],
+  "negativeCases": []
+}

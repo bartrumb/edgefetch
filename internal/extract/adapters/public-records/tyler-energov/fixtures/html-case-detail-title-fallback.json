@@ -1,0 +1,32 @@
+{
+  "adapterId": "tyler-energov",
+  "mode": "html",
+  "inputUrl": "https://energovcss.miamibeachfl.gov/energovprod/selfservice#/case/ENF-2026-0077",
+  "mockPayload": "<!doctype html><html ng-app=\"app.main\"><head><title>Code Case ENF-2026-0077 | EnerGov SelfService</title></head><body><div class=\"panel case-detail-wrapper\"><h2>Case Summary</h2><p>Case Type: Code Enforcement Complaint. Status: Open. Parcel: 12-34-56-78. Inspector assigned and initial site visit completed on the reported property.</p><ul><li><a href=\"/energovprod/selfservice#/case/ENF-2026-0077/attachments\">Attachments</a></li></ul></div></body></html>",
+  "expectTitleIncludes": "ENF-2026-0077",
+  "expectMarkdownIncludes": [
+    "Code Enforcement Complaint"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "portal-home-shell",
+      "status": 200,
+      "payload": "<!doctype html><html ng-app=\"app.main\"><head><title>EnerGov SelfService</title></head><body><h1>Welcome to Portal Home</h1><div ng-view></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "too-few-words",
+      "payload": "<!doctype html><html ng-app=\"app.main\"><head><title>EnerGov SelfService</title></head><body><main id=\"main\"><h1>Permit BLD-1</h1><p>Status: Issued.</p></main></body></html>"
+    },
+    {
+      "name": "generic-title",
+      "payload": "<!doctype html><html ng-app=\"app.main\"><head><title>SelfService Public Site</title></head><body><main id=\"main\"><h1>Search</h1><p>Case Type: Code Enforcement Complaint. Status: Open. Parcel: 12-34-56-78. Inspector assigned and initial site visit completed on the reported property.</p></main></body></html>"
+    }
+  ]
+}

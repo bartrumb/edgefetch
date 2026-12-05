@@ -32,6 +32,10 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"usgs_water_json", "research-health/usgs-water", []string{"default.json", "nwis-site-multi.json", "nwis-truncated.json"}, FormatWave2cScienceJSONDoc},
 		// P5: only appdetails moved to dslV2; appreviews and ISteamNews stay on the Go mode.
 		{"steam_store_json", "commerce-social/steam-store", []string{"default.json", "appdetails-api-free.json", "appdetails-computed-price.json"}, FormatWave3MediaLyricsJSONDoc},
+		// P9 version ordering / pagination.totalOnly: each mode dispatches to the adapter's dslV2 route for its API host.
+		{"anaconda_json", "developer/lang-registry-pack", []string{"anaconda-api.json", "anaconda-page.json", "anaconda-prerelease-only.json", "anaconda-no-versions.json"}, FormatWave2dDevJSONDoc},
+		{"winget_json", "developer/os-package-pack", []string{"winget-api.json", "winget-run-prerelease-only.json", "winget-version-field.json"}, FormatWave2dDevJSONDoc},
+		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},
 		{"cms_data_json", "research-health/cms-data", []string{"default.json", "dataset-page.json", "datastore-query.json", "data-api-rows.json"}, FormatWave2cHealthTransportJSONDoc},

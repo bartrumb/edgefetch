@@ -40,8 +40,83 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/apis_guru_json
-    justification: "Iterates dynamic version keys under versions{} map to select preferred OpenAPI spec metadata."
+    dslV2:
+      dsl: 2
+      variants:
+        # metrics.json: directory-wide counters, no pagination.
+        - when: { condition: { any: [ { field: numSpecs, op: exists }, { field: numAPIs, op: exists } ] } }
+          extract:
+            source: { kind: json }
+            guard:
+              rejectJsonError: true
+              requireWhen:
+                - any:
+                    - { field: numSpecs, op: exists }
+                    - { field: numAPIs, op: exists }
+                    - { field: numEndpoints, op: exists }
+                    - { field: stars, op: exists }
+            vars:
+              numSpecs: { paths: [ numSpecs ], sliceMax: 24 }
+              numAPIs: { paths: [ numAPIs ], sliceMax: 24 }
+              numEndpoints: { paths: [ numEndpoints ], sliceMax: 24 }
+              stars: { paths: [ stars ], sliceMax: 24 }
+            emit:
+              titleTemplate: "APIs.guru Directory Metrics"
+              bullets:
+                - { label: OpenAPI Specs, template: "{numSpecs}", whenVar: numSpecs }
+                - { label: Unique APIs, template: "{numAPIs}", whenVar: numAPIs }
+                - { label: Endpoints, template: "{numEndpoints}", whenVar: numEndpoints }
+                - { label: GitHub Stars, template: "{stars}", whenVar: stars }
+              keepEmptyRecordFields: true
+              recordFields:
+                numSpecs: "{numSpecs}"
+                numAPIs: "{numAPIs}"
+                numEndpoints: "{numEndpoints}"
+      # <provider>.json: one row per API object under `apis` (sorted keys, first 25); the page reports the
+      # key count of `apis` as its total and no returned count (`pagination.totalOnly`, PRIMITIVES-RFC P9).
+      source: { kind: json }
+      guard: { rejectJsonError: true, requireVars: [ firstKey ] }
+      collections:
+        apiRows: { objectEntries: { paths: [ apis ], keyField: _apiKey } }
+      vars:
+        apiCount: { lenOf: apis }
+        firstKey: { paths: [ apiRows.0._apiKey ] }
+        firstProvider: { paths: [ apiRows.0.info.x-providerName ], sliceMax: 80 }
+        firstApiTitle: { paths: [ apiRows.0.info.title ], sliceMax: 140 }
+        firstTitle: { coalesceVars: [ firstProvider, firstApiTitle, firstKey ] }
+      emit:
+        titleTemplate: "APIs.guru: {firstTitle}"
+        sections:
+          - arrayPath: apiRows
+            limit: 25
+            itemVars:
+              apiKey: { paths: [ _apiKey ] }
+              apiTitle: { paths: [ info.title, _apiKey ], sliceMax: 140 }
+              ver: { paths: [ info.version ], sliceMax: 48 }
+              added:
+                paths: [ added ]
+                sliceMax: 48
+                steps:
+                  - op: regex
+                    mode: capture
+                    group: 1
+                    pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
+              swagger: { paths: [ swaggerUrl ], steps: [ { op: resolveUrl } ] }
+            columns:
+              - { header: API Key, template: "{apiKey}" }
+              - { header: Title, template: "{apiTitle}" }
+              - { header: Version, template: "{ver}" }
+              - { header: Added, template: "{added}" }
+            collectLinkVars: [ swagger ]
+            keepEmptyRecordFields: true
+            recordFields:
+              apiKey: "{apiKey}"
+              title: "{apiTitle}"
+              version: "{ver}"
+              swaggerUrl: "{swagger}"
+            recordTypes:
+              swaggerUrl: { omitEmpty: true }
+        pagination: { totalVar: apiCount, totalOnly: true }
 
 htmlRoutes:
   - id: apis-guru

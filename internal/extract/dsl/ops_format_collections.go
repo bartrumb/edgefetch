@@ -1249,6 +1249,17 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 			dateCaches[kIdx] = dm
 		}
 	}
+	// PRIMITIVES-RFC P9: parse every version once so the comparator stays O(segments).
+	versionCaches := make([][]ParsedVersion, len(keys))
+	for kIdx, sk := range keys {
+		if sk.Type == "version" {
+			pv := make([]ParsedVersion, capLen)
+			for i, it := range sorted {
+				pv[i] = ParseVersion(ScalarToString(GetByDotPath(it, sk.Field)))
+			}
+			versionCaches[kIdx] = pv
+		}
+	}
 
 	indices := make([]int, capLen)
 	for i := range indices {
@@ -1284,6 +1295,22 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 						return na > nb
 					}
 					return na < nb
+				}
+			case "version":
+				pa := versionCaches[kIdx][ia]
+				pb := versionCaches[kIdx][ib]
+				if pa.OK != pb.OK {
+					// Parseable versions precede values that do not parse in both directions (like `num`);
+					// values that do not parse tie, so they keep their input order.
+					return pa.OK
+				}
+				if pa.OK {
+					if c := CompareParsedVersions(pa, pb); c != 0 {
+						if desc {
+							return c > 0
+						}
+						return c < 0
+					}
 				}
 			case "date":
 				da := dateCaches[kIdx][ia]

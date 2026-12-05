@@ -22,8 +22,8 @@ func TestDSLV2ConditionOpsSchemaAndCompilerAgree(t *testing.T) {
 		t.Fatal("DSL_V2_CONDITION_OPS not found")
 	}
 	ops := regexp.MustCompile(`'([^']+)'`).FindAllSubmatch(m[1], -1)
-	if len(ops) != 19 {
-		t.Fatalf("expected 19 JS condition ops, got %d", len(ops))
+	if len(ops) != 20 {
+		t.Fatalf("expected 20 JS condition ops, got %d", len(ops))
 	}
 	for _, q := range ops {
 		if !dsl.ValidConditionOp(string(q[1])) {

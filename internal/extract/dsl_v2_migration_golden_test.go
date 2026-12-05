@@ -15,6 +15,10 @@ import (
 //
 // Regenerate only on purpose: UPDATE_DSLV2_MIGRATION_GOLDEN=1 go test ./internal/extract -run TestDSLV2MigrationGolden
 var dslV2MigrationGoldenAdapters = []string{
+	// P9 version ordering (`sort.type: version`, `op: prerelease`) and total-only pagination (`pagination.totalOnly`)
+	"developer/os-package-pack",
+	"developer/lang-registry-pack",
+	"developer/apis-guru",
 	// P7 data-driven columns (`autoColumns`: labels map + first-row keys, union of the first rows' keys)
 	"finance/treasury-fiscal-data",
 	"research-health/cms-data",

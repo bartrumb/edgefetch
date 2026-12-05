@@ -709,6 +709,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if pg := spec.Emit.Pagination; pg != nil && len(pg.ReturnedVar) > 64 {
 		return fmt.Errorf("%s.emit.pagination.returnedVar must be <= 64 chars", scope)
 	}
+	if msg := dsl.ValidatePagination(spec.Emit.Pagination); msg != "" {
+		return fmt.Errorf("%s.emit.%s", scope, msg)
+	}
 	if err := validateDSLV2RecordTypesGo(scope+".emit.recordTypes", spec.Emit.RecordTypes); err != nil {
 		return err
 	}
@@ -729,6 +732,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.emit.sections[%d].%s", scope, i, msg)
 		}
 		if msg := dsl.ValidateSectionAutoColumns(sec); msg != "" {
+			return fmt.Errorf("%s.emit.sections[%d].%s", scope, i, msg)
+		}
+		if msg := dsl.ValidateSortKeys(sec.Sort); msg != "" {
 			return fmt.Errorf("%s.emit.sections[%d].%s", scope, i, msg)
 		}
 		for ivk, ivs := range sec.ItemVars {

@@ -111,10 +111,10 @@ func IsWave2dDevJSONMode(mode string) bool {
 	switch mode {
 	case "deps_dev_json",
 		"libraries_io_json",
-		"anaconda_json",
+		"anaconda_json", // runs the lang-registry-pack api.anaconda.org dslV2 route (PRIMITIVES-RFC P9)
 		"snapcraft_json",
 		"aur_json",
-		"winget_json",
+		"winget_json", // runs the os-package-pack api.winget.run dslV2 route (PRIMITIVES-RFC P9)
 		"repology_json",
 		"mcp_registry_json",
 		"smithery_registry_json",
@@ -136,6 +136,14 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}
+	// Migrated to dslV2 routes (PRIMITIVES-RFC P9 version ordering). The mode names stay so packs and manifests
+	// that still say `uses: legacy/anaconda_json` or `uses: legacy/winget_json` (the frozen pack baseline) validate.
+	switch mode {
+	case "anaconda_json":
+		return formatAdapterDSLV2HostRouteJSON("lang-registry-pack", "api.anaconda.org", payload, origURL)
+	case "winget_json":
+		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "api.winget.run", payload, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
 		return nil, false
@@ -148,14 +156,10 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 		doc, handled = wave2dDevFormatDepsDevJSON(parsed, origURL)
 	case "libraries_io_json":
 		doc, handled = wave2dDevFormatLibrariesIOJSON(parsed, origURL)
-	case "anaconda_json":
-		doc, handled = wave2dDevFormatAnacondaJSON(parsed, origURL)
 	case "snapcraft_json":
 		doc, handled = wave2dDevFormatSnapcraftJSON(parsed, origURL)
 	case "aur_json":
 		doc, handled = wave2dDevFormatAURJSON(parsed, origURL)
-	case "winget_json":
-		doc, handled = wave2dDevFormatWingetJSON(parsed, origURL)
 	case "repology_json":
 		doc, handled = wave2dDevFormatRepologyJSON(parsed, origURL)
 	case "mcp_registry_json":
@@ -1129,105 +1133,6 @@ func wave2dDevFormatJavadocElementListText(rawBody, origURL string) (*Declarativ
 
 // ── #174 Language Registry Pack (pub.dev, Anaconda, CRAN HTML, CocoaPods HTML) ──────────────────
 
-func wave2dDevFormatAnacondaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
-		return nil, false
-	}
-	name := wave2dDevPlain(obj["name"], 160)
-	if name == "" {
-		return nil, false
-	}
-
-	var verCands []string
-	if lv := wave2dPlainVersion(obj["latest_version"]); lv != "" {
-		verCands = append(verCands, lv)
-	}
-	for _, v := range wave2dDevStringSlice(obj["versions"], 50) {
-		if wave2dDevLooksLikeVersion(v) {
-			verCands = append(verCands, v)
-		}
-	}
-	ver := wave2dDevPickNewestStableVersion(verCands)
-	if ver == "" {
-		ver = wave2dDevPlain(obj["latest_version"], 64)
-	}
-
-	owner := ""
-	if ow, okOw := obj["owner"].(map[string]any); okOw {
-		owner = wave2dDevPlain(ow["login"], 100)
-	}
-	summary := wave2dDevPlain(obj["summary"], 800)
-	license := wave2dDevPlain(obj["license"], 160)
-	homeURL := wave2dDevValidHTTPS(wave2dDevPlain(obj["home"], 400))
-	devURL := wave2dDevValidHTTPS(wave2dDevPlain(obj["dev_url"], 400))
-	docURL := wave2dDevValidHTTPS(wave2dDevPlain(obj["doc_url"], 400))
-	htmlURL := wave2dDevValidHTTPS(wave2dDevPlain(obj["html_url"], 400))
-
-	title := name
-	if ver != "" {
-		title += " " + ver
-	}
-	if owner != "" {
-		title += " (" + owner + ")"
-	}
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if owner != "" {
-		bullets = append(bullets, "- **Channel**: `"+owner+"`")
-	}
-	if ver != "" {
-		bullets = append(bullets, "- **Latest Stable**: `"+ver+"`")
-	}
-	if license != "" {
-		bullets = append(bullets, "- **License**: "+escapeDeclMarkdownBrackets(license))
-	}
-	if homeURL != "" {
-		bullets = append(bullets, "- **Homepage**: "+homeURL)
-	}
-	if devURL != "" {
-		bullets = append(bullets, "- **Repository**: "+devURL)
-	}
-	if docURL != "" {
-		bullets = append(bullets, "- **Docs**: "+docURL)
-	}
-	blocks = append(blocks, strings.Join(bullets, "\n"))
-	if summary != "" {
-		blocks = append(blocks, summary)
-	}
-
-	var links []string
-	for _, lk := range []string{htmlURL, homeURL, devURL, docURL} {
-		if lk != "" {
-			links = append(links, lk)
-		}
-	}
-	rec := map[string]any{
-		"source":    "lang-registry-pack",
-		"ecosystem": "anaconda",
-		"name":      name,
-		"channel":   owner,
-		"version":   ver,
-	}
-	if license != "" {
-		rec["license"] = license
-	}
-	if htmlURL != "" {
-		rec["url"] = htmlURL
-	}
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: sliceRunesMax(summary, 300),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-		Total:       wave2dDevIntPtr(1),
-		Returned:    wave2dDevIntPtr(1),
-		Truncated:   wave2dDevBoolPtr(false),
-	}, true
-}
-
 func wave2dDevRunCranHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)
 	title := SanitizeSchemaPlainField(wave2dDevFirstNonEmpty(
@@ -1660,96 +1565,6 @@ func wave2dDevFormatAURJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 		Total:         wave2dDevIntPtr(total),
 		Returned:      wave2dDevIntPtr(len(recs)),
 		Truncated:     wave2dDevBoolPtr(truncated),
-	}, true
-}
-
-func wave2dDevFormatWingetJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
-		return nil, false
-	}
-	pkgObj, okP := obj["Package"].(map[string]any)
-	if !okP {
-		pkgObj = obj
-	}
-	pkgID := wave2dDevPlain(pkgObj["Id"], 160)
-	latestMap, _ := pkgObj["Latest"].(map[string]any)
-	name := wave2dDevFirstNonEmpty(wave2dDevPlain(latestMap["Name"], 160), wave2dDevPlain(pkgObj["Name"], 160), pkgID)
-	if name == "" {
-		return nil, false
-	}
-	publisher := wave2dDevFirstNonEmpty(wave2dDevPlain(latestMap["Publisher"], 160), wave2dDevPlain(pkgObj["Publisher"], 160))
-	desc := wave2dDevFirstNonEmpty(wave2dDevPlain(latestMap["Description"], 800), wave2dDevPlain(pkgObj["Description"], 800))
-	license := wave2dDevFirstNonEmpty(wave2dDevPlain(latestMap["License"], 160), wave2dDevPlain(pkgObj["License"], 160))
-	homepage := wave2dDevValidHTTPS(wave2dDevFirstNonEmpty(wave2dDevPlain(latestMap["Homepage"], 400), wave2dDevPlain(pkgObj["Homepage"], 400)))
-	updatedAt := wave2dDevNormalizeDate(wave2dDevPlain(pkgObj["UpdatedAt"], 48))
-
-	verList := wave2dDevStringSlice(pkgObj["Versions"], 100)
-	bestVer := wave2dDevPickNewestStableVersion(verList)
-	if bestVer == "" {
-		bestVer = wave2dDevPlain(pkgObj["Version"], 64)
-	}
-
-	title := name
-	if bestVer != "" {
-		title += " " + bestVer
-	}
-	title += " (Winget)"
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if pkgID != "" {
-		bullets = append(bullets, "- **Package ID**: `"+pkgID+"` (`winget install --id "+pkgID+"`)")
-	}
-	if bestVer != "" {
-		bullets = append(bullets, "- **Latest Stable**: `"+bestVer+"`")
-	}
-	if publisher != "" {
-		bullets = append(bullets, "- **Publisher**: "+escapeDeclMarkdownBrackets(publisher))
-	}
-	if license != "" {
-		bullets = append(bullets, "- **License**: "+escapeDeclMarkdownBrackets(license))
-	}
-	if updatedAt != "" {
-		bullets = append(bullets, "- **Updated**: "+updatedAt)
-	}
-	if homepage != "" {
-		bullets = append(bullets, "- **Homepage**: "+homepage)
-	}
-	blocks = append(blocks, strings.Join(bullets, "\n"))
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-
-	rec := map[string]any{
-		"source":    "os-package-pack",
-		"ecosystem": "winget",
-		"id":        pkgID,
-		"name":      name,
-		"version":   bestVer,
-	}
-	if publisher != "" {
-		rec["publisher"] = publisher
-	}
-	if updatedAt != "" {
-		rec["publishedAt"] = updatedAt
-	}
-	var links []string
-	if homepage != "" {
-		links = append(links, homepage)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(desc, 300),
-		Author:        publisher,
-		PublishedTime: updatedAt,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave2dDevIntPtr(1),
-		Returned:      wave2dDevIntPtr(1),
-		Truncated:     wave2dDevBoolPtr(false),
 	}, true
 }
 

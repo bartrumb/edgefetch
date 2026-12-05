@@ -689,6 +689,11 @@ type CollectionPipelineSpec struct {
 	ArrayPaths []string `json:"arrayPaths,omitempty"`
 	// AsArray turns a non-empty object found at `arrayPath`/`arrayPaths` into a single row.
 	AsArray bool `json:"asArray,omitempty"`
+	// ScalarRows (PRIMITIVES-RFC P9) turns string, number and bool elements of the source array, or a lone
+	// scalar at the path, into rows `{"_value": el}` (the P4 `each` scalar key), so string lists such as
+	// version arrays can be filtered, sorted and limited. Object elements stay rows; null and nested
+	// arrays are skipped.
+	ScalarRows bool `json:"scalarRows,omitempty"`
 	// Unnest flattens `parent[].child[]` into child rows that carry selected parent fields
 	// (`<= MaxUnnestStages` stages, depth 1 per stage).
 	Unnest []UnnestSpec `json:"unnest,omitempty"`
@@ -763,7 +768,7 @@ type DedupeSpec struct {
 type SortKeySpec struct {
 	Field string `json:"field"`
 	Dir   string `json:"dir,omitempty"`  // "asc" (default) | "desc"
-	Type  string `json:"type,omitempty"` // "str" (default) | "num" | "date" | "bool"
+	Type  string `json:"type,omitempty"` // "str" (default) | "num" | "date" | "bool" | "version" (PRIMITIVES-RFC P9, version.go)
 }
 
 // GroupBySpec partitions rows into ordered `###` groups (`#20`, `maxGroups <= 50`).
@@ -951,6 +956,7 @@ type PaginationSpec struct {
 	TotalPath           string `json:"totalPath,omitempty"`   // numeric field, or an array whose length is the total
 	TotalVar            string `json:"totalVar,omitempty"`    // P2: integer total from a computed var (e.g. math max of meta total and lenOf)
 	ReturnedVar         string `json:"returnedVar,omitempty"` // P7: integer returned count from a computed var instead of the emitted row count
+	TotalOnly           bool   `json:"totalOnly,omitempty"`   // P9: Total alone; Returned, Truncated and the derived cursor stay unset (NextCursorPath still applies)
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`

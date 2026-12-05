@@ -447,6 +447,47 @@ sections:
 
 ### P9. Version ordering: `sort.type: version` and `op: prerelease`
 
+> **Implemented**, plus two enabling options. Reference: [DSL-V2-RFC §3.3.4](../adapters/DSL-V2-RFC.md). Code: `internal/extract/dsl/version.go`; compiler `validateSortKeysV2` / `validatePaginationV2` in `hub/scripts/adapter-schema-and-docs.mjs`.
+>
+> - **Grammar:** `[v|V] core [sep tag] [+build]`. The core is 1–16 numeric dot segments (≤ 64 digits each). The tag follows one optional `-`, `.` or `_` and splits into identifiers on separators and letter/digit boundaries (≤ 16). The build after `+` only breaks the final tie. Input over 256 bytes does not parse. This accepts semver, dotted numeric, PEP 440 (`2.2.0rc1`, `3.2.post1`) and Maven (`5.0-M2`, `1.0-SNAPSHOT`) forms.
+> - **Pre-release:** any tag identifier in a fixed keyword list (`alpha`, `a`, `beta`, `b`, `rc`, `dev`, `snapshot`, `m`, `preview`, `nightly`, ... see DSL-V2-RFC §3.3.4). Other tags are post-release qualifiers and rank above the bare release.
+> - **Order:** core numerically, then pre-release < release < post-release, then tag identifiers (numeric before alphanumeric, `rc.2` < `rc.10`), then the trimmed string bytewise. The order is total on parseable strings, so a sort never depends on input order. Unparseable values sort after every version in both directions and keep input order, like `type: num`.
+> - **`op: prerelease`:** true for a parseable version with a pre-release tag; `not: true` gives "stable". It takes no operand.
+> - **Enabling option `scalarRows`:** a collection over an array of strings yields `{ _value }` rows, so `sort` and `filter` can work on bare version lists. A lone scalar at the path becomes one row, so `concat` can add a `latest_version` field to the candidates.
+> - **Enabling option `pagination.totalOnly`:** a page reports `total` without `returned` or `truncated` (APIs.guru provider pages). It is modelled on P7's `returnedVar` and rejects contradictory combinations.
+> - **Bounds:** the four version limits above, `sort` ≤ 8 keys (now validated for collections and sections; `dir` and `type` are checked by both compilers). Parsing is linear; sorting is `O(n log n)` with each value parsed once.
+> - **Agreement:** Go and the compiler share `internal/extract/dsl/testdata/version_validation_cases.json`, down to the message. The hub test pins the limits to the Go constants. The fuzz target is `FuzzDSLVersionOrder`.
+>
+> **Migrations:** 5 twin routes, byte-identical against legacy goldens captured first on synthetic fixtures.
+>
+> - **`lang-registry-pack`** Anaconda (`api.anaconda.org/package/...` and the `anaconda.org` page twin): candidates are `versions[]` (first 50 truthy) plus `latest_version`, filtered by length and a version shape; the stable pick falls back to the newest of any kind, then to `latest_version`.
+> - **`os-package-pack`** winget (`api.winget.run` and the `winget.run` page twin): the first 100 `Versions[]` strings. One `defaults` spec serves the `Package` envelope and the root object, picked by a variant.
+> - **`apis-guru`** `/v2/*.json`: metrics counters as a variant; provider pages as an `objectEntries` table of the first 25 APIs with `pagination: { totalVar, totalOnly: true }`.
+>
+> The legacy mode names (`anaconda_json`, `winget_json`, `apis_guru_json`) stay compiled in and dispatch to the dslV2 route for their API host. The Go formatters are deleted; the shared version helpers stay for the routes below.
+>
+> **Not migrated** (each needs more than version ordering):
+>
+> - **deps.dev:** reverse source order, pinning the default version first, and dedupe by version. These need P3 sort by an itemVar plus `reverse` / `pinFirst`.
+> - **Libraries.io, Repology:** multi-shape dispatch, grouping by repository and lookups across sibling arrays.
+> - **NuGet registration:** paged leaf fetches.
+> - **Snapcraft, Chocolatey:** channel rank before version.
+>
+> **Deliberate differences on payloads the fixtures do not exercise:**
+>
+> - **Version semantics:**
+>   - PEP 440 and Maven forms parse and are classified. Legacy treated `2.2.0rc1` and `135.0a1` as unparseable "stable" values.
+>   - Pre-release detection is the keyword list: `-M1`, `a1`, `b1` and `-prerelease` are pre-releases.
+>   - Tags on the same core order numerically (`rc.10` > `rc.2`); legacy compared strings.
+>   - Post-release qualifiers rank above the release; up to 16 core segments (legacy 6); `_` is a tag separator.
+> - **Values:** numbers and booleans in a versions array become candidates. Values are capped by the DSL's `sliceMax`, not `SanitizeSchemaPlainField`.
+> - **Dates:** winget `UpdatedAt` values that are not ISO dates are dropped, not reformatted. Impossible calendar dates such as `2026-02-30` are kept.
+> - **Links:** only a bare-origin URL gains the trailing `/`; other `SanitizeSchemaHTTPSURL` normalizations are not applied. The APIs.guru `swaggerUrl` uses `resolveUrl`.
+> - **Guards:** `rejectJsonError` replaces legacy's JSON-error check (and runs on the `Package` object for winget). An APIs.guru `numSpecs` that is an empty string no longer selects the metrics shape.
+> - **Caps:** the versions cap counts truthy elements; legacy counted non-empty sanitized strings.
+
+**Original sketch**
+
 - Semver-ish ordering (numeric dot segments; a pre-release sorts below its release; non-versions sort last).
 - A `prerelease` condition op.
 

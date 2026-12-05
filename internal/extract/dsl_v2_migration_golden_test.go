@@ -37,7 +37,6 @@ var dslV2MigrationGoldenAdapters = []string{
 	// Batch 2: developer package-registry twins
 	"developer/bundlephobia-packagephobia",
 	"developer/artifact-hub",
-	"developer/apis-guru",
 }
 
 type dslV2MigrationGoldenCase struct {

@@ -1,0 +1,130 @@
+[
+  {
+    "fixture": "bundlephobia-page-twin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "lodash@4.17.21 Bundle Size (Bundlephobia)",
+      "description": "Lodash modular utilities.",
+      "markdown": "# lodash@4.17.21 Bundle Size (Bundlephobia)\n\n- **Package**: `lodash`\n- **Version**: `4.17.21`\n- **Minified Size**: 69.37 KiB (71032 B)\n- **Minified + Gzipped Size**: 25.18 KiB (25788 B)\n- **Dependencies**: 0\n- **Tree-shakeable ES Module**: false\n- **Repository**: https://github.com/lodash/lodash.git\n\n## Description\n\nLodash modular utilities.",
+      "links": [
+        "https://github.com/lodash/lodash.git"
+      ],
+      "records": [
+        {
+          "dependencyCount": "0",
+          "gzip": "25788",
+          "name": "lodash",
+          "size": "71032",
+          "version": "4.17.21"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "bundlephobia-scoped-large.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "@example/widget-kit Bundle Size (Bundlephobia)",
+      "description": "Synthetic widget toolkit used for fixture coverage of [bracketed] text.",
+      "markdown": "# @example/widget-kit Bundle Size (Bundlephobia)\n\n- **Package**: `@example/widget-kit`\n- **Minified Size**: 3.20 MiB (3355443 B)\n- **Minified + Gzipped Size**: 812 B\n- **Dependencies**: 7\n- **Tree-shakeable ES Module**: true\n\n## Description\n\nSynthetic widget toolkit used for fixture coverage of [bracketed] text.",
+      "records": [
+        {
+          "dependencyCount": "7",
+          "gzip": "812",
+          "name": "@example/widget-kit",
+          "size": "3355443",
+          "version": ""
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "lodash@4.17.21 Bundle Size (Bundlephobia)",
+      "description": "Lodash modular utilities.",
+      "markdown": "# lodash@4.17.21 Bundle Size (Bundlephobia)\n\n- **Package**: `lodash`\n- **Version**: `4.17.21`\n- **Minified Size**: 70.00 KiB (71680 B)\n- **Minified + Gzipped Size**: 24.07 KiB (24650 B)\n- **Dependencies**: 0\n- **Tree-shakeable ES Module**: false\n- **Repository**: https://github.com/lodash/lodash\n\n## Description\n\nLodash modular utilities.",
+      "links": [
+        "https://github.com/lodash/lodash"
+      ],
+      "records": [
+        {
+          "dependencyCount": "0",
+          "gzip": "24650",
+          "name": "lodash",
+          "size": "71680",
+          "version": "4.17.21"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:packagephobia-vercel-429-checkpoint",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-next-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "packagephobia-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "example-pkg@2.3.1 Install Size (Packagephobia)",
+      "markdown": "# example-pkg@2.3.1 Install Size (Packagephobia)\n\n- **Package**: `example-pkg`\n- **Version**: `2.3.1`\n- **Install Size**: 5.50 MiB (5767168 B)\n- **Publish Size**: 20.00 KiB (20480 B)",
+      "links": [
+        "https://packagephobia.com/v2/api.json?p=example-pkg"
+      ],
+      "records": [
+        {
+          "installBytes": "5767168",
+          "name": "example-pkg",
+          "publishBytes": "20480",
+          "version": "2.3.1"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "packagephobia-publish-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "tiny-pkg Install Size (Packagephobia)",
+      "markdown": "# tiny-pkg Install Size (Packagephobia)\n\n- **Package**: `tiny-pkg`\n- **Publish Size**: 900 B",
+      "links": [
+        "https://packagephobia.com/v2/api.json?p=tiny-pkg"
+      ],
+      "records": [
+        {
+          "installBytes": "",
+          "name": "tiny-pkg",
+          "publishBytes": "900",
+          "version": ""
+        }
+      ]
+    }
+  }
+]

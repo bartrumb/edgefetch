@@ -1,0 +1,13 @@
+{
+  "adapterId": "usda-nass-fdc",
+  "mode": "twin",
+  "inputUrl": "https://quickstats.nass.usda.gov/api/api_GET/?year=2022&statisticcat_desc=AREA%20PLANTED",
+  "expectedFetchUrl": "https://quickstats.nass.usda.gov/api/api_GET/?format=JSON&statisticcat_desc=AREA+PLANTED&year=2022",
+  "mockPayload": "{\"data\":[{\"commodity_desc\":\"SOYBEANS\",\"statisticcat_desc\":\"AREA PLANTED\",\"state_name\":\"US TOTAL\",\"year\":2022,\"Value\":\"87,450,000\",\"unit_desc\":\"ACRES\"}]}",
+  "expectTitleIncludes": "USDA NASS QuickStats",
+  "expectMarkdownIncludes": [
+    "SOYBEANS",
+    "87,450,000"
+  ],
+  "negativeCases": []
+}

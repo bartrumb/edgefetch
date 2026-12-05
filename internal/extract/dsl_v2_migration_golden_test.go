@@ -41,6 +41,31 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/stockist",
 	"commerce-social/storemapper",
 	"commerce-social/storerocket",
+	// Batch 2: site-search widget twins (search companion modes)
+	"commerce-social/bloomreach-discovery",
+	"commerce-social/constructor-io",
+	"developer/coveo",
+	"commerce-social/klevu",
+	"developer/algolia",
+	"commerce-social/searchspring",
+	// Batch 2: research-health JSON twins (usda_nass_json, dailymed_list_json, medlineplus_connect_json, airnow_json, noaa_ncei_cdo_json)
+	"research-health/usda-nass-fdc",
+	"research-health/dailymed",
+	"research-health/medlineplus",
+	"research-health/airnow",
+	"research-health/noaa-ncei-cdo",
+	// Batch 2: review-widget JSON twins (shared formatReviewsCommon layout)
+	"commerce-social/bazaarvoice",
+	"commerce-social/powerreviews",
+	"commerce-social/yotpo",
+	"commerce-social/okendo",
+	// Batch 2: developer security-intel JSON twins (wave3_security_intel.go)
+	"developer/first-epss",
+	"developer/cisa-kev",
+	"developer/certificate-transparency",
+	// Batch 2: developer package-registry twins
+	"developer/bundlephobia-packagephobia",
+	"developer/artifact-hub",
 	// P5 path extensions (`[-1]` latest reading, `[*]` fan-out, `*` dynamic-key unwrap)
 	"research-health/usgs-water",
 	"commerce-social/steam-store",

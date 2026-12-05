@@ -1,0 +1,112 @@
+[
+  {
+    "fixture": "data-observations.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NOAA NCEI Climate Observations",
+      "markdown": "# NOAA NCEI Climate Observations\n\n- **Returned**: 3 of 120 records\n\n## Results\n\n| Date | Station | Datatype | Value |\n| --- | --- | --- | --- |\n| 2024-01-01T00:00:00 | GHCND:USW00094728 | PRCP | 0 |\n| 2024-01-01T00:00:00 | GHCND:USW00094728 | TMAX | 89 |\n| 2024-01-02T00:00:00 | GHCND:USW00094728 | TMIN | -21 |",
+      "records": [
+        {
+          "datatype": "PRCP",
+          "date": "2024-01-01T00:00:00",
+          "source": "noaa-ncei-cdo",
+          "station": "GHCND:USW00094728",
+          "value": "0"
+        },
+        {
+          "datatype": "TMAX",
+          "date": "2024-01-01T00:00:00",
+          "source": "noaa-ncei-cdo",
+          "station": "GHCND:USW00094728",
+          "value": "89"
+        },
+        {
+          "datatype": "TMIN",
+          "date": "2024-01-02T00:00:00",
+          "source": "noaa-ncei-cdo",
+          "station": "GHCND:USW00094728",
+          "value": "-21"
+        }
+      ],
+      "total": 120,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "dataset-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Daily Summaries (GHCND) — NOAA NCEI CDO",
+      "publishedTime": "2024-11-30",
+      "markdown": "# Daily Summaries (GHCND) — NOAA NCEI CDO\n\n- **ID**: `GHCND`\n- **Coverage Window**: 1763-01-01 to 2024-11-30\n- **Data Coverage**: 95.0%",
+      "records": [
+        {
+          "datacoverage": "95.0%",
+          "id": "GHCND",
+          "maxdate": "2024-11-30",
+          "mindate": "1763-01-01",
+          "name": "Daily Summaries",
+          "source": "noaa-ncei-cdo"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NOAA NCEI Climate Data Online (CDO)",
+      "markdown": "# NOAA NCEI Climate Data Online (CDO)\n\n- **Returned**: 2 of 11 records\n\n## Results\n\n| ID | Name | Min Date | Max Date | Coverage |\n| --- | --- | --- | --- | --- |\n| GHCND | Daily Summaries | 1763-01-01 | 2026-11-25 | 100.0% |\n| GSOM | Global Summary of the Month | 1763-01-01 | 2026-10-01 | 100.0% |",
+      "records": [
+        {
+          "datacoverage": "100.0%",
+          "id": "GHCND",
+          "maxdate": "2026-11-25",
+          "mindate": "1763-01-01",
+          "name": "Daily Summaries",
+          "source": "noaa-ncei-cdo"
+        },
+        {
+          "datacoverage": "100.0%",
+          "id": "GSOM",
+          "maxdate": "2026-10-01",
+          "mindate": "1763-01-01",
+          "name": "Global Summary of the Month",
+          "source": "noaa-ncei-cdo"
+        }
+      ],
+      "total": 11,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:missing-token-400",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

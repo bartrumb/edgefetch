@@ -23,8 +23,91 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/cert_transparency_json
-    justification: "Emits typed dnsNames: []string and revoked: bool fields across Cert Spotter and crt.sh JSON schemas."
+    dslV2:
+      guard: { rejectJsonError: true }
+      # Cert Spotter and crt.sh both return a root array; an object root (error envelope) matches no variant.
+      variants:
+        - when: { checkRootArray: true }
+          extract:
+            source: { kind: json, json: { wrapRootArrayAs: items } }
+            collections:
+              certs:
+                arrayPath: items
+                filter:
+                  any:
+                    - { field: id, op: matches, value: '\S' }
+                    - { field: dns_names, op: lenGte, num: 1 }
+                    - { field: name_value, op: matches, value: '\S' }
+                    - { field: common_name, op: matches, value: '\S' }
+                limit: 25
+            vars:
+              rawCount: { lenOf: items }
+              certCount: { lenOf: certs }
+              domain: { queryParams: [ domain, q ], sliceMax: 120, trim: true }
+              title: { template: "Certificate Transparency — {domain}", whenVars: [ domain ], default: "Certificate Transparency Log Issuances" }
+            emit:
+              titleTemplate: "{title}"
+              bullets:
+                - { label: Total Issuances, template: "{rawCount}" }
+                - { label: Returned, template: "{certCount}" }
+              sections:
+                - arrayPath: certs
+                  failIfEmptyRows: true
+                  requireItemVar: keep
+                  itemVars:
+                    id: { paths: [ id ], sliceMax: 48, trim: true }
+                    dnsArr:
+                      paths: [ dns_names ]
+                      each: { paths: [ _value ], sliceMax: 120, trim: true }
+                      limit: 8
+                      join: "\n"
+                    nameValue:
+                      paths: [ name_value ]
+                      steps: [ { op: regex, mode: replace, pattern: '\s+', to: " " } ]
+                      sliceMax: 200
+                      trim: true
+                    commonName: { paths: [ common_name ], sliceMax: 120, trim: true }
+                    dnsJoined: { coalesceVars: [ dnsArr, nameValue, commonName ] }
+                    keep: { coalesceVars: [ id, dnsJoined ] }
+                    dnsCell:
+                      coalesceVars: [ dnsJoined ]
+                      steps: [ { op: replaceLiteral, from: "\n", to: ", " } ]
+                      default: "-"
+                    notBefore:
+                      paths: [ not_before ]
+                      sliceMax: 48
+                      trim: true
+                      steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+                    notAfter:
+                      paths: [ not_after ]
+                      sliceMax: 48
+                      trim: true
+                      steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+                    issuer: { paths: [ issuer_name, issuer.name ], sliceMax: 140, trim: true }
+                    certSha: { paths: [ cert_sha256 ], sliceMax: 80, trim: true }
+                    serial: { paths: [ serial_number ], sliceMax: 80, trim: true }
+                  columns:
+                    - { header: ID, template: "{id}", emptyValue: "-" }
+                    - { header: DNS Names, template: "{dnsCell}" }
+                    - { header: Not Before, template: "{notBefore}", emptyValue: "-" }
+                    - { header: Not After, template: "{notAfter}", emptyValue: "-" }
+                    - { header: Issuer, template: "{issuer}", emptyValue: "-" }
+                  keepEmptyRecordFields: true
+                  recordFields:
+                    id: "{id}"
+                    dnsNames: "{dnsJoined}"
+                    notBefore: "{notBefore}"
+                    notAfter: "{notAfter}"
+                    issuer: "{issuer}"
+                    certSha256: "{certSha}"
+                    serialNumber: "{serial}"
+                  recordTypes:
+                    dnsNames: { type: array, sep: "\n" }
+                    issuer: { type: string, omitEmpty: true }
+                    certSha256: { type: string, omitEmpty: true }
+                    serialNumber: { type: string, omitEmpty: true }
+                    revoked: { type: bool, path: revoked, omitEmpty: true }
+              pagination: { totalVar: rawCount }
 
   - match:
       hosts:
@@ -40,8 +123,91 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/cert_transparency_json
-    justification: "Splits newline-delimited crt.sh name_value SANs into typed dnsNames: []string records."
+    dslV2:
+      guard: { rejectJsonError: true }
+      # Cert Spotter and crt.sh both return a root array; an object root (error envelope) matches no variant.
+      variants:
+        - when: { checkRootArray: true }
+          extract:
+            source: { kind: json, json: { wrapRootArrayAs: items } }
+            collections:
+              certs:
+                arrayPath: items
+                filter:
+                  any:
+                    - { field: id, op: matches, value: '\S' }
+                    - { field: dns_names, op: lenGte, num: 1 }
+                    - { field: name_value, op: matches, value: '\S' }
+                    - { field: common_name, op: matches, value: '\S' }
+                limit: 25
+            vars:
+              rawCount: { lenOf: items }
+              certCount: { lenOf: certs }
+              domain: { queryParams: [ domain, q ], sliceMax: 120, trim: true }
+              title: { template: "Certificate Transparency — {domain}", whenVars: [ domain ], default: "Certificate Transparency Log Issuances" }
+            emit:
+              titleTemplate: "{title}"
+              bullets:
+                - { label: Total Issuances, template: "{rawCount}" }
+                - { label: Returned, template: "{certCount}" }
+              sections:
+                - arrayPath: certs
+                  failIfEmptyRows: true
+                  requireItemVar: keep
+                  itemVars:
+                    id: { paths: [ id ], sliceMax: 48, trim: true }
+                    dnsArr:
+                      paths: [ dns_names ]
+                      each: { paths: [ _value ], sliceMax: 120, trim: true }
+                      limit: 8
+                      join: "\n"
+                    nameValue:
+                      paths: [ name_value ]
+                      steps: [ { op: regex, mode: replace, pattern: '\s+', to: " " } ]
+                      sliceMax: 200
+                      trim: true
+                    commonName: { paths: [ common_name ], sliceMax: 120, trim: true }
+                    dnsJoined: { coalesceVars: [ dnsArr, nameValue, commonName ] }
+                    keep: { coalesceVars: [ id, dnsJoined ] }
+                    dnsCell:
+                      coalesceVars: [ dnsJoined ]
+                      steps: [ { op: replaceLiteral, from: "\n", to: ", " } ]
+                      default: "-"
+                    notBefore:
+                      paths: [ not_before ]
+                      sliceMax: 48
+                      trim: true
+                      steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+                    notAfter:
+                      paths: [ not_after ]
+                      sliceMax: 48
+                      trim: true
+                      steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+                    issuer: { paths: [ issuer_name, issuer.name ], sliceMax: 140, trim: true }
+                    certSha: { paths: [ cert_sha256 ], sliceMax: 80, trim: true }
+                    serial: { paths: [ serial_number ], sliceMax: 80, trim: true }
+                  columns:
+                    - { header: ID, template: "{id}", emptyValue: "-" }
+                    - { header: DNS Names, template: "{dnsCell}" }
+                    - { header: Not Before, template: "{notBefore}", emptyValue: "-" }
+                    - { header: Not After, template: "{notAfter}", emptyValue: "-" }
+                    - { header: Issuer, template: "{issuer}", emptyValue: "-" }
+                  keepEmptyRecordFields: true
+                  recordFields:
+                    id: "{id}"
+                    dnsNames: "{dnsJoined}"
+                    notBefore: "{notBefore}"
+                    notAfter: "{notAfter}"
+                    issuer: "{issuer}"
+                    certSha256: "{certSha}"
+                    serialNumber: "{serial}"
+                  recordTypes:
+                    dnsNames: { type: array, sep: "\n" }
+                    issuer: { type: string, omitEmpty: true }
+                    certSha256: { type: string, omitEmpty: true }
+                    serialNumber: { type: string, omitEmpty: true }
+                    revoked: { type: bool, path: revoked, omitEmpty: true }
+              pagination: { totalVar: rawCount }
 
 htmlRoutes:
   - id: certificate-transparency

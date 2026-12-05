@@ -1,0 +1,13 @@
+{
+  "adapterId": "bundlephobia-packagephobia",
+  "mode": "twin",
+  "inputUrl": "https://bundlephobia.com/api/size?package=@example/widget-kit",
+  "expectedFetchUrl": "https://bundlephobia.com/api/size?package=@example/widget-kit",
+  "mockPayload": "{\"name\":\"@example/widget-kit\",\"version\":\"not a version\",\"size\":3355443,\"gzip\":812,\"dependencyCount\":7,\"hasJSModule\":true,\"description\":\"Synthetic widget toolkit used for fixture coverage of [bracketed] text.\",\"repository\":\"http://example.com/widget-kit\"}",
+  "expectTitleIncludes": "@example/widget-kit Bundle Size (Bundlephobia)",
+  "expectMarkdownIncludes": [
+    "3.20 MiB (3355443 B)",
+    "812 B",
+    "Tree-shakeable ES Module**: true"
+  ]
+}

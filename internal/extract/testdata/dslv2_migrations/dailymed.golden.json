@@ -1,0 +1,126 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sitagliptin TabletsRx Only",
+      "author": "Zydus Lifesciences Limited",
+      "publishedTime": "2026-11-25",
+      "markdown": "# Sitagliptin TabletsRx Only\n\n- **Set ID**: `0f3234b2-806e-4fab-99f5-b7d15177565b`\n- **Labeler**: Zydus Lifesciences Limited\n- **Effective Date**: 2026-11-25\n- **Version**: 1\n\n## INDICATIONS AND USAGE\n\nSitagliptin tablets are indicated as an adjunct to diet and exercise to improve glycemic control in adults with type 2 diabetes mellitus.",
+      "links": [
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0f3234b2-806e-4fab-99f5-b7d15177565b"
+      ],
+      "records": [
+        {
+          "effectiveDate": "2026-11-25",
+          "labeler": "Zydus Lifesciences Limited",
+          "setid": "0f3234b2-806e-4fab-99f5-b7d15177565b",
+          "source": "dailymed",
+          "title": "Sitagliptin TabletsRx Only",
+          "version": "1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-406-not-acceptable",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-archived-xml",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-xml-shell",
+    "ok": false
+  },
+  {
+    "fixture": "drugnames.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DailyMed Catalog (2 entries)",
+      "markdown": "# DailyMed Catalog (2 entries)\n\n- **Returned**: 2 of 2\n\n## Results\n\n| SetID / Key | Title / Drug Name | Published / Type | SPL Ver |\n| --- | --- | --- | --- |\n| - | METFORMIN HYDROCHLORIDE | G | - |\n| - | GLUCOPHAGE | B | - |",
+      "records": [
+        {
+          "nameType": "G",
+          "source": "dailymed",
+          "title": "METFORMIN HYDROCHLORIDE"
+        },
+        {
+          "nameType": "B",
+          "source": "dailymed",
+          "title": "GLUCOPHAGE"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "spls-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DailyMed Catalog (57 entries)",
+      "markdown": "# DailyMed Catalog (57 entries)\n\n- **Returned**: 3 of 57\n\n## Results\n\n| SetID / Key | Title / Drug Name | Published / Type | SPL Ver |\n| --- | --- | --- | --- |\n| 11111111-2222-3333-4444-555555555555 | LISINOPRIL TABLET [EXAMPLE PHARMA INC] | 2023-11-20 | 3 |\n| 66666666-7777-8888-9999-000000000000 | LISINOPRIL AND HYDROCHLOROTHIAZIDE TABLET [SAMPLE LABS LLC] | 2024-02-02 | 12 |\n| aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee | - | 2022-06-09 | 1 |",
+      "links": [
+        "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/11111111-2222-3333-4444-555555555555.xml",
+        "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/66666666-7777-8888-9999-000000000000.xml",
+        "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.xml"
+      ],
+      "records": [
+        {
+          "publishedDate": "2023-11-20",
+          "setid": "11111111-2222-3333-4444-555555555555",
+          "source": "dailymed",
+          "splVersion": "3",
+          "title": "LISINOPRIL TABLET [EXAMPLE PHARMA INC]",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/11111111-2222-3333-4444-555555555555.xml"
+        },
+        {
+          "publishedDate": "2024-02-02",
+          "setid": "66666666-7777-8888-9999-000000000000",
+          "source": "dailymed",
+          "splVersion": "12",
+          "title": "LISINOPRIL AND HYDROCHLOROTHIAZIDE TABLET [SAMPLE LABS LLC]",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/66666666-7777-8888-9999-000000000000.xml"
+        },
+        {
+          "publishedDate": "2022-06-09",
+          "setid": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          "source": "dailymed",
+          "splVersion": "1",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.xml"
+        }
+      ],
+      "total": 57,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "spls-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

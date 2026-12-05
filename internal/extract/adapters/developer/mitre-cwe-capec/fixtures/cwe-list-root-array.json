@@ -1,0 +1,12 @@
+{
+  "adapterId": "mitre-cwe-capec",
+  "mode": "twin",
+  "inputUrl": "https://cwe-api.mitre.org/api/v1/cwe/74,79,89",
+  "expectedFetchUrl": "https://cwe-api.mitre.org/api/v1/cwe/74,79,89",
+  "mockPayload": "[{\"ID\":\"74\",\"Type\":\"weakness\",\"Name\":\"Improper Neutralization of Special Elements in Output Used by a Downstream Component ('Injection')\"},{\"ID\":\"79\",\"Type\":\"\",\"Name\":\"Cross-site [Scripting] | XSS\"},{\"ID\":\"89\",\"Type\":\"weakness\",\"Name\":\"\"}]",
+  "expectTitleIncludes": "MITRE CWE-74",
+  "expectMarkdownIncludes": [
+    "`CWE-79`",
+    "`CWE-89`"
+  ]
+}

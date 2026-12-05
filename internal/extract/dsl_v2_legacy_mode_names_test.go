@@ -61,6 +61,10 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"first_epss_json", "developer/first-epss", []string{"default.json", "multi.json"}, FormatWave3SecurityIntelJSONDoc},
 		{"cisa_kev_json", "developer/cisa-kev", []string{"default.json", "cve-filter.json"}, FormatWave3SecurityIntelJSONDoc},
 		{"cert_transparency_json", "developer/certificate-transparency", []string{"default.json", "crt-sh.json"}, FormatWave3SecurityIntelJSONDoc},
+		// HTML selection over a JSON string field (`source.json.htmlFragments`): both judge-me shapes.
+		{"judgeme_reviews", "commerce-social/judge-me", []string{"default.json", "api-reviews-json.json", "widget-html-many.json", "widget-html-no-product.json", "widget-json-product-title.json"}, formatWave2aJSONModeForTest},
+		// Root-array list and Weaknesses / Categories / Views objects (P7 pagination.returnedVar).
+		{"mitre_cwe_json", "developer/mitre-cwe-capec", []string{"default.json", "cwe-list-root-array.json", "weakness-mitigations.json", "category-unnamed.json", "view-definition-page.json"}, FormatWave3SecurityIntelJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

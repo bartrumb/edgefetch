@@ -1,48 +1,52 @@
 [
   {
-    "fixture": "api-list.json",
+    "fixture": "category-unnamed.json",
     "case": "positive",
     "ok": true,
     "doc": {
-      "title": "MITRE CWE-9001",
-      "markdown": "# MITRE CWE-9001\n\n| ID | Type | Name |\n| --- | --- | --- |\n| `CWE-9001` | category | Synthetic Category |\n| `CWE-9003` | - | - |",
-      "records": [
-        {
-          "id": "CWE-9001",
-          "name": "Synthetic Category",
-          "type": "category"
-        },
-        {
-          "id": "CWE-9003",
-          "name": "",
-          "type": ""
-        }
-      ],
-      "total": 2,
-      "returned": 2
-    }
-  },
-  {
-    "fixture": "cwe-page-category.json",
-    "case": "positive",
-    "ok": true,
-    "doc": {
-      "title": "CWE-9001: Synthetic Category",
-      "description": "A synthetic category used for formatter tests.",
-      "markdown": "# CWE-9001: Synthetic Category\n\n- **Type**: CWE Category\n- **Status**: Draft\n\n## Description\n\nA synthetic category used for formatter tests.\n\n## Extended Description\n\nExtended synthetic text.\n\n## Potential Mitigations\n\n| Phase | Mitigation |\n| --- | --- |\n| Architecture and Design, Implementation | First mitigation. |\n| - | Second mitigation without a phase. |\n| - | Third mitigation. |",
+      "title": "CWE-1210: Unknown Weakness",
+      "markdown": "# CWE-1210: Unknown Weakness\n\n- **Type**: CWE Category\n- **Status**: Incomplete",
       "links": [
-        "https://cwe.mitre.org/data/definitions/9001.html"
+        "https://cwe.mitre.org/data/definitions/1210.html"
       ],
       "records": [
         {
           "abstraction": "",
-          "id": "CWE-9001",
-          "name": "Synthetic Category",
-          "status": "Draft"
+          "id": "CWE-1210",
+          "name": "Unknown Weakness",
+          "status": "Incomplete"
         }
       ],
       "total": 1,
       "returned": 1
+    }
+  },
+  {
+    "fixture": "cwe-list-root-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MITRE CWE-74",
+      "markdown": "# MITRE CWE-74\n\n| ID | Type | Name |\n| --- | --- | --- |\n| `CWE-74` | weakness | Improper Neutralization of Special Elements in Output Used by a Downstream Component ('Injection') |\n| `CWE-79` | - | Cross-site [Scripting] \\| XSS |\n| `CWE-89` | weakness | - |",
+      "records": [
+        {
+          "id": "CWE-74",
+          "name": "Improper Neutralization of Special Elements in Output Used by a Downstream Component ('Injection')",
+          "type": "weakness"
+        },
+        {
+          "id": "CWE-79",
+          "name": "Cross-site [Scripting] | XSS",
+          "type": ""
+        },
+        {
+          "id": "CWE-89",
+          "name": "",
+          "type": "weakness"
+        }
+      ],
+      "total": 3,
+      "returned": 3
     }
   },
   {
@@ -93,5 +97,51 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "view-definition-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CWE-1000: Research Concepts",
+      "description": "This view is organized according to abstractions of behaviors.",
+      "markdown": "# CWE-1000: Research Concepts\n\n- **Type**: CWE View\n- **Status**: Draft\n\n## Description\n\nThis view is organized according to abstractions of behaviors.",
+      "links": [
+        "https://cwe.mitre.org/data/definitions/1000.html"
+      ],
+      "records": [
+        {
+          "abstraction": "",
+          "id": "CWE-1000",
+          "name": "Research Concepts",
+          "status": "Draft"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "weakness-mitigations.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+      "description": "The product constructs all or part of an SQL command using externally-influenced input. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long",
+      "markdown": "# CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')\n\n- **Type**: CWE Weakness\n- **Abstraction**: Base\n- **Status**: Stable\n\n## Description\n\nThe product constructs all or part of an SQL command using externally-influenced input. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text. Long description text.\n\n## Extended Description\n\nWithout sufficient removal or quoting of SQL syntax in user-controllable inputs, the generated query can be interpreted as SQL.\n\n## Potential Mitigations\n\n| Phase | Mitigation |\n| --- | --- |\n| Architecture and Design, Implementation | Mitigation 1: parameterize [queries] \\| escape input. |\n| - | Mitigation 2: parameterize [queries] \\| escape input. |\n| - | Mitigation 3: parameterize [queries] \\| escape input. |\n| - | Mitigation 5: parameterize [queries] \\| escape input. |\n| - | Mitigation 7: parameterize [queries] \\| escape input. |\n| Operation | AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA… |\n| - | Mitigation 9: parameterize [queries] \\| escape input. |\n| Operation | Mitigation 10: parameterize [queries] \\| escape input. |\n| - | Mitigation 11: parameterize [queries] \\| escape input. |\n| Operation | Mitigation 12: parameterize [queries] \\| escape input. |\n| - | Mitigation 13: parameterize [queries] \\| escape input. |\n| Operation | Mitigation 14: parameterize [queries] \\| escape input. |",
+      "links": [
+        "https://cwe.mitre.org/data/definitions/89.html"
+      ],
+      "records": [
+        {
+          "abstraction": "Base",
+          "id": "CWE-89",
+          "name": "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')",
+          "status": "Stable"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
   }
 ]

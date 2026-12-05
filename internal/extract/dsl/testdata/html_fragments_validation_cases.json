@@ -1,0 +1,173 @@
+[
+  {
+    "name": "valid selectAll",
+    "valid": true,
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "selectAll": { "revs": { "css": ".rev", "maxItems": 200, "fields": { "title": { "cssText": [ ".t" ] } } } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "valid tables and dlKv",
+    "valid": true,
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "data.body", "maxBytes": 65536, "tables": { "specs": { "css": "table", "mode": "kv", "maxRows": 50, "maxCols": 4 } }, "dlKv": { "facts": { "css": "dl" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "valid four fragments with distinct outputs",
+    "valid": true,
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [
+      { "path": "a", "selectAll": { "a1": { "css": "p" } } },
+      { "path": "b", "selectAll": { "b1": { "css": "p" } } },
+      { "path": "c", "tables": { "c1": {} } },
+      { "path": "d", "dlKv": { "d1": {} } }
+    ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "valid maxBytes at the cap",
+    "valid": true,
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "maxBytes": 2097152, "selectAll": { "x": { "css": "p", "maxItems": 500 } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "valid tables mode rows with max bounds",
+    "valid": true,
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "tables": { "t": { "mode": "rows", "maxRows": 500, "maxCols": 32 } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "valid output name with underscores and digits",
+    "valid": true,
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "selectAll": { "_rows_2": { "css": "li" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "too many fragments",
+    "valid": false,
+    "error": "source.json.htmlFragments: at most 4 fragments",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [
+      { "path": "a", "selectAll": { "a1": { "css": "p" } } },
+      { "path": "b", "selectAll": { "b1": { "css": "p" } } },
+      { "path": "c", "selectAll": { "c1": { "css": "p" } } },
+      { "path": "d", "selectAll": { "d1": { "css": "p" } } },
+      { "path": "e", "selectAll": { "e1": { "css": "p" } } }
+    ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "missing path",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].path is required",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "selectAll": { "x": { "css": "p" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "blank path",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].path is required",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "   ", "selectAll": { "x": { "css": "p" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "path too long",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].path must be <= 256 chars",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "selectAll": { "x": { "css": "p" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "fan-out path",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].path must not fan out ([*])",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "items[*].html", "selectAll": { "x": { "css": "p" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "negative maxBytes",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].maxBytes must be 0..2097152",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "maxBytes": -1, "selectAll": { "x": { "css": "p" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "maxBytes above the cap",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].maxBytes must be 0..2097152",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "maxBytes": 2097153, "selectAll": { "x": { "css": "p" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "no outputs",
+    "valid": false,
+    "error": "source.json.htmlFragments[0] must define selectAll, tables or dlKv",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html" } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "too many outputs",
+    "valid": false,
+    "error": "source.json.htmlFragments[0]: at most 16 outputs",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html",
+      "selectAll": { "s1": { "css": "p" }, "s2": { "css": "p" }, "s3": { "css": "p" }, "s4": { "css": "p" }, "s5": { "css": "p" }, "s6": { "css": "p" } },
+      "tables": { "t1": {}, "t2": {}, "t3": {}, "t4": {}, "t5": {}, "t6": {} },
+      "dlKv": { "d1": {}, "d2": {}, "d3": {}, "d4": {}, "d5": {} }
+    } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "output name with a dot",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].selectAll.rev.items: output name must be an identifier of at most 64 chars",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "selectAll": { "rev.items": { "css": "p" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "output name starting with a digit",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].tables.1rows: output name must be an identifier of at most 64 chars",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "tables": { "1rows": {} } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "output name too long",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].dlKv.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa: output name must be an identifier of at most 64 chars",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "dlKv": { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {} } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "duplicate output name within one fragment",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].tables.rows: duplicate output name",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "selectAll": { "rows": { "css": "li" } }, "tables": { "rows": {} } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "duplicate output name across fragments",
+    "valid": false,
+    "error": "source.json.htmlFragments[1].selectAll.rows: duplicate output name",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "a", "selectAll": { "rows": { "css": "li" } } }, { "path": "b", "selectAll": { "rows": { "css": "li" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "selectAll without css",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].selectAll.revs.css is required",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "selectAll": { "revs": { "fields": { "t": { "cssText": [ ".t" ] } } } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "selectAll maxItems above the cap",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].selectAll.revs.maxItems must be 0..500",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "selectAll": { "revs": { "css": ".rev", "maxItems": 501 } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "tables unknown mode",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].tables.specs.mode must be rows or kv",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "tables": { "specs": { "mode": "columns" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "tables maxRows above the cap",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].tables.specs.maxRows must be 0..500",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "tables": { "specs": { "maxRows": 501 } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "tables maxCols above the cap",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].tables.specs.maxCols must be 0..32",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "html", "tables": { "specs": { "maxCols": 33 } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "second fragment checked after a valid first",
+    "valid": false,
+    "error": "source.json.htmlFragments[1].path is required",
+    "spec": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "a", "selectAll": { "a1": { "css": "p" } } }, { "path": "", "selectAll": { "b1": { "css": "p" } } } ] } }, "emit": { "titleTemplate": "T" } }
+  },
+  {
+    "name": "invalid fragment inside a variant",
+    "valid": false,
+    "error": "source.json.htmlFragments[0].path must not fan out ([*])",
+    "spec": { "variants": [ { "when": { "hasPath": "html" }, "extract": { "source": { "kind": "json", "json": { "htmlFragments": [ { "path": "a[*]", "dlKv": { "d": {} } } ] } }, "emit": { "titleTemplate": "T" } } } ] }
+  }
+]

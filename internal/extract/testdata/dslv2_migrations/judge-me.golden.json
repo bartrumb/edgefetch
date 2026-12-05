@@ -1,0 +1,332 @@
+[
+  {
+    "fixture": "api-reviews-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Trail Runner [Gen 2]",
+      "markdown": "# Trail Runner \\[Gen 2\\]\n\n- **Average Rating**: 4.25\n- **Total Reviews**: 31\n\n## Reviews\n\n### Great grip\n**Author**: Alex P. | **Rating**: 5\nHolds well on wet rock. Would buy again.\n\n**Author**: Sam \\[verified\\] | **Rating**: 3.5\nRuns small, size up.\n\n### # Not a heading\n**Author**: Kim\n\n### Okay\n**Rating**: 4.57\n\n**Rating**: 4.5\nOnly a body, see \\[link\\]\\(https://example.com/x).",
+      "records": [
+        {
+          "author": "Alex P.",
+          "date": "2026-10-01T08:00:00Z",
+          "id": "101",
+          "rating": "5",
+          "text": "Holds well on wet rock. Would buy again.",
+          "title": "Great grip"
+        },
+        {
+          "author": "Sam [verified]",
+          "date": "2026-11-03T10:00:00Z",
+          "id": "102",
+          "rating": "3.5",
+          "text": "Runs small, size up."
+        },
+        {
+          "author": "Kim",
+          "date": "2026-11-05",
+          "id": "103",
+          "title": "# Not a heading"
+        },
+        {
+          "id": "104",
+          "rating": "4.57",
+          "title": "Okay"
+        },
+        {
+          "date": "2026-11-06",
+          "id": "105",
+          "rating": "4.5",
+          "text": "Only a body, see [link](https://example.com/x)."
+        }
+      ],
+      "total": 31,
+      "returned": 5,
+      "truncated": true,
+      "nextCursor": "5"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "tDCS Focus Device v2.1",
+      "markdown": "# tDCS Focus Device v2.1\n\n- **Average Rating**: 4.9\n- **Total Reviews**: 282\n\n## Reviews\n\n### Consistent performance\n**Author**: Morgan R. | **Rating**: 5\nEasy to adjust current levels and comfortable electrodes.",
+      "records": [
+        {
+          "author": "Morgan R.",
+          "date": "2026-11-18T17:48:16Z",
+          "id": "47b2c1ab-1111-4444-9999-abcdef012345",
+          "rating": "5",
+          "text": "Easy to adjust current levels and comfortable electrodes.",
+          "title": "Consistent performance"
+        }
+      ],
+      "total": 282,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "widget-html-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Field Notebook \u0026 Pen [A5]",
+      "markdown": "# Field Notebook \u0026 Pen \\[A5\\]\n\n- **Average Rating**: 4.8\n- **Total Reviews**: 27\n\n## Reviews\n\n### Review title 1\n**Author**: Reviewer 1 | **Rating**: 5\nBody 1 line one. Line two \u0026 more.\n\n### Review title 2\n**Author**: Reviewer 2 | **Rating**: 4\nBody 2 line one. Line two \u0026 more.\n\n### Review title 3\n**Author**: Reviewer 3 | **Rating**: 5\nBody 3 line one. Line two \u0026 more.\n\n### Review title 4\n**Author**: Reviewer 4\nBody 4 line one. Line two \u0026 more.\n\n### Review title 5\n**Author**: Reviewer 5\nBody 5 line one. Line two \u0026 more.\n\n**Author**: Reviewer 6 | **Rating**: 4\nBody 6 line one. Line two \u0026 more.\n\n### Review title 7\n**Rating**: 5\nBody 7 line one. Line two \u0026 more.\n\n### Review title 8\n**Author**: Reviewer 8\nBody 8 line one. Line two \u0026 more.\n\n### Pages \\[sic\\] tear\n**Author**: Reviewer 9 | **Rating**: 5\nBody 9 line one. Line two \u0026 more.\n\n### Review title 10\n**Author**: Reviewer 10 | **Rating**: 4\nBody 10 line one. Line two \u0026 more.\n\n### Review title 11\n**Author**: Reviewer 11 | **Rating**: 5\nBody 11 line one. Line two \u0026 more.\n\n**Author**: Reviewer 12\nBody 12 line one. Line two \u0026 more.\n\n### Review title 13\n**Author**: Reviewer 13 | **Rating**: 5\nBody 13 line one. Line two \u0026 more.\n\n### Review title 14\n**Author**: Reviewer 14 | **Rating**: 4\nBody 14 line one. Line two \u0026 more.\n\n### Review title 15\n**Author**: Reviewer 15 | **Rating**: 5\nBody 15 line one. Line two \u0026 more.\n\n### Review title 16\n**Author**: Reviewer 16\nBody 16 line one. Line two \u0026 more.\n\n### Review title 17\n**Author**: Reviewer 17 | **Rating**: 5\nBody 17 line one. Line two \u0026 more.\n\n**Author**: Reviewer 18 | **Rating**: 4\nBody 18 line one. Line two \u0026 more.\n\n### Review title 19\n**Author**: Reviewer 19 | **Rating**: 5\nBody 19 line one. Line two \u0026 more.\n\n### Review title 20\n**Author**: Reviewer 20\nBody 20 line one. Line two \u0026 more.\n\n### Review title 21\n**Author**: Reviewer 21 | **Rating**: 5\nBody 21 line one. Line two \u0026 more.\n\n### Review title 22\n**Author**: Reviewer 22 | **Rating**: 4\nBody 22 line one. Line two \u0026 more.\n\n### Review title 23\n**Author**: Reviewer 23 | **Rating**: 5\nBody 23 line one. Line two \u0026 more.\n\n**Author**: Reviewer 24\nBody 24 line one. Line two \u0026 more.\n\n### Review title 25\n**Author**: Reviewer 25 | **Rating**: 5\nBody 25 line one. Line two \u0026 more.",
+      "records": [
+        {
+          "author": "Reviewer 1",
+          "id": "rev-001",
+          "rating": "5",
+          "text": "Body 1 line one. Line two \u0026 more.",
+          "title": "Review title 1"
+        },
+        {
+          "author": "Reviewer 2",
+          "id": "rev-002",
+          "rating": "4",
+          "text": "Body 2 line one. Line two \u0026 more.",
+          "title": "Review title 2"
+        },
+        {
+          "author": "Reviewer 3",
+          "date": "2026-10-04T09:30:00+02:00",
+          "id": "rev-003",
+          "rating": "5",
+          "text": "Body 3 line one. Line two \u0026 more.",
+          "title": "Review title 3"
+        },
+        {
+          "author": "Reviewer 4",
+          "id": "rev-004",
+          "text": "Body 4 line one. Line two \u0026 more.",
+          "title": "Review title 4"
+        },
+        {
+          "author": "Reviewer 5",
+          "date": "2026-10-06",
+          "id": "rev-005",
+          "text": "Body 5 line one. Line two \u0026 more.",
+          "title": "Review title 5"
+        },
+        {
+          "author": "Reviewer 6",
+          "date": "2026-10-07T09:30:00+02:00",
+          "id": "rev-006",
+          "rating": "4",
+          "text": "Body 6 line one. Line two \u0026 more."
+        },
+        {
+          "id": "rev-007",
+          "rating": "5",
+          "text": "Body 7 line one. Line two \u0026 more.",
+          "title": "Review title 7"
+        },
+        {
+          "author": "Reviewer 8",
+          "id": "rev-008",
+          "text": "Body 8 line one. Line two \u0026 more.",
+          "title": "Review title 8"
+        },
+        {
+          "author": "Reviewer 9",
+          "date": "2026-10-10T09:30:00+02:00",
+          "id": "rev-009",
+          "rating": "5",
+          "text": "Body 9 line one. Line two \u0026 more.",
+          "title": "Pages [sic] tear"
+        },
+        {
+          "author": "Reviewer 10",
+          "date": "2026-10-02",
+          "id": "rev-010",
+          "rating": "4",
+          "text": "Body 10 line one. Line two \u0026 more.",
+          "title": "Review title 10"
+        },
+        {
+          "author": "Reviewer 11",
+          "id": "rev-011",
+          "rating": "5",
+          "text": "Body 11 line one. Line two \u0026 more.",
+          "title": "Review title 11"
+        },
+        {
+          "author": "Reviewer 12",
+          "date": "2026-10-13T09:30:00+02:00",
+          "id": "rev-012",
+          "text": "Body 12 line one. Line two \u0026 more."
+        },
+        {
+          "author": "Reviewer 13",
+          "id": "rev-013",
+          "rating": "5",
+          "text": "Body 13 line one. Line two \u0026 more.",
+          "title": "Review title 13"
+        },
+        {
+          "author": "Reviewer 14",
+          "id": "rev-014",
+          "rating": "4",
+          "text": "Body 14 line one. Line two \u0026 more.",
+          "title": "Review title 14"
+        },
+        {
+          "author": "Reviewer 15",
+          "date": "2026-10-16T09:30:00+02:00",
+          "id": "rev-015",
+          "rating": "5",
+          "text": "Body 15 line one. Line two \u0026 more.",
+          "title": "Review title 15"
+        },
+        {
+          "author": "Reviewer 16",
+          "id": "rev-016",
+          "text": "Body 16 line one. Line two \u0026 more.",
+          "title": "Review title 16"
+        },
+        {
+          "author": "Reviewer 17",
+          "id": "rev-017",
+          "rating": "5",
+          "text": "Body 17 line one. Line two \u0026 more.",
+          "title": "Review title 17"
+        },
+        {
+          "author": "Reviewer 18",
+          "date": "2026-10-19T09:30:00+02:00",
+          "id": "rev-018",
+          "rating": "4",
+          "text": "Body 18 line one. Line two \u0026 more."
+        },
+        {
+          "author": "Reviewer 19",
+          "id": "rev-019",
+          "rating": "5",
+          "text": "Body 19 line one. Line two \u0026 more.",
+          "title": "Review title 19"
+        },
+        {
+          "author": "Reviewer 20",
+          "date": "2026-10-03",
+          "id": "rev-020",
+          "text": "Body 20 line one. Line two \u0026 more.",
+          "title": "Review title 20"
+        },
+        {
+          "author": "Reviewer 21",
+          "date": "2026-10-22T09:30:00+02:00",
+          "id": "rev-021",
+          "rating": "5",
+          "text": "Body 21 line one. Line two \u0026 more.",
+          "title": "Review title 21"
+        },
+        {
+          "author": "Reviewer 22",
+          "id": "rev-022",
+          "rating": "4",
+          "text": "Body 22 line one. Line two \u0026 more.",
+          "title": "Review title 22"
+        },
+        {
+          "author": "Reviewer 23",
+          "id": "rev-023",
+          "rating": "5",
+          "text": "Body 23 line one. Line two \u0026 more.",
+          "title": "Review title 23"
+        },
+        {
+          "author": "Reviewer 24",
+          "date": "2026-10-25T09:30:00+02:00",
+          "id": "rev-024",
+          "text": "Body 24 line one. Line two \u0026 more."
+        },
+        {
+          "author": "Reviewer 25",
+          "date": "2026-10-08",
+          "id": "rev-025",
+          "rating": "5",
+          "text": "Body 25 line one. Line two \u0026 more.",
+          "title": "Review title 25"
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "widget-html-no-product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "product review",
+      "markdown": "# product review\n\n- **Total Reviews**: 5\n\n## Reviews\n\n### Bright enough\n**Author**: Ana | **Rating**: 4.25\nGood for reading.\n\n**Rating**: 3\nBase wobbles a little.",
+      "records": [
+        {
+          "author": "Ana",
+          "id": "x-1",
+          "rating": "4.25",
+          "text": "Good for reading.",
+          "title": "Bright enough"
+        },
+        {
+          "id": "x-2",
+          "rating": "3",
+          "text": "Base wobbles a little."
+        }
+      ],
+      "total": 5,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "widget-json-product-title.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ceramic Mug",
+      "markdown": "# Ceramic Mug\n\n- **Total Reviews**: 2\n\n## Reviews\n\n### Nice glaze\n**Author**: Lee | **Rating**: 4\nKeeps coffee warm.",
+      "records": [
+        {
+          "author": "Lee",
+          "date": "2026-09-30 14:05",
+          "id": "r-1",
+          "rating": "4",
+          "text": "Keeps coffee warm.",
+          "title": "Nice glaze"
+        }
+      ],
+      "total": 2,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  }
+]

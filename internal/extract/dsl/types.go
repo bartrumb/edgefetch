@@ -189,6 +189,21 @@ type JSONSourceSpec struct {
 	FindInArray             *FindInArraySpec    `json:"findInArray,omitempty"`
 	ParallelArrays          *ParallelArraysSpec `json:"parallelArrays,omitempty"`
 	IntoField               string              `json:"intoField,omitempty"` // target field for top-level ParallelArrays
+	// HTMLFragments runs the HTML source's bounded selectors (`selectAll`, `tables`, `dlKv`) over HTML markup
+	// stored in a JSON string field, and writes each named result into the root object (html_fragments.go).
+	HTMLFragments []HTMLFragmentSpec `json:"htmlFragments,omitempty"`
+}
+
+// HTMLFragmentSpec selects from an HTML fragment held in the JSON string at Path: the reverse of `embeddedFrom`,
+// which pulls JSON out of HTML. Each `selectAll` / `tables` / `dlKv` entry behaves exactly as under
+// `source.html` and is written into the root object under its own name, so sections read it with `arrayPath`
+// and vars with `paths`. ValidateHTMLFragments holds the bounds.
+type HTMLFragmentSpec struct {
+	Path      string                       `json:"path"`
+	MaxBytes  int                          `json:"maxBytes,omitempty"` // fragment bytes parsed; default DefaultHTMLFragmentBytes
+	SelectAll map[string]HTMLSelectAllSpec `json:"selectAll,omitempty"`
+	Tables    map[string]HTMLTableSpec     `json:"tables,omitempty"`
+	DLKv      map[string]HTMLDLKvSpec      `json:"dlKv,omitempty"`
 }
 
 // FindInArraySpec locates a single object inside an array to serve as the active root object.

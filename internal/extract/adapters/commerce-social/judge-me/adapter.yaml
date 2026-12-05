@@ -27,8 +27,251 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/judgeme_reviews
-    justification: "Dual-shape Judge.me formatter parsing embedded HTML .jdgm-rev DOM review fragments inside JSON responses."
+    # Two response shapes share one review layout (`defaults`):
+    #   - JSON `reviews[]` (json_request=true, /api/v1/reviews);
+    #   - HTML-in-JSON `{"html": "<div class='jdgm-rev'>..."}`: `source.json.htmlFragments` parses the `html` string
+    #     with the HTML source's bounded DOM and writes `.jdgm-rev` nodes to `revs` and the widget summary to `widget`.
+    # Ratings keep 1..5 values with at most 2 decimals; dates keep validated ISO forms as written, convert RFC 1123/822
+    # to UTC RFC 3339 and YYYY/MM/DD to YYYY-MM-DD.
+    dslV2:
+      defaults:
+        guard:
+          rejectWhen:
+            - any:
+                - { all: [ { field: error, op: exists }, { field: error, op: truthy } ] }
+                - { all: [ { field: errors, op: exists }, { field: errors, op: truthy } ] }
+                - { all: [ { field: errorMessages, op: exists }, { field: errorMessages, op: truthy } ] }
+                - { all: [ { field: error_message, op: exists }, { field: error_message, op: truthy } ] }
+                - { all: [ { field: errorMessage, op: exists }, { field: errorMessage, op: truthy } ] }
+                - { all: [ { field: errorCode, op: exists }, { field: errorCode, op: truthy } ] }
+            - any:
+                - { all: [ { field: error-code, op: exists }, { field: error-code, op: truthy } ] }
+                - { all: [ { field: error_description, op: exists }, { field: error_description, op: truthy } ] }
+                - { all: [ { field: developer-message, op: exists }, { field: developer-message, op: truthy } ] }
+                - { all: [ { field: fault, op: exists }, { field: fault, op: truthy } ] }
+                - { all: [ { field: exception, op: exists }, { field: exception, op: truthy } ] }
+            - any:
+                - { field: error_code, op: gte, num: 400 }
+                - { field: statusCode, op: gte, num: 400 }
+                - { field: status_code, op: gte, num: 400 }
+                - { field: HTTP_status_code, op: gte, num: 400 }
+                - { field: status-code, op: gte, num: 400 }
+                - { field: status, op: gte, num: 400 }
+                - { field: code, op: gte, num: 400 }
+                - { field: meta.responseCode, op: gte, num: 400 }
+            - { field: success, op: equals, value: "false" }
+            - { field: code, op: prefix, value: rest_ }
+          requireVars: [ gate ]
+        source: { kind: json }
+        vars:
+          prodName: { template: "{prodNameCut}", trim: true }
+          urlTitle:
+            urlPathSegment: -1
+            steps:
+              - { op: lookup, map: { reviews_for_widget: reviews for widget, product_review: product review }, default: "" }
+              - { op: coalesce, values: [ "{host}" ] }
+          gate: { coalesceVars: [ prodName, anyReview ] }
+        emit:
+          titleTemplate: "{prodName}"
+          titleFallbackTemplate: "{urlTitle}"
+          bullets:
+            - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
+            - { label: Total Reviews, template: "{totalCount}" }
+          pagination: { totalVar: totalCount, omitFalseTruncated: true, cursorMode: offset }
+        section:
+          heading: Reviews
+          limit: 25
+          filter:
+            any:
+              - { field: id, op: exists }
+              - { field: title, op: exists }
+              - { field: body, op: exists }
+              - { field: text, op: exists }
+              - { field: rating, op: exists }
+              - { field: reviewer_name, op: exists }
+              - { field: reviewer.name, op: exists }
+              - { field: author, op: exists }
+              - { field: created_at, op: exists }
+          requireItemVar: recAny
+          itemBlockTemplate: "{head}\n{meta}\n{textEsc}"
+          itemVars:
+            ridCut: { paths: [ id ], steps: [ { op: stripTags } ], sliceMax: 80 }
+            rid: { template: "{ridCut}", trim: true }
+            rtitleCut: { paths: [ title ], steps: [ { op: stripTags } ], sliceMax: 200 }
+            rtitle: { template: "{rtitleCut}", trim: true }
+            rtextCut: { paths: [ body, text ], steps: [ { op: stripTags } ], sliceMax: 400 }
+            rtext: { template: "{rtextCut}", trim: true }
+            rauthorCut: { paths: [ reviewer_name, reviewer.name, author ], steps: [ { op: stripTags } ], sliceMax: 120 }
+            rauthor: { template: "{rauthorCut}", trim: true }
+            rrating:
+              paths: [ rating ]
+              steps:
+                - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] }, else: "" }
+                - { op: math, fn: max, args: [ "." ], decimals: 2 }
+                - { op: regex, mode: replace, pattern: "\\.?0+$", to: "" }
+            rdateCut: { paths: [ created_at ], steps: [ { op: stripTags } ], sliceMax: 64 }
+            rdateRaw: { template: "{rdateCut}", trim: true }
+            rdateIso:
+              coalesceVars: [ rdateRaw ]
+              steps:
+                - op: regex
+                  mode: match
+                  pattern: "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])(?:$|T\\d{2}:\\d{2}(?::\\d{2})?(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?$| \\d{2}:\\d{2}(?::\\d{2}(?:[.,]\\d+)?)?$)"
+            rdateIsoOk:
+              coalesceVars: [ rdateIso ]
+              steps: [ { op: formatDate, date: { inputLayouts: [ "2006-01-02T15:04", "2006-01-02 15:04" ], output: isoDate } } ]
+            rdateIsoKeep: { template: "{rdateIso}", whenVars: [ rdateIsoOk ] }
+            rdateRfc:
+              coalesceVars: [ rdateRaw ]
+              steps:
+                - { op: regex, mode: match, pattern: "^(?:[A-Za-z]{3}, \\d{2} [A-Za-z]{3} \\d{4} \\d{2}:\\d{2}:\\d{2}|\\d{2} [A-Za-z]{3} \\d{2} \\d{2}:\\d{2}) \\S+$" }
+                - op: formatDate
+                  date:
+                    inputLayouts: [ "Mon, 02 Jan 2006 15:04:05 MST", "Mon, 02 Jan 2006 15:04:05 -0700", "02 Jan 06 15:04 MST", "02 Jan 06 15:04 -0700" ]
+                    output: "2006-01-02T15:04:05Z07:00"
+            rdateSlash:
+              coalesceVars: [ rdateRaw ]
+              steps:
+                - { op: regex, mode: capture, group: 1, pattern: "^(\\d{4}/\\d{2}/\\d{2})(?:[ \\t]+\\d{2}:\\d{2}(?::\\d{2})?)?$" }
+                - { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: isoDate } }
+            rdate: { coalesceVars: [ rdateIsoKeep, rdateRfc, rdateSlash ] }
+            recAny: { coalesceVars: [ rid, rtitle, rtext, rrating, rauthor, rdate ] }
+            titleEsc:
+              template: "{rtitle}"
+              markdownFormatted: true
+              steps:
+                - { op: replaceLiteral, from: "[", to: "\\[" }
+                - { op: replaceLiteral, from: "]", to: "\\]" }
+                - { op: replaceLiteral, from: "\\](", to: "\\]\\(" }
+            authorEsc:
+              template: "{rauthor}"
+              markdownFormatted: true
+              steps:
+                - { op: replaceLiteral, from: "[", to: "\\[" }
+                - { op: replaceLiteral, from: "]", to: "\\]" }
+                - { op: replaceLiteral, from: "\\](", to: "\\]\\(" }
+            textEsc:
+              template: "{rtext}"
+              markdownFormatted: true
+              steps:
+                - { op: replaceLiteral, from: "[", to: "\\[" }
+                - { op: replaceLiteral, from: "]", to: "\\]" }
+                - { op: replaceLiteral, from: "\\](", to: "\\]\\(" }
+            head: { template: "### {titleEsc}", whenVars: [ titleEsc ], markdownFormatted: true }
+            authorPart: { template: "**Author**: {authorEsc}", whenVars: [ authorEsc ] }
+            ratingPart: { template: "**Rating**: {rrating}", whenVars: [ rrating ] }
+            meta:
+              template: "{authorPart}"
+              markdownFormatted: true
+              steps: [ { op: joinNonEmpty, values: [ "{authorPart}", "{ratingPart}" ], sep: " | " } ]
+          recordFields:
+            id: "{rid}"
+            title: "{rtitle}"
+            text: "{rtext}"
+            rating: "{rrating}"
+            author: "{rauthor}"
+            date: "{rdate}"
+      variants:
+        # JSON reviews[] (product title from product.title, productName, or the first review's product_title).
+        - when: { isArray: reviews }
+          extract:
+            vars:
+              prodNameCut: { paths: [ product.title, productName, "reviews[*].product_title" ], steps: [ { op: stripTags } ], sliceMax: 240 }
+              avgRating:
+                paths: [ product.average_rating ]
+                steps:
+                  - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] }, else: "" }
+                  - { op: math, fn: max, args: [ "." ], decimals: 2 }
+                  - { op: regex, mode: replace, pattern: "\\.?0+$", to: "" }
+              tcPag:
+                paths: [ pagination.total_count ]
+                steps:
+                  - { op: when, when: { op: gte, num: 0 }, else: "" }
+                  - { op: math, fn: max, args: [ "." ] }
+                  - { op: regex, mode: capture, pattern: "^\\d+" }
+              tcProd:
+                paths: [ product.review_count ]
+                steps:
+                  - { op: when, when: { op: gte, num: 0 }, else: "" }
+                  - { op: math, fn: max, args: [ "." ] }
+                  - { op: regex, mode: capture, pattern: "^\\d+" }
+              tcLen: { lenOf: reviews }
+              totalCount: { coalesceVars: [ tcPag, tcProd, tcLen ] }
+              anyReview:
+                paths:
+                  - "reviews[*].id"
+                  - "reviews[*].title"
+                  - "reviews[*].body"
+                  - "reviews[*].text"
+                  - "reviews[*].rating"
+                  - "reviews[*].reviewer_name"
+                  - "reviews[*].reviewer.name"
+                  - "reviews[*].author"
+                  - "reviews[*].created_at"
+            emit:
+              sections:
+                - { arrayPath: reviews }
+        # HTML-in-JSON widget: `.jdgm-rev` nodes become `revs` rows with the JSON shape's field names.
+        - when: { condition: { field: html, op: contains, value: jdgm-rev } }
+          extract:
+            source:
+              json:
+                htmlFragments:
+                  - path: html
+                    selectAll:
+                      revs:
+                        css: .jdgm-rev
+                        maxItems: 200
+                        fields:
+                          cls: { cssAttr: { selector: ":scope", attr: class } }
+                          id: { cssAttr: { selector: ":scope", attr: data-review-id } }
+                          ptitle: { cssAttr: { selector: ":scope", attr: data-product-title } }
+                          title: { cssText: [ .jdgm-rev__title ] }
+                          body: { cssText: [ .jdgm-rev__body ] }
+                          rating: { cssAttr: { selector: .jdgm-rev__rating, attr: data-score } }
+                          author: { cssText: [ .jdgm-rev__author ] }
+                          created_at: { cssAttr: { selector: .jdgm-rev__timestamp, attr: datetime } }
+                      widget:
+                        css: .jdgm-rev-widg
+                        maxItems: 1
+                        fields:
+                          avg: { cssAttr: { selector: ":scope", attr: data-average-rating } }
+                          nr: { cssAttr: { selector: ":scope", attr: data-number-of-reviews } }
+            vars:
+              prodNameCut: { paths: [ "revs[*].ptitle" ], steps: [ { op: stripTags } ], sliceMax: 240 }
+              avgRating:
+                paths: [ widget.0.avg ]
+                steps:
+                  - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] }, else: "" }
+                  - { op: math, fn: max, args: [ "." ], decimals: 2 }
+                  - { op: regex, mode: replace, pattern: "\\.?0+$", to: "" }
+              tcTotal:
+                paths: [ total_count ]
+                steps:
+                  - { op: when, when: { op: gte, num: 0 }, else: "" }
+                  - { op: math, fn: max, args: [ "." ] }
+                  - { op: regex, mode: capture, pattern: "^\\d+" }
+                  - { op: regex, mode: match, pattern: "[1-9]" }
+              tcWidget:
+                paths: [ widget.0.nr ]
+                steps:
+                  - { op: trim }
+                  - { op: regex, mode: capture, group: 1, pattern: "^\\+?(\\d{1,18})$" }
+                  - { op: math, fn: max, args: [ "." ] }
+                  - { op: regex, mode: match, pattern: "[1-9]" }
+              tcLen: { lenOf: revs }
+              totalCount: { coalesceVars: [ tcTotal, tcWidget, tcLen ] }
+              anyReview:
+                paths:
+                  - "revs[*].id"
+                  - "revs[*].title"
+                  - "revs[*].body"
+                  - "revs[*].rating"
+                  - "revs[*].author"
+                  - "revs[*].created_at"
+            emit:
+              sections:
+                - { arrayPath: revs }
 
 htmlRoutes:
   - id: judge-me

@@ -19,7 +19,7 @@ National Library of Medicine RxNav REST JSON API adapter for RxCUI lookups, conc
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `rxnorm-rxnav` | prefix: `/REST/` | `legacy/rxnorm_json` ([wave2cHTFormatRxNormJSON](../../../wave2c_health_transport.go#L1175-L1403)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-endpoint NLM RxNorm/RxNav concept/interaction JSON formatter with unfixtured secondary routes. |
+| `twin` | `rxnorm-rxnav` | prefix: `/REST/` | `legacy/rxnorm_json` ([wave2cHTFormatRxNormJSON](../../../wave2c_health_transport.go#L1071-L1299)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-endpoint NLM RxNorm/RxNav concept/interaction JSON formatter with unfixtured secondary routes. |
 
 ## Fixtures & Testing
 

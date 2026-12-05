@@ -222,6 +222,11 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// Migrated to the okendo adapter's dslV2 spec (DSL v2 batch 2). The mode name stays in isWave2bJSONMode so
 		// packs that still say `uses: legacy/okendo_reviews` keep validating and formatting.
 		return formatAdapterDSLV2CompanionJSON("okendo", rawBytes, origURL)
+	case "judgeme_reviews":
+		// Migrated to the judge-me adapter's dslV2 spec (HTML selection over a JSON string field,
+		// `source.json.htmlFragments`). The mode name stays so packs that still say `uses: legacy/judgeme_reviews`
+		// keep working.
+		return formatAdapterDSLV2CompanionJSON("judge-me", rawBytes, origURL)
 	default:
 		return formatWave2bJSONMode(mode, parsed, params, origURL)
 	}

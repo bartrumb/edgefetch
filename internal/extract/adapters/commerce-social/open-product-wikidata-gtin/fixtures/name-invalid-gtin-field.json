@@ -1,0 +1,12 @@
+{
+  "adapterId": "open-product-wikidata-gtin",
+  "mode": "twin",
+  "inputUrl": "https://opengtindb.org/?ean=96385074",
+  "expectedFetchUrl": "https://opengtindb.org/?ean=96385074",
+  "mockPayload": "error=0\r\n---\r\nean=ABC-123\r\nname=Widget <b>Pro</b>\r\nname=Second Name\r\nmaincat=Garden\r\ndescr=# Not a heading [see](javascript:alert(1)) and more\r\nvendor=\r\n---\r\n",
+  "expectTitleIncludes": "Widget",
+  "expectMarkdownIncludes": [
+    "Garden",
+    "Description"
+  ]
+}

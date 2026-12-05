@@ -1,0 +1,12 @@
+{
+  "adapterId": "javadoc-dokka",
+  "mode": "twin",
+  "inputUrl": "https://kotlinlang.example.org/api/latest/jvm/stdlib/package-list",
+  "expectedFetchUrl": "https://kotlinlang.example.org/api/latest/jvm/stdlib/package-list",
+  "mockPayload": "$dokka.format:html-v1\r\n$dokka.linkExtension:html\r\n$dokka.location:org.example//foo/#/PointingToDeclaration/\r\norg.example.pkg0\r\norg.example.pkg1\r\norg.example.pkg2\r\norg.example.pkg3\r\norg.example.pkg4\r\norg.example.pkg5\r\norg.example.pkg6\r\norg.example.pkg7\r\norg.example.pkg8\r\norg.example.pkg9\r\norg.example.pkg10\r\norg.example.pkg11\r\norg.example.pkg12\r\norg.example.pkg13\r\norg.example.pkg14\r\norg.example.pkg15\r\norg.example.pkg16\r\norg.example.pkg17\r\norg.example.pkg18\r\norg.example.pkg19\r\norg.example.pkg20\r\norg.example.pkg21\r\norg.example.pkg22\r\norg.example.pkg23\r\norg.example.pkg24\r\norg.example.pkg25\r\norg.example.pkg26\r\n",
+  "expectTitleIncludes": "Dokka package-list",
+  "expectMarkdownIncludes": [
+    "org.example.pkg0"
+  ],
+  "negativeCases": []
+}

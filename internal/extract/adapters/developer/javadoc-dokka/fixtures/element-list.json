@@ -1,0 +1,32 @@
+{
+  "adapterId": "javadoc-dokka",
+  "mode": "twin",
+  "inputUrl": "https://docs.example.org/api/element-list",
+  "expectedFetchUrl": "https://docs.example.org/api/element-list",
+  "mockPayload": "﻿module:java.base\njava.io\njava.lang\n\n  java.lang.invoke  \nmodule:java.sql\njava.sql\njavax.sql\nnot a package\n<script>\n",
+  "expectTitleIncludes": "Javadoc element-list",
+  "expectMarkdownIncludes": [
+    "java.base",
+    "java.lang",
+    "javax.sql"
+  ],
+  "negativeCases": [
+    {
+      "name": "html-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "blank",
+      "status": 200,
+      "payload": "  \n\n"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "only-modules",
+      "status": 200,
+      "payload": "module:java.base\nmodule:java.sql\n"
+    }
+  ]
+}

@@ -26,8 +26,98 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 524288
-    uses: legacy/cms_hpt_txt
-    justification: "Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps."
+    # PRIMITIVES-RFC P11: `text.mode: keyValue` groups the cms-hpt.txt directives into blank-line stanzas (`blocks`),
+    # starting a new stanza when `location-name` repeats; the table lists 50 locations and 25 records.
+    dslV2:
+      guard:
+        rejectAnyProbe:
+          - challenge-platform
+          - cf-turnstile
+          - "you don't have permission to access"
+          - cf-browser-verification
+          - _cf_chl_opt
+          - "attention required! | cloudflare"
+          - errors.edgesuite.net
+          - "<title>access denied</title>"
+          - "<title>403 forbidden</title>"
+          - "var dd="
+          - "var dd ="
+          - "dd={'rt'"
+          - captcha-delivery.com
+          - please enable js and disable any ad blocker
+          - cf-mitigated
+          - just a moment...
+          - error from cloudfront
+          - the request could not be satisfied
+          - "<title>error 403</title>"
+          - "<title>not acceptable</title>"
+          - window.kpsdk
+          - kp_uidz
+          - _incapsula_resource
+          - incapsula incident
+          - x-amzn-waf-action
+          - the requested url was rejected
+          - your support id is
+        requireVars: [ firstStanza ]
+      source:
+        kind: text
+        text:
+          mode: keyValue
+          rejectHtmlSoft404: true
+          lines:
+            commentPrefixes: [ "#" ]
+            keyCase: lower
+            allowKeys: [ location-name, hospital-name, source-page-url, mrf-url, contact-name, contact-email, last-updated ]
+            blocks: blank
+            newBlockOnRepeat: [ location-name ]
+      collections:
+        stanzas:
+          arrayPath: blocks
+          filter:
+            any:
+              - { field: location-name, op: truthy }
+              - { field: mrf-url, op: truthy }
+              - { field: source-page-url, op: truthy }
+              - { field: hospital-name, op: truthy }
+      vars:
+        firstStanza: { paths: [ "stanzas[0].hospital-name", "stanzas[0].location-name", "stanzas[0].mrf-url", "stanzas[0].source-page-url" ] }
+        firstLoc: { paths: [ "stanzas[0].hospital-name", "stanzas[0].location-name" ] }
+        stanzaCount: { steps: [ { op: count, path: stanzas } ] }
+        recordCount: { steps: [ { op: math, fn: min, args: [ "{stanzaCount}", "25" ] } ] }
+      emit:
+        titleTemplate: "{firstLoc} — CMS HPT Index"
+        titleWhenVar: firstLoc
+        titleFallbackTemplate: CMS Hospital Price Transparency (cms-hpt.txt)
+        bullets:
+          - { label: Locations Listed, template: "{stanzaCount}" }
+        sections:
+          - arrayPath: stanzas
+            limit: 50
+            recordLimit: 25
+            keepEmptyRecordFields: true
+            itemVars:
+              loc: { paths: [ location-name, hospital-name ], fallbackTemplate: "-" }
+              mrf: { paths: [ mrf-url ], steps: [ { op: resolveUrl } ] }
+              src: { paths: [ source-page-url ], steps: [ { op: resolveUrl } ] }
+              mrfCell: { template: "[MRF]({mrf})", whenVars: [ mrf ], markdownFormatted: true }
+              srcCell: { template: "[Source]({src})", whenVars: [ src ], markdownFormatted: true }
+              contactName: { paths: [ contact-name ] }
+              contactEmail: { paths: [ contact-email ] }
+              lastUpdated: { paths: [ last-updated ] }
+            collectLinkVars: [ mrf, src ]
+            columns:
+              - { header: Location, template: "{loc}" }
+              - { header: MRF URL, template: "{mrfCell}", emptyValue: "-" }
+              - { header: Source Page, template: "{srcCell}", emptyValue: "-" }
+              - { header: Contact, template: "{contactEmail}", emptyValue: "-" }
+            recordFields:
+              locationName: "{loc}"
+              mrfUrl: "{mrf}"
+              sourcePageUrl: "{src}"
+              contactName: "{contactName}"
+              contactEmail: "{contactEmail}"
+              lastUpdated: "{lastUpdated}"
+        pagination: { totalVar: stanzaCount, returnedVar: recordCount }
   - match:
       pathSuffix: standardcharges.json
     twin:

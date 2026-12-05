@@ -1,0 +1,35 @@
+{
+  "adapterId": "security-txt",
+  "mode": "twin",
+  "inputUrl": "https://example.org/.well-known/security.txt",
+  "expectedFetchUrl": "https://example.org/.well-known/security.txt",
+  "mockPayload": "-----BEGIN PGP SIGNED MESSAGE-----\r\nHash: SHA512\r\n\r\n# Our security policy\r\nContact: mailto:security@example.org\r\ncontact: https://example.org/report\r\n- Contact: tel:+1-201-555-0123\r\nExpires: 2027-01-31T23:00:00.000Z\r\nEncryption: https://example.org/pgp-key.txt\r\nEncryption: openpgp4fpr:5f2de5521c63a801ab59ccb603d49de44b29100f\r\nAcknowledgments: https://example.org/hall-of-fame\r\nPreferred-Languages: en, fr\r\nCanonical: https://example.org/.well-known/security.txt\r\nPolicy: http://example.org/policy\r\nHiring: https://example.org/jobs [security]\r\nCSAF: https://example.org/.well-known/csaf/provider-metadata.json\r\nUnknown-Field: ignored value\r\nPolicy:\r\n:novalue\r\nnot a field line\r\n-----BEGIN PGP SIGNATURE-----\r\n\r\nContact: mailto:inside-signature@example.org\r\niQIzBAEBCgAdFiEEXyU=\r\n-----END PGP SIGNATURE-----\r\n",
+  "expectTitleIncludes": "security.txt",
+  "expectMarkdownIncludes": [
+    "mailto:security@example.org",
+    "tel:+1-201-555-0123",
+    "2027-01-31"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "html-shell",
+      "status": 200,
+      "payload": "Contact: mailto:a@example.org\n<title>Oops</title>\n"
+    },
+    {
+      "name": "contact-only-in-signature",
+      "status": 200,
+      "payload": "-----BEGIN PGP SIGNATURE-----\nContact: mailto:a@example.org\n-----END PGP SIGNATURE-----\n"
+    },
+    {
+      "name": "contact-in-signed-header",
+      "status": 200,
+      "payload": "-----BEGIN PGP SIGNED MESSAGE-----\nContact: mailto:a@example.org\n\nExpires: 2027-01-01\n"
+    },
+    {
+      "name": "invalid-contact-scheme",
+      "status": 200,
+      "payload": "Contact: security@example.org\nPolicy: https://example.org/p\n"
+    }
+  ]
+}

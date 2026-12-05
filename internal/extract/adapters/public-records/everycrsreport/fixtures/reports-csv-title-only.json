@@ -1,0 +1,12 @@
+{
+  "adapterId": "everycrsreport",
+  "mode": "twin",
+  "inputUrl": "https://www.everycrsreport.com/reports.csv",
+  "expectedFetchUrl": "https://www.everycrsreport.com/reports.csv",
+  "mockPayload": "Title,Other\nOnly a title,1\n",
+  "expectTitleIncludes": "EveryCRSReport",
+  "expectMarkdownIncludes": [
+    "Only a title"
+  ],
+  "negativeCases": []
+}

@@ -2,13 +2,10 @@ package extract
 
 import (
 	"bytes"
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
-	"io"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 )
@@ -339,6 +336,17 @@ func FormatWave3SecurityIntelTextDoc(mode, rawBody string, params map[string]str
 	if !IsWave3SecurityIntelTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
+	switch mode {
+	case "cisa_kev_csv":
+		// Migrated to the cisa-kev adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode name
+		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
+		// cisa-kev has two dslV2 routes (JSON feed and CSV), so pick the CSV one by path.
+		return formatAdapterDSLV2CompanionText("cisa-kev", "/sites/default/files/csv/known_exploited_vulnerabilities.csv", rawBody, origURL)
+	case "security_txt_text":
+		return formatAdapterDSLV2CompanionText("security-txt", "", rawBody, origURL)
+	case "exploit_db_csv":
+		return formatAdapterDSLV2CompanionText("exploit-db", "", rawBody, origURL)
+	}
 	if len(rawBody) > wave3SecMaxTextBytes {
 		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3SecMaxTextBytes)
 	}
@@ -347,16 +355,10 @@ func FormatWave3SecurityIntelTextDoc(mode, rawBody string, params map[string]str
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "cisa_kev_csv":
-		doc, handled = wave3SecFormatCISAKEVCSV(rawBody, origURL)
 	case "mitre_attack_stix_bundle":
 		doc, handled = wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL)
 	case "cisa_advisories_rss":
 		doc, handled = wave3SecFormatRSS(rawBody, origURL, "CISA Cybersecurity Advisories", true)
-	case "security_txt_text":
-		doc, handled = wave3SecFormatSecurityTxt(rawBody, origURL)
-	case "exploit_db_csv":
-		doc, handled = wave3SecFormatExploitDBCSV(rawBody, origURL)
 	case "exploit_db_rss":
 		doc, handled = wave3SecFormatRSS(rawBody, origURL, "Exploit-DB Recent Exploits", false)
 	}
@@ -582,132 +584,7 @@ func wave3SecExtractCVEs(text string, max int) []string {
 	return out
 }
 
-// ── #315 CISA KEV (JSON / CSV / HTML) ────────────────────────────────────────────────────────────
-
-func wave3SecCVEFilterParam(origURL string) string {
-	u, err := url.Parse(origURL)
-	if err != nil {
-		return ""
-	}
-	for k, vals := range u.Query() {
-		if strings.EqualFold(k, "cve") && len(vals) > 0 {
-			cand := strings.ToUpper(strings.TrimSpace(vals[0]))
-			if isValidCVEIDGo(cand) {
-				return cand
-			}
-		}
-	}
-	return ""
-}
-
-func wave3SecFormatCISAKEVCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	lines := strings.Split(rawBody, "\n")
-	if len(lines) < 2 {
-		return nil, false
-	}
-	hdrLine := strings.TrimSpace(lines[0])
-	if !strings.Contains(strings.ToLower(hdrLine), "cveid") || !strings.Contains(strings.ToLower(hdrLine), "vendorproject") {
-		return nil, false
-	}
-	r := csv.NewReader(strings.NewReader(rawBody))
-	r.ReuseRecord = true
-	headers, err := r.Read()
-	if err != nil || len(headers) < 4 {
-		return nil, false
-	}
-	colIdx := make(map[string]int, len(headers))
-	for i, h := range headers {
-		colIdx[strings.ToLower(strings.TrimSpace(h))] = i
-	}
-	getCol := func(rec []string, name string) string {
-		idx, ok := colIdx[name]
-		if !ok || idx >= len(rec) {
-			return ""
-		}
-		return SanitizeSchemaPlainField(rec[idx], 240)
-	}
-
-	filterCVE := wave3SecCVEFilterParam(origURL)
-	var records []map[string]any
-	var rows [][]string
-	totalMatched := 0
-	catalogTotal := 0
-	for {
-		rec, err := r.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			break
-		}
-		cveID := strings.ToUpper(getCol(rec, "cveid"))
-		if !isValidCVEIDGo(cveID) {
-			continue
-		}
-		catalogTotal++
-		if filterCVE != "" && !strings.EqualFold(cveID, filterCVE) {
-			continue
-		}
-		totalMatched++
-		if len(records) >= wave3SecMaxRecords {
-			continue
-		}
-		vendor := getCol(rec, "vendorproject")
-		product := getCol(rec, "product")
-		dateAdded := wave3SecNormalizeDate(getCol(rec, "dateadded"))
-		dueDate := wave3SecNormalizeDate(getCol(rec, "duedate"))
-		ransomware := getCol(rec, "knownransomwarecampaignuse")
-		records = append(records, map[string]any{
-			"cveID":         cveID,
-			"vendorProject": vendor,
-			"product":       product,
-			"name":          getCol(rec, "vulnerabilityname"),
-			"dateAdded":     dateAdded,
-			"dueDate":       dueDate,
-		})
-		rows = append(rows, []string{
-			"`" + cveID + "`",
-			wave3SecFirstNonEmpty(vendor, "-"),
-			wave3SecFirstNonEmpty(product, "-"),
-			wave3SecFirstNonEmpty(dateAdded, "-"),
-			wave3SecFirstNonEmpty(dueDate, "-"),
-			wave3SecFirstNonEmpty(ransomware, "-"),
-		})
-	}
-	if len(records) == 0 {
-		if filterCVE != "" && catalogTotal > 0 {
-			missTitle := fmt.Sprintf("CISA KEV — %s", filterCVE)
-			missMD := fmt.Sprintf("# %s\n\n- **Total Catalog Entries**: %d\n- **Returned**: 0\n\nNo matching KEV entry found for %s.",
-				escapeDeclMarkdownBrackets(missTitle), catalogTotal, filterCVE)
-			return &DeclarativeFormattedDoc{
-				Title:     missTitle,
-				Markdown:  missMD,
-				Records:   []map[string]any{},
-				Total:     wave3SecIntPtr(0),
-				Returned:  wave3SecIntPtr(0),
-				Truncated: wave3SecBoolPtr(false),
-			}, true
-		}
-		return nil, false
-	}
-	title := "CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)"
-	if filterCVE != "" {
-		title = fmt.Sprintf("CISA KEV — %s", filterCVE)
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	md.WriteString(fmt.Sprintf("- **Total Matching Entries**: %d\n- **Returned**: %d\n\n", totalMatched, len(records)))
-	md.WriteString(formatDeclarativeGFMTable([]string{"CVE", "Vendor", "Product", "Date Added", "Due Date", "Ransomware"}, rows))
-	trunc := totalMatched > len(records)
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md.String(),
-		Records:   records,
-		Total:     wave3SecIntPtr(totalMatched),
-		Returned:  wave3SecIntPtr(len(records)),
-		Truncated: wave3SecBoolPtr(trunc),
-	}, true
-}
+// ── #315 CISA KEV (HTML; the JSON and CSV feeds run the adapter's dslV2 routes) ─────────────────────
 
 func wave3SecExtractCISAKEVHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	headProbe := rawHTML
@@ -1977,249 +1854,7 @@ func wave3SecFormatVendorCSAFJSON(parsed any, origURL string) (*DeclarativeForma
 
 // ── #322 RFC 9116 security.txt (Text) ────────────────────────────────────────────────────────────
 
-func wave3SecFormatSecurityTxt(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	probe := rawBody
-	if len(probe) > 8192 {
-		probe = probe[:8192]
-	}
-	probeLower := asciiLowerExtractString(probe)
-	if strings.Contains(probeLower, "<!doctype") ||
-		strings.Contains(probeLower, "<html") ||
-		strings.Contains(probeLower, "<head") ||
-		strings.Contains(probeLower, "<title") ||
-		strings.Contains(probeLower, "<body") {
-		return nil, false
-	}
-
-	lines := strings.Split(strings.ReplaceAll(rawBody, "\r\n", "\n"), "\n")
-	inPGPHeader := false
-	inPGPSig := false
-
-	fields := make(map[string][]string)
-	var orderedKeys []string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, rawLine := range lines {
-		line := strings.TrimSpace(rawLine)
-		if line == "" {
-			if inPGPHeader {
-				inPGPHeader = false
-			}
-			continue
-		}
-		if strings.HasPrefix(line, "-----BEGIN PGP SIGNED MESSAGE-----") {
-			inPGPHeader = true
-			continue
-		}
-		if inPGPHeader {
-			continue
-		}
-		if strings.HasPrefix(line, "-----BEGIN PGP SIGNATURE-----") {
-			inPGPSig = true
-			continue
-		}
-		if strings.HasPrefix(line, "-----END PGP SIGNATURE-----") {
-			inPGPSig = false
-			continue
-		}
-		if inPGPSig {
-			continue
-		}
-		if strings.HasPrefix(line, "- ") {
-			line = strings.TrimSpace(line[2:])
-		}
-		if strings.HasPrefix(line, "#") {
-			continue
-		}
-		colon := strings.IndexByte(line, ':')
-		if colon <= 0 {
-			continue
-		}
-		key := strings.TrimSpace(line[:colon])
-		val := strings.TrimSpace(line[colon+1:])
-		if key == "" || val == "" {
-			continue
-		}
-		lk := strings.ToLower(key)
-		switch lk {
-		case "contact", "expires", "encryption", "acknowledgments", "preferred-languages", "canonical", "policy", "hiring", "csaf":
-		default:
-			continue
-		}
-		if _, exists := fields[lk]; !exists {
-			orderedKeys = append(orderedKeys, lk)
-		}
-		cleanVal := SanitizeSchemaPlainField(val, 300)
-		fields[lk] = append(fields[lk], cleanVal)
-		if strings.HasPrefix(strings.ToLower(val), "https://") {
-			wave3SecAddLink(&links, seenLinks, val, origURL)
-		}
-	}
-
-	contacts := fields["contact"]
-	validContact := false
-	for _, c := range contacts {
-		lc := strings.ToLower(c)
-		if strings.HasPrefix(lc, "mailto:") || strings.HasPrefix(lc, "https://") || strings.HasPrefix(lc, "http://") || strings.HasPrefix(lc, "tel:") {
-			validContact = true
-			break
-		}
-	}
-	if !validContact {
-		return nil, false
-	}
-
-	host := ""
-	if u, err := url.Parse(origURL); err == nil {
-		host = u.Hostname()
-	}
-	title := "security.txt"
-	if host != "" {
-		title = fmt.Sprintf("security.txt — %s", host)
-	}
-	expires := ""
-	if len(fields["expires"]) > 0 {
-		expires = wave3SecNormalizeDate(fields["expires"][0])
-	}
-
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	for _, k := range orderedKeys {
-		label := strings.ToUpper(k[:1]) + k[1:]
-		for _, v := range fields[k] {
-			md.WriteString("- **" + label + "**: " + v + "\n")
-		}
-	}
-
-	rec := map[string]any{
-		"host":     host,
-		"contacts": contacts,
-	}
-	if expires != "" {
-		rec["expires"] = expires
-	}
-	if len(fields["canonical"]) > 0 {
-		rec["canonical"] = fields["canonical"]
-	}
-	if len(fields["policy"]) > 0 {
-		rec["policy"] = fields["policy"]
-	}
-	if len(fields["encryption"]) > 0 {
-		rec["encryption"] = fields["encryption"]
-	}
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md.String(),
-		Links:    links,
-		Records:  []map[string]any{rec},
-		Total:    wave3SecIntPtr(1),
-		Returned: wave3SecIntPtr(1),
-	}, true
-}
-
 // ── #323 Exploit-DB (Bounded CSV / RSS / HTML) ───────────────────────────────────────────────────
-
-func wave3SecFormatExploitDBCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	firstNL := strings.IndexByte(rawBody, '\n')
-	if firstNL < 0 {
-		return nil, false
-	}
-	hdrLower := strings.ToLower(strings.TrimSpace(rawBody[:firstNL]))
-	if !strings.HasPrefix(hdrLower, "id,file,description,date_published") {
-		return nil, false
-	}
-
-	// Drop trailing partial line from Range cut (or any unterminated last line)
-	safeBody := rawBody
-	if !strings.HasSuffix(safeBody, "\n") || len(safeBody) >= 2000000 {
-		if lastNL := strings.LastIndexByte(safeBody, '\n'); lastNL > firstNL {
-			safeBody = safeBody[:lastNL+1]
-		}
-	}
-
-	r := csv.NewReader(strings.NewReader(safeBody))
-	r.ReuseRecord = true
-	headers, err := r.Read()
-	if err != nil || len(headers) < 8 {
-		return nil, false
-	}
-	colIdx := make(map[string]int, len(headers))
-	for i, h := range headers {
-		colIdx[strings.ToLower(strings.TrimSpace(h))] = i
-	}
-	getCol := func(rec []string, name string) string {
-		idx, ok := colIdx[name]
-		if !ok || idx >= len(rec) {
-			return ""
-		}
-		return SanitizeSchemaPlainField(rec[idx], 200)
-	}
-
-	var records []map[string]any
-	var rows [][]string
-	totalParsed := 0
-	for {
-		rec, err := r.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			break
-		}
-		if len(rec) < 8 {
-			continue
-		}
-		edbID := getCol(rec, "id")
-		desc := getCol(rec, "description")
-		if edbID == "" || desc == "" {
-			continue
-		}
-		totalParsed++
-		if len(records) >= wave3SecMaxRecords {
-			continue
-		}
-		pubDate := wave3SecNormalizeDate(getCol(rec, "date_published"))
-		author := getCol(rec, "author")
-		exType := getCol(rec, "type")
-		platform := getCol(rec, "platform")
-		codes := getCol(rec, "codes")
-		records = append(records, map[string]any{
-			"id":            edbID,
-			"description":   desc,
-			"datePublished": pubDate,
-			"author":        author,
-			"type":          exType,
-			"platform":      platform,
-			"codes":         codes,
-		})
-		rows = append(rows, []string{
-			"`EDB-" + edbID + "`",
-			wave3SecFirstNonEmpty(pubDate, "-"),
-			wave3SecFirstNonEmpty(platform, "-"),
-			wave3SecFirstNonEmpty(exType, "-"),
-			wave3SecFirstNonEmpty(codes, "-"),
-			desc,
-		})
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-	title := "Exploit-DB Exploits CSV Index"
-	trunc := totalParsed > len(records) || len(rawBody) >= 2000000 || !strings.HasSuffix(rawBody, "\n")
-	var md strings.Builder
-	md.WriteString("# " + title + "\n\n")
-	md.WriteString(fmt.Sprintf("- **Returned Exploits**: %d\n\n", len(records)))
-	md.WriteString(formatDeclarativeGFMTable([]string{"EDB-ID", "Published", "Platform", "Type", "Codes/CVEs", "Title"}, rows))
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md.String(),
-		Records:   records,
-		Total:     wave3SecIntPtr(totalParsed),
-		Returned:  wave3SecIntPtr(len(records)),
-		Truncated: wave3SecBoolPtr(trunc),
-	}, true
-}
 
 func wave3SecExtractExploitDBHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	rawTitle := extractTitleLinearQuick(rawHTML)

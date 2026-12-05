@@ -15,6 +15,14 @@ import (
 //
 // Regenerate only on purpose: UPDATE_DSLV2_MIGRATION_GOLDEN=1 go test ./internal/extract -run TestDSLV2MigrationGolden
 var dslV2MigrationGoldenAdapters = []string{
+	// P11 line readers (CSV/TSV `delimited` header projection, `text.mode: lines | keyValue`)
+	"developer/cisa-kev",
+	"developer/exploit-db",
+	"public-records/everycrsreport",
+	"developer/security-txt",
+	"commerce-social/open-product-wikidata-gtin",
+	"developer/javadoc-dokka",
+	"research-health/cms-price-transparency",
 	// P9 version ordering (`sort.type: version`, `op: prerelease`) and total-only pagination (`pagination.totalOnly`)
 	"developer/os-package-pack",
 	"developer/lang-registry-pack",
@@ -59,9 +67,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/powerreviews",
 	"commerce-social/yotpo",
 	"commerce-social/okendo",
-	// Batch 2: developer security-intel JSON twins (wave3_security_intel.go)
+	// Batch 2: developer security-intel JSON twins (wave3_security_intel.go); developer/cisa-kev is listed under P11 above
 	"developer/first-epss",
-	"developer/cisa-kev",
 	"developer/certificate-transparency",
 	// Batch 2: developer package-registry twins
 	"developer/bundlephobia-packagephobia",
@@ -100,6 +107,11 @@ func runDSLV2MigrationFixtureCases(t *testing.T, adapterDir string) []dslV2Migra
 		InputURL          string    `json:"inputUrl"`
 		MockPayload       string    `json:"mockPayload"`
 		NegativeCases     []negCase `json:"negativeCases"`
+		// FormatterOnlyNegativeCases are legacy rejections whose 2xx payloads still look like live content
+		// (a header-only CSV, a PGP-signed security.txt without a usable Contact, ...). The hub fixture
+		// harness requires every 2xx negativeCase to classify as non-active, so these live in a Go-only list;
+		// they run after negativeCases under the same "negative:" golden keys.
+		FormatterOnlyNegativeCases []negCase `json:"formatterOnlyNegativeCases"`
 	}
 	var out []dslV2MigrationGoldenCase
 	for _, f := range files {
@@ -135,7 +147,7 @@ func runDSLV2MigrationFixtureCases(t *testing.T, adapterDir string) []dslV2Migra
 			out = append(out, c)
 		}
 		run("positive", fx.InputURL, fx.MockPayload)
-		for _, nc := range fx.NegativeCases {
+		for _, nc := range append(append([]negCase(nil), fx.NegativeCases...), fx.FormatterOnlyNegativeCases...) {
 			u := nc.InputURL
 			if u == "" {
 				u = fx.InputURL

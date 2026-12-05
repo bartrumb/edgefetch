@@ -341,6 +341,23 @@ func evalPreParseGuard(input Input, g *GuardSpec, sourceKind string, vc *variant
 			return false
 		}
 	}
+	if len(g.RejectAnyProbe) > 0 {
+		var low string
+		if vc != nil {
+			low = vc.getLowerProbe64K()
+		} else {
+			probe := input.Body
+			if len(probe) > 65536 {
+				probe = probe[:65536]
+			}
+			low = asciiLowerString(probe)
+		}
+		for _, nd := range g.RejectAnyProbe {
+			if nd != "" && strings.Contains(low, asciiLowerString(nd)) {
+				return false
+			}
+		}
+	}
 	if g.RejectNegativeShell && (sourceKind == "html" || sourceKind == "hydration" || isLikelyHTMLSoft404(input.Body)) {
 		if CheckNegativeHTMLShell(input.Body, input.URL, g.GenericTitles, g.ExtraNotFoundSubstrings, g.PathExemptions) {
 			return false

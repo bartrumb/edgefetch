@@ -194,11 +194,14 @@ func FormatWave2dDevTextDoc(mode string, rawBody string, params map[string]strin
 	if !IsWave2dDevTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave2dDevMaxXMLBytes {
 		return nil, false
 	}
+	if mode == "javadoc_element_list_text" {
+		// Migrated to the javadoc-dokka adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode name
+		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
+		return formatAdapterDSLV2CompanionText("javadoc-dokka", "", rawBody, origURL)
+	}
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "javadoc_element_list_text":
-		doc, handled = wave2dDevFormatJavadocElementListText(rawBody, origURL)
 	case "chocolatey_xml":
 		doc, handled = wave2dDevFormatChocolateyODataXML(rawBody, origURL)
 	case "edge_cloud_changelog_xml":
@@ -1046,90 +1049,6 @@ func wave2dDevSelectLibrariesIOVersion(obj map[string]any) string {
 // ── #172 Read the Docs & Sphinx Universal HTML ──────────────────────────────────────────────────
 
 // ── #173 Javadoc & Kotlin Dokka ─────────────────────────────────────────────────────────────────
-
-func wave2dDevFormatJavadocElementListText(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	clean := strings.TrimSpace(strings.TrimPrefix(stripInvisibleAndNUL(rawBody), "\ufeff"))
-	if clean == "" {
-		return nil, false
-	}
-	lowProbe := strings.ToLower(clean)
-	if len(lowProbe) > 2048 {
-		lowProbe = lowProbe[:2048]
-	}
-	if strings.Contains(lowProbe, "<!doctype html") || strings.Contains(lowProbe, "<html") {
-		return nil, false
-	}
-
-	lines := strings.Split(clean, "\n")
-	formatLabel := "Javadoc element-list"
-	currentModule := ""
-	var recs []map[string]any
-	var rows [][]string
-	totalPkgs := 0
-
-	for _, rawLine := range lines {
-		line := strings.TrimSpace(rawLine)
-		if line == "" {
-			continue
-		}
-		if strings.HasPrefix(line, "$dokka.format:") {
-			formatLabel = "Dokka package-list (" + strings.TrimPrefix(line, "$dokka.format:") + ")"
-			continue
-		}
-		if strings.HasPrefix(line, "$dokka.") {
-			continue
-		}
-		if strings.HasPrefix(line, "module:") {
-			currentModule = SanitizeSchemaPlainField(strings.TrimPrefix(line, "module:"), 120)
-			continue
-		}
-		if len(line) > 256 || strings.ContainsAny(line, "<>{} \t") {
-			continue
-		}
-		pkg := SanitizeSchemaPlainField(line, 180)
-		if pkg == "" || strings.ContainsAny(pkg, "<>{}") {
-			continue
-		}
-		totalPkgs++
-		if len(recs) < wave2dDevMaxRecords {
-			rec := map[string]any{
-				"source":  "javadoc-dokka",
-				"package": pkg,
-			}
-			if currentModule != "" {
-				rec["module"] = currentModule
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{wave2dDevFirstNonEmpty(currentModule, "-"), pkg})
-		}
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := formatLabel
-	if u, err := url.Parse(origURL); err == nil && u.Hostname() != "" {
-		title += " (" + u.Hostname() + ")"
-	}
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	blocks = append(blocks, "- **Total Packages**: "+strconv.Itoa(totalPkgs))
-	blocks = append(blocks, formatDeclarativeGFMTable([]string{"Module", "Package"}, rows))
-
-	truncated := totalPkgs > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Records:   recs,
-		Total:     wave2dDevIntPtr(totalPkgs),
-		Returned:  wave2dDevIntPtr(len(recs)),
-		Truncated: wave2dDevBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 // ── #174 Language Registry Pack (pub.dev, Anaconda, CRAN HTML, CocoaPods HTML) ──────────────────
 

@@ -1,0 +1,12 @@
+{
+  "adapterId": "javadoc-dokka",
+  "mode": "twin",
+  "inputUrl": "https://javadoc.example.com/doc/package-list",
+  "expectedFetchUrl": "https://javadoc.example.com/doc/package-list",
+  "mockPayload": "org.example\norg.example.util\n",
+  "expectTitleIncludes": "Javadoc",
+  "expectMarkdownIncludes": [
+    "org.example.util"
+  ],
+  "negativeCases": []
+}

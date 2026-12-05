@@ -529,6 +529,46 @@ sections:
 
 ### P11. Line readers: `text.mode: keyValue | lines`
 
+> **Implemented**, with the CSV/TSV table reader (`needs-primitive:csv-tsv-table`) folded in as options on the existing `delimited` source. Reference: [DSL-V2-RFC §3.1.3](../adapters/DSL-V2-RFC.md). Code: `internal/extract/dsl/line_readers.go`; compiler `validateLineReaderSourceV2` / `validateSectionRecordLimitV2` in `hub/scripts/adapter-schema-and-docs.mjs`.
+>
+> - **`delimited`** (`encoding/csv`): `headerCase: lower`, `requireHeaders` / `requireAnyHeaders`, `minColumns`, `comment`, `skipRows`, `strictQuotes`, `fixedFields`, `dropPartialLastLine` and a P3 `where` row filter. The root adds `matchedRows` (every row that passed `where`, counted past `maxRows`), `partialLastLine`, `scanTruncated` and `bodyBytes`. `maxRows` rises to 2,000 (= `MaxCollectionItems`).
+> - **`lines`:** `set` (prefix → root field), `sticky` (prefix → field carried onto later rows), `commentPrefixes`, `stripPrefixes`, `skipBlocks`, `rejectChars`, `maxLineBytes`, `maxLines`.
+> - **`keyValue`:** `sep`, `keyCase: lower`, `allowKeys`, `blocks: blank`, `newBlockOnRepeat`, plus the shared line options. Repeated keys become arrays under `fields`; `entries` keep document order with a `keyIndex` for first-appearance grouping.
+> - **PGP armor** is `skipBlocks` (`start` through `end`, or through the next blank line), so the security.txt row in section 5 moves too.
+> - **Enabling additions:** `guard.rejectAnyProbe` (64 KiB probe deny-list), `pagination.truncatedVar` (force `truncated` on a Range-cut prefix) and section `recordLimit` (a 50-row table with 25 records).
+> - **Deferred:** `BEGIN:X`/`END:X` blocks as entries, RFC 5545 line unfolding and `;param` stripping (vCard, iCal). No adapter route needs them; the iCalendar engine stays in Go.
+> - **Bounds:** 2 MiB, 5,000 lines, 2,000 rows, 1,000 blocks, 256 values per key, 100,000 scanned CSV rows; option lists ≤ 16 entries of ≤ 64 bytes.
+> - **Agreement:** Go and the compiler share `internal/extract/dsl/testdata/line_readers_validation_cases.json`, down to the message. The hub test pins `DSL_V2_LINE_READER_LIMITS` to the Go constants. The fuzz target is `FuzzDSLLineReaders`.
+>
+> **Migrations:** 7 twin routes, byte-identical against legacy goldens captured first on synthetic fixtures. Every legacy mode name stays compiled in and dispatches to the dslV2 route; the Go formatters are deleted.
+>
+> - **`cisa-kev`** (`cisa_kev_csv`): lower-cased header projection, `where` on a CVE-shaped `cveid`, `?cve=` filtering through a collection, `matchedRows` as the total.
+> - **`exploit-db`** (`exploit_db_csv`): `dropPartialLastLine` on the 2 MiB Range prefix; `truncatedVar` when the body was cut or reached 2,000,000 bytes.
+> - **`everycrsreport`** (`everycrs_csv`, `/reports.csv`): `requireAnyHeaders: [number, title]`; always a prefix, so `truncatedVar` without a total.
+> - **`security-txt`** (`security_txt_text`): `keyValue` with PGP `skipBlocks`, dash-unescaping, RFC 9116 `allowKeys`, a Contact-scheme collection guard and array records from `fields.*`.
+> - **`javadoc-dokka`** (`javadoc_element_list_text`): `lines` with `set` for `$dokka.format:` and `sticky` for `module:`.
+> - **`cms-price-transparency`** (`cms_hpt_txt`, `/cms-hpt.txt`): `keyValue` blocks split on blank lines and on a repeated `location-name`; WAF markers in `rejectAnyProbe`; 50 rows with `recordLimit: 25`.
+> - **`open-product-wikidata-gtin`** (`opengtindb_text`): `keyValue` with `sep: "="`; `error=0` required; GTIN shape by P2 `regex` (legacy checks shape only, see P8).
+>
+> **Not migrated (reason):**
+>
+> - `cms_mrf_csv`: binary magic-byte sniffing (section 5).
+> - `imdb_datasets_tsv`, `usgs_water_rdb`, `public_share_csv`: the table columns are the file's header in file order (P7 `from: headerRow`, deferred). IMDb and RDB also split on raw tabs without quote handling, so `encoding/csv` would change titles that contain `"`.
+> - `fed_h15_csv`: transposed metadata rows (Series Description, Unit, Multiplier, Unique Identifier) before the observations; the series are columns.
+> - `fhfa_hpi_csv`: chooses headered or 4-column headerless parsing from the first cell, and any malformed record fails the whole page.
+> - `boarddocs_text`: sniffs JSON, XML or HTML; not line-based.
+> - `ukg_pro_html`, `paylocity_html`: tagged `csv-tsv-table` but they are HTML hydration extractors.
+> - `ParseLlmsTxt` (section 5), robots.txt (no adapter route), the iCalendar and delimited universal engines (no adapter route).
+>
+> **Deliberate differences on payloads the fixtures do not exercise:** summarized here; the PR lists them per route.
+>
+> - **Text:** values go through `stripTags` plus the Stage 3 sanitizer instead of `SanitizeSchemaPlainField`; truncation is in UTF-16 units; `{host}` is lower-cased.
+> - **Probes:** HTML/WAF checks use the 64 KiB probe (legacy: 2–8 KiB).
+> - **URLs:** links and URL cells use `resolveUrl`, which also drops private and non-public hosts. security.txt pre-encodes only spaces and brackets before resolving.
+> - **CSV:** header checks match exact lower-cased keys instead of a header-line prefix; `matchedRows` stops at 100,000 scanned rows; legacy CISA KEV filter totals were exact over the whole catalog, the DSL's over the 2,000 kept rows.
+> - **Dates:** the ISO date prefix is taken by `regex` rather than `waveCommonFindISODateInText`.
+> - **opengtindb:** the first `error=` line wins (legacy: the last); `?ean` / `?gtin` query keys are matched case-sensitively.
+
 - **`keyValue`:** `sep`, block delimiter (blank line or `BEGIN:X`/`END:X`), RFC 5545 line unfolding, `;param` stripping, repeated keys become arrays, `allowKeys`.
 - **`lines`:** classifies each line by literal prefix into rows, with a sticky "current heading" field.
 
@@ -540,7 +580,7 @@ sections:
 
 ### P12. XML tree mode and tree flatten (lowest priority)
 
-> **Implemented: `xml.mode: tree`** (as shipped). Reference: [DSL-V2-RFC §3.1.3](../adapters/DSL-V2-RFC.md). Code: `internal/extract/dsl/xml_tree.go`; compiler `validateXmlTreeV2` in `hub/scripts/adapter-schema-and-docs.mjs`. `flattenTree` is not implemented: no migrated route needed it.
+> **Implemented: `xml.mode: tree`** (as shipped). Reference: [DSL-V2-RFC §3.1.4](../adapters/DSL-V2-RFC.md). Code: `internal/extract/dsl/xml_tree.go`; compiler `validateXmlTreeV2` in `hub/scripts/adapter-schema-and-docs.mjs`. `flattenTree` is not implemented: no migrated route needed it.
 
 The proposal:
 
@@ -730,7 +770,6 @@ Complexity is a 1–5 estimate of engine code plus validation, schema and fuzz s
 | `textMode html_document` (eur-lex, ietf-rfc, us-cfr-govinfo) | A thin call into `ExtractHTMLDocumentFull`. Should become a built-in source kind, not per-site DSL. |
 | `runXenForoExtractorDeclHTML`: bbcode body conversion only | Site markup dialect. Row index and element exclusion become expressible after P2/P3. |
 | `FormatWordPressRestPostJSON`: prompt-injection side channel only | Security plumbing outside extraction. |
-| `wave3SecFormatSecurityTxt`: PGP-armor skipping only | A state machine. The key/value part moves with P11. |
 | `formatAEMModelJSON`, `wave3DevFormatWebCompatJSON` (BCD branch) | Recursive tree walks emitting document-order output. Revisit only if P12 `flattenTree` lands and proves sufficient. |
 | `wave3GTINExtractProp65WarningsHTML`, `wave3EduExtractFinalsiteHTML`, `wave3EduExtractEdlioThrillshareHTML` | Fuzzy header-substring mapping and best-heading heuristics. Exact parity needs the Go heuristics; P7 would change output. |
 | Shopify catalog-page `fetchURL` check | Depends on fetch metadata the DSL does not receive. |

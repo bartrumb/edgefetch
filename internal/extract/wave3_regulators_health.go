@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
-	"io"
 	"math"
 	"net/url"
 	"sort"
@@ -325,6 +324,14 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 	if !IsWave3RegulatorsHealthTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave3K2MaxTextBytes {
 		return nil, false
 	}
+	switch mode {
+	case "everycrs_csv":
+		// Migrated to the everycrsreport adapter's dslV2 spec (PRIMITIVES-RFC P11 line readers). The mode name
+		// stays so packs and manifests that still say `uses: legacy/<mode>` validate.
+		return formatAdapterDSLV2CompanionText("everycrsreport", "/reports.csv", rawBody, origURL)
+	case "cms_hpt_txt":
+		return formatAdapterDSLV2CompanionText("cms-price-transparency", "/cms-hpt.txt", rawBody, origURL)
+	}
 
 	if mode == "cms_mrf_csv" {
 		if archFmt := wave3K2DetectArchiveFormat([]byte(rawBody)); archFmt != "" {
@@ -340,10 +347,6 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 		doc, handled = wave3K2FormatRSSXML(rawBody, origURL, "GAO Reports & Testimonies")
 	case "cbo_rss_xml":
 		doc, handled = wave3K2FormatRSSXML(rawBody, origURL, "Congressional Budget Office (CBO)")
-	case "everycrs_csv":
-		doc, handled = wave3K2FormatEveryCRSCSV(rawBody, origURL)
-	case "cms_hpt_txt":
-		doc, handled = wave3K2FormatCMSHPTTxt(rawBody, origURL)
 	case "cms_mrf_csv":
 		doc, handled = wave3K2FormatCMSMRFCSV(rawBody, origURL)
 	}
@@ -844,94 +847,6 @@ func wave3K2ExtractCBOHTML(rawHTML, probeLower, baseURL, extractorID string) *De
 
 // ── #291 EveryCRSReport (CSV, HTML) ─────────────────────────────────────────────────────────────
 
-func wave3K2FormatEveryCRSCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if isLikelyHTMLSoft404(rawBody) {
-		return nil, false
-	}
-	clean := strings.TrimPrefix(rawBody, "\ufeff")
-	r := csv.NewReader(strings.NewReader(clean))
-	r.FieldsPerRecord = -1
-
-	header, err := r.Read()
-	if err != nil || len(header) < 2 {
-		return nil, false
-	}
-	colIdx := make(map[string]int, len(header))
-	for i, h := range header {
-		colIdx[strings.ToLower(strings.TrimSpace(h))] = i
-	}
-	if _, hasNum := colIdx["number"]; !hasNum {
-		if _, hasTitle := colIdx["title"]; !hasTitle {
-			return nil, false
-		}
-	}
-
-	getCol := func(row []string, name string) string {
-		if idx, ok := colIdx[name]; ok && idx < len(row) {
-			return strings.TrimSpace(row[idx])
-		}
-		return ""
-	}
-
-	var rows [][]string
-	var records []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-
-	for len(records) < wave3K2MaxRecords {
-		recRow, rErr := r.Read()
-		if rErr == io.EOF {
-			break
-		}
-		if rErr != nil {
-			// Tolerate truncated final row at maxBytes boundary.
-			break
-		}
-		num := getCol(recRow, "number")
-		title := getCol(recRow, "title")
-		pubDate := getCol(recRow, "latestpubdate")
-		relURL := getCol(recRow, "url")
-		pdfURL := getCol(recRow, "latestpdf")
-		htmlURL := getCol(recRow, "latesthtml")
-		if num == "" && title == "" {
-			continue
-		}
-		fullHTML := SanitizeSchemaHTTPSURL(wave3K2FirstNonEmpty(htmlURL, relURL), origURL)
-		fullPDF := SanitizeSchemaHTTPSURL(pdfURL, origURL)
-		if fullHTML != "" {
-			wave3K2AddLink(&links, seen, fullHTML, origURL)
-		}
-		if fullPDF != "" {
-			wave3K2AddLink(&links, seen, fullPDF, origURL)
-		}
-		records = append(records, map[string]any{
-			"number":        num,
-			"title":         title,
-			"latestPubDate": pubDate,
-			"url":           fullHTML,
-		})
-		titleCell := escapeDeclMarkdownBrackets(title)
-		if fullHTML != "" {
-			titleCell = "[" + titleCell + "](" + fullHTML + ")"
-		}
-		rows = append(rows, []string{"`" + sanitizeDeclInlineCodeVal(num) + "`", titleCell, pubDate})
-	}
-
-	if len(records) == 0 {
-		return nil, false
-	}
-	title := "EveryCRSReport Index"
-	md := "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Report", "Title", "Latest Date"}, rows)
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md,
-		Links:     links,
-		Records:   records,
-		Returned:  wave3K2IntPtr(len(records)),
-		Truncated: wave3K2BoolPtr(true),
-	}, true
-}
-
 func wave3K2ExtractEveryCRSHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	h1 := waveCommonExtractH1(rawHTML)
 	rawTitle := extractTitleLinearQuick(rawHTML)
@@ -1283,151 +1198,6 @@ func wave3K2FormatCMSArchiveDoc(formatName string, sampleBytes int, origURL stri
 			"url":         SanitizeSchemaHTTPSURL(origURL, origURL),
 		}},
 	}
-}
-
-func wave3K2FormatCMSHPTTxt(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	lowerHead := asciiLowerExtractString(rawBody)
-	if len(lowerHead) > 4096 {
-		lowerHead = lowerHead[:4096]
-	}
-	if isLikelyHTMLSoft404(rawBody) ||
-		containsAnyFoldASCIIExtract(lowerHead, "challenge-platform", "cf-turnstile", "you don't have permission to access") ||
-		containsAnyFoldASCIIExtract(lowerHead, waveDefaultHardWAFMarkers...) ||
-		containsAnyFoldASCIIExtract(lowerHead, wave3K2NegShellOpts.HardBodyMarkers...) {
-		return nil, false
-	}
-
-	type hptStanza struct {
-		locationName  string
-		sourcePageURL string
-		mrfURL        string
-		contactName   string
-		contactEmail  string
-		lastUpdated   string
-		hospitalName  string
-	}
-
-	var stanzas []hptStanza
-	var cur hptStanza
-	hasFields := false
-	flush := func() {
-		if !hasFields {
-			return
-		}
-		if cur.locationName != "" || cur.mrfURL != "" || cur.sourcePageURL != "" || cur.hospitalName != "" {
-			stanzas = append(stanzas, cur)
-		}
-		cur = hptStanza{}
-		hasFields = false
-	}
-
-	norm := strings.ReplaceAll(strings.TrimPrefix(rawBody, "\ufeff"), "\r\n", "\n")
-	for _, rawLine := range strings.Split(norm, "\n") {
-		line := strings.TrimSpace(rawLine)
-		if line == "" {
-			flush()
-			continue
-		}
-		if strings.HasPrefix(line, "#") {
-			continue
-		}
-		colon := strings.IndexByte(line, ':')
-		if colon <= 0 {
-			continue
-		}
-		key := strings.ToLower(strings.TrimSpace(line[:colon]))
-		val := strings.TrimSpace(line[colon+1:])
-		if val == "" {
-			continue
-		}
-		// Start a new stanza automatically if location-name repeats without blank line
-		if key == "location-name" && hasFields && cur.locationName != "" {
-			flush()
-		}
-		switch key {
-		case "location-name":
-			cur.locationName = val
-			hasFields = true
-		case "hospital-name":
-			cur.hospitalName = val
-			hasFields = true
-		case "source-page-url":
-			cur.sourcePageURL = val
-			hasFields = true
-		case "mrf-url":
-			cur.mrfURL = val
-			hasFields = true
-		case "contact-name":
-			cur.contactName = val
-			hasFields = true
-		case "contact-email":
-			cur.contactEmail = val
-			hasFields = true
-		case "last-updated":
-			cur.lastUpdated = val
-			hasFields = true
-		}
-	}
-	flush()
-
-	if len(stanzas) == 0 {
-		return nil, false
-	}
-
-	var rows [][]string
-	var records []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-
-	for i, st := range stanzas {
-		if i >= wave3K2MaxHPTLocations {
-			break
-		}
-		mrfSafe := SanitizeSchemaHTTPSURL(st.mrfURL, origURL)
-		srcSafe := SanitizeSchemaHTTPSURL(st.sourcePageURL, origURL)
-		if mrfSafe != "" {
-			wave3K2AddLink(&links, seen, mrfSafe, origURL)
-		}
-		if srcSafe != "" {
-			wave3K2AddLink(&links, seen, srcSafe, origURL)
-		}
-		loc := wave3K2FirstNonEmpty(st.locationName, st.hospitalName, "-")
-		mrfCell := "-"
-		if mrfSafe != "" {
-			mrfCell = "[MRF](" + mrfSafe + ")"
-		}
-		srcCell := "-"
-		if srcSafe != "" {
-			srcCell = "[Source](" + srcSafe + ")"
-		}
-		rows = append(rows, []string{escapeDeclMarkdownBrackets(loc), mrfCell, srcCell, escapeDeclMarkdownBrackets(st.contactEmail)})
-		if len(records) < wave3K2MaxRecords {
-			records = append(records, map[string]any{
-				"locationName":  loc,
-				"mrfUrl":        mrfSafe,
-				"sourcePageUrl": srcSafe,
-				"contactName":   st.contactName,
-				"contactEmail":  st.contactEmail,
-				"lastUpdated":   st.lastUpdated,
-			})
-		}
-	}
-
-	title := "CMS Hospital Price Transparency (cms-hpt.txt)"
-	if len(stanzas) > 0 {
-		if firstLoc := wave3K2FirstNonEmpty(stanzas[0].hospitalName, stanzas[0].locationName); firstLoc != "" {
-			title = firstLoc + " — CMS HPT Index"
-		}
-	}
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + fmt.Sprintf("- **Locations Listed**: %d\n\n", len(stanzas)) + formatDeclarativeGFMTable([]string{"Location", "MRF URL", "Source Page", "Contact"}, rows),
-		Links:     links,
-		Records:   records,
-		Total:     wave3K2IntPtr(len(stanzas)),
-		Returned:  wave3K2IntPtr(len(records)),
-		Truncated: wave3K2BoolPtr(len(stanzas) > len(records)),
-	}, true
 }
 
 func wave3K2FormatCMSMRFJSON(raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {

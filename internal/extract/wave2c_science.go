@@ -68,6 +68,14 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	// Migrated to the adapters' dslV2 routes (DSL v2 batch 2). The mode names stay so packs and manifests that still
+	// say `uses: legacy/<mode>` (the frozen pack baseline) keep validating.
+	switch mode {
+	case "noaa_ncei_cdo_json":
+		return formatAdapterDSLV2CompanionJSON("noaa-ncei-cdo", []byte(trimmed), origURL)
+	case "airnow_json":
+		return formatAdapterDSLV2CompanionJSON("airnow", []byte(trimmed), origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
 		return nil, false
@@ -77,8 +85,6 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 	switch mode {
 	case "weather_gov_json":
 		doc, handled = wave2cScienceFormatWeatherGovJSON(parsed, origURL)
-	case "noaa_ncei_cdo_json":
-		doc, handled = wave2cScienceFormatNoaaNceiCdoJSON(parsed, origURL)
 	case "noaa_tides_json":
 		doc, handled = wave2cScienceFormatNoaaTidesJSON(parsed, origURL)
 	case "usgs_water_json":
@@ -87,8 +93,6 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 		doc, handled = wave2cScienceFormatNasaApisJSON(parsed, origURL)
 	case "epa_envirofacts_json":
 		doc, handled = wave2cScienceFormatEpaEnvirofactsJSON(parsed, origURL)
-	case "airnow_json":
-		doc, handled = wave2cScienceFormatAirNowJSON(parsed, origURL)
 	case "fema_openfema_json":
 		doc, handled = wave2cScienceFormatFemaOpenFemaJSON(parsed, origURL)
 	case "nps_json":
@@ -715,179 +719,6 @@ func wave2cScienceFormatWeatherGovJSON(parsed any, origURL string) (*Declarative
 }
 
 // ── #103 NOAA NCEI CDO v2 JSON Formatter ──────────────────────────────────────────────────────────
-
-func wave2cScienceFormatNoaaNceiCdoJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cScienceIsGenericError(obj) {
-		return nil, false
-	}
-
-	// Single entity response (e.g. /datasets/GHCND)
-	if _, hasResults := obj["results"]; !hasResults {
-		id := wave2cSciencePlain(obj["id"], 64)
-		name := wave2cSciencePlain(obj["name"], 200)
-		if id == "" || name == "" {
-			return nil, false
-		}
-		mindate := wave2cScienceNormalizeDate(jsonScalarToString(obj["mindate"]))
-		maxdate := wave2cScienceNormalizeDate(jsonScalarToString(obj["maxdate"]))
-		cov := ""
-		if dc, okDC := wave2cScienceParseFloat(obj["datacoverage"]); okDC && dc >= 0 && dc <= 1 {
-			cov = fmt.Sprintf("%.1f%%", dc*100)
-		}
-		var bullets []string
-		bullets = append(bullets, "- **ID**: `"+id+"`")
-		if mindate != "" || maxdate != "" {
-			bullets = append(bullets, fmt.Sprintf("- **Coverage Window**: %s to %s", wave2cScienceFirstNonEmpty(mindate, "?"), wave2cScienceFirstNonEmpty(maxdate, "?")))
-		}
-		if cov != "" {
-			bullets = append(bullets, "- **Data Coverage**: "+cov)
-		}
-		rec := map[string]any{
-			"source": "noaa-ncei-cdo",
-			"id":     id,
-			"name":   name,
-		}
-		if mindate != "" {
-			rec["mindate"] = mindate
-		}
-		if maxdate != "" {
-			rec["maxdate"] = maxdate
-		}
-		if cov != "" {
-			rec["datacoverage"] = cov
-		}
-		title := fmt.Sprintf("%s (%s) — NOAA NCEI CDO", name, id)
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			PublishedTime: maxdate,
-			Markdown:      "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n"),
-			Records:       []map[string]any{rec},
-			Total:         wave2cScienceIntPtr(1),
-			Returned:      wave2cScienceIntPtr(1),
-			Truncated:     wave2cScienceBoolPtr(false),
-		}, true
-	}
-
-	resultsArr, okRes := obj["results"].([]any)
-	if !okRes || len(resultsArr) == 0 {
-		return nil, false
-	}
-
-	totalCount := len(resultsArr)
-	if meta, okM := obj["metadata"].(map[string]any); okM {
-		if rs, okRS := meta["resultset"].(map[string]any); okRS {
-			if c, okC := wave2cScienceParseFloat(rs["count"]); okC && int(c) > totalCount {
-				totalCount = int(c)
-			}
-		}
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	isObsMode := false
-	for _, item := range resultsArr {
-		if len(recs) >= wave2cScienceMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		if m["datatype"] != nil && m["date"] != nil {
-			isObsMode = true
-			dt := wave2cScienceNormalizeDate(jsonScalarToString(m["date"]))
-			dtype := wave2cSciencePlain(m["datatype"], 64)
-			station := wave2cSciencePlain(m["station"], 64)
-			val := wave2cSciencePlain(m["value"], 32)
-			if dt == "" && dtype == "" {
-				continue
-			}
-			rec := map[string]any{
-				"source":   "noaa-ncei-cdo",
-				"date":     dt,
-				"datatype": dtype,
-				"value":    val,
-			}
-			if station != "" {
-				rec["station"] = station
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{
-				wave2cScienceFirstNonEmpty(dt, "-"),
-				wave2cScienceFirstNonEmpty(station, "-"),
-				wave2cScienceFirstNonEmpty(dtype, "-"),
-				wave2cScienceFirstNonEmpty(val, "-"),
-			})
-			continue
-		}
-		id := wave2cSciencePlain(m["id"], 64)
-		name := wave2cSciencePlain(m["name"], 200)
-		mindate := wave2cScienceNormalizeDate(jsonScalarToString(m["mindate"]))
-		maxdate := wave2cScienceNormalizeDate(jsonScalarToString(m["maxdate"]))
-		cov := ""
-		if dc, okDC := wave2cScienceParseFloat(m["datacoverage"]); okDC && dc >= 0 && dc <= 1 {
-			cov = fmt.Sprintf("%.1f%%", dc*100)
-		}
-		if id == "" && name == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "noaa-ncei-cdo",
-		}
-		if id != "" {
-			rec["id"] = id
-		}
-		if name != "" {
-			rec["name"] = name
-		}
-		if mindate != "" {
-			rec["mindate"] = mindate
-		}
-		if maxdate != "" {
-			rec["maxdate"] = maxdate
-		}
-		if cov != "" {
-			rec["datacoverage"] = cov
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2cScienceFirstNonEmpty(id, "-"),
-			wave2cScienceFirstNonEmpty(name, "-"),
-			wave2cScienceFirstNonEmpty(mindate, "-"),
-			wave2cScienceFirstNonEmpty(maxdate, "-"),
-			wave2cScienceFirstNonEmpty(cov, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "NOAA NCEI Climate Data Online (CDO)"
-	headers := []string{"ID", "Name", "Min Date", "Max Date", "Coverage"}
-	if isObsMode {
-		title = "NOAA NCEI Climate Observations"
-		headers = []string{"Date", "Station", "Datatype", "Value"}
-	}
-	blocks := []string{
-		"# " + title,
-		fmt.Sprintf("- **Returned**: %d of %d records", len(recs), totalCount),
-		"## Results\n\n" + formatDeclarativeGFMTable(headers, rows),
-	}
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Records:   recs,
-		Total:     wave2cScienceIntPtr(totalCount),
-		Returned:  wave2cScienceIntPtr(len(recs)),
-		Truncated: wave2cScienceBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 // ── #104 NOAA Tides & Currents (CO-OPS) JSON Formatter ────────────────────────────────────────────
 
@@ -2232,130 +2063,6 @@ func wave2cScienceFormatEpaEnvirofactsJSON(parsed any, origURL string) (*Declara
 }
 
 // ── #109 AirNow JSON Formatter ────────────────────────────────────────────────────────────────────
-
-func wave2cScienceFormatAirNowJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if obj, isObj := parsed.(map[string]any); isObj {
-		if wave2cScienceIsGenericError(obj) {
-			return nil, false
-		}
-		return nil, false
-	}
-	arr, isArr := parsed.([]any)
-	if !isArr || len(arr) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	areaTitle := ""
-	latestDate := ""
-
-	for _, item := range arr {
-		if len(recs) >= wave2cScienceMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		dateObs := wave2cScienceNormalizeDate(jsonScalarToString(m["DateObserved"]))
-		if dateObs == "" {
-			dateObs = wave2cScienceNormalizeDate(jsonScalarToString(m["DateForecast"]))
-		}
-		if latestDate == "" && dateObs != "" {
-			latestDate = dateObs
-		}
-		area := wave2cSciencePlain(m["ReportingArea"], 120)
-		state := wave2cSciencePlain(m["StateCode"], 16)
-		param := wave2cSciencePlain(m["ParameterName"], 32)
-		tz := wave2cSciencePlain(m["LocalTimeZone"], 16)
-		hr := wave2cSciencePlain(m["HourObserved"], 16)
-		if areaTitle == "" && area != "" {
-			areaTitle = strings.TrimSpace(strings.Trim(area+", "+state, ", "))
-		}
-		aqiStr := ""
-		var aqiNum float64
-		hasAQI := false
-		if av, okAV := wave2cScienceParseFloat(m["AQI"]); okAV && av >= 0 && av <= 1000 {
-			aqiNum = av
-			hasAQI = true
-			aqiStr = fmt.Sprintf("%.0f", av)
-		}
-		catName := ""
-		if cat, okC := m["Category"].(map[string]any); okC {
-			catName = wave2cSciencePlain(cat["Name"], 64)
-		}
-		if area == "" && param == "" && !hasAQI {
-			continue
-		}
-		rec := map[string]any{
-			"source": "airnow",
-		}
-		if dateObs != "" {
-			rec["date"] = dateObs
-		}
-		if hr != "" {
-			rec["hourObserved"] = hr
-		}
-		if tz != "" {
-			rec["timeZone"] = tz
-		}
-		if area != "" {
-			rec["reportingArea"] = area
-		}
-		if state != "" {
-			rec["state"] = state
-		}
-		if param != "" {
-			rec["parameter"] = param
-		}
-		if hasAQI {
-			rec["aqi"] = int(math.Round(aqiNum))
-		}
-		if catName != "" {
-			rec["category"] = catName
-		}
-		if lat, lon, okC := wave2cScienceValidateCoords(m["Latitude"], m["Longitude"]); okC {
-			rec["lat"] = lat
-			rec["lon"] = lon
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2cScienceFirstNonEmpty(strings.TrimSpace(strings.Trim(area+", "+state, ", ")), "-"),
-			wave2cScienceFirstNonEmpty(param, "-"),
-			wave2cScienceFirstNonEmpty(aqiStr, "-"),
-			wave2cScienceFirstNonEmpty(catName, "-"),
-			wave2cScienceFirstNonEmpty(dateObs, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "AirNow Air Quality"
-	if areaTitle != "" {
-		title = "AirNow Air Quality — " + areaTitle
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d readings", len(recs), len(arr)),
-		"## Air Quality Observations\n\n" + formatDeclarativeGFMTable([]string{"Area", "Parameter", "AQI", "Category", "Date"}, rows),
-	}
-	truncated := len(arr) > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:         title,
-		PublishedTime: latestDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Records:       recs,
-		Total:         wave2cScienceIntPtr(len(arr)),
-		Returned:      wave2cScienceIntPtr(len(recs)),
-		Truncated:     wave2cScienceBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 // ── #110 FEMA OpenFEMA v2 JSON Formatter ──────────────────────────────────────────────────────────
 

@@ -27,6 +27,12 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"puppet_forge_json", "developer/ansible-puppet-forge", []string{"forgeapi-module.json", "forgeapi-sparse.json"}, FormatWave3DevInfraJSONDoc},
 		{"opengov_json", "public-records/opengov-portals", []string{"api-reports.json", "api-dataset-object.json", "transparency-results-truncated.json"}, FormatWave3GovJSONDoc},
 		{"coursedog_json", "public-records/coursedog", []string{"courses-list.json", "root-array.json", "self-object.json", "single-course.json"}, FormatWave3EduJSONDoc},
+		// DSL v2 batch 2 (research-health)
+		{"usda_nass_json", "research-health/usda-nass-fdc", []string{"nass-quickstats.json", "nass-no-commodity.json"}, wave2cEconFormatJSONDoc},
+		{"dailymed_list_json", "research-health/dailymed", []string{"spls-list.json", "drugnames.json"}, FormatWave2cHealthTransportJSONDoc},
+		{"medlineplus_connect_json", "research-health/medlineplus", []string{"connect-json.json", "connect-single.json"}, FormatWave2cHealthTransportJSONDoc},
+		{"airnow_json", "research-health/airnow", []string{"default.json", "multi.json"}, FormatWave2cScienceJSONDoc},
+		{"noaa_ncei_cdo_json", "research-health/noaa-ncei-cdo", []string{"default.json", "data-observations.json", "dataset-single.json"}, FormatWave2cScienceJSONDoc},
 		{"yext_locator", "commerce-social/yext-locator", []string{"answers-modules.json"}, func(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatWave2aJSONPublic(mode, raw, origURL, nil)
 		}},

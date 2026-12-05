@@ -1,0 +1,13 @@
+{
+  "adapterId": "noaa-ncei-cdo",
+  "mode": "twin",
+  "inputUrl": "https://www.ncei.noaa.gov/cdo-web/api/v2/datasets/GHCND",
+  "expectedFetchUrl": "https://www.ncei.noaa.gov/cdo-web/api/v2/datasets/GHCND",
+  "mockPayload": "{\"mindate\":\"1763-01-01\",\"maxdate\":\"2024-11-30\",\"name\":\"Daily Summaries\",\"datacoverage\":0.95,\"id\":\"GHCND\"}",
+  "expectTitleIncludes": "Daily Summaries (GHCND)",
+  "expectMarkdownIncludes": [
+    "Coverage Window",
+    "95.0%"
+  ],
+  "negativeCases": []
+}

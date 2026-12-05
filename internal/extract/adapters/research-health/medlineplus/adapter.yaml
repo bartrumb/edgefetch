@@ -37,8 +37,67 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/medlineplus_connect_json
-    justification: "Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes."
+    # MedlinePlus Connect Atom-in-JSON (`feed.entry[]` of `{title,summary,updated}._value` + `link[0].href`). A single
+    # topic also gets a `## Summary` section (count var + `lookup`, as coursedog does for its single-course title).
+    dslV2:
+      guard: { rejectJsonError: true }
+      source: { kind: json }
+      collections:
+        rows:
+          arrayPath: feed.entry
+          filter:
+            any:
+              - { field: title._value, op: truthy }
+              - { field: summary._value, op: truthy }
+          limit: 25
+        withSummary:
+          arrayPath: rows
+          filter: { requireField: summary._value }
+      vars:
+        feedTitle: { paths: [ feed.title._value ], trim: true, sliceMax: 200, default: "MedlinePlus Connect" }
+        rowCount: { steps: [ { op: count, path: rows } ] }
+        single: { coalesceVars: [ rowCount ], steps: [ { op: lookup, map: { "1": "1" }, default: "" } ] }
+        firstSummary: { paths: [ withSummary.0.summary._value ], steps: [ { op: stripTags } ], trim: true, sliceMax: 800 }
+        firstSummaryShort: { coalesceVars: [ firstSummary ], sliceMax: 260, trim: true }
+        singleSummary: { template: "{firstSummary}", whenVars: [ single, firstSummary ] }
+      emit:
+        titleTemplate: "{feedTitle}"
+        descriptionVar: firstSummaryShort
+        sections:
+          - heading: Topics
+            arrayPath: rows
+            failIfEmptyRows: true
+            keepEmptyRecordFields: true
+            collectLinkVars: [ url ]
+            itemVars:
+              title: { paths: [ title._value ], trim: true, sliceMax: 200 }
+              summary: { paths: [ summary._value ], steps: [ { op: stripTags } ], trim: true, sliceMax: 800 }
+              summaryRec: { coalesceVars: [ summary ], sliceMax: 260, trim: true }
+              summaryCell: { coalesceVars: [ summary ], sliceMax: 120, trim: true }
+              url: { paths: [ link.0.href ], trim: true, requireHttps: true }
+              updated:
+                paths: [ updated._value ]
+                trim: true
+                steps:
+                  - op: formatDate
+                    date: { inputLayouts: [ "2006-01-02T15:04:05Z07:00", "2006-01-02", "01/02/2006", "1/2/2006", "Jan 2, 2006", "January 2, 2006" ], output: isoDate, onInvalid: empty }
+            columns:
+              - { header: Title, template: "{title}" }
+              - { header: Updated, template: "{updated}" }
+              - { header: Summary, template: "{summaryCell}" }
+            recordFields:
+              source: medlineplus
+              title: "{title}"
+              url: "{url}"
+              updated: "{updated}"
+              summary: "{summaryRec}"
+            recordTypes:
+              url: { type: string, omitEmpty: true }
+              updated: { type: string, omitEmpty: true }
+              summary: { type: string, omitEmpty: true }
+          - heading: Summary
+            textVar: singleSummary
+        pagination: { totalPath: feed.entry }
 htmlRoutes:
   - id: medlineplus
     match:

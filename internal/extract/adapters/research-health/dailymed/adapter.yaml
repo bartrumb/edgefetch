@@ -34,8 +34,64 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/dailymed_list_json
-    justification: "Held on Go: multi-route DailyMed SPL XML + drug-label JSON/HTML formatter with unfixtured secondary routes."
+    # DailyMed v2 list endpoints (`data[]` + `metadata.total_elements`). The total is the larger of the metadata count
+    # and len(data) (`math max`); each SPL row links its `.xml` document.
+    dslV2:
+      guard: { rejectJsonError: true }
+      source: { kind: json }
+      collections:
+        rows:
+          arrayPath: data
+          filter:
+            any:
+              - { field: setid, op: truthy }
+              - { field: title, op: truthy }
+              - { field: drug_name, op: truthy }
+          limit: 25
+      vars:
+        total:
+          lenOf: data
+          steps: [ { op: math, fn: max, args: [ ".", "{metaTotal}" ], decimals: 0 } ]
+        metaTotal: { paths: [ metadata.total_elements ], trim: true }
+      emit:
+        titleTemplate: "DailyMed Catalog ({total} entries)"
+        bullets:
+          - { label: Returned, template: "{_returned} of {_total}" }
+        sections:
+          - heading: Results
+            arrayPath: rows
+            failIfEmptyRows: true
+            collectLinkVars: [ url ]
+            itemVars:
+              setid: { paths: [ setid ], trim: true, sliceMax: 64 }
+              titleRaw: { paths: [ title ], trim: true, sliceMax: 240 }
+              drugName: { paths: [ drug_name ], trim: true, sliceMax: 200 }
+              display: { coalesceVars: [ titleRaw, drugName ], markdownFormatted: true }
+              nameType: { paths: [ name_type ], trim: true, sliceMax: 40 }
+              pubDate:
+                paths: [ published_date ]
+                trim: true
+                steps:
+                  - op: formatDate
+                    date: { inputLayouts: [ "Jan 2, 2006", "Jan 02, 2006", "January 2, 2006", "2006-01-02" ], output: isoDate, onInvalid: empty }
+              splVer: { paths: [ spl_version ], trim: true, sliceMax: 24 }
+              setidPath: { coalesceVars: [ setid ], steps: [ { op: urlEncode, mode: path } ] }
+              url: { template: "https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/{setidPath}.xml", whenVars: [ setid ] }
+              pubOrType: { coalesceVars: [ pubDate, nameType ] }
+            columns:
+              - { header: "SetID / Key", template: "{setid}" }
+              - { header: "Title / Drug Name", template: "{display}" }
+              - { header: "Published / Type", template: "{pubOrType}" }
+              - { header: "SPL Ver", template: "{splVer}" }
+            recordFields:
+              source: dailymed
+              setid: "{setid}"
+              url: "{url}"
+              title: "{display}"
+              splVersion: "{splVer}"
+              publishedDate: "{pubDate}"
+              nameType: "{nameType}"
+        pagination: { totalVar: total, cursorMode: offset }
   - match:
       pathEquals:
         - /dailymed/drugInfo.cfm

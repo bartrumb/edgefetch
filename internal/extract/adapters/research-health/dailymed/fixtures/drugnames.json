@@ -1,0 +1,12 @@
+{
+  "adapterId": "dailymed",
+  "mode": "twin",
+  "inputUrl": "https://dailymed.nlm.nih.gov/dailymed/services/v2/drugnames.json?drug_name=metformin",
+  "expectedFetchUrl": "https://dailymed.nlm.nih.gov/dailymed/services/v2/drugnames.json?drug_name=metformin",
+  "mockPayload": "{\"metadata\":{\"total_elements\":2,\"current_page\":1},\"data\":[{\"drug_name\":\"METFORMIN HYDROCHLORIDE\",\"name_type\":\"G\"},{\"drug_name\":\"GLUCOPHAGE\",\"name_type\":\"B\"}]}",
+  "expectTitleIncludes": "DailyMed Catalog (2 entries)",
+  "expectMarkdownIncludes": [
+    "GLUCOPHAGE"
+  ],
+  "negativeCases": []
+}

@@ -2,17 +2,39 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.47] - 2026-12-05
 
 ### Added
-- **`cssHtmlToMdExclude`:** a DSL v2 var option that drops elements matching up to 16 CSS selectors from the `cssHtmlToMd` container before the Markdown conversion. Adapters can keep a broad container such as `main` and still leave out in-page navigation and share bars.
+- **DSL v2 primitives P14–P17** (#385): regex `mode: findAll` (P14), case-insensitive key lookup `caseInsensitive` on vars and collections (P15), `emit.headingTemplate` and `pagination.omitTruncated` (P16), and an `op: sanitizeUntrusted` step (P17).
+- **DSL v2 primitives P19–P22** (#390): `caseInsensitive` on conditions (P19), section `limitAfterRequire` (P20), `pagination.pageSize` (P21), and a bounded `findArray` collection source that finds the first array of records anywhere in a response (P22).
+- **`cssHtmlToMdExclude`:** a DSL v2 var option that drops elements matching up to 16 CSS selectors from the `cssHtmlToMd` container before the Markdown conversion. Adapters can keep a broad container such as `main` and still leave out in-page navigation and share bars (#391).
 
 ### Changed
-- **`dns_not_found` answers HTTP 422 instead of 502**, on `scrape`, `interact`, single-URL `fetch_url` over MCP, and keyed overflow fetches, in both the Cloudflare hub and the self-hosted hub. An unresolvable domain is a problem with the requested URL, not a hub or gateway fault. The body is unchanged (`outcome`/`error: "dns_not_found"`, `retryable: false`), except that its `status` field is now 422.
+- **DSL v2 migration batches 5–8:** 62 more routes move to pure-data `dsl: 2`. They cover:
+  - the remaining batch-2 twins (#381);
+  - wave2c money, elections and contracts twins (#384);
+  - wave3 local-government portals (#389);
+  - jobs ATS JSON routes for NEOGOV, Bullhorn, staffing ATS, Manatal, Paycom, ADP and Eightfold (#390);
+  - the routes migrated alongside P14–P17 (#385).
+
+  The pure-data share of combined routes rises to **41.1%** (461 / 1,121). CI enforces the ratchet.
+- **`dns_not_found` answers HTTP 422 instead of 502** in both the Cloudflare hub and the self-hosted hub (#391):
+  - This applies on `scrape`, `interact`, single-URL `fetch_url` over MCP, and keyed overflow fetches.
+  - An unresolvable domain is a problem with the requested URL, not a hub or gateway fault.
+  - The body is unchanged (`outcome`/`error: "dns_not_found"`, `retryable: false`), except that its `status` field is now 422.
+- **WASM memory:** dslV2 specs are decoded lazily, and the embedded bundle is decoded in place. This cuts the Worker's memory on its first request from 39.5 to 23.5 MiB (#388). The startup budget now warns above 14 MiB and fails above 16 MiB (#387).
 
 ### Fixed
-- **Large documents:** a 2xx response whose body is over the size cap (for example a PDF over the 64 MiB streaming limit) is reported as outcome `too_large` with HTTP 413 and `retryable: false`, instead of a generic `error` with HTTP 422. Crawler nodes log it as a warning, not an error. Non-2xx responses over the cap are unchanged.
-- **GAO reports:** product pages no longer start with the site-wide "Jump To" menu and the share bar.
+- **Large documents:** a 2xx response whose body is over the size cap is now reported as outcome `too_large`, with HTTP 413 and `retryable: false` (#391).
+  - One example is a PDF over the 64 MiB streaming limit.
+  - Before, these were a generic `error` with HTTP 422.
+  - Crawler nodes log it as a warning, not an error.
+  - Non-2xx responses over the cap are unchanged.
+- **GAO reports:** product pages no longer start with the site-wide "Jump To" menu and the share bar (#391).
+- **Universal-engine scoping:** the migrated ArcGIS Hub, Tyler EnerGov and Accela routes only claim their own portals, not any page with Dataset JSON-LD (#389).
+
+### Security
+- **CI reliability:** hub tests no longer exhaust runner memory. At most 4 builds run at once, and each test file runs in its own process with hang and low-memory guards (#386).
 
 ## [2.8.46] - 2026-12-05
 

@@ -1,0 +1,102 @@
+[
+  {
+    "fixture": "cve-filter-miss.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA KEV — CVE-2099-9999",
+      "publishedTime": "2099-01-02",
+      "markdown": "# CISA KEV — CVE-2099-9999\n\n- **Catalog Version**: `2099.01.02`\n- **Date Released**: 2099-01-02\n- **Total Catalog Entries**: 2\n- **Returned**: 0\n\nNo matching KEV entry found for CVE-2099-9999.",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "cve-filter.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA KEV — CVE-2099-0002",
+      "publishedTime": "2099-01-02",
+      "markdown": "# CISA KEV — CVE-2099-0002\n\n- **Catalog Version**: `2099.01.02`\n- **Date Released**: 2099-01-02\n- **Total Catalog Entries**: 1\n- **Returned**: 1\n\n## Known Exploited Vulnerabilities\n\n| CVE | Vendor | Product | Date Added | Due Date | Ransomware |\n| --- | --- | --- | --- | --- | --- |\n| `CVE-2099-0002` | - | Gadget | 2099-01-02 | 2099-01-23 | Unknown |",
+      "records": [
+        {
+          "cveID": "CVE-2099-0002",
+          "dateAdded": "2099-01-02",
+          "dueDate": "2099-01-23",
+          "knownRansomwareCampaignUse": "Unknown",
+          "name": "Example Gadget Vulnerability",
+          "product": "Gadget",
+          "vendorProject": ""
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA Catalog of Known Exploited Vulnerabilities",
+      "publishedTime": "2026-11-28",
+      "markdown": "# CISA Catalog of Known Exploited Vulnerabilities\n\n- **Catalog Version**: `2026.11.28`\n- **Date Released**: 2026-11-28\n- **Total Catalog Entries**: 1808\n- **Returned**: 2\n\n## Known Exploited Vulnerabilities\n\n| CVE | Vendor | Product | Date Added | Due Date | Ransomware |\n| --- | --- | --- | --- | --- | --- |\n| `CVE-2024-3094` | Tukaani | XZ Utils | 2024-04-01 | 2024-04-22 | Unknown |\n| `CVE-2024-21762` | Fortinet | FortiOS | 2024-02-09 | 2024-02-16 | Known |",
+      "records": [
+        {
+          "cveID": "CVE-2024-3094",
+          "dateAdded": "2024-04-01",
+          "dueDate": "2024-04-22",
+          "knownRansomwareCampaignUse": "Unknown",
+          "name": "Tukaani XZ Utils Embedded Malicious Code Vulnerability",
+          "product": "XZ Utils",
+          "requiredAction": "Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+          "shortDescription": "XZ Utils contains malicious code in liblzma leading to unauthorized SSH access.",
+          "vendorProject": "Tukaani"
+        },
+        {
+          "cveID": "CVE-2024-21762",
+          "dateAdded": "2024-02-09",
+          "dueDate": "2024-02-16",
+          "knownRansomwareCampaignUse": "Known",
+          "name": "Fortinet FortiOS Out-of-Bound Write Vulnerability",
+          "product": "FortiOS",
+          "requiredAction": "Apply mitigations per vendor instructions.",
+          "shortDescription": "Fortinet FortiOS SSL VPN contains an out-of-bounds write vulnerability.",
+          "vendorProject": "Fortinet"
+        }
+      ],
+      "total": 1808,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-kev-vulnerabilities",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -1,0 +1,97 @@
+[
+  {
+    "fixture": "api-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MITRE CWE-9001",
+      "markdown": "# MITRE CWE-9001\n\n| ID | Type | Name |\n| --- | --- | --- |\n| `CWE-9001` | category | Synthetic Category |\n| `CWE-9003` | - | - |",
+      "records": [
+        {
+          "id": "CWE-9001",
+          "name": "Synthetic Category",
+          "type": "category"
+        },
+        {
+          "id": "CWE-9003",
+          "name": "",
+          "type": ""
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "cwe-page-category.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CWE-9001: Synthetic Category",
+      "description": "A synthetic category used for formatter tests.",
+      "markdown": "# CWE-9001: Synthetic Category\n\n- **Type**: CWE Category\n- **Status**: Draft\n\n## Description\n\nA synthetic category used for formatter tests.\n\n## Extended Description\n\nExtended synthetic text.\n\n## Potential Mitigations\n\n| Phase | Mitigation |\n| --- | --- |\n| Architecture and Design, Implementation | First mitigation. |\n| - | Second mitigation without a phase. |\n| - | Third mitigation. |",
+      "links": [
+        "https://cwe.mitre.org/data/definitions/9001.html"
+      ],
+      "records": [
+        {
+          "abstraction": "",
+          "id": "CWE-9001",
+          "name": "Synthetic Category",
+          "status": "Draft"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')",
+      "description": "The product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.",
+      "markdown": "# CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')\n\n- **Type**: CWE Weakness\n- **Abstraction**: Base\n- **Status**: Stable\n- **Likelihood of Exploit**: High\n\n## Description\n\nThe product does not neutralize or incorrectly neutralizes user-controllable input before it is placed in output that is used as a web page that is served to other users.\n\n## Potential Mitigations\n\n| Phase | Mitigation |\n| --- | --- |\n| Implementation | Use context-aware output encoding when rendering untrusted input. |",
+      "links": [
+        "https://cwe.mitre.org/data/definitions/79.html"
+      ],
+      "records": [
+        {
+          "abstraction": "Base",
+          "id": "CWE-79",
+          "likelihoodOfExploit": "High",
+          "name": "Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')",
+          "status": "Stable"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-weaknesses-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

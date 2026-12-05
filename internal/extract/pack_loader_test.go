@@ -510,7 +510,7 @@ func TestPromptInjectionAndLiteralCapsRejectedInPackTemplates(t *testing.T) {
 					Kind:     "json",
 					Accept:   "application/json",
 				},
-				DSLV2: spec,
+				DSLV2: dsl.NewLazySpec(*spec),
 			}},
 		}
 	}

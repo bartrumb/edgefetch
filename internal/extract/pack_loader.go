@@ -667,6 +667,11 @@ func decodeStrictCompiledManifestBundle(raw []byte) (*compiledManifestBundle, er
 	if err := dec.Decode(&bundle); err != nil {
 		return nil, fmt.Errorf("decode compiled pack bundle: %w", err)
 	}
+	for i := range bundle.Manifests {
+		if err := MaterializeDSLV2Specs(&bundle.Manifests[i]); err != nil {
+			return nil, fmt.Errorf("decode compiled pack bundle: %w", err)
+		}
+	}
 	if err := ensureNoTrailingJSONTokens(dec); err != nil {
 		return nil, err
 	}
@@ -781,19 +786,25 @@ func validateAllDSL1Regexes(manifests []DeclarativeAdapterManifest) error {
 				}
 			}
 			if hr.DSLV2 != nil {
-				if err := validateDSLV2StripRegexes(fmt.Sprintf("manifest %q htmlRoute %d dslV2", m.ID, hi), *hr.DSLV2); err != nil {
+				if spec, err := hr.DSLV2.Get(); err != nil {
+					return err
+				} else if err := validateDSLV2StripRegexes(fmt.Sprintf("manifest %q htmlRoute %d dslV2", m.ID, hi), *spec); err != nil {
 					return err
 				}
 			}
 		}
 		if m.DSLV2 != nil {
-			if err := validateDSLV2StripRegexes(fmt.Sprintf("manifest %q dslV2", m.ID), *m.DSLV2); err != nil {
+			if spec, err := m.DSLV2.Get(); err != nil {
+				return err
+			} else if err := validateDSLV2StripRegexes(fmt.Sprintf("manifest %q dslV2", m.ID), *spec); err != nil {
 				return err
 			}
 		}
 		for ri, r := range m.Routes {
 			if r.DSLV2 != nil {
-				if err := validateDSLV2StripRegexes(fmt.Sprintf("manifest %q route %d dslV2", m.ID, ri), *r.DSLV2); err != nil {
+				if spec, err := r.DSLV2.Get(); err != nil {
+					return err
+				} else if err := validateDSLV2StripRegexes(fmt.Sprintf("manifest %q route %d dslV2", m.ID, ri), *spec); err != nil {
 					return err
 				}
 			}
@@ -1959,7 +1970,9 @@ func (sc *packTemplateScanner) scanDSL1HTMLRoute(scope string, hr DeclarativeHTM
 		return err
 	}
 	if hr.DSLV2 != nil {
-		if err := sc.scanDSLV2Spec(scope+".dslV2", *hr.DSLV2, 0); err != nil {
+		if spec, err := hr.DSLV2.Get(); err != nil {
+			return err
+		} else if err := sc.scanDSLV2Spec(scope+".dslV2", *spec, 0); err != nil {
 			return err
 		}
 	}
@@ -2307,7 +2320,9 @@ func ValidatePackTemplates(manifests []DeclarativeAdapterManifest) error {
 			}
 		}
 		if m.DSLV2 != nil && len(m.Routes) == 0 {
-			if err := sc.scanDSLV2Spec("dslV2", *m.DSLV2, 0); err != nil {
+			if spec, err := m.DSLV2.Get(); err != nil {
+				return err
+			} else if err := sc.scanDSLV2Spec("dslV2", *spec, 0); err != nil {
 				return err
 			}
 		}
@@ -2319,7 +2334,9 @@ func ValidatePackTemplates(manifests []DeclarativeAdapterManifest) error {
 				}
 			}
 			if r.DSLV2 != nil {
-				if err := sc.scanDSLV2Spec(rScope+".dslV2", *r.DSLV2, 0); err != nil {
+				if spec, err := r.DSLV2.Get(); err != nil {
+					return err
+				} else if err := sc.scanDSLV2Spec(rScope+".dslV2", *spec, 0); err != nil {
 					return err
 				}
 			}

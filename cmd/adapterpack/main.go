@@ -352,6 +352,17 @@ func runDiffHostsCmd(args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "adapterpack diff-hosts: decode candidate: %v\n", err)
 		return 1
 	}
+	for _, side := range []struct {
+		name string
+		ms   []extract.DeclarativeAdapterManifest
+	}{{"baseline", baseB.Manifests}, {"candidate", candB.Manifests}} {
+		for i := range side.ms {
+			if err := extract.MaterializeDSLV2Specs(&side.ms[i]); err != nil {
+				_, _ = fmt.Fprintf(stderr, "adapterpack diff-hosts: decode %s: %v\n", side.name, err)
+				return 1
+			}
+		}
+	}
 
 	diffs, err := extract.DiffPackHostMatches(baseB.Manifests, candB.Manifests)
 	if err != nil {

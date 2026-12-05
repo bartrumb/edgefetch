@@ -821,9 +821,13 @@ func executeDSLV2HTMLRouteGo(
 	if hr.DSLV2 == nil {
 		return nil
 	}
+	spec := hr.DSLV2.Spec()
+	if spec == nil {
+		return nil
+	}
 	htmlToMD := ctx.htmlToMD
 	if htmlToMD == nil {
-		isFragment := hr.DSLV2.Source.Kind == "json" && hr.DSLV2.Source.JSON != nil && hr.DSLV2.Source.JSON.EmbeddedFrom != ""
+		isFragment := spec.Source.Kind == "json" && spec.Source.JSON != nil && spec.Source.JSON.EmbeddedFrom != ""
 		htmlToMD = func(frag, base string) (string, []string) {
 			ext := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
 				BaseURL:         base,
@@ -841,7 +845,7 @@ func executeDSLV2HTMLRouteGo(
 	if sanitizeMarkdown {
 		hooks.SanitizeMarkdown = SanitizeScrapedMarkdown
 	}
-	v2Doc, ok := dsl.Execute(*hr.DSLV2, dsl.Input{
+	v2Doc, ok := dsl.Execute(*spec, dsl.Input{
 		Body:               ctx.rawHTML,
 		URL:                ctx.baseURL,
 		Params:             params,

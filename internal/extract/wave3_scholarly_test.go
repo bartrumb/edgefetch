@@ -157,7 +157,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("dblp search API failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.route.DSLV2 == nil || tm.route.DSLV2.Source.Kind != "xml" {
+	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.route.DSLV2 == nil || tm.route.DSLV2.Spec().Source.Kind != "xml" {
 		t.Fatalf("dblp xml route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"); ok || tm != nil {

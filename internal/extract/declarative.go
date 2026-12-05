@@ -602,7 +602,7 @@ type DeclarativeRouteSpec struct {
 	Match         DeclarativeMatchSpec   `json:"match"`
 	Twin          DeclarativeTwinSpec    `json:"twin"`
 	Extract       DeclarativeExtractSpec `json:"extract,omitempty"`
-	DSLV2         *dsl.Spec              `json:"dslV2,omitempty"`
+	DSLV2         *dsl.LazySpec          `json:"dslV2,omitempty"`
 	Uses          string                 `json:"uses,omitempty"`
 	Params        map[string]string      `json:"params,omitempty"`
 	Justification string                 `json:"justification,omitempty"`
@@ -693,7 +693,7 @@ type DeclarativeHTMLRouteSpec struct {
 	Extract                  *DeclarativeExtractSpec `json:"extract,omitempty"`
 	XML                      *DeclarativeXMLSpec     `json:"xml,omitempty"`
 	CleanPreset              string                  `json:"cleanPreset,omitempty"`
-	DSLV2                    *dsl.Spec               `json:"dslV2,omitempty"`
+	DSLV2                    *dsl.LazySpec           `json:"dslV2,omitempty"`
 }
 
 // DeclarativeCatalogConfig defines polite full-store catalog pagination (`shopify`, `woocommerce`).
@@ -730,7 +730,7 @@ type DeclarativeAdapterManifest struct {
 	StrictRobots         bool                       `json:"strict_robots,omitempty"`
 	DetectOnly           *DeclarativeDetectOnlySpec `json:"detect_only,omitempty"`
 	DSL                  int                        `json:"dsl,omitempty"`
-	DSLV2                *dsl.Spec                  `json:"dslV2,omitempty"`
+	DSLV2                *dsl.LazySpec              `json:"dslV2,omitempty"`
 	Uses                 string                     `json:"uses,omitempty"`
 	Params               map[string]string          `json:"params,omitempty"`
 	Justification        string                     `json:"justification,omitempty"`
@@ -1206,6 +1206,10 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
+	if t == reflect.TypeOf(dsl.LazySpec{}) {
+		// `dslV2` fields hold the spec lazily; its JSON shape is dsl.Spec.
+		t = reflect.TypeOf(dsl.Spec{})
+	}
 	if t == reflect.TypeOf(DeclarativeSegmentSpec{}) {
 		if _, isStr := v.(string); isStr {
 			return nil
@@ -1642,7 +1646,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 				if hr.DSLV2 == nil {
 					return fmt.Errorf("manifest %q htmlRoute %d mode \"dsl_v2\" requires dslV2", m.ID, i)
 				}
-				if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q htmlRoute %d dslV2", m.ID, i), *hr.DSLV2, 0); err != nil {
+				if spec, err := hr.DSLV2.Get(); err != nil {
+					return err
+				} else if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q htmlRoute %d dslV2", m.ID, i), *spec, 0); err != nil {
 					return err
 				}
 			} else if hr.DSLV2 != nil {
@@ -1669,7 +1675,9 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 				return fmt.Errorf("manifest %q route %d cannot combine dslV2 with extract (mutual exclusion)", m.ID, i)
 			}
 			if hasDSLV2 {
-				if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q route %d dslV2", m.ID, i), *r.DSLV2, 0); err != nil {
+				if spec, err := r.DSLV2.Get(); err != nil {
+					return err
+				} else if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q route %d dslV2", m.ID, i), *spec, 0); err != nil {
 					return err
 				}
 			}
@@ -1704,6 +1712,9 @@ func ParseDeclarativeManifest(raw []byte) (*DeclarativeAdapterManifest, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m); err != nil {
+		return nil, err
+	}
+	if err := MaterializeDSLV2Specs(&m); err != nil {
 		return nil, err
 	}
 	if err := validateManifestRulesGo(&m); err != nil {
@@ -2100,17 +2111,38 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 
 // EmbeddedCompiledManifestJSON returns a fresh copy of the binary's embedded manifests/compiled.json baseline bytes.
 func EmbeddedCompiledManifestJSON() ([]byte, error) {
-	f, err := embeddedManifestFS.Open("manifests/compiled.json.gz")
+	return gunzipEmbeddedCompiledManifests()
+}
+
+// maxEmbeddedCompiledManifestBytes caps the decompressed embedded bundle (the gzip ISIZE trailer is untrusted).
+const maxEmbeddedCompiledManifestBytes = 32 << 20
+
+// gunzipEmbeddedCompiledManifests decompresses manifests/compiled.json.gz into one buffer sized from the gzip
+// ISIZE trailer. Decoding that buffer in place with json.Unmarshal avoids the ~8 MiB of doubling read buffers a
+// streaming json.Decoder allocates for the 1.6 MB bundle, which in WASM would stay as grown linear memory.
+func gunzipEmbeddedCompiledManifests() ([]byte, error) {
+	gzBytes, err := fs.ReadFile(embeddedManifestFS, "manifests/compiled.json.gz")
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	gz, err := gzip.NewReader(f)
+	gz, err := gzip.NewReader(bytes.NewReader(gzBytes))
 	if err != nil {
 		return nil, err
 	}
 	defer gz.Close()
-	return io.ReadAll(io.LimitReader(gz, 32<<20))
+	sizeHint := 0
+	if n := len(gzBytes); n >= 4 {
+		isize := int(uint32(gzBytes[n-4]) | uint32(gzBytes[n-3])<<8 | uint32(gzBytes[n-2])<<16 | uint32(gzBytes[n-1])<<24)
+		if isize <= maxEmbeddedCompiledManifestBytes {
+			sizeHint = isize
+		}
+	}
+	var buf bytes.Buffer
+	buf.Grow(sizeHint + bytes.MinRead) // ReadFrom wants MinRead spare bytes to detect EOF without regrowing
+	if _, err := buf.ReadFrom(io.LimitReader(gz, maxEmbeddedCompiledManifestBytes)); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 func loadBaselineRegistry() *declarativeRegistry {
@@ -2124,27 +2156,20 @@ func loadBaselineRegistry() *declarativeRegistry {
 		// Load canonical pre-compiled bundle (`manifests/compiled.json.gz`) produced by `npm run adapter:compile`.
 		// Schema, strict ASCII keys, and PSL domain invariants are verified at compile time (`compile-manifests.mjs`)
 		// and explicitly via `ValidateDeclarativeManifests` / `ParseDeclarativeManifest`.
-		f, rErr := embeddedManifestFS.Open("manifests/compiled.json.gz")
+		//
+		// The bundle is decoded in place with json.Unmarshal (no streaming buffer copies) and each `dslV2` spec is
+		// kept as raw JSON (dsl.LazySpec), decoded on first use into a bounded LRU. Unknown-field strictness and
+		// spec decodability for these exact embedded bytes are pinned by TestEmbeddedCompiledBundleStrictDecode.
+		raw, rErr := gunzipEmbeddedCompiledManifests()
 		if rErr != nil {
 			regInitErr = fmt.Errorf("read embedded manifests/compiled.json.gz: %w", rErr)
 			defaultReg = reg
 			activeRegPtr.CompareAndSwap(nil, reg)
 			return
 		}
-		defer f.Close()
-		gz, gzErr := gzip.NewReader(f)
-		if gzErr != nil {
-			regInitErr = fmt.Errorf("gunzip embedded manifests/compiled.json.gz: %w", gzErr)
-			defaultReg = reg
-			activeRegPtr.CompareAndSwap(nil, reg)
-			return
-		}
-		defer gz.Close()
 
 		var bundle compiledManifestBundle
-		dec := json.NewDecoder(io.LimitReader(gz, 32<<20))
-		dec.DisallowUnknownFields()
-		if dErr := dec.Decode(&bundle); dErr != nil {
+		if dErr := json.Unmarshal(raw, &bundle); dErr != nil {
 			regInitErr = fmt.Errorf("decode manifests/compiled.json: %w", dErr)
 			panic("extract: " + regInitErr.Error())
 		}
@@ -4856,7 +4881,11 @@ func (m *DeclarativeTwinMatch) Format(rawBody string) (*DeclarativeFormattedDoc,
 	}
 	body := strings.TrimPrefix(rawBody, "\ufeff")
 	if m.route.DSLV2 != nil {
-		return formatDSLV2TwinRouteGo(*m.route.DSLV2, body, m.origURL, m.params)
+		spec := m.route.DSLV2.Spec()
+		if spec == nil {
+			return nil, false
+		}
+		return formatDSLV2TwinRouteGo(*spec, body, m.origURL, m.params)
 	}
 	ext := m.route.Extract
 	if m.route.Uses != "" {
@@ -8836,3 +8865,28 @@ func formatDeclarativeYAMLFrontmatterCard(rawMd, fallbackTitle string) *Declarat
 }
 
 var _ = io.EOF
+
+// MaterializeDSLV2Specs decodes every `dslV2` spec of m (manifest, then routes, then htmlRoutes) and returns
+// the first decode error. `dslV2` fields are *dsl.LazySpec, whose UnmarshalJSON only records the JSON bytes so the
+// embedded bundle stays compact in WASM linear memory (see dsl.LazySpec). Every path that decodes a manifest from
+// untrusted input calls this right after json decoding, so malformed specs still fail at parse time with the same
+// error Spec.UnmarshalJSON returned when the fields were *dsl.Spec.
+func MaterializeDSLV2Specs(m *DeclarativeAdapterManifest) error {
+	if m == nil {
+		return nil
+	}
+	if err := m.DSLV2.Validate(); err != nil {
+		return err
+	}
+	for i := range m.Routes {
+		if err := m.Routes[i].DSLV2.Validate(); err != nil {
+			return err
+		}
+	}
+	for i := range m.HTMLRoutes {
+		if err := m.HTMLRoutes[i].DSLV2.Validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}

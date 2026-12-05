@@ -20,18 +20,14 @@ import (
 //
 // uspto-tsdr, national-archives, dpla, smithsonian-open-access and uspto-patentsview moved to dslV2MigrationGoldenAdapters (DSL v2
 // batch 3): their remaining legacy routes gained fixtures, and those goldens hold every case these did.
+// fpds-sam-contract-awards, grants-gov, opencorporates, sam-gov and state-sos-business moved there in DSL v2 batch 6 for the same reason.
 var dslV2Batch1Adapters = []string{
 	"public-records/civicclerk",
 	"public-records/edx-coursera",
 	"public-records/fcc-ecfs",
 	"public-records/fcc-uls",
-	"public-records/fpds-sam-contract-awards",
-	"public-records/grants-gov",
 	"public-records/municode",
-	"public-records/opencorporates",
 	"public-records/primegov",
-	"public-records/sam-gov",
-	"public-records/state-sos-business",
 	"public-records/transitland-gtfs",
 	"public-records/usps-addresses",
 }

@@ -1,0 +1,109 @@
+[
+  {
+    "fixture": "all-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "IRS Tax Exempt Organization Search (TEOS)",
+      "markdown": "# IRS Tax Exempt Organization Search (TEOS)\n\n- **Returned**: 3 of 5\n\n## Organizations\n\n| EIN | Organization | Location | Deductibility |\n| --- | --- | --- | --- |\n| 52-1693387 | World Wildlife Fund Inc | Washington, DC | PC |\n| 12345 | Odd \\[EIN\\] Org | VA | - |\n| - | No EIN Org | Reston | - |",
+      "records": [
+        {
+          "city": "Washington",
+          "deductibilityStatus": "PC",
+          "ein": "52-1693387",
+          "name": "World Wildlife Fund Inc",
+          "source": "irs-teos",
+          "state": "DC"
+        },
+        {
+          "ein": "12345",
+          "name": "Odd [EIN] Org",
+          "source": "irs-teos",
+          "state": "VA"
+        },
+        {
+          "city": "Reston",
+          "name": "No EIN Org",
+          "source": "irs-teos"
+        }
+      ],
+      "total": 5,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "all-search.json",
+    "case": "negative:empty",
+    "ok": false
+  },
+  {
+    "fixture": "all-search.json",
+    "case": "negative:canonical",
+    "ok": true,
+    "doc": {
+      "title": "TEOS Canonical",
+      "description": "Summary text.",
+      "publishedTime": "2026-03-04",
+      "markdown": "# TEOS Canonical\n\n- **Record ID**: `teos-1`\n- **Updated**: 2026-03-04\n\nSummary text.",
+      "links": [
+        "https://apps.irs.gov/app/eos/allSearch?names=wildlife\u0026state=DC"
+      ],
+      "records": [
+        {
+          "id": "teos-1",
+          "source": "irs-teos",
+          "summary": "Summary text.",
+          "title": "TEOS Canonical",
+          "updatedAt": "2026-03-04",
+          "url": "https://apps.irs.gov/app/eos/allSearch?names=wildlife\u0026state=DC"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "IRS Tax Exempt Organization Search (TEOS)",
+      "markdown": "# IRS Tax Exempt Organization Search (TEOS)\n\n- **Returned**: 1 of 1\n\n## Organizations\n\n| EIN | Organization | Location | Deductibility |\n| --- | --- | --- | --- |\n| 52-1693387 | World Wildlife Fund Inc | Washington, DC | PC |",
+      "records": [
+        {
+          "city": "Washington",
+          "deductibilityStatus": "PC",
+          "ein": "52-1693387",
+          "name": "World Wildlife Fund Inc",
+          "source": "irs-teos",
+          "state": "DC"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:akamai-403-waf-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-results-array",
+    "ok": false
+  }
+]

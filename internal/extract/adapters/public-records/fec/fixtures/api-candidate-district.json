@@ -1,0 +1,12 @@
+{
+  "adapterId": "fec",
+  "mode": "twin",
+  "inputUrl": "https://api.open.fec.gov/v1/candidate/H0CA05123/",
+  "expectedFetchUrl": "https://api.open.fec.gov/v1/candidate/H0CA05123/",
+  "mockPayload": "{\"pagination\":{\"count\":1},\"results\":[{\"candidate_id\":\"H0CA05123\",\"name\":\"SMITH, ALEX\",\"party\":\"REP\",\"office\":\"H\",\"state\":\"CA\",\"district\":\"05\",\"incumbent_challenge_full\":\"Incumbent\",\"cycles\":[2020,2022]}]}",
+  "expectTitleIncludes": "SMITH, ALEX",
+  "expectMarkdownIncludes": [
+    "District 05",
+    "Incumbent"
+  ]
+}

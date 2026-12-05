@@ -1,0 +1,178 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FPDS-NG Contract Award Feed",
+      "markdown": "# FPDS-NG Contract Award Feed\n\n- **Returned**: 1 of 1\n\n## Contract Awards\n\n| PIID / ID | Award | Agency | Amount / Summary | Date |\n| --- | --- | --- | --- | --- |\n| 140D0426F7701 | [MODIFICATION 0 TO CONTRACT 140D0426F7701](https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC) | DEPT OF INTERIOR | $425,000.00 | 2026-06-25 |",
+      "links": [
+        "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC"
+      ],
+      "records": [
+        {
+          "agency": "DEPT OF INTERIOR",
+          "obligatedAmount": "$425,000.00",
+          "piid": "140D0426F7701",
+          "signedDate": "2026-06-25",
+          "source": "fpds-sam-contract-awards",
+          "title": "MODIFICATION 0 TO CONTRACT 140D0426F7701",
+          "url": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-400-ezsearch-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-atom-feed",
+    "ok": false
+  },
+  {
+    "fixture": "multi-entry.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FPDS Federal Contract Awards Feed",
+      "markdown": "# FPDS Federal Contract Awards Feed\n\n- **Returned**: 2 of 2\n\n## Contract Awards\n\n| PIID / ID | Award | Agency | Amount / Summary | Date |\n| --- | --- | --- | --- | --- |\n| urn:fpds:award:47QSWA26F0001 | MODIFICATION 2 TO CONTRACT 47QSWA26F0001 | 4732 | Office supplies (GSA schedule) | 2026-06-26T08:30:00Z |\n| 36C10X26C0099 | [AWARD 36C10X26C0099](https://www.fpds.gov/ezsearch/search.do?q=36C10X26C0099) | VETERANS AFFAIRS, DEPARTMENT OF | -$1,234,567.50 | 2026-06-24 |",
+      "links": [
+        "https://www.fpds.gov/ezsearch/search.do?q=36C10X26C0099"
+      ],
+      "records": [
+        {
+          "agency": "4732",
+          "id": "urn:fpds:award:47QSWA26F0001",
+          "source": "fpds-sam-contract-awards",
+          "summary": "Office supplies (GSA schedule)",
+          "title": "MODIFICATION 2 TO CONTRACT 47QSWA26F0001",
+          "updated": "2026-06-26T08:30:00Z"
+        },
+        {
+          "agency": "VETERANS AFFAIRS, DEPARTMENT OF",
+          "obligatedAmount": "-$1,234,567.50",
+          "piid": "36C10X26C0099",
+          "signedDate": "2026-06-24",
+          "source": "fpds-sam-contract-awards",
+          "title": "AWARD 36C10X26C0099",
+          "url": "https://www.fpds.gov/ezsearch/search.do?q=36C10X26C0099"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "sam-awards-data.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SAM.gov Contract Awards",
+      "markdown": "# SAM.gov Contract Awards\n\n- **Returned**: 1 of 1\n\n## Contract Awards\n\n| PIID | Description | Recipient | Obligated | Signed |\n| --- | --- | --- | --- | --- |\n| W91-26-C-0009 | W91-26-C-0009 | Solo Vendor | -$2,000.00 | - |",
+      "records": [
+        {
+          "obligatedAmount": "-$2,000.00",
+          "piid": "W91-26-C-0009",
+          "recipient": "Solo Vendor",
+          "source": "fpds-sam-contract-awards",
+          "title": "W91-26-C-0009"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "sam-awards-data.json",
+    "case": "negative:empty-list",
+    "ok": false
+  },
+  {
+    "fixture": "sam-awards-data.json",
+    "case": "negative:canonical",
+    "ok": true,
+    "doc": {
+      "title": "Canonical Award",
+      "description": "A summary.",
+      "publishedTime": "2026-02-03",
+      "markdown": "# Canonical Award\n\n- **Record ID**: `award-1`\n- **Updated**: 2026-02-03\n\nA summary.",
+      "links": [
+        "https://api.sam.gov/contract-awards/v1/search?piid=W91"
+      ],
+      "records": [
+        {
+          "id": "award-1",
+          "source": "fpds-sam-contract-awards",
+          "summary": "A summary.",
+          "title": "Canonical Award",
+          "updatedAt": "2026-02-03",
+          "url": "https://api.sam.gov/contract-awards/v1/search?piid=W91"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "sam-awards-data.json",
+    "case": "negative:no-keys",
+    "ok": false
+  },
+  {
+    "fixture": "sam-awards-summary.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SAM.gov Contract Awards",
+      "markdown": "# SAM.gov Contract Awards\n\n- **Returned**: 3 of 87\n\n## Contract Awards\n\n| PIID | Description | Recipient | Obligated | Signed |\n| --- | --- | --- | --- | --- |\n| 47QSWA26F0001 | Fleet \\[Telematics\\] Services | Acme Fleet LLC | $1,500,000.00 | 2026-06-25 |\n| W91-26-C-0002 | Bridge \\| Repairs | Bridgeco | $2,500,000.50 | 2026-06-20 |\n| X-3 | X-3 | - | - | 2026-06-01T12:00:00Z |",
+      "records": [
+        {
+          "agency": "GENERAL SERVICES ADMINISTRATION",
+          "obligatedAmount": "$1,500,000.00",
+          "piid": "47QSWA26F0001",
+          "recipient": "Acme Fleet LLC",
+          "signedDate": "2026-06-25",
+          "source": "fpds-sam-contract-awards",
+          "title": "Fleet [Telematics] Services"
+        },
+        {
+          "agency": "DEPT OF THE ARMY",
+          "obligatedAmount": "$2,500,000.50",
+          "piid": "W91-26-C-0002",
+          "recipient": "Bridgeco",
+          "signedDate": "2026-06-20",
+          "source": "fpds-sam-contract-awards",
+          "title": "Bridge | Repairs"
+        },
+        {
+          "piid": "X-3",
+          "signedDate": "2026-06-01T12:00:00Z",
+          "source": "fpds-sam-contract-awards",
+          "title": "X-3"
+        }
+      ],
+      "total": 87,
+      "returned": 3,
+      "truncated": true
+    }
+  }
+]

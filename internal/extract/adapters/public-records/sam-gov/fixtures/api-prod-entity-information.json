@@ -1,0 +1,12 @@
+{
+  "adapterId": "sam-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.sam.gov/prod/entity-information/v3/entities?ueiSAM=ZZZZ99999999",
+  "expectedFetchUrl": "https://api.sam.gov/prod/entity-information/v3/entities?ueiSAM=ZZZZ99999999",
+  "mockPayload": "{\"id\":\"sam-opp-75005\",\"title\":\"Canonical Notice Summary\",\"summary\":\"A short summary of the notice.\",\"updatedAt\":\"2026-11-02\"}",
+  "expectTitleIncludes": "Canonical Notice Summary",
+  "expectMarkdownIncludes": [
+    "sam-opp-75005",
+    "A short summary"
+  ]
+}

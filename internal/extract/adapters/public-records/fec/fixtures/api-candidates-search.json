@@ -1,0 +1,13 @@
+{
+  "adapterId": "fec",
+  "mode": "twin",
+  "inputUrl": "https://api.open.fec.gov/v1/candidates/search/?office=H&q=smith",
+  "expectedFetchUrl": "https://api.open.fec.gov/v1/candidates/search/?office=H&q=smith",
+  "mockPayload": "{\"api_version\":\"1.0\",\"pagination\":{\"count\":120,\"page\":1,\"pages\":6,\"per_page\":20},\"results\":[{\"candidate_id\":\"H0CA05123\",\"name\":\"SMITH, ALEX\",\"party_full\":\"REPUBLICAN PARTY\",\"office_full\":\"House\",\"state\":\"CA\",\"district\":\"05\"},{\"candidate_id\":\"X1\",\"name\":\"BAD ID CANDIDATE\"},{\"candidate_id\":\"H2TX07001\",\"name\":\"SMITH | PAT [JR]\",\"party\":\"IND\",\"office\":\"H\",\"state\":\"TX\"},{\"committee_id\":\"C00999999\",\"name\":\"SMITH FOR CONGRESS\",\"committee_type_full\":\"House\"},{\"candidate_id\":\"H4NY10002\",\"name\":\"\"},\"not-an-object\",{}]}",
+  "expectTitleIncludes": "FEC Campaign Finance Search Results",
+  "expectMarkdownIncludes": [
+    "H0CA05123",
+    "SMITH, ALEX",
+    "C00999999"
+  ]
+}

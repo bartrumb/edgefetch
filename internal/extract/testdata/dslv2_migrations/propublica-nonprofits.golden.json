@@ -1,0 +1,136 @@
+[
+  {
+    "fixture": "api-organization.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example [Arts] Fund (EIN 13-1624100) — ProPublica Nonprofit Explorer",
+      "markdown": "# Example \\[Arts\\] Fund (EIN 13-1624100) — ProPublica Nonprofit Explorer\n\n- **EIN**: `13-1624100` (`131624100`)\n- **Location**: NY\n- **IRS Subsection**: 501(c)(3)\n- **Ruling Date**: 1944-05-01\n- **Profile**: [Example \\[Arts\\] Fund](https://projects.propublica.org/nonprofits/organizations/131624100)\n\n## Form 990 Filings\n\n| Tax Year | Form | Revenue | Expenses | Assets |\n| --- | --- | --- | --- | --- |\n| 2024 | 0 | $0.00 | $12,345.60 | $0.00 |\n| 2023 | 1 | $1,000.00 | - | -$5.00 |\n| 2021 | 0 | $3,000.00 | $12,345.60 | -$15.00 |\n| 2020 | 1 | $4,000.00 | $12,345.60 | -$20.00 |\n| 2019 | 2 | $5,000.00 | $12,345.60 | -$25.00 |\n| 2018 | 0 | $6,000.00 | $12,345.60 | -$30.00 |\n| 2017 | 1 | $7,000.00 | $12,345.60 | -$35.00 |\n| 2016 | 2 | $8,000.00 | $12,345.60 | -$40.00 |\n| 2015 | 0 | $9,000.00 | $12,345.60 | -$45.00 |\n| 2014 | 1 | $10,000.00 | $12,345.60 | -$50.00 |\n| 2013 | 2 | $11,000.00 | $12,345.60 | -$55.00 |\n| 2012 | 0 | $12,000.00 | $12,345.60 | -$60.00 |\n| 2011 | 1 | $13,000.00 | $12,345.60 | -$65.00 |\n| 2010 | 2 | $14,000.00 | $12,345.60 | -$70.00 |\n| 2009 | 0 | $15,000.00 | $12,345.60 | -$75.00 |",
+      "links": [
+        "https://projects.propublica.org/nonprofits/organizations/131624100",
+        "https://projects.propublica.org/nonprofits/download-filing?path=0.pdf",
+        "https://projects.propublica.org/nonprofits/download-filing?path=4.pdf",
+        "https://projects.propublica.org/nonprofits/download-filing?path=8.pdf",
+        "https://projects.propublica.org/nonprofits/download-filing?path=12.pdf"
+      ],
+      "records": [
+        {
+          "ein": "131624100",
+          "name": "Example [Arts] Fund",
+          "source": "propublica-nonprofits",
+          "state": "NY",
+          "subsectionCode": "3",
+          "url": "https://projects.propublica.org/nonprofits/organizations/131624100"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-short-ein.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Tiny Org (EIN 12345678) — ProPublica Nonprofit Explorer",
+      "markdown": "# Tiny Org (EIN 12345678) — ProPublica Nonprofit Explorer\n\n- **EIN**: `12345678` (`12345678`)\n- **Location**: Austin\n- **Profile**: [Tiny Org](https://projects.propublica.org/nonprofits/organizations/12345678)",
+      "links": [
+        "https://projects.propublica.org/nonprofits/organizations/12345678"
+      ],
+      "records": [
+        {
+          "city": "Austin",
+          "ein": "12345678",
+          "name": "Tiny Org",
+          "source": "propublica-nonprofits",
+          "url": "https://projects.propublica.org/nonprofits/organizations/12345678"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-short-ein.json",
+    "case": "negative:no-org",
+    "ok": false
+  },
+  {
+    "fixture": "api-short-ein.json",
+    "case": "negative:no-name",
+    "ok": false
+  },
+  {
+    "fixture": "api-short-ein.json",
+    "case": "negative:canonical",
+    "ok": true,
+    "doc": {
+      "title": "Canonical Nonprofit",
+      "markdown": "# Canonical Nonprofit\n\n- **Record ID**: `pp-1`",
+      "links": [
+        "https://projects.propublica.org/nonprofits/api/v2/organizations/12345678.json"
+      ],
+      "records": [
+        {
+          "id": "pp-1",
+          "source": "propublica-nonprofits",
+          "title": "Canonical Nonprofit",
+          "url": "https://projects.propublica.org/nonprofits/api/v2/organizations/12345678.json"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "World Wildlife Fund Inc (EIN 52-1693387) — ProPublica Nonprofit Explorer",
+      "markdown": "# World Wildlife Fund Inc (EIN 52-1693387) — ProPublica Nonprofit Explorer\n\n- **EIN**: `52-1693387` (`521693387`)\n- **Location**: Washington, DC\n- **NTEE Code**: `C30`\n- **IRS Subsection**: 501(c)(3)\n- **Profile**: [World Wildlife Fund Inc](https://projects.propublica.org/nonprofits/organizations/521693387)\n\n## Form 990 Filings\n\n| Tax Year | Form | Revenue | Expenses | Assets |\n| --- | --- | --- | --- | --- |\n| 2023 | 0 | $450,000,000.00 | $420,000,000.00 | $610,000,000.00 |",
+      "links": [
+        "https://projects.propublica.org/nonprofits/organizations/521693387",
+        "https://projects.propublica.org/nonprofits/download-filing?path=521693387_2023.pdf"
+      ],
+      "records": [
+        {
+          "city": "Washington",
+          "ein": "521693387",
+          "name": "World Wildlife Fund Inc",
+          "nteeCode": "C30",
+          "source": "propublica-nonprofits",
+          "state": "DC",
+          "subsectionCode": "3",
+          "url": "https://projects.propublica.org/nonprofits/organizations/521693387"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  }
+]

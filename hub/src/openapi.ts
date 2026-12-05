@@ -17,7 +17,7 @@ export const KEYLESS_ADAPTER_COUNT = (
 ).filter((m) => m.auth_mode !== 'key').length;
 
 export const DEFAULT_OPENAPI_ORIGIN = 'https://edgefetch.dev';
-export const DEFAULT_OPENAPI_VERSION = '2.8.46';
+export const DEFAULT_OPENAPI_VERSION = '2.8.47';
 
 export interface BuildOpenApiOptions {
   origin?: string;

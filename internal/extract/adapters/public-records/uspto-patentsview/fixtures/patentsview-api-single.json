@@ -1,0 +1,19 @@
+{
+  "adapterId": "uspto-patentsview",
+  "mode": "twin",
+  "inputUrl": "https://api.patentsview.org/api/v1/patent/?q=11223344",
+  "expectedFetchUrl": "https://api.patentsview.org/api/v1/patent/?q=11223344",
+  "mockPayload": "{\"total_patent_count\":1,\"patents\":[{\"patent_id\":\"11223344\",\"patent_title\":\"Optical Sensor Array\",\"patent_date\":\"2022-01-11\",\"patent_abstract\":\"An optical sensor array with [bracketed] reference marks and a *wide* aperture.\",\"inventors\":[{\"inventor_name_first\":\"Ada\",\"inventor_name_last\":\"Lovelace\"}],\"assignees\":[{\"assignee_organization\":\"Optics Corp\"}]}]}",
+  "expectTitleIncludes": "Optical Sensor Array",
+  "expectMarkdownIncludes": [
+    "Optics Corp",
+    "Ada Lovelace"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-patents",
+      "status": 200,
+      "payload": "{\"total_patent_count\":0,\"patents\":[]}"
+    }
+  ]
+}

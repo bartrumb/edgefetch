@@ -84,6 +84,7 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/national-archives",
 	"public-records/dpla",
 	"public-records/smithsonian-open-access",
+	"public-records/uspto-patentsview",
 }
 
 type dslV2MigrationGoldenCase struct {

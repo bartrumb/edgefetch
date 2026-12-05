@@ -18,7 +18,7 @@ import (
 //
 //	UPDATE_DSLV2_BATCH1_GOLDEN=1 DSLV2_BATCH1_ONLY=<adapter-id>[,<adapter-id>] go test ./internal/extract -run TestDSLV2Batch1MigrationGolden
 //
-// uspto-tsdr, national-archives, dpla and smithsonian-open-access moved to dslV2MigrationGoldenAdapters (DSL v2
+// uspto-tsdr, national-archives, dpla, smithsonian-open-access and uspto-patentsview moved to dslV2MigrationGoldenAdapters (DSL v2
 // batch 3): their remaining legacy routes gained fixtures, and those goldens hold every case these did.
 var dslV2Batch1Adapters = []string{
 	"public-records/civicclerk",
@@ -34,7 +34,6 @@ var dslV2Batch1Adapters = []string{
 	"public-records/state-sos-business",
 	"public-records/transitland-gtfs",
 	"public-records/usps-addresses",
-	"public-records/uspto-patentsview",
 }
 
 type dslV2Batch1GoldenCase struct {

@@ -49,7 +49,6 @@ var (
 	wave2cIpRxISBN13        = newLazyRegexp(`^(?:978|979)\d{10}$`)
 	wave2cIpRxISSN          = newLazyRegexp(`^\d{4}-?\d{3}[\dX]$`)
 	wave2cIpRxLCCN          = newLazyRegexp(`^[a-z]{0,3}\d{6,12}(?:-\d+)?$`)
-	wave2cIpRxPatentNum     = newLazyRegexp(`^(?:[A-Z]{2})?\d{4,12}[A-Z0-9]{0,4}$`)
 	wave2cIpRxTSDRSerial    = newLazyRegexp(`^\d{6,10}$`)
 	wave2cIpRxTSDRReg       = newLazyRegexp(`^\d{5,9}$`)
 )
@@ -86,6 +85,9 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 	// Migrated to the adapters' dslV2 twin routes (DSL v2 batch 3); the legacy mode names stay compiled in for packs
 	// and manifests that still say `uses: legacy/<mode>` (PRIMITIVES-RFC P10 policy).
 	switch mode {
+	case "uspto_patentsview_json":
+		// The api.patentsview.org route's spec holds both legacy shapes (ODP application bag, then patents[]).
+		return formatAdapterDSLV2HostRouteJSON("uspto-patentsview", "api.patentsview.org", trimmedBytes, origURL)
 	case "uspto_tsdr_json":
 		return formatAdapterDSLV2CompanionJSON("uspto-tsdr", trimmedBytes, origURL)
 	case "national_archives_json":
@@ -109,8 +111,6 @@ func FormatWave2cIpArchivesJSONDoc(mode string, raw []byte, params map[string]st
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "uspto_patentsview_json":
-		doc, handled = wave2cIpFormatPatentsViewJSON(parsed, params, origURL)
 	case "hathitrust_json":
 		doc, handled = wave2cIpFormatHathiTrustJSON(parsed, origURL)
 	}
@@ -417,14 +417,6 @@ func wave2cIpValidateOCLC(raw string) string {
 	return ""
 }
 
-func wave2cIpValidatePatentNum(raw string) string {
-	s := strings.ToUpper(strings.NewReplacer(",", "", " ", "", "-", "").Replace(SanitizeSchemaPlainField(raw, 32)))
-	if wave2cIpRxPatentNum.MatchString(s) {
-		return s
-	}
-	return ""
-}
-
 func wave2cIpValidateTSDRSerial(raw string) string {
 	s := strings.TrimSpace(SanitizeSchemaPlainField(raw, 24))
 	if wave2cIpRxTSDRSerial.MatchString(s) {
@@ -482,262 +474,6 @@ func wave2cIpJoinStringList(v any, maxItems int, maxItemLen int) string {
 	default:
 		return ""
 	}
-}
-
-// ── #121 USPTO PatentsView & ODP JSON Formatter ───────────────────────────────────────────────────
-
-func wave2cIpFormatPatentsViewJSON(parsed any, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cIpJSONErrorOpts) {
-		return nil, false
-	}
-
-	// 1. USPTO Open Data Portal (api.uspto.gov/api/v1/patent/applications/...)
-	if bag, hasBag := obj["patentFileWrapperDataBag"].([]any); hasBag {
-		if len(bag) == 0 {
-			return nil, false
-		}
-		totalCount := len(bag)
-		if c, okC := wave2cIpParseInt(obj["count"]); okC && c > totalCount {
-			totalCount = c
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seenLinks := make(map[string]bool)
-
-		for _, item := range bag {
-			if len(recs) >= wave2cIpArchivesMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			meta, _ := m["applicationMetaData"].(map[string]any)
-			appNum := wave2cIpValidatePatentNum(wave2cIpFirstNonEmpty(
-				jsonScalarToString(m["applicationNumberText"]),
-				jsonScalarToString(m["applicationNumber"]),
-			))
-			var title, patNum, appType, statusDesc, filingDate, grantDate, inventor, applicant string
-			if meta != nil {
-				title = wave2cIpPlain(meta["inventionTitle"], 240)
-				patNum = wave2cIpValidatePatentNum(jsonScalarToString(meta["patentNumber"]))
-				appType = wave2cIpPlain(meta["applicationTypeLabelName"], 64)
-				statusDesc = wave2cIpPlain(meta["applicationStatusDescriptionText"], 120)
-				filingDate = wave2cIpNormalizeDate(jsonScalarToString(meta["filingDate"]))
-				grantDate = wave2cIpNormalizeDate(jsonScalarToString(meta["grantDate"]))
-				inventor = wave2cIpPlain(meta["firstInventorName"], 120)
-				applicant = wave2cIpPlain(meta["firstApplicantName"], 140)
-				if inventor == "" {
-					if invBag, okInv := meta["inventorBag"].([]any); okInv && len(invBag) > 0 {
-						if im, okIM := invBag[0].(map[string]any); okIM {
-							inventor = wave2cIpPlain(im["inventorNameText"], 120)
-						}
-					}
-				}
-			}
-			if filingDate == "" {
-				filingDate = wave2cIpNormalizeDate(jsonScalarToString(m["filingDate"]))
-			}
-			if title == "" && appNum == "" && patNum == "" {
-				continue
-			}
-			rec := map[string]any{
-				"source": "uspto-patentsview",
-			}
-			if appNum != "" {
-				rec["applicationNumber"] = appNum
-				u := "https://api.uspto.gov/api/v1/patent/applications/" + url.PathEscape(appNum)
-				rec["url"] = u
-				if !seenLinks[u] {
-					seenLinks[u] = true
-					links = append(links, u)
-				}
-			}
-			if patNum != "" {
-				rec["patentNumber"] = patNum
-			}
-			if title != "" {
-				rec["title"] = title
-			}
-			if appType != "" {
-				rec["applicationType"] = appType
-			}
-			if statusDesc != "" {
-				rec["status"] = statusDesc
-			}
-			if filingDate != "" {
-				rec["filingDate"] = filingDate
-			}
-			if grantDate != "" {
-				rec["grantDate"] = grantDate
-			}
-			if inventor != "" {
-				rec["firstInventor"] = inventor
-			}
-			if applicant != "" {
-				rec["firstApplicant"] = applicant
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{
-				wave2cIpFirstNonEmpty(patNum, appNum),
-				title,
-				wave2cIpFirstNonEmpty(grantDate, filingDate),
-				wave2cIpFirstNonEmpty(applicant, inventor),
-				statusDesc,
-			})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		docTitle := "USPTO Patent Applications"
-		var pubDate, author string
-		if len(recs) == 1 {
-			if t, _ := recs[0]["title"].(string); t != "" {
-				docTitle = t
-			} else if id, _ := recs[0]["applicationNumber"].(string); id != "" {
-				docTitle = "USPTO Application " + id
-			}
-			pubDate, _ = recs[0]["grantDate"].(string)
-			if pubDate == "" {
-				pubDate, _ = recs[0]["filingDate"].(string)
-			}
-			author, _ = recs[0]["firstInventor"].(string)
-		}
-		blocks := []string{
-			"# " + escapeDeclMarkdownBrackets(docTitle),
-			fmt.Sprintf("- **Returned**: %d of %d records", len(recs), totalCount),
-			"## Patent Records\n\n" + formatDeclarativeGFMTable(
-				[]string{"Patent / App", "Title", "Date", "Applicant / Inventor", "Status"},
-				rows,
-			),
-		}
-		truncated := totalCount > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:         docTitle,
-			Author:        author,
-			PublishedTime: pubDate,
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Links:         links,
-			Records:       recs,
-			Total:         wave2cIpIntPtr(totalCount),
-			Returned:      wave2cIpIntPtr(len(recs)),
-			Truncated:     wave2cIpBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	// 2. Legacy PatentsView API shape ({"patents": [...]})
-	if patArr, hasPat := obj["patents"].([]any); hasPat && len(patArr) > 0 {
-		totalCount := len(patArr)
-		if c, okC := wave2cIpParseInt(obj["total_patent_count"]); okC && c > totalCount {
-			totalCount = c
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		for _, item := range patArr {
-			if len(recs) >= wave2cIpArchivesMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			patID := wave2cIpValidatePatentNum(wave2cIpFirstNonEmpty(
-				jsonScalarToString(m["patent_id"]),
-				jsonScalarToString(m["patent_number"]),
-			))
-			title := wave2cIpPlain(m["patent_title"], 240)
-			date := wave2cIpNormalizeDate(jsonScalarToString(m["patent_date"]))
-			abstract := wave2cIpPlain(m["patent_abstract"], 500)
-			if patID == "" && title == "" {
-				continue
-			}
-			var inventor, assignee string
-			if invs, okI := m["inventors"].([]any); okI && len(invs) > 0 {
-				if im, okIM := invs[0].(map[string]any); okIM {
-					inventor = strings.TrimSpace(wave2cIpPlain(im["inventor_name_first"], 60) + " " + wave2cIpPlain(im["inventor_name_last"], 60))
-					if inventor == "" {
-						inventor = strings.TrimSpace(wave2cIpPlain(im["inventor_first_name"], 60) + " " + wave2cIpPlain(im["inventor_last_name"], 60))
-					}
-				}
-			}
-			if assg, okA := m["assignees"].([]any); okA && len(assg) > 0 {
-				if am, okAM := assg[0].(map[string]any); okAM {
-					assignee = wave2cIpPlain(am["assignee_organization"], 140)
-				}
-			}
-			rec := map[string]any{
-				"source": "uspto-patentsview",
-			}
-			if patID != "" {
-				rec["patentNumber"] = patID
-			}
-			if title != "" {
-				rec["title"] = title
-			}
-			if date != "" {
-				rec["grantDate"] = date
-			}
-			if inventor != "" {
-				rec["firstInventor"] = inventor
-			}
-			if assignee != "" {
-				rec["assignee"] = assignee
-			}
-			if abstract != "" && len(patArr) == 1 {
-				rec["abstract"] = abstract
-			}
-			if u := SanitizeSchemaHTTPSURL(origURL, ""); u != "" && len(links) == 0 {
-				links = append(links, u)
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{patID, title, date, wave2cIpFirstNonEmpty(assignee, inventor)})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		docTitle := "USPTO PatentsView Results"
-		var pubDate, desc string
-		if len(recs) == 1 {
-			if t, _ := recs[0]["title"].(string); t != "" {
-				docTitle = t
-			}
-			pubDate, _ = recs[0]["grantDate"].(string)
-			desc, _ = recs[0]["abstract"].(string)
-		}
-		blocks := []string{
-			"# " + escapeDeclMarkdownBrackets(docTitle),
-			fmt.Sprintf("- **Returned**: %d of %d patents", len(recs), totalCount),
-			"## Patents\n\n" + formatDeclarativeGFMTable([]string{"Patent ID", "Title", "Date", "Assignee / Inventor"}, rows),
-		}
-		if desc != "" {
-			blocks = append(blocks, "## Abstract\n\n"+escapeDeclMarkdownBlock(desc))
-		}
-		truncated := totalCount > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:         docTitle,
-			Description:   desc,
-			PublishedTime: pubDate,
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Links:         links,
-			Records:       recs,
-			Total:         wave2cIpIntPtr(totalCount),
-			Returned:      wave2cIpIntPtr(len(recs)),
-			Truncated:     wave2cIpBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	return nil, false
 }
 
 // ── #125 Library of Congress & #126 Chronicling America JSON Formatters ───────────────────────────

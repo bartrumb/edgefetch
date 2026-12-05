@@ -81,6 +81,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"uspto_tsdr_json", "public-records/uspto-tsdr", []string{"default.json", "multi.json", "serial-only.json", "statusview-invalid-serial.json"}, FormatWave2cIpArchivesJSONDoc},
 		{"national_archives_json", "public-records/national-archives", []string{"api-default.json", "api-search-multi.json", "api-single-no-title.json", "direct-record.json"}, FormatWave2cIpArchivesJSONDoc},
 		{"dpla_json", "public-records/dpla", []string{"default.json", "item-page-item-object.json", "multi.json"}, FormatWave2cIpArchivesJSONDoc},
+		{"uspto_patentsview_json", "public-records/uspto-patentsview", []string{"patentsview-api-single.json", "patentsview-api-multi.json", "default.json", "patents-page-multi-application.json"}, FormatWave2cIpArchivesJSONDoc},
 		{"smithsonian_open_access_json", "public-records/smithsonian-open-access", []string{"content.json", "object-page-default.json", "multi.json"}, FormatWave2cIpArchivesJSONDoc},
 	}
 	for _, tc := range cases {

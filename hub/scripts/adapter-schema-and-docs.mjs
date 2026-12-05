@@ -528,6 +528,103 @@ export function validateJsonHtmlFragmentsV2(frags) {
   return '';
 }
 
+// `source.xml.mode: tree` bounds (PRIMITIVES-RFC P12 XML tree source). Mirrors
+// `internal/extract/dsl/xml_tree.go` (`MaxXMLTreeBytes`, `MaxXMLTreeDepth`, `MaxXMLTreeNodes`, `MaxXMLTreeAttrs`,
+// `MaxXMLTreeNameLen`, `MaxXMLTreeNames`, `MaxXMLTreeNamespaces`, `MaxXMLTreeSelects`, `MaxXMLTreeSepLen`,
+// `MaxXMLItems`); hub/test/adapter-dsl-xml-tree.test.ts keeps the two in sync.
+export const DSL_V2_XML_TREE_LIMITS = Object.freeze({
+  maxBytes: 4 * 1024 * 1024,
+  maxDepth: 32,
+  maxNodes: 50000,
+  maxAttrs: 64,
+  maxNameLen: 128,
+  maxNames: 64,
+  maxNamespaces: 16,
+  maxSelects: 8,
+  maxSelectItems: 1000,
+  maxSepLen: 8,
+  maxOutputNameLen: 64,
+});
+
+const dslV2XmlTreeKeyOK = (s) => {
+  const L = DSL_V2_XML_TREE_LIMITS;
+  if (typeof s !== 'string' || s === '' || Buffer.byteLength(s, 'utf8') > 2 * L.maxNameLen + 1) return false;
+  const parts = s.split(':');
+  if (parts.length > 2) return false;
+  return parts.every((p) => p !== '' && Buffer.byteLength(p, 'utf8') <= L.maxNameLen && /^[A-Za-z_\u0080-￿][A-Za-z0-9_\-\u0080-￿]*$/.test(p));
+};
+
+/**
+ * `source.xml` tree-mode checks shared with Go `dsl.ValidateXMLTree` ('' when valid or unused). Messages are relative
+ * to the spec (`source.xml.tree.maxDepth must be 0..32`); both validators run
+ * internal/extract/dsl/testdata/xml_tree_validation_cases.json.
+ */
+export function validateXmlTreeV2(xs) {
+  if (xs === undefined || xs === null || typeof xs !== 'object') return '';
+  const L = DSL_V2_XML_TREE_LIMITS;
+  const base = 'source.xml';
+  if (xs.mode !== 'tree') {
+    if (xs.tree !== undefined && xs.tree !== null) return `${base}.tree requires mode tree`;
+    return '';
+  }
+  const nonEmpty = (v) => v !== undefined && v !== null && v !== '' && v !== 0 &&
+    !(Array.isArray(v) && v.length === 0) && !(typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
+  if (['itemTags', 'fields', 'firstItemVars', 'maxItems', 'channelTitleFallbackParam', 'intoField', 'namespaces'].some((k) => nonEmpty(xs[k]))) {
+    return `${base}: mode tree takes only requireAnyTags and tree`;
+  }
+  const t = xs.tree;
+  if (t === undefined || t === null) return '';
+  const ctx = `${base}.tree`;
+  if (!dslV2IntIn(t.maxBytes, 0, L.maxBytes)) return `${ctx}.maxBytes must be 0..${L.maxBytes}`;
+  if (!dslV2IntIn(t.maxDepth, 0, L.maxDepth)) return `${ctx}.maxDepth must be 0..${L.maxDepth}`;
+  if (!dslV2IntIn(t.maxNodes, 0, L.maxNodes)) return `${ctx}.maxNodes must be 0..${L.maxNodes}`;
+  if (!dslV2IntIn(t.maxAttrs, 0, L.maxAttrs)) return `${ctx}.maxAttrs must be 0..${L.maxAttrs}`;
+  const nsKeys = dslV2SortedKeys(t.namespaces);
+  if (nsKeys.length > L.maxNamespaces) return `${ctx}.namespaces: at most ${L.maxNamespaces} prefixes`;
+  for (const p of nsKeys) {
+    if (!dslV2XmlTreeKeyOK(p) || p.includes(':')) return `${ctx}.namespaces.${p}: prefix must be an XML name without ':'`;
+    const uri = typeof t.namespaces[p] === 'string' ? t.namespaces[p].trim() : '';
+    if (uri === '' || Buffer.byteLength(uri, 'utf8') > 512) return `${ctx}.namespaces.${p}: URI must be 1..512 chars`;
+  }
+  const checkNames = (field, names) => {
+    const list = Array.isArray(names) ? names : [];
+    if (list.length > L.maxNames) return `${ctx}.${field}: at most ${L.maxNames} names`;
+    for (let i = 0; i < list.length; i++) {
+      if (!dslV2XmlTreeKeyOK(list[i])) return `${ctx}.${field}[${i}]: ${JSON.stringify(String(list[i]))} is not an element key`;
+    }
+    return '';
+  };
+  let msg = checkNames('alwaysArray', t.alwaysArray);
+  if (msg) return msg;
+  const mixed = dslV2SortedKeys(t.mixedText);
+  if (mixed.length > L.maxNames) return `${ctx}.mixedText: at most ${L.maxNames} names`;
+  for (const k of mixed) {
+    if (!dslV2XmlTreeKeyOK(k)) return `${ctx}.mixedText: ${JSON.stringify(k)} is not an element key`;
+    const sep = typeof t.mixedText[k] === 'string' ? t.mixedText[k] : '';
+    if (Buffer.byteLength(sep, 'utf8') > L.maxSepLen) return `${ctx}.mixedText.${k}: separator must be <= ${L.maxSepLen} bytes`;
+  }
+  const keyAttrs = dslV2SortedKeys(t.keyAttr);
+  if (keyAttrs.length > L.maxNames) return `${ctx}.keyAttr: at most ${L.maxNames} names`;
+  for (const k of keyAttrs) {
+    if (!dslV2XmlTreeKeyOK(k)) return `${ctx}.keyAttr: ${JSON.stringify(k)} is not an element key`;
+    const attr = typeof t.keyAttr[k] === 'string' ? t.keyAttr[k] : '';
+    if (!dslV2XmlTreeKeyOK(attr)) return `${ctx}.keyAttr.${k}: ${JSON.stringify(attr)} is not an attribute name`;
+  }
+  const sels = dslV2SortedKeys(t.select);
+  if (sels.length > L.maxSelects) return `${ctx}.select: at most ${L.maxSelects} outputs`;
+  for (const name of sels) {
+    const sel = t.select[name] ?? {};
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || name.length > L.maxOutputNameLen) {
+      return `${ctx}.select.${name}: output name must be an identifier of at most ${L.maxOutputNameLen} chars`;
+    }
+    if (!Array.isArray(sel.tags) || sel.tags.length === 0) return `${ctx}.select.${name}.tags is required`;
+    msg = checkNames(`select.${name}.tags`, sel.tags);
+    if (msg) return msg;
+    if (!dslV2IntIn(sel.maxItems, 0, L.maxSelectItems)) return `${ctx}.select.${name}.maxItems must be 0..${L.maxSelectItems}`;
+  }
+  return '';
+}
+
 function validateAutoColumnsKeySourceV2(scope, src, labelsPath) {
   const L = DSL_V2_AUTO_COLUMNS_LIMITS;
   const from = src?.from;
@@ -808,8 +905,10 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   xmlSource: new Set([
     'mode', 'requireAnyTags', 'itemTags', 'maxItems', 'namespaces',
-    'channelTitleFallbackParam', 'firstItemVars', 'fields', 'intoField',
+    'channelTitleFallbackParam', 'firstItemVars', 'fields', 'intoField', 'tree',
   ]),
+  xmlTree: new Set(['maxBytes', 'maxDepth', 'maxNodes', 'maxAttrs', 'foldCase', 'namespaces', 'alwaysArray', 'mixedText', 'keyAttr', 'select']),
+  xmlTreeSelect: new Set(['tags', 'maxItems']),
   xmlField: new Set(['tags', 'all', 'join', 'splitColonPart', 'sliceMax', 'stripTags', 'default']),
   delimitedSource: new Set([
     'sep', 'header', 'columns', 'maxRows', 'maxBytes', 'intoField',
@@ -1366,6 +1465,18 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
       for (const [xfk, xfv] of Object.entries(spec.source.xml.fields ?? {})) {
         assertKeysFn(xfv, DSL_V2_SCHEMA_KEYS.xmlField, `${ctxPath}.source.xml.fields.${xfk}`);
       }
+      const xmode = spec.source.xml.mode;
+      if (xmode !== undefined && !['', 'items', 'items_table', 'jats_article', 'tree'].includes(xmode)) {
+        throw new Error(`${ctxPath}.source.xml.mode ${JSON.stringify(xmode)} is invalid`);
+      }
+      if (spec.source.xml.tree !== undefined && spec.source.xml.tree !== null) {
+        assertKeysFn(spec.source.xml.tree, DSL_V2_SCHEMA_KEYS.xmlTree, `${ctxPath}.source.xml.tree`);
+        for (const [sk, sv] of Object.entries(spec.source.xml.tree.select ?? {})) {
+          assertKeysFn(sv, DSL_V2_SCHEMA_KEYS.xmlTreeSelect, `${ctxPath}.source.xml.tree.select.${sk}`);
+        }
+      }
+      const treeErr = validateXmlTreeV2(spec.source.xml);
+      if (treeErr) throw new Error(`${ctxPath}.${treeErr}`);
     }
     if (spec.source.delimited !== undefined) {
       assertKeysFn(spec.source.delimited, DSL_V2_SCHEMA_KEYS.delimitedSource, `${ctxPath}.source.delimited`);
@@ -3104,6 +3215,33 @@ export function generateAdapterSchemaObject({
                 additionalProperties: false,
                 properties: propsFromSet(DSL_V2_SCHEMA_KEYS.xmlSource, {
                   maxItems: { type: 'integer', minimum: 0, maximum: 1000 },
+                  tree: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: propsFromSet(DSL_V2_SCHEMA_KEYS.xmlTree, {
+                      maxBytes: { type: 'integer', minimum: 0, maximum: DSL_V2_XML_TREE_LIMITS.maxBytes },
+                      maxDepth: { type: 'integer', minimum: 0, maximum: DSL_V2_XML_TREE_LIMITS.maxDepth },
+                      maxNodes: { type: 'integer', minimum: 0, maximum: DSL_V2_XML_TREE_LIMITS.maxNodes },
+                      maxAttrs: { type: 'integer', minimum: 0, maximum: DSL_V2_XML_TREE_LIMITS.maxAttrs },
+                      foldCase: { type: 'boolean' },
+                      namespaces: { type: 'object', additionalProperties: { type: 'string' } },
+                      alwaysArray: { type: 'array', maxItems: DSL_V2_XML_TREE_LIMITS.maxNames, items: { type: 'string' } },
+                      mixedText: { type: 'object', additionalProperties: { type: 'string', maxLength: DSL_V2_XML_TREE_LIMITS.maxSepLen } },
+                      keyAttr: { type: 'object', additionalProperties: { type: 'string' } },
+                      select: {
+                        type: 'object',
+                        additionalProperties: {
+                          type: 'object',
+                          additionalProperties: false,
+                          required: ['tags'],
+                          properties: propsFromSet(DSL_V2_SCHEMA_KEYS.xmlTreeSelect, {
+                            tags: { type: 'array', minItems: 1, maxItems: DSL_V2_XML_TREE_LIMITS.maxNames, items: { type: 'string' } },
+                            maxItems: { type: 'integer', minimum: 0, maximum: DSL_V2_XML_TREE_LIMITS.maxSelectItems },
+                          }),
+                        },
+                      },
+                    }),
+                  },
                 }),
               },
               delimited: {

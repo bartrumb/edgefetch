@@ -1,0 +1,142 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DBLP Search Results",
+      "markdown": "# DBLP Search Results\n\n| Title | Authors | Venue | Year | DOI |\n| --- | --- | --- | --- | --- |\n| Attention Is All You Need. | Author Example, Author Sample | NIPS | 2017 | - |",
+      "links": [
+        "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17",
+        "https://proceedings.neurips.cc/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html"
+      ],
+      "records": [
+        {
+          "authors": "Author Example, Author Sample",
+          "key": "conf/nips/VaswaniSPUJGKP17",
+          "source": "dblp",
+          "title": "Attention Is All You Need.",
+          "url": "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17",
+          "venue": "NIPS",
+          "year": "2017"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:anubis-pow-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-hits-json",
+    "ok": false
+  },
+  {
+    "fixture": "rec-inproceedings-xml.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Synthetic Attention [Revisited] \u0026 Friends",
+      "author": "Ada Example, Bo Börk",
+      "publishedTime": "2024",
+      "markdown": "# Synthetic Attention \\[Revisited\\] \u0026 Friends\n\n| Title | Authors | Venue | Year |\n| --- | --- | --- | --- |\n| Synthetic Attention [Revisited] \u0026 Friends | Ada Example, Bo Börk | SYNTHCONF | 2024 |",
+      "links": [
+        "https://doi.org/10.0000/synth.2024.1",
+        "https://dblp.org/db/conf/synth/synth2024.html#ExampleAB24"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Ada Example",
+            "Bo Börk"
+          ],
+          "ee": "https://doi.org/10.0000/synth.2024.1",
+          "key": "conf/synth/ExampleAB24",
+          "kind": "inproceedings",
+          "source": "dblp",
+          "title": "Synthetic Attention [Revisited] \u0026 Friends",
+          "venue": "SYNTHCONF",
+          "year": "2024"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "rec-multi-xml.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DBLP XML Records",
+      "author": "Jane Doe",
+      "publishedTime": "2023",
+      "markdown": "# DBLP XML Records\n\n| Title | Authors | Venue | Year |\n| --- | --- | --- | --- |\n| Bounded Parsers in Practice | Jane Doe | Synth. J. | 2023 |\n| Proceedings of SYNTHCONF 2022 | Erin Editor, Finn Editor | Synthetic Press | 2022 |\n| Trees, Arrays and Records | Rick Roe | Example University | 2021 |",
+      "links": [
+        "https://doi.org/10.0000/sj.2023.7",
+        "https://example.org/journals/synth/7",
+        "https://dblp.org/rec/conf/synth/2022"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Jane Doe"
+          ],
+          "ee": "https://doi.org/10.0000/sj.2023.7",
+          "key": "journals/synth/Doe23",
+          "kind": "article",
+          "source": "dblp",
+          "title": "Bounded Parsers in Practice",
+          "venue": "Synth. J.",
+          "year": "2023"
+        },
+        {
+          "authors": [
+            "Erin Editor",
+            "Finn Editor"
+          ],
+          "key": "conf/synth/2022",
+          "kind": "proceedings",
+          "source": "dblp",
+          "title": "Proceedings of SYNTHCONF 2022",
+          "venue": "Synthetic Press",
+          "year": "2022"
+        },
+        {
+          "authors": [
+            "Rick Roe"
+          ],
+          "ee": "https://doi.org/10.0000/sj.2023.7",
+          "key": "phd/synth/Roe21",
+          "kind": "phdthesis",
+          "source": "dblp",
+          "title": "Trees, Arrays and Records",
+          "venue": "Example University",
+          "year": "2021"
+        }
+      ],
+      "total": 3,
+      "returned": 3
+    }
+  }
+]

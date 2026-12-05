@@ -356,6 +356,9 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 	if reason := dsl.ValidateCaseInsensitiveVar(v); reason != "" {
 		return fmt.Errorf("%s.%s", scope, reason)
 	}
+	if reason := dsl.ValidateCSSHTMLToMdExclude(v); reason != "" {
+		return fmt.Errorf("%s.%s", scope, reason)
+	}
 	if v.CollectLinks && !dslVarConvertsHTML(v) {
 		return fmt.Errorf("%s.collectLinks requires format html_to_md or an htmlToMd step", scope)
 	}

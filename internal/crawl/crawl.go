@@ -1705,6 +1705,11 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 		if truncated {
 			if status == http.StatusPaymentRequired || status == http.StatusTooManyRequests || header.Get("cf-mitigated") != "" {
 				res.Outcome, res.Problem = classify.Classify(r.Kind, status, header, body)
+			} else if status >= 200 && status <= 299 {
+				// The origin served the document; it is simply bigger than this request may read. Report that as its own
+				// outcome (the hub answers 413) instead of a generic error, so callers stop retrying and know to fetch
+				// the file elsewhere or raise the cap.
+				res.Outcome, res.Problem = classify.OutcomeTooLarge, fmt.Sprintf("body over %d bytes", maxLimitUsed)
 			} else {
 				res.Outcome, res.Problem = classify.OutcomeError, fmt.Sprintf("body over %d bytes", maxLimitUsed)
 			}

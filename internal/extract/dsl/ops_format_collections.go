@@ -2398,7 +2398,7 @@ func evalStage2Var(
 			if val == "" && len(spec.CSSHTMLToMd) > 0 {
 				doc := hctx.getDoc()
 				for _, sel := range spec.CSSHTMLToMd {
-					inner := doc.innerHTML(sel)
+					inner := doc.innerHTMLExcluding(sel, spec.CSSHTMLToMdExclude)
 					if strings.TrimSpace(inner) != "" {
 						if hctx.htmlToMD != nil {
 							md, lnks := hctx.htmlToMD(inner, hctx.baseURL)

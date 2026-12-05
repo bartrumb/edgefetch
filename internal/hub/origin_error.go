@@ -16,10 +16,11 @@ import (
 
 // The answers for a scrape whose origin fetch failed follow the Cloudflare hub's (hub/src/scrape.ts), which the hub
 // parity test (cmd/edgefetch/hub_parity_test.go) holds the node to:
-//   - DNS failure: 502 dns_not_found;
+//   - DNS failure: 422 dns_not_found (the caller's URL is unresolvable: a client-side problem, not a hub fault);
 //   - SSRF block: 403 blocked;
 //   - rate limit: 429;
 //   - WAF challenge: 403, outcome challenge;
+//   - body over the size cap (outcome too_large): 413, not retryable;
 //   - anything else (404, 5xx, robots disallow, timeouts...): 422.
 // Payment-required and Content-Signal refusals are answered earlier in ExecuteScrape.
 
@@ -61,8 +62,8 @@ func originErrorResponse(u string, res crawl.Result, rawBody string, now time.Ti
 	if waf == nil && (strings.EqualFold(outcome, "dns_not_found") || reDNSNotFound.MatchString(scrubbed)) {
 		return map[string]any{
 			"ok": false, "url": u, "outcome": "dns_not_found", "error": "dns_not_found", "retryable": false,
-			"status": http.StatusBadGateway, "message": dnsNotFoundMessage, "problem": firstNonEmpty(scrubbed, dnsNotFoundMessage),
-		}, http.StatusBadGateway
+			"status": http.StatusUnprocessableEntity, "message": dnsNotFoundMessage, "problem": firstNonEmpty(scrubbed, dnsNotFoundMessage),
+		}, http.StatusUnprocessableEntity
 	}
 	if waf == nil && !isSchemeDowngrade(outcome, scrubbed) && (strings.EqualFold(outcome, "blocked_ssrf") || reSSRFBlocked.MatchString(scrubbed)) {
 		status := res.Status
@@ -109,6 +110,9 @@ func originErrorResponse(u string, res crawl.Result, rawBody string, now time.Ti
 		status = http.StatusTooManyRequests
 	case effOutcome == "challenge":
 		status = http.StatusForbidden
+	case effOutcome == string(classify.OutcomeTooLarge):
+		status = http.StatusRequestEntityTooLarge
+		body["retryable"] = false
 	}
 	return body, status
 }

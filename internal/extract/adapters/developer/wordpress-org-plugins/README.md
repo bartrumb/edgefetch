@@ -18,7 +18,7 @@ Extracts WordPress plugin versions, compatibility, ratings, and descriptions fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `wordpress-org-plugins` | hosts: `api.wordpress.org`, prefix: `/plugins/info/` | `legacy/wordpress_plugin_json` ([wave3DevFormatWordPressPluginJSON](../../../wave3_dev_infra.go#L1150-L1229)) | Migrate me: `needs-primitive:date-format` — Disallowed by api.wordpress.org/robots.txt for /plugins/info/ so no live fixture can be recorded; kept on Go legacy formatter per fixture gate. |
+| `twin` | `wordpress-org-plugins` | hosts: `api.wordpress.org`, prefix: `/plugins/info/` | `legacy/wordpress_plugin_json` ([wave3DevFormatWordPressPluginJSON](../../../wave3_dev_infra.go#L1036-L1115)) | Migrate me: `needs-primitive:date-format` — Disallowed by api.wordpress.org/robots.txt for /plugins/info/ so no live fixture can be recorded; kept on Go legacy formatter per fixture gate. |
 | `html` | `wordpress-org-plugins` | hosts: `wordpress.org, www.wordpress.org`, prefix: `/plugins/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

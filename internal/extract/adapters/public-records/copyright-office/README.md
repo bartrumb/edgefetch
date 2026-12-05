@@ -20,7 +20,7 @@ U.S. Copyright Office Public Records System (publicrecords.copyright.gov) keyles
 |---|---|---|---|---|
 | `twin` | `copyright-office#twin-0` | hosts: `api.publicrecords.copyright.gov`, prefix: `/search_service_external/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `copyright-office#twin-1` | hosts: `publicrecords.copyright.gov`, `/detailed-record/{recordId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `copyright-office` | hosts: `publicrecords.copyright.gov, cocatalog.loc.gov` | `legacy/copyright_office_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L2291-L2400)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Copyright Office API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
+| `html` | `copyright-office` | hosts: `publicrecords.copyright.gov, cocatalog.loc.gov` | `legacy/copyright_office_html` ([wave2cIpExtractSpaGuardedGovHTML](../../../wave2c_ip_archives.go#L1439-L1548)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Copyright Office API twin); shares wave2cIpExtractSpaGuardedGovHTML fallback helper. |
 
 ## Fixtures & Testing
 

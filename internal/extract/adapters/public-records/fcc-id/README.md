@@ -17,7 +17,7 @@ Extracts FCC ID grant metadata, technical frequency/power tables, and exhibit PD
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `fcc-id` | `/{grantee}/{product?}` | `legacy/fcc_id_html` ([wave3GTINExtractFCCIDHTML](../../../wave3_gtin_identity.go#L2015-L2116)) | Migrate me: `needs-primitive:html-table-kv` — Requires ReplaceLinks=true and wave3GTINIsFCCExhibitLink filtering to exclude robots-disallowed ViewExhibitReport.cfm links. |
+| `html` | `fcc-id` | `/{grantee}/{product?}` | `legacy/fcc_id_html` ([wave3GTINExtractFCCIDHTML](../../../wave3_gtin_identity.go#L1903-L2004)) | Migrate me: `needs-primitive:html-table-kv` — Requires ReplaceLinks=true and wave3GTINIsFCCExhibitLink filtering to exclude robots-disallowed ViewExhibitReport.cfm links. |
 
 ## Fixtures & Testing
 

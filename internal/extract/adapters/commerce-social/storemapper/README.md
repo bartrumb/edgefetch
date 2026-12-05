@@ -5,7 +5,7 @@ Extracts public Storemapper store locator JSON feeds and discovers Storemapper w
 
 - **ID:** `storemapper`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.storemapper.co`, `storemapper.co`
@@ -19,7 +19,7 @@ Extracts public Storemapper store locator JSON feeds and discovers Storemapper w
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `storemapper` | hosts: `www.storemapper.co, storemapper.co`, `/api/users/{userId}/stores.json` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `storemapper` | `*` | `legacy/storemapper_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `html` | `storemapper` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

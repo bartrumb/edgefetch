@@ -5,7 +5,7 @@ Universal RFC 9116 /.well-known/security.txt and /security.txt parser extracting
 
 - **ID:** `security-txt`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `www.cloudflare.com`
@@ -19,11 +19,13 @@ Universal RFC 9116 /.well-known/security.txt and /security.txt parser extracting
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `security-txt` | equals: `/.well-known/security.txt, /security.txt` | `legacy/security_txt_text` ([wave3SecFormatSecurityTxt](../../../wave3_security_intel.go#L2364-L2503)) | `needs-code:custom-markup-parser` — Strips OpenPGP cleartext armor/signatures, validates RFC 9116 Contact schemes, and emits multi-value string-slice records. |
+| `twin` | `security-txt` | equals: `/.well-known/security.txt, /security.txt` | Pure Data (`DSL v2`, `text` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/minimal-tel.json`](./fixtures/minimal-tel.json)
+- [`fixtures/pgp-signed.json`](./fixtures/pgp-signed.json)
 
 ```bash
 npm --prefix hub run adapter:test -- security-txt

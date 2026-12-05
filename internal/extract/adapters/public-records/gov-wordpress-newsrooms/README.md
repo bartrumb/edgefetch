@@ -5,7 +5,7 @@ Extracts official federal .gov WordPress REST v2 posts (excluding whitehouse.gov
 
 - **ID:** `gov-wordpress-newsrooms`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.whitehouse.gov`, `whitehouse.gov`, `news.va.gov`, `www.nasa.gov`, `nasa.gov`
 
@@ -21,11 +21,12 @@ Extracts official federal .gov WordPress REST v2 posts (excluding whitehouse.gov
 |---|---|---|---|---|
 | `twin` | `gov-wordpress-newsrooms#twin-0` | `/wp-json/wp/v2/posts` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `gov-wordpress-newsrooms#twin-1` | `/wp-json/wp/v2/posts/{postId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `gov-wordpress-newsrooms` | `*` | `legacy/gov_wp_newsroom_html` ([wave3K2ExtractGovWPHTML](../../../wave3_regulators_health.go#L980-L1023)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests WP REST v2 JSON twin); WordPress HTML fallback lacks dedicated HTML fixture. |
+| `html` | `gov-wordpress-newsrooms` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/newsroom-post-html.json`](./fixtures/newsroom-post-html.json)
 - [`fixtures/route-1-single-post.json`](./fixtures/route-1-single-post.json)
 
 ```bash

@@ -19,7 +19,7 @@ Extracts IDE extension versions, publishers, licenses, and download metrics from
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `vscode-open-vsx` | hosts: `open-vsx.org`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `vscode-open-vsx` | hosts: `marketplace.visualstudio.com`, equals: `/items`, query: `itemName` | `legacy/vscode_marketplace_html` ([wave3DevExtractVSCodeMarketplaceHTML](../../../wave3_dev_infra.go#L1233-L1314)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Visual Studio Marketplace <script class="vss-extension"> JSON payload with DOM fallback. |
+| `html` | `vscode-open-vsx` | hosts: `marketplace.visualstudio.com`, equals: `/items`, query: `itemName` | `legacy/vscode_marketplace_html` ([wave3DevExtractVSCodeMarketplaceHTML](../../../wave3_dev_infra.go#L1119-L1200)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Visual Studio Marketplace <script class="vss-extension"> JSON payload with DOM fallback. |
 
 ## Fixtures & Testing
 

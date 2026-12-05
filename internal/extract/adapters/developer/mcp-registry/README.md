@@ -17,7 +17,7 @@ Extracts official MCP server listings, remotes, and packages from registry.model
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `mcp-registry` | prefix: `/v0/` \| prefix: `/v0.1/` | `legacy/mcp_registry_json` ([wave2dDevFormatMCPRegistryJSON](../../../wave2d_dev.go#L2308-L2433)) | Migrate me: `already-expressible` — Emits typed boolean untrusted=false and string-array remotes[] fields required by discover_mcps. |
+| `twin` | `mcp-registry` | prefix: `/v0/` \| prefix: `/v0.1/` | `legacy/mcp_registry_json` ([wave2dDevFormatMCPRegistryJSON](../../../wave2d_dev.go#L2042-L2167)) | Migrate me: `already-expressible` — Emits typed boolean untrusted=false and string-array remotes[] fields required by discover_mcps. |
 
 ## Fixtures & Testing
 

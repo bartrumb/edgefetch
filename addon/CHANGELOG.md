@@ -2,6 +2,28 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.46] - 2026-12-05
+
+### Added
+- **DSL v2 primitives P7–P13:** data-driven table columns `autoColumns` (P7, #372), identifier check-digit validation `checkDigit` (P8, #370), version ordering with `sort.type: version`, `op: prerelease` and `pagination.totalOnly` (P9, #376), shared defaults across variants (P10, #329), line readers `text.mode: lines | keyValue` with CSV/TSV header projection (P11, #377), a bounded XML tree reader `source.xml.mode: tree` (P12, #378), and HTML selection over JSON-embedded fragments `htmlFragments` (P13, #375). These follow P1–P6 from earlier in this cycle: typed record fields (#320), scalar ops `regex`, `math`/`lenOf`, `joinNonEmpty`, `urlEncode` (#337), one `ConditionSpec` everywhere (#328), per-element mapping `each` (#334), path extensions `[-1]`, `[*]`, `*` (#365) and collection sources (#363).
+- **`guard: { never: true }`** marks a route as deliberately unreachable, so companion HTML routes can be pure data (#380).
+- **FRED and Hugging Face:** FRED series pages drop the waffle-menu chrome and name the recent-observations table columns (#318). Hugging Face READMEs keep a blank line before code fences (#351).
+- **Table output:** `tableSeparator: compact` gives section tables a compact separator row (#340).
+
+### Changed
+- **DSL v2 migration batches 1–4:** 87 more routes move to pure-data `dsl: 2` (#345, #374, #379, #380), plus the routes migrated alongside each primitive. The pure-data share of combined routes rises to **35.6%** (399 / 1,121). CI enforces the ratchet.
+- **Performance:** DSL v2 builds constant `strings.Replacer`s once instead of on every call (#355).
+
+### Fixed
+- **`jobs`:** never fails over on a deterministic 4xx and stops repeating Workday site guesses (#368). With `strictPay`, every posting with unknown pay is excluded and the response says how many (#356). An unverified, guessed board with few postings is never reported as full coverage (#354).
+- **HTTP 429 classification:** a 429 from a node is reported as `rate_limited` for every request kind, and fetch spans carry `crawler.problem` (#369).
+- **Wayback:** API twins are never derived on the Wayback Machine replay host (#367).
+- **`scrape`:** a trimmed first record is kept instead of returning `records: []` with `total: 1` (#344).
+
+### Security
+- **CI and supply-chain hardening:** gitleaks scans every commit a PR or push adds (#346, #359). A guard fails changes that add maintainer-held private names (#347). Fixtures redact key-like values, including base64 Google keys (#350, #353). `regen-pr.sh` no longer runs a global `git worktree prune` (#362). The vulnerability reporting contact is at the top of `SECURITY.md` (#348).
+- **CI reliability:** Go and hub jobs run in parallel and superseded PR runs are cancelled (#360). CI regenerates compiled manifests itself, so pull requests no longer commit them (#357). Timing-sensitive fuzz and wall-clock checks are less flaky (#341, #349, #352, #366).
+
 ## [2.8.45] - 2026-12-04
 
 ### BREAKING

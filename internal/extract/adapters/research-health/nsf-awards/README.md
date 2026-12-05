@@ -21,7 +21,7 @@ Extracts NSF grant awards, PIs, institutions, obligated amounts, and abstracts f
 |---|---|---|---|---|
 | `twin` | `nsf-awards#twin-0` | hosts: `api.nsf.gov`, prefix: `/services/v1/awards` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `nsf-awards#twin-1` | hosts: `www.nsf.gov, nsf.gov`, equals: `/awardsearch/showAward, /awardsearch/showAward/, /awardsearch/show-award, /awardsearch/show-award/`, query: `AWD_ID` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `nsf-awards` | hosts: `www.nsf.gov, nsf.gov`, prefix: `/awardsearch/` | `legacy/nsf_awards_html` ([wave3ScholarlyExtractGrantAwardHTML](../../../wave3_scholarly.go#L103-L137)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: NSF Awards API formatter where DSL v2 WASM latency exceeded the 2.0x Part A gate (2.51x) and HTML lacks fixture. |
+| `html` | `nsf-awards` | hosts: `www.nsf.gov, nsf.gov`, prefix: `/awardsearch/` | `legacy/nsf_awards_html` ([wave3ScholarlyExtractGrantAwardHTML](../../../wave3_scholarly.go#L101-L135)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: NSF Awards API formatter where DSL v2 WASM latency exceeded the 2.0x Part A gate (2.51x) and HTML lacks fixture. |
 
 ## Fixtures & Testing
 

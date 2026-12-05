@@ -21,7 +21,7 @@ Extracts data.energystar.gov Socrata view/resource/catalog JSON datasets and ene
 |---|---|---|---|---|
 | `twin` | `energy-star#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `energy-star#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `energy-star` | hosts: `www.energystar.gov, energystar.gov, data.energystar.gov` | `legacy/energy_star_html` ([wave3GTINExtractEnergyStarHTML](../../../wave3_gtin_identity.go#L1755-L1819)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests ENERGY STAR Socrata JSON twin); HTML spec fallback lacks dedicated HTML fixture. |
+| `html` | `energy-star` | hosts: `www.energystar.gov, energystar.gov, data.energystar.gov` | `legacy/energy_star_html` ([wave3GTINExtractEnergyStarHTML](../../../wave3_gtin_identity.go#L1643-L1707)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests ENERGY STAR Socrata JSON twin); HTML spec fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

@@ -5,7 +5,7 @@ Extracts open-source project metadata, categories, licenses, and release details
 
 - **ID:** `sourceforge-launchpad`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `sourceforge.net`, `api.launchpad.net`, `launchpad.net`
 
@@ -23,13 +23,15 @@ Extracts open-source project metadata, categories, licenses, and release details
 | `twin` | `sourceforge-launchpad#twin-0` | hosts: `sourceforge.net`, prefix: `/rest/p/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `sourceforge-launchpad#twin-1` | hosts: `sourceforge.net`, `/projects/{proj}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `sourceforge-launchpad#twin-2` | hosts: `api.launchpad.net`, prefix: `/1.0/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `sourceforge-launchpad` | hosts: `sourceforge.net, launchpad.net` | `legacy/sourceforge_launchpad_html` ([wave3DevExtractSourceForgeLaunchpadHTML](../../../wave3_dev_infra.go#L713-L754)) | Migrate me: `needs-primitive:negative-shell-guard` — Blocked by Content-Signal ai-input=no on launchpad.net/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate. |
+| `html` | `sourceforge-launchpad` | hosts: `sourceforge.net, launchpad.net` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/launchpad-api.json`](./fixtures/launchpad-api.json)
+- [`fixtures/launchpad-project-html.json`](./fixtures/launchpad-project-html.json)
 - [`fixtures/rest-project.json`](./fixtures/rest-project.json)
+- [`fixtures/sourceforge-project-html.json`](./fixtures/sourceforge-project-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- sourceforge-launchpad

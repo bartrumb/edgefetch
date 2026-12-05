@@ -32,8 +32,211 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/fec_json
-    justification: "Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures."
+    dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+          # Legacy rejects error envelopes even when data keys are also present.
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+        source: { kind: json }
+        collections:
+          # Legacy keeps the first 25 results that have a name and a candidate or committee id, and skips a row
+          # whose candidate_id or committee_id is set but is not 6-12 letters and digits.
+          kept:
+            arrayPath: results
+            filter:
+              all:
+                - { field: name, op: truthy }
+                - any:
+                    - { field: candidate_id, op: truthy }
+                    - { field: committee_id, op: truthy }
+                - any:
+                    - { field: candidate_id, op: truthy, not: true }
+                    - { field: candidate_id, op: matches, value: '^\s*[A-Za-z0-9]{6,12}\s*$' }
+                - any:
+                    - { field: committee_id, op: truthy, not: true }
+                    - { field: committee_id, op: matches, value: '^\s*[A-Za-z0-9]{6,12}\s*$' }
+            limit: 25
+        vars:
+          count: { paths: [ pagination.count ] }
+          rawTotal: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{count}" ] } ] }
+      variants:
+        # One result: a candidate or committee profile.
+        - when: { isArray: results, condition: { field: results, op: lenEq, num: 1 } }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ id, name ]
+            vars:
+              candId: { paths: [ kept.0.candidate_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+              commId: { paths: [ kept.0.committee_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+              id: { coalesceVars: [ candId, commId ], markdownFormatted: true }
+              name: { paths: [ kept.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+              partyA: { paths: [ kept.0.party_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              partyB: { paths: [ kept.0.party ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              party: { coalesceVars: [ partyA, partyB ], markdownFormatted: true }
+              officeA: { paths: [ kept.0.office_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              officeB: { paths: [ kept.0.office ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              office: { coalesceVars: [ officeA, officeB ], markdownFormatted: true }
+              state: { paths: [ kept.0.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+              district: { paths: [ kept.0.district ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+              # Legacy appends the district unless it is empty or "00" (at-large / statewide).
+              districtOk: { template: "{district}", steps: [ { op: regex, pattern: '^(?:00.+|0[^0].*|0|[^0].*)$' } ] }
+              districtNote: { template: " (District {districtOk})", whenVars: [ districtOk ] }
+              stateLoc: { template: "{state}{districtNote}", whenVars: [ state ], markdownFormatted: true }
+              incumbent: { paths: [ kept.0.incumbent_challenge_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+              ctypeA: { paths: [ kept.0.committee_type_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              ctypeB: { paths: [ kept.0.committee_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+              ctype: { coalesceVars: [ ctypeA, ctypeB ], markdownFormatted: true }
+              treasurer: { paths: [ kept.0.treasurer_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+              cycles:
+                paths: [ kept.0.cycles ]
+                each: { template: "{_value}", steps: [ { op: stripTags }, { op: trim }, { op: regex, pattern: '^\d+$' } ], sliceMax: 12 }
+                limit: 12
+                join: ", "
+                markdownFormatted: true
+              receipts: { paths: [ kept.0.receipts ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+              disb: { paths: [ kept.0.disbursements ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+              cash: { paths: [ kept.0.cash_on_hand_end_period ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+              candUrl: { template: "https://www.fec.gov/data/candidate/{candId}/", whenVars: [ candId ] }
+              commUrl: { template: "https://www.fec.gov/data/committee/{commId}/", whenVars: [ commId ] }
+              recUrl: { coalesceVars: [ candUrl, commUrl ] }
+              one: { literal: "1" }
+            emit:
+              titleTemplate: "{name} ({id}) — FEC"
+              descriptionTemplate: "FEC campaign finance summary for {name} ({id})"
+              bullets:
+                - { label: FEC ID, template: "`{id}`" }
+                - { label: Party, template: "{party}", whenVar: party }
+                - { label: Office, template: "{office}", whenVar: office }
+                - { label: State, template: "{stateLoc}", whenVar: stateLoc }
+                - { label: Status, template: "{incumbent}", whenVar: incumbent }
+                - { label: Committee Type, template: "{ctype}", whenVar: ctype }
+                - { label: Treasurer, template: "{treasurer}", whenVar: treasurer }
+                - { label: Election Cycles, template: "{cycles}", whenVar: cycles }
+                - { label: Receipts, template: "{receipts}", whenVar: receipts }
+                - { label: Disbursements, template: "{disb}", whenVar: disb }
+                - { label: Cash on Hand, template: "{cash}", whenVar: cash }
+                - { label: FEC Profile, template: "[{name}]({recUrl})", whenVar: recUrl }
+              linksVars: [ recUrl ]
+              recordFields:
+                source: fec
+                id: "{id}"
+                name: "{name}"
+                candidateId: "{candId}"
+                committeeId: "{commId}"
+                party: "{party}"
+                office: "{office}"
+                state: "{state}"
+                district: "{district}"
+                incumbentChallenge: "{incumbent}"
+                committeeType: "{ctype}"
+                treasurerName: "{treasurer}"
+                receipts: "{receipts}"
+                disbursements: "{disb}"
+                cashOnHand: "{cash}"
+                url: "{recUrl}"
+                cycles: "{cycles}"
+              recordTypes:
+                cycles: { type: array, sep: ", " }
+              pagination: { totalVar: rawTotal, returnedVar: one }
+        # Search results list.
+        - when: { isArray: results }
+          extract:
+            emit:
+              titleTemplate: "FEC Campaign Finance Search Results"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total}" }
+              sections:
+                - heading: Results
+                  arrayPath: kept
+                  failIfEmptyRows: true
+                  itemVars:
+                    candId: { paths: [ candidate_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+                    commId: { paths: [ committee_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+                    id: { coalesceVars: [ candId, commId ], markdownFormatted: true }
+                    name: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+                    partyA: { paths: [ party_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    partyB: { paths: [ party ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    party: { coalesceVars: [ partyA, partyB ] }
+                    officeA: { paths: [ office_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    officeB: { paths: [ office ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    office: { coalesceVars: [ officeA, officeB ], markdownFormatted: true }
+                    state: { paths: [ state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16, markdownFormatted: true }
+                    district: { paths: [ district ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+                    incumbent: { paths: [ incumbent_challenge_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    ctypeA: { paths: [ committee_type_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    ctypeB: { paths: [ committee_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+                    ctype: { coalesceVars: [ ctypeA, ctypeB ] }
+                    partyType: { coalesceVars: [ party, ctype ], markdownFormatted: true }
+                    treasurer: { paths: [ treasurer_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    cycles: { paths: [ cycles ], each: { template: "{_value}", steps: [ { op: stripTags }, { op: trim }, { op: regex, pattern: '^\d+$' } ], sliceMax: 12 }, limit: 12, join: ", " }
+                    receipts: { paths: [ receipts ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                    disb: { paths: [ disbursements ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                    cash: { paths: [ cash_on_hand_end_period ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                    candUrl: { template: "https://www.fec.gov/data/candidate/{candId}/", whenVars: [ candId ] }
+                    commUrl: { template: "https://www.fec.gov/data/committee/{commId}/", whenVars: [ commId ] }
+                    recUrl: { coalesceVars: [ candUrl, commUrl ] }
+                  collectLinkVars: [ recUrl ]
+                  columns:
+                    - { header: FEC ID, template: "{id}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Party / Type, template: "{partyType}" }
+                    - { header: Office, template: "{office}" }
+                    - { header: State, template: "{state}" }
+                  recordFields:
+                    source: fec
+                    id: "{id}"
+                    name: "{name}"
+                    candidateId: "{candId}"
+                    committeeId: "{commId}"
+                    party: "{party}"
+                    office: "{office}"
+                    state: "{state}"
+                    district: "{district}"
+                    incumbentChallenge: "{incumbent}"
+                    committeeType: "{ctype}"
+                    treasurerName: "{treasurer}"
+                    receipts: "{receipts}"
+                    disbursements: "{disb}"
+                    cashOnHand: "{cash}"
+                    url: "{recUrl}"
+                    cycles: "{cycles}"
+                  recordTypes:
+                    cycles: { type: array, sep: ", " }
+              pagination: { totalVar: rawTotal, cursorMode: offset }
+        # Canonical `{ id, title, summary, updatedAt }` record summary.
+        - when: { hasPath: id }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ id, title ]
+            vars:
+              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
+              summaryDesc: { template: "{summary}", sliceMax: 280 }
+              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: summaryDesc
+              publishedTimeVar: updatedAt
+              bullets:
+                - { label: Record ID, template: "`{id}`" }
+                - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+              bodyVar: summary
+              linkTemplates: [ "{requestUrl}" ]
+              recordFields:
+                source: fec
+                id: "{id}"
+                title: "{title}"
+                summary: "{summary}"
+                updatedAt: "{updatedAt}"
+                url: "{requestUrl}"
+              pagination:
+                defaultTotal: 1
 
   - match:
       hosts:
@@ -53,8 +256,211 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/fec_json
-    justification: "Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures."
+    dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+          # Legacy rejects error envelopes even when data keys are also present.
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+        source: { kind: json }
+        collections:
+          # Legacy keeps the first 25 results that have a name and a candidate or committee id, and skips a row
+          # whose candidate_id or committee_id is set but is not 6-12 letters and digits.
+          kept:
+            arrayPath: results
+            filter:
+              all:
+                - { field: name, op: truthy }
+                - any:
+                    - { field: candidate_id, op: truthy }
+                    - { field: committee_id, op: truthy }
+                - any:
+                    - { field: candidate_id, op: truthy, not: true }
+                    - { field: candidate_id, op: matches, value: '^\s*[A-Za-z0-9]{6,12}\s*$' }
+                - any:
+                    - { field: committee_id, op: truthy, not: true }
+                    - { field: committee_id, op: matches, value: '^\s*[A-Za-z0-9]{6,12}\s*$' }
+            limit: 25
+        vars:
+          count: { paths: [ pagination.count ] }
+          rawTotal: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{count}" ] } ] }
+      variants:
+        # One result: a candidate or committee profile.
+        - when: { isArray: results, condition: { field: results, op: lenEq, num: 1 } }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ id, name ]
+            vars:
+              candId: { paths: [ kept.0.candidate_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+              commId: { paths: [ kept.0.committee_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+              id: { coalesceVars: [ candId, commId ], markdownFormatted: true }
+              name: { paths: [ kept.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+              partyA: { paths: [ kept.0.party_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              partyB: { paths: [ kept.0.party ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              party: { coalesceVars: [ partyA, partyB ], markdownFormatted: true }
+              officeA: { paths: [ kept.0.office_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              officeB: { paths: [ kept.0.office ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              office: { coalesceVars: [ officeA, officeB ], markdownFormatted: true }
+              state: { paths: [ kept.0.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+              district: { paths: [ kept.0.district ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+              # Legacy appends the district unless it is empty or "00" (at-large / statewide).
+              districtOk: { template: "{district}", steps: [ { op: regex, pattern: '^(?:00.+|0[^0].*|0|[^0].*)$' } ] }
+              districtNote: { template: " (District {districtOk})", whenVars: [ districtOk ] }
+              stateLoc: { template: "{state}{districtNote}", whenVars: [ state ], markdownFormatted: true }
+              incumbent: { paths: [ kept.0.incumbent_challenge_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+              ctypeA: { paths: [ kept.0.committee_type_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              ctypeB: { paths: [ kept.0.committee_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+              ctype: { coalesceVars: [ ctypeA, ctypeB ], markdownFormatted: true }
+              treasurer: { paths: [ kept.0.treasurer_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+              cycles:
+                paths: [ kept.0.cycles ]
+                each: { template: "{_value}", steps: [ { op: stripTags }, { op: trim }, { op: regex, pattern: '^\d+$' } ], sliceMax: 12 }
+                limit: 12
+                join: ", "
+                markdownFormatted: true
+              receipts: { paths: [ kept.0.receipts ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+              disb: { paths: [ kept.0.disbursements ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+              cash: { paths: [ kept.0.cash_on_hand_end_period ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+              candUrl: { template: "https://www.fec.gov/data/candidate/{candId}/", whenVars: [ candId ] }
+              commUrl: { template: "https://www.fec.gov/data/committee/{commId}/", whenVars: [ commId ] }
+              recUrl: { coalesceVars: [ candUrl, commUrl ] }
+              one: { literal: "1" }
+            emit:
+              titleTemplate: "{name} ({id}) — FEC"
+              descriptionTemplate: "FEC campaign finance summary for {name} ({id})"
+              bullets:
+                - { label: FEC ID, template: "`{id}`" }
+                - { label: Party, template: "{party}", whenVar: party }
+                - { label: Office, template: "{office}", whenVar: office }
+                - { label: State, template: "{stateLoc}", whenVar: stateLoc }
+                - { label: Status, template: "{incumbent}", whenVar: incumbent }
+                - { label: Committee Type, template: "{ctype}", whenVar: ctype }
+                - { label: Treasurer, template: "{treasurer}", whenVar: treasurer }
+                - { label: Election Cycles, template: "{cycles}", whenVar: cycles }
+                - { label: Receipts, template: "{receipts}", whenVar: receipts }
+                - { label: Disbursements, template: "{disb}", whenVar: disb }
+                - { label: Cash on Hand, template: "{cash}", whenVar: cash }
+                - { label: FEC Profile, template: "[{name}]({recUrl})", whenVar: recUrl }
+              linksVars: [ recUrl ]
+              recordFields:
+                source: fec
+                id: "{id}"
+                name: "{name}"
+                candidateId: "{candId}"
+                committeeId: "{commId}"
+                party: "{party}"
+                office: "{office}"
+                state: "{state}"
+                district: "{district}"
+                incumbentChallenge: "{incumbent}"
+                committeeType: "{ctype}"
+                treasurerName: "{treasurer}"
+                receipts: "{receipts}"
+                disbursements: "{disb}"
+                cashOnHand: "{cash}"
+                url: "{recUrl}"
+                cycles: "{cycles}"
+              recordTypes:
+                cycles: { type: array, sep: ", " }
+              pagination: { totalVar: rawTotal, returnedVar: one }
+        # Search results list.
+        - when: { isArray: results }
+          extract:
+            emit:
+              titleTemplate: "FEC Campaign Finance Search Results"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total}" }
+              sections:
+                - heading: Results
+                  arrayPath: kept
+                  failIfEmptyRows: true
+                  itemVars:
+                    candId: { paths: [ candidate_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+                    commId: { paths: [ committee_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+                    id: { coalesceVars: [ candId, commId ], markdownFormatted: true }
+                    name: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+                    partyA: { paths: [ party_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    partyB: { paths: [ party ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    party: { coalesceVars: [ partyA, partyB ] }
+                    officeA: { paths: [ office_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    officeB: { paths: [ office ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    office: { coalesceVars: [ officeA, officeB ], markdownFormatted: true }
+                    state: { paths: [ state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16, markdownFormatted: true }
+                    district: { paths: [ district ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+                    incumbent: { paths: [ incumbent_challenge_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    ctypeA: { paths: [ committee_type_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    ctypeB: { paths: [ committee_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+                    ctype: { coalesceVars: [ ctypeA, ctypeB ] }
+                    partyType: { coalesceVars: [ party, ctype ], markdownFormatted: true }
+                    treasurer: { paths: [ treasurer_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    cycles: { paths: [ cycles ], each: { template: "{_value}", steps: [ { op: stripTags }, { op: trim }, { op: regex, pattern: '^\d+$' } ], sliceMax: 12 }, limit: 12, join: ", " }
+                    receipts: { paths: [ receipts ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                    disb: { paths: [ disbursements ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                    cash: { paths: [ cash_on_hand_end_period ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                    candUrl: { template: "https://www.fec.gov/data/candidate/{candId}/", whenVars: [ candId ] }
+                    commUrl: { template: "https://www.fec.gov/data/committee/{commId}/", whenVars: [ commId ] }
+                    recUrl: { coalesceVars: [ candUrl, commUrl ] }
+                  collectLinkVars: [ recUrl ]
+                  columns:
+                    - { header: FEC ID, template: "{id}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Party / Type, template: "{partyType}" }
+                    - { header: Office, template: "{office}" }
+                    - { header: State, template: "{state}" }
+                  recordFields:
+                    source: fec
+                    id: "{id}"
+                    name: "{name}"
+                    candidateId: "{candId}"
+                    committeeId: "{commId}"
+                    party: "{party}"
+                    office: "{office}"
+                    state: "{state}"
+                    district: "{district}"
+                    incumbentChallenge: "{incumbent}"
+                    committeeType: "{ctype}"
+                    treasurerName: "{treasurer}"
+                    receipts: "{receipts}"
+                    disbursements: "{disb}"
+                    cashOnHand: "{cash}"
+                    url: "{recUrl}"
+                    cycles: "{cycles}"
+                  recordTypes:
+                    cycles: { type: array, sep: ", " }
+              pagination: { totalVar: rawTotal, cursorMode: offset }
+        # Canonical `{ id, title, summary, updatedAt }` record summary.
+        - when: { hasPath: id }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ id, title ]
+            vars:
+              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
+              summaryDesc: { template: "{summary}", sliceMax: 280 }
+              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: summaryDesc
+              publishedTimeVar: updatedAt
+              bullets:
+                - { label: Record ID, template: "`{id}`" }
+                - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+              bodyVar: summary
+              linkTemplates: [ "{requestUrl}" ]
+              recordFields:
+                source: fec
+                id: "{id}"
+                title: "{title}"
+                summary: "{summary}"
+                updatedAt: "{updatedAt}"
+                url: "{requestUrl}"
+              pagination:
+                defaultTotal: 1
 
   - match:
       hosts:
@@ -66,8 +472,211 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/fec_json
-    justification: "Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures."
+    dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+          # Legacy rejects error envelopes even when data keys are also present.
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+        source: { kind: json }
+        collections:
+          # Legacy keeps the first 25 results that have a name and a candidate or committee id, and skips a row
+          # whose candidate_id or committee_id is set but is not 6-12 letters and digits.
+          kept:
+            arrayPath: results
+            filter:
+              all:
+                - { field: name, op: truthy }
+                - any:
+                    - { field: candidate_id, op: truthy }
+                    - { field: committee_id, op: truthy }
+                - any:
+                    - { field: candidate_id, op: truthy, not: true }
+                    - { field: candidate_id, op: matches, value: '^\s*[A-Za-z0-9]{6,12}\s*$' }
+                - any:
+                    - { field: committee_id, op: truthy, not: true }
+                    - { field: committee_id, op: matches, value: '^\s*[A-Za-z0-9]{6,12}\s*$' }
+            limit: 25
+        vars:
+          count: { paths: [ pagination.count ] }
+          rawTotal: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{count}" ] } ] }
+      variants:
+        # One result: a candidate or committee profile.
+        - when: { isArray: results, condition: { field: results, op: lenEq, num: 1 } }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ id, name ]
+            vars:
+              candId: { paths: [ kept.0.candidate_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+              commId: { paths: [ kept.0.committee_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+              id: { coalesceVars: [ candId, commId ], markdownFormatted: true }
+              name: { paths: [ kept.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+              partyA: { paths: [ kept.0.party_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              partyB: { paths: [ kept.0.party ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              party: { coalesceVars: [ partyA, partyB ], markdownFormatted: true }
+              officeA: { paths: [ kept.0.office_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              officeB: { paths: [ kept.0.office ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+              office: { coalesceVars: [ officeA, officeB ], markdownFormatted: true }
+              state: { paths: [ kept.0.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+              district: { paths: [ kept.0.district ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+              # Legacy appends the district unless it is empty or "00" (at-large / statewide).
+              districtOk: { template: "{district}", steps: [ { op: regex, pattern: '^(?:00.+|0[^0].*|0|[^0].*)$' } ] }
+              districtNote: { template: " (District {districtOk})", whenVars: [ districtOk ] }
+              stateLoc: { template: "{state}{districtNote}", whenVars: [ state ], markdownFormatted: true }
+              incumbent: { paths: [ kept.0.incumbent_challenge_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+              ctypeA: { paths: [ kept.0.committee_type_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              ctypeB: { paths: [ kept.0.committee_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+              ctype: { coalesceVars: [ ctypeA, ctypeB ], markdownFormatted: true }
+              treasurer: { paths: [ kept.0.treasurer_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+              cycles:
+                paths: [ kept.0.cycles ]
+                each: { template: "{_value}", steps: [ { op: stripTags }, { op: trim }, { op: regex, pattern: '^\d+$' } ], sliceMax: 12 }
+                limit: 12
+                join: ", "
+                markdownFormatted: true
+              receipts: { paths: [ kept.0.receipts ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+              disb: { paths: [ kept.0.disbursements ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+              cash: { paths: [ kept.0.cash_on_hand_end_period ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+              candUrl: { template: "https://www.fec.gov/data/candidate/{candId}/", whenVars: [ candId ] }
+              commUrl: { template: "https://www.fec.gov/data/committee/{commId}/", whenVars: [ commId ] }
+              recUrl: { coalesceVars: [ candUrl, commUrl ] }
+              one: { literal: "1" }
+            emit:
+              titleTemplate: "{name} ({id}) — FEC"
+              descriptionTemplate: "FEC campaign finance summary for {name} ({id})"
+              bullets:
+                - { label: FEC ID, template: "`{id}`" }
+                - { label: Party, template: "{party}", whenVar: party }
+                - { label: Office, template: "{office}", whenVar: office }
+                - { label: State, template: "{stateLoc}", whenVar: stateLoc }
+                - { label: Status, template: "{incumbent}", whenVar: incumbent }
+                - { label: Committee Type, template: "{ctype}", whenVar: ctype }
+                - { label: Treasurer, template: "{treasurer}", whenVar: treasurer }
+                - { label: Election Cycles, template: "{cycles}", whenVar: cycles }
+                - { label: Receipts, template: "{receipts}", whenVar: receipts }
+                - { label: Disbursements, template: "{disb}", whenVar: disb }
+                - { label: Cash on Hand, template: "{cash}", whenVar: cash }
+                - { label: FEC Profile, template: "[{name}]({recUrl})", whenVar: recUrl }
+              linksVars: [ recUrl ]
+              recordFields:
+                source: fec
+                id: "{id}"
+                name: "{name}"
+                candidateId: "{candId}"
+                committeeId: "{commId}"
+                party: "{party}"
+                office: "{office}"
+                state: "{state}"
+                district: "{district}"
+                incumbentChallenge: "{incumbent}"
+                committeeType: "{ctype}"
+                treasurerName: "{treasurer}"
+                receipts: "{receipts}"
+                disbursements: "{disb}"
+                cashOnHand: "{cash}"
+                url: "{recUrl}"
+                cycles: "{cycles}"
+              recordTypes:
+                cycles: { type: array, sep: ", " }
+              pagination: { totalVar: rawTotal, returnedVar: one }
+        # Search results list.
+        - when: { isArray: results }
+          extract:
+            emit:
+              titleTemplate: "FEC Campaign Finance Search Results"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total}" }
+              sections:
+                - heading: Results
+                  arrayPath: kept
+                  failIfEmptyRows: true
+                  itemVars:
+                    candId: { paths: [ candidate_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+                    commId: { paths: [ committee_id ], steps: [ { op: stripTags }, { op: trim }, { op: case, case: upper } ], sliceMax: 24 }
+                    id: { coalesceVars: [ candId, commId ], markdownFormatted: true }
+                    name: { paths: [ name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+                    partyA: { paths: [ party_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    partyB: { paths: [ party ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    party: { coalesceVars: [ partyA, partyB ] }
+                    officeA: { paths: [ office_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    officeB: { paths: [ office ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    office: { coalesceVars: [ officeA, officeB ], markdownFormatted: true }
+                    state: { paths: [ state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16, markdownFormatted: true }
+                    district: { paths: [ district ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+                    incumbent: { paths: [ incumbent_challenge_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    ctypeA: { paths: [ committee_type_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    ctypeB: { paths: [ committee_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+                    ctype: { coalesceVars: [ ctypeA, ctypeB ] }
+                    partyType: { coalesceVars: [ party, ctype ], markdownFormatted: true }
+                    treasurer: { paths: [ treasurer_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    cycles: { paths: [ cycles ], each: { template: "{_value}", steps: [ { op: stripTags }, { op: trim }, { op: regex, pattern: '^\d+$' } ], sliceMax: 12 }, limit: 12, join: ", " }
+                    receipts: { paths: [ receipts ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                    disb: { paths: [ disbursements ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                    cash: { paths: [ cash_on_hand_end_period ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                    candUrl: { template: "https://www.fec.gov/data/candidate/{candId}/", whenVars: [ candId ] }
+                    commUrl: { template: "https://www.fec.gov/data/committee/{commId}/", whenVars: [ commId ] }
+                    recUrl: { coalesceVars: [ candUrl, commUrl ] }
+                  collectLinkVars: [ recUrl ]
+                  columns:
+                    - { header: FEC ID, template: "{id}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Party / Type, template: "{partyType}" }
+                    - { header: Office, template: "{office}" }
+                    - { header: State, template: "{state}" }
+                  recordFields:
+                    source: fec
+                    id: "{id}"
+                    name: "{name}"
+                    candidateId: "{candId}"
+                    committeeId: "{commId}"
+                    party: "{party}"
+                    office: "{office}"
+                    state: "{state}"
+                    district: "{district}"
+                    incumbentChallenge: "{incumbent}"
+                    committeeType: "{ctype}"
+                    treasurerName: "{treasurer}"
+                    receipts: "{receipts}"
+                    disbursements: "{disb}"
+                    cashOnHand: "{cash}"
+                    url: "{recUrl}"
+                    cycles: "{cycles}"
+                  recordTypes:
+                    cycles: { type: array, sep: ", " }
+              pagination: { totalVar: rawTotal, cursorMode: offset }
+        # Canonical `{ id, title, summary, updatedAt }` record summary.
+        - when: { hasPath: id }
+          extract:
+            guard:
+              rejectJsonError: true
+              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+              requireVars: [ id, title ]
+            vars:
+              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
+              summaryDesc: { template: "{summary}", sliceMax: 280 }
+              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+            emit:
+              titleTemplate: "{title}"
+              descriptionVar: summaryDesc
+              publishedTimeVar: updatedAt
+              bullets:
+                - { label: Record ID, template: "`{id}`" }
+                - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+              bodyVar: summary
+              linkTemplates: [ "{requestUrl}" ]
+              recordFields:
+                source: fec
+                id: "{id}"
+                title: "{title}"
+                summary: "{summary}"
+                updatedAt: "{updatedAt}"
+                url: "{requestUrl}"
+              pagination:
+                defaultTotal: 1
 
 htmlRoutes:
   - id: fec

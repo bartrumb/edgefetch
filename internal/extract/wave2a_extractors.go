@@ -169,6 +169,17 @@ func wave2aIntPtr(n int) *int {
 	return &v
 }
 
+// siteSearchWidgetDSLV2AdapterIDs maps the legacy site-search widget jsonMode names to the adapter whose
+// dslV2 twin route now formats them.
+var siteSearchWidgetDSLV2AdapterIDs = map[string]string{
+	"algolia_search":       "algolia",
+	"searchspring_search":  "searchspring",
+	"constructor_io":       "constructor-io",
+	"bloomreach_discovery": "bloomreach-discovery",
+	"klevu":                "klevu",
+	"coveo":                "coveo",
+}
+
 // formatWave2aJSONMode dispatches Wave 2A jsonMode twin formatters.
 func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if mode == "" || !isWave2aOr2bJSONMode(mode) || len(rawBytes) == 0 || len(rawBytes) > wave2aMaxJSONBytes {
@@ -179,10 +190,10 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		return nil, false
 	}
 	switch mode {
-	case "algolia_search":
-		return formatAlgoliaSearchJSON(parsed, origURL)
-	case "searchspring_search":
-		return formatSearchspringJSON(parsed, origURL)
+	case "algolia_search", "searchspring_search", "constructor_io", "bloomreach_discovery", "klevu", "coveo":
+		// Migrated to the site-search widget adapters' dslV2 specs (PRIMITIVES-RFC P10 policy). The mode names
+		// stay so the platform companion twins and packs that still say `uses: legacy/<mode>` keep working.
+		return formatAdapterDSLV2CompanionJSON(siteSearchWidgetDSLV2AdapterIDs[mode], rawBytes, origURL)
 	case "bazaarvoice_reviews":
 		return formatBazaarvoiceReviewsJSON(parsed, origURL)
 	case "powerreviews_reviews":
@@ -251,239 +262,6 @@ func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlTo
 	default:
 		return formatWave2aJSONMode(mode, rawBytes, nil, origURL)
 	}
-}
-
-func formatAlgoliaSearchJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	if resArr, okRes := obj["results"].([]any); okRes && len(resArr) > 0 {
-		if first, okF := resArr[0].(map[string]any); okF {
-			obj = first
-		}
-	}
-	hits, okHits := obj["hits"].([]any)
-	if !okHits {
-		return nil, false
-	}
-	query := wave2aPlain(obj["query"], 200)
-	if len(hits) == 0 && query == "" {
-		return nil, false
-	}
-	title := ExtractSlugTitleFromURL(origURL)
-	if query != "" {
-		title = "Search Results: " + query
-	}
-	if title == "" {
-		title = "Search Results"
-	}
-	totalCount := len(hits)
-	if nb, okNB := jsonValueToFloat(obj["nbHits"]); okNB && !math.IsNaN(nb) && !math.IsInf(nb, 0) && nb >= 0 {
-		totalCount = int(nb)
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	truncated := false
-	for _, rh := range hits {
-		if len(recs) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		hm, okH := rh.(map[string]any)
-		if !okH {
-			continue
-		}
-		id := wave2aPlain(hm["objectID"], 120)
-		name := firstNonEmptyWave2a(wave2aPlain(hm["title"], 240), wave2aPlain(hm["name"], 240), id)
-		if name == "" {
-			continue
-		}
-		sku := wave2aPlain(hm["sku"], 120)
-		brand := wave2aPlain(hm["brand"], 120)
-		priceNum, priceStr, hasPrice := normalizePriceWave2a(hm["price"])
-		itemURL := SanitizeSchemaHTTPSURL(hm["url"], origURL)
-		if itemURL != "" {
-			links = append(links, itemURL)
-		}
-		rec := map[string]any{
-			"title": name,
-		}
-		if id != "" {
-			rec["objectID"] = id
-		}
-		if sku != "" {
-			rec["sku"] = sku
-		}
-		if brand != "" {
-			rec["brand"] = brand
-		}
-		if hasPrice {
-			rec["price"] = priceNum
-		}
-		if itemURL != "" {
-			rec["url"] = itemURL
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			escapeDeclMarkdownBrackets(name),
-			"`" + firstNonEmptyWave2a(sku, id, "-") + "`",
-			firstNonEmptyWave2a(brand, "-"),
-			firstNonEmptyWave2a(priceStr, "-"),
-		})
-	}
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if query != "" {
-		bullets = append(bullets, "- **Query**: `"+query+"`")
-	}
-	bullets = append(bullets, fmt.Sprintf("- **Total Hits**: %d", totalCount))
-	blocks = append(blocks, strings.Join(bullets, "\n"))
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Hits\n\n"+formatDeclarativeGFMTable([]string{"Title", "SKU / ID", "Brand", "Price"}, rows))
-	} else {
-		blocks = append(blocks, "No hits returned.")
-	}
-	outDoc := &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: strings.Join(blocks, "\n\n"),
-		Links:    links,
-		Records:  recs,
-		Total:    wave2aIntPtr(totalCount),
-		Returned: wave2aIntPtr(len(recs)),
-	}
-	if truncated || totalCount > len(recs) {
-		outDoc.Truncated = wave2aBoolPtr(true)
-		outDoc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return outDoc, true
-}
-
-func formatSearchspringJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	results, okR := obj["results"].([]any)
-	if !okR {
-		if hits, okH := obj["hits"].([]any); okH {
-			results = hits
-			okR = true
-		}
-	}
-	if !okR {
-		return nil, false
-	}
-	totalCount := len(results)
-	if pag, okP := obj["pagination"].(map[string]any); okP {
-		if tr, okTR := jsonValueToFloat(pag["totalResults"]); okTR && !math.IsNaN(tr) && !math.IsInf(tr, 0) && tr >= 0 {
-			totalCount = int(tr)
-		}
-	} else if nb, okNB := jsonValueToFloat(obj["nbHits"]); okNB && !math.IsNaN(nb) && !math.IsInf(nb, 0) && nb >= 0 {
-		totalCount = int(nb)
-	}
-	query := wave2aPlain(obj["query"], 200)
-	if query == "" {
-		if parsedU, uErr := url.Parse(origURL); uErr == nil {
-			query = wave2aPlain(parsedU.Query().Get("q"), 200)
-		}
-	}
-	title := ""
-	if query != "" {
-		title = "Search Results: " + query
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	truncated := false
-	for _, rr := range results {
-		if len(recs) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		name := firstNonEmptyWave2a(wave2aPlain(rm["name"], 240), wave2aPlain(rm["title"], 240))
-		uid := firstNonEmptyWave2a(wave2aPlain(rm["uid"], 120), wave2aPlain(rm["id"], 120), wave2aPlain(rm["objectID"], 120))
-		sku := wave2aPlain(rm["sku"], 120)
-		if name == "" && sku == "" {
-			continue
-		}
-		brand := wave2aPlain(rm["brand"], 120)
-		priceNum, priceStr, hasPrice := normalizePriceWave2a(rm["price"])
-		itemURL := SanitizeSchemaHTTPSURL(rm["url"], origURL)
-		if itemURL != "" {
-			links = append(links, itemURL)
-		}
-		rec := map[string]any{
-			"title": firstNonEmptyWave2a(name, sku),
-		}
-		if id := firstNonEmptyWave2a(uid, sku); id != "" {
-			rec["id"] = id
-		}
-		if sku != "" {
-			rec["sku"] = sku
-		}
-		if brand != "" {
-			rec["brand"] = brand
-		}
-		if hasPrice {
-			rec["price"] = priceNum
-		}
-		if itemURL != "" {
-			rec["url"] = itemURL
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			escapeDeclMarkdownBrackets(firstNonEmptyWave2a(name, sku)),
-			"`" + firstNonEmptyWave2a(sku, uid, "-") + "`",
-			firstNonEmptyWave2a(brand, "-"),
-			firstNonEmptyWave2a(priceStr, "-"),
-		})
-	}
-	if title == "" {
-		if len(recs) > 0 {
-			if t0, _ := recs[0]["title"].(string); t0 != "" {
-				title = t0
-			}
-		}
-		if title == "" {
-			title = ExtractSlugTitleFromURL(origURL)
-		}
-		if title == "" {
-			title = "Search Results"
-		}
-	} else if len(recs) == 1 {
-		if t0, _ := recs[0]["title"].(string); t0 != "" {
-			title = t0
-		}
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Total Results**: %d", totalCount),
-	}
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Results\n\n"+formatDeclarativeGFMTable([]string{"Product", "SKU", "Brand", "Price"}, rows))
-	}
-	outDoc := &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: strings.Join(blocks, "\n\n"),
-		Links:    links,
-		Records:  recs,
-		Total:    wave2aIntPtr(totalCount),
-		Returned: wave2aIntPtr(len(recs)),
-	}
-	if truncated || totalCount > len(recs) {
-		outDoc.Truncated = wave2aBoolPtr(true)
-		outDoc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return outDoc, true
 }
 
 func formatReviewsCommon(title string, avgRating string, totalCount int, reviews []map[string]any, truncated bool) *DeclarativeFormattedDoc {

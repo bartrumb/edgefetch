@@ -43,6 +43,9 @@ var dslV2MigrationGoldenAdapters = []string{
 	// HTML selection over a JSON string field (`source.json.htmlFragments`) + P7 `pagination.returnedVar`
 	"commerce-social/judge-me",
 	"developer/mitre-cwe-capec",
+	// P12 XML tree source (`source.xml.mode: tree`: keyAttr, mixedText, alwaysArray, select)
+	"research-health/medlineplus",
+	"research-health/dblp",
 }
 
 type dslV2MigrationGoldenCase struct {

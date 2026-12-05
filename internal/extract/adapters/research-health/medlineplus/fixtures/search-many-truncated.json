@@ -1,0 +1,13 @@
+{
+  "adapterId": "medlineplus",
+  "mode": "twin",
+  "inputUrl": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&retmax=10&term=asthma",
+  "expectedFetchUrl": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&retmax=10&term=asthma",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<nlmSearchResult>\n  <term>asthma [adult]</term>\n  <file>viv_synthetic</file>\n  <count>1200</count>\n  <retstart>0</retstart>\n  <retmax>10</retmax>\n  <list num=\"1200\" start=\"0\" per=\"10\">\n    <document rank=\"0\" url=\"https://medlineplus.gov/asthma.html\">\n      <content name=\"title\">&lt;span class=\"qt0\"&gt;Asthma&lt;/span&gt; [Adults]</content>\n      <content name=\"altTitle\">Bronchial Asthma</content>\n      <content name=\"organizationName\">National Library of Medicine</content>\n      <content name=\"FullSummary\">&lt;p&gt;Asthma is a chronic disease that affects your airways. Your airways are tubes that carry air in and out of your lungs. If you have asthma, the inside walls of your airways become sore and swollen &amp; that makes them very sensitive.&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;</content>\n      <content name=\"snippet\">Ignored snippet</content>\n    </document>\n    <document rank=\"1\" url=\"https://medlineplus.gov/asthmainchildren.html\">\n      <content name=\"title\"><span class=\"qt0\">Asthma</span> in Children</content>\n      <content name=\"snippet\">Asthma is the most common chronic childhood disease.</content>\n    </document>\n    <document rank=\"2\" url=\"https://medlineplus.gov/emptytopic.html\">\n      <content name=\"organizationName\">Skipped Org</content>\n    </document>\n    <document rank=\"3\" url=\"https://medlineplus.gov/asthma.html\">\n      <content name=\"title\">Asthma | Duplicate URL</content>\n      <content name=\"organizationName\">  NIH  </content>\n      <content name=\"FullSummary\">  Short   summary  with   spaces. </content>\n    </document>\n    <document rank=\"4\" url=\"http://example.com/insecure\">\n      <content name=\"title\">Exercise-Induced Bronchoconstriction</content>\n    </document>\n  </list>\n</nlmSearchResult>",
+  "expectTitleIncludes": "MedlinePlus Search: asthma",
+  "expectMarkdownIncludes": [
+    "Asthma in Children",
+    "National Library of Medicine",
+    "most common chronic childhood disease"
+  ]
+}

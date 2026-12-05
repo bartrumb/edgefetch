@@ -1,0 +1,13 @@
+{
+  "adapterId": "dblp",
+  "mode": "twin",
+  "inputUrl": "https://dblp.org/rec/journals/synth/Doe23.xml",
+  "expectedFetchUrl": "https://dblp.org/rec/journals/synth/Doe23.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<dblp>\n<article key=\"journals/synth/Doe23\" mdate=\"2023-02-02\">\n<author>Jane Doe</author>\n<title>Bounded Parsers in Practice</title>\n<journal>Synth. J.</journal>\n<volume>7</volume>\n<year>2023</year>\n<ee>https://doi.org/10.0000/sj.2023.7</ee>\n<url>https://example.org/journals/synth/7</url>\n</article>\n<www key=\"homepages/00/0003\" mdate=\"2020-01-01\">\n<author>No Title Person</author>\n<url>https://example.org/home</url>\n</www>\n<proceedings key=\"conf/synth/2022\" mdate=\"2022-09-09\">\n<editor>Erin Editor</editor>\n<editor>Finn Editor</editor>\n<title>Proceedings of SYNTHCONF 2022.</title>\n<publisher>Synthetic Press</publisher>\n<year>2022</year>\n<url>rec/conf/synth/2022</url>\n</proceedings>\n<phdthesis key=\"phd/synth/Roe21\">\n<author>Rick Roe</author>\n<title>Trees, Arrays and Records</title>\n<school>Example University</school>\n<year>2021</year>\n<ee>https://doi.org/10.0000/sj.2023.7</ee>\n</phdthesis>\n</dblp>",
+  "expectTitleIncludes": "DBLP XML Records",
+  "expectMarkdownIncludes": [
+    "Bounded Parsers in Practice",
+    "Erin Editor, Finn Editor",
+    "Example University"
+  ]
+}

@@ -20,7 +20,7 @@ Extracts NCUA credit union details and call report pages with strict robots.txt 
 |---|---|---|---|---|
 | `twin` | `ncua-credit-unions#twin-0` | hosts: `mapping.ncua.gov`, `/CreditUnionDetails/{charter}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `ncua-credit-unions#twin-1` | hosts: `mapping.ncua.gov`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `ncua-credit-unions` | hosts: `ncua.gov, www.ncua.gov, mapping.ncua.gov` | `legacy/ncua_html` ([wave2cMoneyRunNCUAHTML](../../../wave2c_money.go#L2229-L2232)) | Migrate me: `needs-primitive:currency-format` — Extracts NCUA Call Report HTML pages while rejecting unhydrated Angular <app-root> CSR shells on mapping.ncua.gov. |
+| `html` | `ncua-credit-unions` | hosts: `ncua.gov, www.ncua.gov, mapping.ncua.gov` | `legacy/ncua_html` ([wave2cMoneyRunNCUAHTML](../../../wave2c_money.go#L2108-L2111)) | Migrate me: `needs-primitive:currency-format` — Extracts NCUA Call Report HTML pages while rejecting unhydrated Angular <app-root> CSR shells on mapping.ncua.gov. |
 
 ## Fixtures & Testing
 

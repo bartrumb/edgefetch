@@ -19,8 +19,8 @@ Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `grants-gov#twin-0` | hosts: `grants.gov, www.grants.gov`, `/search-results-detail/{oppId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `grants-gov#twin-1` | hosts: `api.grants.gov`, prefix: `/v1/api/` | `legacy/grants_gov_json` ([wave2cMoneyFormatGrantsGovJSON](../../../wave2c_money.go#L1112-L1239)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Unifies POST search2 and fetchOpportunity envelopes with floor/ceiling currency range synthesis; GET route lacks committed fixture. |
-| `html` | `grants-gov` | hosts: `grants.gov, www.grants.gov` | `legacy/grants_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2238-L2306)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Grants.gov API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `twin` | `grants-gov#twin-1` | hosts: `api.grants.gov`, prefix: `/v1/api/` | `legacy/grants_gov_json` ([wave2cMoneyFormatGrantsGovJSON](../../../wave2c_money.go#L1115-L1242)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Unifies POST search2 and fetchOpportunity envelopes with floor/ceiling currency range synthesis; GET route lacks committed fixture. |
+| `html` | `grants-gov` | hosts: `grants.gov, www.grants.gov` | `legacy/grants_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2117-L2185)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Grants.gov API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
 
 ## Fixtures & Testing
 

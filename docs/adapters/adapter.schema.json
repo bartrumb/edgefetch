@@ -5200,6 +5200,7 @@
                 "idField": {},
                 "nextCursorPath": {},
                 "omitFalseTruncated": {},
+                "returnedVar": {},
                 "totalFromCollection": {},
                 "totalPath": {},
                 "totalVar": {}
@@ -5222,6 +5223,9 @@
                 "additionalProperties": false,
                 "properties": {
                   "arrayPath": {},
+                  "autoColumns": {
+                    "$ref": "#/$defs/DslV2AutoColumns"
+                  },
                   "collectLinkVars": {},
                   "columns": {},
                   "dedupeBy": {},
@@ -5490,6 +5494,156 @@
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/DslV2Var"
+          }
+        }
+      }
+    },
+    "DslV2AutoColumns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from"
+      ],
+      "properties": {
+        "cellMaxChars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "emptyValue": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "exclude": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "keys": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "prefixes": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "fallback": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from"
+          ],
+          "properties": {
+            "exclude": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "keys": {
+                  "type": "array",
+                  "maxItems": 16,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "prefixes": {
+                  "type": "array",
+                  "maxItems": 16,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "firstN": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50
+            },
+            "from": {
+              "type": "string",
+              "enum": [
+                "firstRowKeys",
+                "unionKeysFirstN",
+                "labels"
+              ]
+            },
+            "pinFirst": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "firstN": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "firstRowKeys",
+            "unionKeysFirstN",
+            "labels"
+          ]
+        },
+        "headerMaxChars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "labelsPath": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "maxCols": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "pinFirst": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "records": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "keys": {
+              "type": "string",
+              "enum": [
+                "columns",
+                "row"
+              ]
+            },
+            "maxChars": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "maxFields": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            }
           }
         }
       }

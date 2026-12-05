@@ -18,9 +18,9 @@ Upgrades ProPublica Nonprofit Explorer organization pages to keyless Form 990 JS
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `propublica-nonprofits#twin-0` | hosts: `projects.propublica.org`, `/nonprofits/organizations/{ein}` | `legacy/propublica_nonprofit_json` ([wave2cMoneyFormatProPublicaJSON](../../../wave2c_money.go#L1695-L1804)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Formats 9-digit EINs as XX-XXXXXXX (wave2cMoneyNormalizeEIN) and joins multi-year Form 990 filing PDFs and revenue tables. |
-| `twin` | `propublica-nonprofits#twin-1` | hosts: `projects.propublica.org`, prefix: `/nonprofits/api/v2/` | `legacy/propublica_nonprofit_json` ([wave2cMoneyFormatProPublicaJSON](../../../wave2c_money.go#L1695-L1804)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Formats 9-digit EINs as XX-XXXXXXX (wave2cMoneyNormalizeEIN) and joins multi-year Form 990 filing PDFs and revenue tables. |
-| `html` | `propublica-nonprofits` | hosts: `projects.propublica.org`, prefix: `/nonprofits/` | `legacy/propublica_nonprofit_html` ([wave2cMoneyRunProPublicaHTML](../../../wave2c_money.go#L2234-L2236)) | Migrate me: `needs-primitive:currency-format` — Twin-primary adapter (default.json tests ProPublica Nonprofit Explorer API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback. |
+| `twin` | `propublica-nonprofits#twin-0` | hosts: `projects.propublica.org`, `/nonprofits/organizations/{ein}` | `legacy/propublica_nonprofit_json` ([wave2cMoneyFormatProPublicaJSON](../../../wave2c_money.go#L1574-L1683)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Formats 9-digit EINs as XX-XXXXXXX (wave2cMoneyNormalizeEIN) and joins multi-year Form 990 filing PDFs and revenue tables. |
+| `twin` | `propublica-nonprofits#twin-1` | hosts: `projects.propublica.org`, prefix: `/nonprofits/api/v2/` | `legacy/propublica_nonprofit_json` ([wave2cMoneyFormatProPublicaJSON](../../../wave2c_money.go#L1574-L1683)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Formats 9-digit EINs as XX-XXXXXXX (wave2cMoneyNormalizeEIN) and joins multi-year Form 990 filing PDFs and revenue tables. |
+| `html` | `propublica-nonprofits` | hosts: `projects.propublica.org`, prefix: `/nonprofits/` | `legacy/propublica_nonprofit_html` ([wave2cMoneyRunProPublicaHTML](../../../wave2c_money.go#L2113-L2115)) | Migrate me: `needs-primitive:currency-format` — Twin-primary adapter (default.json tests ProPublica Nonprofit Explorer API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback. |
 
 ## Fixtures & Testing
 

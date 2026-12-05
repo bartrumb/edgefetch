@@ -20,6 +20,7 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/exploit-db",
 	"public-records/everycrsreport",
 	"developer/security-txt",
+	"commerce-social/open-product-wikidata-gtin",
 	"developer/javadoc-dokka",
 	"research-health/cms-price-transparency",
 	// P7 data-driven columns (`autoColumns`: labels map + first-row keys, union of the first rows' keys)

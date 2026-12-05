@@ -1,0 +1,24 @@
+{
+  "adapterId": "open-product-wikidata-gtin",
+  "mode": "twin",
+  "inputUrl": "https://opengtindb.org/?ean=4006381333931",
+  "expectedFetchUrl": "https://opengtindb.org/?ean=4006381333931",
+  "mockPayload": "error=0\n---\nean=4006381333931\nname=\nvendor=Acme [Tools] Co\nsubcat=Hand Tools\norigin=\n---\n",
+  "expectTitleIncludes": "OpenGTINdb Product",
+  "expectMarkdownIncludes": [
+    "4006381333931",
+    "Hand Tools"
+  ],
+  "negativeCases": [
+    {
+      "name": "opengtindb-error-5",
+      "status": 200,
+      "payload": "error=5\n---\nname=Should Not Render\n---\n"
+    },
+    {
+      "name": "no-error-line",
+      "status": 200,
+      "payload": "name=Missing Error Line\nean=4006381333931\n"
+    }
+  ]
+}

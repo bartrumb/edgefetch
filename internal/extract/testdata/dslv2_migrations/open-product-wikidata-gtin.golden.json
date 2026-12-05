@@ -1,0 +1,92 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Stabilo point 88 Fineliner 0.4mm (GTIN 4006381333931)",
+      "description": "Classic hexagonal fineliner pen.",
+      "author": "Schwan-STABILO",
+      "markdown": "# Stabilo point 88 Fineliner 0.4mm (GTIN 4006381333931)\n\n- **GTIN**: `4006381333931`\n- **Vendor / Brand**: Schwan-STABILO\n- **Category**: Bürobedarf / Schreibgeräte\n- **Origin**: Deutschland\n\n## Description\n\nClassic hexagonal fineliner pen.",
+      "records": [
+        {
+          "brand": "Schwan-STABILO",
+          "category": "Bürobedarf / Schreibgeräte",
+          "description": "Classic hexagonal fineliner pen.",
+          "gtin": "4006381333931",
+          "origin": "Deutschland",
+          "title": "Stabilo point 88 Fineliner 0.4mm"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:opengtindb-error-1",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "gtin-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OpenGTINdb Product",
+      "author": "Acme [Tools] Co",
+      "markdown": "# OpenGTINdb Product\n\n- **GTIN**: `4006381333931`\n- **Vendor / Brand**: Acme \\[Tools\\] Co\n- **Category**: Hand Tools",
+      "records": [
+        {
+          "brand": "Acme [Tools] Co",
+          "category": "Hand Tools",
+          "gtin": "4006381333931"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "gtin-only.json",
+    "case": "negative:opengtindb-error-5",
+    "ok": false
+  },
+  {
+    "fixture": "gtin-only.json",
+    "case": "negative:no-error-line",
+    "ok": false
+  },
+  {
+    "fixture": "name-invalid-gtin-field.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Widget Pro",
+      "description": "# Not a heading [see](#) and more",
+      "markdown": "# Widget Pro\n\n- **Category**: Garden\n\n## Description\n\n\\# Not a heading \\[see\\]\\(#) and more",
+      "records": [
+        {
+          "category": "Garden",
+          "description": "# Not a heading [see](#) and more",
+          "title": "Widget Pro"
+        }
+      ]
+    }
+  }
+]

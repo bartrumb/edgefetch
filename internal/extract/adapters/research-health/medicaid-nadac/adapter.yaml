@@ -54,5 +54,26 @@ htmlRoutes:
   - id: medicaid-nadac
     match:
       exactSegments: false
-    uses: legacy/medicaid_nadac_html
-    justification: "CMS Medicaid Data empty React root shell rejection guard"
+    mode: dsl_v2
+    # Was legacy/medicaid_nadac_html: dataset page, h1 > og:title > <title>, main/article/body Markdown. The unhydrated
+    # DKAN shell carries the generic "CMS Medicaid Data" title, which genericTitles rejects.
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+        genericTitles: [ "search", "cms medicaid data", "medicaid.gov" ]
+        requireVars: [ title, body ]
+      source: { kind: html }
+      vars:
+        h1: { cssText: [ "h1" ] }
+        ogTitle: { metaKeys: [ "og:title" ] }
+        docTitle: { cssText: [ "title" ] }
+        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+        desc: { metaKeys: [ "description" ] }
+        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - { label: Source, template: "data.medicaid.gov" }
+        bodyVar: body

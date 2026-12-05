@@ -130,5 +130,23 @@ htmlRoutes:
       hosts:
         - open.gsa.gov
       exactSegments: false
-    uses: legacy/gsa_site_scanning_html
-    justification: Twin-primary adapter (default.json tests GSA Site Scanning API twin); shares wave3K2ExtractPortalDocsHTML fallback helper.
+    mode: dsl_v2
+    # Was legacy/gsa_site_scanning_html: open.gsa.gov API docs page, h1 > og:title > <title>, main/article/body Markdown.
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+        genericTitles: [ "search", "site scanning", "open.gsa.gov" ]
+        requireVars: [ title, body ]
+      source: { kind: html }
+      vars:
+        h1: { cssText: [ "h1" ] }
+        ogTitle: { metaKeys: [ "og:title" ] }
+        docTitle: { cssText: [ "title" ] }
+        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - { label: Source, template: "GSA Site Scanning" }
+        bodyVar: body

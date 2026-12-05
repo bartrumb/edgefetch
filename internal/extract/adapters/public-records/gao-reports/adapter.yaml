@@ -30,5 +30,66 @@ htmlRoutes:
   - id: gao-reports
     match:
       exactSegments: false
-    uses: legacy/gao_reports_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    # Was legacy/gao_reports_html: report page, h1 > og:title > <title> minus the site suffix, GAO-YY-NNNN number from the
+    # URL + title (else the page), published date from meta (else the first ISO date in the page), main Markdown (else
+    # the meta description), and links to PDFs and other products.
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+        genericTitles: [ "search" ]
+        requireVars: [ title, content ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors:
+              css: "a[href]"
+              maxItems: 60
+              fields:
+                href: { cssAttr: { selector: ":scope", attr: href } }
+                text: { cssText: [ ":scope" ] }
+      vars:
+        h1: { cssText: [ "h1" ] }
+        ogTitle: { metaKeys: [ "og:title" ] }
+        docTitle: { cssText: [ "title" ] }
+        title:
+          coalesceVars: [ h1, ogTitle, docTitle ]
+          steps: [ { op: trimSuffix, suffix: "| U.S. GAO" }, { op: trim }, { op: trimSuffix, suffix: "- U.S. GAO" }, { op: trim } ]
+        idFromUrlTitle:
+          template: "{requestUrl} {title}"
+          steps: [ { op: regex, mode: capture, pattern: '(?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b' } ]
+        idFromPage: { regexExtract: { pattern: '(?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b' } }
+        reportId:
+          coalesceVars: [ idFromUrlTitle, idFromPage ]
+          steps: [ { op: case, case: upper } ]
+        metaDate: { metaKeys: [ "article:published_time", "dc.date" ] }
+        textDate: { regexExtract: { pattern: '(?:^|[^0-9A-Za-z_])(\d{4}-\d{2}-\d{2})', group: 1 } }
+        published: { coalesceVars: [ metaDate, textDate ] }
+        desc: { metaKeys: [ "description" ] }
+        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+        content: { coalesceVars: [ body, desc ] }
+        docLinks:
+          paths: [ "anchors[*]" ]
+          each:
+            template: "{href}"
+            whenVars: [ text ]
+            steps: [ { op: resolveUrl }, { op: regex, pattern: '(?i)\.pdf|/products/' } ]
+          dedupe: {}
+          limit: 20
+          join: "\n"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        publishedTimeVar: published
+        bullets:
+          - { label: Source, template: "U.S. Government Accountability Office (GAO)" }
+          - { label: Report Number, template: "`{reportId}`", whenVar: reportId }
+          - { label: Published, template: "{published}", whenVar: published }
+        bodyVar: content
+        linksVars: [ docLinks ]
+        recordFields:
+          title: "{title}"
+          reportId: "{reportId}"
+          published: "{published}"

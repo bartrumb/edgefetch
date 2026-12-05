@@ -29,5 +29,62 @@ htmlRoutes:
   - id: cbo
     match:
       exactSegments: false
-    uses: legacy/cbo_html
-    justification: Twin-primary adapter (default.json tests CBO RSS XML twin); HTML publication fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    # Was legacy/cbo_html: publication page, h1 > og:title > <title> minus the site suffix, /publication/{id} from the
+    # URL, published date from meta (else the first ISO date in the page), main Markdown (else the meta description),
+    # and links to PDFs and other publications.
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+        genericTitles: [ "search" ]
+        requireVars: [ title, content ]
+      source:
+        kind: html
+        html:
+          selectAll:
+            anchors:
+              css: "a[href]"
+              maxItems: 60
+              fields:
+                href: { cssAttr: { selector: ":scope", attr: href } }
+                text: { cssText: [ ":scope" ] }
+      vars:
+        h1: { cssText: [ "h1" ] }
+        ogTitle: { metaKeys: [ "og:title" ] }
+        docTitle: { cssText: [ "title" ] }
+        title:
+          coalesceVars: [ h1, ogTitle, docTitle ]
+          steps: [ { op: trimSuffix, suffix: "| Congressional Budget Office" }, { op: trim } ]
+        pubId:
+          template: "{requestUrl}"
+          steps: [ { op: regex, mode: capture, pattern: '(?i)/publication/(\d+)', group: 1 } ]
+        metaDate: { metaKeys: [ "article:published_time", "dc.date" ] }
+        textDate: { regexExtract: { pattern: '(?:^|[^0-9A-Za-z_])(\d{4}-\d{2}-\d{2})', group: 1 } }
+        published: { coalesceVars: [ metaDate, textDate ] }
+        desc: { metaKeys: [ "description" ] }
+        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+        content: { coalesceVars: [ body, desc ] }
+        docLinks:
+          paths: [ "anchors[*]" ]
+          each:
+            template: "{href}"
+            whenVars: [ text ]
+            steps: [ { op: resolveUrl }, { op: regex, pattern: '(?i)\.pdf|/publication/' } ]
+          dedupe: {}
+          limit: 20
+          join: "\n"
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        publishedTimeVar: published
+        bullets:
+          - { label: Source, template: "Congressional Budget Office (CBO)" }
+          - { label: Publication ID, template: "`{pubId}`", whenVar: pubId }
+          - { label: Published, template: "{published}", whenVar: published }
+        bodyVar: content
+        linksVars: [ docLinks ]
+        recordFields:
+          title: "{title}"
+          publicationId: "{pubId}"
+          published: "{published}"

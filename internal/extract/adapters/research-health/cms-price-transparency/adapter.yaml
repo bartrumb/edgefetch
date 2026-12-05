@@ -169,5 +169,59 @@ htmlRoutes:
   - id: cms-price-transparency
     match:
       exactSegments: false
-    uses: legacy/cms_price_transparency_html
-    justification: "Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps."
+    mode: dsl_v2
+    # Was legacy/cms_price_transparency_html: hospital price-transparency page, h1 > og:title > <title>, main Markdown
+    # and links to cms-hpt.txt / standard-charges / transparency files. The page must name the rule or its files
+    # (cms-hpt.txt, standardcharges, 45 CFR 180, transparency in coverage), or say "price transparency" next to a
+    # machine-readable file.
+    dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+          genericTitles: [ "search" ]
+          requireVars: [ title, body ]
+        source:
+          kind: html
+          html:
+            selectAll:
+              anchors:
+                css: "a[href]"
+                maxItems: 75
+                fields:
+                  href: { cssAttr: { selector: ":scope", attr: href } }
+                  text: { cssText: [ ":scope" ] }
+        vars:
+          h1: { cssText: [ "h1" ] }
+          ogTitle: { metaKeys: [ "og:title" ] }
+          docTitle: { cssText: [ "title" ] }
+          title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+          desc: { metaKeys: [ "description" ] }
+          body: { cssHtmlToMd: [ "main", "article", "body" ] }
+          mrfLinks:
+            paths: [ "anchors[*]" ]
+            each:
+              template: "{href}"
+              whenVars: [ text ]
+              steps: [ { op: resolveUrl }, { op: regex, pattern: '(?i)cms-hpt\.txt|standardcharges|transparency' } ]
+            dedupe: {}
+            limit: 25
+            join: "\n"
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          bullets:
+            - { label: Category, template: "CMS Price Transparency" }
+          bodyVar: body
+          linksVars: [ mrfLinks ]
+      variants:
+        - when: { probeContains: [ "cms-hpt.txt", "standardcharges", "45 cfr 180", "transparency in coverage" ] }
+          extract: {}
+        - when: { probeContains: [ "price transparency" ] }
+          extract:
+            guard:
+              requireAnyProbe: [ "machine-readable", "machine readable", "mrf" ]
+              rejectNegativeShell: true
+              rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+              genericTitles: [ "search" ]
+              requireVars: [ title, body ]

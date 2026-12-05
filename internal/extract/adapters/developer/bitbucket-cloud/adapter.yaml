@@ -293,5 +293,26 @@ htmlRoutes:
       hosts:
         - bitbucket.org
       exactSegments: false
-    uses: legacy/bitbucket_html
-    justification: "Live bitbucket.org serves a CSR SPA shell without extractable SSR HTML; kept on Go shared doc-prose fallback per fixture gate."
+    mode: dsl_v2
+    # Was legacy/bitbucket_html: repository page, h1 > og:title > <title>, meta description and/or the main /
+    # article / repository-directory Markdown (at least one of them).
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "the requested url was rejected", "your support id is", "captcha-delivery.com", "vercel security checkpoint", "failed to verify your browser", "scheduled maintenance", "down for maintenance", "temporarily unavailable", "packagenotfounderror", "whoops, we couldn't find that page", "no project found", "you are not authorized to access bug", "invalid bug id", "issue does not exist", "you can't view this issue", 'id="login-form"', "log in to jira", "the extension could not be found", "this item is no longer available", "item not available", "plugin not found", "module not found" ]
+        genericTitles: [ "search", "bitbucket" ]
+        requireVars: [ title, content ]
+      source: { kind: html }
+      vars:
+        h1: { cssText: [ "h1" ], sliceMax: 240 }
+        ogTitle: { metaKeys: [ "og:title" ], sliceMax: 240 }
+        docTitle: { cssText: [ "title" ], sliceMax: 240 }
+        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+        desc: { metaKeys: [ "og:description", "description" ], sliceMax: 600 }
+        main: { cssHtmlToMd: [ "main", "article", "[data-qa='repository-directory']" ] }
+        content: { coalesceVars: [ desc, main ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        introVar: desc
+        bodyVar: main

@@ -168,5 +168,43 @@ htmlRoutes:
   - id: sba-dsbs-loans
     match:
       exactSegments: false
-    uses: legacy/sba_dsbs_loans_html
-    justification: "Extracts data.sba.gov dataset HTML pages while rejecting unhydrated React <div id=\"root\"> SPA shells on search.certifications.sba.gov."
+    mode: dsl_v2
+    # Was legacy/sba_dsbs_loans_html: data.sba.gov dataset page, h1 > og:title > <title> minus "| SBA open data".
+    # An unhydrated React root on the certification search hosts (no h1, no table) never emits.
+    dslV2:
+      # The shared guard stays out of `defaults`: a `never` branch cannot inherit guard keys.
+      defaults:
+        source: { kind: html }
+        vars:
+          h1: { cssText: [ "h1" ] }
+          ogTitle: { metaKeys: [ "og:title" ] }
+          docTitle: { cssText: [ "title" ] }
+          title:
+            coalesceVars: [ h1, ogTitle, docTitle ]
+            steps: [ { op: trimSuffix, suffix: "| SBA open data" }, { op: trim } ]
+          desc: { metaKeys: [ "description" ] }
+          body: { cssHtmlToMd: [ "main", "article", "body" ] }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          bullets:
+            - { label: Source, template: "U.S. Small Business Administration (SBA)" }
+          bodyVar: body
+      variants:
+        - when: { cssExists: "h1, table" }
+          extract:
+            guard:
+              rejectNegativeShell: true
+              rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+              genericTitles: [ "search", "sba small business search", "sba open data" ]
+              requireVars: [ title, body ]
+        - when: { urlContains: "search.certifications.sba.gov", probeContains: [ '<div id="root">' ] }
+          extract: { guard: { never: true } }
+        - when: { urlContains: "dsbs.sba.gov", probeContains: [ '<div id="root">' ] }
+          extract: { guard: { never: true } }
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+        genericTitles: [ "search", "sba small business search", "sba open data" ]
+        requireVars: [ title, body ]
+      source: { kind: html }

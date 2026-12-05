@@ -334,5 +334,42 @@ htmlRoutes:
   - id: gov-wordpress-newsrooms
     match:
       exactSegments: false
-    uses: legacy/gov_wp_newsroom_html
-    justification: Twin-primary adapter (default.json tests WP REST v2 JSON twin); WordPress HTML fallback lacks dedicated HTML fixture.
+    mode: dsl_v2
+    # Was legacy/gov_wp_newsroom_html: WordPress post page, agency by host, published/modified meta, main Markdown
+    # (or the meta description when the page has no body). WooCommerce storefronts are not newsrooms.
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        genericTitles: [ "search" ]
+        rejectAnyProbe: [ "woocommerce", "wc-block", "wc-ajax", "nothing found", "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+        requireVars: [ title, content ]
+      source: { kind: html }
+      vars:
+        h1: { cssText: [ "h1" ] }
+        ogTitle: { metaKeys: [ "og:title" ] }
+        docTitle: { cssText: [ "title" ] }
+        title: { coalesceVars: [ h1, ogTitle, docTitle ] }
+        agency:
+          template: "{host}"
+          steps:
+            - op: lookup
+              map:
+                whitehouse.gov: "The White House"
+                www.whitehouse.gov: "The White House"
+                news.va.gov: "U.S. Department of Veterans Affairs (VA News)"
+                nasa.gov: "NASA"
+                www.nasa.gov: "NASA"
+              default: "Federal .gov Newsroom"
+        published: { metaKeys: [ "article:published_time", "article:modified_time" ] }
+        desc: { metaKeys: [ "description" ] }
+        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+        content: { coalesceVars: [ body, desc ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        authorVar: agency
+        publishedTimeVar: published
+        bullets:
+          - { label: Agency, template: "{agency}" }
+          - { label: Published, template: "{published}", whenVar: published }
+        bodyVar: content

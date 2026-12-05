@@ -1,0 +1,67 @@
+package extract
+
+import (
+	"net/url"
+	"strings"
+)
+
+// dispatchLegacyHTMLModeToDSLV2 runs the built-in adapter's `mode: dsl_v2` htmlRoute for a legacy HTML mode whose
+// Go formatter was migrated to DSL v2. Signed packs and older manifests can still say `uses: legacy/<mode>` on an
+// htmlRoute; keeping the mode name registered (and dispatching it here) keeps them loading and producing the same
+// output as the adapter's own route. Host matching already happened on the caller's route, so the spec runs
+// without re-matching the built-in route's hosts.
+func dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
+	m := LookupBuiltInManifest(adapterID)
+	if m == nil {
+		return nil
+	}
+	trimmedBase := strings.TrimSpace(baseURL)
+	u, err := url.Parse(trimmedBase)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil {
+		return nil
+	}
+	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
+	parts := make([]string, len(rawParts))
+	for i, rp := range rawParts {
+		if dec, dErr := url.PathUnescape(rp); dErr == nil {
+			parts[i] = dec
+		} else {
+			parts[i] = rp
+		}
+	}
+	for _, hr := range m.HTMLRoutes {
+		if hr.Mode != "dsl_v2" || hr.DSLV2 == nil {
+			continue
+		}
+		ctx := &htmlExtractContextDeclHTML{
+			u:            u,
+			baseURL:      trimmedBase,
+			host:         strings.TrimSuffix(strings.ToLower(u.Hostname()), "."),
+			path:         u.Path,
+			parts:        parts,
+			rawHTML:      rawHTML,
+			getCurrentMD: getCurrentMD,
+		}
+		id := extractorID
+		if id == "" {
+			id = hr.ID
+		}
+		if id == "" {
+			id = m.ID
+		}
+		if out := executeDSLV2HTMLRouteGo(hr, ctx, nil, id, true); out != nil {
+			return out
+		}
+	}
+	return nil
+}
+
+// registerDSLV2DispatchHTMLModes registers each migrated legacy HTML mode as a dispatcher to its adapter's dslV2 route.
+func registerDSLV2DispatchHTMLModes(modeToAdapter map[string]string) {
+	for mode, adapterID := range modeToAdapter {
+		id := adapterID
+		registerExternalHTMLModeLazyBuiltin(mode, func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
+			return dispatchLegacyHTMLModeToDSLV2(id, rawHTML, baseURL, getCurrentMD, extractorID)
+		})
+	}
+}

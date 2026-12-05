@@ -52,5 +52,27 @@ htmlRoutes:
         - www.healthcare.gov
         - healthcare.gov
       exactSegments: false
-    uses: legacy/healthcare_gov_html
-    justification: "Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback."
+    mode: dsl_v2
+    # Was legacy/healthcare_gov_html: help page, h1 > og:title > <title> minus "| HealthCare.gov", main/article/body Markdown.
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "var dd=", "var dd =", "dd={'rt'", "captcha-delivery.com", "please enable js and disable any ad blocker", "cf-mitigated", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>error 403</title>", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action", "the requested url was rejected", "your support id is" ]
+        genericTitles: [ "search", "healthcare.gov" ]
+        requireVars: [ title, body ]
+      source: { kind: html }
+      vars:
+        h1: { cssText: [ "h1" ] }
+        ogTitle: { metaKeys: [ "og:title" ] }
+        docTitle: { cssText: [ "title" ] }
+        title:
+          coalesceVars: [ h1, ogTitle, docTitle ]
+          steps: [ { op: trimSuffix, suffix: "| HealthCare.gov" }, { op: trim } ]
+        desc: { metaKeys: [ "description" ] }
+        body: { cssHtmlToMd: [ "main", "article", "body" ] }
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - { label: Source, template: "HealthCare.gov" }
+        bodyVar: body

@@ -4,6 +4,7 @@
 // `node --test a b c ...` run gives no per-file timing. Twice a CI hub job ran ~45 min until GitHub lost the runner,
 // with no log naming the file, so this guard:
 //   - kills a file's whole process tree after `fileTimeoutMs` and reports the file by name;
+//   - on POSIX, when host available memory falls below max(1 GiB, 8%), kills the in-flight file using the most;
 //   - prints a heartbeat (in-flight files, their age and, on Linux, their session RSS, plus host free memory);
 //   - on POSIX, reports and kills any process a file left running after its runner exited;
 //   - prints each file's duration and the slowest files at the end.
@@ -70,11 +71,11 @@ function killTree(pid, procs = []) {
  * @param {number} opts.fileTimeoutMs    hard wall-clock limit per file
  * @param {number} [opts.heartbeatMs]    heartbeat interval
  * @param {Array<{file: string, ms: number, status: string}>} [opts.timings] collects per-file results across passes
- * @returns {Promise<{failed: string[], timedOut: string[], leaked: string[]}>}
+ * @returns {Promise<{failed: string[], killed: string[], leaked: string[]}>}
  */
 export async function runTestFiles({ label, files, concurrency, env, fileTimeoutMs, heartbeatMs = 60_000, timings = [] }) {
   const failed = [];
-  const timedOut = [];
+  const killed = [];
   const leaked = [];
   const running = new Map();
   const passStart = Date.now();
@@ -94,6 +95,24 @@ export async function runTestFiles({ label, files, concurrency, env, fileTimeout
   }, heartbeatMs);
   heartbeat.unref();
 
+  // A runner out of memory stops answering GitHub ("lost communication") long before any timeout fires, and the
+  // kernel's OOM killer may pick the runner agent rather than the test. When available memory drops below the floor,
+  // kill the in-flight file using the most memory and name it.
+  const lowMemFloor = Number(process.env.EDGEFETCH_TEST_LOW_MEM_FLOOR_MB) * 1024 ** 2 || Math.max(GiB, totalmem() * 0.08);
+  const memWatch = setInterval(() => {
+    if (isWin || freemem() >= lowMemFloor || running.size === 0) return;
+    let worst = null;
+    for (const r of running.values()) {
+      const rssKiB = sessionProcesses(r.pid).reduce((sum, p) => sum + p.rssKiB, 0);
+      if (!worst || rssKiB > worst.rssKiB) worst = { r, rssKiB };
+    }
+    worst?.r.abort?.(
+      'LOW MEMORY',
+      `holds ${(worst.rssKiB / 1024).toFixed(0)} MiB with ${hostStats()} (floor ${(lowMemFloor / GiB).toFixed(2)} GiB)`,
+    );
+  }, 2_000);
+  memWatch.unref();
+
   const runOne = (file) =>
     new Promise((resolveRun) => {
       const name = basename(file);
@@ -108,15 +127,18 @@ export async function runTestFiles({ label, files, concurrency, env, fileTimeout
       child.stdout.on('data', (c) => chunks.push(c));
       child.stderr.on('data', (c) => chunks.push(c));
 
-      let killedForTimeout = false;
+      let killedFor = null;
       let strays = [];
-      const timer = setTimeout(() => {
-        killedForTimeout = true;
+      const abort = (reason, message) => {
+        if (killedFor) return;
+        killedFor = reason;
         const procs = sessionProcesses(child.pid);
-        console.log(`\n[test-runner] HANG: ${name} still running after ${fmtSecs(fileTimeoutMs)}; killing its process tree.`);
+        console.log(`\n[test-runner] ${reason}: ${name} ${message}; killing its process tree.`);
         for (const p of procs) console.log(`[test-runner]   pid ${p.pid} rss ${(p.rssKiB / 1024).toFixed(0)} MiB: ${p.args}`);
         killTree(child.pid, procs);
-      }, fileTimeoutMs);
+      };
+      running.get(child.pid).abort = abort;
+      const timer = setTimeout(() => abort('HANG', `still running after ${fmtSecs(fileTimeoutMs)}`), fileTimeoutMs);
 
       let exitInfo = null;
       child.on('exit', (code, signal) => {
@@ -125,7 +147,7 @@ export async function runTestFiles({ label, files, concurrency, env, fileTimeout
         // --test-force-exit ends the runner once its tests finish, but Go, workerd or browser processes a test started
         // and never reaped keep running and keep using the runner's CPU and memory (and, if they inherited the
         // runner's stdout, keep this pipe open). Kill them and name the file that left them.
-        if (!killedForTimeout) {
+        if (!killedFor) {
           strays = sessionProcesses(child.pid);
           if (strays.length > 0) killTree(child.pid, strays);
         }
@@ -142,9 +164,9 @@ export async function runTestFiles({ label, files, concurrency, env, fileTimeout
         const ms = Date.now() - start;
         const exit = exitInfo ?? { code, signal };
         let status = exit.code === 0 ? 'pass' : `FAIL (exit ${exit.code ?? exit.signal})`;
-        if (killedForTimeout) {
-          status = 'TIMEOUT';
-          timedOut.push(name);
+        if (killedFor) {
+          status = killedFor === 'HANG' ? 'TIMEOUT' : 'LOW-MEM';
+          killed.push(`${name} (${status})`);
         } else if (exit.code !== 0) {
           failed.push(name);
         }
@@ -169,9 +191,10 @@ export async function runTestFiles({ label, files, concurrency, env, fileTimeout
     await Promise.all(workers);
   } finally {
     clearInterval(heartbeat);
+    clearInterval(memWatch);
   }
   console.log(`[test-runner] ${label} done in ${fmtSecs(Date.now() - passStart)}; ${hostStats()}`);
-  return { failed, timedOut, leaked };
+  return { failed, killed, leaked };
 }
 
 export function printSlowest(timings, n = 10) {

@@ -240,14 +240,14 @@ try {
   const timings = [];
   const runPass = async (label, files, concurrency, env = childEnv) => {
     if (files.length === 0) return;
-    const { failed, timedOut, leaked } = await runTestFiles({ label, files, concurrency, env, fileTimeoutMs, timings });
+    const { failed, killed, leaked } = await runTestFiles({ label, files, concurrency, env, fileTimeoutMs, timings });
     if (leaked.length > 0) {
       console.log(`[test-runner] ${label}: file(s) that left processes running: ${leaked.join(', ')}`);
     }
-    if (failed.length > 0 || timedOut.length > 0) {
+    if (failed.length > 0 || killed.length > 0) {
       const parts = [];
       if (failed.length > 0) parts.push(`failed: ${failed.join(', ')}`);
-      if (timedOut.length > 0) parts.push(`timed out after ${fmtLimit}: ${timedOut.join(', ')}`);
+      if (killed.length > 0) parts.push(`killed (limit ${fmtLimit} or low memory): ${killed.join(', ')}`);
       throw new Error(`${label}: ${parts.join('; ')}`);
     }
   };

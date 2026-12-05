@@ -18,7 +18,7 @@ Page-key adapter extracting Shopify Hydrogen SSR __remixContext loaderData (shop
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `shopify-hydrogen` | `*` | `legacy/shopify_hydrogen_html` ([wave3StoreExtractHydrogenHTML](../../../wave3_store_addons.go#L567-L747)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Remix/Hydrogen __remixContext and Oxygen storefront GraphQL hydration payloads. |
+| `html` | `shopify-hydrogen` | `*` | `legacy/shopify_hydrogen_html` ([wave3StoreExtractHydrogenHTML](../../../wave3_store_addons.go#L552-L732)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Remix/Hydrogen __remixContext and Oxygen storefront GraphQL hydration payloads. |
 
 ## Fixtures & Testing
 

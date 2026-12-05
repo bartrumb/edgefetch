@@ -18,7 +18,7 @@ Extracts product and recurring selling-plan subscription metadata from storefron
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `recharge-bold-subscriptions` | `*` | `legacy/recharge_bold_subscriptions_html` ([wave3StoreExtractRechargeBoldHTML](../../../wave3_store_addons.go#L751-L1016)) | Migrate me: `needs-primitive:hydration-balanced-json` — Detects Recharge, Bold, Skio, Ordergroove, and Stay AI subscription widgets and interval rules. |
+| `html` | `recharge-bold-subscriptions` | `*` | `legacy/recharge_bold_subscriptions_html` ([wave3StoreExtractRechargeBoldHTML](../../../wave3_store_addons.go#L736-L1001)) | Migrate me: `needs-primitive:hydration-balanced-json` — Detects Recharge, Bold, Skio, Ordergroove, and Stay AI subscription widgets and interval rules. |
 
 ## Fixtures & Testing
 

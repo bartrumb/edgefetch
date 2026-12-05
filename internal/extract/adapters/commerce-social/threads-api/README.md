@@ -24,6 +24,8 @@ Extracts Threads profiles, posts, replies, and search results via official graph
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/threads-list.json`](./fixtures/threads-list.json)
+- [`fixtures/threads-post.json`](./fixtures/threads-post.json)
 
 ```bash
 npm --prefix hub run adapter:test -- threads-api

@@ -5,7 +5,7 @@ CMS HealthCare.gov Marketplace Plan Search (POST), States, Counties, and Plan De
 
 - **ID:** `healthcare-gov-marketplace`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `marketplace.api.healthcare.gov`, `www.healthcare.gov`, `healthcare.gov`
 
@@ -19,14 +19,18 @@ CMS HealthCare.gov Marketplace Plan Search (POST), States, Counties, and Plan De
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `healthcare-gov-marketplace#twin-0` | hosts: `marketplace.api.healthcare.gov`, prefix: `/api/v1/plans/search` | `legacy/healthcare_marketplace_json` ([wave3K2FormatHealthcareMarketplaceJSON](../../../wave3_regulators_health.go#L523-L697)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback. |
-| `twin` | `healthcare-gov-marketplace#twin-1` | prefix: `/api/v1/states` \| prefix: `/api/v1/counties/` \| prefix: `/api/v1/plans/` | `legacy/healthcare_marketplace_json` ([wave3K2FormatHealthcareMarketplaceJSON](../../../wave3_regulators_health.go#L523-L697)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback. |
+| `twin` | `healthcare-gov-marketplace#twin-0` | hosts: `marketplace.api.healthcare.gov`, prefix: `/api/v1/plans/search` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `healthcare-gov-marketplace#twin-1` | prefix: `/api/v1/states` \| prefix: `/api/v1/counties/` \| prefix: `/api/v1/plans/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `healthcare-gov-marketplace` | hosts: `www.healthcare.gov, healthcare.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/counties.json`](./fixtures/counties.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/help-page-html.json`](./fixtures/help-page-html.json)
+- [`fixtures/plan-detail.json`](./fixtures/plan-detail.json)
+- [`fixtures/plans-many.json`](./fixtures/plans-many.json)
+- [`fixtures/states.json`](./fixtures/states.json)
 
 ```bash
 npm --prefix hub run adapter:test -- healthcare-gov-marketplace

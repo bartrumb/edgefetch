@@ -5,7 +5,7 @@ Extracts U.S. Government Accountability Office RSS report feeds and product deta
 
 - **ID:** `gao-reports`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.gao.gov`, `gao.gov`
 
@@ -18,12 +18,13 @@ Extracts U.S. Government Accountability Office RSS report feeds and product deta
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gao-reports` | prefix: `/rss/` | `legacy/gao_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L395-L513)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts uppercase GAO report IDs across title+URL via regex and preserves non-trimmed 240-rune summaries in wave3K2FormatRSSXML. |
+| `twin` | `gao-reports` | prefix: `/rss/` | Pure Data (`DSL v2`, `text` twin) | - |
 | `html` | `gao-reports` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/rss-feed.json`](./fixtures/rss-feed.json)
 
 ```bash
 npm --prefix hub run adapter:test -- gao-reports

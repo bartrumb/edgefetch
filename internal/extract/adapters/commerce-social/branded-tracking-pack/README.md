@@ -18,7 +18,7 @@ Extracts hydrated Narvar, ParcelPanel, Route, Malomo, and Wonderment tracking pa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `branded-tracking-pack` | `*` | `legacy/branded_tracking_pack_html` ([wave3StoreExtractBrandedTrackingHTML](../../../wave3_store_addons.go#L1444-L1586)) | Migrate me: `needs-primitive:hydration-balanced-json` — Caps HTML DOM parsing at 256 KiB to meet <75ms latency budget on >2 MiB storefront pages. |
+| `html` | `branded-tracking-pack` | `*` | `legacy/branded_tracking_pack_html` ([wave3StoreExtractBrandedTrackingHTML](../../../wave3_store_addons.go#L1172-L1314)) | Migrate me: `needs-primitive:hydration-balanced-json` — Caps HTML DOM parsing at 256 KiB to meet <75ms latency budget on >2 MiB storefront pages. |
 
 ## Fixtures & Testing
 

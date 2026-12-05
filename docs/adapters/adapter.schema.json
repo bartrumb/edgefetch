@@ -5054,6 +5054,7 @@
               "asArray": {
                 "type": "boolean"
               },
+              "caseInsensitive": {},
               "concat": {
                 "type": "array",
                 "maxItems": 8,
@@ -5065,6 +5066,47 @@
               "dedupeBy": {},
               "filter": {
                 "$ref": "#/$defs/DslV2Filter"
+              },
+              "findArray": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "keys",
+                  "itemKeys"
+                ],
+                "properties": {
+                  "keys": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "descend": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "itemKeys": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "maxDepth": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  }
+                }
               },
               "limit": {
                 "type": "integer",
@@ -5164,6 +5206,7 @@
             "descriptionVar": {},
             "footerItalicTemplate": {},
             "footerItalicWhenVar": {},
+            "headingTemplate": {},
             "introVar": {},
             "keepEmptyRecordFields": {},
             "kvTables": {
@@ -5205,6 +5248,12 @@
                 "idField": {},
                 "nextCursorPath": {},
                 "omitFalseTruncated": {},
+                "omitTruncated": {},
+                "pageSize": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2000
+                },
                 "returnedVar": {},
                 "totalFromCollection": {},
                 "totalOnly": {
@@ -5269,6 +5318,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 2000
+                  },
+                  "limitAfterRequire": {
+                    "type": "boolean"
                   },
                   "listArrayPath": {},
                   "maxIndent": {},
@@ -6084,6 +6136,9 @@
             "$ref": "#/$defs/DslV2Condition"
           }
         },
+        "caseInsensitive": {
+          "type": "boolean"
+        },
         "field": {},
         "ignoreCase": {},
         "not": {
@@ -6150,11 +6205,13 @@
       "additionalProperties": false,
       "properties": {
         "allMetaKey": {},
+        "caseInsensitive": {},
         "coalesceVars": {},
         "collectLinks": {},
         "cssAllText": {},
         "cssAttr": {},
         "cssHtmlToMd": {},
+        "cssHtmlToMdExclude": {},
         "cssText": {},
         "currencyVar": {},
         "dedupe": {
@@ -6232,6 +6289,10 @@
                 "minimum": 0,
                 "maximum": 6
               },
+              "dedupe": {
+                "type": "boolean",
+                "description": "regex findAll: drop repeated matches (after case)."
+              },
               "default": {},
               "duration": {},
               "ellipsis": {},
@@ -6263,16 +6324,23 @@
               "maxBytes": {},
               "maxChars": {},
               "maxDepth": {},
+              "maxMatches": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4096,
+                "description": "regex findAll: raw matches scanned (default 4096)."
+              },
               "mode": {
                 "type": "string",
                 "enum": [
                   "match",
                   "capture",
                   "replace",
+                  "findAll",
                   "query",
                   "path"
                 ],
-                "description": "regex: match|capture|replace. urlEncode/urlDecode: query|path."
+                "description": "regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path."
               },
               "normalize": {
                 "type": "string",
@@ -6307,6 +6375,7 @@
                   "regex",
                   "replaceLiteral",
                   "resolveUrl",
+                  "sanitizeUntrusted",
                   "slugToTitle",
                   "split",
                   "stripFrontmatter",

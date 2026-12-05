@@ -21,8 +21,8 @@ Public Steam Store appdetails, appreviews (with HTML homepage redirect rejection
 |---|---|---|---|---|
 | `twin` | `steam-store#twin-0` | hosts: `store.steampowered.com`, equals: `/api/appdetails` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `steam-store#twin-1` | hosts: `store.steampowered.com`, `/app/{appId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `steam-store#twin-2` | hosts: `store.steampowered.com`, `/appreviews/{appId}` | `legacy/steam_store_json` ([formatAdapterDSLV2CompanionJSON](../../../wave2a_extractors.go#L375-L390)) | Migrate me: `already-expressible` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
-| `twin` | `steam-store#twin-3` | hosts: `api.steampowered.com`, prefix: `/ISteamNews/GetNewsForApp/` | `legacy/steam_store_json` ([formatAdapterDSLV2CompanionJSON](../../../wave2a_extractors.go#L375-L390)) | Migrate me: `already-expressible` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
+| `twin` | `steam-store#twin-2` | hosts: `store.steampowered.com`, `/appreviews/{appId}` | `legacy/steam_store_json` ([formatAdapterDSLV2CompanionJSONParams](../../../wave2a_extractors.go#L381-L396)) | Migrate me: `already-expressible` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
+| `twin` | `steam-store#twin-3` | hosts: `api.steampowered.com`, prefix: `/ISteamNews/GetNewsForApp/` | `legacy/steam_store_json` ([formatAdapterDSLV2CompanionJSONParams](../../../wave2a_extractors.go#L381-L396)) | Migrate me: `already-expressible` — Multi-endpoint Steam formatter where route[3] (api.steampowered.com) is disallowed by robots.txt (Disallow: /) and emits typed platforms/price records. |
 | `html` | `steam-store` | hosts: `store.steampowered.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

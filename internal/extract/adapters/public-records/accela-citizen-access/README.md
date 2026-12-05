@@ -5,7 +5,7 @@ Strictly read-only GET HTML extractor for Accela Citizen Access permit and licen
 
 - **ID:** `accela-citizen-access`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `aca-prod.accela.com`
@@ -18,11 +18,13 @@ Strictly read-only GET HTML extractor for Accela Citizen Access permit and licen
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `accela-citizen-access` | `*` | `legacy/accela_html` ([wave3GovExtractAccelaHTML](../../../wave3_gov.go#L1488-L1588)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `accela-citizen-access` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/permit-number-only.json`](./fixtures/permit-number-only.json)
+- [`fixtures/permit-type-only.json`](./fixtures/permit-type-only.json)
 
 ```bash
 npm --prefix hub run adapter:test -- accela-citizen-access

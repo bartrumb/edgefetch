@@ -5,7 +5,7 @@ Extracts npm bundle minified/gzip sizes and install size metrics from bundlephob
 
 - **ID:** `bundlephobia-packagephobia`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `bundlephobia.com`, `packagephobia.com`
 
@@ -21,14 +21,16 @@ Extracts npm bundle minified/gzip sizes and install size metrics from bundlephob
 | `twin` | `bundlephobia-packagephobia#twin-0` | hosts: `bundlephobia.com`, equals: `/api/size`, query: `package` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `bundlephobia-packagephobia#twin-1` | hosts: `bundlephobia.com`, prefix: `/package/`, `/package/{pkg...}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `bundlephobia-packagephobia#twin-2` | hosts: `packagephobia.com`, equals: `/v2/api.json` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bundlephobia-packagephobia` | hosts: `bundlephobia.com, packagephobia.com` | `legacy/bundle_packagephobia_html` ([wave3DevExtractBundlePackagephobiaHTML](../../../wave3_dev_infra.go#L2451-L2481)) | Migrate me: `needs-primitive:hydration-balanced-json` — No recorded fixture; bundlephobia.com serves CSR SPA shell and packagephobia.com/robots.txt returned HTTP 429 |
+| `html` | `bundlephobia-packagephobia` | hosts: `bundlephobia.com, packagephobia.com` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/bundlephobia-page-html.json`](./fixtures/bundlephobia-page-html.json)
 - [`fixtures/bundlephobia-page-twin.json`](./fixtures/bundlephobia-page-twin.json)
 - [`fixtures/bundlephobia-scoped-large.json`](./fixtures/bundlephobia-scoped-large.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/packagephobia-api.json`](./fixtures/packagephobia-api.json)
+- [`fixtures/packagephobia-page-html.json`](./fixtures/packagephobia-page-html.json)
 - [`fixtures/packagephobia-publish-only.json`](./fixtures/packagephobia-publish-only.json)
 
 ```bash

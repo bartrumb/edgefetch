@@ -19,9 +19,9 @@ Extracts data.medicaid.gov NADAC drug pricing DKAN metastore datasets, datastore
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `medicaid-nadac#twin-0` | prefix: `/api/1/metastore/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L1262-L1432)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
-| `twin` | `medicaid-nadac#twin-1` | prefix: `/api/1/datastore/query/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L1262-L1432)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
-| `twin` | `medicaid-nadac#twin-2` | `/dataset/{datasetId}` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L1262-L1432)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
+| `twin` | `medicaid-nadac#twin-0` | prefix: `/api/1/metastore/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L936-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
+| `twin` | `medicaid-nadac#twin-1` | prefix: `/api/1/datastore/query/` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L936-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
+| `twin` | `medicaid-nadac#twin-2` | `/dataset/{datasetId}` | `legacy/medicaid_nadac_json` ([wave3K2FormatMedicaidDKANJSON](../../../wave3_regulators_health.go#L936-L1106)) | Migrate me: `needs-primitive:multi-shape-dispatch` — dual DKAN metastore schema + dynamic-column datastore row table formatting |
 | `html` | `medicaid-nadac` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

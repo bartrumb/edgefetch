@@ -23,6 +23,8 @@ Extracts Beehiiv v2 publication/post feeds on api.beehiiv.com (BEEHIIV_API_KEY) 
 
 ## Fixtures & Testing
 
+- [`fixtures/beehiiv-post.json`](./fixtures/beehiiv-post.json)
+- [`fixtures/beehiiv-posts.json`](./fixtures/beehiiv-posts.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

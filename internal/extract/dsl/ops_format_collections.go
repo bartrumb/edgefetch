@@ -1627,7 +1627,18 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			cur = capScalarOutput(convertHTMLScalarToMarkdown(ScalarToString(cur), origURL, opts))
 
 		case "regex":
-			cur = evalRegexStep(ScalarToString(cur), st)
+			if st.Mode == "findAll" {
+				if found := evalRegexFindAll(ScalarToString(cur), st); found != nil {
+					cur = found
+				} else {
+					cur = ""
+				}
+			} else {
+				cur = evalRegexStep(ScalarToString(cur), st)
+			}
+
+		case "sanitizeUntrusted":
+			cur = evalSanitizeUntrustedStep(ScalarToString(cur), opts.Sanitizer)
 
 		case "math":
 			cur = evalMathStep(ScalarToString(cur), st, varLookup)
@@ -2002,7 +2013,11 @@ func evalStage2Var(
 	}
 
 	if spec.LenOf != "" {
-		val = lenOfValue(GetByDotPath(activeObj, spec.LenOf))
+		lv := GetByDotPath(activeObj, spec.LenOf)
+		if lv == nil && spec.CaseInsensitive {
+			lv = GetByDotPathFold(activeObj, spec.LenOf)
+		}
+		val = lenOfValue(lv)
 	} else if spec.Literal != "" {
 		val = spec.Literal
 	} else if spec.Template != "" {
@@ -2188,9 +2203,18 @@ func evalStage2Var(
 				}
 			}
 		}
-		if val == "" && len(spec.Paths) > 0 {
+		// P15: with caseInsensitive, a second pass retries every path with case-insensitive keys.
+		pathPasses := 1
+		if spec.CaseInsensitive {
+			pathPasses = 2
+		}
+		for pass := 0; pass < pathPasses && val == "" && !hasRawSelected && len(spec.Paths) > 0; pass++ {
+			getPath := GetByDotPath
+			if pass == 1 {
+				getPath = GetByDotPathFold
+			}
 			for _, p := range spec.Paths {
-				raw := GetByDotPath(activeObj, p)
+				raw := getPath(activeObj, p)
 				if raw != nil && PathHasFanOut(p) && !varKeepsFanOutList(spec) {
 					raw = FirstNonEmptyPathValue(raw) // P5: a fan-out in `paths` yields its first non-empty value
 				}

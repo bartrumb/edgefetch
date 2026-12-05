@@ -1,0 +1,36 @@
+{
+  "adapterId": "rebuy-searchanise",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://rebuyengine.com/api/v1/products/recommended?key=0000example0000&limit=3",
+  "expectedFetchUrl": "https://rebuyengine.com/api/v1/products/recommended?key=0000example0000&limit=3",
+  "mockPayload": "{\"data\":[{\"id\":7001,\"title\":\"Daily Greens\",\"vendor\":\"Example Wellness\",\"variants\":[{\"price\":\"29.00\",\"sku\":\"EW-GRN-1\"}],\"url\":\"/products/daily-greens\"},{\"id\":7002,\"product_id\":\"p-7002\",\"title\":\"Sleep Gummies [Berry]\",\"sku\":\"EW-SLP-2\",\"price\":19.5,\"link\":\"https://example-wellness.com/products/sleep\"},{\"id\":7003,\"title\":\"\"},{\"id\":7004,\"title\":\"Bundle\",\"variants\":[{\"price\":\"free\"}]}]}",
+  "expectTitleIncludes": "Rebuy Product Recommendations",
+  "expectMarkdownIncludes": [
+    "Daily Greens",
+    "EW-GRN-1",
+    "Sleep Gummies"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "invalid-message",
+      "payload": "{\"message\":\"Invalid key\",\"data\":[{\"title\":\"x\"}]}"
+    },
+    {
+      "name": "no-items",
+      "payload": "{\"data\":[],\"products\":[]}"
+    }
+  ]
+}

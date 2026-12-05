@@ -1,0 +1,149 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Searchanise Product Search",
+      "markdown": "# Searchanise Product Search (318 items)\n\n| Product | SKU | Price | Vendor |\n|---|---|---|---|\n| [Liquid Chlorophyll Drops](https://www.maryruthorganics.com/products/chlorophyll) | MR-CHL-01 | 24.95 | MaryRuth Organics |\n| [Liquid Morning Multivitamin](https://www.maryruthorganics.com/products/multivitamin) | MR-MLT-02 | 39.95 | MaryRuth Organics |",
+      "links": [
+        "https://www.maryruthorganics.com/products/chlorophyll",
+        "https://www.maryruthorganics.com/products/multivitamin"
+      ],
+      "records": [
+        {
+          "id": "901",
+          "price": "24.95",
+          "sku": "MR-CHL-01",
+          "title": "Liquid Chlorophyll Drops",
+          "url": "https://www.maryruthorganics.com/products/chlorophyll",
+          "vendor": "MaryRuth Organics"
+        },
+        {
+          "id": "902",
+          "price": "39.95",
+          "sku": "MR-MLT-02",
+          "title": "Liquid Morning Multivitamin",
+          "url": "https://www.maryruthorganics.com/products/multivitamin",
+          "vendor": "MaryRuth Organics"
+        }
+      ],
+      "total": 318,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:invalid-api-key-json",
+    "ok": false
+  },
+  {
+    "fixture": "rebuy-data.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Rebuy Product Recommendations",
+      "markdown": "# Rebuy Product Recommendations (4 items)\n\n| Product | SKU | Price | Vendor |\n|---|---|---|---|\n| [Daily Greens](https://rebuyengine.com/products/daily-greens) | EW-GRN-1 | 29.00 | Example Wellness |\n| [Sleep Gummies \\[Berry\\]](https://example-wellness.com/products/sleep) | EW-SLP-2 | 19.50 | - |\n| Bundle | - | - | - |",
+      "links": [
+        "https://rebuyengine.com/products/daily-greens",
+        "https://example-wellness.com/products/sleep"
+      ],
+      "records": [
+        {
+          "id": "7001",
+          "price": "29.00",
+          "sku": "EW-GRN-1",
+          "title": "Daily Greens",
+          "url": "https://rebuyengine.com/products/daily-greens",
+          "vendor": "Example Wellness"
+        },
+        {
+          "id": "p-7002",
+          "price": "19.50",
+          "sku": "EW-SLP-2",
+          "title": "Sleep Gummies [Berry]",
+          "url": "https://example-wellness.com/products/sleep"
+        },
+        {
+          "id": "7004",
+          "title": "Bundle"
+        }
+      ],
+      "total": 4,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "rebuy-data.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "rebuy-data.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "rebuy-data.json",
+    "case": "negative:invalid-message",
+    "ok": false
+  },
+  {
+    "fixture": "rebuy-data.json",
+    "case": "negative:no-items",
+    "ok": false
+  },
+  {
+    "fixture": "rebuy-products.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Rebuy Product Recommendations",
+      "markdown": "# Rebuy Product Recommendations (1 items)\n\n| Product | SKU | Price | Vendor |\n|---|---|---|---|\n| [Travel Pouch](https://example-goods.com/products/pouch) | - | 12.00 | Example Goods |",
+      "links": [
+        "https://example-goods.com/products/pouch"
+      ],
+      "records": [
+        {
+          "id": "8001",
+          "price": "12.00",
+          "title": "Travel Pouch",
+          "url": "https://example-goods.com/products/pouch",
+          "vendor": "Example Goods"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "rebuy-products.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "rebuy-products.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

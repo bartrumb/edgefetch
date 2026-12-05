@@ -31,8 +31,94 @@ routes:
       maxBytes: 2097152
       requires_page_key_opt_in: true
       auth_mode: page-key
-    uses: legacy/shopify_filter_apps_json
-    justification: "Multi-vendor Boost/Fast Simon/Globo filter formatter emitting compact |---|---| table separators, facet summaries, and nil truncated pointer."
+    # Was legacy/shopify_filter_apps_json (Boost Commerce, Fast Simon, Globo): products table, total from
+    # total_product / total / totalProducts when it is at least the product count, and the filter facets.
+    dslV2:
+      guard:
+        rejectJsonError: true
+        rejectWhen:
+          - { field: message, op: matches, value: '(?i)403|forbidden|unauthorized' }
+          - field: status
+            op: in
+            ignoreCase: true
+            values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ]
+      source: { kind: json }
+      collections:
+        products:
+          arrayPath: products
+          limit: 30
+        titled:
+          arrayPath: products
+          filter: { all: [ { field: title, op: truthy } ] }
+        facets:
+          arrayPaths: [ filter.options, filters ]
+          limit: 12
+      vars:
+        nProducts: { lenOf: products }
+        t1: { paths: [ total_product ], steps: [ { op: when, when: { op: gte, valueVar: nProducts }, else: "" } ] }
+        t2: { paths: [ total ], steps: [ { op: when, when: { op: gte, valueVar: nProducts }, else: "" } ] }
+        t3: { paths: [ totalProducts ], steps: [ { op: when, when: { op: gte, valueVar: nProducts }, else: "" } ] }
+        total:
+          coalesceVars: [ t1, t2, t3, nProducts ]
+          steps: [ { op: regex, mode: capture, pattern: '^\d+' } ]
+        shown: { lenOf: titled }
+        # Non-empty when at least one facet has a label; the heading block renders only then.
+        anyFacet: { paths: [ facets ], each: { paths: [ label, title, filterOptionId ], trim: true }, join: " " }
+        facetHeading: { literal: "## Filter Facets", markdownFormatted: true }
+      emit:
+        titleTemplate: "Shopify Filter Catalog"
+        headingTemplate: "Shopify Filter Catalog ({total} products)"
+        sections:
+          - arrayPath: products
+            requireItemVar: title
+            failIfEmptyRows: true
+            tableSeparator: compact
+            collectLinkVars: [ url ]
+            itemVars:
+              title: { paths: [ title ], trim: true, sliceMax: 200 }
+              id: { paths: [ id ], trim: true, sliceMax: 64 }
+              handle: { paths: [ handle ], trim: true, sliceMax: 140 }
+              vendor: { paths: [ vendor ], trim: true, sliceMax: 120 }
+              ptype: { paths: [ product_type ], trim: true, sliceMax: 100 }
+              p1: { paths: [ price_min ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '^[$€£¥]+', to: '' }, { op: replaceLiteral, from: ',', to: '' }, { op: trim }, { op: regex, pattern: '^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$' }, { op: formatNumber, number: { decimals: 2 } } ] }
+              p2: { paths: [ price ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '^[$€£¥]+', to: '' }, { op: replaceLiteral, from: ',', to: '' }, { op: trim }, { op: regex, pattern: '^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$' }, { op: formatNumber, number: { decimals: 2 } } ] }
+              p3: { paths: [ price_max ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '^[$€£¥]+', to: '' }, { op: replaceLiteral, from: ',', to: '' }, { op: trim }, { op: regex, pattern: '^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$' }, { op: formatNumber, number: { decimals: 2 } } ] }
+              price: { coalesceVars: [ p1, p2, p3 ] }
+              avail:
+                paths: [ available ]
+                steps: [ { op: lookup, map: { "true": "In Stock", "false": "Out of Stock" } } ]
+              url: { paths: [ url ], trim: true, steps: [ { op: resolveUrl } ] }
+            columns:
+              - { header: Product, template: "[{title}]({url})", strictHttpsLink: true }
+              - { header: Vendor, template: "{vendor}" }
+              - { header: Type, template: "{ptype}" }
+              - { header: Price, template: "{price}" }
+              - { header: Availability, template: "{avail}" }
+            keepEmptyRecordFields: true
+            recordFields: { id: "{id}", title: "{title}", handle: "{handle}", vendor: "{vendor}", price: "{price}", availability: "{avail}", url: "{url}" }
+            recordTypes:
+              vendor: { omitEmpty: true }
+              price: { omitEmpty: true }
+              availability: { omitEmpty: true }
+              url: { omitEmpty: true }
+          - textVar: facetHeading
+            whenVar: anyFacet
+          - arrayPath: facets
+            requireItemVar: label
+            itemVars:
+              label:
+                coalesceVars: [ l1, l2, l3 ]
+              l1: { paths: [ label ], trim: true, sliceMax: 80 }
+              l2: { paths: [ title ], trim: true, sliceMax: 80 }
+              l3: { paths: [ filterOptionId ], trim: true, sliceMax: 80 }
+              vals:
+                paths: [ values ]
+                each: { paths: [ key, label ], trim: true, sliceMax: 60 }
+                limit: 8
+                join: ", "
+              valsPart: { template: ": {vals}", whenVars: [ vals ] }
+            itemTemplate: "**{label}**{valsPart}"
+        pagination: { totalVar: total, returnedVar: shown, omitTruncated: true }
 
 htmlRoutes:
   - id: shopify-filter-apps

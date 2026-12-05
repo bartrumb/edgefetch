@@ -2141,6 +2141,7 @@ func (sc *packTemplateScanner) scanDSLV2Spec(scope string, spec dsl.Spec, depth 
 		val  string
 	}{
 		{"titleTemplate", em.TitleTemplate},
+		{"headingTemplate", em.HeadingTemplate},
 		{"titleFallbackTemplate", em.TitleFallbackTemplate},
 		{"descriptionTemplate", em.DescriptionTemplate},
 		{"authorTemplate", em.AuthorTemplate},

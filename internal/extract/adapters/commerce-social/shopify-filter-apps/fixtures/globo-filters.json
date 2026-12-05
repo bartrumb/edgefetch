@@ -1,0 +1,36 @@
+{
+  "adapterId": "shopify-filter-apps",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://filter.globo.io/api/filter?shop=example-store.myshopify.com",
+  "expectedFetchUrl": "https://filter.globo.io/api/filter?shop=example-store.myshopify.com",
+  "mockPayload": "{\"total\":1,\"totalProducts\":40,\"products\":[{\"id\":\"g-1\",\"title\":\"Trail Runner [V2]\",\"handle\":\"trail-runner-v2\",\"vendor\":\"Acme Outdoor\",\"product_type\":\"Shoes\",\"price\":\"129.5\",\"available\":false,\"url\":\"https://example-store.myshopify.com/products/trail-runner-v2\"},{\"id\":\"g-2\",\"title\":\"Camp Mug\",\"handle\":\"camp-mug\",\"price_max\":18,\"available\":\"yes\"},{\"id\":\"g-3\",\"title\":\"\",\"handle\":\"untitled\"},\"skip-me\",{\"id\":\"g-4\",\"title\":\"Rain Shell\",\"vendor\":\"Acme & Co\",\"price_min\":\"n/a\",\"price\":-5,\"price_max\":89.999,\"url\":\"javascript:alert(1)\"}],\"filters\":[{\"title\":\"Size\",\"values\":[{\"label\":\"S\"},{\"key\":\"M\"},{\"label\":\"\"},{\"key\":\"L\"}]},{\"filterOptionId\":\"pf_t_color\",\"values\":[]},{\"label\":\"\"}]}",
+  "expectTitleIncludes": "Shopify Filter Catalog",
+  "expectMarkdownIncludes": [
+    "Trail Runner",
+    "Camp Mug",
+    "Filter Facets"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-products",
+      "payload": "{\"products\":[]}"
+    },
+    {
+      "name": "forbidden-message",
+      "payload": "{\"message\":\"Unauthorized shop\",\"products\":[{\"title\":\"x\"}]}"
+    }
+  ]
+}

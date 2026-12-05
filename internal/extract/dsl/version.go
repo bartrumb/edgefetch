@@ -284,6 +284,9 @@ func ValidatePagination(pg *PaginationSpec) string {
 	if len(pg.TruncatedVar) > 64 {
 		return "pagination.truncatedVar must be a var name of 1..64 chars"
 	}
+	if pg.OmitTruncated && (pg.TruncatedVar != "" || pg.OmitFalseTruncated || pg.CursorMode != "" || pg.TotalOnly) {
+		return "pagination.omitTruncated " + OmitTruncatedErr
+	}
 	if !pg.TotalOnly {
 		return ""
 	}

@@ -57,6 +57,9 @@ type SanitizerHooks struct {
 	SanitizeMarkdown func(md string) string
 	// IsSafePublicHTTPSURL validates candidate URLs for `Links[]` and public feed URL checks.
 	IsSafePublicHTTPSURL func(rawURL string) bool
+	// SanitizeUntrustedMarkdown is the full scraped-Markdown sanitizer used by the P17 `sanitizeUntrusted` step,
+	// whatever the route's own Markdown sanitizer is. Nil falls back to escaping raw HTML outside code fences.
+	SanitizeUntrustedMarkdown func(md string) string
 }
 
 // Input provides the fetched payload, URL context, and route parameters to Execute.
@@ -469,7 +472,10 @@ type RegexExtractSpec struct {
 // VarSpec extracts and transforms a Stage 2 variable across ANY Stage 1 source.
 type VarSpec struct {
 	// Value selectors (work across JSON, Hydration, XML, CSV, and HTML Embedded/JSON-LD):
-	Paths                  []string             `json:"paths,omitempty"`
+	Paths []string `json:"paths,omitempty"`
+	// CaseInsensitive (PRIMITIVES-RFC P15) retries `paths` and `lenOf` with case-insensitive object keys
+	// (GetByDotPathFold) after every path missed with exact keys.
+	CaseInsensitive        bool                 `json:"caseInsensitive,omitempty"`
 	LenOf                  string               `json:"lenOf,omitempty"` // P2: element count of an array / key count of an object at this path
 	CoalesceVars           []string             `json:"coalesceVars,omitempty"`
 	Literal                string               `json:"literal,omitempty"`
@@ -568,7 +574,8 @@ type StepSpec struct {
 	//   "formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 	//   "count", "sum",
 	//   "regex", "math", "joinNonEmpty", "urlEncode", "urlDecode" (PRIMITIVES-RFC P2, ops_scalar.go),
-	//   "checkDigit" (PRIMITIVES-RFC P8, ops_scalar.go)
+	//   "checkDigit" (PRIMITIVES-RFC P8, ops_scalar.go),
+	//   "sanitizeUntrusted" (PRIMITIVES-RFC P17, ops_scalar.go)
 	Op string `json:"op"`
 
 	// Path / parseJson options:
@@ -600,12 +607,16 @@ type StepSpec struct {
 	Else       string            `json:"else,omitempty"`
 
 	// PRIMITIVES-RFC P2 scalar ops (regex, math, joinNonEmpty, urlEncode/urlDecode); see ops_scalar.go.
-	Pattern  string   `json:"pattern,omitempty"`  // regex: RE2, <= MaxRegexPatternBytes
-	Mode     string   `json:"mode,omitempty"`     // regex: match|capture|replace; urlEncode/urlDecode: query|path
-	Group    int      `json:"group,omitempty"`    // regex capture group (0 = whole match)
-	Fn       string   `json:"fn,omitempty"`       // math: max|min|add|sub|mul|div|round|abs
-	Args     []string `json:"args,omitempty"`     // math operands: templates, or "." for the current value
-	Decimals *int     `json:"decimals,omitempty"` // math: fixed output decimals 0..6
+	Pattern string `json:"pattern,omitempty"` // regex: RE2, <= MaxRegexPatternBytes
+	Mode    string `json:"mode,omitempty"`    // regex: match|capture|replace; urlEncode/urlDecode: query|path
+	Group   int    `json:"group,omitempty"`   // regex capture group (0 = whole match)
+	// PRIMITIVES-RFC P14 regex `mode: findAll`: Dedupe drops repeated matches (after `case`), MaxMatches caps
+	// the raw matches scanned (default and max MaxRegexReplacements); `limit` caps the matches kept.
+	Dedupe     bool     `json:"dedupe,omitempty"`
+	MaxMatches int      `json:"maxMatches,omitempty"`
+	Fn         string   `json:"fn,omitempty"`       // math: max|min|add|sub|mul|div|round|abs
+	Args       []string `json:"args,omitempty"`     // math operands: templates, or "." for the current value
+	Decimals   *int     `json:"decimals,omitempty"` // math: fixed output decimals 0..6
 
 	// PRIMITIVES-RFC P8 checkDigit (ops_scalar.go).
 	Scheme    string `json:"scheme,omitempty"`    // gtin | isbn10 | isbn13 | issn | luhn
@@ -724,6 +735,9 @@ type CollectionPipelineSpec struct {
 	// version arrays can be filtered, sorted and limited. Object elements stay rows; null and nested
 	// arrays are skipped.
 	ScalarRows bool `json:"scalarRows,omitempty"`
+	// CaseInsensitive (PRIMITIVES-RFC P15) retries every `arrayPath` / `arrayPaths` candidate with
+	// case-insensitive object keys (GetByDotPathFold) after all of them missed with exact keys.
+	CaseInsensitive bool `json:"caseInsensitive,omitempty"`
 	// Unnest flattens `parent[].child[]` into child rows that carry selected parent fields
 	// (`<= MaxUnnestStages` stages, depth 1 per stage).
 	Unnest []UnnestSpec `json:"unnest,omitempty"`
@@ -813,7 +827,11 @@ type GroupBySpec struct {
 
 // EmitSpec configures Stage 3 presentation blocks, records, links, and pagination.
 type EmitSpec struct {
-	TitleTemplate         string `json:"titleTemplate,omitempty"`
+	TitleTemplate string `json:"titleTemplate,omitempty"`
+	// HeadingTemplate (PRIMITIVES-RFC P16) is the text of the `# ` heading when it differs from the document
+	// title. When it expands to a non-empty string it replaces the title in the H1 (escaped and sanitized like
+	// the title); doc.Title is unchanged. `{_returned}` / `{_total}` work as in titleTemplate.
+	HeadingTemplate       string `json:"headingTemplate,omitempty"`
 	TitleWhenVar          string `json:"titleWhenVar,omitempty"`
 	TitleFallbackTemplate string `json:"titleFallbackTemplate,omitempty"`
 	AllowEmptyTitle       bool   `json:"allowEmptyTitle,omitempty"` // true for DOM HTML routes that omit title when body starts with H1
@@ -994,9 +1012,12 @@ type PaginationSpec struct {
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`
-	NextCursorPath      string `json:"nextCursorPath,omitempty"`
-	CursorMode          string `json:"cursorMode,omitempty"` // "" | "id" | "offset" | "path"
-	IDField             string `json:"idField,omitempty"`
+	// OmitTruncated (PRIMITIVES-RFC P16) reports Total and Returned but never Truncated (nor the derived cursor),
+	// for legacy documents that carried no truncation flag. See ValidatePagination for the exclusions.
+	OmitTruncated  bool   `json:"omitTruncated,omitempty"`
+	NextCursorPath string `json:"nextCursorPath,omitempty"`
+	CursorMode     string `json:"cursorMode,omitempty"` // "" | "id" | "offset" | "path"
+	IDField        string `json:"idField,omitempty"`
 }
 
 // ── Shared Bounded Value Navigation Helpers ─────────────────────────────────────────────────────
@@ -1098,10 +1119,36 @@ func firstSortedKeyValue(m map[string]any) any {
 //     MaxPathFanOuts fan-outs are honoured per path (deeper ones yield nil).
 //   - `*` as a map segment: the value of the first key in sorted order (a literal `"*"` key wins).
 func GetByDotPath(root any, dotPath string) any {
-	return getByDotPath(root, dotPath, 0)
+	return getByDotPath(root, dotPath, 0, false)
 }
 
-func getByDotPath(root any, dotPath string, fanOuts int) any {
+// GetByDotPathFold is GetByDotPath with PRIMITIVES-RFC P15 case-insensitive object keys: a map segment
+// resolves to its exact key when present, else to the lexicographically smallest key that matches it under
+// Unicode simple case folding (strings.EqualFold), so the result never depends on map iteration order. Each
+// segment costs O(keys); array indexes and `[*]` fan-outs behave as in GetByDotPath.
+func GetByDotPathFold(root any, dotPath string) any {
+	return getByDotPath(root, dotPath, 0, true)
+}
+
+// foldKeyLookup returns m[key], else the value of the smallest key EqualFold to key (P15).
+func foldKeyLookup(m map[string]any, key string) (any, bool) {
+	if v, ok := m[key]; ok {
+		return v, true
+	}
+	best := ""
+	found := false
+	for k := range m {
+		if strings.EqualFold(k, key) && (!found || k < best) {
+			best, found = k, true
+		}
+	}
+	if !found {
+		return nil, false
+	}
+	return m[best], true
+}
+
+func getByDotPath(root any, dotPath string, fanOuts int, fold bool) any {
 	if dotPath == "" || root == nil {
 		return root
 	}
@@ -1130,7 +1177,7 @@ func getByDotPath(root any, dotPath string, fanOuts int) any {
 				return nil
 			}
 			if idxStr == "*" {
-				return fanOutPath(arr, dotPath[i:], fanOuts)
+				return fanOutPath(arr, dotPath[i:], fanOuts, fold)
 			}
 			idx, okIdx := resolvePathIndex(idxStr, len(arr))
 			if !okIdx {
@@ -1147,6 +1194,9 @@ func getByDotPath(root any, dotPath string, fanOuts int) any {
 		switch typed := cur.(type) {
 		case map[string]any:
 			if v, has := typed[seg]; has || seg != "*" {
+				if !has && fold {
+					v, _ = foldKeyLookup(typed, seg)
+				}
 				cur = v
 			} else {
 				cur = firstSortedKeyValue(typed)
@@ -1165,7 +1215,7 @@ func getByDotPath(root any, dotPath string, fanOuts int) any {
 }
 
 // fanOutPath resolves rest against every element of arr and flattens one level (PRIMITIVES-RFC P5 `[*]`).
-func fanOutPath(arr []any, rest string, fanOuts int) any {
+func fanOutPath(arr []any, rest string, fanOuts int, fold bool) any {
 	if fanOuts >= MaxPathFanOuts {
 		return nil
 	}
@@ -1174,7 +1224,7 @@ func fanOutPath(arr []any, rest string, fanOuts int) any {
 		if len(out) >= MaxPathFanOutResults {
 			break
 		}
-		v := getByDotPath(el, rest, fanOuts+1)
+		v := getByDotPath(el, rest, fanOuts+1, fold)
 		if v == nil {
 			continue
 		}

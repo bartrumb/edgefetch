@@ -83,12 +83,6 @@ var wave3StoreNegShellOpts = waveNegativeShellOpts{
 	},
 }
 
-var wave3StoreJSONErrOpts = waveJSONErrorOpts{
-	CheckStatusFailWords: true,
-}
-
-var wave3StoreFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3StoreMaxRecords}
-
 func registerBuiltinHTMLModesWave3StoreAddons() {
 	for _, mode := range []string{
 		"shopify_filter_apps_html",
@@ -267,22 +261,15 @@ func FormatWave3StoreAddonsJSONDoc(mode string, raw []byte, params map[string]st
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}
-	parsed, ok := decodeJSONWithNumbers(payload)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
+	// Both modes migrated to the adapters' JSON dslV2 routes (PRIMITIVES-RFC P16 headingTemplate). The mode
+	// names stay so packs and manifests that still say `uses: legacy/<mode>` validate.
 	switch mode {
 	case "shopify_filter_apps_json":
-		doc, handled = wave3StoreFormatFilterAppsJSON(parsed, origURL)
+		return formatAdapterDSLV2CompanionJSON("shopify-filter-apps", payload, origURL)
 	case "rebuy_searchanise_json":
-		doc, handled = wave3StoreFormatRebuySearchaniseJSON(parsed, origURL)
+		return formatAdapterDSLV2CompanionJSON("rebuy-searchanise", payload, origURL)
 	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3StoreFinalizeOpts), true
+	return nil, false
 }
 
 // FormatWave3StoreAddonsJSONMode formats a Category I JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -299,8 +286,6 @@ func FormatWave3StoreAddonsJSONMode(mode string, raw []byte, params map[string]s
 }
 
 // ── Shared Hygiene & Validation Helpers ─────────────────────────────────────────────────────────
-
-func wave3StoreIntPtr(v int) *int { return &v }
 
 func wave3StorePlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(v, maxLen)
@@ -1017,264 +1002,7 @@ func wave3StoreExtractRechargeBoldHTML(rawHTML, baseURL, extractorID string) *De
 
 // ── #265: Shopify Filter Apps (Boost Commerce / Globo) JSON Formatter ───────────────────────────
 
-func wave3StoreFormatFilterAppsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	root := waveCommonAsMap(parsed)
-	if root == nil || waveCommonIsJSONError(root, &wave3StoreJSONErrOpts) {
-		return nil, false
-	}
-	// Boost Commerce 403 shape: {"message":"403 Forbidden: "}
-	if msg := strings.ToLower(wave3StorePlain(root["message"], 120)); strings.Contains(msg, "403") || strings.Contains(msg, "forbidden") || strings.Contains(msg, "unauthorized") {
-		return nil, false
-	}
-
-	products := wave3StoreAsSlice(root["products"])
-	if len(products) == 0 {
-		return nil, false
-	}
-
-	totalCount := len(products)
-	for _, tk := range []string{"total_product", "total", "totalProducts"} {
-		if f, okF := jsonValueToFloat(root[tk]); okF && f >= float64(len(products)) {
-			totalCount = int(f)
-			break
-		}
-	}
-
-	var rows []string
-	var recs []map[string]any
-	var links []string
-	seenLinks := map[string]bool{}
-
-	for i, rawP := range products {
-		if i >= wave3StoreMaxRecords {
-			break
-		}
-		pm := waveCommonAsMap(rawP)
-		if pm == nil {
-			continue
-		}
-		title := wave3StorePlain(pm["title"], 200)
-		if title == "" {
-			continue
-		}
-		handle := wave3StorePlain(pm["handle"], 140)
-		vendor := wave3StorePlain(pm["vendor"], 120)
-		ptype := wave3StorePlain(pm["product_type"], 100)
-		priceStr := ""
-		for _, pk := range []string{"price_min", "price", "price_max"} {
-			if pv, okP := wave3StoreValidatePrice(pm[pk]); okP {
-				priceStr = pv
-				break
-			}
-		}
-		availStr := "-"
-		if av, okA := pm["available"].(bool); okA {
-			if av {
-				availStr = "In Stock"
-			} else {
-				availStr = "Out of Stock"
-			}
-		}
-		pURL := waveCommonResolveHTTPURL(wave3StorePlain(pm["url"], 500), origURL, true)
-		titleCell := escapeDeclMarkdownBrackets(title)
-		if pURL != "" {
-			titleCell = fmt.Sprintf("[%s](%s)", titleCell, pURL)
-			wave3StoreAppendLink(&links, seenLinks, pURL)
-		}
-		rows = append(rows, fmt.Sprintf("| %s | %s | %s | %s | %s |",
-			titleCell,
-			escapeDeclMarkdownBrackets(wave3StoreFirstNonEmpty(vendor, "-")),
-			escapeDeclMarkdownBrackets(wave3StoreFirstNonEmpty(ptype, "-")),
-			wave3StoreFirstNonEmpty(priceStr, "-"),
-			availStr))
-		rec := map[string]any{
-			"id":     wave3StorePlain(pm["id"], 64),
-			"title":  title,
-			"handle": handle,
-		}
-		if vendor != "" {
-			rec["vendor"] = vendor
-		}
-		if priceStr != "" {
-			rec["price"] = priceStr
-		}
-		if availStr != "-" {
-			rec["availability"] = availStr
-		}
-		if pURL != "" {
-			rec["url"] = pURL
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	var md []string
-	md = append(md, fmt.Sprintf("# Shopify Filter Catalog (%d products)\n\n| Product | Vendor | Type | Price | Availability |\n|---|---|---|---|---|\n%s",
-		totalCount, strings.Join(rows, "\n")))
-
-	// Extract filter facets (Boost `filter.options` or Globo `filters`)
-	var facetLines []string
-	var optionsArr []any
-	if filt := waveCommonAsMap(root["filter"]); filt != nil {
-		optionsArr = wave3StoreAsSlice(filt["options"])
-	}
-	if len(optionsArr) == 0 {
-		optionsArr = wave3StoreAsSlice(root["filters"])
-	}
-	for i, rawF := range optionsArr {
-		if i >= 12 {
-			break
-		}
-		fm := waveCommonAsMap(rawF)
-		if fm == nil {
-			continue
-		}
-		label := wave3StoreFirstNonEmpty(wave3StorePlain(fm["label"], 80), wave3StorePlain(fm["title"], 80), wave3StorePlain(fm["filterOptionId"], 80))
-		if label == "" {
-			continue
-		}
-		var vals []string
-		for j, rawV := range wave3StoreAsSlice(fm["values"]) {
-			if j >= 8 {
-				break
-			}
-			if vm := waveCommonAsMap(rawV); vm != nil {
-				if vn := wave3StoreFirstNonEmpty(wave3StorePlain(vm["key"], 60), wave3StorePlain(vm["label"], 60)); vn != "" {
-					vals = append(vals, vn)
-				}
-			}
-		}
-		if len(vals) > 0 {
-			facetLines = append(facetLines, fmt.Sprintf("- **%s**: %s", escapeDeclMarkdownBrackets(label), escapeDeclMarkdownBrackets(strings.Join(vals, ", "))))
-		} else {
-			facetLines = append(facetLines, "- **"+escapeDeclMarkdownBrackets(label)+"**")
-		}
-	}
-	if len(facetLines) > 0 {
-		md = append(md, "## Filter Facets\n\n"+strings.Join(facetLines, "\n"))
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:    "Shopify Filter Catalog",
-		Markdown: strings.Join(md, "\n\n"),
-		Links:    links,
-		Records:  recs,
-		Total:    wave3StoreIntPtr(totalCount),
-		Returned: wave3StoreIntPtr(len(recs)),
-	}, true
-}
-
 // ── #266: Rebuy & Searchanise JSON Formatter ────────────────────────────────────────────────────
-
-func wave3StoreFormatRebuySearchaniseJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	root := waveCommonAsMap(parsed)
-	if root == nil || waveCommonIsJSONError(root, &wave3StoreJSONErrOpts) {
-		return nil, false
-	}
-	if msg := strings.ToLower(wave3StorePlain(root["message"], 120)); strings.Contains(msg, "invalid") || strings.Contains(msg, "forbidden") || strings.Contains(msg, "unauthorized") {
-		return nil, false
-	}
-
-	var items []any
-	sourceName := "Rebuy & Searchanise"
-	totalCount := 0
-	if saItems := wave3StoreAsSlice(root["items"]); len(saItems) > 0 {
-		items = saItems
-		sourceName = "Searchanise Product Search"
-		if f, okF := jsonValueToFloat(root["totalItems"]); okF {
-			totalCount = int(f)
-		}
-	} else if rbData := wave3StoreAsSlice(root["data"]); len(rbData) > 0 {
-		items = rbData
-		sourceName = "Rebuy Product Recommendations"
-	} else if rbProds := wave3StoreAsSlice(root["products"]); len(rbProds) > 0 {
-		items = rbProds
-		sourceName = "Rebuy Product Recommendations"
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-	if totalCount < len(items) {
-		totalCount = len(items)
-	}
-
-	var rows []string
-	var recs []map[string]any
-	var links []string
-	seenLinks := map[string]bool{}
-
-	for i, rawItem := range items {
-		if i >= wave3StoreMaxRecords {
-			break
-		}
-		im := waveCommonAsMap(rawItem)
-		if im == nil {
-			continue
-		}
-		title := wave3StorePlain(im["title"], 200)
-		if title == "" {
-			continue
-		}
-		pid := wave3StoreFirstNonEmpty(wave3StorePlain(im["product_id"], 64), wave3StorePlain(im["id"], 64))
-		sku := wave3StoreFirstNonEmpty(wave3StorePlain(im["product_code"], 80), wave3StorePlain(im["sku"], 80))
-		vendor := wave3StorePlain(im["vendor"], 100)
-		priceStr, _ := wave3StoreValidatePrice(im["price"])
-		if priceStr == "" {
-			if vars := wave3StoreAsSlice(im["variants"]); len(vars) > 0 {
-				if vm := waveCommonAsMap(vars[0]); vm != nil {
-					priceStr, _ = wave3StoreValidatePrice(vm["price"])
-					if sku == "" {
-						sku = wave3StorePlain(vm["sku"], 80)
-					}
-				}
-			}
-		}
-		itemURL := waveCommonResolveHTTPURL(wave3StoreFirstNonEmpty(wave3StorePlain(im["link"], 500), wave3StorePlain(im["url"], 500)), origURL, true)
-		titleCell := escapeDeclMarkdownBrackets(title)
-		if itemURL != "" {
-			titleCell = fmt.Sprintf("[%s](%s)", titleCell, itemURL)
-			wave3StoreAppendLink(&links, seenLinks, itemURL)
-		}
-		rows = append(rows, fmt.Sprintf("| %s | %s | %s | %s |",
-			titleCell,
-			escapeDeclMarkdownBrackets(wave3StoreFirstNonEmpty(sku, "-")),
-			wave3StoreFirstNonEmpty(priceStr, "-"),
-			escapeDeclMarkdownBrackets(wave3StoreFirstNonEmpty(vendor, "-"))))
-		rec := map[string]any{
-			"id":    pid,
-			"title": title,
-		}
-		if sku != "" {
-			rec["sku"] = sku
-		}
-		if priceStr != "" {
-			rec["price"] = priceStr
-		}
-		if vendor != "" {
-			rec["vendor"] = vendor
-		}
-		if itemURL != "" {
-			rec["url"] = itemURL
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	md := fmt.Sprintf("# %s (%d items)\n\n| Product | SKU | Price | Vendor |\n|---|---|---|---|\n%s",
-		sourceName, totalCount, strings.Join(rows, "\n"))
-	return &DeclarativeFormattedDoc{
-		Title:    sourceName,
-		Markdown: md,
-		Links:    links,
-		Records:  recs,
-		Total:    wave3StoreIntPtr(totalCount),
-		Returned: wave3StoreIntPtr(len(recs)),
-	}, true
-}
 
 // ── #267: AfterShip Tracking Page HTML Extractor ────────────────────────────────────────────────
 

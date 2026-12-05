@@ -1,0 +1,24 @@
+{
+  "adapterId": "substack-notes-beehiiv",
+  "mode": "twin",
+  "inputUrl": "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts?limit=3",
+  "expectedFetchUrl": "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts?limit=3",
+  "mockPayload": "{\"data\":[{\"id\":\"post_0001\",\"title\":\"Weekly Digest #12\",\"subtitle\":\"What shipped\",\"authors\":[\"Example Editor\",\"<b>Guest</b>\"],\"status\":\"confirmed\",\"publish_date\":1764000000,\"web_url\":\"https://example.beehiiv.com/p/weekly-digest-12\"},{\"id\":\"post_0002\",\"name\":\"Draft [Notes] | Q4\",\"status\":\"draft\",\"created\":\"1763900000\",\"web_url\":\"/p/draft-notes\"},{\"id\":\"post_0003\",\"title\":\"\",\"authors\":[]},{\"subtitle\":\"No id or title: skipped\"},\"not-an-object\"],\"total_results\":42,\"limit\":3}",
+  "expectTitleIncludes": "Beehiiv Publication Posts",
+  "expectMarkdownIncludes": [
+    "Weekly Digest #12",
+    "Example Editor"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

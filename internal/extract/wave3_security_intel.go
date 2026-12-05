@@ -23,7 +23,6 @@ var (
 	wave3SecRxCVE     = newLazyRegexp(`(?i)\bCVE-\d{4}-\d{4,7}\b`)
 	wave3SecRxEDBID   = newLazyRegexp(`(?i)(?:/exploits/|EDB-ID\s*:?\s*)(\d{1,8})`)
 	wave3SecRxASN     = newLazyRegexp(`(?i)\bAS\d{1,10}\b`)
-	wave3SecRxCSAFURL = newLazyRegexp(`https://(?:github\.com|raw\.githubusercontent\.com)/cisagov/CSAF/[^\s"'<>]+?\.json`)
 	wave3SecRxPreCode = newLazyRegexp(`(?is)<pre\b[^>]*>(.*?)</pre>|<code\b[^>]*>(.*?)</code>`)
 )
 
@@ -346,6 +345,11 @@ func FormatWave3SecurityIntelTextDoc(mode, rawBody string, params map[string]str
 		return formatAdapterDSLV2CompanionText("security-txt", "", rawBody, origURL)
 	case "exploit_db_csv":
 		return formatAdapterDSLV2CompanionText("exploit-db", "", rawBody, origURL)
+	case "cisa_advisories_rss":
+		// Migrated to the adapters' RSS dslV2 routes (PRIMITIVES-RFC P14 findAll for the CVE list).
+		return formatAdapterDSLV2XMLRoute("cisa-advisories-ics", []byte(rawBody), origURL)
+	case "exploit_db_rss":
+		return formatAdapterDSLV2XMLRoute("exploit-db", []byte(rawBody), origURL)
 	}
 	if len(rawBody) > wave3SecMaxTextBytes {
 		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3SecMaxTextBytes)
@@ -357,10 +361,6 @@ func FormatWave3SecurityIntelTextDoc(mode, rawBody string, params map[string]str
 	switch mode {
 	case "mitre_attack_stix_bundle":
 		doc, handled = wave3SecFormatMitreAttackSTIXBundle(rawBody, origURL)
-	case "cisa_advisories_rss":
-		doc, handled = wave3SecFormatRSS(rawBody, origURL, "CISA Cybersecurity Advisories", true)
-	case "exploit_db_rss":
-		doc, handled = wave3SecFormatRSS(rawBody, origURL, "Exploit-DB Recent Exploits", false)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1378,183 +1378,6 @@ func wave3SecExtractCVEOrgHTML(rawHTML, probeLower, baseURL, extractorID string)
 }
 
 // ── #320 CISA Advisories & ICS (RSS + Drupal 11 HTML) ────────────────────────────────────────────
-
-func wave3SecExtractXMLTagLinear(chunk, tagLower string) string {
-	openNeedle := "<" + tagLower
-	closeNeedle := "</" + tagLower
-	pos := 0
-	n := len(chunk)
-	for pos < n {
-		idx := indexFoldASCIIExtract(chunk[pos:], openNeedle)
-		if idx < 0 {
-			return ""
-		}
-		start := pos + idx
-		afterIdx := start + len(openNeedle)
-		if afterIdx >= n {
-			return ""
-		}
-		c := chunk[afterIdx]
-		if c != '>' && c != ' ' && c != '\t' && c != '\r' && c != '\n' && c != '/' {
-			pos = afterIdx
-			continue
-		}
-		gtRel := strings.IndexByte(chunk[afterIdx:], '>')
-		if gtRel < 0 {
-			return ""
-		}
-		openTagEnd := afterIdx + gtRel + 1
-		if chunk[openTagEnd-2] == '/' {
-			pos = openTagEnd
-			continue
-		}
-		closeIdx := indexFoldASCIIExtract(chunk[openTagEnd:], closeNeedle)
-		if closeIdx < 0 {
-			return ""
-		}
-		inner := chunk[openTagEnd : openTagEnd+closeIdx]
-		trimmed := strings.TrimSpace(inner)
-		if strings.HasPrefix(trimmed, "<![CDATA[") {
-			if endCD := strings.LastIndex(trimmed, "]]>"); endCD >= len("<![CDATA[") {
-				inner = trimmed[len("<![CDATA["):endCD]
-			}
-		}
-		return inner
-	}
-	return ""
-}
-
-func wave3SecFormatRSS(rawBody, origURL, defaultTitle string, extractCSAF bool) (*DeclarativeFormattedDoc, bool) {
-	firstItemIdx := indexFoldASCIIExtract(rawBody, "<item")
-	if firstItemIdx < 0 {
-		return nil, false
-	}
-	channelHead := rawBody[:firstItemIdx]
-	chanTitle := defaultTitle
-	if rawChanTitle := wave3SecExtractXMLTagLinear(channelHead, "title"); rawChanTitle != "" {
-		if ct := SanitizeSchemaPlainField(waveCommonCleanText(rawChanTitle), 160); ct != "" {
-			chanTitle = ct
-		}
-	}
-
-	var records []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-
-	pos := firstItemIdx
-	n := len(rawBody)
-	for pos < n && len(records) < wave3SecMaxRecords {
-		rel := indexFoldASCIIExtract(rawBody[pos:], "<item")
-		if rel < 0 {
-			break
-		}
-		start := pos + rel
-		afterIdx := start + 5
-		if afterIdx >= n {
-			break
-		}
-		c := rawBody[afterIdx]
-		if c != '>' && c != ' ' && c != '\t' && c != '\r' && c != '\n' {
-			pos = afterIdx
-			continue
-		}
-		gtRel := strings.IndexByte(rawBody[afterIdx:], '>')
-		if gtRel < 0 {
-			break
-		}
-		itemStart := afterIdx + gtRel + 1
-		closeRel := indexFoldASCIIExtract(rawBody[itemStart:], "</item")
-		if closeRel < 0 {
-			break
-		}
-		body := rawBody[itemStart : itemStart+closeRel]
-		cgt := strings.IndexByte(rawBody[itemStart+closeRel:], '>')
-		if cgt < 0 {
-			pos = itemStart + closeRel + 7
-		} else {
-			pos = itemStart + closeRel + cgt + 1
-		}
-
-		title := SanitizeSchemaPlainField(waveCommonCleanText(wave3SecExtractXMLTagLinear(body, "title")), 200)
-		link := ""
-		if rawLink := wave3SecExtractXMLTagLinear(body, "link"); rawLink != "" {
-			link = SanitizeSchemaHTTPSURL(strings.TrimSpace(rawLink), origURL)
-			wave3SecAddLink(&links, seen, link, origURL)
-		}
-		pubDate := SanitizeSchemaPlainField(waveCommonCleanText(wave3SecExtractXMLTagLinear(body, "pubdate")), 48)
-		descRaw := wave3SecExtractXMLTagLinear(body, "description")
-		if title == "" && link == "" {
-			continue
-		}
-		cveSrc := title
-		if len(descRaw) > 0 {
-			dProbe := descRaw
-			if len(dProbe) > 16384 {
-				dProbe = dProbe[:16384]
-			}
-			cveSrc = title + " " + dProbe
-		}
-		cves := wave3SecExtractCVEs(cveSrc, 10)
-		csafURL := ""
-		if extractCSAF && strings.Contains(descRaw, "cisagov/CSAF") {
-			csafProbe := descRaw
-			if len(csafProbe) > 32768 {
-				csafProbe = csafProbe[:32768]
-			}
-			if strings.IndexByte(csafProbe, '&') >= 0 {
-				csafProbe = stdhtml.UnescapeString(csafProbe)
-			}
-			if cm := wave3SecRxCSAFURL.FindString(csafProbe); cm != "" {
-				csafURL = SanitizeSchemaHTTPSURL(cm, origURL)
-				wave3SecAddLink(&links, seen, csafURL, origURL)
-			}
-		}
-		rec := map[string]any{
-			"title":   title,
-			"url":     link,
-			"pubDate": pubDate,
-		}
-		if len(cves) > 0 {
-			rec["cves"] = cves
-		}
-		if csafURL != "" {
-			rec["csafUrl"] = csafURL
-		}
-		records = append(records, rec)
-		cvesCell := "-"
-		if len(cves) > 0 {
-			cvesCell = strings.Join(cves, ", ")
-		}
-		rows = append(rows, []string{
-			wave3SecFirstNonEmpty(title, "-"),
-			wave3SecFirstNonEmpty(pubDate, "-"),
-			cvesCell,
-			wave3SecFirstNonEmpty(link, "-"),
-		})
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-	hasMoreItems := pos < n && indexFoldASCIIExtract(rawBody[pos:], "<item") >= 0
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(chanTitle) + "\n\n")
-	md.WriteString(formatDeclarativeGFMTable([]string{"Title", "Published", "CVEs", "URL"}, rows))
-	doc := &DeclarativeFormattedDoc{
-		Title:     chanTitle,
-		Markdown:  md.String(),
-		Links:     links,
-		Records:   records,
-		Returned:  wave3SecIntPtr(len(records)),
-		Truncated: wave3SecBoolPtr(hasMoreItems),
-	}
-	if !hasMoreItems {
-		doc.Total = wave3SecIntPtr(len(records))
-	} else {
-		doc.NextCursor = strconv.Itoa(len(records))
-	}
-	return doc, true
-}
 
 func wave3SecExtractCISAAdvisoriesHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3SecMaxHTMLBytes)

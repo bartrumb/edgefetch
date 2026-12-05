@@ -35,8 +35,73 @@ routes:
       maxBytes: 2097152
       requires_page_key_opt_in: true
       auth_mode: page-key
-    uses: legacy/rebuy_searchanise_json
-    justification: "Dual-provider Searchanise/Rebuy formatter emitting compact |---|---| table separators and nil truncated pointer when unpaginated."
+    # Was legacy/rebuy_searchanise_json: Searchanise `items` (total from totalItems) or Rebuy `data` / `products`.
+    dslV2:
+      guard:
+        rejectJsonError: true
+        rejectWhen:
+          - { field: message, op: matches, value: '(?i)invalid|forbidden|unauthorized' }
+          - field: status
+            op: in
+            ignoreCase: true
+            values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ]
+      source: { kind: json }
+      collections:
+        rows:
+          arrayPaths: [ items, data, products ]
+          limit: 30
+      vars:
+        nItems: { lenOf: items, steps: [ { op: when, when: { op: notEquals, value: "0" }, else: "" } ] }
+        nData: { lenOf: data, steps: [ { op: when, when: { op: notEquals, value: "0" }, else: "" } ] }
+        nProducts: { lenOf: products, steps: [ { op: when, when: { op: notEquals, value: "0" }, else: "" } ] }
+        source:
+          template: "Searchanise Product Search"
+          whenVars: [ nItems ]
+          fallbackTemplate: "Rebuy Product Recommendations"
+        saTotal: { paths: [ totalItems ], steps: [ { op: regex, mode: capture, pattern: '^\d+' } ] }
+        total:
+          coalesceVars: [ nItems, nData, nProducts ]
+          steps: [ { op: math, fn: max, args: [ ".", "{saTotalIf}" ], decimals: 0 } ]
+        saTotalIf: { template: "{saTotal}", whenVars: [ nItems, saTotal ] }
+      emit:
+        titleTemplate: "{source}"
+        headingTemplate: "{source} ({total} items)"
+        sections:
+          - arrayPath: rows
+            requireItemVar: title
+            failIfEmptyRows: true
+            tableSeparator: compact
+            collectLinkVars: [ url ]
+            itemVars:
+              title: { paths: [ title ], trim: true, sliceMax: 200 }
+              pid1: { paths: [ product_id ], trim: true, sliceMax: 64 }
+              pid2: { paths: [ id ], trim: true, sliceMax: 64 }
+              id: { coalesceVars: [ pid1, pid2 ] }
+              sku1: { paths: [ product_code ], trim: true, sliceMax: 80 }
+              sku2: { paths: [ sku ], trim: true, sliceMax: 80 }
+              vPrice: { paths: [ variants.0.price ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '^[$€£¥]+', to: '' }, { op: replaceLiteral, from: ',', to: '' }, { op: trim }, { op: regex, pattern: '^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$' }, { op: formatNumber, number: { decimals: 2 } } ] }
+              ownPrice: { paths: [ price ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '^[$€£¥]+', to: '' }, { op: replaceLiteral, from: ',', to: '' }, { op: trim }, { op: regex, pattern: '^(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$' }, { op: formatNumber, number: { decimals: 2 } } ] }
+              vSku: { template: "{vSkuRaw}", whenVars: [ vSkuRaw ], steps: [ { op: when, when: { var: ownPrice, op: truthy, not: true }, else: "" } ] }
+              vSkuRaw: { paths: [ variants.0.sku ], trim: true, sliceMax: 80 }
+              sku: { coalesceVars: [ sku1, sku2, vSku ] }
+              price: { coalesceVars: [ ownPrice, vPrice ] }
+              vendor: { paths: [ vendor ], trim: true, sliceMax: 100 }
+              link1: { paths: [ link ], trim: true, sliceMax: 500 }
+              link2: { paths: [ url ], trim: true, sliceMax: 500 }
+              url: { coalesceVars: [ link1, link2 ], steps: [ { op: resolveUrl } ] }
+            columns:
+              - { header: Product, template: "[{title}]({url})", strictHttpsLink: true }
+              - { header: SKU, template: "{sku}" }
+              - { header: Price, template: "{price}" }
+              - { header: Vendor, template: "{vendor}" }
+            keepEmptyRecordFields: true
+            recordFields: { id: "{id}", title: "{title}", sku: "{sku}", price: "{price}", vendor: "{vendor}", url: "{url}" }
+            recordTypes:
+              sku: { omitEmpty: true }
+              price: { omitEmpty: true }
+              vendor: { omitEmpty: true }
+              url: { omitEmpty: true }
+        pagination: { totalVar: total, omitTruncated: true }
 
 htmlRoutes:
   - id: rebuy-searchanise

@@ -1,0 +1,185 @@
+[
+  {
+    "name": "P14 findAll with limit, dedupe, case and maxMatches",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "ids": { "paths": ["text"], "steps": [
+        { "op": "regex", "mode": "findAll", "pattern": "\\bCVE-\\d{4}-\\d{4,7}\\b", "ignoreCase": true, "case": "upper", "dedupe": true, "limit": 10, "maxMatches": 30 },
+        { "op": "join", "sep": ", " }
+      ] } },
+      "emit": { "titleTemplate": "{ids}" }
+    }
+  },
+  {
+    "name": "P14 findAll with a capture group",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "tags": { "paths": ["text"], "steps": [{ "op": "regex", "mode": "findAll", "pattern": "#(\\w+)", "group": 1 }, { "op": "join", "sep": " " }] } },
+      "emit": { "titleTemplate": "{tags}" }
+    }
+  },
+  {
+    "name": "P14 findAll group out of range",
+    "valid": false,
+    "error": "out of range",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "tags": { "paths": ["text"], "steps": [{ "op": "regex", "mode": "findAll", "pattern": "#\\w+", "group": 1 }] } },
+      "emit": { "titleTemplate": "{tags}" }
+    }
+  },
+  {
+    "name": "P14 findAll limit over the cap",
+    "valid": false,
+    "error": "must be 0..4096",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "a": { "paths": ["text"], "steps": [{ "op": "regex", "mode": "findAll", "pattern": "a", "limit": 5000 }] } },
+      "emit": { "titleTemplate": "{a}" }
+    }
+  },
+  {
+    "name": "P14 findAll negative maxMatches",
+    "valid": false,
+    "error": "must be 0..4096",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "a": { "paths": ["text"], "steps": [{ "op": "regex", "mode": "findAll", "pattern": "a", "maxMatches": -1 }] } },
+      "emit": { "titleTemplate": "{a}" }
+    }
+  },
+  {
+    "name": "P14 findAll title case is rejected",
+    "valid": false,
+    "error": "must be lower or upper",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "a": { "paths": ["text"], "steps": [{ "op": "regex", "mode": "findAll", "pattern": "a", "case": "title" }] } },
+      "emit": { "titleTemplate": "{a}" }
+    }
+  },
+  {
+    "name": "P14 dedupe on regex capture",
+    "valid": false,
+    "error": "dedupe, maxMatches and case are only valid on regex mode findAll",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "a": { "paths": ["text"], "steps": [{ "op": "regex", "mode": "capture", "pattern": "a", "dedupe": true }] } },
+      "emit": { "titleTemplate": "{a}" }
+    }
+  },
+  {
+    "name": "P14 maxMatches on a non-regex step",
+    "valid": false,
+    "error": "dedupe, maxMatches and case are only valid on regex mode findAll",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "a": { "paths": ["text"], "steps": [{ "op": "trim", "maxMatches": 3 }] } },
+      "emit": { "titleTemplate": "{a}" }
+    }
+  },
+  {
+    "name": "P15 caseInsensitive var paths",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "t": { "paths": ["title", "jobTitle"], "caseInsensitive": true } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P15 caseInsensitive lenOf",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "n": { "lenOf": "jobs", "caseInsensitive": true } },
+      "emit": { "titleTemplate": "{n}" }
+    }
+  },
+  {
+    "name": "P15 caseInsensitive var without paths",
+    "valid": false,
+    "error": "caseInsensitive requires paths or lenOf",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "t": { "template": "x", "caseInsensitive": true } },
+      "emit": { "titleTemplate": "{t}" }
+    }
+  },
+  {
+    "name": "P15 caseInsensitive collection",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "jobs": { "arrayPath": "jobs", "caseInsensitive": true, "limit": 10 } },
+      "vars": { "n": { "paths": ["jobs"], "steps": [{ "op": "count" }] } },
+      "emit": { "titleTemplate": "{n}" }
+    }
+  },
+  {
+    "name": "P15 caseInsensitive collection without an array path",
+    "valid": false,
+    "error": "caseInsensitive requires arrayPath or arrayPaths",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "a": { "arrayPath": "x" }, "b": { "concat": ["a"], "caseInsensitive": true } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "P16 headingTemplate",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "n": { "paths": ["total"] } },
+      "emit": { "titleTemplate": "Catalog", "headingTemplate": "Catalog ({n} products, {_returned} shown)" }
+    }
+  },
+  {
+    "name": "P16 headingTemplate too long",
+    "valid": false,
+    "error": "headingTemplate must be <= 512 bytes",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": { "titleTemplate": "T", "headingTemplate": "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH" }
+    }
+  },
+  {
+    "name": "P17 sanitizeUntrusted step",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "body": { "paths": ["text"], "steps": [{ "op": "sanitizeUntrusted" }], "sliceMax": 500 } },
+      "emit": { "titleTemplate": "T", "bodyVar": "body" }
+    }
+  },
+  {
+    "name": "P17 sanitizeUntrusted after other steps",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "body": { "paths": ["text"], "steps": [{ "op": "trim" }, { "op": "sanitizeUntrusted" }, { "op": "truncate", "maxChars": 80, "ellipsis": "..." }] } },
+      "emit": { "titleTemplate": "T", "bodyVar": "body" }
+    }
+  },
+  {
+    "name": "P16 pagination omitTruncated",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "n": { "paths": ["total"] } },
+      "emit": { "titleTemplate": "T", "headingTemplate": "T ({n})", "pagination": { "totalVar": "n", "omitTruncated": true } }
+    }
+  },
+  {
+    "name": "P16 omitTruncated with cursorMode",
+    "valid": false,
+    "error": "pagination.omitTruncated cannot be combined with truncatedVar, omitFalseTruncated, cursorMode or totalOnly",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": { "titleTemplate": "T", "pagination": { "totalPath": "total", "omitTruncated": true, "cursorMode": "offset" } }
+    }
+  }
+]

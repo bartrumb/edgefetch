@@ -70,12 +70,20 @@ func rowsFromArrayWithScalars(arr []any) []map[string]any {
 // candidate that yields at least one row wins. With a single legacy `arrayPath` and neither option this is
 // exactly the pre-P6 behaviour.
 func collectionSourceRows(rootObj map[string]any, cp CollectionPipelineSpec) []map[string]any {
+	if rows := collectionSourceRowsWith(rootObj, cp, GetByDotPath); rows != nil || !cp.CaseInsensitive {
+		return rows
+	}
+	// P15: every candidate missed with exact keys; retry them with case-insensitive keys.
+	return collectionSourceRowsWith(rootObj, cp, GetByDotPathFold)
+}
+
+func collectionSourceRowsWith(rootObj map[string]any, cp CollectionPipelineSpec, getPath func(any, string) any) []map[string]any {
 	paths := collectionSourcePaths(cp)
 	for i, p := range paths {
 		if i >= MaxCollectionArrayPaths+1 {
 			break
 		}
-		switch v := GetByDotPath(rootObj, p).(type) {
+		switch v := getPath(rootObj, p).(type) {
 		case []any:
 			if cp.ScalarRows {
 				if rows := rowsFromArrayWithScalars(v); len(rows) > 0 {
@@ -328,6 +336,9 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 	}
 	if cp.ScalarRows && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 {
 		return fmt.Sprintf("collections.%s.scalarRows requires arrayPath or arrayPaths", name)
+	}
+	if cp.CaseInsensitive && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 {
+		return fmt.Sprintf("collections.%s.caseInsensitive %s", name, CaseInsensitiveErrCollection)
 	}
 	if msg := ValidateSortKeys(cp.Sort); msg != "" {
 		return fmt.Sprintf("collections.%s.%s", name, msg)

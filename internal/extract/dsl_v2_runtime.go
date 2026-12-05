@@ -353,6 +353,9 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			return err
 		}
 	}
+	if reason := dsl.ValidateCaseInsensitiveVar(v); reason != "" {
+		return fmt.Errorf("%s.%s", scope, reason)
+	}
 	if v.CollectLinks && !dslVarConvertsHTML(v) {
 		return fmt.Errorf("%s.collectLinks requires format html_to_md or an htmlToMd step", scope)
 	}
@@ -384,7 +387,7 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 			"count", "sum",
 			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode",
-			"checkDigit":
+			"checkDigit", "sanitizeUntrusted":
 		default:
 			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
 		}
@@ -697,6 +700,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.emit.pagination.totalVar must be <= 64 chars", scope)
 		}
 	}
+	if len(spec.Emit.HeadingTemplate) > dsl.MaxHeadingTemplateBytes {
+		return fmt.Errorf("%s.emit.headingTemplate %s", scope, dsl.HeadingTemplateErrLen)
+	}
 	if pg := spec.Emit.Pagination; pg != nil && len(pg.ReturnedVar) > 64 {
 		return fmt.Errorf("%s.emit.pagination.returnedVar must be <= 64 chars", scope)
 	}
@@ -781,7 +787,8 @@ func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[s
 			}
 			return escapeDangerousRawHTMLOutsideFencesDeclGo(md)
 		},
-		IsSafePublicHTTPSURL: isSafePublicHTTPSFeedURL,
+		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
+		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
 	}
 	v2Doc, ok := dsl.Execute(spec, dsl.Input{
 		Body:   rawBody,
@@ -839,8 +846,9 @@ func executeDSLV2HTMLRouteGo(
 		}
 	}
 	hooks := &dsl.SanitizerHooks{
-		SanitizeMeta:         SanitizeScrapedMeta,
-		IsSafePublicHTTPSURL: isSafePublicHTTPSFeedURL,
+		SanitizeMeta:              SanitizeScrapedMeta,
+		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
+		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
 	}
 	if sanitizeMarkdown {
 		hooks.SanitizeMarkdown = SanitizeScrapedMarkdown

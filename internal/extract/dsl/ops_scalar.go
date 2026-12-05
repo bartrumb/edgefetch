@@ -3,6 +3,7 @@ package dsl
 import (
 	"errors"
 	"fmt"
+	stdhtml "html"
 	"math"
 	"net/url"
 	"regexp"
@@ -70,15 +71,30 @@ func ValidateScalarStep(st StepSpec) error {
 		}
 		switch st.Mode {
 		case "", "match", "replace":
-		case "capture":
+		case "capture", "findAll":
 			if st.Group < 0 || st.Group > re.NumSubexp() {
 				return fmt.Errorf("regex.group %d out of range 0..%d", st.Group, re.NumSubexp())
 			}
 		default:
-			return fmt.Errorf("regex.mode %q must be match, capture or replace", st.Mode)
+			return fmt.Errorf("regex.mode %q must be match, capture, replace or findAll", st.Mode)
 		}
 		if len(st.To) > MaxRegexToBytes {
 			return fmt.Errorf("regex.to must be <= %d bytes", MaxRegexToBytes)
+		}
+		if st.Mode == "findAll" {
+			if st.Limit < 0 || st.Limit > MaxRegexReplacements {
+				return fmt.Errorf("regex.limit %s", RegexFindAllErrLimit)
+			}
+			if st.MaxMatches < 0 || st.MaxMatches > MaxRegexReplacements {
+				return fmt.Errorf("regex.maxMatches %s", RegexFindAllErrMaxMatches)
+			}
+			switch st.CaseMode {
+			case "", "lower", "upper":
+			default:
+				return fmt.Errorf("regex.case %s", RegexFindAllErrCase)
+			}
+		} else if st.Dedupe || st.MaxMatches != 0 || st.CaseMode != "" {
+			return fmt.Errorf("regex: %s", RegexFindAllErrOnly)
 		}
 	case "math":
 		switch st.Fn {
@@ -132,7 +148,115 @@ func ValidateScalarStep(st StepSpec) error {
 	if st.Op != "checkDigit" && (st.Scheme != "" || st.Normalize != "") {
 		return fmt.Errorf("%s: scheme and normalize are only valid on checkDigit", st.Op)
 	}
+	if st.Op != "regex" && (st.Dedupe || st.MaxMatches != 0) {
+		return fmt.Errorf("%s: %s", st.Op, RegexFindAllErrOnly)
+	}
 	return nil
+}
+
+// PRIMITIVES-RFC P14 validation messages, shared with hub/scripts/adapter-schema-and-docs.mjs through
+// testdata/small_primitives_validation_cases.json.
+const (
+	RegexFindAllErrLimit      = "must be 0..4096"
+	RegexFindAllErrMaxMatches = "must be 0..4096"
+	RegexFindAllErrCase       = "must be lower or upper"
+	RegexFindAllErrOnly       = "dedupe, maxMatches and case are only valid on regex mode findAll"
+)
+
+// evalRegexFindAll applies a P14 `regex` step with `mode: findAll`: it scans at most MaxMatches (default and
+// max MaxRegexReplacements) leftmost non-overlapping matches, takes capture `group`, applies `case`
+// (upper|lower), drops empty and (with `dedupe`) repeated strings, and keeps the first `limit` (0 = all).
+// The result is a list ([]any of string) that `join`, `count`, records and `each` consume. Inputs over
+// MaxRegexInputBytes and invalid patterns yield nil. Total output stays below MaxScalarOutputBytes.
+func evalRegexFindAll(in string, st StepSpec) []any {
+	if in == "" || len(in) > MaxRegexInputBytes {
+		return nil
+	}
+	re, err := compileStepRegex(st.Pattern, st.IgnoreCase)
+	if err != nil || st.Group < 0 || st.Group > re.NumSubexp() {
+		return nil
+	}
+	scan := st.MaxMatches
+	if scan <= 0 || scan > MaxRegexReplacements {
+		scan = MaxRegexReplacements
+	}
+	keep := st.Limit
+	if keep <= 0 || keep > MaxRegexReplacements {
+		keep = MaxRegexReplacements
+	}
+	matches := re.FindAllStringSubmatchIndex(in, scan)
+	if len(matches) == 0 {
+		return nil
+	}
+	var seen map[string]struct{}
+	if st.Dedupe {
+		seen = make(map[string]struct{}, len(matches))
+	}
+	out := make([]any, 0, minInt(len(matches), keep))
+	total := 0
+	for _, m := range matches {
+		lo, hi := m[2*st.Group], m[2*st.Group+1]
+		if lo < 0 {
+			continue
+		}
+		v := in[lo:hi]
+		switch st.CaseMode {
+		case "upper":
+			v = strings.ToUpper(v)
+		case "lower":
+			v = strings.ToLower(v)
+		}
+		if v == "" {
+			continue
+		}
+		if seen != nil {
+			if _, dup := seen[v]; dup {
+				continue
+			}
+			seen[v] = struct{}{}
+		}
+		if total+len(v) > MaxScalarOutputBytes {
+			break
+		}
+		total += len(v)
+		out = append(out, v)
+		if len(out) >= keep {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// untrustedSchemeRx matches the script-capable URL schemes the P17 `sanitizeUntrusted` step neutralizes.
+var untrustedSchemeRx = regexp.MustCompile(`(?i)(?:javascript|vbscript|data|file|blob):`)
+
+// evalSanitizeUntrustedStep applies the PRIMITIVES-RFC P17 `sanitizeUntrusted` step to free text written by
+// third parties (social posts, newsletter bodies): strip invisible / smuggling characters, strip inline tags
+// when the text has `<`, unescape HTML entities when it has `&`, rewrite javascript:/vbscript:/data:/file:/blob:
+// to "blocked:", run the scraped-Markdown sanitizer (SanitizerHooks.SanitizeUntrustedMarkdown; without the
+// hook, raw HTML outside code fences is escaped) and trim. Every stage is linear in the input. Truncate with
+// the var's `sliceMax` (UTF-16 units) or a `truncate` step afterwards.
+func evalSanitizeUntrustedStep(in string, hooks *SanitizerHooks) string {
+	if in == "" {
+		return ""
+	}
+	s := stripInvisibleSmugglingChars(in)
+	if strings.IndexByte(s, '<') >= 0 {
+		s = stripTagsInlineLinear(s)
+	}
+	if strings.IndexByte(s, '&') >= 0 {
+		s = stdhtml.UnescapeString(s)
+	}
+	s = untrustedSchemeRx.ReplaceAllString(s, "blocked:")
+	if hooks != nil && hooks.SanitizeUntrustedMarkdown != nil {
+		s = hooks.SanitizeUntrustedMarkdown(s)
+	} else {
+		s = escapeDangerousRawHTMLOutsideFences(s)
+	}
+	return capScalarOutput(strings.TrimSpace(s))
 }
 
 // evalRegexStep applies a `regex` step. Invalid patterns (only reachable by unvalidated specs) yield "".

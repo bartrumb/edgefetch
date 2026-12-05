@@ -1,0 +1,29 @@
+{
+  "adapterId": "fec",
+  "mode": "html",
+  "inputUrl": "https://www.fec.gov/data/committee/C00000935/",
+  "mockPayload": "<!doctype html><html><head><title>EXAMPLE VICTORY COMMITTEE - committee overview | FEC</title><meta property=\"og:title\" content=\"Example Victory Committee\"><meta name=\"description\" content=\"Find financial summaries and filings for this committee.\"></head><body><h1>EXAMPLE VICTORY COMMITTEE</h1><section><dl><dt>Treasurer</dt><dd>Pat Example</dd><dt>Committee type</dt><dd>PAC - Qualified</dd><dt>Filing frequency</dt><dd>Monthly filer</dd><dt>Committee ID</dt><dd>C00000935</dd></dl><p>Financial summary data are processed from reports filed with the Federal Election Commission.</p><p>Tiny text.</p><p>Data are updated nightly with newly processed filings and amendments.</p></section></body></html>",
+  "expectTitleIncludes": "EXAMPLE VICTORY COMMITTEE",
+  "expectMarkdownIncludes": [
+    "**Committee ID**: C00000935",
+    "updated nightly"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-content",
+      "payload": "<!doctype html><html><head><title>Committee</title></head><body><h1>EXAMPLE PAC</h1><p>None.</p></body></html>"
+    }
+  ]
+}

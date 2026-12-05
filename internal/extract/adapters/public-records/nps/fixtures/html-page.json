@@ -1,0 +1,23 @@
+{
+  "adapterId": "nps",
+  "mode": "html",
+  "inputUrl": "https://www.nps.gov/yell/planyourvisit/hours.htm",
+  "mockPayload": "<!doctype html><html><head><title>Operating Hours &amp; Seasons - Yellowstone National Park (U.S. National Park Service)</title><meta name=\"description\" content=\"Yellowstone is open year-round, but most roads are closed in winter.\"></head><body><h1>Operating Hours &amp; Seasons</h1><div id=\"main\"><p>Yellowstone National Park is open 24 hours a day, year-round.</p><p>Most park roads close to regular vehicles from early November to mid-April.</p><p>Most park roads close to regular vehicles from early November to mid-April.</p><p>Check current road status before your trip.</p><p>Visitor center hours vary by season and location across the park.</p></div></body></html>",
+  "expectTitleIncludes": "Operating Hours",
+  "expectMarkdownIncludes": [
+    "open 24 hours a day",
+    "Visitor center hours"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

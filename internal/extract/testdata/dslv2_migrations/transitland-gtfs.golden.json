@@ -1,0 +1,129 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bay Area Rapid Transit (BART)",
+      "markdown": "# Bay Area Rapid Transit (BART)\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| f-9q9-bart | Bay Area Rapid Transit (BART) | gtfs |\n\n- **Static GTFS**: https://www.bart.gov/dev/schedules/google_transit.zip",
+      "links": [
+        "https://www.transit.land/data/feeds/f-9q9-bart",
+        "https://www.bart.gov/dev/schedules/google_transit.zip"
+      ],
+      "records": [
+        {
+          "kind": "feeds",
+          "name": "Bay Area Rapid Transit (BART)",
+          "onestopId": "f-9q9-bart",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "staticCurrentUrl": "https://www.bart.gov/dev/schedules/google_transit.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-bart"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-unauthorized",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-feed-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bay Area Rapid Transit",
+      "description": "Transitland feed details for Bay Area Rapid Transit.",
+      "markdown": "# Bay Area Rapid Transit\n\nTransitland feed details for Bay Area Rapid Transit.\n\n| Feed version | Fetched | Service from | Service to |\n| --- | --- | --- | --- |\n| a1b2c3 | 2026-11-30 | 2026-11-01 | 2027-02-28 |\n\nThis feed contains static GTFS schedules published by Bay Area Rapid Transit.",
+      "links": [
+        "https://www.transit.land/feeds/f-9q9-bart"
+      ],
+      "records": [
+        {
+          "source": "transitland-gtfs",
+          "title": "Bay Area Rapid Transit",
+          "url": "https://www.transit.land/feeds/f-9q9-bart"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:feed-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "multi-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Transitland Feeds",
+      "markdown": "# Transitland Feeds\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| f-9q9-caltrain | Caltrain | gtfs |\n| f-9q9-actransit | f-9q9-actransit | gtfs-rt |",
+      "links": [
+        "https://www.transit.land/data/feeds/f-9q9-caltrain",
+        "https://www.caltrain.com/gtfs/caltrain.zip",
+        "https://www.transit.land/data/feeds/f-9q9-actransit"
+      ],
+      "records": [
+        {
+          "kind": "feeds",
+          "name": "Caltrain",
+          "onestopId": "f-9q9-caltrain",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "staticCurrentUrl": "https://www.caltrain.com/gtfs/caltrain.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-caltrain"
+        },
+        {
+          "kind": "feeds",
+          "name": "f-9q9-actransit",
+          "onestopId": "f-9q9-actransit",
+          "source": "transitland-gtfs",
+          "spec": "gtfs-rt",
+          "url": "https://www.transit.land/data/feeds/f-9q9-actransit"
+        }
+      ],
+      "total": 4,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  }
+]

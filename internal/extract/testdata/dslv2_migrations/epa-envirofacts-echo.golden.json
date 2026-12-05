@@ -1,0 +1,80 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EPA Envirofacts Facilities",
+      "markdown": "# EPA Envirofacts Facilities\n\n- **Returned**: 1 of 1 facilities\n\n## Facilities\n\n| Facility ID | Facility Name | City | State | ZIP |\n| --- | --- | --- | --- | --- |\n| 20001DCWTR5000O | DC WATER BLUE PLAINS ADVANCED WASTEWATER TREATMENT PLANT | WASHINGTON | DC | 20032 |",
+      "records": [
+        {
+          "city": "WASHINGTON",
+          "facilityId": "20001DCWTR5000O",
+          "facilityName": "DC WATER BLUE PLAINS ADVANCED WASTEWATER TREATMENT PLANT",
+          "lat": 38.817,
+          "lon": -77.018,
+          "source": "epa-envirofacts-echo",
+          "state": "DC",
+          "streetAddress": "5000 OVERLOOK AVE SW",
+          "zip": "20032"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:echo-results-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Facility Search – Enforcement and Compliance Data",
+      "description": "Search for facilities to assess their compliance with environmental regulations.",
+      "markdown": "# Facility Search – Enforcement and Compliance Data\n\nSearch for facilities to assess their compliance with environmental regulations.\n\n| Col 1 | Program | Facilities |\n| --- | --- | --- |\n| Air | CAA | 210,000 |\n| Water | CWA | 340,000 |\n\nUse the facility search to find EPA-regulated facilities and review their compliance history.",
+      "links": [
+        "https://echo.epa.gov/facilities/facility-search"
+      ],
+      "records": [
+        {
+          "source": "epa-envirofacts-echo",
+          "title": "Facility Search – Enforcement and Compliance Data",
+          "url": "https://echo.epa.gov/facilities/facility-search"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

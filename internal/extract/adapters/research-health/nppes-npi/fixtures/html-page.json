@@ -1,0 +1,29 @@
+{
+  "adapterId": "nppes-npi",
+  "mode": "html",
+  "inputUrl": "https://npiregistry.cms.hhs.gov/provider-view/1234567893",
+  "mockPayload": "<!doctype html><html><head><title>JANE EXAMPLE DOE, MD - NPI 1234567893</title><meta property=\"og:title\" content=\"NPI Registry\"></head><body><main><h1>JANE EXAMPLE DOE, MD</h1><table><tr><th>Field</th><th>Value</th></tr><tr><td>NPI</td><td>1234567893</td></tr><tr><td>Enumeration Date</td><td>2007-05-23</td></tr><tr><td>Status</td><td>Active</td></tr><tr><td>Primary Taxonomy</td><td>Internal Medicine</td></tr></table><p>Provider details are updated weekly from the National Plan and Provider Enumeration System.</p></main></body></html>",
+  "expectTitleIncludes": "JANE EXAMPLE DOE",
+  "expectMarkdownIncludes": [
+    "Internal Medicine",
+    "updated weekly"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "generic-registry-title",
+      "payload": "<!doctype html><html><head><title>NPI Registry</title></head><body><main><h1>JANE EXAMPLE DOE, MD</h1><p>Provider details are updated weekly from NPPES.</p></main></body></html>"
+    }
+  ]
+}

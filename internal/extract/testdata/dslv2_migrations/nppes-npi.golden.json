@@ -1,0 +1,91 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ARDALAN ENKESHAFI, M.D. (NPI 1003000126)",
+      "publishedTime": "2026-11-17",
+      "markdown": "# ARDALAN ENKESHAFI, M.D. (NPI 1003000126)\n\n- **NPI**: `1003000126`\n- **Entity Type**: NPI-1\n- **Status**: A\n- **Primary Taxonomy**: Hospitalist (`208M00000X`)\n- **License**: `MD600003480`\n- **Practice Address**: 900 23RD ST NW, WASHINGTON, DC, 20037\n- **Enumeration Date**: 2007-08-31\n- **Last Updated**: 2026-11-17",
+      "links": [
+        "https://npiregistry.cms.hhs.gov/provider-view/1003000126"
+      ],
+      "records": [
+        {
+          "address": "900 23RD ST NW, WASHINGTON, DC, 20037",
+          "enumerationDate": "2007-08-31",
+          "enumerationType": "NPI-1",
+          "lastUpdated": "2026-11-17",
+          "license": "MD600003480",
+          "name": "ARDALAN ENKESHAFI, M.D.",
+          "npi": "1003000126",
+          "source": "nppes-npi",
+          "specialty": "Hospitalist",
+          "status": "A",
+          "taxonomyCode": "208M00000X",
+          "url": "https://npiregistry.cms.hhs.gov/provider-view/1003000126"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:nppes-api-errors-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-angular-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "JANE EXAMPLE DOE, MD",
+      "markdown": "# JANE EXAMPLE DOE, MD\n\n| Field | Value |\n| --- | --- |\n| NPI | 1234567893 |\n| Enumeration Date | 2007-05-23 |\n| Status | Active |\n| Primary Taxonomy | Internal Medicine |\n\nProvider details are updated weekly from the National Plan and Provider Enumeration System.",
+      "links": [
+        "https://npiregistry.cms.hhs.gov/provider-view/1234567893"
+      ],
+      "records": [
+        {
+          "source": "nppes-npi",
+          "title": "JANE EXAMPLE DOE, MD",
+          "url": "https://npiregistry.cms.hhs.gov/provider-view/1234567893"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:generic-registry-title",
+    "ok": false
+  }
+]

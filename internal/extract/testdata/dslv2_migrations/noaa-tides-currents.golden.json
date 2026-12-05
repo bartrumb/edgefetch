@@ -1,0 +1,85 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NOAA CO-OPS Water Levels — The Battery (8518750)",
+      "markdown": "# NOAA CO-OPS Water Levels — The Battery (8518750)\n\n- **Station ID**: `8518750`\n- **Station Name**: The Battery\n- **Coordinates**: 40.7006, -74.0142\n- **Readings**: 1 of 1\n\n## Observations\n\n| Time | Value | Sigma | Quality |\n| --- | --- | --- | --- |\n| 2026-11-28 05:42 | 3.465 | 0.075 | p |",
+      "links": [
+        "https://tidesandcurrents.noaa.gov/stationhome.html?id=8518750"
+      ],
+      "records": [
+        {
+          "numericValue": 3.465,
+          "quality": "p",
+          "sigma": "0.075",
+          "source": "noaa-tides-currents",
+          "stationId": "8518750",
+          "time": "2026-11-28 05:42",
+          "value": "3.465"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:coops-error-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Providence, RI Water Levels",
+      "markdown": "# Providence, RI Water Levels\n\n| Datum | Value | Description |\n| --- | --- | --- |\n| MHHW | 1.68 | Mean Higher-High Water |\n| MLLW | 0.00 | Mean Lower-Low Water |\n\nStation 8454000 is located in Providence, Rhode Island on the Providence River.\n\nWater level data are collected every six minutes and verified monthly.",
+      "links": [
+        "https://tidesandcurrents.noaa.gov/stationhome.html?id=8454000"
+      ],
+      "records": [
+        {
+          "source": "noaa-tides-currents",
+          "title": "Providence, RI Water Levels",
+          "url": "https://tidesandcurrents.noaa.gov/stationhome.html?id=8454000"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:no-desc-no-paras-no-table",
+    "ok": false
+  }
+]

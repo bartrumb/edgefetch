@@ -1,0 +1,23 @@
+{
+  "adapterId": "openstreetmap",
+  "mode": "html",
+  "inputUrl": "https://www.openstreetmap.org/way/5013364",
+  "mockPayload": "<!doctype html><html><head><title>Way: Eiffel Tower (5013364) | OpenStreetMap</title><meta property=\"og:title\" content=\"Way: Eiffel Tower\"><meta property=\"og:description\" content=\"OpenStreetMap is a map of the world, created by people like you and free to use under an open license.\"></head><body><div id=\"sidebar\"><h2>Way: Eiffel Tower (5013364)</h2><table><tr><th>Key</th><th>Value</th></tr><tr><td>building</td><td>yes</td></tr><tr><td>name</td><td>Tour Eiffel</td></tr><tr><td>height</td><td>330</td></tr><tr><td>tourism</td><td>attraction</td></tr></table></div></body></html>",
+  "expectTitleIncludes": "Eiffel Tower",
+  "expectMarkdownIncludes": [
+    "Tour Eiffel",
+    "free to use under an open license"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

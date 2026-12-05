@@ -141,6 +141,21 @@ var dslV2MigrationGoldenAdapters = []string{
 	"jobs/usajobs",
 	"jobs/midmarket-career-portals",
 	"jobs/enterprise-ats-full",
+	// Batch 9: the shared generic gov / portal HTML fallbacks (waveCommonExtractGenericPortalHTML and
+	// wave2cMoneyRunGenericGovHTML). airnow, noaa-ncei-cdo, cms-data, treasury-fiscal-data and the wave2c money
+	// adapters are listed above; their new html-page fixtures land in the same goldens.
+	"research-health/noaa-tides-currents",
+	"research-health/epa-envirofacts-echo",
+	"public-records/nps",
+	"public-records/openstreetmap",
+	"research-health/hrsa-samhsa-locator",
+	"public-records/bts-transtats",
+	"research-health/cdc-wonder-healthdata",
+	"research-health/nppes-npi",
+	"public-records/transitland-gtfs",
+	"finance/ncua-credit-unions",
+	"finance/fdic-bankfind",
+	"finance/cfpb-complaints",
 }
 
 type dslV2MigrationGoldenCase struct {

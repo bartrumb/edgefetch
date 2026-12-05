@@ -1,0 +1,23 @@
+{
+  "adapterId": "sam-gov",
+  "mode": "html",
+  "inputUrl": "https://sam.gov/content/entity-information",
+  "mockPayload": "<!doctype html><html><head><title>Entity Information | SAM.gov</title><meta property=\"og:title\" content=\"Entity Information\"></head><body><main><article><p>Search for entity registrations, exclusions, and disaster response registry records.</p></article><dl><dt>Unique Entity ID</dt><dd>ABC123DEF456</dd><dt>CAGE Code</dt><dd>1AB23</dd><dt>Registration Status</dt><dd>Active</dd></dl></main></body></html>",
+  "expectTitleIncludes": "Entity Information",
+  "expectMarkdownIncludes": [
+    "**CAGE Code**: 1AB23",
+    "disaster response registry"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

@@ -48,6 +48,49 @@
     "ok": false
   },
   {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "AQI Basics",
+      "description": "Learn how the Air Quality Index reports daily air quality.",
+      "markdown": "# AQI Basics\n\nLearn how the Air Quality Index reports daily air quality.\n\n| Daily AQI Color | Levels of Concern | Values of Index |\n| --- | --- | --- |\n| Green | Good | 0 to 50 |\n| Yellow | Moderate | 51 to 100 |\n| Orange | Unhealthy for Sensitive Groups | 101 to 150 |\n| Red | Unhealthy | 151 to 200 |\n\nThe U.S. Air Quality Index (AQI) is EPA's tool for communicating about outdoor air quality and health.\n\nThe AQI includes six color-coded categories, each corresponding to a range of index values.",
+      "links": [
+        "https://www.airnow.gov/aqi/aqi-basics/"
+      ],
+      "records": [
+        {
+          "source": "airnow",
+          "title": "AQI Basics",
+          "url": "https://www.airnow.gov/aqi/aqi-basics/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:title-only",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:negative-h1",
+    "ok": false
+  },
+  {
     "fixture": "multi.json",
     "case": "positive",
     "ok": true,

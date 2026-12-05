@@ -1,0 +1,23 @@
+{
+  "adapterId": "cfpb-complaints",
+  "mode": "html",
+  "inputUrl": "https://www.consumerfinance.gov/data-research/consumer-complaints/search/",
+  "mockPayload": "<!doctype html><html><head><title>Consumer Complaint Database | Consumer Financial Protection Bureau</title><meta property=\"og:description\" content=\"Search the Consumer Complaint Database.\"></head><body><main><h1>Consumer Complaint Database</h1><dl><dt>Complaints received</dt><dd>Over 5 million</dd><dt>Published</dt><dd>Weekdays</dd></dl><p>The Consumer Complaint Database is a collection of complaints about consumer financial products and services.</p></main></body></html>",
+  "expectTitleIncludes": "Consumer Complaint Database",
+  "expectMarkdownIncludes": [
+    "**Published**: Weekdays",
+    "consumer financial products"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

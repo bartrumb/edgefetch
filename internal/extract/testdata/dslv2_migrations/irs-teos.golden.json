@@ -105,5 +105,38 @@
     "fixture": "default.json",
     "case": "negative:empty-results-array",
     "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Community Foundation",
+      "description": "Search for tax exempt organizations and their filings.",
+      "markdown": "# Example Community Foundation\n\n- **city**: Springfield\n- **country**: United States\n- **deductibility status**: PC\n- **ein**: 12-3456789\n\nSearch for tax exempt organizations and their filings.\n\nOrganizations eligible to receive tax-deductible charitable contributions are listed here.",
+      "links": [
+        "https://apps.irs.gov/app/eos/details/"
+      ],
+      "records": [
+        {
+          "source": "irs-teos",
+          "title": "Example Community Foundation",
+          "url": "https://apps.irs.gov/app/eos/details/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
   }
 ]

@@ -1,0 +1,23 @@
+{
+  "adapterId": "treasury-fiscal-data",
+  "mode": "html",
+  "inputUrl": "https://fiscaldata.treasury.gov/americas-finance-guide/",
+  "mockPayload": "<!doctype html><html><head><title>America's Finance Guide | U.S. Treasury Fiscal Data</title><meta property=\"og:title\" content=\"Your Guide to America's Finances\"><meta property=\"og:description\" content=\"Explore federal revenue, spending, deficit and debt.\"></head><body><main><h1>Your Guide to America&#39;s Finances</h1><p>Your Guide to America&#39;s Finances explains federal revenue, spending, the deficit and the national debt.</p><dl><dt>Revenue</dt><dd>$4.92 trillion</dd><dt>Spending</dt><dd>$6.75 trillion</dd><dt>Deficit</dt><dd>$1.83 trillion</dd></dl></main></body></html>",
+  "expectTitleIncludes": "Guide to America",
+  "expectMarkdownIncludes": [
+    "**Deficit**: $1.83 trillion",
+    "the national debt"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

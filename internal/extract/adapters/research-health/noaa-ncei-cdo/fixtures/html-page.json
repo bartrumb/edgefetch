@@ -1,0 +1,24 @@
+{
+  "adapterId": "noaa-ncei-cdo",
+  "mode": "html",
+  "inputUrl": "https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily",
+  "mockPayload": "<!doctype html><html><head><title>Global Historical Climatology Network daily (GHCNd) | NCEI</title><meta property=\"og:title\" content=\"GHCNd Product Overview\"><meta property=\"og:description\" content=\"Daily climate summaries from land surface stations across the globe.\"><meta name=\"description\" content=\"NCEI product page.\"></head><body><main><article><h1>Global Historical Climatology Network daily (GHCNd)</h1><p>The Global Historical Climatology Network daily (GHCNd) is an integrated database of daily climate summaries.</p><p>GHCNd contains records from more than 100,000 stations in 180 countries and territories.</p></article><table><tr><th>Element</th><th>Description</th><th>Units</th><th>Coverage</th><th>Period</th><th>Format</th><th>Source</th><th>Notes</th></tr><tr><td>PRCP</td><td>Precipitation</td><td>mm</td><td>Global</td><td>1763-present</td><td>CSV</td><td>GHCN</td><td>Daily totals</td></tr><tr><td>TMAX</td><td>Maximum temperature</td><td>tenths of C</td><td>Global</td><td>1763-present</td><td>CSV</td><td>GHCN</td><td>Daily max</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Global Historical Climatology Network",
+  "expectMarkdownIncludes": [
+    "Daily climate summaries",
+    "Maximum temperature",
+    "100,000 stations"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

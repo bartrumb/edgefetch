@@ -1,0 +1,29 @@
+{
+  "adapterId": "noaa-tides-currents",
+  "mode": "html",
+  "inputUrl": "https://tidesandcurrents.noaa.gov/stationhome.html?id=8454000",
+  "mockPayload": "<!doctype html><html><head><title>Providence, RI - Station ID: 8454000</title><meta property=\"og:title\" content=\"Providence, RI Water Levels\"></head><body><div class=\"content\"><p>Station 8454000 is located in Providence, Rhode Island on the Providence River.</p><table><tr><th>Datum</th><th>Value</th><th>Description</th></tr><tr><td>MHHW</td><td>1.68</td><td>Mean Higher-High Water</td></tr><tr><td>MLLW</td><td>0.00</td><td>Mean Lower-Low Water</td></tr></table><p>Water level data are collected every six minutes and verified monthly.</p></div></body></html>",
+  "expectTitleIncludes": "Providence",
+  "expectMarkdownIncludes": [
+    "Mean Higher-High Water",
+    "every six minutes"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-desc-no-paras-no-table",
+      "payload": "<!doctype html><html><head><title>Station Home</title><meta property=\"og:title\" content=\"Station Home Page\"></head><body><div><span>Tiny</span></div></body></html>"
+    }
+  ]
+}

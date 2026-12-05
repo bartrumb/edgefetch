@@ -1,0 +1,84 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Yellowstone National Park",
+      "markdown": "# Yellowstone National Park\n\n- **Returned**: 1 of 1 records\n\n## Parks \u0026 Records\n\n| Park Code | Name | Designation | States |\n| --- | --- | --- | --- |\n| yell | Yellowstone National Park | National Park | ID,MT,WY |\n\n## Description\n\nVisit Yellowstone and experience the world's first national park.",
+      "links": [
+        "https://www.nps.gov/yell/index.htm"
+      ],
+      "records": [
+        {
+          "description": "Visit Yellowstone and experience the world's first national park.",
+          "designation": "National Park",
+          "id": "F58C6D24-8D10-4573-9826-65D42B8B83D2",
+          "lat": 44.59824417,
+          "lon": -110.5471695,
+          "name": "Yellowstone National Park",
+          "parkCode": "yell",
+          "source": "nps",
+          "states": "ID,MT,WY",
+          "url": "https://www.nps.gov/yell/index.htm"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-key-missing-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-data-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Operating Hours \u0026 Seasons",
+      "description": "Yellowstone is open year-round, but most roads are closed in winter.",
+      "markdown": "# Operating Hours \u0026 Seasons\n\nYellowstone is open year-round, but most roads are closed in winter.\n\nYellowstone National Park is open 24 hours a day, year-round.\n\nMost park roads close to regular vehicles from early November to mid-April.\n\nCheck current road status before your trip.\n\nVisitor center hours vary by season and location across the park.",
+      "links": [
+        "https://www.nps.gov/yell/planyourvisit/hours.htm"
+      ],
+      "records": [
+        {
+          "source": "nps",
+          "title": "Operating Hours \u0026 Seasons",
+          "url": "https://www.nps.gov/yell/planyourvisit/hours.htm"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

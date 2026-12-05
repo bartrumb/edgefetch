@@ -68,6 +68,7 @@ const suiteSpecs = [
   ['test/adapter-dsl-paths.test.ts', 'adapter-dsl-paths.test.mjs'],
   ['test/adapter-dsl-auto-columns.test.ts', 'adapter-dsl-auto-columns.test.mjs'],
   ['test/adapter-dsl-line-readers.test.ts', 'adapter-dsl-line-readers.test.mjs'],
+  ['test/adapter-dsl-version-order.test.ts', 'adapter-dsl-version-order.test.mjs'],
   ['test/adapter-dsl-html-fragments.test.ts', 'adapter-dsl-html-fragments.test.mjs'],
   ['test/agent-advanced.test.ts', 'agent-advanced.test.mjs'],
   ['test/security-audit.test.ts', 'security-audit.test.mjs'],

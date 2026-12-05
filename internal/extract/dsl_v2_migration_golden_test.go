@@ -23,6 +23,10 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/open-product-wikidata-gtin",
 	"developer/javadoc-dokka",
 	"research-health/cms-price-transparency",
+	// P9 version ordering (`sort.type: version`, `op: prerelease`) and total-only pagination (`pagination.totalOnly`)
+	"developer/os-package-pack",
+	"developer/lang-registry-pack",
+	"developer/apis-guru",
 	// P7 data-driven columns (`autoColumns`: labels map + first-row keys, union of the first rows' keys)
 	"finance/treasury-fiscal-data",
 	"research-health/cms-data",

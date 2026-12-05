@@ -1,0 +1,188 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Firefox 133.0.1 (Snapcraft)",
+      "description": "Mozilla Firefox web browser",
+      "author": "Mozilla",
+      "publishedTime": "2026-11-25T10:00:00Z",
+      "markdown": "# Firefox 133.0.1 (Snapcraft)\n\n- **Snap**: `firefox` (`sudo snap install firefox`)\n- **Version**: `133.0.1` (channel: `latest/stable`)\n- **Publisher**: Mozilla\n- **License**: MPL-2.0\n- **Released**: 2026-11-25T10:00:00Z\n\nMozilla Firefox web browser\n\nFast, private, and safe web browser.\n\n## Channels\n\n| Channel | Version | Arch | Confinement |\n| --- | --- | --- | --- |\n| latest/stable | 133.0.1 | amd64 | strict |\n| latest/edge | 135.0a1 | amd64 | strict |",
+      "records": [
+        {
+          "arch": "amd64",
+          "channel": "latest/stable",
+          "ecosystem": "snapcraft",
+          "name": "firefox",
+          "releasedAt": "2026-11-25T10:00:00Z",
+          "risk": "stable",
+          "source": "os-package-pack",
+          "version": "133.0.1"
+        },
+        {
+          "arch": "amd64",
+          "channel": "latest/edge",
+          "ecosystem": "snapcraft",
+          "name": "firefox",
+          "releasedAt": "2026-11-28T01:00:00Z",
+          "risk": "edge",
+          "source": "os-package-pack",
+          "version": "135.0a1"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:snap-not-found-error-list",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "flathub-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Firefox 161.0 (Flathub)",
+      "description": "Fast, Private \u0026 Safe Web Browser",
+      "author": "Mozilla",
+      "publishedTime": "2026-11-18T00:00:00Z",
+      "markdown": "# Firefox 161.0 (Flathub)\n\n- **App ID**: `org.mozilla.firefox`\n- **Install**: `flatpak install flathub org.mozilla.firefox`\n- **Latest Stable**: `161.0`\n- **Released**: 2026-11-18T00:00:00Z\n- **Developer**: Mozilla\n- **License**: MPL-2.0\n- **Categories**: Network, WebBrowser\n- **Homepage**: https://www.mozilla.org/firefox/\n\nFast, Private \u0026 Safe Web Browser\n\nWhen it comes to your life online, you have a choice: accept the factory settings or put your privacy first. When you choose Firefox as your default browser, you’re choosing to protect your data while supporting an independent tech company. Firefox is also the only major browser backed by a non-profit fighting to give you more openness, transparency and control of your life online. Join hundreds of millions of people who choose to protect what's important by choosing Firefox - a web browser designed to be fast, easy to use, customizable and private.",
+      "links": [
+        "https://www.mozilla.org/firefox/"
+      ],
+      "records": [
+        {
+          "ecosystem": "flathub",
+          "id": "org.mozilla.firefox",
+          "name": "Firefox",
+          "publishedAt": "2026-11-18T00:00:00Z",
+          "source": "os-package-pack",
+          "version": "161.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "flathub-apps-twin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Firefox 161.0 (Flathub)",
+      "description": "Fast, Private \u0026 Safe Web Browser",
+      "author": "Mozilla",
+      "publishedTime": "2026-11-18T00:00:00Z",
+      "markdown": "# Firefox 161.0 (Flathub)\n\n- **App ID**: `org.mozilla.firefox`\n- **Install**: `flatpak install flathub org.mozilla.firefox`\n- **Latest Stable**: `161.0`\n- **Released**: 2026-11-18T00:00:00Z\n- **Developer**: Mozilla\n- **License**: MPL-2.0\n- **Categories**: Network, WebBrowser\n- **Homepage**: https://www.mozilla.org/firefox/\n\nFast, Private \u0026 Safe Web Browser\n\nWhen it comes to your life online, you have a choice: accept the factory settings or put your privacy first. When you choose Firefox as your default browser, you’re choosing to protect your data while supporting an independent tech company. Firefox is also the only major browser backed by a non-profit fighting to give you more openness, transparency and control of your life online. Join hundreds of millions of people who choose to protect what's important by choosing Firefox - a web browser designed to be fast, easy to use, customizable and private.",
+      "links": [
+        "https://www.mozilla.org/firefox/"
+      ],
+      "records": [
+        {
+          "ecosystem": "flathub",
+          "id": "org.mozilla.firefox",
+          "name": "Firefox",
+          "publishedAt": "2026-11-18T00:00:00Z",
+          "source": "os-package-pack",
+          "version": "161.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "winget-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PowerToys [Preview Channel] v0.85.0 (Winget)",
+      "description": "Windows system utilities to maximize productivity. Includes FancyZones \u0026 PowerRename.",
+      "author": "Microsoft Corporation",
+      "publishedTime": "2026-10-21T17:04:11.000Z",
+      "markdown": "# PowerToys \\[Preview Channel\\] v0.85.0 (Winget)\n\n- **Package ID**: `Microsoft.PowerToys` (`winget install --id Microsoft.PowerToys`)\n- **Latest Stable**: `v0.85.0`\n- **Publisher**: Microsoft Corporation\n- **License**: MIT\n- **Updated**: 2026-10-21T17:04:11.000Z\n- **Homepage**: https://github.com/microsoft/PowerToys\n\nWindows system utilities to maximize productivity. Includes FancyZones \u0026 PowerRename.",
+      "links": [
+        "https://github.com/microsoft/PowerToys"
+      ],
+      "records": [
+        {
+          "ecosystem": "winget",
+          "id": "Microsoft.PowerToys",
+          "name": "PowerToys [Preview Channel]",
+          "publishedAt": "2026-10-21T17:04:11.000Z",
+          "publisher": "Microsoft Corporation",
+          "source": "os-package-pack",
+          "version": "v0.85.0"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "winget-run-prerelease-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Firefox Nightly 135.0a1 (Winget)",
+      "description": "Nightly builds of the Firefox web browser.",
+      "author": "Mozilla",
+      "markdown": "# Firefox Nightly 135.0a1 (Winget)\n\n- **Package ID**: `Mozilla.Firefox.Nightly` (`winget install --id Mozilla.Firefox.Nightly`)\n- **Latest Stable**: `135.0a1`\n- **Publisher**: Mozilla\n- **License**: MPL-2.0\n\nNightly builds of the Firefox web browser.",
+      "records": [
+        {
+          "ecosystem": "winget",
+          "id": "Mozilla.Firefox.Nightly",
+          "name": "Firefox Nightly",
+          "publisher": "Mozilla",
+          "source": "os-package-pack",
+          "version": "135.0a1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "winget-version-field.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Git 2.47.1 (Winget)",
+      "author": "The Git Development Community",
+      "markdown": "# Git 2.47.1 (Winget)\n\n- **Package ID**: `Git.Git` (`winget install --id Git.Git`)\n- **Latest Stable**: `2.47.1`\n- **Publisher**: The Git Development Community\n- **Homepage**: https://git-scm.com/",
+      "links": [
+        "https://git-scm.com/"
+      ],
+      "records": [
+        {
+          "ecosystem": "winget",
+          "id": "Git.Git",
+          "name": "Git",
+          "publisher": "The Git Development Community",
+          "source": "os-package-pack",
+          "version": "2.47.1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

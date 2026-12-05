@@ -168,7 +168,7 @@ func isWave3DevInfraJSONMode(mode string) bool {
 		"wordpress_plugin_json",
 		"artifact_hub_json",
 		"puppet_forge_json", // runs the ansible-puppet-forge forgeapi dslV2 route (PRIMITIVES-RFC P3)
-		"apis_guru_json",
+		"apis_guru_json",    // runs the apis-guru /v2/*.json dslV2 route (PRIMITIVES-RFC P9)
 		"endoflife_json",
 		"web_compat_json",
 		"bundlephobia_json",
@@ -324,8 +324,9 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 		// baseline) validate.
 		return formatAdapterDSLV2HostRouteJSON("ansible-puppet-forge", "forgeapi.puppet.com", trimmed, origURL)
 	}
-	// Migrated to dslV2 routes (DSL v2 batch 2). The mode names stay so packs and manifests that still say
-	// `uses: legacy/<mode>` (the frozen pack baseline) validate; each runs its adapter's matching dslV2 route.
+	// Migrated to dslV2 routes (DSL v2 batch 2; apis-guru: PRIMITIVES-RFC P9 `pagination.totalOnly`). The mode
+	// names stay so packs and manifests that still say `uses: legacy/<mode>` (the frozen pack baseline) validate;
+	// each runs its adapter's matching dslV2 route.
 	switch mode {
 	case "artifact_hub_json":
 		return formatAdapterDSLV2CompanionJSON("artifact-hub", trimmed, origURL)
@@ -333,6 +334,8 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 		return formatAdapterDSLV2HostRouteJSON("bundlephobia-packagephobia", "bundlephobia.com", trimmed, origURL)
 	case "packagephobia_json":
 		return formatAdapterDSLV2HostRouteJSON("bundlephobia-packagephobia", "packagephobia.com", trimmed, origURL)
+	case "apis_guru_json":
+		return formatAdapterDSLV2HostRouteJSON("apis-guru", "api.apis.guru", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
@@ -346,8 +349,6 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 		doc, handled = wave3DevFormatJiraJSON(parsed, origURL)
 	case "wordpress_plugin_json":
 		doc, handled = wave3DevFormatWordPressPluginJSON(parsed, origURL)
-	case "apis_guru_json":
-		doc, handled = wave3DevFormatAPIsGuruJSON(parsed, origURL)
 	case "endoflife_json":
 		doc, handled = wave3DevFormatEndOfLifeJSON(parsed, origURL)
 	case "web_compat_json":
@@ -1723,108 +1724,6 @@ func wave3DevExtractPuppetForgeHTML(rawHTML, baseURL, extractorID string) *Decla
 }
 
 // ── #337 APIs.guru (metrics.json, <provider>.json & bounded Range list.json) ─────────────────────
-
-func wave3DevFormatAPIsGuruJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) || len(obj) == 0 {
-		return nil, false
-	}
-	// 1. metrics.json
-	if obj["numSpecs"] != nil || obj["numAPIs"] != nil {
-		numSpecs := wave3DevPlain(obj["numSpecs"], 24)
-		numAPIs := wave3DevPlain(obj["numAPIs"], 24)
-		numEndpoints := wave3DevPlain(obj["numEndpoints"], 24)
-		var bullets []string
-		if numSpecs != "" {
-			bullets = append(bullets, "- **OpenAPI Specs**: "+numSpecs)
-		}
-		if numAPIs != "" {
-			bullets = append(bullets, "- **Unique APIs**: "+numAPIs)
-		}
-		if numEndpoints != "" {
-			bullets = append(bullets, "- **Endpoints**: "+numEndpoints)
-		}
-		if stars := wave3DevPlain(obj["stars"], 24); stars != "" {
-			bullets = append(bullets, "- **GitHub Stars**: "+stars)
-		}
-		if len(bullets) == 0 {
-			return nil, false
-		}
-		title := "APIs.guru Directory Metrics"
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: "# " + title + "\n\n" + strings.Join(bullets, "\n"),
-			Records: []map[string]any{{
-				"numSpecs":     numSpecs,
-				"numAPIs":      numAPIs,
-				"numEndpoints": numEndpoints,
-			}},
-		}, true
-	}
-
-	// 2. <provider>.json (`apis: { ... }`)
-	apisMap := wave3DevNestedMap(obj, "apis")
-	if len(apisMap) == 0 {
-		return nil, false
-	}
-	keys := make([]string, 0, len(apisMap))
-	for k := range apisMap {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
-	var rows [][]string
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-	var firstTitle string
-	for _, ak := range keys {
-		if len(recs) >= wave3DevMaxRecords {
-			break
-		}
-		entry, okE := apisMap[ak].(map[string]any)
-		if !okE {
-			continue
-		}
-		info := wave3DevNestedMap(entry, "info")
-		apiTitle := ak
-		var ver, prov string
-		if info != nil {
-			apiTitle = wave3DevFirstNonEmpty(wave3DevPlain(info["title"], 140), ak)
-			ver = wave3DevPlain(info["version"], 48)
-			prov = wave3DevPlain(info["x-providerName"], 80)
-		}
-		if firstTitle == "" {
-			firstTitle = wave3DevFirstNonEmpty(prov, apiTitle)
-		}
-		added := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(entry["added"])), "-")
-		swURL := SanitizeSchemaHTTPSURL(wave3DevStringVal(entry["swaggerUrl"]), origURL)
-		wave3DevAddLink(&links, seen, swURL, origURL)
-		rows = append(rows, []string{
-			escapeDeclMarkdownBrackets(ak),
-			escapeDeclMarkdownBrackets(apiTitle),
-			wave3DevFirstNonEmpty(ver, "-"),
-			added,
-		})
-		rec := map[string]any{"apiKey": ak, "title": apiTitle, "version": ver}
-		if swURL != "" {
-			rec["swaggerUrl"] = swURL
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := "APIs.guru: " + firstTitle
-	md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"API Key", "Title", "Version", "Added"}, rows)
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Links:    links,
-		Records:  recs,
-		Total:    wave3DevIntPtr(len(apisMap)),
-	}, true
-}
 
 // wave3DevFormatAPIsGuruListBounded scans Range-truncated list.json linearly up to 25 complete top-level provider entries.
 func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {

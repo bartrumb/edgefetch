@@ -1,0 +1,801 @@
+[
+  {
+    "name": "collection version sort desc",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "versions",
+          "scalarRows": true,
+          "sort": [
+            {
+              "field": "_value",
+              "dir": "desc",
+              "type": "version"
+            }
+          ],
+          "limit": 1
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "collection every sort type",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            {
+              "field": "f",
+              "type": "str"
+            },
+            {
+              "field": "f",
+              "type": "num"
+            },
+            {
+              "field": "f",
+              "type": "date"
+            },
+            {
+              "field": "f",
+              "type": "bool"
+            },
+            {
+              "field": "f",
+              "type": "version"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "collection sort without type or dir",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            {
+              "field": "name"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "collection sort asc",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            {
+              "field": "v",
+              "dir": "asc",
+              "type": "version"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "section version sort",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "columns": [
+              {
+                "header": "A",
+                "paths": [
+                  "a"
+                ]
+              }
+            ],
+            "sort": [
+              {
+                "field": "version",
+                "dir": "desc",
+                "type": "version"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "scalarRows with arrayPaths",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPaths": [
+            "versions",
+            "releases"
+          ],
+          "scalarRows": true
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "prerelease filter",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "versions",
+          "scalarRows": true,
+          "filter": {
+            "all": [
+              {
+                "field": "_value",
+                "op": "prerelease"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "not prerelease filter",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "versions",
+          "scalarRows": true,
+          "filter": {
+            "all": [
+              {
+                "field": "_value",
+                "op": "prerelease",
+                "not": true
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "prerelease inside any group",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "versions",
+          "scalarRows": true,
+          "filter": {
+            "all": [
+              {
+                "any": [
+                  {
+                    "field": "_value",
+                    "op": "prerelease"
+                  },
+                  {
+                    "field": "_value",
+                    "op": "matches",
+                    "value": "^0\\."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "prerelease on a var",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "versions",
+          "scalarRows": true,
+          "filter": {
+            "all": [
+              {
+                "var": "latest",
+                "op": "prerelease"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "totalOnly with totalVar",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalVar": "n",
+          "totalOnly": true
+        }
+      }
+    }
+  },
+  {
+    "name": "totalOnly with totalPath",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalPath": "meta.total",
+          "totalOnly": true
+        }
+      }
+    }
+  },
+  {
+    "name": "totalOnly with totalFromCollection",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalFromCollection": true,
+          "totalOnly": true
+        }
+      }
+    }
+  },
+  {
+    "name": "totalOnly with defaultTotal and nextCursorPath",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "defaultTotal": 1,
+          "nextCursorPath": "next",
+          "totalOnly": true
+        }
+      }
+    }
+  },
+  {
+    "name": "totalOnly false with returnedVar",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalVar": "n",
+          "returnedVar": "r",
+          "totalOnly": false
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown sort type",
+    "valid": false,
+    "error": "collections.vers.sort[0].type \"semver\" must be one of str, num, date, bool, version",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            {
+              "field": "v",
+              "type": "semver"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "unknown sort dir",
+    "valid": false,
+    "error": "collections.vers.sort[0].dir \"newest\" must be asc or desc",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            {
+              "field": "v",
+              "dir": "newest",
+              "type": "version"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "sort without field",
+    "valid": false,
+    "error": "collections.vers.sort[1].field is required",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            {
+              "field": "a"
+            },
+            {
+              "type": "version"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "sort with blank field",
+    "valid": false,
+    "error": "collections.vers.sort[0].field is required",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            {
+              "field": "  ",
+              "type": "version"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "too many sort keys",
+    "valid": false,
+    "error": "collections.vers.sort has 9 keys (max 8)",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            {
+              "field": "f0"
+            },
+            {
+              "field": "f1"
+            },
+            {
+              "field": "f2"
+            },
+            {
+              "field": "f3"
+            },
+            {
+              "field": "f4"
+            },
+            {
+              "field": "f5"
+            },
+            {
+              "field": "f6"
+            },
+            {
+              "field": "f7"
+            },
+            {
+              "field": "f8"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "section unknown sort type",
+    "valid": false,
+    "error": "emit.sections[0].sort[0].type \"natural\" must be one of str, num, date, bool, version",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "columns": [
+              {
+                "header": "A",
+                "paths": [
+                  "a"
+                ]
+              }
+            ],
+            "sort": [
+              {
+                "field": "version",
+                "type": "natural"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "section sort without field",
+    "valid": false,
+    "error": "emit.sections[0].sort[0].field is required",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "columns": [
+              {
+                "header": "A",
+                "paths": [
+                  "a"
+                ]
+              }
+            ],
+            "sort": [
+              {
+                "dir": "desc",
+                "type": "version"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "scalarRows without a path",
+    "valid": false,
+    "error": "collections.vers.scalarRows requires arrayPath or arrayPaths",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "base": {
+          "arrayPath": "rows"
+        },
+        "vers": {
+          "concat": [
+            "base"
+          ],
+          "scalarRows": true
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "prerelease with value",
+    "valid": false,
+    "error": "prerelease takes no value, valueVar, values or num",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "versions",
+          "scalarRows": true,
+          "filter": {
+            "all": [
+              {
+                "field": "_value",
+                "op": "prerelease",
+                "value": "rc"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "prerelease with values",
+    "valid": false,
+    "error": "prerelease takes no value, valueVar, values or num",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "versions",
+          "scalarRows": true,
+          "filter": {
+            "all": [
+              {
+                "field": "_value",
+                "op": "prerelease",
+                "values": [
+                  "rc"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "prerelease with num",
+    "valid": false,
+    "error": "prerelease takes no value, valueVar, values or num",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "versions",
+          "scalarRows": true,
+          "filter": {
+            "all": [
+              {
+                "field": "_value",
+                "op": "prerelease",
+                "num": 1
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "prerelease with valueVar",
+    "valid": false,
+    "error": "prerelease takes no value, valueVar, values or num",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "collections": {
+        "vers": {
+          "arrayPath": "versions",
+          "scalarRows": true,
+          "filter": {
+            "all": [
+              {
+                "field": "_value",
+                "op": "prerelease",
+                "valueVar": "x"
+              }
+            ]
+          }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T"
+      }
+    }
+  },
+  {
+    "name": "totalOnly without a total source",
+    "valid": false,
+    "error": "emit.pagination.totalOnly requires totalPath, totalVar, totalFromCollection or defaultTotal",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalOnly": true
+        }
+      }
+    }
+  },
+  {
+    "name": "totalOnly with returnedVar",
+    "valid": false,
+    "error": "emit.pagination.totalOnly cannot be combined with returnedVar, omitFalseTruncated, cursorMode or idField",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalVar": "n",
+          "returnedVar": "r",
+          "totalOnly": true
+        }
+      }
+    }
+  },
+  {
+    "name": "totalOnly with omitFalseTruncated",
+    "valid": false,
+    "error": "emit.pagination.totalOnly cannot be combined with returnedVar, omitFalseTruncated, cursorMode or idField",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalVar": "n",
+          "omitFalseTruncated": true,
+          "totalOnly": true
+        }
+      }
+    }
+  },
+  {
+    "name": "totalOnly with cursorMode",
+    "valid": false,
+    "error": "emit.pagination.totalOnly cannot be combined with returnedVar, omitFalseTruncated, cursorMode or idField",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalPath": "t",
+          "cursorMode": "offset",
+          "totalOnly": true
+        }
+      }
+    }
+  },
+  {
+    "name": "totalOnly with idField",
+    "valid": false,
+    "error": "emit.pagination.totalOnly cannot be combined with returnedVar, omitFalseTruncated, cursorMode or idField",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "pagination": {
+          "totalPath": "t",
+          "idField": "id",
+          "totalOnly": true
+        }
+      }
+    }
+  }
+]

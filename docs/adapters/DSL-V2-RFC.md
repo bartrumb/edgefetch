@@ -195,7 +195,7 @@ Root: the rows, `rowCount` (every kept line, including those past the 2,000-row 
 | **Zero-Regex Text Ops** (`#8`, `#9`, 220 routes) | `split`, `join`, `replaceLiteral`, `trimPrefix`, `trimSuffix`, `truncate`, `case` (`lower`\|`upper`\|`title`), `slugToTitle` | Pure linear-time `strings` operations with no regular expressions (`maxOutputBytes <= 64 KiB` per scalar, max `16` chained steps per pipeline). |
 | **Logic & Lookup** (`#10`, 76 routes) | `coalesce`, `lookup` (`map` + `default`), `when` (`equals`, `in`, `contains`, `gt`, `lt`, `exists`) | Replaces hardcoded status-code / enum-to-label Go `switch` blocks with declarative lookup tables (`<= 256` entries) and typed comparisons. |
 | **Typed Formatters** (`#2`, `#5`, `#11`, `#16`, 626 routes) | `formatDate` (explicit layout list -> `isoDate` / `isoDateTime` / `MMM D, YYYY`), `formatCurrency` (`currencyPath` or symbol -> `$1,299.00` / ISO), `formatNumber` (`decimals`, `thousandsSep`, `scale`), `formatBytes`, `formatDuration`, `formatUnit` | Deterministic locale-independent Go formatters; invalid numbers/dates fall back cleanly to raw trimmed text or empty per `onInvalid: keep\|empty`. |
-| **Collection / Array Ops** (`#7`, `#13`, `#19`, `#20`, 194 routes) | `filter`, `dedupeBy` (key paths + `mergeFields` / `orBoolFields`), `sort` (`field`, `dir: asc\|desc`, `type: str\|num\|date\|bool`), `limit`, `groupBy` (`field`, `maxGroups <= 50`), `count`, `sum` | Bounded to `maxInputItems = 2000` (`O(n log n)` max for `sort`, `O(n)` for `filter` / `dedupeBy` / `groupBy` / `count` / `sum`). |
+| **Collection / Array Ops** (`#7`, `#13`, `#19`, `#20`, 194 routes) | `filter`, `dedupeBy` (key paths + `mergeFields` / `orBoolFields`), `sort` (`field`, `dir: asc\|desc`, `type: str\|num\|date\|bool\|version`, ≤ 8 keys; `version` in §3.3.4), `limit`, `groupBy` (`field`, `maxGroups <= 50`), `count`, `sum` | Bounded to `maxInputItems = 2000` (`O(n log n)` max for `sort`, `O(n)` for `filter` / `dedupeBy` / `groupBy` / `count` / `sum`). |
 | **Scalar step family** ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P2) | `regex`, `math`, `joinNonEmpty`, `urlEncode` / `urlDecode`, `checkDigit` (P8); var `lenOf`; `pagination.totalVar` | See §3.2.1. RE2 only, every input, output and argument list is capped. |
 
 #### 3.2.1 Scalar step family (`regex`, `math`, `joinNonEmpty`, `urlEncode`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P2)
@@ -293,7 +293,7 @@ vars:
 ```
 
 - **Leaf:** `field` (dot-path) or `var` (Stage 2 var) or the current value, compared with `op` against `value`, `values`, `num` or `valueVar`.
-- **New ops:** `matches` (RE2, pattern ≤ 512 bytes, subject capped at 64 KiB, `ignoreCase` adds `(?i)`); `lenEq` / `lenGte` / `lenLte` (array length, object key count, or string rune count; missing is 0).
+- **New ops:** `matches` (RE2, pattern ≤ 512 bytes, subject capped at 64 KiB, `ignoreCase` adds `(?i)`); `lenEq` / `lenGte` / `lenLte` (array length, object key count, or string rune count; missing is 0); `prerelease` (no operand: the value parses as a P9 version with a pre-release tag, §3.3.4).
 - **Groups:** `all: [...]` and/or `any: [...]` with no `op`. Every `all` child must hold; if `any` is set, at least one `any` child must hold. `not: true` negates a leaf or a group.
 - **Bounds:** group depth ≤ 3 and ≤ 16 leaves per tree, enforced by both compilers (`dsl.ValidateConditionTree`, `validateConditionV2`) and pinned by `TestDSLV2ConditionOpsSchemaAndCompilerAgree`. Evaluation past depth 3 fails closed.
 - **Guards and variants** run before Stage 2 vars exist, so `var` and `valueVar` are rejected there. Their `field` paths resolve against the parsed root (which may be an array: `0.id`).
@@ -409,6 +409,34 @@ sections:
 - **Work:** at most 512 keys are read from one row and at most 50 rows are scanned, so key resolution is linear in the bounded input.
 - **Agreement:** `dsl.ValidateSectionAutoColumns` and the compiler's `validateSectionAutoColumnsV2` return the same messages from one case table (`internal/extract/dsl/testdata/auto_columns_validation_cases.json`). `hub/test/adapter-dsl-auto-columns.test.ts` also pins `DSL_V2_AUTO_COLUMNS_LIMITS` to the Go constants. `FuzzDSLAutoColumns` checks that output is deterministic, valid UTF-8 and never wider than `maxCols`.
 - **`pagination.returnedVar`:** a var whose number becomes `{_returned}` and the page's `returned` count, for a detail page that renders one record but no row section.
+
+#### 3.3.4 Version ordering (`sort.type: version`, `op: prerelease`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P9)
+
+Picks "the newest stable version" from a list of version strings without Go. Code: `internal/extract/dsl/version.go`.
+
+```yaml
+collections:
+  verAll:    { arrayPath: versions, scalarRows: true }        # ["1.2.0", "1.10.0rc1", ...] -> [{_value: "1.2.0"}, ...]
+  verStable:
+    arrayPath: verAll
+    filter: { all: [ { field: _value, op: prerelease, not: true } ] }
+    sort: [ { field: _value, dir: desc, type: version } ]
+    limit: 1
+vars:
+  ver: { paths: [ verStable.0._value, latest_version ] }
+```
+
+- **Grammar** (after trimming): `[v|V] core [sep tag] [+build]`.
+  - `core`: 1–16 numeric segments joined by `.`, each at most 64 digits. A `.` not followed by a digit ends the core.
+  - `tag`: one optional `-`, `.` or `_`, then `[0-9A-Za-z._-]`. It is split into identifiers on `.`, `-` and `_` and at every letter/digit boundary (`rc10` → `rc`, `10`), then lowercased. At most 16 identifiers; an empty identifier does not parse.
+  - `build`: after `+`, `[0-9A-Za-z.-]+`. It only breaks the final tie.
+  - Anything else does not parse: empty, more than 256 bytes, no leading digit, or other characters.
+- **Pre-release:** a tag with any identifier in `a, alpha, b, beta, c, rc, cr, pre, prerelease, preview, dev, snapshot, nightly, canary, m, milestone, ea, insiders, next, experimental, unstable`. Any other tag is a post-release qualifier (`1.0.0-1`, `3.2.post1`, `4.0.0.RELEASE`).
+- **Order:** core segments numerically (missing segments are 0); then pre-release < no tag < post-release; then tag identifiers (numbers numerically, words lexically, a number below a word, a prefix below a longer tag, so `rc` < `rc.2` < `rc.10`); then the trimmed string bytewise, so distinct strings never tie. The order is total on parseable values. In a sort, parseable values come first in both directions, and values that do not parse keep their input order.
+- **`op: prerelease`:** true when the value parses and has a pre-release tag. It takes no `value`, `values`, `valueVar` or `num`. Combine with `not: true` for "stable".
+- **`scalarRows: true`** (collections with `arrayPath`/`arrayPaths`): string, number and boolean elements become `{ _value: <element> }` rows instead of being skipped, and a lone scalar at the path becomes one row. `null` and nested arrays are skipped; objects stay rows.
+- **`pagination.totalOnly: true`:** the page reports `total` alone. `returned`, `truncated` and the derived cursor stay unset. It needs a total source (`totalPath`, `totalVar`, `totalFromCollection` or `defaultTotal`) and cannot be combined with `returnedVar`, `omitFalseTruncated`, `cursorMode` or `idField`.
+- **Validation:** `sort` lists (collections and sections) allow at most 8 keys, each with a `field`, `dir` of `asc`/`desc` and `type` of `str`, `num`, `date`, `bool` or `version`. `dsl.ValidateSortKeys` / `dsl.ValidatePagination` and the compiler's `validateSortKeysV2` / `validatePaginationV2` return the same messages from one case table (`internal/extract/dsl/testdata/version_validation_cases.json`); `hub/test/adapter-dsl-version-order.test.ts` pins `DSL_V2_VERSION_LIMITS` to the Go constants. `FuzzDSLVersionOrder` checks the parse bounds, that comparison is antisymmetric and transitive and never ties distinct versions, and that a `type: version` sort puts parseable values first, keeps unparseable values in input order and does not depend on input order.
 
 ---
 

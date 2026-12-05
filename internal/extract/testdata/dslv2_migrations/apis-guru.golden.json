@@ -1,0 +1,283 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "APIs.guru Directory Index (Bounded Sample)",
+      "markdown": "# APIs.guru Directory Index (Bounded Sample)\n\n| API Key | Title | Preferred |\n| --- | --- | --- |\n| github.com | GitHub v3 REST API | 1.1.4 |\n| stripe.com | Stripe API | 2022-11-15 |",
+      "links": [
+        "https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json",
+        "https://api.apis.guru/v2/specs/stripe.com/2022-11-15/openapi.json"
+      ],
+      "records": [
+        {
+          "apiKey": "github.com",
+          "preferred": "1.1.4",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/github.com/1.1.4/openapi.json",
+          "title": "GitHub v3 REST API"
+        },
+        {
+          "apiKey": "stripe.com",
+          "preferred": "2022-11-15",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/stripe.com/2022-11-15/openapi.json",
+          "title": "Stripe API"
+        }
+      ],
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "metrics.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "APIs.guru Directory Metrics",
+      "markdown": "# APIs.guru Directory Metrics\n\n- **OpenAPI Specs**: 3992\n- **Unique APIs**: 2529\n- **Endpoints**: 108837\n- **GitHub Stars**: 3000",
+      "records": [
+        {
+          "numAPIs": "2529",
+          "numEndpoints": "108837",
+          "numSpecs": "3992"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "provider-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "APIs.guru: bigcloud.example",
+      "markdown": "# APIs.guru: bigcloud.example\n\n| API Key | Title | Version | Added |\n| --- | --- | --- | --- |\n| bigcloud.example:svc01 | Service 01 API | 1.1.0 | 2022-01-01 |\n| bigcloud.example:svc02 | Service 02 API | 1.2.0 | 2022-01-02 |\n| bigcloud.example:svc03 | Service 03 API | 1.3.0 | 2022-01-03 |\n| bigcloud.example:svc04 | Service 04 API | 1.4.0 | 2022-01-04 |\n| bigcloud.example:svc05 | Service 05 API | 1.5.0 | 2022-01-05 |\n| bigcloud.example:svc06 | Service 06 API | 1.6.0 | 2022-01-06 |\n| bigcloud.example:svc07 | Service 07 API | 1.7.0 | 2022-01-07 |\n| bigcloud.example:svc08 | Service 08 API | 1.8.0 | 2022-01-08 |\n| bigcloud.example:svc09 | Service 09 API | 1.9.0 | 2022-01-09 |\n| bigcloud.example:svc10 | Service 10 API | 1.10.0 | 2022-01-10 |\n| bigcloud.example:svc11 | Service 11 API | 1.11.0 | 2022-01-11 |\n| bigcloud.example:svc12 | Service 12 API | 1.12.0 | 2022-01-12 |\n| bigcloud.example:svc13 | Service 13 API | 1.13.0 | 2022-01-13 |\n| bigcloud.example:svc14 | Service 14 API | 1.14.0 | 2022-01-14 |\n| bigcloud.example:svc15 | Service 15 API | 1.15.0 | 2022-01-15 |\n| bigcloud.example:svc16 | Service 16 API | 1.16.0 | 2022-01-16 |\n| bigcloud.example:svc17 | Service 17 API | 1.17.0 | 2022-01-17 |\n| bigcloud.example:svc18 | Service 18 API | 1.18.0 | 2022-01-18 |\n| bigcloud.example:svc19 | Service 19 API | 1.19.0 | 2022-01-19 |\n| bigcloud.example:svc20 | Service 20 API | 1.20.0 | 2022-01-20 |\n| bigcloud.example:svc21 | Service 21 API | 1.21.0 | 2022-01-21 |\n| bigcloud.example:svc22 | Service 22 API | 1.22.0 | 2022-01-22 |\n| bigcloud.example:svc23 | Service 23 API | 1.23.0 | 2022-01-23 |\n| bigcloud.example:svc24 | Service 24 API | 1.24.0 | 2022-01-24 |\n| bigcloud.example:svc25 | Service 25 API | 1.25.0 | 2022-01-25 |",
+      "links": [
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc01/1.1.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc02/1.2.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc03/1.3.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc04/1.4.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc05/1.5.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc06/1.6.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc07/1.7.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc08/1.8.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc09/1.9.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc10/1.10.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc11/1.11.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc12/1.12.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc13/1.13.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc14/1.14.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc15/1.15.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc16/1.16.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc17/1.17.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc18/1.18.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc19/1.19.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc20/1.20.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc21/1.21.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc22/1.22.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc23/1.23.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc24/1.24.0/openapi.json",
+        "https://api.apis.guru/v2/specs/bigcloud.example/svc25/1.25.0/openapi.json"
+      ],
+      "records": [
+        {
+          "apiKey": "bigcloud.example:svc01",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc01/1.1.0/openapi.json",
+          "title": "Service 01 API",
+          "version": "1.1.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc02",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc02/1.2.0/openapi.json",
+          "title": "Service 02 API",
+          "version": "1.2.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc03",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc03/1.3.0/openapi.json",
+          "title": "Service 03 API",
+          "version": "1.3.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc04",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc04/1.4.0/openapi.json",
+          "title": "Service 04 API",
+          "version": "1.4.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc05",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc05/1.5.0/openapi.json",
+          "title": "Service 05 API",
+          "version": "1.5.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc06",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc06/1.6.0/openapi.json",
+          "title": "Service 06 API",
+          "version": "1.6.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc07",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc07/1.7.0/openapi.json",
+          "title": "Service 07 API",
+          "version": "1.7.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc08",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc08/1.8.0/openapi.json",
+          "title": "Service 08 API",
+          "version": "1.8.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc09",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc09/1.9.0/openapi.json",
+          "title": "Service 09 API",
+          "version": "1.9.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc10",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc10/1.10.0/openapi.json",
+          "title": "Service 10 API",
+          "version": "1.10.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc11",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc11/1.11.0/openapi.json",
+          "title": "Service 11 API",
+          "version": "1.11.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc12",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc12/1.12.0/openapi.json",
+          "title": "Service 12 API",
+          "version": "1.12.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc13",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc13/1.13.0/openapi.json",
+          "title": "Service 13 API",
+          "version": "1.13.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc14",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc14/1.14.0/openapi.json",
+          "title": "Service 14 API",
+          "version": "1.14.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc15",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc15/1.15.0/openapi.json",
+          "title": "Service 15 API",
+          "version": "1.15.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc16",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc16/1.16.0/openapi.json",
+          "title": "Service 16 API",
+          "version": "1.16.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc17",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc17/1.17.0/openapi.json",
+          "title": "Service 17 API",
+          "version": "1.17.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc18",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc18/1.18.0/openapi.json",
+          "title": "Service 18 API",
+          "version": "1.18.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc19",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc19/1.19.0/openapi.json",
+          "title": "Service 19 API",
+          "version": "1.19.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc20",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc20/1.20.0/openapi.json",
+          "title": "Service 20 API",
+          "version": "1.20.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc21",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc21/1.21.0/openapi.json",
+          "title": "Service 21 API",
+          "version": "1.21.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc22",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc22/1.22.0/openapi.json",
+          "title": "Service 22 API",
+          "version": "1.22.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc23",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc23/1.23.0/openapi.json",
+          "title": "Service 23 API",
+          "version": "1.23.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc24",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc24/1.24.0/openapi.json",
+          "title": "Service 24 API",
+          "version": "1.24.0"
+        },
+        {
+          "apiKey": "bigcloud.example:svc25",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/bigcloud.example/svc25/1.25.0/openapi.json",
+          "title": "Service 25 API",
+          "version": "1.25.0"
+        }
+      ],
+      "total": 27
+    }
+  },
+  {
+    "fixture": "provider.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "APIs.guru: example.com:alpha",
+      "markdown": "# APIs.guru: example.com:alpha\n\n| API Key | Title | Version | Added |\n| --- | --- | --- | --- |\n| example.com:alpha | example.com:alpha | - | - |\n| example.com:zeta | Zeta \\[Beta\\] API | 2.0 | 2021-03-04 |",
+      "links": [
+        "https://api.apis.guru/v2/specs/example.com/zeta/2.0/openapi.json"
+      ],
+      "records": [
+        {
+          "apiKey": "example.com:alpha",
+          "title": "example.com:alpha",
+          "version": ""
+        },
+        {
+          "apiKey": "example.com:zeta",
+          "swaggerUrl": "https://api.apis.guru/v2/specs/example.com/zeta/2.0/openapi.json",
+          "title": "Zeta [Beta] API",
+          "version": "2.0"
+        }
+      ],
+      "total": 3
+    }
+  }
+]

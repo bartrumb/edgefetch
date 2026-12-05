@@ -114,18 +114,6 @@ func normalizePriceWave2a(v any) (float64, string, bool) {
 	return f, SanitizeSchemaPlainField(s, 40), true
 }
 
-func normalizeRatingWave2a(v any) string {
-	s := strings.TrimSpace(jsonScalarToString(v))
-	if s == "" {
-		return ""
-	}
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < 0 || f > 10 {
-		return ""
-	}
-	return SanitizeSchemaPlainField(s, 16)
-}
-
 func wave2aBoolPtr(b bool) *bool {
 	v := b
 	return &v

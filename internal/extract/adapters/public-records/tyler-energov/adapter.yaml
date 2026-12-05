@@ -24,12 +24,266 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/tyler_energov_json
-    justification: "Requires tenant POST/session context on selfservice/api/energov endpoints; no public keyless GET twin fixture available."
+    # Was legacy/tyler_energov_json: Result.Entities, a lone Result object (it wins over a sibling Entities), Entities,
+    # results, or one record object. Items with neither a number nor a type are skipped; a single kept record titles
+    # the document "EnerGov: <record>"; the total counts raw entries.
+    dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+        source: { kind: json }
+        vars:
+          oneNum: { paths: [ kept.0.CaseNumber, kept.0.PermitNumber, kept.0.PlanNumber, kept.0.LicenseNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+          oneType: { paths: [ kept.0.CaseType, kept.0.PermitType, kept.0.Type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+          one: { coalesceVars: [ oneNum, oneType ] }
+          docTitle:
+            paths: [ kept ]
+            steps:
+              - { op: count }
+              - { op: when, when: { op: equals, value: "1" }, then: "EnerGov: {one}", else: "" }
+              - { op: coalesce, values: [ "Tyler EnerGov Records" ] }
+        emit:
+          titleTemplate: "{docTitle}"
+      variants:
+        - when: { isArray: Result.Entities }
+          extract:
+            collections:
+              kept:
+                arrayPath: Result.Entities
+                filter:
+                  any:
+                    - { field: CaseNumber, op: truthy }
+                    - { field: PermitNumber, op: truthy }
+                    - { field: PlanNumber, op: truthy }
+                    - { field: LicenseNumber, op: truthy }
+                    - { field: CaseType, op: truthy }
+                    - { field: PermitType, op: truthy }
+                    - { field: Type, op: truthy }
+            emit:
+              sections:
+                - arrayPath: Result.Entities
+                  limit: 25
+                  requireItemVar: rowTitle
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    num: { paths: [ CaseNumber, PermitNumber, PlanNumber, LicenseNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    recType: { paths: [ CaseType, PermitType, Type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    status: { paths: [ CaseStatus, Status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    addr: { paths: [ AddressDisplay, MainAddress ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 180 }
+                    rowTitle: { coalesceVars: [ num, recType ] }
+                  columns:
+                    - { header: Record, template: "{rowTitle}" }
+                    - { header: Type, template: "{recType}", emptyValue: "-" }
+                    - { header: Status, template: "{status}", emptyValue: "-" }
+                    - { header: Address, template: "{addr}", emptyValue: "-" }
+                  recordFields:
+                    source: "tyler-energov"
+                    title: "{rowTitle}"
+                    recordNumber: "{num}"
+                    recordType: "{recType}"
+                    status: "{status}"
+                    address: "{addr}"
+              pagination:
+                totalFromCollection: true
+                omitFalseTruncated: true
+        - when: { nonEmptyObjectPaths: [ Result ] }
+          extract:
+            vars:
+              oneNum: { paths: [ Result.CaseNumber, Result.PermitNumber, Result.PlanNumber, Result.LicenseNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              oneType: { paths: [ Result.CaseType, Result.PermitType, Result.Type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              one: { coalesceVars: [ oneNum, oneType ] }
+              docTitle: { template: "EnerGov: {one}", whenVars: [ one ] }
+            emit:
+              sections:
+                - singleObjectPath: "Result"
+                  requireItemVar: rowTitle
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    num: { paths: [ CaseNumber, PermitNumber, PlanNumber, LicenseNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    recType: { paths: [ CaseType, PermitType, Type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    status: { paths: [ CaseStatus, Status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    addr: { paths: [ AddressDisplay, MainAddress ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 180 }
+                    rowTitle: { coalesceVars: [ num, recType ] }
+                  columns:
+                    - { header: Record, template: "{rowTitle}" }
+                    - { header: Type, template: "{recType}", emptyValue: "-" }
+                    - { header: Status, template: "{status}", emptyValue: "-" }
+                    - { header: Address, template: "{addr}", emptyValue: "-" }
+                  recordFields:
+                    source: "tyler-energov"
+                    title: "{rowTitle}"
+                    recordNumber: "{num}"
+                    recordType: "{recType}"
+                    status: "{status}"
+                    address: "{addr}"
+              pagination:
+                defaultTotal: 1
+                omitFalseTruncated: true
+        - when: { isArray: Entities }
+          extract:
+            collections:
+              kept:
+                arrayPath: Entities
+                filter:
+                  any:
+                    - { field: CaseNumber, op: truthy }
+                    - { field: PermitNumber, op: truthy }
+                    - { field: PlanNumber, op: truthy }
+                    - { field: LicenseNumber, op: truthy }
+                    - { field: CaseType, op: truthy }
+                    - { field: PermitType, op: truthy }
+                    - { field: Type, op: truthy }
+            emit:
+              sections:
+                - arrayPath: Entities
+                  limit: 25
+                  requireItemVar: rowTitle
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    num: { paths: [ CaseNumber, PermitNumber, PlanNumber, LicenseNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    recType: { paths: [ CaseType, PermitType, Type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    status: { paths: [ CaseStatus, Status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    addr: { paths: [ AddressDisplay, MainAddress ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 180 }
+                    rowTitle: { coalesceVars: [ num, recType ] }
+                  columns:
+                    - { header: Record, template: "{rowTitle}" }
+                    - { header: Type, template: "{recType}", emptyValue: "-" }
+                    - { header: Status, template: "{status}", emptyValue: "-" }
+                    - { header: Address, template: "{addr}", emptyValue: "-" }
+                  recordFields:
+                    source: "tyler-energov"
+                    title: "{rowTitle}"
+                    recordNumber: "{num}"
+                    recordType: "{recType}"
+                    status: "{status}"
+                    address: "{addr}"
+              pagination:
+                totalFromCollection: true
+                omitFalseTruncated: true
+        - when: { isArray: results }
+          extract:
+            collections:
+              kept:
+                arrayPath: results
+                filter:
+                  any:
+                    - { field: CaseNumber, op: truthy }
+                    - { field: PermitNumber, op: truthy }
+                    - { field: PlanNumber, op: truthy }
+                    - { field: LicenseNumber, op: truthy }
+                    - { field: CaseType, op: truthy }
+                    - { field: PermitType, op: truthy }
+                    - { field: Type, op: truthy }
+            emit:
+              sections:
+                - arrayPath: results
+                  limit: 25
+                  requireItemVar: rowTitle
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    num: { paths: [ CaseNumber, PermitNumber, PlanNumber, LicenseNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    recType: { paths: [ CaseType, PermitType, Type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    status: { paths: [ CaseStatus, Status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    addr: { paths: [ AddressDisplay, MainAddress ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 180 }
+                    rowTitle: { coalesceVars: [ num, recType ] }
+                  columns:
+                    - { header: Record, template: "{rowTitle}" }
+                    - { header: Type, template: "{recType}", emptyValue: "-" }
+                    - { header: Status, template: "{status}", emptyValue: "-" }
+                    - { header: Address, template: "{addr}", emptyValue: "-" }
+                  recordFields:
+                    source: "tyler-energov"
+                    title: "{rowTitle}"
+                    recordNumber: "{num}"
+                    recordType: "{recType}"
+                    status: "{status}"
+                    address: "{addr}"
+              pagination:
+                totalFromCollection: true
+                omitFalseTruncated: true
+        - when: { hasAnyPath: [ CaseNumber, PermitNumber, PlanNumber ] }
+          extract:
+            vars:
+              oneNum: { paths: [ CaseNumber, PermitNumber, PlanNumber, LicenseNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              oneType: { paths: [ CaseType, PermitType, Type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              one: { coalesceVars: [ oneNum, oneType ] }
+              docTitle: { template: "EnerGov: {one}", whenVars: [ one ] }
+            emit:
+              sections:
+                - singleObjectPath: "."
+                  requireItemVar: rowTitle
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    num: { paths: [ CaseNumber, PermitNumber, PlanNumber, LicenseNumber ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    recType: { paths: [ CaseType, PermitType, Type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    status: { paths: [ CaseStatus, Status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    addr: { paths: [ AddressDisplay, MainAddress ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 180 }
+                    rowTitle: { coalesceVars: [ num, recType ] }
+                  columns:
+                    - { header: Record, template: "{rowTitle}" }
+                    - { header: Type, template: "{recType}", emptyValue: "-" }
+                    - { header: Status, template: "{status}", emptyValue: "-" }
+                    - { header: Address, template: "{addr}", emptyValue: "-" }
+                  recordFields:
+                    source: "tyler-energov"
+                    title: "{rowTitle}"
+                    recordNumber: "{num}"
+                    recordType: "{recType}"
+                    status: "{status}"
+                    address: "{addr}"
+              pagination:
+                defaultTotal: 1
+                omitFalseTruncated: true
 
 htmlRoutes:
   - id: tyler-energov
     match:
       exactSegments: false
-    uses: legacy/tyler_energov_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    # Was legacy/tyler_energov_html: permit / case page, h1 > <title> (a generic or negative title rejects); the
+    # permit-detail / case-detail div (else main#main) is the Markdown body and needs at least 12 words. The unhydrated
+    # "Welcome to portal home" SelfService shell rejects unless the page names a permit / case number or has a table.
+    dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action" ]
+          requireVars: [ title, longBody ]
+        source: { kind: html }
+        vars:
+          h1: { cssText: [ "h1" ] }
+          docTitle: { cssText: [ "title" ] }
+          title:
+            coalesceVars: [ h1, docTitle ]
+            steps:
+              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', to: "" }
+              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*(?:\||-|•)\s*civicclerk)?)\s*$', to: "" }
+          body: { cssHtmlToMd: [ 'div[class*="permit-detail"]', 'div[class*="case-detail"]', "main#main" ] }
+          longBody:
+            template: "{body}"
+            steps: [ { op: regex, pattern: '\S+(?:\s+\S+){11}' } ]
+        emit:
+          titleTemplate: "{title}"
+          bullets:
+            - { label: Platform, template: "Tyler EnerGov" }
+          bodyVar: body
+          recordFields:
+            source: "tyler-energov"
+            title: "{title}"
+            url: "{requestUrl}"
+          pagination:
+            defaultTotal: 1
+            omitFalseTruncated: true
+      variants:
+        - when: { probeContains: [ "permitnumber", "casenumber", "<table" ] }
+          extract: {}
+        - when: { probeContains: [ "welcome to portal home" ] }
+          extract:
+            guard: { never: true }
+        - when: { probeContains: [ "<" ] }
+          extract: {}

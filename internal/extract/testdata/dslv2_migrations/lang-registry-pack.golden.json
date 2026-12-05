@@ -1,0 +1,172 @@
+[
+  {
+    "fixture": "anaconda-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "numpy 2.1.10 (conda-forge)",
+      "description": "The fundamental package for array computing [NumPy]",
+      "markdown": "# numpy 2.1.10 (conda-forge)\n\n- **Channel**: `conda-forge`\n- **Latest Stable**: `2.1.10`\n- **License**: BSD-3-Clause\n- **Homepage**: https://numpy.org\n- **Repository**: https://github.com/numpy/numpy\n\nThe fundamental package for array computing [NumPy]",
+      "links": [
+        "https://anaconda.org/conda-forge/numpy",
+        "https://numpy.org/",
+        "https://github.com/numpy/numpy"
+      ],
+      "records": [
+        {
+          "channel": "conda-forge",
+          "ecosystem": "anaconda",
+          "license": "BSD-3-Clause",
+          "name": "numpy",
+          "source": "lang-registry-pack",
+          "url": "https://anaconda.org/conda-forge/numpy",
+          "version": "2.1.10"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "anaconda-no-versions.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "legacy-tool latest (conda-forge)",
+      "description": "A package whose latest_version is not version-shaped.",
+      "markdown": "# legacy-tool latest (conda-forge)\n\n- **Channel**: `conda-forge`\n- **Latest Stable**: `latest`\n\nA package whose latest_version is not version-shaped.",
+      "records": [
+        {
+          "channel": "conda-forge",
+          "ecosystem": "anaconda",
+          "name": "legacy-tool",
+          "source": "lang-registry-pack",
+          "version": "latest"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "anaconda-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "samtools 1.21 (bioconda)",
+      "description": "Tools for dealing with SAM, BAM and CRAM files",
+      "markdown": "# samtools 1.21 (bioconda)\n\n- **Channel**: `bioconda`\n- **Latest Stable**: `1.21`\n- **License**: MIT\n- **Repository**: https://github.com/samtools/samtools\n\nTools for dealing with SAM, BAM and CRAM files",
+      "links": [
+        "https://anaconda.org/bioconda/samtools",
+        "https://github.com/samtools/samtools"
+      ],
+      "records": [
+        {
+          "channel": "bioconda",
+          "ecosystem": "anaconda",
+          "license": "MIT",
+          "name": "samtools",
+          "source": "lang-registry-pack",
+          "url": "https://anaconda.org/bioconda/samtools",
+          "version": "1.21"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "anaconda-prerelease-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "example-pkg 0.2.0-dev.1 (example-channel)",
+      "markdown": "# example-pkg 0.2.0-dev.1 (example-channel)\n\n- **Channel**: `example-channel`\n- **Latest Stable**: `0.2.0-dev.1`",
+      "records": [
+        {
+          "channel": "example-channel",
+          "ecosystem": "anaconda",
+          "name": "example-pkg",
+          "source": "lang-registry-pack",
+          "version": "0.2.0-dev.1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "http 1.6.0 (Dart pub.dev)",
+      "description": "A composable, multi-platform, Future-based API for HTTP requests.",
+      "publishedTime": "2026-10-12T08:00:00Z",
+      "markdown": "# http 1.6.0 (Dart pub.dev)\n\n- **Install**: `dart pub add http`\n- **Latest Stable**: `1.6.0`\n- **Published**: 2026-10-12T08:00:00Z\n- **Repository**: https://github.com/dart-lang/http\n\nA composable, multi-platform, Future-based API for HTTP requests.",
+      "links": [
+        "https://pub.dev/packages/http",
+        "https://github.com/dart-lang/http"
+      ],
+      "records": [
+        {
+          "ecosystem": "pub.dev",
+          "name": "http",
+          "publishedAt": "2026-10-12T08:00:00Z",
+          "source": "lang-registry-pack",
+          "url": "https://pub.dev/packages/http",
+          "version": "1.6.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "pubdev-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "http 1.6.0 (Dart pub.dev)",
+      "description": "A composable, multi-platform, Future-based API for HTTP requests.",
+      "publishedTime": "2025-11-10T18:27:56.434747Z",
+      "markdown": "# http 1.6.0 (Dart pub.dev)\n\n- **Install**: `dart pub add http`\n- **Latest Stable**: `1.6.0`\n- **Published**: 2025-11-10T18:27:56.434747Z\n- **Repository**: https://github.com/dart-lang/http/tree/master/pkgs/http\n\nA composable, multi-platform, Future-based API for HTTP requests.",
+      "links": [
+        "https://pub.dev/packages/http",
+        "https://github.com/dart-lang/http/tree/master/pkgs/http"
+      ],
+      "records": [
+        {
+          "ecosystem": "pub.dev",
+          "name": "http",
+          "publishedAt": "2025-11-10T18:27:56.434747Z",
+          "source": "lang-registry-pack",
+          "url": "https://pub.dev/packages/http",
+          "version": "1.6.0"
+        }
+      ]
+    }
+  }
+]

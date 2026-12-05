@@ -1,0 +1,12 @@
+{
+  "adapterId": "uspto-tsdr",
+  "mode": "twin",
+  "inputUrl": "https://tsdr.uspto.gov/statusview/sn90123456",
+  "expectedFetchUrl": "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn90123456/info.json",
+  "mockPayload": "{\"trademarks\":[{\"status\":{\"serialNumber\":\"90123456\",\"statusCode\":\"641\",\"filingDate\":\"2020-07-15\"}}]}",
+  "expectTitleIncludes": "USPTO Trademark SN 90123456",
+  "expectMarkdownIncludes": [
+    "90123456"
+  ],
+  "negativeCases": []
+}

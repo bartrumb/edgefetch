@@ -1,0 +1,43 @@
+{
+  "adapterId": "uspto-tsdr",
+  "mode": "twin",
+  "inputUrl": "https://tsdr.uspto.gov/statusview/sn78787878",
+  "expectedFetchUrl": "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn78787878/info.json",
+  "mockPayload": "{\"trademarks\":[{\"status\":{\"serialNumber\":\"78787878\",\"usRegistrationNumber\":\"3197184\",\"markIdentification\":\"MAC MEMPHIS ATHLETIC CAMPUS\",\"statusCode\":\"700\",\"tm5StatusDesc\":\"LIVE/REGISTRATION/Issued and Active\",\"filingDate\":\"2006-01-09\",\"registrationDate\":\"2007-01-09\",\"statusDate\":\"2017-01-24\"}}]}",
+  "expectTitleIncludes": "MAC MEMPHIS ATHLETIC CAMPUS",
+  "expectMarkdownIncludes": [
+    "78787878",
+    "3197184",
+    "MAC MEMPHIS ATHLETIC CAMPUS",
+    "LIVE/REGISTRATION/Issued and Active"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Trademark record not found\"}"
+    },
+    {
+      "name": "api-key-unauthorized-401",
+      "status": 401,
+      "payload": "{\"message\":\"Unauthorized\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://tsdr.uspto.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error 403 Forbidden</title></head><body><h1>Error 403 Forbidden</h1></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Scheduled Maintenance</h1><p>TSDR is temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>TSDR</title></head><body><div id=\"root\"></div><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

@@ -227,8 +227,189 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/smithsonian_open_access_json
-    justification: "Requires api.data.gov key and walks nested descriptiveNonRepeating/freetext arrays; secondary search route lacks fixture."
+    # Shapes: several search rows (generic title), one search row (row title), an empty rows array (rejected) and a
+    # bare content object. rcOk rejects any responseCode other than 1 (a missing responseCode is accepted).
+    dslV2:
+      variants:
+        - when:
+            hasPath: response.rows.1
+          extract:
+            guard:
+              rejectJsonError: true
+              requireVars: [ rcOk ]
+            source:
+              kind: json
+            vars:
+              rcOk: { literal: "ok", steps: [ { op: when, when: { field: responseCode, op: in, values: [ "", "1" ] }, else: "" } ] }
+            emit:
+              titleTemplate: "Smithsonian Open Access"
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} objects"
+              sections:
+                - heading: Objects
+                  arrayPath: response.rows
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+                    title: { paths: [ title, content.descriptiveNonRepeating.title.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240, markdownFormatted: true }
+                    unitCode: { paths: [ unitCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    itemType: { paths: [ type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    slug: { paths: [ url ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
+                    dataSource: { paths: [ content.descriptiveNonRepeating.data_source ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+                    recordLink: { paths: [ content.descriptiveNonRepeating.record_link ], trim: true, requireHttps: true }
+                    slugLink: { template: "https://www.si.edu/object/{slug}", whenVars: [ slug ] }
+                    link: { coalesceVars: [ recordLink, slugLink ] }
+                    date: { paths: [ content.freetext.date.0.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+                    topic: { paths: [ content.freetext.topic.0.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+                    museum: { coalesceVars: [ dataSource, unitCode ], markdownFormatted: true }
+                    hasRow: { coalesceVars: [ id, title ] }
+                  columns:
+                    - { header: Title, template: "{title}" }
+                    - { header: Museum / Unit, template: "{museum}" }
+                    - { header: Date, template: "{date}" }
+                    - { header: Topic, template: "{topic}" }
+                    - { header: ID, template: "{id}" }
+                  collectLinkVars: [ link ]
+                  recordFields:
+                    source: smithsonian-open-access
+                    id: "{id}"
+                    title: "{title}"
+                    unitCode: "{unitCode}"
+                    type: "{itemType}"
+                    dataSource: "{dataSource}"
+                    date: "{date}"
+                    topic: "{topic}"
+                    url: "{link}"
+              pagination:
+                totalPath: response.rowCount
+                totalFromCollection: true
+                cursorMode: offset
+        - when:
+            nonEmptyArray: response.rows
+          extract:
+            guard:
+              rejectJsonError: true
+              requireVars: [ rcOk ]
+            source:
+              kind: json
+            vars:
+              rcOk: { literal: "ok", steps: [ { op: when, when: { field: responseCode, op: in, values: [ "", "1" ] }, else: "" } ] }
+              title0: { paths: [ response.rows.0.title, response.rows.0.content.descriptiveNonRepeating.title.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+            emit:
+              titleTemplate: "{title0}"
+              titleFallbackTemplate: "Smithsonian Open Access"
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} objects"
+              sections:
+                - heading: Objects
+                  arrayPath: response.rows
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+                    title: { paths: [ title, content.descriptiveNonRepeating.title.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240, markdownFormatted: true }
+                    unitCode: { paths: [ unitCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    itemType: { paths: [ type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    slug: { paths: [ url ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
+                    dataSource: { paths: [ content.descriptiveNonRepeating.data_source ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+                    recordLink: { paths: [ content.descriptiveNonRepeating.record_link ], trim: true, requireHttps: true }
+                    slugLink: { template: "https://www.si.edu/object/{slug}", whenVars: [ slug ] }
+                    link: { coalesceVars: [ recordLink, slugLink ] }
+                    date: { paths: [ content.freetext.date.0.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+                    topic: { paths: [ content.freetext.topic.0.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+                    museum: { coalesceVars: [ dataSource, unitCode ], markdownFormatted: true }
+                    hasRow: { coalesceVars: [ id, title ] }
+                  columns:
+                    - { header: Title, template: "{title}" }
+                    - { header: Museum / Unit, template: "{museum}" }
+                    - { header: Date, template: "{date}" }
+                    - { header: Topic, template: "{topic}" }
+                    - { header: ID, template: "{id}" }
+                  collectLinkVars: [ link ]
+                  recordFields:
+                    source: smithsonian-open-access
+                    id: "{id}"
+                    title: "{title}"
+                    unitCode: "{unitCode}"
+                    type: "{itemType}"
+                    dataSource: "{dataSource}"
+                    date: "{date}"
+                    topic: "{topic}"
+                    url: "{link}"
+              pagination:
+                totalPath: response.rowCount
+                totalFromCollection: true
+                cursorMode: offset
+        - when:
+            isArray: response.rows
+          extract:
+            guard:
+              requireVars: [ neverPresentRowsGate ]
+            source:
+              kind: json
+            emit:
+              titleTemplate: "Smithsonian Open Access"
+        - when:
+            hasAnyPath: [ response.id, response.title ]
+          extract:
+            guard:
+              rejectJsonError: true
+              requireVars: [ rcOk ]
+            source:
+              kind: json
+            vars:
+              rcOk: { literal: "ok", steps: [ { op: when, when: { field: responseCode, op: in, values: [ "", "1" ] }, else: "" } ] }
+              title0: { paths: [ response.title, response.content.descriptiveNonRepeating.title.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+            emit:
+              titleTemplate: "{title0}"
+              titleFallbackTemplate: "Smithsonian Open Access"
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} objects"
+              sections:
+                - heading: Objects
+                  singleObjectPath: response
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+                    title: { paths: [ title, content.descriptiveNonRepeating.title.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240, markdownFormatted: true }
+                    unitCode: { paths: [ unitCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    itemType: { paths: [ type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    slug: { paths: [ url ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160 }
+                    dataSource: { paths: [ content.descriptiveNonRepeating.data_source ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+                    recordLink: { paths: [ content.descriptiveNonRepeating.record_link ], trim: true, requireHttps: true }
+                    slugLink: { template: "https://www.si.edu/object/{slug}", whenVars: [ slug ] }
+                    link: { coalesceVars: [ recordLink, slugLink ] }
+                    date: { paths: [ content.freetext.date.0.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+                    topic: { paths: [ content.freetext.topic.0.content ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+                    museum: { coalesceVars: [ dataSource, unitCode ], markdownFormatted: true }
+                    hasRow: { coalesceVars: [ id, title ] }
+                  columns:
+                    - { header: Title, template: "{title}" }
+                    - { header: Museum / Unit, template: "{museum}" }
+                    - { header: Date, template: "{date}" }
+                    - { header: Topic, template: "{topic}" }
+                    - { header: ID, template: "{id}" }
+                  collectLinkVars: [ link ]
+                  recordFields:
+                    source: smithsonian-open-access
+                    id: "{id}"
+                    title: "{title}"
+                    unitCode: "{unitCode}"
+                    type: "{itemType}"
+                    dataSource: "{dataSource}"
+                    date: "{date}"
+                    topic: "{topic}"
+                    url: "{link}"
+              pagination:
+                totalFromCollection: true
+                cursorMode: offset
 
 htmlRoutes:
   - id: smithsonian-open-access

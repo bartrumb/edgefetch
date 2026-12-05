@@ -1,0 +1,296 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MAC MEMPHIS ATHLETIC CAMPUS (SN 78787878)",
+      "publishedTime": "2017-01-24",
+      "markdown": "# MAC MEMPHIS ATHLETIC CAMPUS (SN 78787878)\n\n## Trademark Status\n\n| Serial | Registration | Mark | Status | Filing/Reg Date |\n| --- | --- | --- | --- | --- |\n| 78787878 | 3197184 | MAC MEMPHIS ATHLETIC CAMPUS | LIVE/REGISTRATION/Issued and Active | 2007-01-09 |",
+      "links": [
+        "https://tsdr.uspto.gov/statusview/sn78787878"
+      ],
+      "records": [
+        {
+          "filingDate": "2006-01-09",
+          "mark": "MAC MEMPHIS ATHLETIC CAMPUS",
+          "registrationDate": "2007-01-09",
+          "registrationNumber": "3197184",
+          "serialNumber": "78787878",
+          "source": "uspto-tsdr",
+          "status": "LIVE/REGISTRATION/Issued and Active",
+          "statusCode": "700",
+          "statusDate": "2017-01-24",
+          "url": "https://tsdr.uspto.gov/statusview/sn78787878"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-key-unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "invalid-serial.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GAMMA [MARK]",
+      "publishedTime": "2018-02-03",
+      "markdown": "# GAMMA \\[MARK\\]\n\n## Trademark Status\n\n| Serial | Registration | Mark | Status | Filing/Reg Date |\n| --- | --- | --- | --- | --- |\n| - | - | GAMMA [MARK] | Pending | 2018-02-03 |",
+      "links": [
+        "https://tsdrapi.uspto.gov/ts/cd/casestatus/sn78787878/info.json"
+      ],
+      "records": [
+        {
+          "filingDate": "2018-02-03",
+          "mark": "GAMMA [MARK]",
+          "source": "uspto-tsdr",
+          "status": "Pending"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPTO TSDR Trademark Status",
+      "markdown": "# USPTO TSDR Trademark Status\n\n## Trademark Status\n\n| Serial | Registration | Mark | Status | Filing/Reg Date |\n| --- | --- | --- | --- | --- |\n| 88888888 | - | ALPHA MARK | LIVE/APPLICATION/Under Examination | 2019-03-01 |\n| 97000001 | 6500001 | BETA MARK | REGISTERED | 2022-05-03 |",
+      "links": [
+        "https://tsdr.uspto.gov/statusview/sn88888888",
+        "https://tsdr.uspto.gov/statusview/sn97000001"
+      ],
+      "records": [
+        {
+          "filingDate": "2019-03-01",
+          "mark": "ALPHA MARK",
+          "serialNumber": "88888888",
+          "source": "uspto-tsdr",
+          "status": "LIVE/APPLICATION/Under Examination",
+          "statusCode": "630",
+          "url": "https://tsdr.uspto.gov/statusview/sn88888888"
+        },
+        {
+          "filingDate": "2021-01-02",
+          "mark": "BETA MARK",
+          "registrationDate": "2022-05-03",
+          "registrationNumber": "6500001",
+          "serialNumber": "97000001",
+          "source": "uspto-tsdr",
+          "status": "REGISTERED",
+          "statusDate": "2022-05-03",
+          "url": "https://tsdr.uspto.gov/statusview/sn97000001"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "multi.json",
+    "case": "negative:empty-trademarks",
+    "ok": false
+  },
+  {
+    "fixture": "serial-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPTO Trademark SN 90123456",
+      "publishedTime": "2020-07-15",
+      "markdown": "# USPTO Trademark SN 90123456\n\n## Trademark Status\n\n| Serial | Registration | Mark | Status | Filing/Reg Date |\n| --- | --- | --- | --- | --- |\n| 90123456 | - | - | - | 2020-07-15 |",
+      "links": [
+        "https://tsdr.uspto.gov/statusview/sn90123456"
+      ],
+      "records": [
+        {
+          "filingDate": "2020-07-15",
+          "serialNumber": "90123456",
+          "source": "uspto-tsdr",
+          "statusCode": "641",
+          "url": "https://tsdr.uspto.gov/statusview/sn90123456"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "statusview-default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MAC MEMPHIS ATHLETIC CAMPUS (SN 78787878)",
+      "publishedTime": "2017-01-24",
+      "markdown": "# MAC MEMPHIS ATHLETIC CAMPUS (SN 78787878)\n\n## Trademark Status\n\n| Serial | Registration | Mark | Status | Filing/Reg Date |\n| --- | --- | --- | --- | --- |\n| 78787878 | 3197184 | MAC MEMPHIS ATHLETIC CAMPUS | LIVE/REGISTRATION/Issued and Active | 2007-01-09 |",
+      "links": [
+        "https://tsdr.uspto.gov/statusview/sn78787878"
+      ],
+      "records": [
+        {
+          "filingDate": "2006-01-09",
+          "mark": "MAC MEMPHIS ATHLETIC CAMPUS",
+          "registrationDate": "2007-01-09",
+          "registrationNumber": "3197184",
+          "serialNumber": "78787878",
+          "source": "uspto-tsdr",
+          "status": "LIVE/REGISTRATION/Issued and Active",
+          "statusCode": "700",
+          "statusDate": "2017-01-24",
+          "url": "https://tsdr.uspto.gov/statusview/sn78787878"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "statusview-default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "statusview-default.json",
+    "case": "negative:api-key-unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "statusview-default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "statusview-default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "statusview-default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "statusview-invalid-serial.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GAMMA [MARK]",
+      "publishedTime": "2018-02-03",
+      "markdown": "# GAMMA \\[MARK\\]\n\n## Trademark Status\n\n| Serial | Registration | Mark | Status | Filing/Reg Date |\n| --- | --- | --- | --- | --- |\n| - | - | GAMMA [MARK] | Pending | 2018-02-03 |",
+      "links": [
+        "https://tsdr.uspto.gov/statusview/sn78787878"
+      ],
+      "records": [
+        {
+          "filingDate": "2018-02-03",
+          "mark": "GAMMA [MARK]",
+          "source": "uspto-tsdr",
+          "status": "Pending"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "statusview-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPTO TSDR Trademark Status",
+      "markdown": "# USPTO TSDR Trademark Status\n\n## Trademark Status\n\n| Serial | Registration | Mark | Status | Filing/Reg Date |\n| --- | --- | --- | --- | --- |\n| 88888888 | - | ALPHA MARK | LIVE/APPLICATION/Under Examination | 2019-03-01 |\n| 97000001 | 6500001 | BETA MARK | REGISTERED | 2022-05-03 |",
+      "links": [
+        "https://tsdr.uspto.gov/statusview/sn88888888",
+        "https://tsdr.uspto.gov/statusview/sn97000001"
+      ],
+      "records": [
+        {
+          "filingDate": "2019-03-01",
+          "mark": "ALPHA MARK",
+          "serialNumber": "88888888",
+          "source": "uspto-tsdr",
+          "status": "LIVE/APPLICATION/Under Examination",
+          "statusCode": "630",
+          "url": "https://tsdr.uspto.gov/statusview/sn88888888"
+        },
+        {
+          "filingDate": "2021-01-02",
+          "mark": "BETA MARK",
+          "registrationDate": "2022-05-03",
+          "registrationNumber": "6500001",
+          "serialNumber": "97000001",
+          "source": "uspto-tsdr",
+          "status": "REGISTERED",
+          "statusDate": "2022-05-03",
+          "url": "https://tsdr.uspto.gov/statusview/sn97000001"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "statusview-multi.json",
+    "case": "negative:empty-trademarks",
+    "ok": false
+  },
+  {
+    "fixture": "statusview-serial-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPTO Trademark SN 90123456",
+      "publishedTime": "2020-07-15",
+      "markdown": "# USPTO Trademark SN 90123456\n\n## Trademark Status\n\n| Serial | Registration | Mark | Status | Filing/Reg Date |\n| --- | --- | --- | --- | --- |\n| 90123456 | - | - | - | 2020-07-15 |",
+      "links": [
+        "https://tsdr.uspto.gov/statusview/sn90123456"
+      ],
+      "records": [
+        {
+          "filingDate": "2020-07-15",
+          "serialNumber": "90123456",
+          "source": "uspto-tsdr",
+          "statusCode": "641",
+          "url": "https://tsdr.uspto.gov/statusview/sn90123456"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

@@ -304,8 +304,269 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/uspto_tsdr_json
-    justification: "Requires USPTO ODP API key across case/status TSDR endpoints; secondary route lacks a committed twin fixture."
+    # Candidates are trademarks[] (each element's status map, falling back to the element), a trademarkCase
+    # object or a bare case object. Serial / registration numbers must be numeric (>= 6 / >= 5 chars); the
+    # request URL is the link only when a single case has no valid serial.
+    dslV2:
+      variants:
+        - when:
+            hasPath: trademarks.1
+          extract:
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
+            emit:
+              titleTemplate: "USPTO TSDR Trademark Status"
+              sections:
+                - heading: Trademark Status
+                  arrayPath: trademarks
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    serialRaw: { paths: [ status.serialNumber, status.usSerialNumber, serialNumber, usSerialNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+                    serialNum: { template: "{serialRaw}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+                    serial: { template: "{serialRaw}", whenVars: [ serialNum ], minLen: 6 }
+                    regRaw: { paths: [ status.registrationNumber, status.usRegistrationNumber, registrationNumber, usRegistrationNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+                    regNum: { template: "{regRaw}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+                    reg: { template: "{regRaw}", whenVars: [ regNum ], minLen: 5 }
+                    mark: { paths: [ status.markIdentification, status.markElement, markIdentification, markElement ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200, markdownFormatted: true }
+                    statusDesc: { paths: [ status.tm5StatusDesc, status.statusDescription, status.markCurrentStatusExternalDescriptionText, status.status, tm5StatusDesc, statusDescription, markCurrentStatusExternalDescriptionText, status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 180, markdownFormatted: true }
+                    statusCode: { paths: [ status.statusCode, statusCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    filingDate: { paths: [ status.filingDate, filingDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    regDate: { paths: [ status.registrationDate, registrationDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    statusDate: { paths: [ status.statusDate, statusDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    url: { template: "https://tsdr.uspto.gov/statusview/sn{serial}", whenVars: [ serial ] }
+                    dateCell: { coalesceVars: [ regDate, filingDate ], markdownFormatted: true }
+                    hasRow: { coalesceVars: [ serial, reg, mark ] }
+                  columns:
+                    - { header: Serial, template: "{serial}" }
+                    - { header: Registration, template: "{reg}" }
+                    - { header: Mark, template: "{mark}" }
+                    - { header: Status, template: "{statusDesc}" }
+                    - { header: Filing/Reg Date, template: "{dateCell}" }
+                  collectLinkVars: [ url ]
+                  recordFields:
+                    source: uspto-tsdr
+                    serialNumber: "{serial}"
+                    url: "{url}"
+                    registrationNumber: "{reg}"
+                    mark: "{mark}"
+                    status: "{statusDesc}"
+                    statusCode: "{statusCode}"
+                    filingDate: "{filingDate}"
+                    registrationDate: "{regDate}"
+                    statusDate: "{statusDate}"
+              pagination:
+                totalFromCollection: true
+        - when:
+            nonEmptyArray: trademarks
+          extract:
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
+            vars:
+              sRaw0: { paths: [ trademarks.0.status.serialNumber, trademarks.0.status.usSerialNumber, trademarks.0.serialNumber, trademarks.0.usSerialNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+              sNum0: { template: "{sRaw0}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+              s0: { template: "{sRaw0}", whenVars: [ sNum0 ], minLen: 6 }
+              m0: { paths: [ trademarks.0.status.markIdentification, trademarks.0.status.markElement, trademarks.0.markIdentification, trademarks.0.markElement ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              titleMarkSn: { template: "{m0} (SN {s0})", whenVars: [ m0, s0 ] }
+              titleSn: { template: "USPTO Trademark SN {s0}", whenVars: [ s0 ] }
+              title0: { coalesceVars: [ titleMarkSn, m0, titleSn ] }
+              statusDate0: { paths: [ trademarks.0.status.statusDate, trademarks.0.statusDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+              filingDate0: { paths: [ trademarks.0.status.filingDate, trademarks.0.filingDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+              pub0: { coalesceVars: [ statusDate0, filingDate0 ] }
+              requestLink: { literal: "x", steps: [ { op: when, when: { var: s0, op: equals, value: "" }, then: "{requestUrl}", else: "" } ] }
+            emit:
+              titleTemplate: "{title0}"
+              titleFallbackTemplate: "USPTO TSDR Trademark Status"
+              publishedTimeVar: pub0
+              sections:
+                - heading: Trademark Status
+                  arrayPath: trademarks
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    serialRaw: { paths: [ status.serialNumber, status.usSerialNumber, serialNumber, usSerialNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+                    serialNum: { template: "{serialRaw}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+                    serial: { template: "{serialRaw}", whenVars: [ serialNum ], minLen: 6 }
+                    regRaw: { paths: [ status.registrationNumber, status.usRegistrationNumber, registrationNumber, usRegistrationNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+                    regNum: { template: "{regRaw}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+                    reg: { template: "{regRaw}", whenVars: [ regNum ], minLen: 5 }
+                    mark: { paths: [ status.markIdentification, status.markElement, markIdentification, markElement ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200, markdownFormatted: true }
+                    statusDesc: { paths: [ status.tm5StatusDesc, status.statusDescription, status.markCurrentStatusExternalDescriptionText, status.status, tm5StatusDesc, statusDescription, markCurrentStatusExternalDescriptionText, status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 180, markdownFormatted: true }
+                    statusCode: { paths: [ status.statusCode, statusCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    filingDate: { paths: [ status.filingDate, filingDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    regDate: { paths: [ status.registrationDate, registrationDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    statusDate: { paths: [ status.statusDate, statusDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    url: { template: "https://tsdr.uspto.gov/statusview/sn{serial}", whenVars: [ serial ] }
+                    dateCell: { coalesceVars: [ regDate, filingDate ], markdownFormatted: true }
+                    hasRow: { coalesceVars: [ serial, reg, mark ] }
+                  columns:
+                    - { header: Serial, template: "{serial}" }
+                    - { header: Registration, template: "{reg}" }
+                    - { header: Mark, template: "{mark}" }
+                    - { header: Status, template: "{statusDesc}" }
+                    - { header: Filing/Reg Date, template: "{dateCell}" }
+                  collectLinkVars: [ url ]
+                  recordFields:
+                    source: uspto-tsdr
+                    serialNumber: "{serial}"
+                    url: "{url}"
+                    registrationNumber: "{reg}"
+                    mark: "{mark}"
+                    status: "{statusDesc}"
+                    statusCode: "{statusCode}"
+                    filingDate: "{filingDate}"
+                    registrationDate: "{regDate}"
+                    statusDate: "{statusDate}"
+              linksVars: [ requestLink ]
+              pagination:
+                totalFromCollection: true
+        - when:
+            isArray: trademarks
+          extract:
+            guard:
+              requireVars: [ neverPresentTrademarksGate ]
+            source:
+              kind: json
+            emit:
+              titleTemplate: "USPTO TSDR Trademark Status"
+        - when:
+            nonEmptyObjectPaths: [ trademarkCase ]
+          extract:
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
+            vars:
+              sRaw0: { paths: [ trademarkCase.serialNumber, trademarkCase.usSerialNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+              sNum0: { template: "{sRaw0}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+              s0: { template: "{sRaw0}", whenVars: [ sNum0 ], minLen: 6 }
+              m0: { paths: [ trademarkCase.markIdentification, trademarkCase.markElement ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              titleMarkSn: { template: "{m0} (SN {s0})", whenVars: [ m0, s0 ] }
+              titleSn: { template: "USPTO Trademark SN {s0}", whenVars: [ s0 ] }
+              title0: { coalesceVars: [ titleMarkSn, m0, titleSn ] }
+              statusDate0: { paths: [ trademarkCase.statusDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+              filingDate0: { paths: [ trademarkCase.filingDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+              pub0: { coalesceVars: [ statusDate0, filingDate0 ] }
+              requestLink: { literal: "x", steps: [ { op: when, when: { var: s0, op: equals, value: "" }, then: "{requestUrl}", else: "" } ] }
+            emit:
+              titleTemplate: "{title0}"
+              titleFallbackTemplate: "USPTO TSDR Trademark Status"
+              publishedTimeVar: pub0
+              sections:
+                - heading: Trademark Status
+                  singleObjectPath: trademarkCase
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    serialRaw: { paths: [ serialNumber, usSerialNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+                    serialNum: { template: "{serialRaw}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+                    serial: { template: "{serialRaw}", whenVars: [ serialNum ], minLen: 6 }
+                    regRaw: { paths: [ registrationNumber, usRegistrationNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+                    regNum: { template: "{regRaw}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+                    reg: { template: "{regRaw}", whenVars: [ regNum ], minLen: 5 }
+                    mark: { paths: [ markIdentification, markElement ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200, markdownFormatted: true }
+                    statusDesc: { paths: [ tm5StatusDesc, statusDescription, markCurrentStatusExternalDescriptionText, status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 180, markdownFormatted: true }
+                    statusCode: { paths: [ statusCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    filingDate: { paths: [ filingDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    regDate: { paths: [ registrationDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    statusDate: { paths: [ statusDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    url: { template: "https://tsdr.uspto.gov/statusview/sn{serial}", whenVars: [ serial ] }
+                    dateCell: { coalesceVars: [ regDate, filingDate ], markdownFormatted: true }
+                    hasRow: { coalesceVars: [ serial, reg, mark ] }
+                  columns:
+                    - { header: Serial, template: "{serial}" }
+                    - { header: Registration, template: "{reg}" }
+                    - { header: Mark, template: "{mark}" }
+                    - { header: Status, template: "{statusDesc}" }
+                    - { header: Filing/Reg Date, template: "{dateCell}" }
+                  collectLinkVars: [ url ]
+                  recordFields:
+                    source: uspto-tsdr
+                    serialNumber: "{serial}"
+                    url: "{url}"
+                    registrationNumber: "{reg}"
+                    mark: "{mark}"
+                    status: "{statusDesc}"
+                    statusCode: "{statusCode}"
+                    filingDate: "{filingDate}"
+                    registrationDate: "{regDate}"
+                    statusDate: "{statusDate}"
+              linksVars: [ requestLink ]
+              pagination:
+                totalFromCollection: true
+        - when:
+            hasAnyPath: [ serialNumber, markIdentification ]
+          extract:
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
+            vars:
+              sRaw0: { paths: [ serialNumber, usSerialNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+              sNum0: { template: "{sRaw0}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+              s0: { template: "{sRaw0}", whenVars: [ sNum0 ], minLen: 6 }
+              m0: { paths: [ markIdentification, markElement ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200 }
+              titleMarkSn: { template: "{m0} (SN {s0})", whenVars: [ m0, s0 ] }
+              titleSn: { template: "USPTO Trademark SN {s0}", whenVars: [ s0 ] }
+              title0: { coalesceVars: [ titleMarkSn, m0, titleSn ] }
+              statusDate0: { paths: [ statusDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+              filingDate0: { paths: [ filingDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+              pub0: { coalesceVars: [ statusDate0, filingDate0 ] }
+              requestLink: { literal: "x", steps: [ { op: when, when: { var: s0, op: equals, value: "" }, then: "{requestUrl}", else: "" } ] }
+            emit:
+              titleTemplate: "{title0}"
+              titleFallbackTemplate: "USPTO TSDR Trademark Status"
+              publishedTimeVar: pub0
+              sections:
+                - heading: Trademark Status
+                  singleObjectPath: "."
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    serialRaw: { paths: [ serialNumber, usSerialNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+                    serialNum: { template: "{serialRaw}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+                    serial: { template: "{serialRaw}", whenVars: [ serialNum ], minLen: 6 }
+                    regRaw: { paths: [ registrationNumber, usRegistrationNumber ], steps: [ { op: stripTags }, { op: trim } ] }
+                    regNum: { template: "{regRaw}", steps: [ { op: formatNumber, number: { decimals: 0, onInvalid: empty } } ] }
+                    reg: { template: "{regRaw}", whenVars: [ regNum ], minLen: 5 }
+                    mark: { paths: [ markIdentification, markElement ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 200, markdownFormatted: true }
+                    statusDesc: { paths: [ tm5StatusDesc, statusDescription, markCurrentStatusExternalDescriptionText, status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 180, markdownFormatted: true }
+                    statusCode: { paths: [ statusCode ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                    filingDate: { paths: [ filingDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    regDate: { paths: [ registrationDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    statusDate: { paths: [ statusDate ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDate, onInvalid: empty } } ] }
+                    url: { template: "https://tsdr.uspto.gov/statusview/sn{serial}", whenVars: [ serial ] }
+                    dateCell: { coalesceVars: [ regDate, filingDate ], markdownFormatted: true }
+                    hasRow: { coalesceVars: [ serial, reg, mark ] }
+                  columns:
+                    - { header: Serial, template: "{serial}" }
+                    - { header: Registration, template: "{reg}" }
+                    - { header: Mark, template: "{mark}" }
+                    - { header: Status, template: "{statusDesc}" }
+                    - { header: Filing/Reg Date, template: "{dateCell}" }
+                  collectLinkVars: [ url ]
+                  recordFields:
+                    source: uspto-tsdr
+                    serialNumber: "{serial}"
+                    url: "{url}"
+                    registrationNumber: "{reg}"
+                    mark: "{mark}"
+                    status: "{statusDesc}"
+                    statusCode: "{statusCode}"
+                    filingDate: "{filingDate}"
+                    registrationDate: "{regDate}"
+                    statusDate: "{statusDate}"
+              linksVars: [ requestLink ]
+              pagination:
+                totalFromCollection: true
 
 htmlRoutes:
   - id: uspto-tsdr

@@ -17,25 +17,23 @@ import (
 // Regenerate only on purpose, and only for an adapter still on its legacy Go formatter:
 //
 //	UPDATE_DSLV2_BATCH1_GOLDEN=1 DSLV2_BATCH1_ONLY=<adapter-id>[,<adapter-id>] go test ./internal/extract -run TestDSLV2Batch1MigrationGolden
+//
+// uspto-tsdr, national-archives, dpla, smithsonian-open-access and uspto-patentsview moved to dslV2MigrationGoldenAdapters (DSL v2
+// batch 3): their remaining legacy routes gained fixtures, and those goldens hold every case these did.
 var dslV2Batch1Adapters = []string{
 	"public-records/civicclerk",
-	"public-records/dpla",
 	"public-records/edx-coursera",
 	"public-records/fcc-ecfs",
 	"public-records/fcc-uls",
 	"public-records/fpds-sam-contract-awards",
 	"public-records/grants-gov",
 	"public-records/municode",
-	"public-records/national-archives",
 	"public-records/opencorporates",
 	"public-records/primegov",
 	"public-records/sam-gov",
-	"public-records/smithsonian-open-access",
 	"public-records/state-sos-business",
 	"public-records/transitland-gtfs",
 	"public-records/usps-addresses",
-	"public-records/uspto-patentsview",
-	"public-records/uspto-tsdr",
 }
 
 type dslV2Batch1GoldenCase struct {

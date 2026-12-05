@@ -54,6 +54,10 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"powerreviews_reviews", "commerce-social/powerreviews", []string{"default.json", "reviews-shape.json", "slug-title.json"}, formatWave2aJSONModeForTest},
 		{"yotpo_reviews", "commerce-social/yotpo", []string{"default.json", "reviews-shape.json"}, formatWave2aJSONModeForTest},
 		{"okendo_reviews", "commerce-social/okendo", []string{"aggregate.json", "default.json", "store-reviews.json"}, formatWave2aJSONModeForTest},
+		// DSL v2 batch 2 (security intel)
+		{"first_epss_json", "developer/first-epss", []string{"default.json", "multi.json"}, FormatWave3SecurityIntelJSONDoc},
+		{"cisa_kev_json", "developer/cisa-kev", []string{"default.json", "cve-filter.json"}, FormatWave3SecurityIntelJSONDoc},
+		{"cert_transparency_json", "developer/certificate-transparency", []string{"default.json", "crt-sh.json"}, FormatWave3SecurityIntelJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

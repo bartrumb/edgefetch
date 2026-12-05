@@ -302,7 +302,7 @@ jobs:
         run: bash scripts/generate.sh
       - run: npm run adapter:check
       - run: npm run psl:check
-      - name: Check WASM startup linear memory budget (warn > 11.75 MiB, fail > 12.00 MiB)
+      - name: Check WASM startup linear memory budget (warn > 14.00 MiB, fail > 16.00 MiB)
         run: npm run wasm:check-budget
       - run: npm run adapter:test
       - name: Prebuild the Go packages the Hub suite shells out to
@@ -315,11 +315,15 @@ jobs:
           go test -count=1 -run '^$' ./internal/extract
           echo "internal/extract test prebuild: $(( $(date +%s) - start )) s"
       - name: Run Hub, Miniflare workerd E2E & TypeScript SDK tests with V8 coverage
+        # Normally 8-11 min. run-tests.mjs kills and names any single test file that runs past 8 min; this cap stops a
+        # hang outside a test file (build, coverage merge) well before GitHub loses the runner (seen twice at ~45 min).
+        timeout-minutes: 25
         run: node scripts/run-tests.mjs --coverage --include-sdk
       - name: Run uninstrumented npm test (exact release/tag-gate parity)
         # Pushes to main only: pull requests already ran the same suite with coverage above, and release.yml runs
         # `npm test` itself before tagging.
         if: github.event_name == 'push'
+        timeout-minutes: 25
         run: npm test
       - name: Run Opt-In Error Telemetry Collector tests
         working-directory: .
@@ -386,6 +390,7 @@ jobs:
         # Runs after the wall-clock-budgeted suites: these tiers start many Miniflare/workerd instances and exit with
         # --test-force-exit, and when it ran just before `npm test` the Round 10 S1/S2 budgets (which pass in the
         # earlier coverage run of the same job) failed there in two consecutive PRs.
+        timeout-minutes: 25
         run: |
           node scripts/run-tests.mjs --wave2-only
           echo "workerd processes still running after the Wave 2 tiers:"; pgrep -af workerd || echo "(none)"

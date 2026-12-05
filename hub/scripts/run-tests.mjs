@@ -3,11 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync }
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { build, stop as stopEsbuild } from 'esbuild';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
 import { createNodeWasmPlugin, createWorkerdWasmExternalPlugin } from './esbuild-wasm-plugin.mjs';
 import { buildWorkerdBundle } from '../test/e2e-wave2/harness.mjs';
 import { collectAndPrintCoverage } from './v8-coverage.mjs';
+import { printSlowest, runTestFiles } from './run-test-files.mjs';
 
 const args = process.argv.slice(2);
 const coverageEnabled = args.includes('--coverage') || process.env.EDGEFETCH_COVERAGE === '1';
@@ -192,11 +193,11 @@ try {
   const buildTasks = [];
   if (!wave2Only) {
     buildTasks.push(
-      ...activeSpecs.map(([entry, outName]) => buildNodeTestBundle(entry, join(dir, outName))),
+      ...activeSpecs.map(([entry, outName]) => () => buildNodeTestBundle(entry, join(dir, outName))),
       ...(filterSubstr
         ? []
         : [
-            build({
+            () => build({
               entryPoints: ['test/workerd-harness-entry.ts'],
               bundle: true,
               platform: 'neutral',
@@ -212,10 +213,20 @@ try {
     );
   }
   if (wave2TestFiles.length > 0) {
-    buildTasks.push(buildWorkerdBundle(wave2Outfile));
+    buildTasks.push(() => buildWorkerdBundle(wave2Outfile));
   }
 
-  await Promise.all(buildTasks);
+  // Bounded build concurrency, then stop the esbuild service. Started all at once, the ~88 bundles (each with the hub
+  // source, the WASM glue and, under --coverage, inline source maps and no tree shaking) took the esbuild process to
+  // ~9 GiB, and it kept ~2.6 GiB for the whole test run. On a 16 GiB CI runner that left ~1.2 GiB free before the
+  // first test file started, and the runner was shut down mid-suite ("lost communication").
+  const buildQueue = [...buildTasks];
+  await Promise.all(
+    Array.from({ length: Math.min(4, buildQueue.length) }, async () => {
+      while (buildQueue.length > 0) await buildQueue.shift()();
+    }),
+  );
+  await stopEsbuild();
 
   const covDir = join(dir, 'v8-coverage');
   if (coverageEnabled && !wave2Only) {
@@ -233,57 +244,44 @@ try {
   }
 
   const testConcurrency = Math.min(6, availableParallelism());
+  // Each file runs in its own `node --test` process under a hard wall-clock limit (see run-test-files.mjs), so a hung
+  // file is killed and named instead of running until GitHub loses the runner.
+  const fileTimeoutMs = Number(process.env.EDGEFETCH_TEST_FILE_TIMEOUT_MS) || 8 * 60_000;
+  const fmtLimit = `${fileTimeoutMs / 1000}s`;
+  const timings = [];
+  const runPass = async (label, files, concurrency, env = childEnv) => {
+    if (files.length === 0) return;
+    const { failed, killed, leaked } = await runTestFiles({ label, files, concurrency, env, fileTimeoutMs, timings });
+    if (leaked.length > 0) {
+      console.log(`[test-runner] ${label}: file(s) that left processes running: ${leaked.join(', ')}`);
+    }
+    if (failed.length > 0 || killed.length > 0) {
+      const parts = [];
+      if (failed.length > 0) parts.push(`failed: ${failed.join(', ')}`);
+      if (killed.length > 0) parts.push(`killed (limit ${fmtLimit} or low memory): ${killed.join(', ')}`);
+      throw new Error(`${label}: ${parts.join('; ')}`);
+    }
+  };
   let testErr = null;
   try {
     if (!wave2Only) {
-      if (nodeTestFiles.length > 0) {
-        execFileSync(
-          process.execPath,
-          ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...nodeTestFiles],
-          {
-            stdio: 'inherit',
-            env: childEnv,
-          },
-        );
-      }
-      if (perfIsolatedFiles.length > 0) {
-        execFileSync(process.execPath, ['--test', '--test-concurrency=1', '--test-force-exit', ...perfIsolatedFiles], {
-          stdio: 'inherit',
-          env: childEnv,
-        });
-      }
+      await runPass('core suites', nodeTestFiles, testConcurrency);
+      await runPass('perf-isolated suites', perfIsolatedFiles, 1);
       if (!filterSubstr) {
-        execFileSync(process.execPath, ['--test', '--test-force-exit', e2eTestFile], {
-          stdio: 'inherit',
-          env: childEnv,
-        });
+        await runPass('workerd e2e', [e2eTestFile], 1);
       }
-      if (adapterSuiteFiles.length > 0) {
-        execFileSync(
-          process.execPath,
-          ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...adapterSuiteFiles],
-          { stdio: 'inherit', env: childEnv },
-        );
-      }
+      await runPass('adapter suites', adapterSuiteFiles, testConcurrency);
     }
-    if (wave2TestFiles.length > 0) {
-      execFileSync(
-        process.execPath,
-        ['--test', `--test-concurrency=${testConcurrency}`, '--test-force-exit', ...wave2TestFiles],
-        {
-          stdio: 'inherit',
-          env: {
-            ...childEnv,
-            EDGEFETCH_WORKERD_BUNDLE: wave2Outfile,
-          },
-        },
-      );
-    }
+    await runPass('e2e-wave2', wave2TestFiles, testConcurrency, { ...childEnv, EDGEFETCH_WORKERD_BUNDLE: wave2Outfile });
   } catch (err) {
     testErr = err;
   }
+  printSlowest(timings);
 
   if (coverageEnabled && !wave2Only) {
+    const covStart = Date.now();
+    const rssMiB = () => (process.memoryUsage().rss / 1024 ** 2).toFixed(0);
+    console.log(`[test-runner] merging V8 coverage (rss ${rssMiB()} MiB)`);
     collectAndPrintCoverage({
       hubRoot: resolve('.'),
       bundles: [...nodeTestFiles, ...perfIsolatedFiles],
@@ -291,6 +289,7 @@ try {
       jsonOutPath,
       includeSdk,
     });
+    console.log(`[test-runner] V8 coverage merged in ${((Date.now() - covStart) / 1000).toFixed(1)}s (rss ${rssMiB()} MiB)`);
   }
 
   if (testErr) {

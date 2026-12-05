@@ -16,7 +16,7 @@ func FuzzDSLAutoColumns(f *testing.F) {
 		{`{"meta":{"labels":{"a":"Ay","b":"Bee"}},"data":[{"b":2,"a":"x","c":null}]}`, `{"from":"labels","labelsPath":"meta.labels","pinFirst":["b"],"fallback":{"from":"firstRowKeys"},"maxCols":6,"records":{"keys":"columns"}}`},
 		{`{"data":[{":@id":1,"x":"<b>a|b</b>"},{"y":"[l](https://e.example/)"},{},7]}`, `{"from":"unionKeysFirstN","firstN":3,"exclude":{"prefixes":[":@"]},"records":{"keys":"row","maxFields":2,"maxChars":3}}`},
 		{`{"data":[{"k":{"nested":true},"j":[1,2]}]}`, `{"from":"firstRowKeys","emptyValue":"","cellMaxChars":1,"headerMaxChars":1}`},
-		{`{"labels":{"a":"​A\n"},"data":[{"a":"é́"}]}`, `{"from":"labels","labelsPath":"labels","exclude":{"keys":["a"]},"fallback":{"from":"unionKeysFirstN"}}`},
+		{`{"labels":{"a":"\u200bA\n"},"data":[{"a":"é́"}]}`, `{"from":"labels","labelsPath":"labels","exclude":{"keys":["a"]},"fallback":{"from":"unionKeysFirstN"}}`},
 		{`{"data":[]}`, `{"from":"firstRowKeys"}`},
 		{`{"data":{"a":1}}`, `{"from":"firstRowKeys","maxCols":32}`},
 		{`[{"a":1}]`, `{"from":"firstRowKeys"}`},

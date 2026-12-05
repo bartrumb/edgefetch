@@ -5,7 +5,7 @@ Keyed OAuth Bearer official tracking APIs for USPS (/tracking/), UPS (/api/track
 
 - **ID:** `carrier-tracking-official`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Universal Engine:** `true`
 - **Domains:** `onlinetools.ups.com`, `wwwcie.ups.com`, `apis.fedex.com`, `apis-sandbox.fedex.com`
@@ -20,13 +20,16 @@ Keyed OAuth Bearer official tracking APIs for USPS (/tracking/), UPS (/api/track
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `carrier-tracking-official#twin-0` | hosts: `apis.usps.com, apis-tem.usps.com`, prefix: `/tracking/` | `legacy/carrier_tracking_json` ([wave3K2FormatCarrierTrackingJSON](../../../wave3_regulators_health.go#L1436-L1691)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth/API-key carrier tracking endpoints (UPS/FedEx/USPS) missing live fixtures on routes[1..2]. |
-| `twin` | `carrier-tracking-official#twin-1` | hosts: `onlinetools.ups.com, wwwcie.ups.com`, prefix: `/api/track/v1/details` | `legacy/carrier_tracking_json` ([wave3K2FormatCarrierTrackingJSON](../../../wave3_regulators_health.go#L1436-L1691)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth/API-key carrier tracking endpoints (UPS/FedEx/USPS) missing live fixtures on routes[1..2]. |
-| `twin` | `carrier-tracking-official#twin-2` | hosts: `apis.fedex.com, apis-sandbox.fedex.com`, prefix: `/track/v1/trackingnumbers`, query: `trackingNumber` | `legacy/carrier_tracking_json` ([wave3K2FormatCarrierTrackingJSON](../../../wave3_regulators_health.go#L1436-L1691)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed OAuth/API-key carrier tracking endpoints (UPS/FedEx/USPS) missing live fixtures on routes[1..2]. |
+| `twin` | `carrier-tracking-official#twin-0` | hosts: `apis.usps.com, apis-tem.usps.com`, prefix: `/tracking/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `carrier-tracking-official#twin-1` | hosts: `onlinetools.ups.com, wwwcie.ups.com`, prefix: `/api/track/v1/details` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `carrier-tracking-official#twin-2` | hosts: `apis.fedex.com, apis-sandbox.fedex.com`, prefix: `/track/v1/trackingnumbers`, query: `trackingNumber` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/fedex-track.json`](./fixtures/fedex-track.json)
+- [`fixtures/ups-track.json`](./fixtures/ups-track.json)
+- [`fixtures/usps-no-events.json`](./fixtures/usps-no-events.json)
 
 ```bash
 npm --prefix hub run adapter:test -- carrier-tracking-official

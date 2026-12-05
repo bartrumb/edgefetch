@@ -18,12 +18,13 @@ Extracts IRS Tax Exempt Organization Search (Pub 78 / Form 990-N) lookup records
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `irs-teos#twin-0` | hosts: `apps.irs.gov`, prefix: `/app/eos/allSearch` | `legacy/irs_teos_json` ([wave2cMoneyFormatIRSTeosJSON](../../../wave2c_money.go#L1689-L1772)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Formats EIN XX-XXXXXXX tax IDs and IRS TEOS search/detail JSON; live apps.irs.gov endpoint returns HTTP 403 on route 0. |
-| `twin` | `irs-teos#twin-1` | hosts: `apps.irs.gov`, `/app/eos/details/{ein}` | `legacy/irs_teos_json` ([wave2cMoneyFormatIRSTeosJSON](../../../wave2c_money.go#L1689-L1772)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Formats EIN XX-XXXXXXX tax IDs and IRS TEOS search/detail JSON; live apps.irs.gov endpoint returns HTTP 403 on route 0. |
-| `html` | `irs-teos` | hosts: `apps.irs.gov`, prefix: `/app/eos/` | `legacy/irs_teos_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2117-L2185)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests IRS TEOS XML/JSON twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `twin` | `irs-teos#twin-0` | hosts: `apps.irs.gov`, prefix: `/app/eos/allSearch` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `irs-teos#twin-1` | hosts: `apps.irs.gov`, `/app/eos/details/{ein}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `irs-teos` | hosts: `apps.irs.gov`, prefix: `/app/eos/` | `legacy/irs_teos_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests IRS TEOS XML/JSON twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
 
 ## Fixtures & Testing
 
+- [`fixtures/all-search.json`](./fixtures/all-search.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

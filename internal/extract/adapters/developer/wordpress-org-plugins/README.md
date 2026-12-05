@@ -5,7 +5,7 @@ Extracts WordPress plugin versions, compatibility, ratings, and descriptions fro
 
 - **ID:** `wordpress-org-plugins`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `wordpress.org`, `www.wordpress.org`, `api.wordpress.org`
 
@@ -18,12 +18,14 @@ Extracts WordPress plugin versions, compatibility, ratings, and descriptions fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `wordpress-org-plugins` | hosts: `api.wordpress.org`, prefix: `/plugins/info/` | `legacy/wordpress_plugin_json` ([wave3DevFormatWordPressPluginJSON](../../../wave3_dev_infra.go#L1036-L1115)) | Migrate me: `needs-primitive:date-format` — Disallowed by api.wordpress.org/robots.txt for /plugins/info/ so no live fixture can be recorded; kept on Go legacy formatter per fixture gate. |
+| `twin` | `wordpress-org-plugins` | hosts: `api.wordpress.org`, prefix: `/plugins/info/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `wordpress-org-plugins` | hosts: `wordpress.org, www.wordpress.org`, prefix: `/plugins/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/plugin-info-api.json`](./fixtures/plugin-info-api.json)
+- [`fixtures/plugin-info-short.json`](./fixtures/plugin-info-short.json)
 
 ```bash
 npm --prefix hub run adapter:test -- wordpress-org-plugins

@@ -20,7 +20,7 @@ Extracts Ansible collection metadata from galaxy.ansible.com v3 JSON API and Pup
 |---|---|---|---|---|
 | `twin` | `ansible-puppet-forge#twin-0` | hosts: `galaxy.ansible.com`, prefix: `/api/v3/`, `/{reqPath...}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `ansible-puppet-forge#twin-1` | hosts: `forgeapi.puppet.com`, prefix: `/v3/modules/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `ansible-puppet-forge` | hosts: `forge.puppet.com`, prefix: `/modules/` | `legacy/puppet_forge_html` ([wave3DevExtractPuppetForgeHTML](../../../wave3_dev_infra.go#L1561-L1605)) | `needs-code:streaming-partial-json` — Streams multi-megabyte Puppet Forge __NEXT_DATA__ JSON via json.Decoder skipping bulk release/README fields within strict 25ms latency budget. |
+| `html` | `ansible-puppet-forge` | hosts: `forge.puppet.com`, prefix: `/modules/` | `legacy/puppet_forge_html` ([wave3DevExtractPuppetForgeHTML](../../../wave3_dev_infra.go#L1263-L1307)) | `needs-code:streaming-partial-json` — Streams multi-megabyte Puppet Forge __NEXT_DATA__ JSON via json.Decoder skipping bulk release/README fields within strict 25ms latency budget. |
 
 ## Fixtures & Testing
 

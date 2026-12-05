@@ -5,7 +5,7 @@ Extracts public meeting lists, agenda links, and documents from eScribe, NovusAg
 
 - **ID:** `agenda-portal-pack`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `html`
 - **Domains:** `*.escribemeetings.com`, `*.novusagenda.com`, `*.civicweb.net`
 
@@ -19,11 +19,13 @@ Extracts public meeting lists, agenda links, and documents from eScribe, NovusAg
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `agenda-portal-pack` | `*` | `legacy/agenda_portal_html` ([wave3GovExtractAgendaPortalHTML](../../../wave3_gov.go#L1391-L1484)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `agenda-portal-pack` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/civicweb-table-rows.json`](./fixtures/civicweb-table-rows.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/novusagenda-links.json`](./fixtures/novusagenda-links.json)
 
 ```bash
 npm --prefix hub run adapter:test -- agenda-portal-pack

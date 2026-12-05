@@ -17,7 +17,7 @@ Upgrades eur-lex.europa.eu/legal-content/<LANG>/TXT/?uri=* pages to the static /
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `eur-lex` | `/legal-content/{lang}/TXT`, query: `uri` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5550-L5578)) | `needs-code:complex-graph-or-state-machine` — Converts full HTML regulation/statute documents via shared Readability/GFM html_document textMode pipeline. |
+| `twin` | `eur-lex` | `/legal-content/{lang}/TXT`, query: `uri` | `legacy/html_document` ([formatTextTwinWithExt[case:html_document]](../../../declarative.go#L5579-L5607)) | `needs-code:complex-graph-or-state-machine` — Converts full HTML regulation/statute documents via shared Readability/GFM html_document textMode pipeline. |
 
 ## Fixtures & Testing
 

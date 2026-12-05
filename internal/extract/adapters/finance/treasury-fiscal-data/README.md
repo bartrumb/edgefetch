@@ -20,7 +20,7 @@ Upgrades fiscaldata.treasury.gov dataset pages to keyless api.fiscaldata.treasur
 |---|---|---|---|---|
 | `twin` | `treasury-fiscal-data#twin-0` | hosts: `api.fiscaldata.treasury.gov`, prefix: `/services/api/fiscal_service/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `treasury-fiscal-data#twin-1` | hosts: `fiscaldata.treasury.gov`, prefix: `/datasets/debt-to-the-penny` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `treasury-fiscal-data` | hosts: `fiscaldata.treasury.gov` | `legacy/treasury_fiscal_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2117-L2185)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Grants.gov, and IRS TEOS. |
+| `html` | `treasury-fiscal-data` | hosts: `fiscaldata.treasury.gov` | `legacy/treasury_fiscal_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Grants.gov, and IRS TEOS. |
 
 ## Fixtures & Testing
 

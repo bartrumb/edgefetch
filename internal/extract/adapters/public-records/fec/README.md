@@ -18,13 +18,17 @@ Upgrades fec.gov candidate and committee pages to official OpenFEC API v1 JSON s
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fec#twin-0` | hosts: `www.fec.gov, fec.gov`, `/data/candidate/{candId}` | `legacy/fec_json` ([wave2cMoneyFormatFECJSON](../../../wave2c_money.go#L461-L682)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures. |
-| `twin` | `fec#twin-1` | hosts: `www.fec.gov, fec.gov`, `/data/committee/{commId}` | `legacy/fec_json` ([wave2cMoneyFormatFECJSON](../../../wave2c_money.go#L461-L682)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures. |
-| `twin` | `fec#twin-2` | hosts: `api.open.fec.gov`, prefix: `/v1/` | `legacy/fec_json` ([wave2cMoneyFormatFECJSON](../../../wave2c_money.go#L461-L682)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires api.open.fec.gov API key across 3 candidate/committee/financial endpoints; 2 secondary routes lack committed fixtures. |
-| `html` | `fec` | hosts: `www.fec.gov, fec.gov` | `legacy/fec_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2117-L2185)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenFEC API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `twin` | `fec#twin-0` | hosts: `www.fec.gov, fec.gov`, `/data/candidate/{candId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `fec#twin-1` | hosts: `www.fec.gov, fec.gov`, `/data/committee/{commId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `fec#twin-2` | hosts: `api.open.fec.gov`, prefix: `/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `fec` | hosts: `www.fec.gov, fec.gov` | `legacy/fec_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenFEC API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-candidate-district.json`](./fixtures/api-candidate-district.json)
+- [`fixtures/api-candidates-search.json`](./fixtures/api-candidates-search.json)
+- [`fixtures/api-canonical.json`](./fixtures/api-canonical.json)
+- [`fixtures/committee.json`](./fixtures/committee.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

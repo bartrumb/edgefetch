@@ -5,7 +5,7 @@ Page-key adapter for Rebuy recommendation APIs and Searchanise searchserverapi.c
 
 - **ID:** `rebuy-searchanise`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `rebuyengine.com`, `www.rebuyengine.com`, `searchserverapi.com`, `www.searchserverapi.com`
@@ -18,12 +18,14 @@ Page-key adapter for Rebuy recommendation APIs and Searchanise searchserverapi.c
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `rebuy-searchanise` | hosts: `rebuyengine.com, www.rebuyengine.com`, prefix: `/api/v1/` \| hosts: `searchserverapi.com, www.searchserverapi.com`, equals: `/getresults, /getwidgets` | `legacy/rebuy_searchanise_json` ([wave3StoreFormatRebuySearchaniseJSON](../../../wave3_store_addons.go#L1171-L1277)) | Migrate me: `needs-primitive:currency-format` — Dual-provider Searchanise/Rebuy formatter emitting compact |---|---| table separators and nil truncated pointer when unpaginated. |
+| `twin` | `rebuy-searchanise` | hosts: `rebuyengine.com, www.rebuyengine.com`, prefix: `/api/v1/` \| hosts: `searchserverapi.com, www.searchserverapi.com`, equals: `/getresults, /getwidgets` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `rebuy-searchanise` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/rebuy-data.json`](./fixtures/rebuy-data.json)
+- [`fixtures/rebuy-products.json`](./fixtures/rebuy-products.json)
 
 ```bash
 npm --prefix hub run adapter:test -- rebuy-searchanise

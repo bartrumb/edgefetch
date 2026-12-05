@@ -20,12 +20,14 @@ Extracts CISA cybersecurity and ICS advisory RSS feeds (with embedded CVE and CS
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cisa-advisories-ics` | hosts: `www.cisa.gov, cisa.gov`, prefix: `/cybersecurity-advisories/` | `legacy/cisa_advisories_rss` ([wave3SecFormatRSS](../../../wave3_security_intel.go#L1427-L1557)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Extracts regex CVE arrays (cves: []string) and embedded GitHub cisagov/CSAF JSON links from RSS item descriptions. |
-| `html` | `cisa-advisories-ics` | prefix: `/news-events/` \| prefix: `/cybersecurity-advisories` | `legacy/cisa_advisories_html` ([wave3SecExtractCISAAdvisoriesHTML](../../../wave3_security_intel.go#L1559-L1608)) | Migrate me: `needs-primitive:array-dedupe-merge` — Extracts deduplicated CVE ID arrays (cves: []string) across full CISA Drupal 11 advisory HTML. |
+| `twin` | `cisa-advisories-ics` | hosts: `www.cisa.gov, cisa.gov`, prefix: `/cybersecurity-advisories/` | Pure Data (`DSL v2`, `text` twin) | - |
+| `html` | `cisa-advisories-ics` | prefix: `/news-events/` \| prefix: `/cybersecurity-advisories` | `legacy/cisa_advisories_html` ([wave3SecExtractCISAAdvisoriesHTML](../../../wave3_security_intel.go#L1382-L1431)) | Migrate me: `needs-primitive:array-dedupe-merge` — Extracts deduplicated CVE ID arrays (cves: []string) across full CISA Drupal 11 advisory HTML. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/rss-feed.json`](./fixtures/rss-feed.json)
+- [`fixtures/rss-untitled-channel.json`](./fixtures/rss-untitled-channel.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cisa-advisories-ics

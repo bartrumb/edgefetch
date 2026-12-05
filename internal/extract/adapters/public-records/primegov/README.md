@@ -5,7 +5,7 @@ Extracts upcoming municipal meetings and agendas from PrimeGov PublicPortal API 
 
 - **ID:** `primegov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `*.primegov.com`
 
@@ -20,12 +20,14 @@ Extracts upcoming municipal meetings and agendas from PrimeGov PublicPortal API 
 |---|---|---|---|---|
 | `twin` | `primegov#twin-0` | prefix: `/api/v2/PublicPortal/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `primegov#twin-1` | equals: `/public/portal, /public/portal/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `primegov` | `*` | `legacy/primegov_html` ([wave3GovExtractPrimeGovHTML](../../../wave3_gov.go#L1349-L1387)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests PrimeGov PublicPortal API twin); HTML meeting fallback lacks dedicated HTML fixture. |
+| `html` | `primegov` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/api-archived.json`](./fixtures/api-archived.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-meeting.json`](./fixtures/html-meeting.json)
+- [`fixtures/html-table-archive.json`](./fixtures/html-table-archive.json)
 - [`fixtures/multi.json`](./fixtures/multi.json)
 - [`fixtures/truncated.json`](./fixtures/truncated.json)
 

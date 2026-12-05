@@ -19,7 +19,7 @@ Extracts OpenAPI directory metrics, per-provider API specs, and Range-bounded st
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `apis-guru#twin-0` | hosts: `api.apis.guru`, equals: `/v2/list.json` | `legacy/apis_guru_list_bounded` ([wave3DevFormatAPIsGuruListBounded](../../../wave3_dev_infra.go#L1610-L1788)) | `needs-code:streaming-partial-json` — Streams multi-megabyte APIs.guru /v2/list.json root map via json.Decoder within strict latency and memory bounds. |
+| `twin` | `apis-guru#twin-0` | hosts: `api.apis.guru`, equals: `/v2/list.json` | `legacy/apis_guru_list_bounded` ([wave3DevFormatAPIsGuruListBounded](../../../wave3_dev_infra.go#L1312-L1490)) | `needs-code:streaming-partial-json` — Streams multi-megabyte APIs.guru /v2/list.json root map via json.Decoder within strict latency and memory bounds. |
 | `twin` | `apis-guru#twin-1` | hosts: `api.apis.guru`, prefix: `/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `apis-guru` | hosts: `apis.guru, api.apis.guru` | Pure Data (DSL v2) | - |
 

@@ -5,7 +5,7 @@ Universal Gerrit Code Review JSON extractor for /changes/ and /r/changes/ endpoi
 
 - **ID:** `gerrit`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `review.opendev.org`, `gerrit.wikimedia.org`
@@ -20,10 +20,12 @@ Universal Gerrit Code Review JSON extractor for /changes/ and /r/changes/ endpoi
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gerrit` | prefix: `/changes/` \| prefix: `/r/changes/` \| prefix: `/gerrit/changes/` | `legacy/gerrit_json` ([wave3DevFormatGerritText](../../../wave3_dev_infra.go#L654-L817)) | Migrate me: `needs-primitive:parse-json-in-string` — Strips Gerrit )]}' XSSI prefix across both change-list arrays and change-detail objects while preserving universal-host canonical URLs. |
+| `twin` | `gerrit` | prefix: `/changes/` \| prefix: `/r/changes/` \| prefix: `/gerrit/changes/` | Pure Data (`DSL v2`, `text` twin) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/change-detail-sparse.json`](./fixtures/change-detail-sparse.json)
+- [`fixtures/changes-list.json`](./fixtures/changes-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

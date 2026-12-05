@@ -81,6 +81,9 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/mitre-cwe-capec",
 	// P12 XML tree source (`source.xml.mode: tree`: keyAttr, mixedText, alwaysArray, select); research-health/medlineplus is listed under batch 2 above
 	"research-health/dblp",
+	// Batch 4 (RECLASSIFY batch 2): wave3 regulators/health and dev-infra HTML and JSON routes
+	"public-records/gsa-site-scanning",
+	"public-records/usps-addresses",
 }
 
 type dslV2MigrationGoldenCase struct {

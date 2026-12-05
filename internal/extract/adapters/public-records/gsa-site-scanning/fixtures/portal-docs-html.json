@@ -1,0 +1,29 @@
+{
+  "adapterId": "gsa-site-scanning",
+  "mode": "html",
+  "inputUrl": "https://open.gsa.gov/api/site-scanning-api/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Site Scanning API | GSA Open Technology</title><meta property=\"og:title\" content=\"Site Scanning API\"><meta name=\"description\" content=\"Documentation for the GSA Site Scanning API.\"></head><body><header><nav><a href=\"/\">Home</a> <a href=\"/api/\">APIs</a></nav></header><main id=\"main-content\"><h1>Site Scanning API</h1><p>The Site Scanning program automates scans of public federal websites and publishes the results through api.gsa.gov.</p><h2>Getting started</h2><p>Request an API key, then call the websites endpoint with your key in the <code>x-api-key</code> header.</p><ul><li>Daily scans of every federal .gov domain</li><li>USWDS and DAP detection fields</li></ul><p>See the <a href=\"https://open.gsa.gov/api/site-scanning-api/#endpoints\">endpoint reference</a> for parameters.</p></main><footer><p>An official website of the GSA</p></footer></body></html>",
+  "expectTitleIncludes": "Site Scanning API",
+  "expectMarkdownIncludes": [
+    "GSA Site Scanning",
+    "Daily scans of every federal .gov domain",
+    "Getting started"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page not found</h1><p>site-scanning</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Scheduled maintenance</h1><p>site-scanning docs are down.</p></body></html>"
+    },
+    {
+      "name": "waf-challenge",
+      "status": 403,
+      "payload": "<!doctype html><html><head><title>Just a moment...</title></head><body><p>site-scanning cf-mitigated challenge</p></body></html>"
+    }
+  ]
+}

@@ -34,6 +34,9 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/stockist",
 	"commerce-social/storemapper",
 	"commerce-social/storerocket",
+	// P5 path extensions (`[-1]` latest reading, `[*]` fan-out, `*` dynamic-key unwrap)
+	"research-health/usgs-water",
+	"commerce-social/steam-store",
 }
 
 type dslV2MigrationGoldenCase struct {

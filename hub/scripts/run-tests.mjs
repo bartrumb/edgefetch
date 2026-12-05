@@ -64,6 +64,8 @@ function buildNodeTestBundle(entryPoint, outfile) {
 const suiteSpecs = [
   ['test/hub.test.ts', 'hub.test.mjs'],
   ['test/adapters.test.ts', 'adapters.test.mjs'],
+  ['test/adapter-dsl-collect-links.test.ts', 'adapter-dsl-collect-links.test.mjs'],
+  ['test/adapter-dsl-paths.test.ts', 'adapter-dsl-paths.test.mjs'],
   ['test/agent-advanced.test.ts', 'agent-advanced.test.mjs'],
   ['test/security-audit.test.ts', 'security-audit.test.mjs'],
   ['test/github-auth-multiuser.test.ts', 'github-auth-multiuser.test.mjs'],

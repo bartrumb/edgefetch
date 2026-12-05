@@ -71,6 +71,27 @@ Because **Stage 2** operates on normalized bounded values (`null | bool | number
 | **Namespaced XML / RSS / Atom / JATS** (`#15`, 35 routes) | `xmlFeed: { itemTags, namespaces, fields }` | Prefix-aware tag & attribute reader (`dc:creator`, `atom:link@href`, `media:content@url`, JATS `<sec>/<p>`) producing the same `[]map[string]Value` rows for Stage 2. |
 | **Bounded CSV / TSV reader** (`#18`, 12 routes) | `delimited: { sep: ","\|"\t", header: true, maxRows }` | RFC 4180 streaming row reader (`maxRows <= 1000`, `maxBytes <= 2 MiB`) feeding Stage 2 array/table ops. |
 
+#### 3.1.1 Path expressions (`[-1]`, `[*]`, `*`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P5)
+
+Every path-ish field (`path`, `paths`, `lenOf`, and any key ending in `Path` / `Paths`) is resolved by `dsl.GetByDotPath`. Dot segments and bracket indices are interchangeable (`items.0.title` = `items[0].title`), and a key that itself contains `.` still resolves by direct lookup.
+
+| Syntax | Meaning |
+|---|---|
+| `[-1]` / `.-1` | Negative indices count from the end: `values[0].value[-1].value` is the latest reading. Out of range yields nothing. |
+| `[*]` | Fans out over every array element, resolves the rest of the path per element and flattens one level (an element result that is itself an array contributes its elements). Missing results are dropped, the list is capped at 2,000, and an empty fan-out yields nothing. |
+| `*` (map segment) | The value of the first key in sorted order, so `{"620": {...}}`-style dynamic keys unwrap deterministically (`*.data.name`). A literal `"*"` key wins. `*` does not match array elements; use `[*]`. |
+
+Who gets the whole fan-out list:
+
+- **Whole list:** a var with `join`, `each` (P4), or a first step of `count` / `sum`; `lenOf`; `recordTypes` with `type: array`; and `linksVars`, where a var that joins a fan-out contributes each joined item as its own link.
+- **First non-empty element:** every other consumer, i.e. plain var `paths`, table column `paths`, and scalar `recordTypes`. "Non-empty" means a non-blank scalar or a non-empty object or array.
+
+Bounds, enforced by the compiler (`validateDslV2PathExpr`) and the Go validator (`dsl.ValidatePathExpr`), which share one case table (`internal/extract/dsl/testdata/path_validation_cases.json`):
+
+- at most 2 `[*]` per path, with a deeper fan-out yielding nothing at runtime too;
+- no `[*][*]` (one fan-out per segment);
+- no JSONPath filters. Filtering stays in collections and P3 conditions.
+
 ### 3.2 Stage 2 — Guards, Scalar Ops, Formatters & Collection Ops
 | Group | Primitives | Hard Bounds & Behavior |
 |---|---|---|

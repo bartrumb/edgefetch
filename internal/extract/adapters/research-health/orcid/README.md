@@ -18,9 +18,9 @@ Extracts ORCID researcher profiles, affiliations, and works via pub.orcid.org v3
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `orcid#twin-0` | hosts: `pub.orcid.org`, prefix: `/v3.0/` | `legacy/orcid_json` ([wave3ScholarlyFormatORCIDJSON](../../../wave3_scholarly.go#L1477-L1639)) | Migrate me: `already-expressible` — Held on Go: pub.orcid.org/robots.txt disallows /v3.0/ (robots_disallowed) so secondary public fixtures cannot be politely recorded. |
-| `twin` | `orcid#twin-1` | hosts: `orcid.org, www.orcid.org`, `/{orcidId}` | `legacy/orcid_json` ([wave3ScholarlyFormatORCIDJSON](../../../wave3_scholarly.go#L1477-L1639)) | Migrate me: `already-expressible` — Held on Go: pub.orcid.org/robots.txt disallows /v3.0/ (robots_disallowed) so secondary public fixtures cannot be politely recorded. |
-| `html` | `orcid` | hosts: `orcid.org, www.orcid.org` | `legacy/orcid_html` ([wave3ScholarlyExtractORCIDHTML](../../../wave3_scholarly.go#L2957-L3003)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: pub.orcid.org/robots.txt disallows /v3.0/ (robots_disallowed) so secondary public fixtures cannot be politely recorded. |
+| `twin` | `orcid#twin-0` | hosts: `pub.orcid.org`, prefix: `/v3.0/` | `legacy/orcid_json` ([wave3ScholarlyFormatORCIDJSON](../../../wave3_scholarly.go#L1468-L1630)) | Migrate me: `already-expressible` — Held on Go: pub.orcid.org/robots.txt disallows /v3.0/ (robots_disallowed) so secondary public fixtures cannot be politely recorded. |
+| `twin` | `orcid#twin-1` | hosts: `orcid.org, www.orcid.org`, `/{orcidId}` | `legacy/orcid_json` ([wave3ScholarlyFormatORCIDJSON](../../../wave3_scholarly.go#L1468-L1630)) | Migrate me: `already-expressible` — Held on Go: pub.orcid.org/robots.txt disallows /v3.0/ (robots_disallowed) so secondary public fixtures cannot be politely recorded. |
+| `html` | `orcid` | hosts: `orcid.org, www.orcid.org` | `legacy/orcid_html` ([wave3ScholarlyExtractORCIDHTML](../../../wave3_scholarly.go#L2797-L2843)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: pub.orcid.org/robots.txt disallows /v3.0/ (robots_disallowed) so secondary public fixtures cannot be politely recorded. |
 
 ## Fixtures & Testing
 

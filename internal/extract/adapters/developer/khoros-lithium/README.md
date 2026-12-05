@@ -19,8 +19,8 @@ Upgrades Khoros/Lithium /t5/.../td-p/<msgId> community threads to /api/2.0/messa
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `khoros-lithium#twin-0` | scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L817-L922)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links. |
-| `twin` | `khoros-lithium#twin-1` | `/api/2.0/messages/{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L817-L922)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links. |
+| `twin` | `khoros-lithium#twin-0` | scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` \| scan: `{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L417-L522)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links. |
+| `twin` | `khoros-lithium#twin-1` | `/api/2.0/messages/{msgId}` | `legacy/khoros_message` ([formatKhorosMessageJSON](../../../wave2a_extractors.go#L417-L522)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and converts JSON HTML body while preserving extracted body links. |
 | `html` | `khoros-lithium` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

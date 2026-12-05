@@ -17,7 +17,7 @@ FEMA OpenFEMA v2 JSON dataset API (DisasterDeclarationsSummaries and public data
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fema-openfema` | hosts: `www.fema.gov, fema.gov`, prefix: `/api/open/` | `legacy/fema_openfema_json` ([wave2cScienceFormatFemaOpenFemaJSON](../../../wave2c_science.go#L2243-L2415)) | Migrate me: `needs-primitive:date-format` — Dynamically resolves metadata.entityname to index arbitrary top-level OpenFEMA dataset array keys in wave2cScienceFormatFemaOpenFemaJSON. |
+| `twin` | `fema-openfema` | hosts: `www.fema.gov, fema.gov`, prefix: `/api/open/` | `legacy/fema_openfema_json` ([wave2cScienceFormatFemaOpenFemaJSON](../../../wave2c_science.go#L1950-L2122)) | Migrate me: `needs-primitive:date-format` — Dynamically resolves metadata.entityname to index arbitrary top-level OpenFEMA dataset array keys in wave2cScienceFormatFemaOpenFemaJSON. |
 
 ## Fixtures & Testing
 

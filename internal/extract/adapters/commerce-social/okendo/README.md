@@ -5,7 +5,7 @@ Extracts public Okendo product review and review aggregate JSON payloads without
 
 - **ID:** `okendo`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `api.okendo.io`
@@ -18,12 +18,14 @@ Extracts public Okendo product review and review aggregate JSON payloads without
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `okendo` | hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/products/{productId}/{endpoint}` \| hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/reviews` | `legacy/okendo_reviews` ([formatOkendoReviewsJSON](../../../wave2b_search_reviews_locators.go#L1071-L1162)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Computes floating-point average rating arithmetic (ratingAndReviewValuesTotal / ratingAndReviewCount) from aggregate summary fields. |
-| `html` | `okendo` | `*` | `legacy/okendo_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `twin` | `okendo` | hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/products/{productId}/{endpoint}` \| hosts: `api.okendo.io`, `/v1/stores/{subscriberId}/reviews` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `okendo` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/aggregate.json`](./fixtures/aggregate.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/store-reviews.json`](./fixtures/store-reviews.json)
 
 ```bash
 npm --prefix hub run adapter:test -- okendo

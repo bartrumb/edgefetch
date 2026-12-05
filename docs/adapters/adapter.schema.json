@@ -5073,7 +5073,12 @@
               },
               "objectEntries": {},
               "parallelArrays": {},
-              "sort": {},
+              "scalarRows": {
+                "type": "boolean"
+              },
+              "sort": {
+                "$ref": "#/$defs/DslV2Sort"
+              },
               "unnest": {
                 "type": "array",
                 "maxItems": 2,
@@ -5202,8 +5207,12 @@
                 "omitFalseTruncated": {},
                 "returnedVar": {},
                 "totalFromCollection": {},
+                "totalOnly": {
+                  "type": "boolean"
+                },
                 "totalPath": {},
-                "totalVar": {}
+                "totalVar": {},
+                "truncatedVar": {}
               }
             },
             "preserveBodyLinksFromVar": {},
@@ -5267,6 +5276,7 @@
                   "objectEntries": {},
                   "parallelArrays": {},
                   "recordFields": {},
+                  "recordLimit": {},
                   "recordTypes": {
                     "type": "object",
                     "maxProperties": 64,
@@ -5276,7 +5286,9 @@
                   },
                   "requireItemVar": {},
                   "singleObjectPath": {},
-                  "sort": {},
+                  "sort": {
+                    "$ref": "#/$defs/DslV2Sort"
+                  },
                   "subsectionAltHeadingTemplate": {},
                   "subsectionAltWhenVar": {},
                   "subsectionBodyVar": {},
@@ -5311,7 +5323,9 @@
           "properties": {
             "extraNotFoundSubstrings": {},
             "genericTitles": {},
+            "never": {},
             "pathExemptions": {},
+            "rejectAnyProbe": {},
             "rejectIfAnyFieldTruthy": {},
             "rejectIfFieldTruthy": {},
             "rejectJsonError": {},
@@ -5346,7 +5360,24 @@
               "additionalProperties": false,
               "properties": {
                 "columns": {},
+                "comment": {
+                  "type": "string",
+                  "maxLength": 1
+                },
+                "dropPartialLastLine": {
+                  "type": "boolean"
+                },
+                "fixedFields": {
+                  "type": "boolean"
+                },
                 "header": {},
+                "headerCase": {
+                  "type": "string",
+                  "enum": [
+                    "",
+                    "lower"
+                  ]
+                },
                 "intoField": {},
                 "maxBytes": {
                   "type": "integer",
@@ -5356,9 +5387,41 @@
                 "maxRows": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 1000
+                  "maximum": 2000
                 },
-                "sep": {}
+                "minColumns": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 64
+                },
+                "requireAnyHeaders": {
+                  "type": "array",
+                  "maxItems": 16,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "requireHeaders": {
+                  "type": "array",
+                  "maxItems": 16,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "sep": {},
+                "skipRows": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 16
+                },
+                "strictQuotes": {
+                  "type": "boolean"
+                },
+                "where": {
+                  "type": "object"
+                }
               }
             },
             "html": {
@@ -5401,6 +5464,38 @@
                 "dataAttr": {},
                 "embeddedFrom": {},
                 "findInArray": {},
+                "htmlFragments": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path"
+                    ],
+                    "properties": {
+                      "dlKv": {
+                        "type": "object"
+                      },
+                      "maxBytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2097152
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 256
+                      },
+                      "selectAll": {
+                        "type": "object"
+                      },
+                      "tables": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
                 "intoField": {},
                 "parallelArrays": {},
                 "rootPath": {},
@@ -5425,7 +5520,131 @@
               "additionalProperties": false,
               "properties": {
                 "blankLineBeforeFences": {},
-                "mode": {},
+                "lines": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "allowKeys": {
+                      "type": "array",
+                      "maxItems": 64,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "blocks": {
+                      "type": "string",
+                      "enum": [
+                        "",
+                        "blank"
+                      ]
+                    },
+                    "commentPrefixes": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "intoField": {},
+                    "keyCase": {
+                      "type": "string",
+                      "enum": [
+                        "",
+                        "lower"
+                      ]
+                    },
+                    "maxLineBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 65536
+                    },
+                    "maxLines": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 5000
+                    },
+                    "newBlockOnRepeat": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "rejectChars": {},
+                    "sep": {},
+                    "set": {
+                      "type": "array",
+                      "maxItems": 8,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "prefix",
+                          "field"
+                        ],
+                        "properties": {
+                          "field": {},
+                          "prefix": {}
+                        }
+                      }
+                    },
+                    "skipBlocks": {
+                      "type": "array",
+                      "maxItems": 8,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "start"
+                        ],
+                        "properties": {
+                          "end": {},
+                          "start": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        }
+                      }
+                    },
+                    "sticky": {
+                      "type": "array",
+                      "maxItems": 8,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "prefix",
+                          "field"
+                        ],
+                        "properties": {
+                          "field": {},
+                          "prefix": {}
+                        }
+                      }
+                    },
+                    "stripPrefixes": {
+                      "type": "array",
+                      "maxItems": 16,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                },
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "plain",
+                    "yaml_frontmatter_card",
+                    "code_or_markdown_by_path",
+                    "lines",
+                    "keyValue"
+                  ]
+                },
                 "pathParam": {},
                 "rejectHtmlSoft404": {}
               }
@@ -5446,7 +5665,87 @@
                 },
                 "mode": {},
                 "namespaces": {},
-                "requireAnyTags": {}
+                "requireAnyTags": {},
+                "tree": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "alwaysArray": {
+                      "type": "array",
+                      "maxItems": 64,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "foldCase": {
+                      "type": "boolean"
+                    },
+                    "keyAttr": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "maxAttrs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 64
+                    },
+                    "maxBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 4194304
+                    },
+                    "maxDepth": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 32
+                    },
+                    "maxNodes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 50000
+                    },
+                    "mixedText": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 8
+                      }
+                    },
+                    "namespaces": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "select": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "tags"
+                        ],
+                        "properties": {
+                          "maxItems": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000
+                          },
+                          "tags": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 64,
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -5494,6 +5793,40 @@
           "type": "object",
           "additionalProperties": {
             "$ref": "#/$defs/DslV2Var"
+          }
+        }
+      }
+    },
+    "DslV2Sort": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field"
+        ],
+        "properties": {
+          "dir": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "str",
+              "num",
+              "date",
+              "bool",
+              "version"
+            ]
           }
         }
       }
@@ -5777,6 +6110,7 @@
             "notPrefix",
             "notSuffix",
             "prefix",
+            "prerelease",
             "suffix",
             "truthy"
           ]

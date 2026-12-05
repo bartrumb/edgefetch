@@ -19,13 +19,14 @@ CMS HealthCare.gov Marketplace Plan Search (POST), States, Counties, and Plan De
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `healthcare-gov-marketplace#twin-0` | hosts: `marketplace.api.healthcare.gov`, prefix: `/api/v1/plans/search` | `legacy/healthcare_marketplace_json` ([wave3K2FormatHealthcareMarketplaceJSON](../../../wave3_regulators_health.go#L1054-L1228)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback. |
-| `twin` | `healthcare-gov-marketplace#twin-1` | prefix: `/api/v1/states` \| prefix: `/api/v1/counties/` \| prefix: `/api/v1/plans/` | `legacy/healthcare_marketplace_json` ([wave3K2FormatHealthcareMarketplaceJSON](../../../wave3_regulators_health.go#L1054-L1228)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback. |
-| `html` | `healthcare-gov-marketplace` | hosts: `www.healthcare.gov, healthcare.gov` | `legacy/healthcare_gov_html` ([wave3K2ExtractHealthcareGovHTML](../../../wave3_regulators_health.go#L1230-L1247)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback. |
+| `twin` | `healthcare-gov-marketplace#twin-0` | hosts: `marketplace.api.healthcare.gov`, prefix: `/api/v1/plans/search` | `legacy/healthcare_marketplace_json` ([wave3K2FormatHealthcareMarketplaceJSON](../../../wave3_regulators_health.go#L523-L697)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback. |
+| `twin` | `healthcare-gov-marketplace#twin-1` | prefix: `/api/v1/states` \| prefix: `/api/v1/counties/` \| prefix: `/api/v1/plans/` | `legacy/healthcare_marketplace_json` ([wave3K2FormatHealthcareMarketplaceJSON](../../../wave3_regulators_health.go#L523-L697)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed CMS Marketplace API (POST search + plan JSON) and unfixtured HTML fallback. |
+| `html` | `healthcare-gov-marketplace` | hosts: `www.healthcare.gov, healthcare.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/help-page-html.json`](./fixtures/help-page-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- healthcare-gov-marketplace

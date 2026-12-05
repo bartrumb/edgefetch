@@ -21,7 +21,7 @@ Universal Bugzilla extractor supporting direct /rest/bug/ JSON endpoints and rob
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `bugzilla` | prefix: `/rest/bug/`, `/{reqPath...}` \| prefix: `/bugzilla/rest/bug/`, `/{reqPath...}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `bugzilla` | equals: `/show_bug.cgi, /bugzilla/show_bug.cgi`, query: `id` | `legacy/bugzilla_html` ([wave3DevExtractBugzillaHTML](../../../wave3_dev_infra.go#L935-L989)) | Migrate me: `needs-primitive:html-select-all` — Renders 0-indexed ### Comment N prose subsections across Bugzilla comment threads. |
+| `html` | `bugzilla` | equals: `/show_bug.cgi, /bugzilla/show_bug.cgi`, query: `id` | `legacy/bugzilla_html` ([wave3DevExtractBugzillaHTML](../../../wave3_dev_infra.go#L821-L875)) | Migrate me: `needs-primitive:html-select-all` — Renders 0-indexed ### Comment N prose subsections across Bugzilla comment threads. |
 
 ## Fixtures & Testing
 

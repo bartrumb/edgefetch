@@ -18,8 +18,8 @@ Extracts TownNews BLOX ?f=json news asset twins and discovers tncms/bloxcms mark
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `townnews-blox` | hosts: `lancasteronline.com` | `legacy/townnews_blox_json` ([formatTownNewsBloxJSON](../../../wave2a_extractors.go#L1346-L1461)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go CMS twin formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and lacks live fixture). |
-| `html` | `townnews-blox` | `*` | `legacy/townnews_blox_html` ([extractWave2aSchemaFallbackHTML](../../../wave2a_extractors.go#L1607-L1677)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Delegates BLOX CMS local news article body extraction to Go Readability engine. |
+| `twin` | `townnews-blox` | hosts: `lancasteronline.com` | `legacy/townnews_blox_json` ([formatTownNewsBloxJSON](../../../wave2a_extractors.go#L946-L1061)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go CMS twin formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and lacks live fixture). |
+| `html` | `townnews-blox` | `*` | `legacy/townnews_blox_html` ([extractWave2aSchemaFallbackHTML](../../../wave2a_extractors.go#L1207-L1277)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Delegates BLOX CMS local news article body extraction to Go Readability engine. |
 
 ## Fixtures & Testing
 

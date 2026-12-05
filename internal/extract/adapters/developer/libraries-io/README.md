@@ -17,9 +17,9 @@ Extracts cross-ecosystem package metadata, latest stable release, dependents, an
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `libraries-io#twin-0` | hosts: `libraries.io`, prefix: `/api/` | `legacy/libraries_io_json` ([wave2dDevFormatLibrariesIOJSON](../../../wave2d_dev.go#L839-L1014)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Libraries.io API requires LIBRARIES_IO_API_KEY on live requests preventing secondary route fixture recording per fixture gate. |
-| `twin` | `libraries-io#twin-1` | hosts: `libraries.io`, `/npm/{scope}/{pkg}` | `legacy/libraries_io_json` ([wave2dDevFormatLibrariesIOJSON](../../../wave2d_dev.go#L839-L1014)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Libraries.io API requires LIBRARIES_IO_API_KEY on live requests preventing secondary route fixture recording per fixture gate. |
-| `twin` | `libraries-io#twin-2` | hosts: `libraries.io`, `/{platform}/{pkg}` | `legacy/libraries_io_json` ([wave2dDevFormatLibrariesIOJSON](../../../wave2d_dev.go#L839-L1014)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Libraries.io API requires LIBRARIES_IO_API_KEY on live requests preventing secondary route fixture recording per fixture gate. |
+| `twin` | `libraries-io#twin-0` | hosts: `libraries.io`, prefix: `/api/` | `legacy/libraries_io_json` ([wave2dDevFormatLibrariesIOJSON](../../../wave2d_dev.go#L846-L1021)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Libraries.io API requires LIBRARIES_IO_API_KEY on live requests preventing secondary route fixture recording per fixture gate. |
+| `twin` | `libraries-io#twin-1` | hosts: `libraries.io`, `/npm/{scope}/{pkg}` | `legacy/libraries_io_json` ([wave2dDevFormatLibrariesIOJSON](../../../wave2d_dev.go#L846-L1021)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Libraries.io API requires LIBRARIES_IO_API_KEY on live requests preventing secondary route fixture recording per fixture gate. |
+| `twin` | `libraries-io#twin-2` | hosts: `libraries.io`, `/{platform}/{pkg}` | `legacy/libraries_io_json` ([wave2dDevFormatLibrariesIOJSON](../../../wave2d_dev.go#L846-L1021)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Libraries.io API requires LIBRARIES_IO_API_KEY on live requests preventing secondary route fixture recording per fixture gate. |
 
 ## Fixtures & Testing
 

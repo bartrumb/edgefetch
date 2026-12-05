@@ -5,7 +5,7 @@ Extracts public Judge.me product reviews widget JSON and HTML-in-JSON payloads w
 
 - **ID:** `judge-me`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `api.judge.me`, `judge.me`, `cache.judge.me`
@@ -18,12 +18,16 @@ Extracts public Judge.me product reviews widget JSON and HTML-in-JSON payloads w
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `judge-me` | hosts: `api.judge.me, judge.me, cache.judge.me`, equals: `/reviews/reviews_for_widget, /api/v1/widgets/product_review, /api/v1/reviews` | `legacy/judgeme_reviews` ([formatJudgeMeReviewsJSON](../../../wave2b_search_reviews_locators.go#L1165-L1307)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dual-shape Judge.me formatter parsing embedded HTML .jdgm-rev DOM review fragments inside JSON responses. |
-| `html` | `judge-me` | `*` | `legacy/judgeme_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `twin` | `judge-me` | hosts: `api.judge.me, judge.me, cache.judge.me`, equals: `/reviews/reviews_for_widget, /api/v1/widgets/product_review, /api/v1/reviews` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `judge-me` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-reviews-json.json`](./fixtures/api-reviews-json.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/widget-html-many.json`](./fixtures/widget-html-many.json)
+- [`fixtures/widget-html-no-product.json`](./fixtures/widget-html-no-product.json)
+- [`fixtures/widget-json-product-title.json`](./fixtures/widget-json-product-title.json)
 
 ```bash
 npm --prefix hub run adapter:test -- judge-me

@@ -84,8 +84,6 @@ func formatWave2bJSONMode(mode string, parsed any, params map[string]string, ori
 		return formatCoveoJSON(parsed, origURL)
 	case "small_search":
 		return formatSmallSearchJSON(parsed, origURL)
-	case "okendo_reviews":
-		return formatOkendoReviewsJSON(parsed, origURL)
 	case "judgeme_reviews":
 		return formatJudgeMeReviewsJSON(parsed, origURL)
 	case "stamped_loox_junip_reviews":
@@ -1065,100 +1063,6 @@ func formatSmallSearchJSON(parsed any, origURL string) (*DeclarativeFormattedDoc
 	}
 
 	return nil, false
-}
-
-// #26 okendo
-func formatOkendoReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
-		return nil, false
-	}
-
-	// Aggregate endpoint shape: `{"reviewAggregate": {...}}`
-	if agg, okAgg := obj["reviewAggregate"].(map[string]any); okAgg {
-		prodName := wave2aPlain(agg["productName"], 240)
-		rc := 0
-		if f, okF := jsonValueToFloat(agg["reviewCount"]); okF && f >= 0 {
-			rc = int(f)
-		} else if f2, okF2 := jsonValueToFloat(agg["ratingAndReviewCount"]); okF2 && f2 >= 0 {
-			rc = int(f2)
-		}
-		avgRating := ""
-		if cnt, okC := jsonValueToFloat(agg["ratingAndReviewCount"]); okC && cnt > 0 {
-			if totVal, okTV := jsonValueToFloat(agg["ratingAndReviewValuesTotal"]); okTV && totVal > 0 {
-				avgRating = normalizeRating1To5Wave2b(totVal / cnt)
-			}
-		}
-		if avgRating == "" {
-			avgRating = normalizeRating1To5Wave2b(agg["averageRating"])
-		}
-		if prodName == "" && rc == 0 && avgRating == "" {
-			return nil, false
-		}
-		title := firstNonEmptyWave2a(prodName, ExtractSlugTitleFromURL(origURL))
-		if title == "" {
-			return nil, false
-		}
-		return formatReviewsCommon(title, avgRating, rc, nil, false), true
-	}
-
-	rawRevs, okR := obj["reviews"].([]any)
-	if !okR {
-		return nil, false
-	}
-	prodName := wave2aPlain(obj["productName"], 240)
-	avgRating := normalizeRating1To5Wave2b(obj["averageRating"])
-	totalCount := len(rawRevs)
-	if tot, okT := jsonValueToFloat(obj["total"]); okT && !math.IsNaN(tot) && !math.IsInf(tot, 0) && tot >= 0 {
-		totalCount = int(tot)
-	}
-
-	var reviews []map[string]any
-	truncated := false
-	for _, rr := range rawRevs {
-		if len(reviews) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		if prodName == "" {
-			prodName = wave2aPlain(rm["productName"], 240)
-		}
-		rec := make(map[string]any)
-		if id := firstNonEmptyWave2a(wave2aPlain(rm["reviewId"], 80), wave2aPlain(rm["id"], 80)); id != "" {
-			rec["id"] = id
-		}
-		if t := wave2aPlain(rm["title"], 200); t != "" {
-			rec["title"] = t
-		}
-		if txt := firstNonEmptyWave2a(wave2aPlain(rm["body"], wave2aCompactRecordChars), wave2aPlain(rm["text"], wave2aCompactRecordChars)); txt != "" {
-			rec["text"] = txt
-		}
-		if rat := normalizeRating1To5Wave2b(rm["rating"]); rat != "" {
-			rec["rating"] = rat
-		}
-		revObj, _ := rm["reviewer"].(map[string]any)
-		if au := firstNonEmptyWave2a(wave2aPlain(revObj["displayName"], 120), wave2aPlain(rm["author"], 120)); au != "" {
-			rec["author"] = au
-		}
-		if dt := normalizeDateWave2b(firstNonEmptyWave2a(jsonScalarToString(rm["dateCreated"]), jsonScalarToString(rm["createdAt"]))); dt != "" {
-			rec["date"] = dt
-		}
-		if len(rec) > 0 {
-			reviews = append(reviews, rec)
-		}
-	}
-	if len(reviews) == 0 && prodName == "" {
-		return nil, false
-	}
-	title := firstNonEmptyWave2a(prodName, ExtractSlugTitleFromURL(origURL))
-	if title == "" {
-		return nil, false
-	}
-	return formatReviewsCommon(title, avgRating, totalCount, reviews, truncated), true
 }
 
 // #27 judge-me

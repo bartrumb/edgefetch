@@ -30,6 +30,10 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"yext_locator", "commerce-social/yext-locator", []string{"answers-modules.json"}, func(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatWave2aJSONPublic(mode, raw, origURL, nil)
 		}},
+		{"bazaarvoice_reviews", "commerce-social/bazaarvoice", []string{"default.json", "reviews-shape.json"}, formatWave2aJSONModeForTest},
+		{"powerreviews_reviews", "commerce-social/powerreviews", []string{"default.json", "reviews-shape.json", "slug-title.json"}, formatWave2aJSONModeForTest},
+		{"yotpo_reviews", "commerce-social/yotpo", []string{"default.json", "reviews-shape.json"}, formatWave2aJSONModeForTest},
+		{"okendo_reviews", "commerce-social/okendo", []string{"aggregate.json", "default.json", "store-reviews.json"}, formatWave2aJSONModeForTest},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -41,13 +45,14 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 				t.Fatal(err)
 			}
 			var fx struct {
-				InputURL    string `json:"inputUrl"`
-				MockPayload string `json:"mockPayload"`
+				InputURL          string `json:"inputUrl"`
+				MockPayload       string `json:"mockPayload"`
+				AllowPageKeyTwins *bool  `json:"allowPageKeyTwins"`
 			}
 			if err := json.Unmarshal(raw, &fx); err != nil {
 				t.Fatal(err)
 			}
-			tm, ok := ResolveDeclarativeTwinWithOptions(fx.InputURL, DeclarativeResolveOptions{})
+			tm, ok := ResolveDeclarativeTwinWithOptions(fx.InputURL, DeclarativeResolveOptions{AllowPageKeyTwins: fx.AllowPageKeyTwins})
 			if !ok {
 				t.Fatalf("%s/%s: twin not resolved", tc.adapterDir, fxName)
 			}

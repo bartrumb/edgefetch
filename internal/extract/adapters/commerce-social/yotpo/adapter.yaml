@@ -34,8 +34,192 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/yotpo_reviews
-    justification: "Shared Go review-widget formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
+    # Shared review-widget layout (title, rating/total bullets, `### headline` blocks). The `yotpo_reviews`
+    # platform companion mode runs this spec. The widget API wraps everything in `response` (bottomline totals,
+    # products, reviews); a bare top-level `reviews` array is also accepted. The title falls back to the URL slug.
+    dslV2:
+      defaults:
+        source: { kind: json }
+        collections:
+          revs:
+            arrayPath: rawRevs
+            filter:
+              any:
+                - { field: id, op: truthy }
+                - { field: title, op: truthy }
+                - { field: content, op: truthy }
+                - { field: text, op: truthy }
+                - { field: score, op: truthy }
+                - { field: rating, op: truthy }
+                - { field: user.display_name, op: truthy }
+                - { field: author, op: truthy }
+                - { field: created_at, op: truthy }
+        vars:
+          topName: { paths: [ productName ], steps: [ { op: regex, mode: replace, pattern: '\s+', to: ' ' }, { op: trim } ], sliceMax: 240 }
+          productsName: { paths: [ response.products.0.name ], steps: [ { op: regex, mode: replace, pattern: '\s+', to: ' ' }, { op: trim } ], sliceMax: 240 }
+          prodName: { coalesceVars: [ topName, productsName ] }
+          avgTop: { paths: [ averageRating ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 10 } ] }, else: "" } ], sliceMax: 16 }
+          avgBottomline: { paths: [ response.bottomline.average_score ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 10 } ] }, else: "" } ], sliceMax: 16 }
+          avg: { coalesceVars: [ avgTop, avgBottomline ] }
+          totalField:
+            paths: [ response.bottomline.total_review ]
+            steps:
+              - { op: trim }
+              - { op: regex, mode: match, pattern: '^\d+(\.\d+)?$' }
+              - { op: regex, mode: capture, pattern: '^\d+' }
+              - { op: when, when: { op: gte, num: 1 }, else: "" }
+          total: { coalesceVars: [ totalField, rawCount ], default: "0" }
+          revCount:
+            lenOf: revs
+            steps: [ { op: when, when: { op: gte, num: 1 }, else: "" } ]
+          hasContent: { steps: [ { op: joinNonEmpty, values: [ "{prodName}", "{revCount}" ] } ] }
+          slug1:
+            urlPathSegment: -1
+            steps:
+              - { op: urlDecode, mode: path }
+              - { op: regex, mode: replace, pattern: '(?i)\.(html|htm|json|xml)$', to: '' }
+              - { op: trim }
+              - op: when
+                when:
+                  all:
+                    - { op: lenGte, num: 3 }
+                    - { op: matches, value: '[A-Za-z]' }
+                    - op: notIn
+                      ignoreCase: true
+                      values: [ all, query, search, summary, reviews, locations, stores, entities, api, v1, v2, v3, pub, products, catalog, indexes, ccstore, occ, wcs, resources ]
+                else: ""
+              - { op: regex, mode: replace, pattern: '[-_]', to: ' ' }
+              - { op: regex, mode: replace, pattern: '\s+', to: ' ' }
+              - { op: trim }
+            sliceMax: 160
+          slug2:
+            urlPathSegment: -2
+            steps:
+              - { op: urlDecode, mode: path }
+              - { op: regex, mode: replace, pattern: '(?i)\.(html|htm|json|xml)$', to: '' }
+              - { op: trim }
+              - op: when
+                when:
+                  all:
+                    - { op: lenGte, num: 3 }
+                    - { op: matches, value: '[A-Za-z]' }
+                    - op: notIn
+                      ignoreCase: true
+                      values: [ all, query, search, summary, reviews, locations, stores, entities, api, v1, v2, v3, pub, products, catalog, indexes, ccstore, occ, wcs, resources ]
+                else: ""
+              - { op: regex, mode: replace, pattern: '[-_]', to: ' ' }
+              - { op: regex, mode: replace, pattern: '\s+', to: ' ' }
+              - { op: trim }
+            sliceMax: 160
+          slug3:
+            urlPathSegment: -3
+            steps:
+              - { op: urlDecode, mode: path }
+              - { op: regex, mode: replace, pattern: '(?i)\.(html|htm|json|xml)$', to: '' }
+              - { op: trim }
+              - op: when
+                when:
+                  all:
+                    - { op: lenGte, num: 3 }
+                    - { op: matches, value: '[A-Za-z]' }
+                    - op: notIn
+                      ignoreCase: true
+                      values: [ all, query, search, summary, reviews, locations, stores, entities, api, v1, v2, v3, pub, products, catalog, indexes, ccstore, occ, wcs, resources ]
+                else: ""
+              - { op: regex, mode: replace, pattern: '[-_]', to: ' ' }
+              - { op: regex, mode: replace, pattern: '\s+', to: ' ' }
+              - { op: trim }
+            sliceMax: 160
+          slug4:
+            urlPathSegment: -4
+            steps:
+              - { op: urlDecode, mode: path }
+              - { op: regex, mode: replace, pattern: '(?i)\.(html|htm|json|xml)$', to: '' }
+              - { op: trim }
+              - op: when
+                when:
+                  all:
+                    - { op: lenGte, num: 3 }
+                    - { op: matches, value: '[A-Za-z]' }
+                    - op: notIn
+                      ignoreCase: true
+                      values: [ all, query, search, summary, reviews, locations, stores, entities, api, v1, v2, v3, pub, products, catalog, indexes, ccstore, occ, wcs, resources ]
+                else: ""
+              - { op: regex, mode: replace, pattern: '[-_]', to: ' ' }
+              - { op: regex, mode: replace, pattern: '\s+', to: ' ' }
+              - { op: trim }
+            sliceMax: 160
+          slug5:
+            urlPathSegment: -5
+            steps:
+              - { op: urlDecode, mode: path }
+              - { op: regex, mode: replace, pattern: '(?i)\.(html|htm|json|xml)$', to: '' }
+              - { op: trim }
+              - op: when
+                when:
+                  all:
+                    - { op: lenGte, num: 3 }
+                    - { op: matches, value: '[A-Za-z]' }
+                    - op: notIn
+                      ignoreCase: true
+                      values: [ all, query, search, summary, reviews, locations, stores, entities, api, v1, v2, v3, pub, products, catalog, indexes, ccstore, occ, wcs, resources ]
+                else: ""
+              - { op: regex, mode: replace, pattern: '[-_]', to: ' ' }
+              - { op: regex, mode: replace, pattern: '\s+', to: ' ' }
+              - { op: trim }
+            sliceMax: 160
+          title: { coalesceVars: [ prodName, slug1, slug2, slug3, slug4, slug5 ] }
+        guard: { requireVars: [ hasContent ] }
+        emit:
+          titleTemplate: "{title}"
+          bullets:
+            - { label: Average Rating, template: "{avg}", whenVar: avg }
+            - { label: Total Reviews, template: "{total}" }
+          sections:
+            - heading: Reviews
+              arrayPath: revs
+              limit: 25
+              itemVars:
+                id: { paths: [ id ], steps: [ { op: regex, mode: replace, pattern: '\s+', to: ' ' }, { op: trim } ], sliceMax: 80 }
+                title: { paths: [ title ], steps: [ { op: regex, mode: replace, pattern: '\s+', to: ' ' }, { op: trim } ], sliceMax: 200 }
+                text: { paths: [ content, text ], steps: [ { op: regex, mode: replace, pattern: '\s+', to: ' ' }, { op: trim } ], sliceMax: 400 }
+                ratingA: { paths: [ score ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 10 } ] }, else: "" } ], sliceMax: 16 }
+                ratingB: { paths: [ rating ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 10 } ] }, else: "" } ], sliceMax: 16 }
+                rating: { coalesceVars: [ ratingA, ratingB ] }
+                author: { paths: [ user.display_name, author ], steps: [ { op: regex, mode: replace, pattern: '\s+', to: ' ' }, { op: trim } ], sliceMax: 120 }
+                date:
+                  paths: [ created_at ]
+                  steps:
+                    - { op: trim }
+                    - { op: regex, mode: match, pattern: '^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?| \d{2}:\d{2}(:\d{2}(\.\d+)?)?)?$' }
+                  sliceMax: 64
+                titleEsc: { coalesceVars: [ title ], steps: [ { op: regex, mode: replace, pattern: '\]\(', to: ']\(' }, { op: regex, mode: replace, pattern: '([\[\]])', to: '\$1' } ] }
+                authorEsc: { coalesceVars: [ author ], steps: [ { op: regex, mode: replace, pattern: '\]\(', to: ']\(' }, { op: regex, mode: replace, pattern: '([\[\]])', to: '\$1' } ] }
+                head: { template: "### {titleEsc}", whenVars: [ title ], markdownFormatted: true }
+                authorPart: { template: "**Author**: {authorEsc}", whenVars: [ author ] }
+                ratingPart: { template: "**Rating**: {rating}", whenVars: [ rating ] }
+                meta:
+                  steps: [ { op: joinNonEmpty, values: [ "{authorPart}", "{ratingPart}" ], sep: " | " } ]
+                  markdownFormatted: true
+                body: { coalesceVars: [ text ], steps: [ { op: regex, mode: replace, pattern: '\]\(', to: ']\(' }, { op: regex, mode: replace, pattern: '([\[\]])', to: '\$1' } ], markdownFormatted: true }
+              itemBlockTemplate: "{head}\n{meta}\n{body}"
+              recordFields:
+                id: "{id}"
+                title: "{title}"
+                text: "{text}"
+                rating: "{rating}"
+                author: "{author}"
+                date: "{date}"
+          pagination: { totalVar: total, omitFalseTruncated: true, cursorMode: offset }
+      variants:
+        - when: { nonEmptyObjectPaths: [ response ] }
+          extract:
+            collections: { rawRevs: { arrayPath: response.reviews } }
+            vars: { rawCount: { lenOf: response.reviews } }
+        - when: { isArray: reviews }
+          extract:
+            collections: { rawRevs: { arrayPath: reviews } }
+            vars: { rawCount: { lenOf: reviews } }
 
 htmlRoutes:
   - id: yotpo

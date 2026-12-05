@@ -1,0 +1,12 @@
+{
+  "adapterId": "mitre-cwe-capec",
+  "mode": "twin",
+  "inputUrl": "https://cwe-api.mitre.org/api/v1/cwe/category/1210",
+  "expectedFetchUrl": "https://cwe-api.mitre.org/api/v1/cwe/category/1210",
+  "mockPayload": "{\"Categories\":[{\"ID\":\"1210\",\"Status\":\"Incomplete\"}]}",
+  "expectTitleIncludes": "CWE-1210: Unknown Weakness",
+  "expectMarkdownIncludes": [
+    "CWE Category",
+    "Incomplete"
+  ]
+}

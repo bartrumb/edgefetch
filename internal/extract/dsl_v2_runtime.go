@@ -564,6 +564,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if len(spec.Variants) > dsl.MaxVariants {
 		return fmt.Errorf("%s.variants (%d) exceeds MaxVariants (%d)", scope, len(spec.Variants), dsl.MaxVariants)
 	}
+	if msg := dsl.ValidateNeverGuard(spec); msg != "" {
+		return fmt.Errorf("%s.%s", scope, msg)
+	}
 	for i, vr := range spec.Variants {
 		if err := validateDSLV2SpecGo(fmt.Sprintf("%s.variants[%d].extract", scope, i), vr.Spec, depth+1); err != nil {
 			return err

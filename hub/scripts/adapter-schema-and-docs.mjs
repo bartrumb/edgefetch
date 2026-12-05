@@ -923,7 +923,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   lineBlock: new Set(['start', 'end']),
   linePrefixField: new Set(['prefix', 'field']),
   guard: new Set([
-    'requireAnyProbe', 'rejectAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
+    'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen',
   ]),
@@ -1215,6 +1215,7 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
 
   if (spec.guard !== undefined) {
     validateDslV2Guard(spec.guard, `${ctxPath}.guard`, assertKeysFn, meta);
+    validateNeverGuardV2(spec, ctxPath);
   }
 
   if (spec.variants !== undefined) {
@@ -1314,6 +1315,9 @@ function validateDslV2Defaults(d, ctxPath, assertKeysFn, meta) {
       throw new Error(`${ctxPath}.${k}: must be an object`);
     }
   }
+  if (d.guard !== undefined && d.guard.never !== undefined) {
+    throw new Error(`${ctxPath}.${DSL_V2_NEVER_GUARD_ERRORS.defaults}`);
+  }
   if (d.guard !== undefined) validateDslV2Guard(d.guard, `${ctxPath}.guard`, assertKeysFn, meta);
   if (d.source !== undefined) validateDslV2Source(d.source, ctxPath, assertKeysFn, meta, true);
   if (d.collections !== undefined) validateDslV2Collections(d.collections, ctxPath, assertKeysFn, meta);
@@ -1324,8 +1328,39 @@ function validateDslV2Defaults(d, ctxPath, assertKeysFn, meta) {
   if (d.section !== undefined) validateDslV2Section(d.section, `${ctxPath}.section`, assertKeysFn, meta);
 }
 
+// `guard: { never: true }`: a route (or variant branch) that never emits. Mirror of dsl.ValidateNeverGuard
+// (internal/extract/dsl/never_guard.go); the shared case table is testdata/never_guard_validation_cases.json.
+export const DSL_V2_NEVER_GUARD_ERRORS = Object.freeze({
+  otherKeys: 'guard.never: excludes every other guard key',
+  branches: 'guard.never: a spec that never emits cannot have variants or fallback',
+  defaults: 'guard.never: not allowed in defaults (set it on the branch)',
+});
+
+// A guard key counts as set the way Go's reflect.Value.IsZero sees the decoded field: absent, null, false and ""
+// are unset; anything else (including an empty array) is set.
+function isDslV2GuardValueSet(v) {
+  return v !== undefined && v !== null && v !== false && v !== '';
+}
+
+// Checks the `guard.never` rules for one spec level; variants and fallback are validated as specs of their own.
+export function validateNeverGuardV2(spec, ctxPath) {
+  const guard = spec?.guard;
+  if (!guard || typeof guard !== 'object' || guard.never !== true) return;
+  for (const [k, v] of Object.entries(guard)) {
+    if (k !== 'never' && isDslV2GuardValueSet(v)) {
+      throw new Error(`${ctxPath}.${DSL_V2_NEVER_GUARD_ERRORS.otherKeys}`);
+    }
+  }
+  if ((Array.isArray(spec.variants) && spec.variants.length > 0) || spec.fallback !== undefined) {
+    throw new Error(`${ctxPath}.${DSL_V2_NEVER_GUARD_ERRORS.branches}`);
+  }
+}
+
 function validateDslV2Guard(guard, ctxPath, assertKeysFn, meta) {
   assertKeysFn(guard, DSL_V2_SCHEMA_KEYS.guard, ctxPath);
+  if (guard.never !== undefined && typeof guard.never !== 'boolean') {
+    throw new Error(`${ctxPath}.never: must be a boolean`);
+  }
   if (guard.requireFieldEquals !== undefined) {
     assertKeysFn(guard.requireFieldEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.requireFieldEquals`);
   }

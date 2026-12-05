@@ -229,7 +229,7 @@ dslV2:
 ### 3.2 Stage 2 — Guards, Scalar Ops, Formatters & Collection Ops
 | Group | Primitives | Hard Bounds & Behavior |
 |---|---|---|
-| **Prefilter & Negative-Shell Guard** (`#3`, 321 routes) | `guard: { requireAnyProbe, rejectNegativeShell, genericTitles, rejectJsonError }` | Runs 64 KiB ASCII-lowercase probe substring check first, then shared `CheckNegativeHTMLShell` (404/403/410/429/WAF/maintenance + adapter-local `genericTitles: [...]` — never global brand names) or JSON `{ error, errors }` envelope check. |
+| **Prefilter & Negative-Shell Guard** (`#3`, 321 routes) | `guard: { requireAnyProbe, rejectNegativeShell, genericTitles, rejectJsonError }`; `guard: { never: true }` for a route that never emits (§3.2.3) | Runs 64 KiB ASCII-lowercase probe substring check first, then shared `CheckNegativeHTMLShell` (404/403/410/429/WAF/maintenance + adapter-local `genericTitles: [...]` — never global brand names) or JSON `{ error, errors }` envelope check. |
 | **Embedded JSON in String** (`#17`, 15 routes) | `parseJson: { maxBytes: 262144, maxDepth: 16 }` | Decodes JSON stored inside a string scalar or HTML `data-*` attribute (e.g., Kalkhoff's `vue` price blob) with strict byte (`<= 256 KiB`), depth (`<= 16`), and key-count (`<= 4096`) caps; yields `null` on invalid JSON. |
 | **Zero-Regex Text Ops** (`#8`, `#9`, 220 routes) | `split`, `join`, `replaceLiteral`, `trimPrefix`, `trimSuffix`, `truncate`, `case` (`lower`\|`upper`\|`title`), `slugToTitle` | Pure linear-time `strings` operations with no regular expressions (`maxOutputBytes <= 64 KiB` per scalar, max `16` chained steps per pipeline). |
 | **Logic & Lookup** (`#10`, 76 routes) | `coalesce`, `lookup` (`map` + `default`), `when` (`equals`, `in`, `contains`, `gt`, `lt`, `exists`) | Replaces hardcoded status-code / enum-to-label Go `switch` blocks with declarative lookup tables (`<= 256` entries) and typed comparisons. |
@@ -290,6 +290,30 @@ labels:
 - **Compile-time rules** (`dsl.ValidateEachSpec` in Go, `validateEachSpecV2` in the hub compiler, kept in step by `TestDSLV2EachSchemaAndCompilerAgree`): `each` needs `paths`, `embeddedPaths` or `jsonLdPaths`; it cannot be combined with `subField`, `subFieldsJoin`, `domObjectScalar`, `preferWhere`, `firstNonMatchingKey`, `nestedSubValues`, a value-selecting `format` (`array_len`, `object_keys`, `int_comma`, …) or a raw first step (`parseJson`, `count`, `sum`, `path`); page-scoped selectors (CSS, meta, JSON-LD, `regexExtract`, `queryParams`, `urlPathSegment`, `tocHeading`) are rejected inside an element scope; `dedupe` requires `each`.
 
 `{_returned}` / `{_total}` in `titleTemplate` are now kept as placeholders until pagination is resolved (previously they expanded to empty strings).
+
+#### 3.2.3 Routes that never emit (`guard: { never: true }`)
+
+Some routes exist only so a page on the adapter's host falls through to the twin upgrades and the primary extractors (the companion storefront and site-search adapters). `never` says so directly, instead of a probe that both requires and rejects the same needle:
+
+```yaml
+htmlRoutes:
+  - id: aem
+    mode: dsl_v2
+    dslV2:
+      guard: { never: true }
+      source: { kind: html }
+      emit: { titleTemplate: "" }
+```
+
+- **Runtime.** `dsl.Execute` returns no document for a spec whose own guard has `never: true`. It does this before it reads the body, evaluates `variants` or tries the `fallback`, so the cost is constant and the body is never parsed.
+- **In a variant.** A variant branch with `never: true` is chosen by its `when` like any other branch and then emits nothing. Later variants are not tried, so a `never` branch placed first rejects a known negative shape (a WAF or captcha page) for the whole route.
+- **`never: false`** is the same as leaving the key out.
+- **Compile-time rules** (`dsl.ValidateNeverGuard` in Go, `validateNeverGuardV2` in the hub compiler, shared case table `internal/extract/dsl/testdata/never_guard_validation_cases.json`):
+  - `never: true` excludes every other guard key. A key counts as set unless it is absent, `null`, `false` or `""`; an empty list is set.
+  - The spec that holds it cannot have `variants` or a `fallback` (they could never run).
+  - It is not allowed in `defaults.guard`; put it on the branch.
+  - `source` and `emit` are still required, as for any spec.
+- `FuzzDSLNeverGuard` runs `never` specs with arbitrary sources and emit blocks over arbitrary bodies and checks that nothing is emitted.
 
 ### 3.3 Stage 3 — Shared Document & Record Emitter (Mandatory Sanitization)
 - **Presentation blocks:** `title`, `subtitle` / `blockquote`, `metaLine`, `bullets`, **`kvTable`** (`#14`, 37 routes: renders an object as a 2-column `| Field | Value |` GFM table using an explicit ordered `allowKeys` + `labels` map), **nested `sections`** (`##` -> `###` via `groupBy` or `subsections`, prose, bullet lists, or GFM `columns` sub-tables), `records` (`RecordFields` mapping), `links`, and `pagination`.

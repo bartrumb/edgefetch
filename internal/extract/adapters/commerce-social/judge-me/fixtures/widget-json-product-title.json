@@ -1,0 +1,13 @@
+{
+  "adapterId": "judge-me",
+  "mode": "twin",
+  "inputUrl": "https://api.judge.me/api/v1/widgets/product_review?shop_domain=example-store.myshopify.com&handle=ceramic-mug",
+  "expectedFetchUrl": "https://api.judge.me/api/v1/widgets/product_review?shop_domain=example-store.myshopify.com&handle=ceramic-mug",
+  "mockPayload": "{\"reviews\":[{\"id\":\"r-1\",\"product_title\":\"Ceramic Mug\",\"title\":\"Nice glaze\",\"body\":\"Keeps coffee warm.\",\"rating\":4,\"reviewer\":{\"name\":\"Lee\"},\"created_at\":\"2026-09-30 14:05\"}],\"product\":{\"review_count\":2}}",
+  "expectTitleIncludes": "Ceramic Mug",
+  "expectMarkdownIncludes": [
+    "Nice glaze",
+    "Keeps coffee warm.",
+    "**Author**: Lee"
+  ]
+}

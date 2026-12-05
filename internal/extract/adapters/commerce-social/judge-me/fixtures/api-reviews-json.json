@@ -1,0 +1,14 @@
+{
+  "adapterId": "judge-me",
+  "mode": "twin",
+  "inputUrl": "https://api.judge.me/api/v1/reviews?shop_domain=example-store.myshopify.com&product_id=1001&page=1&per_page=6",
+  "expectedFetchUrl": "https://api.judge.me/api/v1/reviews?shop_domain=example-store.myshopify.com&product_id=1001&page=1&per_page=6",
+  "mockPayload": "{\"product\":{\"title\":\"Trail Runner [Gen 2]\",\"average_rating\":\"4.25\",\"review_count\":40},\"pagination\":{\"total_count\":31,\"page\":1},\"reviews\":[{\"id\":101,\"title\":\"Great grip\",\"body\":\"Holds well on wet rock.\\n\\nWould buy again.\",\"rating\":5,\"reviewer_name\":\"Alex P.\",\"created_at\":\"2026-10-01T08:00:00Z\"},{\"id\":102,\"title\":\"\",\"body\":\"\",\"text\":\"Runs small, size up.\",\"rating\":\"3.5\",\"reviewer\":{\"name\":\"Sam [verified]\"},\"created_at\":\"Tue, 03 Nov 2026 10:00:00 GMT\"},{\"id\":103,\"title\":\"# Not a heading\",\"rating\":7,\"author\":\"Kim\",\"created_at\":\"2026/11/05\"},\"not-an-object\",{\"id\":104,\"title\":\"Okay\",\"rating\":4.567,\"created_at\":\"not a date\"},{\"id\":105,\"body\":\"Only a body, see [link](https://example.com/x).\",\"rating\":4.5,\"created_at\":\"2026-11-06\"}]}",
+  "expectTitleIncludes": "Trail Runner",
+  "expectMarkdownIncludes": [
+    "Great grip",
+    "Runs small, size up.",
+    "**Rating**: 3.5",
+    "Total Reviews"
+  ]
+}

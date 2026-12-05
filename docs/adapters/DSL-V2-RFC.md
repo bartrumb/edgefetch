@@ -70,6 +70,7 @@ Because **Stage 2** operates on normalized bounded values (`null | bool | number
 | **Balanced SSR hydration JSON** (`#12`, 59 routes) | `hydrationJson: { scriptId?, assignPrefix?, maxBytes }` | Extracts `#__NEXT_DATA__`, `__NUXT_DATA__`, or `window.__INITIAL_STATE__ = {...}` via linear brace-balanced JSON slicing (`maxBytes <= 512 KiB`, `maxDepth <= 24`). |
 | **Namespaced XML / RSS / Atom / JATS** (`#15`, 35 routes) | `xmlFeed: { itemTags, namespaces, fields }` | Prefix-aware tag & attribute reader (`dc:creator`, `atom:link@href`, `media:content@url`, JATS `<sec>/<p>`) producing the same `[]map[string]Value` rows for Stage 2. |
 | **Bounded CSV / TSV reader** (`#18`, 12 routes) | `delimited: { sep: ","\|"\t", header: true, maxRows }` | RFC 4180 streaming row reader (`maxRows <= 1000`, `maxBytes <= 2 MiB`) feeding Stage 2 array/table ops. |
+| **HTML inside a JSON string field** ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P13) | `json: { htmlFragments: [{ path, maxBytes, selectAll, tables, dlKv }] }` | Runs the HTML source's bounded `selectAll` / `tables` / `dlKv` over HTML stored in a JSON string and writes each named result into the root object (§3.1.2). At most 4 fragments, 16 outputs each, 2 MiB parsed per spec. |
 
 #### 3.1.1 Path expressions (`[-1]`, `[*]`, `*`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P5)
 
@@ -91,6 +92,40 @@ Bounds, enforced by the compiler (`validateDslV2PathExpr`) and the Go validator 
 - at most 2 `[*]` per path, with a deeper fan-out yielding nothing at runtime too;
 - no `[*][*]` (one fan-out per segment);
 - no JSONPath filters. Filtering stays in collections and P3 conditions.
+
+#### 3.1.2 HTML inside a JSON string field (`source.json.htmlFragments`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P13)
+
+Some JSON APIs return their content as rendered HTML in a string field, for example a review widget's `{"html": "<div class='jdgm-rev'>...", "total_count": 31}`. `json.embeddedFrom` covers the opposite case (JSON inside an HTML page). A fragment entry parses the string and selects from it with the HTML source's own readers:
+
+```yaml
+dslV2:
+  source:
+    kind: json
+    json:
+      htmlFragments:
+        - path: html                     # dot-path to a string field (no [*]); missing / non-string / blank = no output
+          maxBytes: 524288               # prefix parsed; default 512 KiB, max 2 MiB
+          selectAll:
+            revs:                        # rows -> root.revs (a []object, like any JSON array)
+              css: .jdgm-rev
+              maxItems: 200
+              fields:
+                id: { cssAttr: { selector: ":scope", attr: data-review-id } }
+                title: { cssText: [ .jdgm-rev__title ] }
+            widget: { css: .jdgm-rev-widg, maxItems: 1, fields: { avg: { cssAttr: { selector: ":scope", attr: data-average-rating } } } }
+  vars:
+    avgRating: { paths: [ widget.0.avg ] }
+    count: { lenOf: revs }
+  emit:
+    sections:
+      - { heading: Reviews, arrayPath: revs, itemTemplate: "{title}" }
+```
+
+- **Stage:** Stage 1, after root shaping (`wrapRootArrayAs`, `rootPath`, `findInArray`, `parallelArrays`) and before guards, so guards, collections, vars and sections all read the outputs.
+- **Parser:** the same bounded DOM as `source.kind: html` (`parseHTMLDoc`), cut to `maxBytes` on a UTF-8 boundary. Field reads are the same as `source.html.selectAll`; `cssHtmlToMd` uses the host's HTML-to-Markdown hook with the request URL as base.
+- **Outputs:** names must be identifiers (≤ 64 chars), unique across the spec, and at most 16 per fragment. `kv` tables and `dlKv` keep document order for `kvTables`. The parsed root shared by variant predicates is copied, never written.
+- **Budget:** at most 4 fragments and 2 MiB parsed per spec. A fragment that would exceed the remaining budget is cut to it, and later fragments write nothing.
+- **Validation:** `dsl.ValidateHTMLFragments` (Go) and `validateJsonHtmlFragmentsV2` (compiler) return the same messages and share `internal/extract/dsl/testdata/html_fragments_validation_cases.json`.
 
 ### 3.2 Stage 2 — Guards, Scalar Ops, Formatters & Collection Ops
 | Group | Primitives | Hard Bounds & Behavior |

@@ -1,0 +1,37 @@
+{
+  "adapterId": "bazaarvoice",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4&filter=ProductId:SYN100",
+  "expectedFetchUrl": "https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4&filter=ProductId:SYN100",
+  "mockPayload": "{\"averageRating\":\"4.25\",\"reviews\":[{\"id\":\"syn-r1\",\"title\":\"[Updated] Solid grip\",\"text\":\"Works   well\\n  for daily use.\",\"rating\":4,\"author\":\"Sam P.\",\"SubmissionTime\":\"2026-03-04\"},\"not-an-object\",{\"id\":\"syn-r2\",\"text\":\"No headline on this one.\",\"rating\":11,\"UserNickname\":\"Riley\"}]}",
+  "expectTitleIncludes": "data",
+  "expectMarkdownIncludes": [
+    "Solid grip",
+    "**Total Reviews**: 3"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Reviews not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.bazaarvoice.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><body><h1>Error</h1><p>Unable to load reviews.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Reviews temporarily unavailable.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/bv.js\"></script></body></html>"
+    }
+  ]
+}

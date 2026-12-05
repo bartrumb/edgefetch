@@ -152,12 +152,12 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		t.Fatalf("ror twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
-	// #306 dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML, /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
+	// #306 dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML (DSL v2 P12 tree), /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
 	dblp := byID["dblp"]
 	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("dblp search API failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.RouteExtractTextMode() != "dblp_xml" {
+	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.route.DSLV2 == nil || tm.route.DSLV2.Source.Kind != "xml" {
 		t.Fatalf("dblp xml route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3ScholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"); ok || tm != nil {

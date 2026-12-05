@@ -26,8 +26,126 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/cisa_kev_json
-    justification: "Supports dynamic ?cve=, ?vendor=, and ?ransomware= URL query filtering over the full CISA KEV catalog."
+    dslV2:
+      guard:
+        rejectJsonError: true
+        requireWhen:
+          - { field: vulnerabilities, op: lenGte, num: 1 }
+        requireVars: [ okVar ]
+      source: { kind: json }
+      collections:
+        kevMatched:
+          arrayPath: vulnerabilities
+          filter:
+            all:
+              - { field: cveID, op: matches, value: '\S' }
+              - any:
+                  - { var: cveFilter, op: truthy, not: true }
+                  - { field: cveID, op: equals, valueVar: cveFilter, ignoreCase: true }
+        kev:
+          arrayPath: kevMatched
+          limit: 25
+      vars:
+        # `?cve=` is honoured only when it is a well-formed CVE ID (legacy isValidCVEIDGo parity).
+        cveFilter:
+          queryParams: [ cve ]
+          trim: true
+          upper: true
+          steps:
+            - { op: regex, mode: replace, pattern: '(?is)^(?:(CVE-[0-9]{4}-[0-9]{4,16})|.*)$', to: "$1" }
+        matched: { lenOf: kevMatched }
+        returnedCount: { lenOf: kev }
+        firstKev: { paths: [ kev.0.cveID ] }
+        okVar: { coalesceVars: [ cveFilter, firstKev ] }
+        metaCount: { paths: [ count ] }
+        catalogTotal:
+          lenOf: vulnerabilities
+          steps: [ { op: math, fn: max, args: [ ".", "{metaCount}" ], decimals: 0 } ]
+        total:
+          coalesceVars: [ catalogTotal ]
+          steps:
+            - op: when
+              when: { var: cveFilter, op: truthy }
+              then: "{matched}"
+              else: "{catalogTotal}"
+        missFlag:
+          coalesceVars: [ cveFilter ]
+          steps:
+            - op: when
+              when: { var: matched, op: equals, value: "0" }
+              then: "1"
+              else: ""
+        totalBullet:
+          coalesceVars: [ total ]
+          steps:
+            - op: when
+              when: { var: missFlag, op: truthy }
+              then: "{catalogTotal}"
+              else: "{total}"
+        missText: { template: "No matching KEV entry found for {cveFilter}.", whenVars: [ missFlag ] }
+        catalogTitle: { paths: [ title ], sliceMax: 180, trim: true, default: "CISA Known Exploited Vulnerabilities (KEV) Catalog" }
+        cveTitle: { template: "CISA KEV — {cveFilter}", whenVars: [ cveFilter ] }
+        title: { coalesceVars: [ cveTitle, catalogTitle ] }
+        ver: { paths: [ catalogVersion ], sliceMax: 48, trim: true }
+        released:
+          paths: [ dateReleased ]
+          sliceMax: 48
+          trim: true
+          steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+      emit:
+        titleTemplate: "{title}"
+        publishedTimeVar: released
+        bullets:
+          - { label: Catalog Version, template: "`{ver}`", whenVar: ver }
+          - { label: Date Released, template: "{released}", whenVar: released }
+          - { label: Total Catalog Entries, template: "{totalBullet}" }
+          - { label: Returned, template: "{returnedCount}" }
+        sections:
+          - textVar: missText
+            whenVar: missText
+          - heading: Known Exploited Vulnerabilities
+            arrayPath: kev
+            itemVars:
+              cve: { paths: [ cveID ], sliceMax: 32, trim: true, upper: true }
+              vendor: { paths: [ vendorProject ], sliceMax: 80, trim: true }
+              product: { paths: [ product ], sliceMax: 80, trim: true }
+              vulnName: { paths: [ vulnerabilityName ], sliceMax: 160, trim: true }
+              dateAdded:
+                paths: [ dateAdded ]
+                sliceMax: 48
+                trim: true
+                steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+              dueDate:
+                paths: [ dueDate ]
+                sliceMax: 48
+                trim: true
+                steps: [ { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2})(?s:.*)$', to: "$1" } ]
+              ransomware: { paths: [ knownRansomwareCampaignUse ], sliceMax: 24, trim: true }
+              shortDesc: { paths: [ shortDescription ], sliceMax: 400, trim: true }
+              reqAction: { paths: [ requiredAction ], sliceMax: 300, trim: true }
+            columns:
+              - { header: CVE, template: "{cve}", code: true }
+              - { header: Vendor, template: "{vendor}", emptyValue: "-" }
+              - { header: Product, template: "{product}", emptyValue: "-" }
+              - { header: Date Added, template: "{dateAdded}", emptyValue: "-" }
+              - { header: Due Date, template: "{dueDate}", emptyValue: "-" }
+              - { header: Ransomware, template: "{ransomware}", emptyValue: "-" }
+            keepEmptyRecordFields: true
+            recordFields:
+              cveID: "{cve}"
+              vendorProject: "{vendor}"
+              product: "{product}"
+              name: "{vulnName}"
+              dateAdded: "{dateAdded}"
+              dueDate: "{dueDate}"
+              knownRansomwareCampaignUse: "{ransomware}"
+              shortDescription: "{shortDesc}"
+              requiredAction: "{reqAction}"
+            recordTypes:
+              knownRansomwareCampaignUse: { type: string, omitEmpty: true }
+              shortDescription: { type: string, omitEmpty: true }
+              requiredAction: { type: string, omitEmpty: true }
+        pagination: { totalVar: total, cursorMode: offset }
 
   - match:
       hosts:

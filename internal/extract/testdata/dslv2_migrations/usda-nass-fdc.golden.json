@@ -1,0 +1,126 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Avocados, raw, all commercial varieties",
+      "publishedTime": "2019-04-01",
+      "markdown": "# Avocados, raw, all commercial varieties\n\n- **FDC ID**: `171705`\n- **Data Type**: SR Legacy\n- **Published**: 2019-04-01\n\n## Nutrients\n\n| Nutrient | Amount | Unit |\n| --- | --- | --- |\n| Energy | 160 | kcal |\n| Protein | 2 | g |",
+      "links": [
+        "https://fdc.nal.usda.gov/food-details/171705/nutrients"
+      ],
+      "records": [
+        {
+          "amount": "160",
+          "fdcId": "171705",
+          "nutrient": "Energy",
+          "source": "usda-fdc",
+          "unit": "kcal"
+        },
+        {
+          "amount": "2",
+          "fdcId": "171705",
+          "nutrient": "Protein",
+          "source": "usda-fdc",
+          "unit": "g"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-api-key-invalid",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "nass-no-commodity.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USDA NASS QuickStats",
+      "markdown": "# USDA NASS QuickStats\n\n- **Returned**: 1 of 1 records\n\n## Statistics\n\n| Commodity | Statistic | State | Year | Value | Unit |\n| --- | --- | --- | --- | --- | --- |\n| SOYBEANS | AREA PLANTED | US TOTAL | 2022 | 87,450,000 | ACRES |",
+      "records": [
+        {
+          "commodity": "SOYBEANS",
+          "source": "usda-nass",
+          "stat": "AREA PLANTED",
+          "state": "US TOTAL",
+          "unit": "ACRES",
+          "value": "87,450,000",
+          "year": "2022"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "nass-quickstats.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USDA NASS QuickStats: CORN",
+      "markdown": "# USDA NASS QuickStats: CORN\n\n- **Returned**: 2 of 3 records\n\n## Statistics\n\n| Commodity | Statistic | State | Year | Value | Unit |\n| --- | --- | --- | --- | --- | --- |\n| CORN | PRODUCTION | IA | 2023 | 2,530,000,000 | BU |\n| CORN | AREA HARVESTED | IOWA | 2023 | 12,400,000 | ACRES |",
+      "records": [
+        {
+          "commodity": "CORN",
+          "shortDesc": "CORN, GRAIN - PRODUCTION, MEASURED IN BU",
+          "source": "usda-nass",
+          "stat": "PRODUCTION",
+          "state": "IA",
+          "unit": "BU",
+          "value": "2,530,000,000",
+          "year": "2023"
+        },
+        {
+          "commodity": "CORN",
+          "source": "usda-nass",
+          "stat": "AREA HARVESTED",
+          "state": "IOWA",
+          "unit": "ACRES",
+          "value": "12,400,000",
+          "year": "2023"
+        }
+      ],
+      "total": 3,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "nass-quickstats.json",
+    "case": "negative:api-key-error",
+    "ok": false
+  },
+  {
+    "fixture": "nass-quickstats.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

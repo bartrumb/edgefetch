@@ -62,8 +62,62 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/usda_nass_json
-    justification: "Held on Go: keyed USDA FoodData Central / NASS QuickStats APIs (USDA_FDC_API_KEY / USDA_NASS_API_KEY)."
+    # QuickStats `data[]` rows -> one statistics table. Rows with no commodity, short description or value are
+    # skipped but still count toward the total (len(data)), so a partly empty page reports truncated like legacy.
+    dslV2:
+      guard: { rejectJsonError: true }
+      source: { kind: json }
+      collections:
+        rows:
+          arrayPath: data
+          filter:
+            any:
+              - { field: commodity_desc, op: truthy }
+              - { field: short_desc, op: truthy }
+              - { field: Value, op: truthy }
+          limit: 25
+      vars:
+        commodityParam: { queryParams: [ commodity_desc ], trim: true, sliceMax: 160 }
+      emit:
+        titleTemplate: "USDA NASS QuickStats: {commodityParam}"
+        titleWhenVar: commodityParam
+        titleFallbackTemplate: "USDA NASS QuickStats"
+        bullets:
+          - { label: Returned, template: "{_returned} of {_total} records" }
+        sections:
+          - heading: Statistics
+            arrayPath: rows
+            failIfEmptyRows: true
+            keepEmptyRecordFields: true
+            itemVars:
+              commodity: { paths: [ commodity_desc ], trim: true, sliceMax: 80 }
+              stat: { paths: [ statisticcat_desc ], trim: true, sliceMax: 80 }
+              stateAlpha: { paths: [ state_alpha ], trim: true, sliceMax: 16 }
+              stateName: { paths: [ state_name ], trim: true, sliceMax: 64 }
+              state: { coalesceVars: [ stateAlpha, stateName ] }
+              year: { paths: [ year ], trim: true, sliceMax: 16 }
+              value: { paths: [ Value ], trim: true, sliceMax: 64 }
+              unit: { paths: [ unit_desc ], trim: true, sliceMax: 48 }
+              shortDesc: { paths: [ short_desc ], trim: true, sliceMax: 160 }
+            columns:
+              - { header: Commodity, template: "{commodity}", emptyValue: "" }
+              - { header: Statistic, template: "{stat}", emptyValue: "" }
+              - { header: State, template: "{state}", emptyValue: "" }
+              - { header: Year, template: "{year}", emptyValue: "" }
+              - { header: Value, template: "{value}", emptyValue: "" }
+              - { header: Unit, template: "{unit}", emptyValue: "" }
+            recordFields:
+              source: usda-nass
+              commodity: "{commodity}"
+              stat: "{stat}"
+              state: "{state}"
+              year: "{year}"
+              value: "{value}"
+              unit: "{unit}"
+              shortDesc: "{shortDesc}"
+            recordTypes:
+              shortDesc: { type: string, omitEmpty: true }
+        pagination: { totalPath: data, cursorMode: offset }
 htmlRoutes:
   - id: usda-nass-fdc
     match:

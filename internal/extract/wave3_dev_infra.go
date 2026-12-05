@@ -168,7 +168,7 @@ func isWave3DevInfraJSONMode(mode string) bool {
 		"wordpress_plugin_json",
 		"artifact_hub_json",
 		"puppet_forge_json", // runs the ansible-puppet-forge forgeapi dslV2 route (PRIMITIVES-RFC P3)
-		"apis_guru_json",
+		"apis_guru_json",    // runs the apis-guru /v2/*.json dslV2 route (PRIMITIVES-RFC P9)
 		"endoflife_json",
 		"web_compat_json",
 		"bundlephobia_json",
@@ -324,6 +324,19 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 		// baseline) validate.
 		return formatAdapterDSLV2HostRouteJSON("ansible-puppet-forge", "forgeapi.puppet.com", trimmed, origURL)
 	}
+	// Migrated to dslV2 routes (DSL v2 batch 2; apis-guru: PRIMITIVES-RFC P9 `pagination.totalOnly`). The mode
+	// names stay so packs and manifests that still say `uses: legacy/<mode>` (the frozen pack baseline) validate;
+	// each runs its adapter's matching dslV2 route.
+	switch mode {
+	case "artifact_hub_json":
+		return formatAdapterDSLV2CompanionJSON("artifact-hub", trimmed, origURL)
+	case "bundlephobia_json":
+		return formatAdapterDSLV2HostRouteJSON("bundlephobia-packagephobia", "bundlephobia.com", trimmed, origURL)
+	case "packagephobia_json":
+		return formatAdapterDSLV2HostRouteJSON("bundlephobia-packagephobia", "packagephobia.com", trimmed, origURL)
+	case "apis_guru_json":
+		return formatAdapterDSLV2HostRouteJSON("apis-guru", "api.apis.guru", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -336,18 +349,10 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 		doc, handled = wave3DevFormatJiraJSON(parsed, origURL)
 	case "wordpress_plugin_json":
 		doc, handled = wave3DevFormatWordPressPluginJSON(parsed, origURL)
-	case "artifact_hub_json":
-		doc, handled = wave3DevFormatArtifactHubJSON(parsed, origURL)
-	case "apis_guru_json":
-		doc, handled = wave3DevFormatAPIsGuruJSON(parsed, origURL)
 	case "endoflife_json":
 		doc, handled = wave3DevFormatEndOfLifeJSON(parsed, origURL)
 	case "web_compat_json":
 		doc, handled = wave3DevFormatWebCompatJSON(parsed, origURL)
-	case "bundlephobia_json":
-		doc, handled = wave3DevFormatBundlephobiaJSON(parsed, origURL)
-	case "packagephobia_json":
-		doc, handled = wave3DevFormatPackagephobiaJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1427,91 +1432,7 @@ func wave3DevExtractCWSHTML(rawHTML, _ string, baseURL, extractorID string) *Dec
 	}
 }
 
-// ── #335 Artifact Hub ────────────────────────────────────────────────────────────────────────────
-
-func wave3DevFormatArtifactHubJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	pkgID := wave3DevPlain(obj["package_id"], 80)
-	name := wave3DevValidPkgIdent(wave3DevStringVal(obj["name"]))
-	if pkgID == "" || name == "" {
-		return nil, false
-	}
-	display := wave3DevFirstNonEmpty(wave3DevPlain(obj["display_name"], 180), name)
-	ver := wave3DevValidVersion(wave3DevStringVal(obj["version"]))
-	appVer := wave3DevValidVersion(wave3DevStringVal(obj["app_version"]))
-	cat := wave3DevPlain(obj["category_display_name"], 80)
-	desc := wave3DevPlain(obj["description"], 1200)
-	lic := wave3DevPlain(obj["license"], 64)
-	stars := wave3DevPlain(obj["stars"], 24)
-	homeURL := SanitizeSchemaHTTPSURL(wave3DevStringVal(obj["home_url"]), origURL)
-	var repoName, orgName, repoURL string
-	if rm := wave3DevNestedMap(obj, "repository"); rm != nil {
-		repoName = wave3DevPlain(rm["name"], 120)
-		orgName = wave3DevFirstNonEmpty(wave3DevPlain(rm["organization_display_name"], 120), wave3DevPlain(rm["user_alias"], 120))
-		repoURL = SanitizeSchemaHTTPSURL(wave3DevStringVal(rm["url"]), origURL)
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, homeURL, origURL)
-	wave3DevAddLink(&links, seen, repoURL, origURL)
-	if lArr, isL := obj["links"].([]any); isL {
-		for _, rl := range lArr {
-			if lm, okLM := rl.(map[string]any); okLM {
-				wave3DevAddLink(&links, seen, wave3DevStringVal(lm["url"]), origURL)
-			}
-		}
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **Package**: `"+name+"` (`"+pkgID+"`)")
-	if ver != "" {
-		bullets = append(bullets, "- **Version**: `"+ver+"`")
-	}
-	if appVer != "" {
-		bullets = append(bullets, "- **App Version**: `"+appVer+"`")
-	}
-	if cat != "" {
-		bullets = append(bullets, "- **Category**: "+cat)
-	}
-	if repoName != "" {
-		rLabel := repoName
-		if orgName != "" {
-			rLabel = orgName + " / " + repoName
-		}
-		bullets = append(bullets, "- **Repository**: "+rLabel)
-	}
-	if lic != "" {
-		bullets = append(bullets, "- **License**: "+lic)
-	}
-	if stars != "" {
-		bullets = append(bullets, "- **Stars**: "+stars)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(display), strings.Join(bullets, "\n")}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-	if readme := SanitizeSchemaPlainField(wave3DevStringVal(obj["readme"]), 2000); readme != "" {
-		blocks = append(blocks, "## README Excerpt\n\n"+readme)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:       display,
-		Description: sliceRunesMax(desc, 260),
-		Author:      orgName,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records: []map[string]any{{
-			"packageId":  pkgID,
-			"name":       name,
-			"version":    ver,
-			"appVersion": appVer,
-			"repository": repoName,
-		}},
-	}, true
-}
+// ── #335 Artifact Hub: artifact_hub_json runs the artifact-hub adapter's dslV2 route (DSL v2 batch 2) ──
 
 // ── #336 Ansible Galaxy & Puppet Forge ───────────────────────────────────────────────────────────
 
@@ -1803,108 +1724,6 @@ func wave3DevExtractPuppetForgeHTML(rawHTML, baseURL, extractorID string) *Decla
 }
 
 // ── #337 APIs.guru (metrics.json, <provider>.json & bounded Range list.json) ─────────────────────
-
-func wave3DevFormatAPIsGuruJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) || len(obj) == 0 {
-		return nil, false
-	}
-	// 1. metrics.json
-	if obj["numSpecs"] != nil || obj["numAPIs"] != nil {
-		numSpecs := wave3DevPlain(obj["numSpecs"], 24)
-		numAPIs := wave3DevPlain(obj["numAPIs"], 24)
-		numEndpoints := wave3DevPlain(obj["numEndpoints"], 24)
-		var bullets []string
-		if numSpecs != "" {
-			bullets = append(bullets, "- **OpenAPI Specs**: "+numSpecs)
-		}
-		if numAPIs != "" {
-			bullets = append(bullets, "- **Unique APIs**: "+numAPIs)
-		}
-		if numEndpoints != "" {
-			bullets = append(bullets, "- **Endpoints**: "+numEndpoints)
-		}
-		if stars := wave3DevPlain(obj["stars"], 24); stars != "" {
-			bullets = append(bullets, "- **GitHub Stars**: "+stars)
-		}
-		if len(bullets) == 0 {
-			return nil, false
-		}
-		title := "APIs.guru Directory Metrics"
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: "# " + title + "\n\n" + strings.Join(bullets, "\n"),
-			Records: []map[string]any{{
-				"numSpecs":     numSpecs,
-				"numAPIs":      numAPIs,
-				"numEndpoints": numEndpoints,
-			}},
-		}, true
-	}
-
-	// 2. <provider>.json (`apis: { ... }`)
-	apisMap := wave3DevNestedMap(obj, "apis")
-	if len(apisMap) == 0 {
-		return nil, false
-	}
-	keys := make([]string, 0, len(apisMap))
-	for k := range apisMap {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
-	var rows [][]string
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-	var firstTitle string
-	for _, ak := range keys {
-		if len(recs) >= wave3DevMaxRecords {
-			break
-		}
-		entry, okE := apisMap[ak].(map[string]any)
-		if !okE {
-			continue
-		}
-		info := wave3DevNestedMap(entry, "info")
-		apiTitle := ak
-		var ver, prov string
-		if info != nil {
-			apiTitle = wave3DevFirstNonEmpty(wave3DevPlain(info["title"], 140), ak)
-			ver = wave3DevPlain(info["version"], 48)
-			prov = wave3DevPlain(info["x-providerName"], 80)
-		}
-		if firstTitle == "" {
-			firstTitle = wave3DevFirstNonEmpty(prov, apiTitle)
-		}
-		added := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(entry["added"])), "-")
-		swURL := SanitizeSchemaHTTPSURL(wave3DevStringVal(entry["swaggerUrl"]), origURL)
-		wave3DevAddLink(&links, seen, swURL, origURL)
-		rows = append(rows, []string{
-			escapeDeclMarkdownBrackets(ak),
-			escapeDeclMarkdownBrackets(apiTitle),
-			wave3DevFirstNonEmpty(ver, "-"),
-			added,
-		})
-		rec := map[string]any{"apiKey": ak, "title": apiTitle, "version": ver}
-		if swURL != "" {
-			rec["swaggerUrl"] = swURL
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := "APIs.guru: " + firstTitle
-	md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"API Key", "Title", "Version", "Added"}, rows)
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Links:    links,
-		Records:  recs,
-		Total:    wave3DevIntPtr(len(apisMap)),
-	}, true
-}
 
 // wave3DevFormatAPIsGuruListBounded scans Range-truncated list.json linearly up to 25 complete top-level provider entries.
 func wave3DevFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -2744,61 +2563,6 @@ func wave3DevFormatBundlephobiaJSON(parsed any, origURL string) (*DeclarativeFor
 			"size":            wave3DevPlain(obj["size"], 24),
 			"gzip":            wave3DevPlain(obj["gzip"], 24),
 			"dependencyCount": depCount,
-		}},
-	}, true
-}
-
-func wave3DevFormatPackagephobiaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	name := wave3DevValidPkgIdent(wave3DevStringVal(obj["name"]))
-	if name == "" {
-		return nil, false
-	}
-	inst := wave3DevNestedMap(obj, "install")
-	pub := wave3DevNestedMap(obj, "publish")
-	if inst == nil && pub == nil {
-		return nil, false
-	}
-	ver := wave3DevValidVersion(wave3DevStringVal(obj["version"]))
-	title := name
-	if ver != "" {
-		title += "@" + ver
-	}
-	title += " Install Size (Packagephobia)"
-
-	var bullets []string
-	bullets = append(bullets, "- **Package**: `"+name+"`")
-	if ver != "" {
-		bullets = append(bullets, "- **Version**: `"+ver+"`")
-	}
-	var instBytes, pubBytes string
-	if inst != nil {
-		if f, okF := wave3DevFloatVal(inst["bytes"]); okF {
-			instBytes = wave3DevPlain(inst["bytes"], 24)
-			bullets = append(bullets, "- **Install Size**: "+wave3DevFormatBytes(f))
-		}
-	}
-	if pub != nil {
-		if f, okF := wave3DevFloatVal(pub["bytes"]); okF {
-			pubBytes = wave3DevPlain(pub["bytes"], 24)
-			bullets = append(bullets, "- **Publish Size**: "+wave3DevFormatBytes(f))
-		}
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, origURL, origURL)
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n"),
-		Links:    links,
-		Records: []map[string]any{{
-			"name":         name,
-			"version":      ver,
-			"installBytes": instBytes,
-			"publishBytes": pubBytes,
 		}},
 	}, true
 }

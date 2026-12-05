@@ -1,0 +1,71 @@
+[
+  {
+    "fixture": "api-direct.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "demo-app",
+      "description": "Synthetic demo chart.",
+      "author": "example-user",
+      "markdown": "# demo-app\n\n- **Package**: `demo-app` (`00000000-0000-0000-0000-000000000002`)\n- **Version**: `v1.2`\n- **Repository**: example-user / example-charts\n- **License**: MIT\n- **Stars**: 3\n\n## Description\n\nSynthetic demo chart.\n\n## README Excerpt\n\nDemo [readme] text with `code`.",
+      "links": [
+        "https://charts.example.com/demo-app",
+        "https://charts.example.com/",
+        "https://git.example.com/demo-app"
+      ],
+      "records": [
+        {
+          "appVersion": "",
+          "name": "demo-app",
+          "packageId": "00000000-0000-0000-0000-000000000002",
+          "repository": "example-charts",
+          "version": "v1.2"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ingress-nginx",
+      "description": "Ingress controller for Kubernetes using NGINX as a reverse proxy and load balancer",
+      "author": "Kubernetes",
+      "markdown": "# ingress-nginx\n\n- **Package**: `ingress-nginx` (`00000000-0000-0000-0000-000000000001`)\n- **Version**: `4.11.3`\n- **App Version**: `1.11.3`\n- **Category**: Networking\n- **Repository**: Kubernetes / ingress-nginx\n- **License**: Apache-2.0\n- **Stars**: 1450\n\n## Description\n\nIngress controller for Kubernetes using NGINX as a reverse proxy and load balancer\n\n## README Excerpt\n\n# ingress-nginx NGINX Ingress Controller.",
+      "links": [
+        "https://kubernetes.github.io/ingress-nginx/",
+        "https://kubernetes.github.io/ingress-nginx"
+      ],
+      "records": [
+        {
+          "appVersion": "1.11.3",
+          "name": "ingress-nginx",
+          "packageId": "00000000-0000-0000-0000-000000000001",
+          "repository": "ingress-nginx",
+          "version": "4.11.3"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-csr-shell",
+    "ok": false
+  }
+]

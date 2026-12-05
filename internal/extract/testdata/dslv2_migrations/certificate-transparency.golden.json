@@ -1,0 +1,96 @@
+[
+  {
+    "fixture": "crt-sh.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Certificate Transparency — example.org",
+      "markdown": "# Certificate Transparency — example.org\n\n- **Total Issuances**: 4\n- **Returned**: 3\n\n| ID | DNS Names | Not Before | Not After | Issuer |\n| --- | --- | --- | --- | --- |\n| 900000001 | example.org www.example.org mail.example.org | 2099-01-02 | 2099-04-02 | C=US, O=Example Trust, CN=Example Issuing CA 1 |\n| 900000003 | api.example.org | 2099-02-01 | - | - |\n| - | a.example.org, b.example.org, c.example.org, d.example.org, e.example.org, f.example.org, g.example.org, h.example.org | - | not a date | - |",
+      "records": [
+        {
+          "dnsNames": [
+            "example.org www.example.org mail.example.org"
+          ],
+          "id": "900000001",
+          "issuer": "C=US, O=Example Trust, CN=Example Issuing CA 1",
+          "notAfter": "2099-04-02",
+          "notBefore": "2099-01-02",
+          "serialNumber": "0a1b2c3d4e5f"
+        },
+        {
+          "dnsNames": [
+            "api.example.org"
+          ],
+          "id": "900000003",
+          "notAfter": "",
+          "notBefore": "2099-02-01",
+          "revoked": true
+        },
+        {
+          "dnsNames": [
+            "a.example.org",
+            "b.example.org",
+            "c.example.org",
+            "d.example.org",
+            "e.example.org",
+            "f.example.org",
+            "g.example.org",
+            "h.example.org"
+          ],
+          "id": "",
+          "notAfter": "not a date",
+          "notBefore": ""
+        }
+      ],
+      "total": 4,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Certificate Transparency — example.com",
+      "markdown": "# Certificate Transparency — example.com\n\n- **Total Issuances**: 1\n- **Returned**: 1\n\n| ID | DNS Names | Not Before | Not After | Issuer |\n| --- | --- | --- | --- | --- |\n| 123456789 | example.com, www.example.com | 2026-10-01 | 2026-12-30 | DigiCert Inc |",
+      "records": [
+        {
+          "certSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "dnsNames": [
+            "example.com",
+            "www.example.com"
+          ],
+          "id": "123456789",
+          "issuer": "DigiCert Inc",
+          "notAfter": "2026-12-30",
+          "notBefore": "2026-10-01",
+          "revoked": false
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-issuances-array",
+    "ok": false
+  }
+]

@@ -805,6 +805,10 @@ func evalConditionLeaf(cond ConditionSpec, currentVal any, obj any, varLookup fu
 	if cond.Op == "matches" {
 		return conditionRegexMatch(cond.Value, cond.IgnoreCase, strVal)
 	}
+	if cond.Op == "prerelease" {
+		// PRIMITIVES-RFC P9: a parseable version with a pre-release tag; values that do not parse are false.
+		return IsPrereleaseVersion(strVal)
+	}
 	if cond.Op == "lenEq" || cond.Op == "lenGte" || cond.Op == "lenLte" {
 		rhs, ok := conditionNumRHS(cond, wantStr)
 		if !ok {

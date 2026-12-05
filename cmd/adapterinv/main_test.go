@@ -72,8 +72,9 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	if rep1.Summary.TotalAdapters < 491 {
 		t.Fatalf("expected >= 491 adapters, got %d", rep1.Summary.TotalAdapters)
 	}
-	if rep1.Summary.DistinctEntryPoints.Total < 600 {
-		t.Fatalf("expected >= 600 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// Floor, not target: DSL v2 migrations delete Go formatters and shrink this count on purpose.
+	if rep1.Summary.DistinctEntryPoints.Total < 580 {
+		t.Fatalf("expected >= 580 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

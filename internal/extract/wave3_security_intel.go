@@ -281,9 +281,17 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 		// manifests that still say `uses: legacy/bgp_asn_ripe_json` (the frozen pack baseline) keep validating.
 		return formatAdapterDSLV2CompanionJSON("bgp-asn", trimmed, origURL)
 	}
-	if mode == "mitre_cwe_json" {
-		// Migrated to the mitre-cwe-capec adapter's dslV2 spec (P10 variants + P7 pagination.returnedVar). The mode
-		// name stays so packs that still say `uses: legacy/mitre_cwe_json` keep validating.
+	// DSL v2 batch 2: these modes run their adapters' dslV2 twin routes (PRIMITIVES-RFC P10 policy keeps the names
+	// compiled in for packs and manifests that still say `uses: legacy/<mode>`).
+	switch mode {
+	case "cisa_kev_json":
+		return formatAdapterDSLV2CompanionJSON("cisa-kev", trimmed, origURL)
+	case "first_epss_json":
+		return formatAdapterDSLV2CompanionJSON("first-epss", trimmed, origURL)
+	case "cert_transparency_json":
+		return formatAdapterDSLV2CompanionJSON("certificate-transparency", trimmed, origURL)
+	case "mitre_cwe_json":
+		// Migrated to the mitre-cwe-capec adapter's dslV2 spec (P10 variants + P7 pagination.returnedVar).
 		return formatAdapterDSLV2CompanionJSON("mitre-cwe-capec", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
@@ -294,16 +302,10 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "cisa_kev_json":
-		doc, handled = wave3SecFormatCISAKEVJSON(parsed, origURL)
-	case "first_epss_json":
-		doc, handled = wave3SecFormatFirstEPSSJSON(parsed, origURL)
 	case "cve_org_json":
 		doc, handled = wave3SecFormatCVEOrgJSON(parsed, origURL)
 	case "vendor_csaf_json":
 		doc, handled = wave3SecFormatVendorCSAFJSON(parsed, origURL)
-	case "cert_transparency_json":
-		doc, handled = wave3SecFormatCertTransparencyJSON(parsed, origURL)
 	case "rdap_bootstrap_json":
 		doc, handled = wave3SecFormatRDAPBootstrapJSON(parsed, origURL)
 	case "rdap_json":
@@ -598,143 +600,6 @@ func wave3SecCVEFilterParam(origURL string) string {
 	return ""
 }
 
-func wave3SecFormatCISAKEVJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
-		return nil, false
-	}
-	vulns, okV := obj["vulnerabilities"].([]any)
-	if !okV || len(vulns) == 0 {
-		return nil, false
-	}
-	title := wave3SecFirstNonEmpty(wave3SecPlain(obj["title"], 180), "CISA Known Exploited Vulnerabilities (KEV) Catalog")
-	ver := wave3SecPlain(obj["catalogVersion"], 48)
-	released := wave3SecNormalizeDate(wave3SecStringVal(obj["dateReleased"]))
-	filterCVE := wave3SecCVEFilterParam(origURL)
-
-	totalCount := len(vulns)
-	if c, okC := wave3SecFloatVal(obj["count"]); okC && int(c) > totalCount {
-		totalCount = int(c)
-	}
-
-	var records []map[string]any
-	var rows [][]string
-	matchedTotal := 0
-	for _, rawV := range vulns {
-		vm, okM := rawV.(map[string]any)
-		if !okM {
-			continue
-		}
-		cveID := strings.ToUpper(wave3SecPlain(vm["cveID"], 32))
-		if cveID == "" {
-			continue
-		}
-		if filterCVE != "" && !strings.EqualFold(cveID, filterCVE) {
-			continue
-		}
-		matchedTotal++
-		if len(records) >= wave3SecMaxRecords {
-			continue
-		}
-		vendor := wave3SecPlain(vm["vendorProject"], 80)
-		product := wave3SecPlain(vm["product"], 80)
-		vulnName := wave3SecPlain(vm["vulnerabilityName"], 160)
-		dateAdded := wave3SecNormalizeDate(wave3SecStringVal(vm["dateAdded"]))
-		dueDate := wave3SecNormalizeDate(wave3SecStringVal(vm["dueDate"]))
-		ransomware := wave3SecPlain(vm["knownRansomwareCampaignUse"], 24)
-		shortDesc := wave3SecPlain(vm["shortDescription"], 400)
-		reqAction := wave3SecPlain(vm["requiredAction"], 300)
-
-		rec := map[string]any{
-			"cveID":         cveID,
-			"vendorProject": vendor,
-			"product":       product,
-			"name":          vulnName,
-			"dateAdded":     dateAdded,
-			"dueDate":       dueDate,
-		}
-		if ransomware != "" {
-			rec["knownRansomwareCampaignUse"] = ransomware
-		}
-		if shortDesc != "" {
-			rec["shortDescription"] = shortDesc
-		}
-		if reqAction != "" {
-			rec["requiredAction"] = reqAction
-		}
-		records = append(records, rec)
-		rows = append(rows, []string{
-			"`" + cveID + "`",
-			wave3SecFirstNonEmpty(vendor, "-"),
-			wave3SecFirstNonEmpty(product, "-"),
-			wave3SecFirstNonEmpty(dateAdded, "-"),
-			wave3SecFirstNonEmpty(dueDate, "-"),
-			wave3SecFirstNonEmpty(ransomware, "-"),
-		})
-	}
-	if len(records) == 0 {
-		if filterCVE != "" {
-			missTitle := fmt.Sprintf("CISA KEV — %s", filterCVE)
-			var missMD strings.Builder
-			missMD.WriteString("# " + escapeDeclMarkdownBrackets(missTitle) + "\n\n")
-			if ver != "" {
-				missMD.WriteString("- **Catalog Version**: `" + ver + "`\n")
-			}
-			if released != "" {
-				missMD.WriteString("- **Date Released**: " + released + "\n")
-			}
-			missMD.WriteString(fmt.Sprintf("- **Total Catalog Entries**: %d\n", totalCount))
-			missMD.WriteString("- **Returned**: 0\n\n")
-			missMD.WriteString("No matching KEV entry found for " + filterCVE + ".")
-			return &DeclarativeFormattedDoc{
-				Title:         missTitle,
-				PublishedTime: released,
-				Markdown:      missMD.String(),
-				Records:       []map[string]any{},
-				Total:         wave3SecIntPtr(0),
-				Returned:      wave3SecIntPtr(0),
-				Truncated:     wave3SecBoolPtr(false),
-			}, true
-		}
-		return nil, false
-	}
-
-	effectiveTotal := totalCount
-	if filterCVE != "" {
-		effectiveTotal = matchedTotal
-		title = fmt.Sprintf("CISA KEV — %s", filterCVE)
-	}
-
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	if ver != "" {
-		md.WriteString("- **Catalog Version**: `" + ver + "`\n")
-	}
-	if released != "" {
-		md.WriteString("- **Date Released**: " + released + "\n")
-	}
-	md.WriteString(fmt.Sprintf("- **Total Catalog Entries**: %d\n", effectiveTotal))
-	md.WriteString(fmt.Sprintf("- **Returned**: %d\n\n", len(records)))
-	md.WriteString("## Known Exploited Vulnerabilities\n\n")
-	md.WriteString(formatDeclarativeGFMTable([]string{"CVE", "Vendor", "Product", "Date Added", "Due Date", "Ransomware"}, rows))
-
-	trunc := effectiveTotal > len(records)
-	nextCur := ""
-	if trunc {
-		nextCur = strconv.Itoa(len(records))
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		PublishedTime: released,
-		Markdown:      md.String(),
-		Records:       records,
-		Total:         wave3SecIntPtr(effectiveTotal),
-		Returned:      wave3SecIntPtr(len(records)),
-		Truncated:     wave3SecBoolPtr(trunc),
-		NextCursor:    nextCur,
-	}, true
-}
-
 func wave3SecFormatCISAKEVCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
 	lines := strings.Split(rawBody, "\n")
 	if len(lines) < 2 {
@@ -918,106 +783,6 @@ func wave3SecExtractCISAKEVHTML(rawHTML, baseURL, extractorID string) *Declarati
 }
 
 // ── #316 FIRST EPSS (JSON) ───────────────────────────────────────────────────────────────────────
-
-func wave3SecFormatFirstEPSSJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
-		return nil, false
-	}
-	if st := wave3SecPlain(obj["status"], 32); st != "" && !strings.EqualFold(st, "OK") {
-		return nil, false
-	}
-	dataArr, okD := obj["data"].([]any)
-	if !okD || len(dataArr) == 0 {
-		return nil, false
-	}
-
-	total := len(dataArr)
-	if t, okT := wave3SecFloatVal(obj["total"]); okT && int(t) > total {
-		total = int(t)
-	}
-
-	var records []map[string]any
-	var rows [][]string
-	firstDate := ""
-	firstCVE := ""
-	for _, rawItem := range dataArr {
-		if len(records) >= wave3SecMaxRecords {
-			break
-		}
-		im, okM := rawItem.(map[string]any)
-		if !okM {
-			continue
-		}
-		cve := strings.ToUpper(wave3SecPlain(im["cve"], 32))
-		if cve == "" {
-			continue
-		}
-		epssVal, okE := wave3SecFloatVal(im["epss"])
-		pctVal, okP := wave3SecFloatVal(im["percentile"])
-		dateStr := wave3SecNormalizeDate(wave3SecStringVal(im["date"]))
-		if firstDate == "" {
-			firstDate = dateStr
-		}
-		if firstCVE == "" {
-			firstCVE = cve
-		}
-		epssDisp := "-"
-		if okE {
-			epssDisp = fmt.Sprintf("%.5f (%.2f%%)", epssVal, epssVal*100)
-		}
-		pctDisp := "-"
-		if okP {
-			pctDisp = fmt.Sprintf("%.2f%%", pctVal*100)
-		}
-		rec := map[string]any{
-			"cve":  cve,
-			"date": dateStr,
-		}
-		if okE {
-			rec["epss"] = epssVal
-		}
-		if okP {
-			rec["percentile"] = pctVal
-		}
-		records = append(records, rec)
-		rows = append(rows, []string{
-			"`" + cve + "`",
-			epssDisp,
-			pctDisp,
-			wave3SecFirstNonEmpty(dateStr, "-"),
-		})
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	title := "FIRST EPSS Exploit Prediction Scores"
-	if len(records) == 1 && firstCVE != "" {
-		title = fmt.Sprintf("FIRST EPSS — %s", firstCVE)
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	if modelVer := wave3SecPlain(obj["model_version"], 48); modelVer != "" {
-		md.WriteString("- **Model Version**: `" + modelVer + "`\n")
-	}
-	if firstDate != "" {
-		md.WriteString("- **Score Date**: " + firstDate + "\n")
-	}
-	md.WriteString("\n")
-	md.WriteString(formatDeclarativeGFMTable([]string{"CVE", "EPSS Score", "Percentile", "Date"}, rows))
-
-	trunc := total > len(records)
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		PublishedTime: firstDate,
-		Markdown:      md.String(),
-		Records:       records,
-		Total:         wave3SecIntPtr(total),
-		Returned:      wave3SecIntPtr(len(records)),
-		Truncated:     wave3SecBoolPtr(trunc),
-	}, true
-}
 
 // ── #317 MITRE ATT&CK (STIX Index JSON / Linear Prefix STIX Scanner / HTML) ──────────────────────
 
@@ -2531,123 +2296,6 @@ func wave3SecMinInt(a, b int) int {
 }
 
 // ── #324 Certificate Transparency (Cert Spotter + crt.sh JSON/HTML) ──────────────────────────────
-
-func wave3SecFormatCertTransparencyJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if obj, isObj := parsed.(map[string]any); isObj {
-		if waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
-			return nil, false
-		}
-		return nil, false
-	}
-	arr, ok := parsed.([]any)
-	if !ok || len(arr) == 0 {
-		return nil, false
-	}
-
-	var records []map[string]any
-	var rows [][]string
-	for _, rawIt := range arr {
-		if len(records) >= wave3SecMaxRecords {
-			break
-		}
-		im, okM := rawIt.(map[string]any)
-		if !okM {
-			continue
-		}
-		id := wave3SecPlain(im["id"], 48)
-		notBefore := wave3SecNormalizeDate(wave3SecStringVal(im["not_before"]))
-		notAfter := wave3SecNormalizeDate(wave3SecStringVal(im["not_after"]))
-
-		// Cert Spotter format vs crt.sh format
-		var dnsNames []string
-		if dArr, okD := im["dns_names"].([]any); okD {
-			for _, rd := range dArr {
-				if ds := wave3SecPlain(rd, 120); ds != "" && len(dnsNames) < 8 {
-					dnsNames = append(dnsNames, ds)
-				}
-			}
-		}
-		commonName := wave3SecPlain(im["common_name"], 120)
-		nameVal := wave3SecPlain(im["name_value"], 200)
-		if len(dnsNames) == 0 && nameVal != "" {
-			for _, part := range strings.Split(nameVal, "\n") {
-				if p := strings.TrimSpace(part); p != "" && len(dnsNames) < 8 {
-					dnsNames = append(dnsNames, p)
-				}
-			}
-		}
-		if len(dnsNames) == 0 && commonName != "" {
-			dnsNames = append(dnsNames, commonName)
-		}
-		if id == "" && len(dnsNames) == 0 {
-			continue
-		}
-		issuer := wave3SecPlain(im["issuer_name"], 140)
-		if issuer == "" {
-			if issMap, okIM := im["issuer"].(map[string]any); okIM {
-				issuer = wave3SecPlain(issMap["name"], 140)
-			}
-		}
-		certSHA := wave3SecPlain(im["cert_sha256"], 80)
-		serial := wave3SecPlain(im["serial_number"], 80)
-		revoked := ""
-		if rBool, okRB := im["revoked"].(bool); okRB {
-			if rBool {
-				revoked = "true"
-			} else {
-				revoked = "false"
-			}
-		}
-		rec := map[string]any{
-			"id":        id,
-			"dnsNames":  dnsNames,
-			"notBefore": notBefore,
-			"notAfter":  notAfter,
-		}
-		if issuer != "" {
-			rec["issuer"] = issuer
-		}
-		if certSHA != "" {
-			rec["certSha256"] = certSHA
-		}
-		if serial != "" {
-			rec["serialNumber"] = serial
-		}
-		if revoked != "" {
-			rec["revoked"] = revoked == "true"
-		}
-		records = append(records, rec)
-		rows = append(rows, []string{
-			wave3SecFirstNonEmpty(id, "-"),
-			wave3SecFirstNonEmpty(strings.Join(dnsNames, ", "), "-"),
-			wave3SecFirstNonEmpty(notBefore, "-"),
-			wave3SecFirstNonEmpty(notAfter, "-"),
-			wave3SecFirstNonEmpty(issuer, "-"),
-		})
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	title := "Certificate Transparency Log Issuances"
-	if u, err := url.Parse(origURL); err == nil {
-		if dom := wave3SecFirstNonEmpty(u.Query().Get("domain"), u.Query().Get("q")); dom != "" {
-			title = fmt.Sprintf("Certificate Transparency — %s", SanitizeSchemaPlainField(dom, 120))
-		}
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	md.WriteString(fmt.Sprintf("- **Total Issuances**: %d\n- **Returned**: %d\n\n", len(arr), len(records)))
-	md.WriteString(formatDeclarativeGFMTable([]string{"ID", "DNS Names", "Not Before", "Not After", "Issuer"}, rows))
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md.String(),
-		Records:   records,
-		Total:     wave3SecIntPtr(len(arr)),
-		Returned:  wave3SecIntPtr(len(records)),
-		Truncated: wave3SecBoolPtr(len(arr) > len(records)),
-	}, true
-}
 
 func wave3SecExtractCertTransparencyHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	lower := asciiLowerExtractString(rawHTML)

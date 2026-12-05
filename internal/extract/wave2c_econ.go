@@ -131,6 +131,11 @@ func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, 
 	if trimmed == "" || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	if mode == "usda_nass_json" {
+		// Migrated to the usda-nass-fdc adapter's QuickStats dslV2 route (DSL v2 batch 2). The mode name stays so packs
+		// and manifests that still say `uses: legacy/usda_nass_json` (the frozen pack baseline) keep validating.
+		return formatAdapterDSLV2HostRouteJSON("usda-nass-fdc", "quickstats.nass.usda.gov", []byte(trimmed), origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
 		return nil, false
@@ -146,8 +151,6 @@ func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, 
 		doc, handled = wave2cEconFormatEiaJSON(parsed, origURL)
 	case "usda_fdc_json":
 		doc, handled = wave2cEconFormatUsdaFdcJSON(parsed, origURL)
-	case "usda_nass_json":
-		doc, handled = wave2cEconFormatUsdaNassJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1004,77 +1007,6 @@ func wave2cEconFormatUsdaFdcList(foodsArr []any, totalHits int, origURL string) 
 		Links:     links,
 		Records:   recs,
 		Total:     wave2cEconIntPtr(totalHits),
-		Returned:  wave2cEconIntPtr(len(recs)),
-		Truncated: wave2cEconBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
-func wave2cEconFormatUsdaNassJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
-		return nil, false
-	}
-	dataArr, okData := obj["data"].([]any)
-	if !okData || len(dataArr) == 0 {
-		return nil, false
-	}
-	var recs []map[string]any
-	var rows [][]string
-	for _, item := range dataArr {
-		if len(recs) >= wave2cEconMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		commodity := wave2cEconPlain(m["commodity_desc"], 80)
-		stat := wave2cEconPlain(m["statisticcat_desc"], 80)
-		state := wave2cEconFirstNonEmpty(wave2cEconPlain(m["state_alpha"], 16), wave2cEconPlain(m["state_name"], 64))
-		year := wave2cEconPlain(m["year"], 16)
-		val := wave2cEconPlain(m["Value"], 64)
-		unit := wave2cEconPlain(m["unit_desc"], 48)
-		shortDesc := wave2cEconPlain(m["short_desc"], 160)
-		if commodity == "" && shortDesc == "" && val == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source":    "usda-nass",
-			"commodity": commodity,
-			"stat":      stat,
-			"state":     state,
-			"year":      year,
-			"value":     val,
-			"unit":      unit,
-		}
-		if shortDesc != "" {
-			rec["shortDesc"] = shortDesc
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{commodity, stat, state, year, val, unit})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := "USDA NASS QuickStats"
-	if c := wave2cEconExtractQueryParam(origURL, "commodity_desc"); c != "" {
-		title = "USDA NASS QuickStats: " + c
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d records", len(recs), len(dataArr)),
-		"## Statistics\n\n" + formatDeclarativeGFMTable([]string{"Commodity", "Statistic", "State", "Year", "Value", "Unit"}, rows),
-	}
-	truncated := len(dataArr) > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Records:   recs,
-		Total:     wave2cEconIntPtr(len(dataArr)),
 		Returned:  wave2cEconIntPtr(len(recs)),
 		Truncated: wave2cEconBoolPtr(truncated),
 	}

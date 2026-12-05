@@ -1,0 +1,58 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Search Results: bag",
+      "markdown": "# Search Results: bag\n\n- **Query**: `bag`\n- **Total Results**: 12\n\n## Results\n\n| Product | ID / SKU | Brand | Price |\n| --- | --- | --- | --- |\n| canvas duffel bag | `KV-BAG-01` | Klevu Demo | USD 45.00 |\n| Waxed Messenger Bag | `KV-BAG-02` | - | USD 85.00 |",
+      "links": [
+        "https://shopify-demo.klevu.com/products/canvas-duffel-bag",
+        "https://shopify-demo.klevu.com/products/waxed-messenger-bag"
+      ],
+      "records": [
+        {
+          "brand": "Klevu Demo",
+          "currency": "USD",
+          "id": "41876391362709",
+          "price": 45,
+          "sku": "KV-BAG-01",
+          "title": "canvas duffel bag",
+          "url": "https://shopify-demo.klevu.com/products/canvas-duffel-bag"
+        },
+        {
+          "currency": "USD",
+          "id": "41876391362710",
+          "price": 85,
+          "sku": "KV-BAG-02",
+          "title": "Waxed Messenger Bag",
+          "url": "https://shopify-demo.klevu.com/products/waxed-messenger-bag"
+        }
+      ],
+      "total": 12,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

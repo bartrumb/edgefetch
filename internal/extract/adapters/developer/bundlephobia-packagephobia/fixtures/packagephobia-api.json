@@ -1,0 +1,13 @@
+{
+  "adapterId": "bundlephobia-packagephobia",
+  "mode": "twin",
+  "inputUrl": "https://packagephobia.com/v2/api.json?p=example-pkg",
+  "expectedFetchUrl": "https://packagephobia.com/v2/api.json?p=example-pkg",
+  "mockPayload": "{\"name\":\"example-pkg\",\"version\":\"2.3.1\",\"install\":{\"bytes\":5767168,\"files\":120,\"pretty\":\"5.5 MB\"},\"publish\":{\"bytes\":20480,\"files\":12,\"pretty\":\"20 kB\"}}",
+  "expectTitleIncludes": "example-pkg@2.3.1 Install Size (Packagephobia)",
+  "expectMarkdownIncludes": [
+    "Install Size",
+    "5.50 MiB (5767168 B)",
+    "20.00 KiB (20480 B)"
+  ]
+}

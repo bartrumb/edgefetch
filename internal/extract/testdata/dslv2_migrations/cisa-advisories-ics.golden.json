@@ -1,0 +1,361 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA ICS Advisories",
+      "markdown": "# CISA ICS Advisories\n\n| Title | Published | CVEs | URL |\n| --- | --- | --- | --- |\n| ICSA-26-328-01 Example PLC Controller | Tue, 24 Nov 2026 12:00:00 +0000 | CVE-2026-41001 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01 |",
+      "links": [
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01",
+        "https://github.com/cisagov/CSAF/blob/develop/csaf_files/OT/white/2026/icsa-26-328-01.json"
+      ],
+      "records": [
+        {
+          "csafUrl": "https://github.com/cisagov/CSAF/blob/develop/csaf_files/OT/white/2026/icsa-26-328-01.json",
+          "cves": [
+            "CVE-2026-41001"
+          ],
+          "pubDate": "Tue, 24 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-328-01 Example PLC Controller",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-328-01"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-advisory-shell",
+    "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA ICS \u0026 Medical Advisories",
+      "markdown": "# CISA ICS \u0026 Medical Advisories\n\n| Title | Published | CVEs | URL |\n| --- | --- | --- | --- |\n| ICSA-26-330-01 Example Building Controller | Thu, 26 Nov 2026 12:00:00 +0000 | CVE-2026-50001, CVE-2026-50002 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-01 |\n| ICSA-26-330-02 Example HMI Panel (Update CVE-2025-40011) | Thu, 26 Nov 2026 12:00:00 +0000 | CVE-2025-40011, CVE-2025-40012 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-02 |\n| ICSA-26-330-03 Example Historian Suite | Wed, 25 Nov 2026 12:00:00 +0000 | CVE-2026-50100, CVE-2026-50101, CVE-2026-50102, CVE-2026-50103, CVE-2026-50104, CVE-2026-50105, CVE-2026-50106, CVE-2026-50107, CVE-2026-50108, CVE-2026-50109 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-03 |\n| ICSA-26-330-04 Example Gateway CVE-2024-30001 | Wed, 25 Nov 2026 12:00:00 +0000 | CVE-2024-30001 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-04 |\n| ICSA-26-330-05 Relative link [Firmware] \\| Router | - | - | https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-05 |\n| - | Tue, 24 Nov 2026 12:00:00 +0000 | CVE-2026-50999 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-06 |\n| ICSA-26-330-08 Example \u0026 Sons Meter | Mon, 23 Nov 2026 12:00:00 +0000 | - | https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-08 |\n| ICSA-26-329-09 Example Device 9 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60009 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-09 |\n| ICSA-26-329-10 Example Device 10 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60010 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-10 |\n| ICSA-26-329-11 Example Device 11 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60011 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-11 |\n| ICSA-26-329-12 Example Device 12 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60012 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-12 |\n| ICSA-26-329-13 Example Device 13 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60013 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-13 |\n| ICSA-26-329-14 Example Device 14 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60014 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-14 |\n| ICSA-26-329-15 Example Device 15 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60015 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-15 |\n| ICSA-26-329-16 Example Device 16 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60016 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-16 |\n| ICSA-26-329-17 Example Device 17 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60017 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-17 |\n| ICSA-26-329-18 Example Device 18 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60018 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-18 |\n| ICSA-26-329-19 Example Device 19 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60019 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-19 |\n| ICSA-26-329-20 Example Device 20 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60020 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-20 |\n| ICSA-26-329-21 Example Device 21 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60021 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-21 |\n| ICSA-26-329-22 Example Device 22 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60022 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-22 |\n| ICSA-26-329-23 Example Device 23 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60023 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-23 |\n| ICSA-26-329-24 Example Device 24 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60024 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-24 |\n| ICSA-26-329-25 Example Device 25 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60025 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-25 |\n| ICSA-26-329-26 Example Device 26 | Sun, 22 Nov 2026 12:00:00 +0000 | CVE-2026-60026 | https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-26 |",
+      "links": [
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-01",
+        "https://github.com/cisagov/CSAF/blob/develop/csaf_files/OT/white/2026/icsa-26-330-01.json",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-02",
+        "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/2026/icsa-26-330-02.json",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-03",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-04",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-05",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-06",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-08",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-09",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-10",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-11",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-12",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-13",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-14",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-15",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-16",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-17",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-18",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-19",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-20",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-21",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-22",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-23",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-24",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-25",
+        "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-26"
+      ],
+      "records": [
+        {
+          "csafUrl": "https://github.com/cisagov/CSAF/blob/develop/csaf_files/OT/white/2026/icsa-26-330-01.json",
+          "cves": [
+            "CVE-2026-50001",
+            "CVE-2026-50002"
+          ],
+          "pubDate": "Thu, 26 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-330-01 Example Building Controller",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-01"
+        },
+        {
+          "csafUrl": "https://raw.githubusercontent.com/cisagov/CSAF/develop/csaf_files/OT/white/2026/icsa-26-330-02.json",
+          "cves": [
+            "CVE-2025-40011",
+            "CVE-2025-40012"
+          ],
+          "pubDate": "Thu, 26 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-330-02 Example HMI Panel (Update CVE-2025-40011)",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-02"
+        },
+        {
+          "cves": [
+            "CVE-2026-50100",
+            "CVE-2026-50101",
+            "CVE-2026-50102",
+            "CVE-2026-50103",
+            "CVE-2026-50104",
+            "CVE-2026-50105",
+            "CVE-2026-50106",
+            "CVE-2026-50107",
+            "CVE-2026-50108",
+            "CVE-2026-50109"
+          ],
+          "pubDate": "Wed, 25 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-330-03 Example Historian Suite",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-03"
+        },
+        {
+          "cves": [
+            "CVE-2024-30001"
+          ],
+          "pubDate": "Wed, 25 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-330-04 Example Gateway CVE-2024-30001",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-04"
+        },
+        {
+          "pubDate": "",
+          "title": "ICSA-26-330-05 Relative link [Firmware] | Router",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-05"
+        },
+        {
+          "cves": [
+            "CVE-2026-50999"
+          ],
+          "pubDate": "Tue, 24 Nov 2026 12:00:00 +0000",
+          "title": "",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-06"
+        },
+        {
+          "pubDate": "Mon, 23 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-330-08 Example \u0026 Sons Meter",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-330-08"
+        },
+        {
+          "cves": [
+            "CVE-2026-60009"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-09 Example Device 9",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-09"
+        },
+        {
+          "cves": [
+            "CVE-2026-60010"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-10 Example Device 10",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-10"
+        },
+        {
+          "cves": [
+            "CVE-2026-60011"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-11 Example Device 11",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-11"
+        },
+        {
+          "cves": [
+            "CVE-2026-60012"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-12 Example Device 12",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-12"
+        },
+        {
+          "cves": [
+            "CVE-2026-60013"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-13 Example Device 13",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-13"
+        },
+        {
+          "cves": [
+            "CVE-2026-60014"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-14 Example Device 14",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-14"
+        },
+        {
+          "cves": [
+            "CVE-2026-60015"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-15 Example Device 15",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-15"
+        },
+        {
+          "cves": [
+            "CVE-2026-60016"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-16 Example Device 16",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-16"
+        },
+        {
+          "cves": [
+            "CVE-2026-60017"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-17 Example Device 17",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-17"
+        },
+        {
+          "cves": [
+            "CVE-2026-60018"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-18 Example Device 18",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-18"
+        },
+        {
+          "cves": [
+            "CVE-2026-60019"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-19 Example Device 19",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-19"
+        },
+        {
+          "cves": [
+            "CVE-2026-60020"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-20 Example Device 20",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-20"
+        },
+        {
+          "cves": [
+            "CVE-2026-60021"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-21 Example Device 21",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-21"
+        },
+        {
+          "cves": [
+            "CVE-2026-60022"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-22 Example Device 22",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-22"
+        },
+        {
+          "cves": [
+            "CVE-2026-60023"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-23 Example Device 23",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-23"
+        },
+        {
+          "cves": [
+            "CVE-2026-60024"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-24 Example Device 24",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-24"
+        },
+        {
+          "cves": [
+            "CVE-2026-60025"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-25 Example Device 25",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-25"
+        },
+        {
+          "cves": [
+            "CVE-2026-60026"
+          ],
+          "pubDate": "Sun, 22 Nov 2026 12:00:00 +0000",
+          "title": "ICSA-26-329-26 Example Device 26",
+          "url": "https://www.cisa.gov/news-events/ics-advisories/icsa-26-329-26"
+        }
+      ],
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:channel-without-items",
+    "ok": false
+  },
+  {
+    "fixture": "rss-feed.json",
+    "case": "negative:items-without-title-or-link",
+    "ok": false
+  },
+  {
+    "fixture": "rss-untitled-channel.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA Cybersecurity Advisories",
+      "markdown": "# CISA Cybersecurity Advisories\n\n| Title | Published | CVEs | URL |\n| --- | --- | --- | --- |\n| AA26-330A Example Joint Advisory | Thu, 26 Nov 2026 15:00:00 +0000 | CVE-2023-20198, CVE-2023-20273 | https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-330a |\n| AA26-329A Spaced Title | - | - | https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-329a |",
+      "links": [
+        "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-330a",
+        "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-329a"
+      ],
+      "records": [
+        {
+          "cves": [
+            "CVE-2023-20198",
+            "CVE-2023-20273"
+          ],
+          "pubDate": "Thu, 26 Nov 2026 15:00:00 +0000",
+          "title": "AA26-330A Example Joint Advisory",
+          "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-330a"
+        },
+        {
+          "pubDate": "",
+          "title": "AA26-329A Spaced Title",
+          "url": "https://www.cisa.gov/news-events/cybersecurity-advisories/aa26-329a"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "rss-untitled-channel.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "rss-untitled-channel.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

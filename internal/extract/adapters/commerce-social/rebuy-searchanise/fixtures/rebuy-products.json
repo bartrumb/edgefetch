@@ -1,0 +1,25 @@
+{
+  "adapterId": "rebuy-searchanise",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://www.rebuyengine.com/api/v1/custom/id/12345?key=0000example0000",
+  "expectedFetchUrl": "https://www.rebuyengine.com/api/v1/custom/id/12345?key=0000example0000",
+  "mockPayload": "{\"products\":[{\"product_id\":8001,\"title\":\"Travel Pouch\",\"vendor\":\"Example Goods\",\"price\":\"12\",\"url\":\"https://example-goods.com/products/pouch\"}]}",
+  "expectTitleIncludes": "Rebuy Product Recommendations",
+  "expectMarkdownIncludes": [
+    "Travel Pouch",
+    "(1 items)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

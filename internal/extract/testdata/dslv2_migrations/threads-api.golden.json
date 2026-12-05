@@ -1,0 +1,136 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EdgeFetch Developer",
+      "description": "Open web extraction, structured records, and protocol adapters.",
+      "author": "EdgeFetch Developer",
+      "markdown": "# EdgeFetch Developer\n\n- **ID**: 17841400000000001\n- **Username**: @edgefetch_dev\n- **Name**: EdgeFetch Developer\n\n## Biography\n\nOpen web extraction, structured records, and protocol adapters.",
+      "records": [
+        {
+          "biography": "Open web extraction, structured records, and protocol adapters.",
+          "id": "17841400000000001",
+          "name": "EdgeFetch Developer",
+          "username": "edgefetch_dev"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-invalid-token",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell-threads-html",
+    "ok": false
+  },
+  {
+    "fixture": "threads-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Threads Posts",
+      "markdown": "# Threads Posts\n\n| Author | Text | Media Type | Timestamp |\n| --- | --- | --- | --- |\n| example_dev | Shipping bounded parsers \u0026 adapters today. | TEXT_POST | 2026-11-30T12:00:00+0000 |\n| example_dev | Line one Line two with \\[brackets\\] and a \\\\| pipe click blocked:alert(1) or blocked:text/html | IMAGE | 2026-11-29T12:00:00+0000 |\n| 18003 | xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx long words long words long words long words long words long words long words long words long words long words long words long wor | - | - |\n| styled | - | - | - |",
+      "links": [
+        "https://www.threads.net/@example_dev/post/AAA1",
+        "https://graph.threads.net/@example_dev/post/AAA2"
+      ],
+      "records": [
+        {
+          "id": "18001",
+          "mediaType": "TEXT_POST",
+          "text": "Shipping bounded parsers \u0026 adapters today.",
+          "timestamp": "2026-11-30T12:00:00+0000",
+          "url": "https://www.threads.net/@example_dev/post/AAA1",
+          "username": "example_dev"
+        },
+        {
+          "id": "18002",
+          "mediaType": "IMAGE",
+          "text": "Line one\nLine two with [brackets] and a | pipe\n\nclick blocked:alert(1) or blocked:text/html",
+          "timestamp": "2026-11-29T12:00:00+0000",
+          "url": "https://graph.threads.net/@example_dev/post/AAA2",
+          "username": "example_dev"
+        },
+        {
+          "id": "18003",
+          "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words"
+        },
+        {
+          "id": "18005",
+          "username": "styled"
+        }
+      ],
+      "returned": 4,
+      "nextCursor": "QVFIUb"
+    }
+  },
+  {
+    "fixture": "threads-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "threads-list.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "threads-post.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "@example_dev on Threads",
+      "description": "Release notes: - faster XML tree reader - safer sanitizer blocked:test end",
+      "author": "example_dev",
+      "publishedTime": "2026-11-28T08:30:00+0000",
+      "markdown": "# @example_dev on Threads\n\n- **ID**: 18009\n- **Username**: @example_dev\n- **Media Type**: CAROUSEL_ALBUM\n- **Shortcode**: BBB9\n- **Timestamp**: 2026-11-28T08:30:00+0000\n- **Permalink**: https://www.threads.net/@example_dev/post/BBB9\n\n## Post\n\nRelease notes: - faster XML tree reader - safer sanitizer blocked:test end",
+      "links": [
+        "https://www.threads.net/@example_dev/post/BBB9",
+        "https://scontent.cdninstagram.com/v/example.jpg"
+      ],
+      "records": [
+        {
+          "id": "18009",
+          "mediaType": "CAROUSEL_ALBUM",
+          "shortcode": "BBB9",
+          "text": "Release notes: - faster XML tree reader - safer sanitizer blocked:test end",
+          "timestamp": "2026-11-28T08:30:00+0000",
+          "url": "https://www.threads.net/@example_dev/post/BBB9",
+          "username": "example_dev"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "threads-post.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "threads-post.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

@@ -116,6 +116,14 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/irs-teos",
 	"public-records/opencorporates",
 	"public-records/state-sos-business",
+	// P14-P17 small primitives: regex findAll (RSS CVE lists; developer/exploit-db is listed under P11 above),
+	// caseInsensitive key lookup, emit.headingTemplate and the sanitizeUntrusted scalar op.
+	"developer/cisa-advisories-ics",
+	"jobs/ukg-paylocity-dover",
+	"commerce-social/shopify-filter-apps",
+	"commerce-social/rebuy-searchanise",
+	"commerce-social/threads-api",
+	"commerce-social/substack-notes-beehiiv",
 }
 
 type dslV2MigrationGoldenCase struct {

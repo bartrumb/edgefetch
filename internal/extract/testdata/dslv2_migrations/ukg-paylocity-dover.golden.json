@@ -1,0 +1,207 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Career Opportunities",
+      "markdown": "# Career Opportunities\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Head of Cloud Infrastructure](https://recruiting.paylocity.com/Recruiting/Jobs/Details/4130578) | Brentwood, TN | 2026-11-25 |",
+      "links": [
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4130578"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4130578",
+          "id": "4130578",
+          "location": "Brentwood, TN",
+          "locations": [
+            "Brentwood, TN"
+          ],
+          "postedAt": "2026-11-25",
+          "source": "paylocity",
+          "title": "Head of Cloud Infrastructure",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/4130578"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:soft-404-invalid-board",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-jobs-pagedata",
+    "ok": false
+  },
+  {
+    "fixture": "feed-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Paylocity Job Board (a1b2c3d4-0000-4000-8000-00000000feed)",
+      "markdown": "# Paylocity Job Board (a1b2c3d4-0000-4000-8000-00000000feed)\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Data Analyst](https://recruiting.paylocity.com/Recruiting/Jobs/Details/3001) | Chicago, IL | 2026-11-21 |\n| [Office Coordinator](https://recruiting.paylocity.com/Recruiting/Jobs/Details/3002) | Boston, MA | - |",
+      "links": [
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3001",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3002"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3001",
+          "department": "Analytics",
+          "id": "3001",
+          "location": "Chicago, IL",
+          "locations": [
+            "Chicago, IL"
+          ],
+          "postedAt": "2026-11-21",
+          "source": "paylocity",
+          "title": "Data Analyst",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3001"
+        },
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3002",
+          "description": "Coordinate \u0026 support the office.",
+          "id": "3002",
+          "location": "Boston, MA",
+          "locations": [
+            "Boston, MA"
+          ],
+          "source": "paylocity",
+          "title": "Office Coordinator",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/3002"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "feed-array.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Paylocity Job Board (a1b2c3d4-0000-4000-8000-00000000feed)",
+      "markdown": "# Paylocity Job Board (a1b2c3d4-0000-4000-8000-00000000feed)\n\n| Role | Location | Posted |\n| --- | --- | --- |\n| [Senior Platform Engineer](https://recruiting.paylocity.com/Recruiting/Jobs/Details/2001) | Nashville, TN | 2026-11-20 |\n| [Payroll Specialist](https://recruiting.paylocity.com/Recruiting/Jobs/Details/2002) | Remote | 2026-11-18 |\n| [Warehouse Lead \\\\| Night \\[Shift\\]](https://recruiting.paylocity.com/Recruiting/Jobs/Details/abc-2003) | Columbus, OH | 2026-11-17 |\n| [Dot Segment Id](https://recruiting.paylocity.com/Recruiting/Jobs/Details/..%2F2004) | Austin, TX | - |\n| Unsafe Link Role | - | 2026-11-10 |\n| Customer Success Manager | Denver, CO | - |",
+      "links": [
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2001",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2002",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/abc-2003",
+        "https://recruiting.paylocity.com/Recruiting/Jobs/Details/..%2F2004"
+      ],
+      "records": [
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2001",
+          "compensation": "$150,000 - $180,000",
+          "department": "Engineering",
+          "description": "Build reliable systems.",
+          "id": "2001",
+          "location": "Nashville, TN",
+          "locations": [
+            "Nashville, TN"
+          ],
+          "postedAt": "2026-11-20",
+          "source": "paylocity",
+          "title": "Senior Platform Engineer",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2001"
+        },
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2002",
+          "department": "Finance",
+          "id": "2002",
+          "location": "Remote",
+          "locations": [
+            "Remote"
+          ],
+          "postedAt": "2026-11-18",
+          "source": "paylocity",
+          "title": "Payroll Specialist",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/2002"
+        },
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/abc-2003",
+          "compensation": "$24/hr",
+          "description": "Lead the night team.",
+          "id": "abc-2003",
+          "location": "Columbus, OH",
+          "locations": [
+            "Columbus, OH"
+          ],
+          "postedAt": "2026-11-17",
+          "source": "paylocity",
+          "title": "Warehouse Lead | Night [Shift]",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/abc-2003"
+        },
+        {
+          "applyUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/..%2F2004",
+          "id": "../2004",
+          "location": "Austin, TX",
+          "locations": [
+            "Austin, TX"
+          ],
+          "source": "paylocity",
+          "title": "Dot Segment Id",
+          "url": "https://recruiting.paylocity.com/Recruiting/Jobs/Details/..%2F2004"
+        },
+        {
+          "id": "2006",
+          "postedAt": "2026-11-10",
+          "source": "paylocity",
+          "title": "Unsafe Link Role"
+        },
+        {
+          "id": "2007",
+          "location": "Denver, CO",
+          "locations": [
+            "Denver, CO"
+          ],
+          "source": "paylocity",
+          "title": "Customer Success Manager"
+        }
+      ],
+      "total": 8,
+      "returned": 6,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "negative:empty-jobs",
+    "ok": false
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "negative:untitled-jobs",
+    "ok": false
+  },
+  {
+    "fixture": "feed-board.json",
+    "case": "negative:not-json",
+    "ok": false
+  }
+]

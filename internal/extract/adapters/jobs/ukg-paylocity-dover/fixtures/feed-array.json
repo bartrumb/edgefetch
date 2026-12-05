@@ -1,0 +1,19 @@
+{
+  "adapterId": "ukg-paylocity-dover",
+  "mode": "twin",
+  "inputUrl": "https://recruiting.paylocity.com/recruiting/api/feed/jobs/a1b2c3d4-0000-4000-8000-00000000feed",
+  "expectedFetchUrl": "https://recruiting.paylocity.com/recruiting/api/feed/jobs/a1b2c3d4-0000-4000-8000-00000000feed",
+  "mockPayload": "[{\"jobId\":3001,\"jobTitle\":\"Data Analyst\",\"departmentName\":\"Analytics\",\"location\":\"Chicago, IL\",\"postedDate\":\"2026-11-21T10:00:00Z\",\"applyUrl\":\"https://recruiting.paylocity.com/Recruiting/Jobs/Details/3001\"},{\"Id\":3002,\"Title\":\"Office Coordinator\",\"Location\":\"Boston, MA\",\"Description\":\"Coordinate &amp; support the office.\"}]",
+  "expectTitleIncludes": "Paylocity Job Board",
+  "expectMarkdownIncludes": [
+    "Data Analyst",
+    "Office Coordinator"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Not Found\"}"
+    }
+  ]
+}

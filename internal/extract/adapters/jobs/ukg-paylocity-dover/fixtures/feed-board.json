@@ -1,0 +1,34 @@
+{
+  "adapterId": "ukg-paylocity-dover",
+  "mode": "twin",
+  "inputUrl": "https://recruiting.paylocity.com/Recruiting/Jobs/All/a1b2c3d4-0000-4000-8000-00000000feed",
+  "expectedFetchUrl": "https://recruiting.paylocity.com/recruiting/api/feed/jobs/a1b2c3d4-0000-4000-8000-00000000feed",
+  "mockPayload": "{\"Jobs\":[{\"jobId\":2001,\"title\":\"Senior Platform Engineer\",\"department\":\"Engineering\",\"locationName\":\"Nashville, TN\",\"publishedDate\":\"2026-11-20T09:15:00-06:00\",\"jobUrl\":\"https://recruiting.paylocity.com/Recruiting/Jobs/Details/2001\",\"description\":\"<p>Build <b>reliable</b> systems.</p>\",\"compensation\":\"$150,000 - $180,000\"},{\"JobId\":2002,\"JobTitle\":\"Payroll Specialist\",\"DepartmentName\":\"Finance\",\"LocationName\":\"Remote\",\"PublishedDate\":\"2026-11-18\"},{\"JOBID\":\"abc-2003\",\"TITLE\":\"Warehouse Lead | Night [Shift]\",\"LOCATION\":\"Columbus, OH\",\"POSTEDDATE\":\"2026-11-17T00:00:00Z\",\"SUMMARY\":\"Lead the night team.\",\"SALARY\":\"$24/hr\"},{\"id\":\"../2004\",\"title\":\"Dot Segment Id\",\"location\":\"Austin, TX\"},{\"jobId\":2005,\"title\":\"\"},\"not-an-object\",{\"jobId\":2006,\"title\":\"Unsafe Link Role\",\"applyUrl\":\"javascript:alert(1)\",\"createdDate\":\"2026-11-10\"},{\"jobId\":2007,\"title\":\"Customer Success Manager\",\"location\":\"Denver, CO\",\"url\":\"http://insecure.example.com/jobs/2007\"}]}",
+  "expectTitleIncludes": "Paylocity Job Board",
+  "expectMarkdownIncludes": [
+    "Senior Platform Engineer",
+    "Payroll Specialist",
+    "Columbus, OH"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Not Found\"}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-jobs",
+      "payload": "{\"jobs\":[]}"
+    },
+    {
+      "name": "untitled-jobs",
+      "payload": "{\"JOBS\":[{\"jobId\":1},{\"title\":\"   \"}]}"
+    },
+    {
+      "name": "not-json",
+      "payload": "<html><body>Error</body></html>"
+    }
+  ]
+}

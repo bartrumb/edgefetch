@@ -1,0 +1,24 @@
+{
+  "adapterId": "threads-api",
+  "mode": "twin",
+  "inputUrl": "https://graph.threads.net/v1.0/me/threads?fields=id,text,username",
+  "expectedFetchUrl": "https://graph.threads.net/v1.0/me/threads?fields=id,text,username",
+  "mockPayload": "{\"data\":[{\"id\":\"18001\",\"username\":\"example_dev\",\"text\":\"Shipping <b>bounded</b> parsers &amp; adapters today.\",\"media_type\":\"TEXT_POST\",\"timestamp\":\"2026-11-30T12:00:00+0000\",\"permalink\":\"https://www.threads.net/@example_dev/post/AAA1\"},{\"id\":\"18002\",\"username\":\"example_dev\",\"text\":\"Line one\\nLine two with [brackets] and a | pipe\\n\\nclick javascript:alert(1) or data:text/html\",\"media_type\":\"IMAGE\",\"timestamp\":\"2026-11-29T12:00:00+0000\",\"permalink\":\"/@example_dev/post/AAA2\"},{\"id\":\"18003\",\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words long words \"},{\"media_type\":\"TEXT_POST\"},{\"id\":\"18005\",\"username\":\"<i>styled</i>\",\"text\":\"\"}],\"paging\":{\"cursors\":{\"before\":\"QVFIUa\",\"after\":\"QVFIUb\"}}}",
+  "expectTitleIncludes": "Threads Posts",
+  "expectMarkdownIncludes": [
+    "bounded parsers & adapters",
+    "blocked:alert(1)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

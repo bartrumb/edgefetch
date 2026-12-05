@@ -337,7 +337,7 @@ func formatAdapterDSLV2XMLRoute(adapterID string, rawBytes []byte, origURL strin
 		return nil, false
 	}
 	for i := range m.Routes {
-		if spec := m.Routes[i].DSLV2; spec != nil && spec.Source.Kind == "xml" {
+		if spec := m.Routes[i].DSLV2.Spec(); spec != nil && spec.Source.Kind == "xml" {
 			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
 		}
 	}
@@ -356,7 +356,7 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 		return nil, false
 	}
 	for i := range m.Routes {
-		spec := m.Routes[i].DSLV2
+		spec := m.Routes[i].DSLV2.Spec()
 		if spec == nil {
 			continue
 		}
@@ -382,7 +382,7 @@ func formatAdapterDSLV2CompanionJSON(adapterID string, rawBytes []byte, origURL 
 		return nil, false
 	}
 	for i := range m.Routes {
-		if spec := m.Routes[i].DSLV2; spec != nil {
+		if spec := m.Routes[i].DSLV2.Spec(); spec != nil {
 			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
 		}
 	}
@@ -402,7 +402,7 @@ func formatAdapterDSLV2AnyRouteJSON(adapterID string, rawBytes []byte, origURL s
 		return nil, false
 	}
 	for i := range m.Routes {
-		if spec := m.Routes[i].DSLV2; spec != nil {
+		if spec := m.Routes[i].DSLV2.Spec(); spec != nil {
 			if doc, ok := formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil); ok {
 				return doc, true
 			}
@@ -424,7 +424,7 @@ func formatAdapterDSLV2CompanionText(adapterID, pathEquals, rawBody, origURL str
 		return nil, false
 	}
 	for i := range m.Routes {
-		spec := m.Routes[i].DSLV2
+		spec := m.Routes[i].DSLV2.Spec()
 		if spec == nil {
 			continue
 		}

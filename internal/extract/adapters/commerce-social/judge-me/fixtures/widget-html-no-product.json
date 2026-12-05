@@ -1,0 +1,13 @@
+{
+  "adapterId": "judge-me",
+  "mode": "twin",
+  "inputUrl": "https://judge.me/api/v1/widgets/product_review?shop_domain=example-store.myshopify.com&handle=desk-lamp",
+  "expectedFetchUrl": "https://judge.me/api/v1/widgets/product_review?shop_domain=example-store.myshopify.com&handle=desk-lamp",
+  "mockPayload": "{\"html\":\"<div class='jdgm-rev-widg' data-average-rating='abc' data-number-of-reviews='5'><div class='jdgm-rev' data-review-id='x-1'><span class='jdgm-rev__rating' data-score='4.25'></span><span class='jdgm-rev__author'>Ana</span><b class='jdgm-rev__title'>Bright enough</b><div class='jdgm-rev__body'>Good for reading.</div></div><div class='jdgm-rev' data-review-id='x-2'><span class='jdgm-rev__rating' data-score='3'></span><div class='jdgm-rev__body'>Base wobbles a little.</div></div></div>\",\"total_count\":0}",
+  "expectTitleIncludes": "product review",
+  "expectMarkdownIncludes": [
+    "Bright enough",
+    "Base wobbles a little.",
+    "**Rating**: 4.25"
+  ]
+}

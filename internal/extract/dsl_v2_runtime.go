@@ -588,6 +588,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		if js.ParallelArrays != nil && (js.ParallelArrays.MaxItems < 0 || js.ParallelArrays.MaxItems > dsl.MaxCollectionItems) {
 			return fmt.Errorf("%s.source.json.parallelArrays.maxItems (%d) out of range 0..%d", scope, js.ParallelArrays.MaxItems, dsl.MaxCollectionItems)
 		}
+		if msg := dsl.ValidateHTMLFragments(js.HTMLFragments); msg != "" {
+			return fmt.Errorf("%s.%s", scope, msg)
+		}
 	}
 	if hs := spec.Source.HTML; hs != nil {
 		switch hs.CleanPreset {

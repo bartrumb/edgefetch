@@ -76,7 +76,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	var tryFallback, ok bool
 	switch spec.Source.Kind {
 	case "json", "":
-		s1, tryFallback, ok = readJSONSource(input, spec.Source.JSON, vc)
+		s1, tryFallback, ok = readJSONSource(input, spec.Source.JSON, opts, vc)
 	case "html":
 		s1, ok = readHTMLSource(input, spec.Source.HTML, opts, vc)
 		if ok && s1 != nil && s1.htmlCtx != nil && s1.htmlCtx.doc != nil && !vc.hasDoc {
@@ -127,6 +127,9 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			if ord, has := s1.htmlCtx.orderedObjKeys[relPath]; has {
 				return ord
 			}
+		}
+		if ord, has := s1.fragOrderedKeys[relPath]; has {
+			return ord
 		}
 		if len(s1.rawJSONBytes) > 0 && !s1.usedFindIn && (spec.Source.JSON == nil || spec.Source.JSON.WrapRootArrayAs == "") {
 			var fullSegs []string

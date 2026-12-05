@@ -434,6 +434,82 @@ export const DSL_V2_AUTO_COLUMNS_FROM = new Set(['firstRowKeys', 'unionKeysFirst
 
 const dslV2IntIn = (v, lo, hi) => v === undefined || (Number.isInteger(v) && v >= lo && v <= hi);
 
+// `source.json.htmlFragments` bounds (HTML selection over a JSON string field). Mirrors
+// `internal/extract/dsl/html_fragments.go` (`MaxHTMLFragments`, `MaxHTMLFragmentBytes`, `MaxHTMLFragmentOutputs`,
+// `MaxHTMLFragmentNameLen`, `MaxHTMLFragmentPathLen`) and the HTML source's `selectAll` / `tables` caps;
+// hub/test/adapter-dsl-html-fragments.test.ts keeps the two in sync.
+export const DSL_V2_HTML_FRAGMENT_LIMITS = Object.freeze({
+  maxFragments: 4,
+  maxBytes: 2 * 1024 * 1024,
+  maxOutputs: 16,
+  maxNameLen: 64,
+  maxPathLen: 256,
+  maxSelectAllItems: 500,
+  maxTableRows: 500,
+  maxTableCols: 32,
+});
+
+const dslV2SortedKeys = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o).sort() : []);
+
+/**
+ * `source.json.htmlFragments` checks shared with Go `dsl.ValidateHTMLFragments` ('' when valid or unused). Messages
+ * are relative to the spec (`source.json.htmlFragments[0].path is required`); both validators run
+ * internal/extract/dsl/testdata/html_fragments_validation_cases.json.
+ */
+export function validateJsonHtmlFragmentsV2(frags) {
+  if (frags === undefined || frags === null) return '';
+  const L = DSL_V2_HTML_FRAGMENT_LIMITS;
+  const base = 'source.json.htmlFragments';
+  if (!Array.isArray(frags)) return `${base} must be a list`;
+  if (frags.length > L.maxFragments) return `${base}: at most ${L.maxFragments} fragments`;
+  const seen = new Set();
+  for (let i = 0; i < frags.length; i++) {
+    const fr = frags[i] ?? {};
+    const ctx = `${base}[${i}]`;
+    const path = typeof fr.path === 'string' ? fr.path : '';
+    if (path.trim() === '') return `${ctx}.path is required`;
+    if (Buffer.byteLength(path, 'utf8') > L.maxPathLen) return `${ctx}.path must be <= ${L.maxPathLen} chars`;
+    if (path.includes('[*]')) return `${ctx}.path must not fan out ([*])`;
+    if (!dslV2IntIn(fr.maxBytes, 0, L.maxBytes)) return `${ctx}.maxBytes must be 0..${L.maxBytes}`;
+    const sel = dslV2SortedKeys(fr.selectAll);
+    const tbl = dslV2SortedKeys(fr.tables);
+    const dl = dslV2SortedKeys(fr.dlKv);
+    const outputs = sel.length + tbl.length + dl.length;
+    if (outputs === 0) return `${ctx} must define selectAll, tables or dlKv`;
+    if (outputs > L.maxOutputs) return `${ctx}: at most ${L.maxOutputs} outputs`;
+    const checkName = (kind, name) => {
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || name.length > L.maxNameLen) {
+        return `${ctx}.${kind}.${name}: output name must be an identifier of at most ${L.maxNameLen} chars`;
+      }
+      if (seen.has(name)) return `${ctx}.${kind}.${name}: duplicate output name`;
+      seen.add(name);
+      return '';
+    };
+    for (const name of sel) {
+      const msg = checkName('selectAll', name);
+      if (msg) return msg;
+      const sa = fr.selectAll[name] ?? {};
+      if (typeof sa.css !== 'string' || sa.css.trim() === '') return `${ctx}.selectAll.${name}.css is required`;
+      if (!dslV2IntIn(sa.maxItems, 0, L.maxSelectAllItems)) return `${ctx}.selectAll.${name}.maxItems must be 0..${L.maxSelectAllItems}`;
+    }
+    for (const name of tbl) {
+      const msg = checkName('tables', name);
+      if (msg) return msg;
+      const tb = fr.tables[name] ?? {};
+      if (tb.mode !== undefined && tb.mode !== '' && tb.mode !== 'rows' && tb.mode !== 'kv') {
+        return `${ctx}.tables.${name}.mode must be rows or kv`;
+      }
+      if (!dslV2IntIn(tb.maxRows, 0, L.maxTableRows)) return `${ctx}.tables.${name}.maxRows must be 0..${L.maxTableRows}`;
+      if (!dslV2IntIn(tb.maxCols, 0, L.maxTableCols)) return `${ctx}.tables.${name}.maxCols must be 0..${L.maxTableCols}`;
+    }
+    for (const name of dl) {
+      const msg = checkName('dlKv', name);
+      if (msg) return msg;
+    }
+  }
+  return '';
+}
+
 function validateAutoColumnsKeySourceV2(scope, src, labelsPath) {
   const L = DSL_V2_AUTO_COLUMNS_LIMITS;
   const from = src?.from;
@@ -570,8 +646,9 @@ export const DSL_V2_SCHEMA_KEYS = {
   source: new Set(['kind', 'json', 'html', 'hydration', 'xml', 'delimited', 'text']),
   jsonSource: new Set([
     'embeddedFrom', 'scriptId', 'dataAttr', 'wrapRootArrayAs', 'unwrapFirstArrayElement',
-    'rootPath', 'findInArray', 'parallelArrays', 'intoField',
+    'rootPath', 'findInArray', 'parallelArrays', 'intoField', 'htmlFragments',
   ]),
+  htmlFragment: new Set(['path', 'maxBytes', 'selectAll', 'tables', 'dlKv']),
   findInArray: new Set([
     'arrayPath', 'matchField', 'matchFields', 'endsWithField', 'matchTemplate', 'endsWithTemplate', 'ignoreCase',
   ]),
@@ -1061,6 +1138,31 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
       }
       if (spec.source.json.parallelArrays !== undefined) {
         validateParallelArraysV2(spec.source.json.parallelArrays, `${ctxPath}.source.json.parallelArrays`, assertKeysFn);
+      }
+      if (spec.source.json.htmlFragments !== undefined) {
+        const frags = spec.source.json.htmlFragments;
+        if (Array.isArray(frags)) {
+          frags.forEach((fr, i) => {
+            const fctx = `${ctxPath}.source.json.htmlFragments[${i}]`;
+            assertKeysFn(fr, DSL_V2_SCHEMA_KEYS.htmlFragment, fctx);
+            for (const [sk, sv] of Object.entries(fr?.selectAll ?? {})) {
+              assertKeysFn(sv, DSL_V2_SCHEMA_KEYS.htmlSelectAll, `${fctx}.selectAll.${sk}`);
+              for (const [fk, fv] of Object.entries(sv?.fields ?? {})) {
+                assertKeysFn(fv, DSL_V2_SCHEMA_KEYS.htmlFieldRead, `${fctx}.selectAll.${sk}.fields.${fk}`);
+                if (fv?.cssAttr !== undefined) assertKeysFn(fv.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${fctx}.selectAll.${sk}.fields.${fk}.cssAttr`);
+                if (fv?.cssAllText !== undefined) assertKeysFn(fv.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${fctx}.selectAll.${sk}.fields.${fk}.cssAllText`);
+              }
+            }
+            for (const [tk, tv] of Object.entries(fr?.tables ?? {})) {
+              assertKeysFn(tv, DSL_V2_SCHEMA_KEYS.htmlTable, `${fctx}.tables.${tk}`);
+            }
+            for (const [dk, dv] of Object.entries(fr?.dlKv ?? {})) {
+              assertKeysFn(dv, DSL_V2_SCHEMA_KEYS.htmlDlKv, `${fctx}.dlKv.${dk}`);
+            }
+          });
+        }
+        const fragErr = validateJsonHtmlFragmentsV2(frags);
+        if (fragErr) throw new Error(`${ctxPath}.${fragErr}`);
       }
     }
     if (spec.source.html !== undefined) {
@@ -2797,7 +2899,24 @@ export function generateAdapterSchemaObject({
               json: {
                 type: 'object',
                 additionalProperties: false,
-                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.jsonSource),
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.jsonSource, {
+                  htmlFragments: {
+                    type: 'array',
+                    maxItems: DSL_V2_HTML_FRAGMENT_LIMITS.maxFragments,
+                    items: {
+                      type: 'object',
+                      additionalProperties: false,
+                      required: ['path'],
+                      properties: propsFromSet(DSL_V2_SCHEMA_KEYS.htmlFragment, {
+                        path: { type: 'string', minLength: 1, maxLength: DSL_V2_HTML_FRAGMENT_LIMITS.maxPathLen },
+                        maxBytes: { type: 'integer', minimum: 0, maximum: DSL_V2_HTML_FRAGMENT_LIMITS.maxBytes },
+                        selectAll: { type: 'object' },
+                        tables: { type: 'object' },
+                        dlKv: { type: 'object' },
+                      }),
+                    },
+                  },
+                }),
               },
               html: {
                 type: 'object',

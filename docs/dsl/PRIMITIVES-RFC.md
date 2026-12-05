@@ -547,6 +547,81 @@ sections:
 
 ---
 
+### P13. HTML selection over a JSON string field: `source.json.htmlFragments`
+
+> **Implemented.** Reference: [DSL-V2-RFC §3.1.2](../adapters/DSL-V2-RFC.md). Code: `internal/extract/dsl/html_fragments.go`; compiler `validateJsonHtmlFragmentsV2` in `hub/scripts/adapter-schema-and-docs.mjs`.
+
+It is the reverse of `json.embeddedFrom`. `embeddedFrom` finds JSON inside an HTML page. A fragment entry finds HTML inside a JSON response: a string field such as a review widget's `{"html": "<div class='jdgm-rev'>..."}`.
+
+```yaml
+source:
+  kind: json
+  json:
+    htmlFragments:
+      - path: html               # dot-path to the string field; no [*]
+        maxBytes: 524288          # optional; default 512 KiB, max 2 MiB
+        selectAll:
+          revs:
+            css: .jdgm-rev
+            maxItems: 200
+            fields:
+              id: { cssAttr: { selector: ":scope", attr: data-review-id } }
+              title: { cssText: [ .jdgm-rev__title ] }
+        tables: { specs: { css: table, mode: kv } }
+        dlKv: { facts: { css: dl } }
+```
+
+- **Readers:** the HTML source's own `selectAll`, `tables` and `dlKv`, with the same field reads (`cssText`, `cssAttr`, `cssAllText`, `cssHtmlToMd`, `stripTags`) and the same caps.
+- **DOM:** the fragment goes through the HTML source's bounded parser (`parseHTMLDoc`): NUL and zero-entity strip, UTF-8-safe cut at `maxBytes`, and node, depth and visit budgets. `script`, `style` and similar subtrees never reach text reads.
+- **Outputs:** each named result is written into the root object under its name, after root shaping (`wrapRootArrayAs`, `rootPath`, `findInArray`, `parallelArrays`). Sections (`arrayPath: revs`), vars (`widget.0.avg`, `revs[*].title`, `lenOf: revs`) and guards read it like any JSON field. `kv` tables and `dlKv` keep document order for `kvTables`.
+- **No effect when absent:** a path that is missing, not a string, or blank writes nothing. The caller's parsed root, which the variant cache shares, is never modified.
+- **Bounds:**
+  - at most 4 fragments per spec;
+  - at most 16 outputs per fragment, with output names that are identifiers of at most 64 chars and unique across the spec;
+  - `path` ≤ 256 chars;
+  - `maxBytes` 0..2 MiB per fragment, and at most 2 MiB parsed across all fragments of one spec (later fragments write nothing once the budget is spent);
+  - `selectAll.maxItems` ≤ 500, `tables.maxRows` ≤ 500, `tables.maxCols` ≤ 32.
+- **Agreement:** Go and the compiler share `internal/extract/dsl/testdata/html_fragments_validation_cases.json`, down to the message. The hub test pins the limits to the Go constants. The fuzz target is `FuzzDSLHTMLFragments`.
+
+> **Migrations:** 3 twin routes, byte-identical against legacy goldens captured first on synthetic fixtures.
+>
+> - **`judge-me`** (`/reviews/reviews_for_widget`, `/api/v1/widgets/product_review`, `/api/v1/reviews`): one `defaults` review layout with two variants.
+>   - JSON `reviews[]`.
+>   - HTML-in-JSON: `htmlFragments` turns `.jdgm-rev` nodes into `revs` rows with the JSON shape's field names, and the widget summary into `widget`.
+>   - Ratings, dates (validated ISO kept as written, RFC 1123/822 to UTC RFC 3339, `YYYY/MM/DD` to `YYYY-MM-DD`) and totals are P2 `regex` / `math` / `formatDate` steps.
+> - **`mitre-cwe-capec`** twin routes 0 and 1 (`cwe-api.mitre.org/api/v1/...` and `cwe.mitre.org/data/definitions/{id}.html`):
+>   - A root-array variant renders the ID | Type | Name list.
+>   - A `fallback` holds the object branches (P10 `defaults` plus `Weaknesses` / `Categories` / `Views` variants) with P7 `pagination.returnedVar`.
+>
+> Both legacy mode names (`judgeme_reviews`, `mitre_cwe_json`) stay compiled in and dispatch to the dslV2 routes. Their Go formatters are deleted. `formatReviewsCommon` stays because other review formatters use it.
+>
+> **Not migrated:** `stamped-loox-junip`. Its JSON formatter reads plain JSON only (Stamped `data[]`, Junip and Loox lists) and parses no HTML, so this primitive does not apply. What blocks it is the missing tenant-keyed live fixtures for the Junip and Loox routes.
+>
+> **Deliberate differences on payloads the fixtures do not exercise:**
+>
+> - **Text (both):**
+>   - Plain-text conversion is the DSL's (`stripTags` plus the Stage 3 sanitizer), not `SanitizeSchemaPlainField`.
+>   - Entities decode in full, and `<` / `>` are left to the Stage 3 sanitizer instead of being re-escaped as `&lt;` / `&gt;`.
+>   - Review text, titles and authors escape Markdown brackets the legacy way, but unsafe links are not neutralized first. The brackets are escaped, so no link renders.
+> - **Field fallbacks (both):** a chain such as `product.title` → `productName`, or `body` → `text`, takes the first non-empty *raw* value. A value that sanitizes to empty (`"<b></b>"`) no longer falls through to the next field.
+> - **Judge.me rows:**
+>   - Rows are filtered on raw field presence, capped at 25, and then dropped when every normalized value is empty. A review whose fields are all invalid (for example only `rating: 9`) uses one of the 25 slots. Legacy skipped it without using a slot.
+>   - `returned` counts rendered review blocks. A review with only an id or a date is a record but no longer counts toward `returned`.
+>   - `truncated` is `total > returned`. Legacy also set it when more than 25 reviews were present but `total_count` was lower.
+>   - The product title is searched across every review or node, not only up to the 26th accepted review.
+>   - A page with no product title whose reviews all have raw but invalid fields renders a URL-titled page without a Reviews section. Legacy rejected it.
+> - **Judge.me error envelope:** `guard.rejectWhen` mirrors the legacy keys: error keys, status-like fields ≥ 400, `meta.responseCode` ≥ 400, `success: false` and `code: rest_*`. Two cases now also reject: a string `"false"` in `success`, and a non-zero number in an error key other than `errorCode`.
+> - **MITRE root array:** `total` is the array length and `returned` the rendered rows. When some entries lack an `ID`, or there are more than 25, `truncated: true` is now reported. Legacy omitted it.
+> - **MITRE object:**
+>   - The first entry comes from a collection (`limit: 1`), so a non-object first entry is skipped in favour of the first object. Legacy rejected the page.
+>   - A mitigation whose `Description` sanitizes to empty uses one of the 12 slots.
+>   - `Phase` elements are trimmed before the 48-unit cut, so a cut that lands on a space keeps it.
+>   - The legacy "negative message on an envelope with at most 4 keys" check is not mirrored. It only matters for an error envelope that also carries a non-empty `Weaknesses`, `Categories` or `Views` list.
+
+**Unlocks:** review widgets and CMS APIs that ship rendered HTML in JSON. Examples: Judge.me widgets, Shopify section rendering, Drupal and WordPress `rendered` fields, Discourse `cooked`.
+
+---
+
 ## 4. Ranking (routes unlocked per unit of complexity)
 
 Complexity is a 1–5 estimate of engine code plus validation, schema and fuzz surface. "Requiring" counts routes whose formatter needs the primitive. Unlocking a route needs **all** of its gaps closed: in the sample, P1 through P6 together make about 80% of the sampled Go formatters fully expressible.

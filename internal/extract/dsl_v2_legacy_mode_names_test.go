@@ -25,6 +25,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"nsf_awards_json", "research-health/nsf-awards", []string{"default.json", "awards-list.json", "award-single-parts.json"}, FormatWave3ScholarlyJSONDoc},
 		{"confluence_public", "developer/confluence-public", []string{"api-v2-page.json", "rest-storage-body.json"}, formatWave2aJSONModeForTest},
 		{"puppet_forge_json", "developer/ansible-puppet-forge", []string{"forgeapi-module.json", "forgeapi-sparse.json"}, FormatWave3DevInfraJSONDoc},
+		{"artifact_hub_json", "developer/artifact-hub", []string{"default.json", "api-direct.json"}, FormatWave3DevInfraJSONDoc},
+		{"bundlephobia_json", "developer/bundlephobia-packagephobia", []string{"default.json", "bundlephobia-page-twin.json", "bundlephobia-scoped-large.json"}, FormatWave3DevInfraJSONDoc},
+		{"packagephobia_json", "developer/bundlephobia-packagephobia", []string{"packagephobia-api.json", "packagephobia-publish-only.json"}, FormatWave3DevInfraJSONDoc},
 		{"opengov_json", "public-records/opengov-portals", []string{"api-reports.json", "api-dataset-object.json", "transparency-results-truncated.json"}, FormatWave3GovJSONDoc},
 		{"coursedog_json", "public-records/coursedog", []string{"courses-list.json", "root-array.json", "self-object.json", "single-course.json"}, FormatWave3EduJSONDoc},
 		// DSL v2 batch 2 (research-health)

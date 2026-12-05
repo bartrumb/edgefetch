@@ -57,6 +57,9 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/cisa-kev",
 	"developer/certificate-transparency",
 	"developer/mitre-cwe-capec",
+	// Batch 2: developer package-registry twins
+	"developer/bundlephobia-packagephobia",
+	"developer/artifact-hub",
 }
 
 type dslV2MigrationGoldenCase struct {

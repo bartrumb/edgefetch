@@ -512,7 +512,7 @@ vars:
    - Batch D: Collection ops (`filter`, `dedupeBy`, `sort`, `groupBy`, `count`, `sum`) + `kvTable` + nested sections.
    - Batch E: Stage 1 HTML/XML/CSV readers (`selectAll`, `htmlTable` / `htmlDlKv`, `hydrationJson`, `xmlFeed`, `delimited`) + JSON Schema & compiler Levenshtein key-suggestion errors.
 2. **Adversarial Input & Budget Tests on Every Batch:**
-   - `2 MiB` adversarial payloads (10,000-element arrays, 100-deep nested JSON strings in `parseJson`, unclosed `<div>`/`<table>` tags, pathological UTF-8) asserting `< 50 ms` bulkhead execution and `<= 12.00 MiB` WASM startup memory.
+   - `2 MiB` adversarial payloads (10,000-element arrays, 100-deep nested JSON strings in `parseJson`, unclosed `<div>`/`<table>` tags, pathological UTF-8) asserting `< 50 ms` bulkhead execution and `<= 16.00 MiB` WASM startup memory.
 3. **Byte-Identical Migration Batches (Phase 2.3, 10–25 Formatters/PR):**
    - Migrate the `52` `already-expressible` entry points first, then category batches as primitives land.
    - Every migrated formatter must produce **byte-identical output** on all recorded fixtures before its Go function is deleted; any unavoidable whitespace/formatting improvement is listed explicitly for user approval rather than changed silently.

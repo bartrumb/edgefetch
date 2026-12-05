@@ -63,6 +63,7 @@ const (
 	OutcomeGone            Outcome = "gone"             // Document answered HTTP 410
 	OutcomeDNSNotFound     Outcome = "dns_not_found"    // Domain does not exist in DNS (NXDOMAIN) — never retried
 	OutcomeBlockedSSRF     Outcome = "blocked_ssrf"     // Target or redirect blocked by SSRF policy — never retried
+	OutcomeTooLarge        Outcome = "too_large"        // Origin answered 2xx but the body is over the size cap — never retried
 	OutcomeSkip            Outcome = "skip"             // Non-200 or non-HTML/Markdown page that can be skipped without failing the host
 	OutcomeError           Outcome = "error"            // Feed/transport failure
 	OutcomeNotTried        Outcome = "not_tried"        // Left unsent because an earlier request stopped the host or timed out

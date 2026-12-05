@@ -19,7 +19,7 @@ Extracts Certificate Transparency log issuances from api.certspotter.com and crt
 |---|---|---|---|---|
 | `twin` | `certificate-transparency#twin-0` | hosts: `api.certspotter.com`, prefix: `/v1/issuances` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `certificate-transparency#twin-1` | hosts: `crt.sh`, query: `output` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `certificate-transparency` | hosts: `crt.sh` | `legacy/cert_transparency_html` ([wave3SecExtractCertTransparencyHTML](../../../wave3_security_intel.go#L1935-L1953)) | Migrate me: `needs-primitive:html-table-kv` — Extracts dynamic-header crt.sh certificate search tables with row-count pagination. |
+| `html` | `certificate-transparency` | hosts: `crt.sh` | `legacy/cert_transparency_html` ([wave3SecExtractCertTransparencyHTML](../../../wave3_security_intel.go#L1758-L1776)) | Migrate me: `needs-primitive:html-table-kv` — Extracts dynamic-header crt.sh certificate search tables with row-count pagination. |
 
 ## Fixtures & Testing
 

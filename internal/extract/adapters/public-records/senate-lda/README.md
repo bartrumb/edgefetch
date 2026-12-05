@@ -18,13 +18,16 @@ Extracts Senate Lobbying Disclosure Act filings from lda.gov (and lda.senate.gov
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `senate-lda#twin-0` | hosts: `lda.gov, lda.senate.gov`, `/filings/public/filing/{filingId}` | `legacy/senate_lda_json` ([wave2cMoneyFormatSenateLDAJSON](../../../wave2c_money.go#L688-L837)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Handles list/detail Senate LDA filings with nested lobbying_activities; live lda.senate.gov robots.txt returned HTTP 503. |
-| `twin` | `senate-lda#twin-1` | hosts: `lda.gov, lda.senate.gov`, prefix: `/api/v1/` | `legacy/senate_lda_json` ([wave2cMoneyFormatSenateLDAJSON](../../../wave2c_money.go#L688-L837)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Handles list/detail Senate LDA filings with nested lobbying_activities; live lda.senate.gov robots.txt returned HTTP 503. |
-| `html` | `senate-lda` | hosts: `lda.gov, lda.senate.gov` | `legacy/senate_lda_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L2117-L2185)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Senate LDA REST API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `twin` | `senate-lda#twin-0` | hosts: `lda.gov, lda.senate.gov`, `/filings/public/filing/{filingId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `senate-lda#twin-1` | hosts: `lda.gov, lda.senate.gov`, prefix: `/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `senate-lda` | hosts: `lda.gov, lda.senate.gov` | `legacy/senate_lda_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Senate LDA REST API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-filing-detail.json`](./fixtures/api-filing-detail.json)
+- [`fixtures/api-filings-list.json`](./fixtures/api-filings-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/filing-registrant-only.json`](./fixtures/filing-registrant-only.json)
 
 ```bash
 npm --prefix hub run adapter:test -- senate-lda

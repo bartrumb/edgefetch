@@ -20,16 +20,27 @@ Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/sear
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `enterprise-ats-full#twin-0` | host: `*.eightfold.ai`, prefix: `/careers/job/`, scan: `{jobId}` | `legacy/eightfold_job_json` ([wave2dJobsFormatEightfoldJobJSON](../../../wave2d_jobs.go#L1450-L1556)) | Migrate me: `needs-primitive:date-format` — Unwraps optional data envelope, resolves canonicalPositionUrl/positionUrl with full requestUrl fallback, and emits single-posting total/returned/truncated metadata. |
-| `twin` | `enterprise-ats-full#twin-1` | host: `*.eightfold.ai`, equals: `/api/pcsx/position_details`, query: `position_id` | `legacy/eightfold_job_json` ([wave2dJobsFormatEightfoldJobJSON](../../../wave2d_jobs.go#L1450-L1556)) | Migrate me: `needs-primitive:date-format` — Unwraps optional data envelope, resolves canonicalPositionUrl/positionUrl with full requestUrl fallback, and emits single-posting total/returned/truncated metadata. |
-| `twin` | `enterprise-ats-full#twin-2` | host: `*.eightfold.ai`, `/careers`, query: `domain` | `legacy/eightfold_board_json` ([wave2dJobsFormatEightfoldBoardJSON](../../../wave2d_jobs.go#L1558-L1675)) | Migrate me: `needs-primitive:date-format` — Shared across 3 Eightfold board search routes (/careers?domain=, /careers tenant default, /api/pcsx/search) without duplicating 215-line multi-variant DSL v2 YAML. |
-| `twin` | `enterprise-ats-full#twin-3` | host: `*.eightfold.ai`, `/careers` | `legacy/eightfold_board_json` ([wave2dJobsFormatEightfoldBoardJSON](../../../wave2d_jobs.go#L1558-L1675)) | Migrate me: `needs-primitive:date-format` — Shared across 3 Eightfold board search routes (/careers?domain=, /careers tenant default, /api/pcsx/search) without duplicating 215-line multi-variant DSL v2 YAML. |
-| `twin` | `enterprise-ats-full#twin-4` | host: `*.eightfold.ai`, equals: `/api/pcsx/search` | `legacy/eightfold_board_json` ([wave2dJobsFormatEightfoldBoardJSON](../../../wave2d_jobs.go#L1558-L1675)) | Migrate me: `needs-primitive:date-format` — Shared across 3 Eightfold board search routes (/careers?domain=, /careers tenant default, /api/pcsx/search) without duplicating 215-line multi-variant DSL v2 YAML. |
-| `html` | `enterprise-ats-full` | host: `*.eightfold.ai` \| hosts: `careers.phenom.com, www.phenom.com` \| host: `*.avature.net` \| hosts: `www.avature.net` \| host: `*.csod.com`, prefix: `/ux/ats/careersite/` \| hosts: `www.csod.com`, prefix: `/ux/ats/careersite/` | `legacy/enterprise_ats_full_html` ([wave2dJobsExtractEnterpriseATSHTML](../../../wave2d_jobs.go#L1677-L1873)) | Migrate me: `needs-primitive:hydration-balanced-json` — Normalizes Phenom window.phApp.ddo, Avature portal cards, Cornerstone PascalCase JSON/DOM, and Eightfold JobPosting JSON-LD with universalEngine exclusions. |
+| `twin` | `enterprise-ats-full#twin-0` | host: `*.eightfold.ai`, prefix: `/careers/job/`, scan: `{jobId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `enterprise-ats-full#twin-1` | host: `*.eightfold.ai`, equals: `/api/pcsx/position_details`, query: `position_id` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `enterprise-ats-full#twin-2` | host: `*.eightfold.ai`, `/careers`, query: `domain` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `enterprise-ats-full#twin-3` | host: `*.eightfold.ai`, `/careers` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `enterprise-ats-full#twin-4` | host: `*.eightfold.ai`, equals: `/api/pcsx/search` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `enterprise-ats-full` | host: `*.eightfold.ai` \| hosts: `careers.phenom.com, www.phenom.com` \| host: `*.avature.net` \| hosts: `www.avature.net` \| host: `*.csod.com`, prefix: `/ux/ats/careersite/` \| hosts: `www.csod.com`, prefix: `/ux/ats/careersite/` | `legacy/enterprise_ats_full_html` ([wave2dJobsExtractEnterpriseATSHTML](../../../wave2d_jobs.go#L1232-L1428)) | Migrate me: `needs-primitive:hydration-balanced-json` — Normalizes Phenom window.phApp.ddo, Avature portal cards, Cornerstone PascalCase JSON/DOM, and Eightfold JobPosting JSON-LD with universalEngine exclusions. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/eightfold-board-api.json`](./fixtures/eightfold-board-api.json)
+- [`fixtures/eightfold-board-domain.json`](./fixtures/eightfold-board-domain.json)
+- [`fixtures/eightfold-board-tenant.json`](./fixtures/eightfold-board-tenant.json)
+- [`fixtures/eightfold-job-api-flat.json`](./fixtures/eightfold-job-api-flat.json)
+- [`fixtures/eightfold-job-page-envelope.json`](./fixtures/eightfold-job-page-envelope.json)
+- [`fixtures/html-avature-board.json`](./fixtures/html-avature-board.json)
+- [`fixtures/html-avature-jobdetail.json`](./fixtures/html-avature-jobdetail.json)
+- [`fixtures/html-cornerstone-generic.json`](./fixtures/html-cornerstone-generic.json)
+- [`fixtures/html-jsonld-posting.json`](./fixtures/html-jsonld-posting.json)
+- [`fixtures/html-phenom-ddo-board.json`](./fixtures/html-phenom-ddo-board.json)
+- [`fixtures/html-phenom-ddo-detail.json`](./fixtures/html-phenom-ddo-detail.json)
 
 ```bash
 npm --prefix hub run adapter:test -- enterprise-ats-full

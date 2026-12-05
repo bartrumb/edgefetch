@@ -5,7 +5,7 @@ Page-key adapter for Boost Commerce (mybcapps.com) and Globo Smart Product Filte
 
 - **ID:** `shopify-filter-apps`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `services.mybcapps.com`, `filter.globo.io`
@@ -18,12 +18,13 @@ Page-key adapter for Boost Commerce (mybcapps.com) and Globo Smart Product Filte
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `shopify-filter-apps` | hosts: `services.mybcapps.com`, equals: `/bc-sf-filter/filter, /bc-sf-filter/search` \| hosts: `filter.globo.io`, prefix: `/api/` | `legacy/shopify_filter_apps_json` ([wave3StoreFormatFilterAppsJSON](../../../wave3_store_addons.go#L1020-L1167)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-vendor Boost/Fast Simon/Globo filter formatter emitting compact |---|---| table separators, facet summaries, and nil truncated pointer. |
+| `twin` | `shopify-filter-apps` | hosts: `services.mybcapps.com`, equals: `/bc-sf-filter/filter, /bc-sf-filter/search` \| hosts: `filter.globo.io`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `shopify-filter-apps` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/globo-filters.json`](./fixtures/globo-filters.json)
 
 ```bash
 npm --prefix hub run adapter:test -- shopify-filter-apps

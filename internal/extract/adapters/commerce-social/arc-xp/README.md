@@ -18,8 +18,8 @@ Extracts Arc XP /pf/api/v3/content/fetch ANS JSON twins and inline Fusion.global
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `arc-xp` | prefix: `/pf/api/v3/content/fetch/` | `legacy/arc_xp_ans` ([formatArcXPANSJSON](../../../wave2a_extractors.go#L831-L944)) | Migrate me: `needs-primitive:date-format` — Shared Go companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (0 Go LOC removable; no live fixture). |
-| `html` | `arc-xp` | `*` | `legacy/arc_xp_html` ([runWave2aHTMLMode[case:arc_xp_html]](../../../wave2a_extractors.go#L1073-L1103)) | Migrate me: `needs-primitive:hydration-balanced-json` — Unescapes Fusion.globalContent ANS story elements into full Markdown prose and bylines. |
+| `twin` | `arc-xp` | prefix: `/pf/api/v3/content/fetch/` | `legacy/arc_xp_ans` ([formatArcXPANSJSON](../../../wave2a_extractors.go#L892-L1005)) | Migrate me: `needs-primitive:date-format` — Shared Go companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (0 Go LOC removable; no live fixture). |
+| `html` | `arc-xp` | `*` | `legacy/arc_xp_html` ([runWave2aHTMLMode[case:arc_xp_html]](../../../wave2a_extractors.go#L1134-L1164)) | Migrate me: `needs-primitive:hydration-balanced-json` — Unescapes Fusion.globalContent ANS story elements into full Markdown prose and bylines. |
 
 ## Fixtures & Testing
 

@@ -78,9 +78,14 @@ func TestOriginErrorResponseMatchesTheHub(t *testing.T) {
 		}},
 		{"origin 500", crawl.Result{Outcome: classify.OutcomeStop, Status: 500, Problem: "HTTP 500"}, 422, "stop", nil},
 		{"rate limited", crawl.Result{Outcome: classify.OutcomeRateLimited, Status: 429, Problem: "HTTP 429", RetryAfter: "30"}, 429, "rate_limited", nil},
-		{"dns failure", crawl.Result{Outcome: classify.OutcomeError, Problem: "dial tcp: lookup nope.example: no such host on 127.0.0.11:53"}, 502, "dns_not_found", func(t *testing.T, b map[string]any) {
+		{"dns failure", crawl.Result{Outcome: classify.OutcomeError, Problem: "dial tcp: lookup nope.example: no such host on 127.0.0.11:53"}, 422, "dns_not_found", func(t *testing.T, b map[string]any) {
 			if b["error"] != "dns_not_found" || strings.Contains(b["problem"].(string), "127.0.0.11") {
 				t.Errorf("dns body %v", b)
+			}
+		}},
+		{"body over the cap", crawl.Result{Outcome: classify.OutcomeTooLarge, Status: 200, Problem: "body over 67108864 bytes"}, 413, "too_large", func(t *testing.T, b map[string]any) {
+			if b["retryable"] != false || b["problem"] != "body over 67108864 bytes" {
+				t.Errorf("too_large body %v", b)
 			}
 		}},
 		{"ssrf block", crawl.Result{Outcome: classify.OutcomeBlockedSSRF, Problem: "redirect resolved to a private IP"}, 403, "blocked", func(t *testing.T, b map[string]any) {

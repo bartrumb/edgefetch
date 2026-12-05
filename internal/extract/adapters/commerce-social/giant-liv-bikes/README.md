@@ -19,7 +19,7 @@ Extracts bike specifications, geometry GFM tables, and owner manual PDF links fr
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `giant-liv-bikes` | `*` \| `/{locale3}/{seg1}` | `legacy/giant_liv_html` ([runGiantLivHTMLExtractorDeclHTML](../../../m4_extractors.go#L2176-L2327)) | Migrate me: `needs-primitive:html-table-kv` — Custom JS unquoted-object tokenizer for Giant and Liv bicycle geometry and spec matrices. |
+| `html` | `giant-liv-bikes` | `*` \| `/{locale3}/{seg1}` | `legacy/giant_liv_html` ([runGiantLivHTMLExtractorDeclHTML](../../../m4_extractors.go#L2079-L2230)) | Migrate me: `needs-primitive:html-table-kv` — Custom JS unquoted-object tokenizer for Giant and Liv bicycle geometry and spec matrices. |
 
 ## Fixtures & Testing
 

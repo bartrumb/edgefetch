@@ -18,14 +18,17 @@ Extracts structured open roles from Paycom (/v4/ats/web.php/portal/ & /api/ats/j
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `midmarket-career-portals#twin-0` | host: `*.paycomonline.net`, prefix: `/api/ats/job-postings/` | `legacy/paycom_json` ([wave2dJobsFormatPaycomJSON](../../../wave2d_jobs.go#L949-L1041)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Normalizes root-array or multi-key (jobs/data/results/postings/items) Paycom envelopes while synthesizing non-null total/returned/truncated counts when total is omitted. |
-| `twin` | `midmarket-career-portals#twin-1` | host: `*.paycomonline.com`, prefix: `/api/ats/job-postings/` | `legacy/paycom_json` ([wave2dJobsFormatPaycomJSON](../../../wave2d_jobs.go#L949-L1041)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Normalizes root-array or multi-key (jobs/data/results/postings/items) Paycom envelopes while synthesizing non-null total/returned/truncated counts when total is omitted. |
-| `twin` | `midmarket-career-portals#twin-2` | hosts: `workforcenow.adp.com, recruiting.adp.com`, prefix: `/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions` | `legacy/adp_wfn_json` ([wave2dJobsFormatADPWfnJSON](../../../wave2d_jobs.go#L1043-L1154)) | Migrate me: `needs-primitive:date-format` — Extracts nested ADP Workforce Now requisitionLocations address/nameCode fallbacks, preserves full query-bearing requestUrl links, and synthesizes fallback totals. |
-| `html` | `midmarket-career-portals` | host: `*.paycomonline.net`, prefix: `/v4/ats/web.php/portal/` \| host: `*.paycomonline.com`, prefix: `/v4/ats/web.php/portal/` \| hosts: `workforcenow.adp.com, recruiting.adp.com` \| hosts: `www.paycor.com`, prefix: `/company/careers` | `legacy/midmarket_career_html` ([wave2dJobsExtractMidmarketHTML](../../../wave2d_jobs.go#L1156-L1291)) | Migrate me: `needs-primitive:hydration-balanced-json` — Combines single-vs-multi JobPosting JSON-LD dispatch, Paycom/ADP/Paycor portal DOM card extraction, and single-posting total/returned metadata. |
+| `twin` | `midmarket-career-portals#twin-0` | host: `*.paycomonline.net`, prefix: `/api/ats/job-postings/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `midmarket-career-portals#twin-1` | host: `*.paycomonline.com`, prefix: `/api/ats/job-postings/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `midmarket-career-portals#twin-2` | hosts: `workforcenow.adp.com, recruiting.adp.com`, prefix: `/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `midmarket-career-portals` | host: `*.paycomonline.net`, prefix: `/v4/ats/web.php/portal/` \| host: `*.paycomonline.com`, prefix: `/v4/ats/web.php/portal/` \| hosts: `workforcenow.adp.com, recruiting.adp.com` \| hosts: `www.paycor.com`, prefix: `/company/careers` | `legacy/midmarket_career_html` ([wave2dJobsExtractMidmarketHTML](../../../wave2d_jobs.go#L936-L1073)) | Migrate me: `needs-primitive:hydration-balanced-json` — Combines single-vs-multi JobPosting JSON-LD dispatch, Paycom/ADP/Paycor portal DOM card extraction, and single-posting total/returned metadata. |
 
 ## Fixtures & Testing
 
+- [`fixtures/adp-address-location.json`](./fixtures/adp-address-location.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/paycom-com-root-array.json`](./fixtures/paycom-com-root-array.json)
+- [`fixtures/paycom-net-envelope.json`](./fixtures/paycom-net-envelope.json)
 
 ```bash
 npm --prefix hub run adapter:test -- midmarket-career-portals

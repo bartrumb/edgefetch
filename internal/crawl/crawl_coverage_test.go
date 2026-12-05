@@ -845,8 +845,8 @@ func TestCrawlFetchSingleHopPDFStreamDNSAndRobotsEdges(t *testing.T) {
 	// remLimit < 1 in onceWithPDFStream when EDGEFETCH_MAX_PDF_BYTES is unset, Options.MaxBytes=100, and chunked PDF >= 1024 bytes.
 	t.Setenv("EDGEFETCH_MAX_PDF_BYTES", "")
 	resPDFRemLT1, _, _ := cPDF.fetchSingleHop(context.Background(), Request{ID: "pdf-rem", URL: "http://pdf.test/stream-chunked.pdf", Kind: classify.KindScrape}, Options{MaxBytes: 100}.Normalize())
-	if !resPDFRemLT1.Truncated || resPDFRemLT1.Outcome != classify.OutcomeError {
-		t.Fatalf("expected truncated OutcomeError for chunked PDF with MaxBytes=100, got %+v", resPDFRemLT1)
+	if !resPDFRemLT1.Truncated || resPDFRemLT1.Outcome != classify.OutcomeTooLarge {
+		t.Fatalf("expected truncated OutcomeTooLarge for chunked PDF with MaxBytes=100, got %+v", resPDFRemLT1)
 	}
 
 	// Custom RoundTripper errors in onceWithPDFStream: prefix ReadAll err, io.CopyBuffer err after PDF prefix, tail ReadAll err.

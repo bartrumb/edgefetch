@@ -3290,7 +3290,7 @@ async function runPdfOcrFallback(params: {
     return {
       ok: false,
       originFailure: {
-        status: item.status === 429 ? 429 : 422,
+        status: item.status === 429 ? 429 : item.outcome === 'too_large' ? 413 : 422,
         via: fetchRes.via,
         body: {
           ok: false,
@@ -6425,7 +6425,7 @@ export async function executeScrapeCall(params: {
     if (!isPaymentRequiredErr && !errWaf && isDnsNotFoundError(item.outcome, scrubbedProblem)) {
       setActiveSpanAttribute('edgefetch.outcome', 'dns_not_found', activeTracer ?? undefined);
       return {
-        status: 502,
+        status: 422,
         via: fetchResUsed.via,
         body: {
           ok: false,
@@ -6433,7 +6433,7 @@ export async function executeScrapeCall(params: {
           outcome: 'dns_not_found',
           error: 'dns_not_found',
           retryable: false,
-          status: 502,
+          status: 422,
           message: DNS_NOT_FOUND_MESSAGE,
           problem: scrubbedProblem || DNS_NOT_FOUND_MESSAGE,
           ...(errItemTrace ? { trace: errItemTrace } : {}),
@@ -6526,7 +6526,9 @@ export async function executeScrapeCall(params: {
           ? 429
           : effectiveOutcome === 'challenge'
             ? 403
-            : 422,
+            : effectiveOutcome === 'too_large'
+              ? 413
+              : 422,
       via: fetchResUsed.via,
       ...(retryAfterOut ? { retryAfter: retryAfterOut } : {}),
       body: {
@@ -6536,6 +6538,7 @@ export async function executeScrapeCall(params: {
         outcome: effectiveOutcome,
         status: item.status ?? (isPaymentRequiredErr ? 402 : 0),
         problem: effectiveProb,
+        ...(effectiveOutcome === 'too_large' ? { retryable: false } : {}),
         ...(errWaf ? { waf: errWaf } : {}),
         ...(robotsHint ? { hint: robotsHint } : {}),
         ...(blockedInfo ? { blocked: blockedInfo } : {}),
@@ -10386,7 +10389,7 @@ export async function executeInteractCall(params: {
     const prob = scrubResolverIpFromError(rawProb);
     if (isDnsNotFoundError(item.outcome, prob)) {
       return {
-        status: 502,
+        status: 422,
         via: fetchRes.via,
         body: {
           ok: false,
@@ -10395,7 +10398,7 @@ export async function executeInteractCall(params: {
           outcome: 'dns_not_found',
           error: 'dns_not_found',
           retryable: false,
-          status: 502,
+          status: 422,
           message: DNS_NOT_FOUND_MESSAGE,
           problem: prob || DNS_NOT_FOUND_MESSAGE,
         },

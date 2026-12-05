@@ -85,7 +85,7 @@ func TestCrawlerPacingJitterConditionalGETAndTruncation(t *testing.T) {
 	if res[1].Outcome != classify.OutcomeOK || res[1].Status != http.StatusNotModified {
 		t.Fatalf("res[1] expected 304 ok, got %+v", res[1])
 	}
-	if !res[2].Truncated || res[2].Outcome != classify.OutcomeError {
+	if !res[2].Truncated || res[2].Outcome != classify.OutcomeTooLarge {
 		t.Fatalf("res[2] expected truncated error, got %+v", res[2])
 	}
 	// PauseMs=2000 + Jitter(1000)=500 -> 2500ms between sequential requests on the same host.
@@ -756,7 +756,7 @@ func TestStreamingLargePDFExceedingMaxBytesExtractsMarkdownWithoutTruncation(t *
 	cappedOut := c.Run(context.Background(), []Request{
 		{ID: "manual-capped", URL: "http://manuals.test/GOTRAX_Porter_User_Manual.pdf", Kind: classify.KindScrape},
 	}, Options{PauseMs: 1, MaxBytes: 64 * 1024})
-	if !cappedOut[0].Truncated || cappedOut[0].Outcome != classify.OutcomeError {
+	if !cappedOut[0].Truncated || cappedOut[0].Outcome != classify.OutcomeTooLarge {
 		t.Fatalf("M2: expected explicit Options.MaxBytes=64KiB to cap streaming PDF when env is unset, got: %+v", cappedOut[0])
 	}
 	defaultOut := c.Run(context.Background(), []Request{

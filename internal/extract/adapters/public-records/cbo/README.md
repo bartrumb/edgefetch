@@ -5,7 +5,7 @@ Extracts CBO publication and cost-estimate RSS feeds and HTML publication pages 
 
 - **ID:** `cbo`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.cbo.gov`, `cbo.gov`
 
@@ -18,11 +18,12 @@ Extracts CBO publication and cost-estimate RSS feeds and HTML publication pages 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cbo` | prefix: `/publications/` | `legacy/cbo_rss_xml` ([wave3K2FormatRSSXML](../../../wave3_regulators_health.go#L395-L513)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave3K2FormatRSSXML with gao-reports for regex publication/report ID extraction and non-trimmed 240-rune summary slicing. |
+| `twin` | `cbo` | prefix: `/publications/` | Pure Data (`DSL v2`, `text` twin) | - |
 | `html` | `cbo` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/atom-feed.json`](./fixtures/atom-feed.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/publication-html.json`](./fixtures/publication-html.json)
 

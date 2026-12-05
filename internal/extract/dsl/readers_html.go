@@ -2845,6 +2845,11 @@ type serializeStepDOM struct {
 }
 
 func serializeNodesDOM(nodes []*domNodeDOM) string {
+	return serializeNodesSkipDOM(nodes, nil)
+}
+
+// serializeNodesSkipDOM serializes nodes like serializeNodesDOM but leaves out every node in skip (with its subtree).
+func serializeNodesSkipDOM(nodes []*domNodeDOM, skip map[*domNodeDOM]bool) string {
 	var sb strings.Builder
 	stack := make([]serializeStepDOM, 0, len(nodes))
 	for i := len(nodes) - 1; i >= 0; i-- {
@@ -2860,6 +2865,9 @@ func serializeNodesDOM(nodes []*domNodeDOM) string {
 			continue
 		}
 		nd := cur.node
+		if skip[nd] {
+			continue
+		}
 		switch nd.kind {
 		case nodeDocumentDOM:
 			for i := len(nd.children) - 1; i >= 0; i-- {
@@ -2993,6 +3001,31 @@ func (n *htmlNode) innerHTML(subSelector ...string) string {
 		return ""
 	}
 	return serializeNodesDOM(n.node.children)
+}
+
+// innerHTMLExcluding returns the inner HTML of the first element matching selector, leaving out every descendant that
+// matches any of the exclude selectors (site chrome such as "Jump To" menus or share bars inside <main>). The matched
+// element itself is never excluded. Matching shares the document's visit budget, like every other selector read.
+func (n *htmlNode) innerHTMLExcluding(selector string, exclude []string) string {
+	if len(exclude) == 0 {
+		return n.innerHTML(selector)
+	}
+	target := n.first(selector)
+	if target == nil || len(target.node.children) == 0 {
+		return ""
+	}
+	skip := make(map[*domNodeDOM]bool)
+	for _, ex := range exclude {
+		for _, hit := range target.selectNodes(ex, maxSelectLimitDOM) {
+			if hit.node != target.node {
+				skip[hit.node] = true
+			}
+		}
+	}
+	if !chargeSerializeBudgetDOM(target.node.children, target.budget) {
+		return ""
+	}
+	return serializeNodesSkipDOM(target.node.children, skip)
 }
 
 func (n *htmlNode) attrOrEmpty(name string) string {

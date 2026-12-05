@@ -18,12 +18,14 @@ Extracts open JobOrder listings from public-rest*.bullhornstaffing.com REST endp
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bullhorn-career-portal` | host: `*.bullhornstaffing.com`, prefix: `/rest-services/` | `legacy/bullhorn_joborder_json` ([wave3JobsFormatBullhornJSON](../../../wave3_jobs_public.go#L1327-L1435)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Handles polymorphic Bullhorn JobOrder entity object vs search array envelopes with case-insensitive address/category normalization and single-entity total/returned metadata. |
-| `html` | `bullhorn-career-portal` | `*` | `legacy/bullhorn_portal_html` ([wave3JobsExtractBullhornHTML](../../../wave3_jobs_public.go#L1454-L1514)) | Migrate me: `needs-primitive:html-select-all` — Combines universalEngine Bullhorn/OSCP host-and-marker prefiltering, polymorphic JobPosting JSON-LD normalization, and career card/detail DOM fallbacks with posting total/returned metadata. |
+| `twin` | `bullhorn-career-portal` | host: `*.bullhornstaffing.com`, prefix: `/rest-services/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `bullhorn-career-portal` | `*` | `legacy/bullhorn_portal_html` ([wave3JobsExtractBullhornHTML](../../../wave3_jobs_public.go#L1117-L1177)) | Migrate me: `needs-primitive:html-select-all` — Combines universalEngine Bullhorn/OSCP host-and-marker prefiltering, polymorphic JobPosting JSON-LD normalization, and career card/detail DOM fallbacks with posting total/returned metadata. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/joborder-entity.json`](./fixtures/joborder-entity.json)
+- [`fixtures/joborder-search-mixed.json`](./fixtures/joborder-search-mixed.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bullhorn-career-portal

@@ -18,14 +18,19 @@ Extracts open roles from Manatal career-page JSON API, Homerun JobPosting JSON-L
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `smb-ats-full` | hosts: `api.manatal.com, core.api.manatal.com`, prefix: `/open/v3/career-page/` | `legacy/manatal_jobs_json` ([wave3JobsFormatManatalJSON](../../../wave3_jobs_public.go#L2061-L2185)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches between single Manatal job detail objects (with total/returned=1 metadata) and paginated career-page result lists across API and hosted board routes. |
-| `twin` | `smb-ats-full-manatal` | hosts: `jobs.manatal.com`, `/{slug}` | `legacy/manatal_jobs_json` ([wave3JobsFormatManatalJSON](../../../wave3_jobs_public.go#L2061-L2185)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches between single Manatal job detail objects (with total/returned=1 metadata) and paginated career-page result lists across API and hosted board routes. |
-| `twin` | `smb-ats-full-json` | hosts: `*.freshteam.com`, prefix: `/api/job_postings` \| hosts: `*.zohorecruit.com`, prefix: `/recruit/v2/` | `legacy/smb_ats_json` ([wave3JobsFormatSMBAtsJSON](../../../wave3_jobs_public.go#L2208-L2217)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Recursively scans polymorphic Freshteam and Zoho Recruit JSON envelopes (root arrays and nested data/job_postings keys) with synthesized total/returned counts. |
-| `html` | `smb-ats-full` | hosts: `*.homerun.co, *.zohorecruit.com, *.freshteam.com, jobs.manatal.com` | `legacy/smb_ats_full_html` ([wave3JobsExtractSMBAtsFullHTML](../../../wave3_jobs_public.go#L2219-L2291)) | Migrate me: `needs-primitive:html-select-all` — Rejects 404.homerun.co soft-404 shells and combines single-vs-multi JobPosting JSON-LD normalization with Zoho Recruit, Freshteam, and Homerun DOM fallbacks. |
+| `twin` | `smb-ats-full` | hosts: `api.manatal.com, core.api.manatal.com`, prefix: `/open/v3/career-page/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `smb-ats-full-manatal` | hosts: `jobs.manatal.com`, `/{slug}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `smb-ats-full-json` | hosts: `*.freshteam.com`, prefix: `/api/job_postings` \| hosts: `*.zohorecruit.com`, prefix: `/recruit/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `smb-ats-full` | hosts: `*.homerun.co, *.zohorecruit.com, *.freshteam.com, jobs.manatal.com` | `legacy/smb_ats_full_html` ([wave3JobsExtractSMBAtsFullHTML](../../../wave3_jobs_public.go#L1704-L1776)) | Migrate me: `needs-primitive:html-select-all` — Rejects 404.homerun.co soft-404 shells and combines single-vs-multi JobPosting JSON-LD normalization with Zoho Recruit, Freshteam, and Homerun DOM fallbacks. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/freshteam-json.json`](./fixtures/freshteam-json.json)
+- [`fixtures/manatal-board-no-org.json`](./fixtures/manatal-board-no-org.json)
+- [`fixtures/manatal-board-slug.json`](./fixtures/manatal-board-slug.json)
+- [`fixtures/manatal-detail.json`](./fixtures/manatal-detail.json)
+- [`fixtures/zoho-json.json`](./fixtures/zoho-json.json)
 
 ```bash
 npm --prefix hub run adapter:test -- smb-ats-full

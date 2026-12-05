@@ -5,7 +5,7 @@ Extracts ArcGIS Hub /api/v3/datasets (with sparse field projection) and /api/sea
 
 - **ID:** `arcgis-hub`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `hub.arcgis.com`, `*.hub.arcgis.com`, `*.opendata.arcgis.com`, `opendata.dc.gov`
@@ -19,13 +19,20 @@ Extracts ArcGIS Hub /api/v3/datasets (with sparse field projection) and /api/sea
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `arcgis-hub#twin-0` | prefix: `/api/v3/datasets` | `legacy/arcgis_hub_json` ([wave3GovFormatArcGISHubJSON](../../../wave3_gov.go#L2044-L2217)) | Migrate me: `already-expressible` — Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON. |
-| `twin` | `arcgis-hub#twin-1` | prefix: `/api/search/v1/` | `legacy/arcgis_hub_json` ([wave3GovFormatArcGISHubJSON](../../../wave3_gov.go#L2044-L2217)) | Migrate me: `already-expressible` — Emits compact GFM table separators (|---|---|) and dual OGC FeatureCollection/JSON:API dataset caps in wave3GovFormatArcGISHubJSON. |
-| `html` | `arcgis-hub` | `*` | `legacy/arcgis_hub_html` ([wave3GovExtractArcGISHubHTML](../../../wave3_gov.go#L2219-L2270)) | Migrate me: `needs-primitive:string-split-join` — Twin-primary adapter (default.json tests ArcGIS Hub API twin); HTML fallback lacks dedicated HTML fixture. |
+| `twin` | `arcgis-hub#twin-0` | prefix: `/api/v3/datasets` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `arcgis-hub#twin-1` | prefix: `/api/search/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `arcgis-hub` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-catalog-titletag.json`](./fixtures/html-catalog-titletag.json)
+- [`fixtures/html-dataset-jsonld.json`](./fixtures/html-dataset-jsonld.json)
+- [`fixtures/html-main-ogtitle.json`](./fixtures/html-main-ogtitle.json)
+- [`fixtures/search-geojson-capped.json`](./fixtures/search-geojson-capped.json)
+- [`fixtures/search-geojson-multi.json`](./fixtures/search-geojson-multi.json)
+- [`fixtures/v3-dataset-single.json`](./fixtures/v3-dataset-single.json)
+- [`fixtures/v3-datasets-list.json`](./fixtures/v3-datasets-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- arcgis-hub

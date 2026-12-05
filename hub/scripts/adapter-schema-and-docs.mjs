@@ -1089,7 +1089,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'dynamicKeyPath', 'nestedSubValues', 'tocHeading',
     'findInArrayLang', 'preferWhere', 'firstNonMatchingKey',
     'embeddedPaths', 'jsonLdPaths', 'allMetaKey', 'metaKeys', 'stripRegexSuffix',
-    'cssText', 'cssAttr', 'cssAllText', 'cssHtmlToMd', 'regexExtract',
+    'cssText', 'cssAttr', 'cssAllText', 'cssHtmlToMd', 'cssHtmlToMdExclude', 'regexExtract',
     'template', 'safeMarkdownTpl', 'whenVars', 'whenAnyVars', 'fallbackVar', 'fallbackTemplate', 'default',
     'subField', 'subFieldsJoin', 'itemWrap', 'join', 'limit', 'defaultArrayJoin', 'domObjectScalar',
     'excludeEquals', 'equalsVar',
@@ -2119,6 +2119,21 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
     if (v.caseInsensitive && v.paths === undefined && v.lenOf === undefined) {
       throw new Error(`${ctxPath}.caseInsensitive ${DSL_V2_SMALL_PRIMITIVE_ERRORS.caseInsensitiveVar}`);
     }
+  }
+  if (v.cssHtmlToMdExclude !== undefined) {
+    // Mirrors internal/extract/dsl/html_exclude.go ValidateCSSHTMLToMdExclude (selector grammar is checked in Go).
+    if (!Array.isArray(v.cssHtmlToMd) || v.cssHtmlToMd.length === 0) {
+      throw new Error(`${ctxPath}.cssHtmlToMdExclude requires cssHtmlToMd`);
+    }
+    const ex = v.cssHtmlToMdExclude;
+    if (!Array.isArray(ex) || ex.length === 0 || ex.length > 16) {
+      throw new Error(`${ctxPath}.cssHtmlToMdExclude must list 1..16 selectors`);
+    }
+    ex.forEach((sel, i) => {
+      if (typeof sel !== 'string' || sel.length === 0 || sel.length > 256) {
+        throw new Error(`${ctxPath}.cssHtmlToMdExclude[${i}] must be 1..256 bytes`);
+      }
+    });
   }
   if (v.lenOf !== undefined) {
     if (typeof v.lenOf !== 'string' || v.lenOf.length === 0 || v.lenOf.length > 256) {

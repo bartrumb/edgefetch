@@ -5,7 +5,7 @@ Extracts product release cycles, EOL dates, LTS windows, and latest versions fro
 
 - **ID:** `endoflife-date`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `endoflife.date`
 
@@ -19,9 +19,9 @@ Extracts product release cycles, EOL dates, LTS windows, and latest versions fro
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `endoflife-date#twin-0` | hosts: `endoflife.date`, prefix: `/api/v1/products/` | `legacy/endoflife_json` ([wave3DevFormatEndOfLifeJSON](../../../wave3_dev_infra.go#L2261-L2382)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays. |
-| `twin` | `endoflife-date#twin-1` | hosts: `endoflife.date`, prefix: `/api/` | `legacy/endoflife_json` ([wave3DevFormatEndOfLifeJSON](../../../wave3_dev_infra.go#L2261-L2382)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on root release cycle arrays. |
-| `twin` | `endoflife-date#twin-2` | hosts: `endoflife.date`, `/{product}` | `legacy/endoflife_json` ([wave3DevFormatEndOfLifeJSON](../../../wave3_dev_infra.go#L2261-L2382)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays. |
+| `twin` | `endoflife-date#twin-0` | hosts: `endoflife.date`, prefix: `/api/v1/products/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `endoflife-date#twin-1` | hosts: `endoflife.date`, prefix: `/api/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `endoflife-date#twin-2` | hosts: `endoflife.date`, `/{product}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `endoflife-date` | hosts: `endoflife.date` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

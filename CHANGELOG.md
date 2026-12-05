@@ -2,6 +2,18 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **`cssHtmlToMdExclude`:** a DSL v2 var option that drops elements matching up to 16 CSS selectors from the `cssHtmlToMd` container before the Markdown conversion. Adapters can keep a broad container such as `main` and still leave out in-page navigation and share bars.
+
+### Changed
+- **`dns_not_found` answers HTTP 422 instead of 502**, on `scrape`, `interact`, single-URL `fetch_url` over MCP, and keyed overflow fetches, in both the Cloudflare hub and the self-hosted hub. An unresolvable domain is a problem with the requested URL, not a hub or gateway fault. The body is unchanged (`outcome`/`error: "dns_not_found"`, `retryable: false`), except that its `status` field is now 422.
+
+### Fixed
+- **Large documents:** a 2xx response whose body is over the size cap (for example a PDF over the 64 MiB streaming limit) is reported as outcome `too_large` with HTTP 413 and `retryable: false`, instead of a generic `error` with HTTP 422. Crawler nodes log it as a warning, not an error. Non-2xx responses over the cap are unchanged.
+- **GAO reports:** product pages no longer start with the site-wide "Jump To" menu and the share bar.
+
 ## [2.8.46] - 2026-12-05
 
 ### Added

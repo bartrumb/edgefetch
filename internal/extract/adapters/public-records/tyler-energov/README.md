@@ -5,7 +5,7 @@ Extracts public permit, plan, and license records from Tyler EnerGov SelfService
 
 - **ID:** `tyler-energov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `energovweb.capecoral.gov`, `energovcss.miamibeachfl.gov`
@@ -19,12 +19,19 @@ Extracts public permit, plan, and license records from Tyler EnerGov SelfService
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `tyler-energov` | prefix: `/EnerGov_Prod/SelfService/api/` \| prefix: `/EnerGovProd/selfservice/api/` \| prefix: `/energovprod/selfservice/api/` | `legacy/tyler_energov_json` ([wave3GovFormatEnerGovJSON](../../../wave3_gov.go#L1592-L1684)) | Migrate me: `already-expressible` — Requires tenant POST/session context on selfservice/api/energov endpoints; no public keyless GET twin fixture available. |
-| `html` | `tyler-energov` | `*` | `legacy/tyler_energov_html` ([wave3GovExtractEnerGovHTML](../../../wave3_gov.go#L1686-L1720)) | Migrate me: `needs-primitive:negative-shell-guard` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `twin` | `tyler-energov` | prefix: `/EnerGov_Prod/SelfService/api/` \| prefix: `/EnerGovProd/selfservice/api/` \| prefix: `/energovprod/selfservice/api/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `tyler-energov` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-entities.json`](./fixtures/api-entities.json)
+- [`fixtures/api-result-entities.json`](./fixtures/api-result-entities.json)
+- [`fixtures/api-result-single.json`](./fixtures/api-result-single.json)
+- [`fixtures/api-results.json`](./fixtures/api-results.json)
+- [`fixtures/api-single-object.json`](./fixtures/api-single-object.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-case-detail-title-fallback.json`](./fixtures/html-case-detail-title-fallback.json)
+- [`fixtures/html-main-fallback.json`](./fixtures/html-main-fallback.json)
 
 ```bash
 npm --prefix hub run adapter:test -- tyler-energov

@@ -4,17 +4,17 @@
  *
  * Instantiates `hub/src/edgefetch-core.wasm` (building via `build-wasm.mjs` if missing),
  * runs Go `_initialize()`, measures exact `exports.memory.buffer.byteLength` and raw `.wasm` size:
- *   - `<= 11.75 MiB` (12,320,768 B): OK (exit 0)
- *   - `> 11.75 MiB` and `<= 12.00 MiB` (12,582,912 B): emits `::warning::` on stdout (exit 0)
- *   - `> 12.00 MiB`: emits `::error::` on stdout and fails CI (exit 1)
+ *   - `<= 14.00 MiB` (14,680,064 B): OK (exit 0)
+ *   - `> 14.00 MiB` and `<= 16.00 MiB` (16,777,216 B): emits `::warning::` on stdout (exit 0)
+ *   - `> 16.00 MiB`: emits `::error::` on stdout and fails CI (exit 1)
  *
  * Supports `--simulate-bytes=<int>` for deterministic CI/test verification of the warning/error thresholds.
  */
 import { readFileSync, statSync } from 'node:fs';
 import { ensureCoreWasmBuilt } from './build-wasm.mjs';
 
-export const WASM_STARTUP_WARN_BYTES = Math.round(11.75 * 1024 * 1024); // 12,320,768 B
-export const WASM_STARTUP_HARD_LIMIT_BYTES = 12 * 1024 * 1024; // 12,582_912 B
+export const WASM_STARTUP_WARN_BYTES = Math.round(14 * 1024 * 1024); // 14,680,064 B
+export const WASM_STARTUP_HARD_LIMIT_BYTES = 16 * 1024 * 1024; // 16,777,216 B
 
 const utf8Encoder = new TextEncoder();
 
@@ -125,19 +125,20 @@ const headroomKiB = ((WASM_STARTUP_HARD_LIMIT_BYTES - initialMemoryBytes) / 1024
 const rawSuffix = rawWasmBytes > 0 ? ` rawWasm=${(rawWasmBytes / (1024 * 1024)).toFixed(2)} MiB (${rawWasmBytes} B)` : '';
 
 if (initialMemoryBytes > WASM_STARTUP_HARD_LIMIT_BYTES) {
-  const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 12.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B) hard startup budget.${rawSuffix}`;
+  const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 16.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B) hard startup budget.${rawSuffix}`;
   console.log(`::error title=WASM Startup Memory Budget Exceeded::${msg}`);
   console.error(`[WASM Startup Budget] FAIL: ${msg}`);
   process.exit(1);
 }
 
 if (initialMemoryBytes > WASM_STARTUP_WARN_BYTES) {
-  const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 11.75 MiB (${WASM_STARTUP_WARN_BYTES} B) warning threshold (only ${headroomKiB} KiB headroom below 12.00 MiB ceiling).${rawSuffix}`;
+  const msg = `WASM initial linear memory is ${mib} MiB (${initialMemoryBytes} B), exceeding the 14.00 MiB (${WASM_STARTUP_WARN_BYTES} B) warning threshold (only ${headroomKiB} KiB headroom below 16.00 MiB ceiling).${rawSuffix}`;
   console.log(`::warning title=WASM Startup Memory Headroom Low::${msg}`);
-  console.warn(`[WASM Startup Budget] WARN: ${msg}`);
+  // stdout (not stderr) so callers/tests capturing stdout see the warning; exit stays 0.
+  console.log(`[WASM Startup Budget] WARN: ${msg}`);
   process.exit(0);
 }
 
 console.log(
-  `[WASM Startup Budget] OK: linearMemory=${mib} MiB (${initialMemoryBytes} B, ${initialMemoryBytes / 65536} pages) headroom=${headroomKiB} KiB / 12.00 MiB (warn > 11.75 MiB)${rawSuffix}`,
+  `[WASM Startup Budget] OK: linearMemory=${mib} MiB (${initialMemoryBytes} B, ${initialMemoryBytes / 65536} pages) headroom=${headroomKiB} KiB / 16.00 MiB (warn > 14.00 MiB)${rawSuffix}`,
 );

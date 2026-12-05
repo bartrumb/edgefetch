@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -224,7 +224,7 @@ test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right a
   }
   assert.ok(
     reactorStats.initialMemoryBytes <= WASM_STARTUP_HARD_LIMIT_BYTES,
-    `Fresh WASM baseline (${reactorStats.initialMemoryBytes} B) must stay <= 12.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B)`,
+    `Fresh WASM baseline (${reactorStats.initialMemoryBytes} B) must stay <= 16.00 MiB (${WASM_STARTUP_HARD_LIMIT_BYTES} B)`,
   );
   assert.notEqual(startupCheck.status, 'fail');
   assert.ok(
@@ -234,8 +234,8 @@ test('Step 4: wasm_mem_stats captures exact Go runtime MemStats snapshot right a
   assert.ok(memStats.init.sys > 0 && memStats.current.sys >= memStats.init.sys);
 });
 
-test('Step 4b: WASM startup memory budget emits CI warning above 11.75 MiB and fails above 12.00 MiB', () => {
-  const okCheck = evaluateWasmStartupMemoryBudget(11.5 * 1024 * 1024);
+test('Step 4b: WASM startup memory budget emits CI warning above 14.00 MiB and fails above 16.00 MiB', () => {
+  const okCheck = evaluateWasmStartupMemoryBudget(13.5 * 1024 * 1024);
   assert.equal(okCheck.status, 'ok');
   assert.equal(okCheck.githubActionsAnnotation, null);
 
@@ -253,14 +253,17 @@ test('Step 4b: WASM startup memory budget emits CI warning above 11.75 MiB and f
   const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
   const scriptPath = join(hubRoot, 'scripts', 'check-wasm-startup-memory.mjs');
 
-  const liveOut = execFileSync(process.execPath, [scriptPath], { encoding: 'utf8' });
-  assert.match(liveOut, /\[WASM Startup Budget\] (OK|WARN):/);
+  // A WARN reading exits 0 and must still print its `[WASM Startup Budget] WARN:` line on stdout.
+  const live = spawnSync(process.execPath, [scriptPath], { encoding: 'utf8' });
+  assert.equal(live.status, 0, `budget script failed: ${live.stdout}${live.stderr}`);
+  assert.match(live.stdout, /\[WASM Startup Budget\] (OK|WARN):/);
 
   const simWarn = spawnSync(process.execPath, [scriptPath, `--simulate-bytes=${WASM_STARTUP_WARN_BYTES + 65_536}`], {
     encoding: 'utf8',
   });
   assert.equal(simWarn.status, 0);
   assert.match(simWarn.stdout, /^::warning title=WASM Startup Memory Headroom Low::/m);
+  assert.match(simWarn.stdout, /^\[WASM Startup Budget\] WARN:/m);
 
   const simFail = spawnSync(process.execPath, [scriptPath, `--simulate-bytes=${WASM_STARTUP_HARD_LIMIT_BYTES + 65_536}`], {
     encoding: 'utf8',

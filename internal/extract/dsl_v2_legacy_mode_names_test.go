@@ -201,12 +201,40 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"accela_html", "public-records/accela-citizen-access", []string{"default.json", "permit-number-only.json", "permit-type-only.json"}},
 		{"tyler_energov_html", "public-records/tyler-energov", []string{"default.json", "html-case-detail-title-fallback.json", "html-main-fallback.json"}},
 		{"arcgis_hub_html", "public-records/arcgis-hub", []string{"html-catalog-titletag.json", "html-dataset-jsonld.json", "html-main-ogtitle.json"}},
+		// DSL v2 batch 9 (PRIMITIVES-RFC P23-P24): the wave2c generic gov / portal HTML fallbacks. These names are
+		// dispatched by the wave2c family runners (wave2cGenericHTMLModeRunner), not the external mode registry.
+		{"airnow_html", "research-health/airnow", []string{"html-page.json"}},
+		{"noaa_ncei_html", "research-health/noaa-ncei-cdo", []string{"html-page.json"}},
+		{"noaa_tides_html", "research-health/noaa-tides-currents", []string{"html-page.json"}},
+		{"epa_echo_html", "research-health/epa-envirofacts-echo", []string{"html-page.json"}},
+		{"nps_html", "public-records/nps", []string{"html-page.json"}},
+		{"openstreetmap_html", "public-records/openstreetmap", []string{"html-page.json"}},
+		{"hrsa_samhsa_html", "research-health/hrsa-samhsa-locator", []string{"html-page.json"}},
+		{"bts_transtats_html", "public-records/bts-transtats", []string{"html-page.json"}},
+		{"cdc_wonder_html", "research-health/cdc-wonder-healthdata", []string{"html-page.json"}},
+		{"cms_data_html", "research-health/cms-data", []string{"html-page.json"}},
+		{"nppes_npi_html", "research-health/nppes-npi", []string{"html-page.json"}},
+		{"transitland_html", "public-records/transitland-gtfs", []string{"html-page.json"}},
+		{"irs_teos_html", "public-records/irs-teos", []string{"html-page.json"}},
+		{"fec_html", "public-records/fec", []string{"html-page.json"}},
+		{"senate_lda_html", "public-records/senate-lda", []string{"html-page.json"}},
+		{"sam_gov_html", "public-records/sam-gov", []string{"html-page.json"}},
+		{"grants_gov_html", "public-records/grants-gov", []string{"html-page.json"}},
+		{"fpds_sam_awards_html", "public-records/fpds-sam-contract-awards", []string{"html-page.json"}},
+		{"treasury_fiscal_html", "finance/treasury-fiscal-data", []string{"html-page.json"}},
+		{"fdic_bankfind_html", "finance/fdic-bankfind", []string{"html-page.json"}},
+		{"cfpb_complaints_html", "finance/cfpb-complaints", []string{"html-page.json"}},
+		{"ncua_html", "finance/ncua-credit-unions", []string{"default.json"}},
+		{"propublica_nonprofit_html", "public-records/propublica-nonprofits", []string{"html-page.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
 			t.Errorf("legacy/%s is no longer a compiled-in HTML mode; manifests that name it would be rejected", tc.mode)
 		}
 		fn := getExternalHTMLModeLazy(tc.mode)
+		if fn == nil {
+			fn = wave2cGenericHTMLModeRunner(tc.mode)
+		}
 		if fn == nil {
 			t.Errorf("%s is not registered", tc.mode)
 			continue
@@ -233,6 +261,27 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 			t.Errorf("%s accepted a challenge page", tc.mode)
 		}
 	}
+}
+
+// wave2cGenericHTMLModeRunner runs a DSL v2 batch 9 wave2c HTML mode through its family runner (the path a
+// `uses: legacy/<mode>` htmlRoute takes in declarative_html.go), or returns nil for other modes.
+func wave2cGenericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
+	switch {
+	case wave2cScienceDSLV2HTMLModes[mode] != "":
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			return wave2cScienceRunHTMLResult(mode, rawHTML, baseURL, extractorID)
+		}
+	case wave2cHTDSLV2HTMLModes[mode] != "":
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			return wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID)
+		}
+	case wave2cMoneyDSLV2HTMLModes[mode] != "":
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			res, _ := RunWave2cMoneyHTMLResult(mode, rawHTML, baseURL, "", nil, extractorID)
+			return res
+		}
+	}
+	return nil
 }
 
 // textModeForTest adapts a text-mode entry (string body) to the table's []byte signature.

@@ -146,5 +146,10 @@ htmlRoutes:
   - id: coveo
     match:
       exactSegments: false
-    uses: legacy/coveo_html
-    justification: "No-op HTML companion placeholder; extraction occurs via platform_twins.go Coveo search upgrade."
+    mode: dsl_v2
+    # Companion no-op (was legacy/coveo_html): the probe guard requires and rejects the same needle, so the
+    # route never emits and the page falls through to the twin upgrades and primary extractors.
+    dslV2:
+      guard: { requireAnyProbe: [ "<" ], rejectAnyProbe: [ "<" ] }
+      source: { kind: html }
+      emit: { titleTemplate: "" }

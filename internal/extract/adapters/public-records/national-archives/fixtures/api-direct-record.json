@@ -1,0 +1,13 @@
+{
+  "adapterId": "national-archives",
+  "mode": "twin",
+  "inputUrl": "https://catalog.archives.gov/api/v2/records/search?naId=1667751",
+  "expectedFetchUrl": "https://catalog.archives.gov/api/v2/records/search?naId=1667751",
+  "mockPayload": "{\"naId\":\"1667751\",\"title\":\"Constitution of the United States\",\"levelOfDescription\":\"Item\",\"recordGroupNumber\":\"11\",\"scopeAndContentNote\":\"The engrossed and signed Constitution.\"}",
+  "expectTitleIncludes": "Constitution of the United States",
+  "expectMarkdownIncludes": [
+    "1667751",
+    "Item"
+  ],
+  "negativeCases": []
+}

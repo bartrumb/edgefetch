@@ -84,6 +84,12 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"dblp_xml", "research-health/dblp", []string{"rec-inproceedings-xml.json", "rec-multi-xml.json"}, func(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatWave3ScholarlyTextDoc(mode, string(raw), params, origURL)
 		}},
+		// DSL v2 batch 3: wave2c IP / archives twins (every route of the adapter now runs its dslV2 spec).
+		{"uspto_tsdr_json", "public-records/uspto-tsdr", []string{"default.json", "multi.json", "serial-only.json", "statusview-invalid-serial.json"}, FormatWave2cIpArchivesJSONDoc},
+		{"national_archives_json", "public-records/national-archives", []string{"api-default.json", "api-search-multi.json", "api-single-no-title.json", "direct-record.json"}, FormatWave2cIpArchivesJSONDoc},
+		{"dpla_json", "public-records/dpla", []string{"default.json", "item-page-item-object.json", "multi.json"}, FormatWave2cIpArchivesJSONDoc},
+		{"uspto_patentsview_json", "public-records/uspto-patentsview", []string{"patentsview-api-single.json", "patentsview-api-multi.json", "default.json", "patents-page-multi-application.json"}, FormatWave2cIpArchivesJSONDoc},
+		{"smithsonian_open_access_json", "public-records/smithsonian-open-access", []string{"content.json", "object-page-default.json", "multi.json"}, FormatWave2cIpArchivesJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

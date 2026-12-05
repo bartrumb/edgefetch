@@ -183,5 +183,10 @@ htmlRoutes:
   - id: bazaarvoice
     match:
       exactSegments: false
-    uses: legacy/bazaarvoice_html
-    justification: "Companion no-op HTML route yielding universalEngine pages to primary storefront extractors."
+    mode: dsl_v2
+    # Companion no-op (was legacy/bazaarvoice_html): the probe guard requires and rejects the same needle, so the
+    # route never emits and the page falls through to the twin upgrades and primary extractors.
+    dslV2:
+      guard: { requireAnyProbe: [ "<" ], rejectAnyProbe: [ "<" ] }
+      source: { kind: html }
+      emit: { titleTemplate: "" }

@@ -263,7 +263,32 @@ var dslV2RoutesWithoutRecordedPayload = map[string]string{
 	"twin:fred":               "excluded from the Phase 1 fixture pass (owned by another workstream)",
 	"twin:ncua-credit-unions": "robots.txt disallows /CreditUnionDetails and /api",
 	"twin:market-quotes-pack": "remaining routes (polygon, tiingo) require API keys",
+	// Companion no-op HTML routes (DSL v2 batch 3): they never emit by design, so no payload can be positive.
+	// TestDSLV2CompanionNoOpHTMLRoutes covers them instead.
+	"html:aem":                  companionNoOpReason,
+	"html:algolia":              companionNoOpReason,
+	"html:bazaarvoice":          companionNoOpReason,
+	"html:bloomreach-discovery": companionNoOpReason,
+	"html:constructor-io":       companionNoOpReason,
+	"html:coveo":                companionNoOpReason,
+	"html:dealer-locator-pack":  companionNoOpReason,
+	"html:judge-me":             companionNoOpReason,
+	"html:klevu":                companionNoOpReason,
+	"html:okendo":               companionNoOpReason,
+	"html:powerreviews":         companionNoOpReason,
+	"html:rebuy-searchanise":    companionNoOpReason,
+	"html:searchspring":         companionNoOpReason,
+	"html:shopify-filter-apps":  companionNoOpReason,
+	"html:small-search":         companionNoOpReason,
+	"html:stamped-loox-junip":   companionNoOpReason,
+	"html:stockist":             companionNoOpReason,
+	"html:storemapper":          companionNoOpReason,
+	"html:storerocket":          companionNoOpReason,
+	"html:yext-locator":         companionNoOpReason,
+	"html:yotpo":                companionNoOpReason,
 }
+
+const companionNoOpReason = "companion no-op HTML route: never emits, so there is no positive payload to record"
 
 // TestAllPureDataRoutesV1ToV2ByteIdentical covers EVERY pure-data route in `compiled.json`, computed with the same
 // rules as `cmd/adapterinv` (so the total must equal `docs/adapters/INVENTORY.json` summary.combinedRoutes.pureData):

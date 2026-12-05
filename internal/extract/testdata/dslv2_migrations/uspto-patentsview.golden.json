@@ -1,0 +1,262 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Thermal Management System for Battery Pack",
+      "author": "Jordan Taylor",
+      "publishedTime": "2022-01-18",
+      "markdown": "# Thermal Management System for Battery Pack\n\n- **Returned**: 1 of 1 records\n\n## Patent Records\n\n| Patent / App | Title | Date | Applicant / Inventor | Status |\n| --- | --- | --- | --- | --- |\n| 11223344 | Thermal Management System for Battery Pack | 2022-01-18 | Example Energy Systems Inc. | Patented Case |",
+      "links": [
+        "https://api.uspto.gov/api/v1/patent/applications/16330077"
+      ],
+      "records": [
+        {
+          "applicationNumber": "16330077",
+          "applicationType": "Utility",
+          "filingDate": "2019-03-14",
+          "firstApplicant": "Example Energy Systems Inc.",
+          "firstInventor": "Jordan Taylor",
+          "grantDate": "2022-01-18",
+          "patentNumber": "11223344",
+          "source": "uspto-patentsview",
+          "status": "Patented Case",
+          "title": "Thermal Management System for Battery Pack",
+          "url": "https://api.uspto.gov/api/v1/patent/applications/16330077"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:odp-unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "multi-application.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPTO Patent Applications",
+      "markdown": "# USPTO Patent Applications\n\n- **Returned**: 2 of 40 records\n\n## Patent Records\n\n| Patent / App | Title | Date | Applicant / Inventor | Status |\n| --- | --- | --- | --- | --- |\n| 17123456 | Modular Solar Racking Bracket | 2021-05-02 | Avery Quinn | Docketed New Case - Ready for Examination |\n| US11223345 | Ornamental Design for a Lamp | 2023-06-20 | Riley Chen | - |",
+      "links": [
+        "https://api.uspto.gov/api/v1/patent/applications/17123456",
+        "https://api.uspto.gov/api/v1/patent/applications/29812345"
+      ],
+      "records": [
+        {
+          "applicationNumber": "17123456",
+          "applicationType": "Utility",
+          "filingDate": "2021-05-02",
+          "firstInventor": "Avery Quinn",
+          "source": "uspto-patentsview",
+          "status": "Docketed New Case - Ready for Examination",
+          "title": "Modular Solar Racking Bracket",
+          "url": "https://api.uspto.gov/api/v1/patent/applications/17123456"
+        },
+        {
+          "applicationNumber": "29812345",
+          "applicationType": "Design",
+          "filingDate": "2022-11-30",
+          "firstInventor": "Riley Chen",
+          "grantDate": "2023-06-20",
+          "patentNumber": "US11223345",
+          "source": "uspto-patentsview",
+          "title": "Ornamental Design for a Lamp",
+          "url": "https://api.uspto.gov/api/v1/patent/applications/29812345"
+        }
+      ],
+      "total": 40,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "patent-page-default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Thermal Management System for Battery Pack",
+      "author": "Jordan Taylor",
+      "publishedTime": "2022-01-18",
+      "markdown": "# Thermal Management System for Battery Pack\n\n- **Returned**: 1 of 1 records\n\n## Patent Records\n\n| Patent / App | Title | Date | Applicant / Inventor | Status |\n| --- | --- | --- | --- | --- |\n| 11223344 | Thermal Management System for Battery Pack | 2022-01-18 | Example Energy Systems Inc. | Patented Case |",
+      "links": [
+        "https://api.uspto.gov/api/v1/patent/applications/16330077"
+      ],
+      "records": [
+        {
+          "applicationNumber": "16330077",
+          "applicationType": "Utility",
+          "filingDate": "2019-03-14",
+          "firstApplicant": "Example Energy Systems Inc.",
+          "firstInventor": "Jordan Taylor",
+          "grantDate": "2022-01-18",
+          "patentNumber": "11223344",
+          "source": "uspto-patentsview",
+          "status": "Patented Case",
+          "title": "Thermal Management System for Battery Pack",
+          "url": "https://api.uspto.gov/api/v1/patent/applications/16330077"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "patent-page-default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "patent-page-default.json",
+    "case": "negative:odp-unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "patent-page-default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "patent-page-default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "patent-page-default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "patents-page-multi-application.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPTO Patent Applications",
+      "markdown": "# USPTO Patent Applications\n\n- **Returned**: 2 of 40 records\n\n## Patent Records\n\n| Patent / App | Title | Date | Applicant / Inventor | Status |\n| --- | --- | --- | --- | --- |\n| 17123456 | Modular Solar Racking Bracket | 2021-05-02 | Avery Quinn | Docketed New Case - Ready for Examination |\n| US11223345 | Ornamental Design for a Lamp | 2023-06-20 | Riley Chen | - |",
+      "links": [
+        "https://api.uspto.gov/api/v1/patent/applications/17123456",
+        "https://api.uspto.gov/api/v1/patent/applications/29812345"
+      ],
+      "records": [
+        {
+          "applicationNumber": "17123456",
+          "applicationType": "Utility",
+          "filingDate": "2021-05-02",
+          "firstInventor": "Avery Quinn",
+          "source": "uspto-patentsview",
+          "status": "Docketed New Case - Ready for Examination",
+          "title": "Modular Solar Racking Bracket",
+          "url": "https://api.uspto.gov/api/v1/patent/applications/17123456"
+        },
+        {
+          "applicationNumber": "29812345",
+          "applicationType": "Design",
+          "filingDate": "2022-11-30",
+          "firstInventor": "Riley Chen",
+          "grantDate": "2023-06-20",
+          "patentNumber": "US11223345",
+          "source": "uspto-patentsview",
+          "title": "Ornamental Design for a Lamp",
+          "url": "https://api.uspto.gov/api/v1/patent/applications/29812345"
+        }
+      ],
+      "total": 40,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "patentsview-api-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USPTO PatentsView Results",
+      "markdown": "# USPTO PatentsView Results\n\n- **Returned**: 2 of 40 patents\n\n## Patents\n\n| Patent ID | Title | Date | Assignee / Inventor |\n| --- | --- | --- | --- |\n| 10000001 | Solar Panel Mount | 2021-03-04 | Example Solar Inc. |\n| 10000003 | Single Axis Tracker | 2021-07-08 | Alan Turing |",
+      "links": [
+        "https://api.patentsview.org/api/v1/patent/?q=solar"
+      ],
+      "records": [
+        {
+          "assignee": "Example Solar Inc.",
+          "firstInventor": "Grace Hopper",
+          "grantDate": "2021-03-04",
+          "patentNumber": "10000001",
+          "source": "uspto-patentsview",
+          "title": "Solar Panel Mount"
+        },
+        {
+          "firstInventor": "Alan Turing",
+          "grantDate": "2021-07-08",
+          "patentNumber": "10000003",
+          "source": "uspto-patentsview",
+          "title": "Single Axis Tracker"
+        }
+      ],
+      "total": 40,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "patentsview-api-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Optical Sensor Array",
+      "description": "An optical sensor array with [bracketed] reference marks and a *wide* aperture.",
+      "publishedTime": "2022-01-11",
+      "markdown": "# Optical Sensor Array\n\n- **Returned**: 1 of 1 patents\n\n## Patents\n\n| Patent ID | Title | Date | Assignee / Inventor |\n| --- | --- | --- | --- |\n| 11223344 | Optical Sensor Array | 2022-01-11 | Optics Corp |\n\n## Abstract\n\nAn optical sensor array with \\[bracketed\\] reference marks and a *wide* aperture.",
+      "links": [
+        "https://api.patentsview.org/api/v1/patent/?q=11223344"
+      ],
+      "records": [
+        {
+          "abstract": "An optical sensor array with [bracketed] reference marks and a *wide* aperture.",
+          "assignee": "Optics Corp",
+          "firstInventor": "Ada Lovelace",
+          "grantDate": "2022-01-11",
+          "patentNumber": "11223344",
+          "source": "uspto-patentsview",
+          "title": "Optical Sensor Array"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "patentsview-api-single.json",
+    "case": "negative:empty-patents",
+    "ok": false
+  }
+]

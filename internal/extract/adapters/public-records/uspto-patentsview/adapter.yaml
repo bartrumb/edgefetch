@@ -170,8 +170,238 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/uspto_patentsview_json
-    justification: "Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures."
+    # Legacy uspto_patentsview_json dispatch order: an ODP application bag first, then a PatentsView patents[] list.
+    dslV2:
+      variants:
+        # Open Data Portal application bag (the api.uspto.gov route's spec).
+        - when: { isArray: patentFileWrapperDataBag }
+          extract:
+            guard:
+              rejectJsonError: true
+            source:
+              kind: json
+            vars:
+              bagLen: { paths: [ patentFileWrapperDataBag ], format: array_len }
+              firstTitle:
+                paths: [ patentFileWrapperDataBag.0.applicationMetaData.inventionTitle ]
+                steps: [ { op: stripTags }, { op: trim } ]
+                sliceMax: 240
+              firstApp:
+                paths: [ patentFileWrapperDataBag.0.applicationNumberText, patentFileWrapperDataBag.0.applicationNumber ]
+                steps:
+                  - { op: stripTags }
+                  - { op: replaceLiteral, from: ",", to: "" }
+                  - { op: replaceLiteral, from: " ", to: "" }
+                  - { op: replaceLiteral, from: "-", to: "" }
+                  - { op: case, case: upper }
+                trim: true
+                sliceMax: 32
+              firstAppTitle: { template: "USPTO Application {firstApp}", whenVars: [ firstApp ] }
+              genericTitle: { literal: "USPTO Patent Applications" }
+              # Legacy titles (and sets author / publishedTime from) the record only when exactly one is returned.
+              docTitle:
+                coalesceVars: [ firstTitle, firstAppTitle, genericTitle ]
+                steps:
+                  - { op: when, when: { var: bagLen, op: equals, value: "1" }, else: "USPTO Patent Applications" }
+              firstInventor:
+                paths: [ patentFileWrapperDataBag.0.applicationMetaData.firstInventorName, patentFileWrapperDataBag.0.applicationMetaData.inventorBag.0.inventorNameText ]
+                steps: [ { op: stripTags }, { op: trim } ]
+                sliceMax: 120
+              firstGrant:
+                paths: [ patentFileWrapperDataBag.0.applicationMetaData.grantDate ]
+                steps:
+                  - { op: split, sep: "T", index: 0 }
+                  - { op: split, sep: " ", index: 0 }
+                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+              firstFiling:
+                paths: [ patentFileWrapperDataBag.0.applicationMetaData.filingDate, patentFileWrapperDataBag.0.filingDate ]
+                steps:
+                  - { op: split, sep: "T", index: 0 }
+                  - { op: split, sep: " ", index: 0 }
+                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+              author:
+                coalesceVars: [ firstInventor ]
+                steps:
+                  - { op: when, when: { var: bagLen, op: equals, value: "1" }, else: "" }
+              pubDate:
+                coalesceVars: [ firstGrant, firstFiling ]
+                steps:
+                  - { op: when, when: { var: bagLen, op: equals, value: "1" }, else: "" }
+            emit:
+              titleTemplate: "{docTitle}"
+              authorVar: author
+              publishedTimeVar: pubDate
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} records"
+              sections:
+                - heading: Patent Records
+                  arrayPath: patentFileWrapperDataBag
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  collectLinkVars: [ url ]
+                  itemVars:
+                    appNum:
+                      paths: [ applicationNumberText, applicationNumber ]
+                      steps:
+                        - { op: stripTags }
+                        - { op: replaceLiteral, from: ",", to: "" }
+                        - { op: replaceLiteral, from: " ", to: "" }
+                        - { op: replaceLiteral, from: "-", to: "" }
+                        - { op: case, case: upper }
+                      trim: true
+                      sliceMax: 32
+                    patNum:
+                      paths: [ applicationMetaData.patentNumber ]
+                      steps:
+                        - { op: stripTags }
+                        - { op: replaceLiteral, from: ",", to: "" }
+                        - { op: replaceLiteral, from: " ", to: "" }
+                        - { op: replaceLiteral, from: "-", to: "" }
+                        - { op: case, case: upper }
+                      trim: true
+                      sliceMax: 32
+                    title: { paths: [ applicationMetaData.inventionTitle ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+                    appType: { paths: [ applicationMetaData.applicationTypeLabelName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    status: { paths: [ applicationMetaData.applicationStatusDescriptionText ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                    filingDate:
+                      paths: [ applicationMetaData.filingDate, filingDate ]
+                      steps:
+                        - { op: split, sep: "T", index: 0 }
+                        - { op: split, sep: " ", index: 0 }
+                        - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+                    grantDate:
+                      paths: [ applicationMetaData.grantDate ]
+                      steps:
+                        - { op: split, sep: "T", index: 0 }
+                        - { op: split, sep: " ", index: 0 }
+                        - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+                    inventor:
+                      paths: [ applicationMetaData.firstInventorName, applicationMetaData.inventorBag.0.inventorNameText ]
+                      steps: [ { op: stripTags }, { op: trim } ]
+                      sliceMax: 120
+                    applicant: { paths: [ applicationMetaData.firstApplicantName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+                    url: { template: "https://api.uspto.gov/api/v1/patent/applications/{appNum}", whenVars: [ appNum ] }
+                    hasRow: { coalesceVars: [ title, appNum, patNum ] }
+                    idCell: { coalesceVars: [ patNum, appNum ] }
+                    dateCell: { coalesceVars: [ grantDate, filingDate ] }
+                    whoCell: { coalesceVars: [ applicant, inventor ] }
+                  columns:
+                    - { header: Patent / App, template: "{idCell}" }
+                    - { header: Title, template: "{title}" }
+                    - { header: Date, template: "{dateCell}" }
+                    - { header: Applicant / Inventor, template: "{whoCell}" }
+                    - { header: Status, template: "{status}" }
+                  recordFields:
+                    source: uspto-patentsview
+                    applicationNumber: "{appNum}"
+                    url: "{url}"
+                    patentNumber: "{patNum}"
+                    title: "{title}"
+                    applicationType: "{appType}"
+                    status: "{status}"
+                    filingDate: "{filingDate}"
+                    grantDate: "{grantDate}"
+                    firstInventor: "{inventor}"
+                    firstApplicant: "{applicant}"
+              pagination: { totalFromCollection: true, totalPath: count, cursorMode: offset }
+        # Legacy PatentsView `patents[]` list. Title, date and abstract come from the record only when exactly one
+        # survives; the abstract is kept only when the source list has one entry.
+        - when: { nonEmptyArray: patents }
+          extract:
+            guard: { rejectJsonError: true }
+            source: { kind: json }
+            collections:
+              pats:
+                arrayPath: patents
+                filter:
+                  any:
+                    - { field: patent_id, op: truthy }
+                    - { field: patent_number, op: truthy }
+                    - { field: patent_title, op: truthy }
+            vars:
+              rawLen: { paths: [ patents ], format: array_len }
+              keptLen: { lenOf: pats }
+              t0: { paths: [ pats.0.patent_title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+              d0:
+                paths: [ pats.0.patent_date ]
+                steps:
+                  - { op: split, sep: "T", index: 0 }
+                  - { op: split, sep: " ", index: 0 }
+                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+              docTitle:
+                coalesceVars: [ t0 ]
+                default: "USPTO PatentsView Results"
+                steps:
+                  - { op: when, when: { var: keptLen, op: equals, value: "1" }, else: "USPTO PatentsView Results" }
+              pubDate: { coalesceVars: [ d0 ], steps: [ { op: when, when: { var: keptLen, op: equals, value: "1" }, else: "" } ] }
+              desc:
+                paths: [ patents.0.patent_abstract ]
+                steps:
+                  - { op: stripTags }
+                  - { op: trim }
+                  - { op: when, when: { var: rawLen, op: equals, value: "1" }, else: "" }
+                sliceMax: 500
+              requestLink: { template: "{requestUrl}" }
+            emit:
+              titleTemplate: "{docTitle}"
+              descriptionVar: desc
+              publishedTimeVar: pubDate
+              bullets:
+                - label: Returned
+                  template: "{_returned} of {_total} patents"
+              sections:
+                - heading: Patents
+                  arrayPath: patents
+                  limit: 25
+                  failIfEmptyRows: true
+                  requireItemVar: hasRow
+                  itemVars:
+                    patID:
+                      paths: [ patent_id, patent_number ]
+                      steps:
+                        - { op: stripTags }
+                        - { op: replaceLiteral, from: ",", to: "" }
+                        - { op: replaceLiteral, from: " ", to: "" }
+                        - { op: replaceLiteral, from: "-", to: "" }
+                        - { op: case, case: upper }
+                        - { op: regex, pattern: '^(?:[A-Z]{2})?[0-9]{4,12}[A-Z0-9]{0,4}$' }
+                      trim: true
+                      sliceMax: 32
+                    title: { paths: [ patent_title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+                    date:
+                      paths: [ patent_date ]
+                      steps:
+                        - { op: split, sep: "T", index: 0 }
+                        - { op: split, sep: " ", index: 0 }
+                        - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+                    fa: { paths: [ inventors.0.inventor_name_first ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
+                    la: { paths: [ inventors.0.inventor_name_last ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
+                    fb: { paths: [ inventors.0.inventor_first_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
+                    lb: { paths: [ inventors.0.inventor_last_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 60 }
+                    invA: { template: "{fa} {la}", trim: true }
+                    invB: { template: "{fb} {lb}", trim: true }
+                    inventor: { coalesceVars: [ invA, invB ] }
+                    assignee: { paths: [ assignees.0.assignee_organization ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+                    hasRow: { coalesceVars: [ patID, title ] }
+                    whoCell: { coalesceVars: [ assignee, inventor ] }
+                  columns:
+                    - { header: Patent ID, template: "{patID}" }
+                    - { header: Title, template: "{title}" }
+                    - { header: Date, template: "{date}" }
+                    - { header: Assignee / Inventor, template: "{whoCell}" }
+                  recordFields:
+                    source: uspto-patentsview
+                    patentNumber: "{patID}"
+                    title: "{title}"
+                    grantDate: "{date}"
+                    firstInventor: "{inventor}"
+                    assignee: "{assignee}"
+                    abstract: "{desc}"
+                - { heading: Abstract, textVar: desc, whenVar: desc }
+              linksVars: [ requestLink ]
+              pagination: { totalFromCollection: true, totalPath: total_patent_count, cursorMode: offset }
 
   - match:
       hosts:
@@ -192,8 +422,138 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/uspto_patentsview_json
-    justification: "Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures."
+    # Same spec as the api.uspto.gov route: this twin fetches the ODP application search.
+    dslV2:
+      guard:
+        rejectJsonError: true
+      source:
+        kind: json
+      vars:
+        bagLen: { paths: [ patentFileWrapperDataBag ], format: array_len }
+        firstTitle:
+          paths: [ patentFileWrapperDataBag.0.applicationMetaData.inventionTitle ]
+          steps: [ { op: stripTags }, { op: trim } ]
+          sliceMax: 240
+        firstApp:
+          paths: [ patentFileWrapperDataBag.0.applicationNumberText, patentFileWrapperDataBag.0.applicationNumber ]
+          steps:
+            - { op: stripTags }
+            - { op: replaceLiteral, from: ",", to: "" }
+            - { op: replaceLiteral, from: " ", to: "" }
+            - { op: replaceLiteral, from: "-", to: "" }
+            - { op: case, case: upper }
+          trim: true
+          sliceMax: 32
+        firstAppTitle: { template: "USPTO Application {firstApp}", whenVars: [ firstApp ] }
+        genericTitle: { literal: "USPTO Patent Applications" }
+        # Legacy titles (and sets author / publishedTime from) the record only when exactly one is returned.
+        docTitle:
+          coalesceVars: [ firstTitle, firstAppTitle, genericTitle ]
+          steps:
+            - { op: when, when: { var: bagLen, op: equals, value: "1" }, else: "USPTO Patent Applications" }
+        firstInventor:
+          paths: [ patentFileWrapperDataBag.0.applicationMetaData.firstInventorName, patentFileWrapperDataBag.0.applicationMetaData.inventorBag.0.inventorNameText ]
+          steps: [ { op: stripTags }, { op: trim } ]
+          sliceMax: 120
+        firstGrant:
+          paths: [ patentFileWrapperDataBag.0.applicationMetaData.grantDate ]
+          steps:
+            - { op: split, sep: "T", index: 0 }
+            - { op: split, sep: " ", index: 0 }
+            - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+        firstFiling:
+          paths: [ patentFileWrapperDataBag.0.applicationMetaData.filingDate, patentFileWrapperDataBag.0.filingDate ]
+          steps:
+            - { op: split, sep: "T", index: 0 }
+            - { op: split, sep: " ", index: 0 }
+            - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+        author:
+          coalesceVars: [ firstInventor ]
+          steps:
+            - { op: when, when: { var: bagLen, op: equals, value: "1" }, else: "" }
+        pubDate:
+          coalesceVars: [ firstGrant, firstFiling ]
+          steps:
+            - { op: when, when: { var: bagLen, op: equals, value: "1" }, else: "" }
+      emit:
+        titleTemplate: "{docTitle}"
+        authorVar: author
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Returned
+            template: "{_returned} of {_total} records"
+        sections:
+          - heading: Patent Records
+            arrayPath: patentFileWrapperDataBag
+            limit: 25
+            failIfEmptyRows: true
+            requireItemVar: hasRow
+            collectLinkVars: [ url ]
+            itemVars:
+              appNum:
+                paths: [ applicationNumberText, applicationNumber ]
+                steps:
+                  - { op: stripTags }
+                  - { op: replaceLiteral, from: ",", to: "" }
+                  - { op: replaceLiteral, from: " ", to: "" }
+                  - { op: replaceLiteral, from: "-", to: "" }
+                  - { op: case, case: upper }
+                trim: true
+                sliceMax: 32
+              patNum:
+                paths: [ applicationMetaData.patentNumber ]
+                steps:
+                  - { op: stripTags }
+                  - { op: replaceLiteral, from: ",", to: "" }
+                  - { op: replaceLiteral, from: " ", to: "" }
+                  - { op: replaceLiteral, from: "-", to: "" }
+                  - { op: case, case: upper }
+                trim: true
+                sliceMax: 32
+              title: { paths: [ applicationMetaData.inventionTitle ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+              appType: { paths: [ applicationMetaData.applicationTypeLabelName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              status: { paths: [ applicationMetaData.applicationStatusDescriptionText ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              filingDate:
+                paths: [ applicationMetaData.filingDate, filingDate ]
+                steps:
+                  - { op: split, sep: "T", index: 0 }
+                  - { op: split, sep: " ", index: 0 }
+                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+              grantDate:
+                paths: [ applicationMetaData.grantDate ]
+                steps:
+                  - { op: split, sep: "T", index: 0 }
+                  - { op: split, sep: " ", index: 0 }
+                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+              inventor:
+                paths: [ applicationMetaData.firstInventorName, applicationMetaData.inventorBag.0.inventorNameText ]
+                steps: [ { op: stripTags }, { op: trim } ]
+                sliceMax: 120
+              applicant: { paths: [ applicationMetaData.firstApplicantName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+              url: { template: "https://api.uspto.gov/api/v1/patent/applications/{appNum}", whenVars: [ appNum ] }
+              hasRow: { coalesceVars: [ title, appNum, patNum ] }
+              idCell: { coalesceVars: [ patNum, appNum ] }
+              dateCell: { coalesceVars: [ grantDate, filingDate ] }
+              whoCell: { coalesceVars: [ applicant, inventor ] }
+            columns:
+              - { header: Patent / App, template: "{idCell}" }
+              - { header: Title, template: "{title}" }
+              - { header: Date, template: "{dateCell}" }
+              - { header: Applicant / Inventor, template: "{whoCell}" }
+              - { header: Status, template: "{status}" }
+            recordFields:
+              source: uspto-patentsview
+              applicationNumber: "{appNum}"
+              url: "{url}"
+              patentNumber: "{patNum}"
+              title: "{title}"
+              applicationType: "{appType}"
+              status: "{status}"
+              filingDate: "{filingDate}"
+              grantDate: "{grantDate}"
+              firstInventor: "{inventor}"
+              firstApplicant: "{applicant}"
+        pagination: { totalFromCollection: true, totalPath: count, cursorMode: offset }
 
   - match:
       hosts:
@@ -214,8 +574,138 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/uspto_patentsview_json
-    justification: "Requires PatentsView API key across 4 patent/inventor/assignee/cpc endpoints; 3 routes lack committed twin fixtures."
+    # Same spec as the api.uspto.gov route: this twin fetches the ODP application search.
+    dslV2:
+      guard:
+        rejectJsonError: true
+      source:
+        kind: json
+      vars:
+        bagLen: { paths: [ patentFileWrapperDataBag ], format: array_len }
+        firstTitle:
+          paths: [ patentFileWrapperDataBag.0.applicationMetaData.inventionTitle ]
+          steps: [ { op: stripTags }, { op: trim } ]
+          sliceMax: 240
+        firstApp:
+          paths: [ patentFileWrapperDataBag.0.applicationNumberText, patentFileWrapperDataBag.0.applicationNumber ]
+          steps:
+            - { op: stripTags }
+            - { op: replaceLiteral, from: ",", to: "" }
+            - { op: replaceLiteral, from: " ", to: "" }
+            - { op: replaceLiteral, from: "-", to: "" }
+            - { op: case, case: upper }
+          trim: true
+          sliceMax: 32
+        firstAppTitle: { template: "USPTO Application {firstApp}", whenVars: [ firstApp ] }
+        genericTitle: { literal: "USPTO Patent Applications" }
+        # Legacy titles (and sets author / publishedTime from) the record only when exactly one is returned.
+        docTitle:
+          coalesceVars: [ firstTitle, firstAppTitle, genericTitle ]
+          steps:
+            - { op: when, when: { var: bagLen, op: equals, value: "1" }, else: "USPTO Patent Applications" }
+        firstInventor:
+          paths: [ patentFileWrapperDataBag.0.applicationMetaData.firstInventorName, patentFileWrapperDataBag.0.applicationMetaData.inventorBag.0.inventorNameText ]
+          steps: [ { op: stripTags }, { op: trim } ]
+          sliceMax: 120
+        firstGrant:
+          paths: [ patentFileWrapperDataBag.0.applicationMetaData.grantDate ]
+          steps:
+            - { op: split, sep: "T", index: 0 }
+            - { op: split, sep: " ", index: 0 }
+            - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+        firstFiling:
+          paths: [ patentFileWrapperDataBag.0.applicationMetaData.filingDate, patentFileWrapperDataBag.0.filingDate ]
+          steps:
+            - { op: split, sep: "T", index: 0 }
+            - { op: split, sep: " ", index: 0 }
+            - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+        author:
+          coalesceVars: [ firstInventor ]
+          steps:
+            - { op: when, when: { var: bagLen, op: equals, value: "1" }, else: "" }
+        pubDate:
+          coalesceVars: [ firstGrant, firstFiling ]
+          steps:
+            - { op: when, when: { var: bagLen, op: equals, value: "1" }, else: "" }
+      emit:
+        titleTemplate: "{docTitle}"
+        authorVar: author
+        publishedTimeVar: pubDate
+        bullets:
+          - label: Returned
+            template: "{_returned} of {_total} records"
+        sections:
+          - heading: Patent Records
+            arrayPath: patentFileWrapperDataBag
+            limit: 25
+            failIfEmptyRows: true
+            requireItemVar: hasRow
+            collectLinkVars: [ url ]
+            itemVars:
+              appNum:
+                paths: [ applicationNumberText, applicationNumber ]
+                steps:
+                  - { op: stripTags }
+                  - { op: replaceLiteral, from: ",", to: "" }
+                  - { op: replaceLiteral, from: " ", to: "" }
+                  - { op: replaceLiteral, from: "-", to: "" }
+                  - { op: case, case: upper }
+                trim: true
+                sliceMax: 32
+              patNum:
+                paths: [ applicationMetaData.patentNumber ]
+                steps:
+                  - { op: stripTags }
+                  - { op: replaceLiteral, from: ",", to: "" }
+                  - { op: replaceLiteral, from: " ", to: "" }
+                  - { op: replaceLiteral, from: "-", to: "" }
+                  - { op: case, case: upper }
+                trim: true
+                sliceMax: 32
+              title: { paths: [ applicationMetaData.inventionTitle ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+              appType: { paths: [ applicationMetaData.applicationTypeLabelName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+              status: { paths: [ applicationMetaData.applicationStatusDescriptionText ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+              filingDate:
+                paths: [ applicationMetaData.filingDate, filingDate ]
+                steps:
+                  - { op: split, sep: "T", index: 0 }
+                  - { op: split, sep: " ", index: 0 }
+                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+              grantDate:
+                paths: [ applicationMetaData.grantDate ]
+                steps:
+                  - { op: split, sep: "T", index: 0 }
+                  - { op: split, sep: " ", index: 0 }
+                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDate } }
+              inventor:
+                paths: [ applicationMetaData.firstInventorName, applicationMetaData.inventorBag.0.inventorNameText ]
+                steps: [ { op: stripTags }, { op: trim } ]
+                sliceMax: 120
+              applicant: { paths: [ applicationMetaData.firstApplicantName ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
+              url: { template: "https://api.uspto.gov/api/v1/patent/applications/{appNum}", whenVars: [ appNum ] }
+              hasRow: { coalesceVars: [ title, appNum, patNum ] }
+              idCell: { coalesceVars: [ patNum, appNum ] }
+              dateCell: { coalesceVars: [ grantDate, filingDate ] }
+              whoCell: { coalesceVars: [ applicant, inventor ] }
+            columns:
+              - { header: Patent / App, template: "{idCell}" }
+              - { header: Title, template: "{title}" }
+              - { header: Date, template: "{dateCell}" }
+              - { header: Applicant / Inventor, template: "{whoCell}" }
+              - { header: Status, template: "{status}" }
+            recordFields:
+              source: uspto-patentsview
+              applicationNumber: "{appNum}"
+              url: "{url}"
+              patentNumber: "{patNum}"
+              title: "{title}"
+              applicationType: "{appType}"
+              status: "{status}"
+              filingDate: "{filingDate}"
+              grantDate: "{grantDate}"
+              firstInventor: "{inventor}"
+              firstApplicant: "{applicant}"
+        pagination: { totalFromCollection: true, totalPath: count, cursorMode: offset }
 
 htmlRoutes:
   - id: uspto-patentsview

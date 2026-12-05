@@ -15,6 +15,13 @@ import (
 //
 // Regenerate only on purpose: UPDATE_DSLV2_MIGRATION_GOLDEN=1 go test ./internal/extract -run TestDSLV2MigrationGolden
 var dslV2MigrationGoldenAdapters = []string{
+	// P11 line readers (CSV/TSV `delimited` header projection, `text.mode: lines | keyValue`)
+	"developer/cisa-kev",
+	"developer/exploit-db",
+	"public-records/everycrsreport",
+	"developer/security-txt",
+	"developer/javadoc-dokka",
+	"research-health/cms-price-transparency",
 	// P7 data-driven columns (`autoColumns`: labels map + first-row keys, union of the first rows' keys)
 	"finance/treasury-fiscal-data",
 	"research-health/cms-data",

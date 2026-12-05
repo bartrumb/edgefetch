@@ -1,0 +1,231 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Class String",
+      "description": "The String class represents character strings. All string literals in Java programs are implemented as instances of this class.",
+      "markdown": "# Class String\n\n- **Engine**: Javadoc\n- **URL**: https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html\n\n```\npublic final class String extends Object implements Serializable\n```\n\nThe String class represents character strings. All string literals in Java programs are implemented as instances of this class.",
+      "records": [
+        {
+          "engine": "Javadoc",
+          "source": "javadoc-dokka",
+          "title": "Class String",
+          "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "dokka-package-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Dokka package-list (html-v1) (kotlinlang.example.org)",
+      "markdown": "# Dokka package-list (html-v1) (kotlinlang.example.org)\n\n- **Total Packages**: 27\n\n| Module | Package |\n| --- | --- |\n| - | org.example.pkg0 |\n| - | org.example.pkg1 |\n| - | org.example.pkg2 |\n| - | org.example.pkg3 |\n| - | org.example.pkg4 |\n| - | org.example.pkg5 |\n| - | org.example.pkg6 |\n| - | org.example.pkg7 |\n| - | org.example.pkg8 |\n| - | org.example.pkg9 |\n| - | org.example.pkg10 |\n| - | org.example.pkg11 |\n| - | org.example.pkg12 |\n| - | org.example.pkg13 |\n| - | org.example.pkg14 |\n| - | org.example.pkg15 |\n| - | org.example.pkg16 |\n| - | org.example.pkg17 |\n| - | org.example.pkg18 |\n| - | org.example.pkg19 |\n| - | org.example.pkg20 |\n| - | org.example.pkg21 |\n| - | org.example.pkg22 |\n| - | org.example.pkg23 |\n| - | org.example.pkg24 |",
+      "records": [
+        {
+          "package": "org.example.pkg0",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg1",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg2",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg3",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg4",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg5",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg6",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg7",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg8",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg9",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg10",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg11",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg12",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg13",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg14",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg15",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg16",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg17",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg18",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg19",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg20",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg21",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg22",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg23",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.pkg24",
+          "source": "javadoc-dokka"
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "element-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Javadoc element-list (docs.example.org)",
+      "markdown": "# Javadoc element-list (docs.example.org)\n\n- **Total Packages**: 5\n\n| Module | Package |\n| --- | --- |\n| java.base | java.io |\n| java.base | java.lang |\n| java.base | java.lang.invoke |\n| java.sql | java.sql |\n| java.sql | javax.sql |",
+      "records": [
+        {
+          "module": "java.base",
+          "package": "java.io",
+          "source": "javadoc-dokka"
+        },
+        {
+          "module": "java.base",
+          "package": "java.lang",
+          "source": "javadoc-dokka"
+        },
+        {
+          "module": "java.base",
+          "package": "java.lang.invoke",
+          "source": "javadoc-dokka"
+        },
+        {
+          "module": "java.sql",
+          "package": "java.sql",
+          "source": "javadoc-dokka"
+        },
+        {
+          "module": "java.sql",
+          "package": "javax.sql",
+          "source": "javadoc-dokka"
+        }
+      ],
+      "total": 5,
+      "returned": 5,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "element-list.json",
+    "case": "negative:html-shell",
+    "ok": false
+  },
+  {
+    "fixture": "element-list.json",
+    "case": "negative:only-modules",
+    "ok": false
+  },
+  {
+    "fixture": "element-list.json",
+    "case": "negative:blank",
+    "ok": false
+  },
+  {
+    "fixture": "package-list-plain.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Javadoc element-list (javadoc.example.com)",
+      "markdown": "# Javadoc element-list (javadoc.example.com)\n\n- **Total Packages**: 2\n\n| Module | Package |\n| --- | --- |\n| - | org.example |\n| - | org.example.util |",
+      "records": [
+        {
+          "package": "org.example",
+          "source": "javadoc-dokka"
+        },
+        {
+          "package": "org.example.util",
+          "source": "javadoc-dokka"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

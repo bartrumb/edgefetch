@@ -1,0 +1,30 @@
+{
+  "adapterId": "cms-price-transparency",
+  "mode": "twin",
+  "inputUrl": "https://hospital.example.org/cms-hpt.txt",
+  "expectedFetchUrl": "https://hospital.example.org/cms-hpt.txt",
+  "mockPayload": "# CMS HPT index\r\nlocation-name: Main Campus [North]\r\nsource-page-url: https://hospital.example.org/pricing\r\nmrf-url: https://hospital.example.org/files/123_main_standardcharges.json\r\ncontact-name: Revenue Integrity\r\ncontact-email: price@hospital.example.org\r\nlast-updated: 2026-01-15\r\n\r\nLocation-Name: West Clinic\r\nmrf-url: http://insecure.example.org/west.csv\r\ncontact-email:\r\nlocation-name: East Clinic\r\nhospital-name: East Hospital\r\nmrf-url: /relative/east.json\r\nsource-page-url: https://hospital.example.org/pricing\r\nunknown-key: ignored\r\n\r\ncontact-name: Orphan Contact\r\ncontact-email: orphan@example.org\r\n\r\n",
+  "expectTitleIncludes": "CMS HPT Index",
+  "expectMarkdownIncludes": [
+    "Main Campus",
+    "West Clinic",
+    "East Clinic"
+  ],
+  "negativeCases": [
+    {
+      "name": "cloudflare-challenge",
+      "status": 200,
+      "payload": "location-name: X\n<div class=\"cf-turnstile\"></div>\n"
+    },
+    {
+      "name": "no-stanzas",
+      "status": 200,
+      "payload": "# nothing\nfoo: bar\n"
+    },
+    {
+      "name": "contact-only",
+      "status": 200,
+      "payload": "contact-name: A\ncontact-email: a@example.org\n"
+    }
+  ]
+}

@@ -1,0 +1,397 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Stanford Health Care — CMS HPT Index",
+      "markdown": "# Stanford Health Care — CMS HPT Index\n\n- **Locations Listed**: 1\n\n| Location | MRF URL | Source Page | Contact |\n| --- | --- | --- | --- |\n| Stanford Health Care | [MRF](https://stanfordhealthcare.org/content/dam/SHC/patientsandvisitors/pricingtransparency/946174066_stanford-health-care_standardcharges.json) | [Source](https://stanfordhealthcare.org/for-patients-visitors/pricing-transparency.html) | pricetransparency@stanfordhealthcare.org |",
+      "links": [
+        "https://stanfordhealthcare.org/content/dam/SHC/patientsandvisitors/pricingtransparency/946174066_stanford-health-care_standardcharges.json",
+        "https://stanfordhealthcare.org/for-patients-visitors/pricing-transparency.html"
+      ],
+      "records": [
+        {
+          "contactEmail": "pricetransparency@stanfordhealthcare.org",
+          "contactName": "Revenue Integrity",
+          "lastUpdated": "",
+          "locationName": "Stanford Health Care",
+          "mrfUrl": "https://stanfordhealthcare.org/content/dam/SHC/patientsandvisitors/pricingtransparency/946174066_stanford-health-care_standardcharges.json",
+          "sourcePageUrl": "https://stanfordhealthcare.org/for-patients-visitors/pricing-transparency.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:akamai-access-denied",
+    "ok": false
+  },
+  {
+    "fixture": "hpt-hospital-name.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Solo Hospital — CMS HPT Index",
+      "markdown": "# Solo Hospital — CMS HPT Index\n\n- **Locations Listed**: 1\n\n| Location | MRF URL | Source Page | Contact |\n| --- | --- | --- | --- |\n| Solo Hospital | [MRF](https://h.example.org/m.json) | - | - |",
+      "links": [
+        "https://h.example.org/m.json"
+      ],
+      "records": [
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Solo Hospital",
+          "mrfUrl": "https://h.example.org/m.json",
+          "sourcePageUrl": ""
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "hpt-many-locations.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Site 0 — CMS HPT Index",
+      "markdown": "# Site 0 — CMS HPT Index\n\n- **Locations Listed**: 52\n\n| Location | MRF URL | Source Page | Contact |\n| --- | --- | --- | --- |\n| Site 0 | [MRF](https://h.example.org/site0.json) | - | - |\n| Site 1 | [MRF](https://h.example.org/site1.json) | - | - |\n| Site 2 | [MRF](https://h.example.org/site2.json) | - | - |\n| Site 3 | [MRF](https://h.example.org/site3.json) | - | - |\n| Site 4 | [MRF](https://h.example.org/site4.json) | - | - |\n| Site 5 | [MRF](https://h.example.org/site5.json) | - | - |\n| Site 6 | [MRF](https://h.example.org/site6.json) | - | - |\n| Site 7 | [MRF](https://h.example.org/site7.json) | - | - |\n| Site 8 | [MRF](https://h.example.org/site8.json) | - | - |\n| Site 9 | [MRF](https://h.example.org/site9.json) | - | - |\n| Site 10 | [MRF](https://h.example.org/site10.json) | - | - |\n| Site 11 | [MRF](https://h.example.org/site11.json) | - | - |\n| Site 12 | [MRF](https://h.example.org/site12.json) | - | - |\n| Site 13 | [MRF](https://h.example.org/site13.json) | - | - |\n| Site 14 | [MRF](https://h.example.org/site14.json) | - | - |\n| Site 15 | [MRF](https://h.example.org/site15.json) | - | - |\n| Site 16 | [MRF](https://h.example.org/site16.json) | - | - |\n| Site 17 | [MRF](https://h.example.org/site17.json) | - | - |\n| Site 18 | [MRF](https://h.example.org/site18.json) | - | - |\n| Site 19 | [MRF](https://h.example.org/site19.json) | - | - |\n| Site 20 | [MRF](https://h.example.org/site20.json) | - | - |\n| Site 21 | [MRF](https://h.example.org/site21.json) | - | - |\n| Site 22 | [MRF](https://h.example.org/site22.json) | - | - |\n| Site 23 | [MRF](https://h.example.org/site23.json) | - | - |\n| Site 24 | [MRF](https://h.example.org/site24.json) | - | - |\n| Site 25 | [MRF](https://h.example.org/site25.json) | - | - |\n| Site 26 | [MRF](https://h.example.org/site26.json) | - | - |\n| Site 27 | [MRF](https://h.example.org/site27.json) | - | - |\n| Site 28 | [MRF](https://h.example.org/site28.json) | - | - |\n| Site 29 | [MRF](https://h.example.org/site29.json) | - | - |\n| Site 30 | [MRF](https://h.example.org/site30.json) | - | - |\n| Site 31 | [MRF](https://h.example.org/site31.json) | - | - |\n| Site 32 | [MRF](https://h.example.org/site32.json) | - | - |\n| Site 33 | [MRF](https://h.example.org/site33.json) | - | - |\n| Site 34 | [MRF](https://h.example.org/site34.json) | - | - |\n| Site 35 | [MRF](https://h.example.org/site35.json) | - | - |\n| Site 36 | [MRF](https://h.example.org/site36.json) | - | - |\n| Site 37 | [MRF](https://h.example.org/site37.json) | - | - |\n| Site 38 | [MRF](https://h.example.org/site38.json) | - | - |\n| Site 39 | [MRF](https://h.example.org/site39.json) | - | - |\n| Site 40 | [MRF](https://h.example.org/site40.json) | - | - |\n| Site 41 | [MRF](https://h.example.org/site41.json) | - | - |\n| Site 42 | [MRF](https://h.example.org/site42.json) | - | - |\n| Site 43 | [MRF](https://h.example.org/site43.json) | - | - |\n| Site 44 | [MRF](https://h.example.org/site44.json) | - | - |\n| Site 45 | [MRF](https://h.example.org/site45.json) | - | - |\n| Site 46 | [MRF](https://h.example.org/site46.json) | - | - |\n| Site 47 | [MRF](https://h.example.org/site47.json) | - | - |\n| Site 48 | [MRF](https://h.example.org/site48.json) | - | - |\n| Site 49 | [MRF](https://h.example.org/site49.json) | - | - |",
+      "links": [
+        "https://h.example.org/site0.json",
+        "https://h.example.org/site1.json",
+        "https://h.example.org/site2.json",
+        "https://h.example.org/site3.json",
+        "https://h.example.org/site4.json",
+        "https://h.example.org/site5.json",
+        "https://h.example.org/site6.json",
+        "https://h.example.org/site7.json",
+        "https://h.example.org/site8.json",
+        "https://h.example.org/site9.json",
+        "https://h.example.org/site10.json",
+        "https://h.example.org/site11.json",
+        "https://h.example.org/site12.json",
+        "https://h.example.org/site13.json",
+        "https://h.example.org/site14.json",
+        "https://h.example.org/site15.json",
+        "https://h.example.org/site16.json",
+        "https://h.example.org/site17.json",
+        "https://h.example.org/site18.json",
+        "https://h.example.org/site19.json",
+        "https://h.example.org/site20.json",
+        "https://h.example.org/site21.json",
+        "https://h.example.org/site22.json",
+        "https://h.example.org/site23.json",
+        "https://h.example.org/site24.json",
+        "https://h.example.org/site25.json",
+        "https://h.example.org/site26.json",
+        "https://h.example.org/site27.json",
+        "https://h.example.org/site28.json",
+        "https://h.example.org/site29.json",
+        "https://h.example.org/site30.json",
+        "https://h.example.org/site31.json",
+        "https://h.example.org/site32.json",
+        "https://h.example.org/site33.json",
+        "https://h.example.org/site34.json",
+        "https://h.example.org/site35.json",
+        "https://h.example.org/site36.json",
+        "https://h.example.org/site37.json",
+        "https://h.example.org/site38.json",
+        "https://h.example.org/site39.json",
+        "https://h.example.org/site40.json",
+        "https://h.example.org/site41.json",
+        "https://h.example.org/site42.json",
+        "https://h.example.org/site43.json",
+        "https://h.example.org/site44.json",
+        "https://h.example.org/site45.json",
+        "https://h.example.org/site46.json",
+        "https://h.example.org/site47.json",
+        "https://h.example.org/site48.json",
+        "https://h.example.org/site49.json"
+      ],
+      "records": [
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 0",
+          "mrfUrl": "https://h.example.org/site0.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 1",
+          "mrfUrl": "https://h.example.org/site1.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 2",
+          "mrfUrl": "https://h.example.org/site2.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 3",
+          "mrfUrl": "https://h.example.org/site3.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 4",
+          "mrfUrl": "https://h.example.org/site4.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 5",
+          "mrfUrl": "https://h.example.org/site5.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 6",
+          "mrfUrl": "https://h.example.org/site6.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 7",
+          "mrfUrl": "https://h.example.org/site7.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 8",
+          "mrfUrl": "https://h.example.org/site8.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 9",
+          "mrfUrl": "https://h.example.org/site9.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 10",
+          "mrfUrl": "https://h.example.org/site10.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 11",
+          "mrfUrl": "https://h.example.org/site11.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 12",
+          "mrfUrl": "https://h.example.org/site12.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 13",
+          "mrfUrl": "https://h.example.org/site13.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 14",
+          "mrfUrl": "https://h.example.org/site14.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 15",
+          "mrfUrl": "https://h.example.org/site15.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 16",
+          "mrfUrl": "https://h.example.org/site16.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 17",
+          "mrfUrl": "https://h.example.org/site17.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 18",
+          "mrfUrl": "https://h.example.org/site18.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 19",
+          "mrfUrl": "https://h.example.org/site19.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 20",
+          "mrfUrl": "https://h.example.org/site20.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 21",
+          "mrfUrl": "https://h.example.org/site21.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 22",
+          "mrfUrl": "https://h.example.org/site22.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 23",
+          "mrfUrl": "https://h.example.org/site23.json",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "Site 24",
+          "mrfUrl": "https://h.example.org/site24.json",
+          "sourcePageUrl": ""
+        }
+      ],
+      "total": 52,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "hpt-multi-location.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Main Campus [North] — CMS HPT Index",
+      "markdown": "# Main Campus \\[North\\] — CMS HPT Index\n\n- **Locations Listed**: 3\n\n| Location | MRF URL | Source Page | Contact |\n| --- | --- | --- | --- |\n| Main Campus \\[North\\] | [MRF](https://hospital.example.org/files/123_main_standardcharges.json) | [Source](https://hospital.example.org/pricing) | price@hospital.example.org |\n| West Clinic | - | - | - |\n| East Clinic | [MRF](https://hospital.example.org/relative/east.json) | [Source](https://hospital.example.org/pricing) | - |",
+      "links": [
+        "https://hospital.example.org/files/123_main_standardcharges.json",
+        "https://hospital.example.org/pricing",
+        "https://hospital.example.org/relative/east.json"
+      ],
+      "records": [
+        {
+          "contactEmail": "price@hospital.example.org",
+          "contactName": "Revenue Integrity",
+          "lastUpdated": "2026-01-15",
+          "locationName": "Main Campus [North]",
+          "mrfUrl": "https://hospital.example.org/files/123_main_standardcharges.json",
+          "sourcePageUrl": "https://hospital.example.org/pricing"
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "West Clinic",
+          "mrfUrl": "",
+          "sourcePageUrl": ""
+        },
+        {
+          "contactEmail": "",
+          "contactName": "",
+          "lastUpdated": "",
+          "locationName": "East Clinic",
+          "mrfUrl": "https://hospital.example.org/relative/east.json",
+          "sourcePageUrl": "https://hospital.example.org/pricing"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "hpt-multi-location.json",
+    "case": "negative:cloudflare-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "hpt-multi-location.json",
+    "case": "negative:no-stanzas",
+    "ok": false
+  },
+  {
+    "fixture": "hpt-multi-location.json",
+    "case": "negative:contact-only",
+    "ok": false
+  }
+]

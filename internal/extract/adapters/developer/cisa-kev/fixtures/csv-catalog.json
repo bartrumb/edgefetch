@@ -1,0 +1,42 @@
+{
+  "adapterId": "cisa-kev",
+  "mode": "twin",
+  "inputUrl": "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv",
+  "expectedFetchUrl": "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv",
+  "mockPayload": "﻿cveID,vendorProject,product,vulnerabilityName,dateAdded,shortDescription,requiredAction,dueDate,knownRansomwareCampaignUse,notes,cwes\r\nCVE-2024-3094,Tukaani,XZ Utils,Tukaani XZ Utils Embedded Malicious Code Vulnerability,2024-04-01,\"Short, description for CVE-2024-3094.\",Apply mitigations.,2024-04-22,Unknown,https://nvd.nist.gov/vuln/detail/CVE-2024-3094,CWE-787\r\ncve-2024-21762,Fortinet,FortiOS,\"Fortinet FortiOS Out-of-Bound Write [SSL VPN] Vulnerability\",2024-02-09T00:00:00Z,\"Short, description for cve-2024-21762.\",Apply mitigations.,2024-02-16,Known,https://nvd.nist.gov/vuln/detail/cve-2024-21762,CWE-787\r\nNOT-A-CVE,Acme,Widget,Bogus row,2024-01-01,\"Short, description for NOT-A-CVE.\",Apply mitigations.,2024-01-22,Unknown,https://nvd.nist.gov/vuln/detail/NOT-A-CVE,CWE-787\r\nCVE-2023-4966,Citrix,,Citrix NetScaler <b>Bleed</b> Information Disclosure,Oct 18 2023,\"Short, description for CVE-2023-4966.\",Apply mitigations.,,,https://nvd.nist.gov/vuln/detail/CVE-2023-4966,CWE-787\r\n",
+  "expectTitleIncludes": "CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)",
+  "expectMarkdownIncludes": [
+    "CVE-2024-3094",
+    "Tukaani",
+    "CVE-2024-21762",
+    "Citrix"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "header-without-cveid",
+      "status": 200,
+      "payload": "id,vendor,product\n1,Acme,Widget\n"
+    },
+    {
+      "name": "header-only",
+      "status": 200,
+      "payload": "cveID,vendorProject,product,vulnerabilityName,dateAdded,shortDescription,requiredAction,dueDate,knownRansomwareCampaignUse,notes,cwes\n"
+    },
+    {
+      "name": "no-valid-cve-rows",
+      "status": 200,
+      "payload": "cveID,vendorProject,product,vulnerabilityName,dateAdded,shortDescription,requiredAction,dueDate,knownRansomwareCampaignUse,notes,cwes\nNOT-A-CVE,Acme,Widget,Bogus row,2024-01-01,\"Short, description for NOT-A-CVE.\",Apply mitigations.,2024-01-22,Unknown,https://nvd.nist.gov/vuln/detail/NOT-A-CVE,CWE-787\n"
+    },
+    {
+      "name": "cve-filter-miss-no-valid-rows",
+      "status": 200,
+      "inputUrl": "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv?cve=CVE-2099-0001",
+      "payload": "cveID,vendorProject,product,vulnerabilityName,dateAdded,shortDescription,requiredAction,dueDate,knownRansomwareCampaignUse,notes,cwes\nNOT-A-CVE,Acme,Widget,Bogus row,2024-01-01,\"Short, description for NOT-A-CVE.\",Apply mitigations.,2024-01-22,Unknown,https://nvd.nist.gov/vuln/detail/NOT-A-CVE,CWE-787\n"
+    }
+  ]
+}

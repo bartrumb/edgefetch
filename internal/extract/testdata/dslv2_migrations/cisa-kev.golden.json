@@ -1,0 +1,406 @@
+[
+  {
+    "fixture": "csv-catalog.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)",
+      "markdown": "# CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)\n\n- **Total Matching Entries**: 3\n- **Returned**: 3\n\n| CVE | Vendor | Product | Date Added | Due Date | Ransomware |\n| --- | --- | --- | --- | --- | --- |\n| `CVE-2024-3094` | Tukaani | XZ Utils | 2024-04-01 | 2024-04-22 | Unknown |\n| `CVE-2024-21762` | Fortinet | FortiOS | 2024-02-09 | 2024-02-16 | Known |\n| `CVE-2023-4966` | Citrix | - | Oct 18 2023 | - | - |",
+      "records": [
+        {
+          "cveID": "CVE-2024-3094",
+          "dateAdded": "2024-04-01",
+          "dueDate": "2024-04-22",
+          "name": "Tukaani XZ Utils Embedded Malicious Code Vulnerability",
+          "product": "XZ Utils",
+          "vendorProject": "Tukaani"
+        },
+        {
+          "cveID": "CVE-2024-21762",
+          "dateAdded": "2024-02-09",
+          "dueDate": "2024-02-16",
+          "name": "Fortinet FortiOS Out-of-Bound Write [SSL VPN] Vulnerability",
+          "product": "FortiOS",
+          "vendorProject": "Fortinet"
+        },
+        {
+          "cveID": "CVE-2023-4966",
+          "dateAdded": "Oct 18 2023",
+          "dueDate": "",
+          "name": "Citrix NetScaler Bleed Information Disclosure",
+          "product": "",
+          "vendorProject": "Citrix"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "csv-catalog.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "csv-catalog.json",
+    "case": "negative:header-without-cveid",
+    "ok": false
+  },
+  {
+    "fixture": "csv-catalog.json",
+    "case": "negative:header-only",
+    "ok": false
+  },
+  {
+    "fixture": "csv-catalog.json",
+    "case": "negative:no-valid-cve-rows",
+    "ok": false
+  },
+  {
+    "fixture": "csv-catalog.json",
+    "case": "negative:cve-filter-miss-no-valid-rows",
+    "ok": false
+  },
+  {
+    "fixture": "csv-cve-filter-hit.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA KEV — CVE-2024-21762",
+      "markdown": "# CISA KEV — CVE-2024-21762\n\n- **Total Matching Entries**: 1\n- **Returned**: 1\n\n| CVE | Vendor | Product | Date Added | Due Date | Ransomware |\n| --- | --- | --- | --- | --- | --- |\n| `CVE-2024-21762` | Fortinet | FortiOS | 2024-02-09 | 2024-02-16 | Known |",
+      "records": [
+        {
+          "cveID": "CVE-2024-21762",
+          "dateAdded": "2024-02-09",
+          "dueDate": "2024-02-16",
+          "name": "Fortinet FortiOS Out-of-Bound Write [SSL VPN] Vulnerability",
+          "product": "FortiOS",
+          "vendorProject": "Fortinet"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "csv-cve-filter-invalid.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)",
+      "markdown": "# CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)\n\n- **Total Matching Entries**: 2\n- **Returned**: 2\n\n| CVE | Vendor | Product | Date Added | Due Date | Ransomware |\n| --- | --- | --- | --- | --- | --- |\n| `CVE-2024-3094` | Tukaani | XZ Utils | 2024-04-01 | 2024-04-22 | Unknown |\n| `CVE-2024-21762` | Fortinet | FortiOS | 2024-02-09 | 2024-02-16 | Known |",
+      "records": [
+        {
+          "cveID": "CVE-2024-3094",
+          "dateAdded": "2024-04-01",
+          "dueDate": "2024-04-22",
+          "name": "Tukaani XZ Utils Embedded Malicious Code Vulnerability",
+          "product": "XZ Utils",
+          "vendorProject": "Tukaani"
+        },
+        {
+          "cveID": "CVE-2024-21762",
+          "dateAdded": "2024-02-09",
+          "dueDate": "2024-02-16",
+          "name": "Fortinet FortiOS Out-of-Bound Write [SSL VPN] Vulnerability",
+          "product": "FortiOS",
+          "vendorProject": "Fortinet"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "csv-cve-filter-miss.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA KEV — CVE-2099-0001",
+      "markdown": "# CISA KEV — CVE-2099-0001\n\n- **Total Catalog Entries**: 3\n- **Returned**: 0\n\nNo matching KEV entry found for CVE-2099-0001.",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "csv-truncated.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)",
+      "markdown": "# CISA Known Exploited Vulnerabilities (KEV) Catalog (CSV)\n\n- **Total Matching Entries**: 30\n- **Returned**: 25\n\n| CVE | Vendor | Product | Date Added | Due Date | Ransomware |\n| --- | --- | --- | --- | --- | --- |\n| `CVE-2025-1000` | Vendor0 | Product 0 | 2025-01-01 | 2025-02-01 | Unknown |\n| `CVE-2025-1001` | Vendor1 | Product 1 | 2025-01-02 | 2025-02-01 | Known |\n| `CVE-2025-1002` | Vendor2 | Product 2 | 2025-01-03 | 2025-02-01 | Unknown |\n| `CVE-2025-1003` | Vendor3 | Product 3 | 2025-01-04 | 2025-02-01 | Known |\n| `CVE-2025-1004` | Vendor4 | Product 4 | 2025-01-05 | 2025-02-01 | Unknown |\n| `CVE-2025-1005` | Vendor5 | Product 5 | 2025-01-06 | 2025-02-01 | Known |\n| `CVE-2025-1006` | Vendor6 | Product 6 | 2025-01-07 | 2025-02-01 | Unknown |\n| `CVE-2025-1007` | Vendor7 | Product 7 | 2025-01-08 | 2025-02-01 | Known |\n| `CVE-2025-1008` | Vendor8 | Product 8 | 2025-01-09 | 2025-02-01 | Unknown |\n| `CVE-2025-1009` | Vendor9 | Product 9 | 2025-01-10 | 2025-02-01 | Known |\n| `CVE-2025-1010` | Vendor10 | Product 10 | 2025-01-11 | 2025-02-01 | Unknown |\n| `CVE-2025-1011` | Vendor11 | Product 11 | 2025-01-12 | 2025-02-01 | Known |\n| `CVE-2025-1012` | Vendor12 | Product 12 | 2025-01-13 | 2025-02-01 | Unknown |\n| `CVE-2025-1013` | Vendor13 | Product 13 | 2025-01-14 | 2025-02-01 | Known |\n| `CVE-2025-1014` | Vendor14 | Product 14 | 2025-01-15 | 2025-02-01 | Unknown |\n| `CVE-2025-1015` | Vendor15 | Product 15 | 2025-01-16 | 2025-02-01 | Known |\n| `CVE-2025-1016` | Vendor16 | Product 16 | 2025-01-17 | 2025-02-01 | Unknown |\n| `CVE-2025-1017` | Vendor17 | Product 17 | 2025-01-18 | 2025-02-01 | Known |\n| `CVE-2025-1018` | Vendor18 | Product 18 | 2025-01-19 | 2025-02-01 | Unknown |\n| `CVE-2025-1019` | Vendor19 | Product 19 | 2025-01-20 | 2025-02-01 | Known |\n| `CVE-2025-1020` | Vendor20 | Product 20 | 2025-01-21 | 2025-02-01 | Unknown |\n| `CVE-2025-1021` | Vendor21 | Product 21 | 2025-01-22 | 2025-02-01 | Known |\n| `CVE-2025-1022` | Vendor22 | Product 22 | 2025-01-23 | 2025-02-01 | Unknown |\n| `CVE-2025-1023` | Vendor23 | Product 23 | 2025-01-24 | 2025-02-01 | Known |\n| `CVE-2025-1024` | Vendor24 | Product 24 | 2025-01-25 | 2025-02-01 | Unknown |",
+      "records": [
+        {
+          "cveID": "CVE-2025-1000",
+          "dateAdded": "2025-01-01",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 0",
+          "product": "Product 0",
+          "vendorProject": "Vendor0"
+        },
+        {
+          "cveID": "CVE-2025-1001",
+          "dateAdded": "2025-01-02",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 1",
+          "product": "Product 1",
+          "vendorProject": "Vendor1"
+        },
+        {
+          "cveID": "CVE-2025-1002",
+          "dateAdded": "2025-01-03",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 2",
+          "product": "Product 2",
+          "vendorProject": "Vendor2"
+        },
+        {
+          "cveID": "CVE-2025-1003",
+          "dateAdded": "2025-01-04",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 3",
+          "product": "Product 3",
+          "vendorProject": "Vendor3"
+        },
+        {
+          "cveID": "CVE-2025-1004",
+          "dateAdded": "2025-01-05",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 4",
+          "product": "Product 4",
+          "vendorProject": "Vendor4"
+        },
+        {
+          "cveID": "CVE-2025-1005",
+          "dateAdded": "2025-01-06",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 5",
+          "product": "Product 5",
+          "vendorProject": "Vendor5"
+        },
+        {
+          "cveID": "CVE-2025-1006",
+          "dateAdded": "2025-01-07",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 6",
+          "product": "Product 6",
+          "vendorProject": "Vendor6"
+        },
+        {
+          "cveID": "CVE-2025-1007",
+          "dateAdded": "2025-01-08",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 7",
+          "product": "Product 7",
+          "vendorProject": "Vendor7"
+        },
+        {
+          "cveID": "CVE-2025-1008",
+          "dateAdded": "2025-01-09",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 8",
+          "product": "Product 8",
+          "vendorProject": "Vendor8"
+        },
+        {
+          "cveID": "CVE-2025-1009",
+          "dateAdded": "2025-01-10",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 9",
+          "product": "Product 9",
+          "vendorProject": "Vendor9"
+        },
+        {
+          "cveID": "CVE-2025-1010",
+          "dateAdded": "2025-01-11",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 10",
+          "product": "Product 10",
+          "vendorProject": "Vendor10"
+        },
+        {
+          "cveID": "CVE-2025-1011",
+          "dateAdded": "2025-01-12",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 11",
+          "product": "Product 11",
+          "vendorProject": "Vendor11"
+        },
+        {
+          "cveID": "CVE-2025-1012",
+          "dateAdded": "2025-01-13",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 12",
+          "product": "Product 12",
+          "vendorProject": "Vendor12"
+        },
+        {
+          "cveID": "CVE-2025-1013",
+          "dateAdded": "2025-01-14",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 13",
+          "product": "Product 13",
+          "vendorProject": "Vendor13"
+        },
+        {
+          "cveID": "CVE-2025-1014",
+          "dateAdded": "2025-01-15",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 14",
+          "product": "Product 14",
+          "vendorProject": "Vendor14"
+        },
+        {
+          "cveID": "CVE-2025-1015",
+          "dateAdded": "2025-01-16",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 15",
+          "product": "Product 15",
+          "vendorProject": "Vendor15"
+        },
+        {
+          "cveID": "CVE-2025-1016",
+          "dateAdded": "2025-01-17",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 16",
+          "product": "Product 16",
+          "vendorProject": "Vendor16"
+        },
+        {
+          "cveID": "CVE-2025-1017",
+          "dateAdded": "2025-01-18",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 17",
+          "product": "Product 17",
+          "vendorProject": "Vendor17"
+        },
+        {
+          "cveID": "CVE-2025-1018",
+          "dateAdded": "2025-01-19",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 18",
+          "product": "Product 18",
+          "vendorProject": "Vendor18"
+        },
+        {
+          "cveID": "CVE-2025-1019",
+          "dateAdded": "2025-01-20",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 19",
+          "product": "Product 19",
+          "vendorProject": "Vendor19"
+        },
+        {
+          "cveID": "CVE-2025-1020",
+          "dateAdded": "2025-01-21",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 20",
+          "product": "Product 20",
+          "vendorProject": "Vendor20"
+        },
+        {
+          "cveID": "CVE-2025-1021",
+          "dateAdded": "2025-01-22",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 21",
+          "product": "Product 21",
+          "vendorProject": "Vendor21"
+        },
+        {
+          "cveID": "CVE-2025-1022",
+          "dateAdded": "2025-01-23",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 22",
+          "product": "Product 22",
+          "vendorProject": "Vendor22"
+        },
+        {
+          "cveID": "CVE-2025-1023",
+          "dateAdded": "2025-01-24",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 23",
+          "product": "Product 23",
+          "vendorProject": "Vendor23"
+        },
+        {
+          "cveID": "CVE-2025-1024",
+          "dateAdded": "2025-01-25",
+          "dueDate": "2025-02-01",
+          "name": "Vuln 24",
+          "product": "Product 24",
+          "vendorProject": "Vendor24"
+        }
+      ],
+      "total": 30,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA Catalog of Known Exploited Vulnerabilities",
+      "publishedTime": "2026-11-28",
+      "markdown": "# CISA Catalog of Known Exploited Vulnerabilities\n\n- **Catalog Version**: `2026.11.28`\n- **Date Released**: 2026-11-28\n- **Total Catalog Entries**: 1808\n- **Returned**: 2\n\n## Known Exploited Vulnerabilities\n\n| CVE | Vendor | Product | Date Added | Due Date | Ransomware |\n| --- | --- | --- | --- | --- | --- |\n| `CVE-2024-3094` | Tukaani | XZ Utils | 2024-04-01 | 2024-04-22 | Unknown |\n| `CVE-2024-21762` | Fortinet | FortiOS | 2024-02-09 | 2024-02-16 | Known |",
+      "records": [
+        {
+          "cveID": "CVE-2024-3094",
+          "dateAdded": "2024-04-01",
+          "dueDate": "2024-04-22",
+          "knownRansomwareCampaignUse": "Unknown",
+          "name": "Tukaani XZ Utils Embedded Malicious Code Vulnerability",
+          "product": "XZ Utils",
+          "requiredAction": "Apply mitigations per vendor instructions or discontinue use of the product if mitigations are unavailable.",
+          "shortDescription": "XZ Utils contains malicious code in liblzma leading to unauthorized SSH access.",
+          "vendorProject": "Tukaani"
+        },
+        {
+          "cveID": "CVE-2024-21762",
+          "dateAdded": "2024-02-09",
+          "dueDate": "2024-02-16",
+          "knownRansomwareCampaignUse": "Known",
+          "name": "Fortinet FortiOS Out-of-Bound Write Vulnerability",
+          "product": "FortiOS",
+          "requiredAction": "Apply mitigations per vendor instructions.",
+          "shortDescription": "Fortinet FortiOS SSL VPN contains an out-of-bounds write vulnerability.",
+          "vendorProject": "Fortinet"
+        }
+      ],
+      "total": 1808,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-kev-vulnerabilities",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

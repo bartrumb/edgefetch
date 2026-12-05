@@ -1,0 +1,30 @@
+{
+  "adapterId": "wordpress-org-plugins",
+  "mode": "twin",
+  "inputUrl": "https://api.wordpress.org/plugins/info/1.0/akismet.json",
+  "expectedFetchUrl": "https://api.wordpress.org/plugins/info/1.0/akismet.json",
+  "mockPayload": "{\"name\":\"Akismet Anti-spam: Spam Protection\",\"slug\":\"akismet\",\"version\":\"5.6\",\"author\":\"<a href=\\\"https://automattic.com/wordpress-plugins/\\\">Automattic &#8211; Anti-spam Team</a>\",\"author_profile\":\"https://profiles.wordpress.org/automattic/\",\"requires\":\"5.8\",\"tested\":\"6.9\",\"requires_php\":\"7.2\",\"rating\":94,\"num_ratings\":1100,\"active_installs\":6000000,\"last_updated\":\"2026-11-20 3:12pm GMT\",\"added\":\"2005-10-20\",\"homepage\":\"https://akismet.com/\",\"sections\":{\"description\":\"<p>The best anti-spam protection to block spam comments &amp; spam in a contact form.</p>\\n<h4>Major features</h4>\\n<ul><li>Automatically checks all comments</li><li>Moderators can see the number of approved comments</li></ul>\"},\"short_description\":\"The best anti-spam protection.\",\"download_link\":\"https://downloads.wordpress.org/plugin/akismet.5.6.zip\"}",
+  "expectTitleIncludes": "Akismet Anti-spam",
+  "expectMarkdownIncludes": [
+    "`akismet`",
+    "Active Installations",
+    "## Description"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Plugin not found.\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

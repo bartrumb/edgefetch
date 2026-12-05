@@ -1,0 +1,13 @@
+{
+  "adapterId": "gerrit",
+  "mode": "twin",
+  "inputUrl": "https://review.opendev.org/changes/?n=4&q=status:merged",
+  "expectedFetchUrl": "https://review.opendev.org/changes/?n=4&q=status:merged",
+  "mockPayload": ")]}'\n[{\"id\":\"openstack%2Fnova~master~Iaaa0000000000001\",\"project\":\"openstack/nova\",\"branch\":\"master\",\"change_id\":\"Iaaa0000000000001\",\"subject\":\"Fix [scheduler] race in placement\",\"status\":\"MERGED\",\"updated\":\"2026-11-12 08:45:19.000000000\",\"_number\":1010181},{\"project\":\"openstack/neutron\",\"branch\":\"stable/2026.1\",\"subject\":\"Bump requirements | pins\",\"status\":\"NEW\",\"updated\":\"2026-11-13 10:00:00.000000000\",\"_number\":1010190},{\"project\":\"openstack/cinder\",\"status\":\"ABANDONED\"},{\"project\":\"openstack/glance\",\"change_id\":\"Iccc0000000000003\",\"subject\":\"Docs: tweak install guide\",\"_number\":1010200,\"updated\":\"not-a-date\",\"_more_changes\":true}]",
+  "expectTitleIncludes": "Gerrit Changes",
+  "expectMarkdownIncludes": [
+    "openstack/nova",
+    "1010190",
+    "Docs: tweak install guide"
+  ]
+}

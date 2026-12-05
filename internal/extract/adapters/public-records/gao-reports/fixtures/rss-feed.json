@@ -1,0 +1,29 @@
+{
+  "adapterId": "gao-reports",
+  "mode": "twin",
+  "inputUrl": "https://www.gao.gov/rss/reports.xml",
+  "expectedFetchUrl": "https://www.gao.gov/rss/reports.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>GAO Reports &amp; Testimonies</title><link>https://www.gao.gov/</link><description>Recent GAO products</description><item><title>Federal Grants: Agencies Should Improve Oversight (GAO-27-108500)</title><link>https://www.gao.gov/products/gao-27-108500</link><pubDate>Tue, 24 Nov 2026 12:00:00 -0500</pubDate><description><![CDATA[<p>What GAO Found: agencies did not consistently monitor <b>grant</b> recipients &amp; subrecipients.</p>]]></description></item><item><title>Cybersecurity: Progress on Zero Trust</title><link>https://www.gao.gov/products/gao-27-108501t</link><pubDate>Mon, 23 Nov 2026 09:30:00 -0500</pubDate><description>Testimony before the Subcommittee on Cybersecurity. This testimony summarizes prior work on federal zero trust architecture adoption. This testimony summarizes prior work on federal zero trust architecture adoption. This testimony summarizes prior work on federal zero trust architecture adoption. This testimony summarizes prior work on federal zero trust architecture adoption. </description></item><item><description>Item without a title or a link.</description></item><item><title>Medicare [Part D] drug pricing</title><guid>https://www.gao.gov/products/gao-27-108502</guid><pubDate>Fri, 20 Nov 2026 08:00:00 -0500</pubDate></item></channel></rss>",
+  "expectTitleIncludes": "GAO Reports",
+  "expectMarkdownIncludes": [
+    "Feed Items",
+    "GAO-27-108500"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

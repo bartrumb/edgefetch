@@ -1,0 +1,12 @@
+{
+  "adapterId": "healthcare-gov-marketplace",
+  "mode": "twin",
+  "inputUrl": "https://marketplace.api.healthcare.gov/api/v1/plans/search",
+  "expectedFetchUrl": "https://marketplace.api.healthcare.gov/api/v1/plans/search",
+  "mockPayload": "{\"plans\":[{\"id\":\"11512NC0100020\",\"name\":\"Blue Advantage Silver 3500\",\"metal_level\":\"Silver\",\"type\":\"EPO\",\"premium\":412.5,\"premium_w_credit\":124.2,\"issuer\":{\"name\":\"Blue Cross and Blue Shield of North Carolina\"},\"benefits_url\":\"https://www.bluecrossnc.com/plans/2026/silver-3500\"},{\"id\":\"54332NC0040007\",\"name\":\"Ambetter [Balanced] Care 11\",\"metal_level\":\"Gold\",\"type\":\"HMO\",\"premium\":530,\"issuer\":{\"name\":\"Ambetter of North Carolina Inc.\"},\"brochure_url\":\"https://www.ambetterofnorthcarolina.com/brochure.pdf\"},{\"id\":\"\",\"name\":\"\"},{\"id\":\"77777NC0000001\",\"metal_level\":\"Bronze\"}],\"total\":4}",
+  "expectTitleIncludes": "HealthCare.gov Marketplace Plans",
+  "expectMarkdownIncludes": [
+    "54332NC0040007",
+    "Gold"
+  ]
+}

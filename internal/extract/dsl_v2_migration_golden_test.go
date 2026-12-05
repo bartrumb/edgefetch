@@ -98,6 +98,13 @@ var dslV2MigrationGoldenAdapters = []string{
 	"research-health/medicaid-nadac",
 	"finance/sba-dsbs-loans",
 	"developer/bitbucket-cloud",
+	// Batch 5 (RECLASSIFY batch 2, rest): wave3 dev-infra and regulators twins still on Go. cbo, gao-reports,
+	// healthcare-gov-marketplace and bundlephobia-packagephobia are listed above; their new twin and HTML
+	// fixtures land in the same goldens.
+	"developer/gerrit",
+	"developer/wordpress-org-plugins",
+	"developer/endoflife-date",
+	"commerce-social/carrier-tracking-official",
 }
 
 type dslV2MigrationGoldenCase struct {

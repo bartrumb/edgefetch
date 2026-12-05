@@ -1,0 +1,104 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Akismet Anti-spam: Spam Protection",
+      "description": "Used by millions, Akismet is quite possibly the best way in the world to protect your blog from spam.",
+      "author": "Automattic",
+      "publishedTime": "2026-11-10",
+      "markdown": "# Akismet Anti-spam: Spam Protection\n\n- **Version**: `5.3.5`\n- **Author**: Automattic\n- **Platform**: WordPress\n- **Rating**: 4.7 (1020 ratings)\n- **Last Updated**: 2026-11-10\n- **Download**: https://downloads.wordpress.org/plugin/akismet.5.3.5.zip\n\n## Description\n\nChecks your comments and contact form submissions against our global database of spam.",
+      "links": [
+        "https://downloads.wordpress.org/plugin/akismet.5.3.5.zip"
+      ],
+      "records": [
+        {
+          "author": "Automattic",
+          "name": "Akismet Anti-spam: Spam Protection",
+          "version": "5.3.5"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "plugin-info-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Akismet Anti-spam: Spam Protection",
+      "description": "The best anti-spam protection to block spam comments \u0026 spam in a contact form. Major features Automatically checks all comments Moderators can see the number of approved comments",
+      "author": "Automattic – Anti-spam Team",
+      "markdown": "# Akismet Anti-spam: Spam Protection\n\n- **Slug**: `akismet`\n- **Version**: `5.6`\n- **Author**: Automattic – Anti-spam Team\n- **Active Installations**: 6000000\n- **Rating**: 94\n- **Requires WordPress**: 5.8\n- **Tested up to**: 6.9\n- **Requires PHP**: 7.2\n\n## Description\n\nThe best anti-spam protection to block spam comments \u0026 spam in a contact form. Major features Automatically checks all comments Moderators can see the number of approved comments",
+      "links": [
+        "https://akismet.com/",
+        "https://downloads.wordpress.org/plugin/akismet.5.6.zip"
+      ],
+      "records": [
+        {
+          "activeInstalls": "6000000",
+          "name": "Akismet Anti-spam: Spam Protection",
+          "slug": "akismet",
+          "version": "5.6"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "plugin-info-api.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "plugin-info-api.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "plugin-info-api.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "plugin-info-short.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hello Dolly",
+      "description": "This is not just a plugin, it symbolizes the hope of an entire generation.",
+      "publishedTime": "2026-10-02",
+      "markdown": "# Hello Dolly\n\n- **Slug**: `hello-dolly`\n- **Active Installations**: 400000\n- **Rating**: 88.5\n- **Requires WordPress**: 4.6\n- **Last Updated**: 2026-10-02\n\n## Description\n\nThis is not just a plugin, it symbolizes the hope of an entire generation.",
+      "links": [
+        "https://downloads.wordpress.org/plugin/hello-dolly.1.7.2.zip"
+      ],
+      "records": [
+        {
+          "activeInstalls": "400000",
+          "name": "Hello Dolly",
+          "slug": "hello-dolly",
+          "version": ""
+        }
+      ]
+    }
+  }
+]

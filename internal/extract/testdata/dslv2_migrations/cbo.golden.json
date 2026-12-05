@@ -1,5 +1,37 @@
 [
   {
+    "fixture": "atom-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CBO Cost Estimates",
+      "markdown": "# CBO Cost Estimates\n\n- **Feed Items**: 3\n\n| Title | Published | Summary |\n| --- | --- | --- |\n| [Cost Estimate for S. 2210, Rural Broadband Act](https://www.cbo.gov/publication/62905) | 2026-11-24T10:00:00Z | CBO estimates that enacting S. 2210 would cost $310 million over the 2027-2031 period, assuming appropriation of the necessary amounts, and |\n| [Monthly Budget Review: November 2026](https://www.cbo.gov/publication/62906) | 2026-11-09T08:00:00Z | The federal deficit was $173 billion in October. |",
+      "links": [
+        "https://www.cbo.gov/publication/62905",
+        "https://www.cbo.gov/publication/62906"
+      ],
+      "records": [
+        {
+          "publicationId": "62905",
+          "published": "2026-11-24T10:00:00Z",
+          "summary": "CBO estimates that enacting S. 2210 would cost $310 million over the 2027-2031 period, assuming appropriation of the necessary amounts, and would not affect direct spending or revenues in any year of that window.",
+          "title": "Cost Estimate for S. 2210, Rural Broadband Act",
+          "url": "https://www.cbo.gov/publication/62905"
+        },
+        {
+          "publicationId": "62906",
+          "published": "2026-11-09T08:00:00Z",
+          "summary": "The federal deficit was $173 billion in October.",
+          "title": "Monthly Budget Review: November 2026",
+          "url": "https://www.cbo.gov/publication/62906"
+        }
+      ],
+      "total": 3,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

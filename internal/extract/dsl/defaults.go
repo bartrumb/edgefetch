@@ -107,6 +107,11 @@ func ResolveSpecDefaultsJSON(b []byte) ([]byte, error) {
 			if _, isObj := d[k].(map[string]any); !isObj && d[k] != nil {
 				return nil, fmt.Errorf("dsl: defaults.%s must be an object", k)
 			}
+			if g, isObj := d[k].(map[string]any); isObj && k == "guard" {
+				if _, has := g["never"]; has {
+					return nil, fmt.Errorf("dsl: defaults.%s", NeverGuardErrDefaults)
+				}
+			}
 		}
 		// The spec's own body inherits only when it can run: it has no variants, or it sets its own source.
 		// A dispatch-only spec (variants, no source) must not gain a runnable body from defaults.source.

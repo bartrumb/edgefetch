@@ -87,6 +87,17 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/dpla",
 	"public-records/smithsonian-open-access",
 	"public-records/uspto-patentsview",
+	// Batch 4 (RECLASSIFY batch 2): wave3 regulators/health and dev-infra HTML and JSON routes
+	"public-records/gsa-site-scanning",
+	"public-records/usps-addresses",
+	"public-records/cbo",
+	"public-records/gao-reports",
+	"public-records/gov-wordpress-newsrooms",
+	"research-health/va-lighthouse-facilities",
+	"research-health/healthcare-gov-marketplace",
+	"research-health/medicaid-nadac",
+	"finance/sba-dsbs-loans",
+	"developer/bitbucket-cloud",
 }
 
 type dslV2MigrationGoldenCase struct {

@@ -1,0 +1,95 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Memphis Veterans received help at VA claims clinic",
+      "author": "U.S. Department of Veterans Affairs (VA News)",
+      "publishedTime": "2026-11-24T15:30:00",
+      "markdown": "# Memphis Veterans received help at VA claims clinic\n\n- **Agency**: U.S. Department of Veterans Affairs (VA News)\n- **Published**: 2026-11-24T15:30:00\n- **Post ID**: `151377`\n- **Canonical URL**: [https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/](https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/)\n\nMore than 400 Veterans received benefits assistance during the three-day claims clinic in Memphis.",
+      "links": [
+        "https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/"
+      ],
+      "records": [
+        {
+          "date": "2026-11-24T15:30:00",
+          "id": "151377",
+          "publisher": "U.S. Department of Veterans Affairs (VA News)",
+          "title": "Memphis Veterans received help at VA claims clinic",
+          "url": "https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "newsroom-post-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "VA expands telehealth access",
+      "description": "VA is adding telehealth hubs in rural communities.",
+      "author": "U.S. Department of Veterans Affairs (VA News)",
+      "publishedTime": "2026-11-20T14:00:00+00:00",
+      "markdown": "# VA expands telehealth access\n\n- **Agency**: U.S. Department of Veterans Affairs (VA News)\n- **Published**: 2026-11-20T14:00:00+00:00\n\n# VA expands telehealth access\n\nVA is opening 40 new telehealth hubs in rural communities this year, so Veterans can see specialists without long drives.\n\n## How to schedule\n\nAsk your care team about a telehealth appointment or call your local VA medical center."
+    }
+  },
+  {
+    "fixture": "newsroom-post-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "newsroom-post-html.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "newsroom-post-html.json",
+    "case": "negative:woocommerce-store",
+    "ok": false
+  },
+  {
+    "fixture": "route-1-single-post.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Memphis Veterans received one-on-one help at claims clinic",
+      "author": "U.S. Department of Veterans Affairs (VA News)",
+      "publishedTime": "2026-11-28T21:30:00",
+      "markdown": "# Memphis Veterans received one-on-one help at claims clinic\n\n- **Agency**: U.S. Department of Veterans Affairs (VA News)\n- **Published**: 2026-11-28T21:30:00\n- **Post ID**: `151377`\n- **Canonical URL**: [https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/](https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/)\n\n## VA staff provided guidance on disability claims, online accounts and benefits\n\nVeterans met with accredited representatives, reviewed documentation and received help using VA digital tools during the third Veteran Service Officer Coalition Clinic, which brought together Veteran support organizations, benefits representatives and VA staff to help Veterans navigate claims assistance.\n\nIn one convenient location, 11 accredited Veteran service organizations from Tennessee and Mississippi connected more than 100 Veterans with in-person assistance to navigate documentation for initial and supplemental disability claims, VA.gov account support, My HealtheVet guidance and other Veteran-focused resources.\n\n## Simplifying claims, benefits and digital tools\n\nOrganized by the Veteran/Employee Education Service at the [Lt. Col. Luke Weathers Jr. VA Medical Center](https://news.va.gov/?s=Lt.+Col.+Luke+Weathers+Jr.+VA+Medical+Center), the coalition clinic was designed to simplify access to benefits.\n\n“By bringing together our community and partners in one place, we’re helping reduce barriers and making support more accessible for Veterans and their families,” said Dr. Peatchola Jones-Cole, chief of Veteran/Employee Education Service at the medical center.\n\nBeyond claims assistance, specialists with the Veterans Enterprise Center provided help creating account and inforamtion on:\n\n- VA.gov accounts\n\n- My HealtheVet services\n\n- Educational resources\n\n- Caregiver support\n\n- Insurance updates\n\n- Burial benefits, and\n\n- Home Improvements and Structural Alterations grants\n\n## More services, fewer stops for Veterans\n\nThe coalition model continues to strengthen partnerships between VA staff, Veteran service organizations and community partners focused on improving Veterans’ access to benefits information and support.\n\nToy Williams, My HealtheVet communications specialist and project lead for the clinic, said the event continues to evolve through collaboration and community engagement.\n\n“Our goal is simple: to ensure every Veteran in our community is empowered, informed and supported today and for the future,” Williams said. “These partnerships allow us to bring multiple organizations together in a way that makes the process more approachable and easier to navigate.”\n\n“This direct outreach is so important for our rural Veterans who often face access barriers,” said Lillique Ford, a My HealtheVet communication specialist. “We’re making it easier and faster for Veterans to get the benefits they’ve earned.”\n\nVeterans nationwide who need help filing a VA claim or requesting a decision review can find and appoint a [VA-accredited representative](https://www.va.gov/resources/va-accredited-representative-faqs/) or Veterans Service Organization through [VA.gov](https://www.va.gov/get-help-from-accredited-representative/).",
+      "links": [
+        "https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/"
+      ],
+      "records": [
+        {
+          "date": "2026-11-28T21:30:00",
+          "id": "151377",
+          "publisher": "U.S. Department of Veterans Affairs (VA News)",
+          "title": "Memphis Veterans received one-on-one help at claims clinic",
+          "url": "https://news.va.gov/151377/memphis-veterans-received-help-claims-clinic/"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "adapterId": "everycrsreport",
+  "mode": "html",
+  "inputUrl": "https://www.everycrsreport.com/reports/R47890.html",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Broadband Deployment Programs: Overview - EveryCRSReport.com</title><meta property=\"og:title\" content=\"Broadband Deployment Programs: Overview\"></head><body><nav><a href=\"/\">EveryCRSReport.com</a></nav><article><h1>Broadband Deployment Programs: Overview</h1><p>This report summarizes federal programs that fund broadband deployment in unserved and underserved areas.</p><h2>Program summary</h2><table><tr><th>Program</th><th>Agency</th></tr><tr><td>BEAD</td><td>NTIA</td></tr><tr><td>ReConnect</td><td>USDA</td></tr></table><p>Congress may consider coordination across these programs.</p></article></body></html>",
+  "expectTitleIncludes": "Broadband Deployment Programs",
+  "expectMarkdownIncludes": [
+    "EveryCRSReport",
+    "R47890",
+    "ReConnect"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>everycrsreport</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Down for maintenance</h1><p>EveryCRSReport.com</p></body></html>"
+    }
+  ]
+}

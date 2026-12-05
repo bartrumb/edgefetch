@@ -414,6 +414,10 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 
 		if fx.Mode == "html" {
 			mode := m.HTMLRoutes[0].EffectiveMode()
+			if mode == "dsl_v2" {
+				// Migrated route: run the legacy mode name, which now dispatches to this dslV2 route.
+				mode = wave3K2LegacyHTMLModeForAdapter(id)
+			}
 			out, ok := RunWave3RegulatorsHealthHTMLMode(mode, fx.MockPayload, fx.InputURL)
 			if !ok {
 				t.Fatalf("fixture %s golden HTML failed", id)
@@ -498,4 +502,18 @@ func TestWave3RegulatorsHealthFixturesJSONValidAndSelfConsistent(t *testing.T) {
 			t.Fatalf("%s must reject negative shell", tc.name)
 		}
 	}
+}
+
+// wave3K2LegacyHTMLModeForAdapter returns the legacy HTML mode name that dispatches to adapterID's dslV2 htmlRoute.
+func wave3K2LegacyHTMLModeForAdapter(adapterID string) string {
+	for _, mode := range []string{
+		"gao_reports_html", "cbo_html", "everycrs_html", "gov_wp_newsroom_html", "gsa_site_scanning_html",
+		"va_facilities_html", "healthcare_gov_html", "cms_price_transparency_html", "medicaid_nadac_html",
+		"usps_docs_html", "sba_dsbs_loans_html",
+	} {
+		if wave3K2DefaultExtractorID(mode) == adapterID {
+			return mode
+		}
+	}
+	return ""
 }

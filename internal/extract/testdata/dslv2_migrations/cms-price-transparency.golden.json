@@ -393,5 +393,30 @@
     "fixture": "hpt-multi-location.json",
     "case": "negative:contact-only",
     "ok": false
+  },
+  {
+    "fixture": "price-transparency-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Price Transparency",
+      "description": "Standard charges and machine-readable files under 45 CFR 180.",
+      "markdown": "# Price Transparency\n\n- **Category**: CMS Price Transparency\n\n# Price Transparency\n\nUnder 45 CFR 180, hospitals publish a machine-readable file of standard charges for all items and services.\n\n## Machine-readable files\n\n- [Example Hospital standard charges (JSON)](https://stanfordhealthcare.org/content/dam/prices/123456789_example-hospital_standardcharges.json)\n- [cms-hpt.txt index](https://stanfordhealthcare.org/cms-hpt.txt)\n- [CMS hospital price transparency rule](https://www.cms.gov/priorities/key-initiatives/hospital-price-transparency)\n\nQuestions about an estimate? [Contact billing](https://stanfordhealthcare.org/billing.html).",
+      "links": [
+        "https://stanfordhealthcare.org/content/dam/prices/123456789_example-hospital_standardcharges.json",
+        "https://stanfordhealthcare.org/cms-hpt.txt",
+        "https://www.cms.gov/priorities/key-initiatives/hospital-price-transparency"
+      ]
+    }
+  },
+  {
+    "fixture": "price-transparency-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "price-transparency-page-html.json",
+    "case": "negative:maintenance",
+    "ok": false
   }
 ]

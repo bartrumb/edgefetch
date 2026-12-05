@@ -1,0 +1,24 @@
+{
+  "adapterId": "bitbucket-cloud",
+  "mode": "html",
+  "inputUrl": "https://bitbucket.org/example-team/widget-lib/src/main/",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>example-team / widget-lib - Bitbucket</title><meta property=\"og:title\" content=\"widget-lib\"><meta property=\"og:description\" content=\"A small widget library for dashboards.\"></head><body><div id=\"root\"><main><h1>widget-lib</h1><div data-qa=\"repository-directory\"><p>Widgets for internal dashboards, published under the MIT license.</p><h2>Getting started</h2><pre><code>npm install widget-lib</code></pre><ul><li>Charts</li><li>Tables</li></ul></div></main></div></body></html>",
+  "expectTitleIncludes": "widget-lib",
+  "expectMarkdownIncludes": [
+    "small widget library",
+    "npm install widget-lib",
+    "Getting started"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Repository not found - Bitbucket</title></head><body><h1>Repository not found</h1><p>bitbucket</p></body></html>"
+    },
+    {
+      "name": "generic-shell",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Bitbucket</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

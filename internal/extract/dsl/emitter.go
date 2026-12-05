@@ -22,7 +22,8 @@ func Execute(spec Spec, input Input, opts ExecuteOptions) (*Document, bool) {
 }
 
 func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc *variantEvalCache) (*Document, bool) {
-	if depth > 4 {
+	if depth > 4 || IsNeverGuard(spec.Guard) {
+		// `guard: { never: true }` (never_guard.go): the route never emits, whatever the body.
 		return nil, false
 	}
 	if depth == 0 {

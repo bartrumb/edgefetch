@@ -122,6 +122,60 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 			t.Errorf("%s accepted an error envelope", tc.mode)
 		}
 	}
+
+	// HTML modes migrated to `mode: dsl_v2` htmlRoutes: the name stays registered and dispatches to the route.
+	htmlCases := []struct {
+		mode, adapterDir string
+		fixtures         []string
+	}{
+		// DSL v2 batch 4 (RECLASSIFY batch 2): wave3 regulators / health and dev-infra doc pages.
+		{"gao_reports_html", "public-records/gao-reports", []string{"default.json"}},
+		{"cbo_html", "public-records/cbo", []string{"publication-html.json"}},
+		{"everycrs_html", "public-records/everycrsreport", []string{"report-html.json"}},
+		{"gov_wp_newsroom_html", "public-records/gov-wordpress-newsrooms", []string{"newsroom-post-html.json"}},
+		{"gsa_site_scanning_html", "public-records/gsa-site-scanning", []string{"portal-docs-html.json"}},
+		{"usps_docs_html", "public-records/usps-addresses", []string{"developer-portal-html.json"}},
+		{"va_facilities_html", "research-health/va-lighthouse-facilities", []string{"facility-page-html.json"}},
+		{"healthcare_gov_html", "research-health/healthcare-gov-marketplace", []string{"help-page-html.json"}},
+		{"cms_price_transparency_html", "research-health/cms-price-transparency", []string{"price-transparency-page-html.json"}},
+		{"medicaid_nadac_html", "research-health/medicaid-nadac", []string{"dataset-page-html.json"}},
+		{"sba_dsbs_loans_html", "finance/sba-dsbs-loans", []string{"dataset-page-html.json"}},
+		{"apis_guru_html", "developer/apis-guru", []string{"directory-page-html.json"}},
+		{"artifact_hub_html", "developer/artifact-hub", []string{"docs-page-html.json"}},
+		{"bitbucket_html", "developer/bitbucket-cloud", []string{"repo-page-html.json"}},
+		{"sourceforge_launchpad_html", "developer/sourceforge-launchpad", []string{"sourceforge-project-html.json", "launchpad-project-html.json"}},
+	}
+	for _, tc := range htmlCases {
+		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
+			t.Errorf("legacy/%s is no longer a compiled-in HTML mode; manifests that name it would be rejected", tc.mode)
+		}
+		fn := getExternalHTMLModeLazy(tc.mode)
+		if fn == nil {
+			t.Errorf("%s is not registered", tc.mode)
+			continue
+		}
+		for _, fxName := range tc.fixtures {
+			raw, err := os.ReadFile(filepath.Join("adapters", tc.adapterDir, "fixtures", fxName))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fx struct {
+				InputURL    string `json:"inputUrl"`
+				MockPayload string `json:"mockPayload"`
+			}
+			if err := json.Unmarshal(raw, &fx); err != nil {
+				t.Fatal(err)
+			}
+			want, okWant := ApplyDeclarativeHTMLExtractor(fx.MockPayload, fx.InputURL, "", nil)
+			got := fn(fx.MockPayload, fx.InputURL, nil, "")
+			if !okWant || got == nil || want.Markdown != got.Markdown || want.Title != got.Title || !reflect.DeepEqual(want.Records, got.Records) || !reflect.DeepEqual(want.Links, got.Links) {
+				t.Errorf("%s on %s/%s: mode output differs from the adapter's dslV2 htmlRoute (okWant=%v got=%v)", tc.mode, tc.adapterDir, fxName, okWant, got != nil)
+			}
+		}
+		if got := fn(`<html><head><title>Just a moment...</title></head><body><div id="challenge-platform"></div></body></html>`, "https://example.com/", nil, ""); got != nil {
+			t.Errorf("%s accepted a challenge page", tc.mode)
+		}
+	}
 }
 
 // textModeForTest adapts a text-mode entry (string body) to the table's []byte signature.

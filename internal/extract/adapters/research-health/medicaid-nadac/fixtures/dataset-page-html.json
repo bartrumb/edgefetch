@@ -1,0 +1,24 @@
+{
+  "adapterId": "medicaid-nadac",
+  "mode": "html",
+  "inputUrl": "https://data.medicaid.gov/dataset/a4y5-998d",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>NADAC (National Average Drug Acquisition Cost) 2027 | Medicaid</title><meta property=\"og:title\" content=\"NADAC (National Average Drug Acquisition Cost) 2027\"><meta name=\"description\" content=\"Weekly NADAC files for covered outpatient drugs.\"></head><body><div id=\"root\"><header><a href=\"/\">Medicaid.gov data</a></header><main><h1>NADAC (National Average Drug Acquisition Cost) 2027</h1><p>The NADAC file provides a national average of the prices pharmacies pay to acquire prescription and over-the-counter covered outpatient drugs.</p><h2>Dataset details</h2><ul><li>Update frequency: Weekly</li><li>Publisher: Centers for Medicare &amp; Medicaid Services</li></ul></main></div></body></html>",
+  "expectTitleIncludes": "NADAC",
+  "expectMarkdownIncludes": [
+    "data.medicaid.gov",
+    "Update frequency: Weekly",
+    "covered outpatient drugs"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Page Not Found | Medicaid</title></head><body><h1>Page not found</h1><p>medicaid</p></body></html>"
+    },
+    {
+      "name": "dkan-react-shell",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>CMS Medicaid Data</title><meta property=\"og:title\" content=\"CMS Medicaid Data\"></head><body><div id=\"root\"></div><script src=\"/frontend/build/static/js/main.js\"></script><noscript>You need to enable JavaScript to run this app. medicaid</noscript></body></html>"
+    }
+  ]
+}

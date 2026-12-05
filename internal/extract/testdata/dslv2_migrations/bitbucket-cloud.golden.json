@@ -1,0 +1,90 @@
+[
+  {
+    "fixture": "api-repo.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "atlassian/aui",
+      "description": "AUI - Atlassian User Interface library.",
+      "author": "Atlassian",
+      "publishedTime": "2026-12-02",
+      "markdown": "# atlassian/aui\n\n- **Type**: repository\n- **Owner / Workspace**: Atlassian\n- **Project**: DC Frontend Platform\n- **SCM**: `git`\n- **Language**: javascript\n- **Main Branch**: `master`\n- **Visibility**: Public\n- **Repository Size**: 148.40 MiB (155607026 B)\n- **Created**: 2011-10-20\n- **Updated**: 2026-12-02\n- **URL**: https://bitbucket.org/atlassian/aui\n\n## Description\n\nAUI - Atlassian User Interface library.",
+      "links": [
+        "https://bitbucket.org/atlassian/aui"
+      ],
+      "records": [
+        {
+          "fullName": "atlassian/aui",
+          "language": "javascript",
+          "mainBranch": "master",
+          "type": "repository",
+          "updated": "2026-12-02"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "atlassian/aui",
+      "description": "Atlassian User Interface (AUI) is a tailor-made front-end library for creating a user interface according to the Atlassian Design Guidelines.",
+      "author": "Atlassian",
+      "publishedTime": "2026-11-12",
+      "markdown": "# atlassian/aui\n\n- **Type**: repository\n- **Owner / Workspace**: Atlassian\n- **Project**: AUI\n- **SCM**: `git`\n- **Language**: javascript\n- **Main Branch**: `master`\n- **Visibility**: Public\n- **Repository Size**: 80.31 MiB (84210560 B)\n- **Created**: 2012-03-08\n- **Updated**: 2026-11-12\n- **URL**: https://bitbucket.org/atlassian/aui\n\n## Description\n\nAtlassian User Interface (AUI) is a tailor-made front-end library for creating a user interface according to the Atlassian Design Guidelines.",
+      "links": [
+        "https://bitbucket.org/atlassian/aui"
+      ],
+      "records": [
+        {
+          "fullName": "atlassian/aui",
+          "language": "javascript",
+          "mainBranch": "master",
+          "type": "repository",
+          "updated": "2026-11-12"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-bitbucket-csr-shell",
+    "ok": false
+  },
+  {
+    "fixture": "repo-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "widget-lib",
+      "description": "A small widget library for dashboards.",
+      "markdown": "# widget-lib\n\nA small widget library for dashboards.\n\n# widget-lib\n\nWidgets for internal dashboards, published under the MIT license.\n\n## Getting started\n\n```\nnpm install widget-lib\n```\n\n- Charts\n- Tables"
+    }
+  },
+  {
+    "fixture": "repo-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "repo-page-html.json",
+    "case": "negative:generic-shell",
+    "ok": false
+  }
+]

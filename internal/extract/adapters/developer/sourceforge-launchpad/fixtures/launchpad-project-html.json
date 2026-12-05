@@ -1,0 +1,18 @@
+{
+  "adapterId": "sourceforge-launchpad",
+  "mode": "html",
+  "inputUrl": "https://launchpad.net/example-tracker",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Example Tracker in Launchpad</title><meta name=\"description\" content=\"Example Tracker is a lightweight issue tracker.\"></head><body><div id=\"maincontent\"><h1>Example Tracker</h1><div id=\"summary\"><p>A lightweight issue tracker for small teams.</p></div><div class=\"description\"><p>Example Tracker stores issues in plain text files that live next to your code.</p><ul><li>Licence: GNU GPL v3</li><li>Programming language: Python</li></ul></div></div></body></html>",
+  "expectTitleIncludes": "Example Tracker",
+  "expectMarkdownIncludes": [
+    "lightweight issue tracker for small teams",
+    "Programming language: Python"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>Not Found</title></head><body><h1>Lost something?</h1><p>launchpad</p></body></html>"
+    }
+  ]
+}

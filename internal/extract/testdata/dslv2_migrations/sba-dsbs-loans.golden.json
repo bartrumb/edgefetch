@@ -1,0 +1,64 @@
+[
+  {
+    "fixture": "dataset-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "7(a) \u0026 504 FOIA",
+      "description": "Loan-level 7(a) and 504 data released under FOIA.",
+      "markdown": "# 7(a) \u0026 504 FOIA\n\n- **Source**: U.S. Small Business Administration (SBA)\n\n# 7(a) \u0026 504 FOIA\n\nThe Small Business Administration publishes loan-level data for the 7(a) and 504 loan programs, updated quarterly.\n\n## Resources\n\n- FOIA - 7(a) FY2020-Present (CSV)\n- FOIA - 504 FY2010-Present (CSV)\n\nData dictionary available on the dataset page."
+    }
+  },
+  {
+    "fixture": "dataset-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "dataset-page-html.json",
+    "case": "negative:react-root-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "7(a) \u0026 504 FOIA Loan Data",
+      "description": "Loan-level 7(a) and 504 FOIA data published by the SBA Office of Capital Access via DKAN.",
+      "publishedTime": "2026-10-31",
+      "markdown": "# 7(a) \u0026 504 FOIA Loan Data\n\n- **Identifier**: `SBA-OCA-CKAN-002`\n- **Publisher**: U.S. Small Business Administration\n- **Modified**: 2026-10-31\n\nLoan-level 7(a) and 504 FOIA data published by the SBA Office of Capital Access via DKAN.\n\n## Distributions\n\n| Format | URL |\n| --- | --- |\n| csv | [Download](https://data.sba.gov/sites/default/files/foia-7a-fy2020-present.csv) |",
+      "links": [
+        "https://data.sba.gov/sites/default/files/foia-7a-fy2020-present.csv"
+      ],
+      "records": [
+        {
+          "identifier": "SBA-OCA-CKAN-002",
+          "modified": "2026-10-31",
+          "publisher": "U.S. Small Business Administration",
+          "title": "7(a) \u0026 504 FOIA Loan Data"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-react-spa-shell",
+    "ok": false
+  }
+]

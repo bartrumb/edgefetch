@@ -66,6 +66,21 @@
     }
   },
   {
+    "fixture": "launchpad-project-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Tracker",
+      "description": "Example Tracker is a lightweight issue tracker.",
+      "markdown": "# Example Tracker\n\nExample Tracker is a lightweight issue tracker.\n\nA lightweight issue tracker for small teams.\n\n# Example Tracker\n\nA lightweight issue tracker for small teams.\n\nExample Tracker stores issues in plain text files that live next to your code.\n\n- Licence: GNU GPL v3\n- Programming language: Python"
+    }
+  },
+  {
+    "fixture": "launchpad-project-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "rest-project.json",
     "case": "positive",
     "ok": true,
@@ -87,5 +102,20 @@
         }
       ]
     }
+  },
+  {
+    "fixture": "sourceforge-project-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "exampletool",
+      "description": "Download exampletool for free. A command-line tool for tidying CSV files.",
+      "markdown": "# exampletool\n\nDownload exampletool for free. A command-line tool for tidying CSV files.\n\n# exampletool\n\nexampletool cleans and normalizes CSV files from the command line.\n\n## Features\n\n- Header detection\n- Encoding repair"
+    }
+  },
+  {
+    "fixture": "sourceforge-project-html.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

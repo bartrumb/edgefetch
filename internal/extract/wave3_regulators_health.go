@@ -5,9 +5,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
-	stdhtml "html"
 	"math"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,7 +22,6 @@ const (
 var (
 	wave3K2RxGAOID = newLazyRegexp(`(?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b`)
 	wave3K2RxPubID = newLazyRegexp(`(?i)/publication/(\d+)`)
-	wave3K2RxCRSID = newLazyRegexp(`(?i)\b([A-Z]{1,3}\d{4,6})\b`)
 )
 
 var wave3K2TitleOpts = waveNegativeTitleOpts{
@@ -64,47 +61,23 @@ var wave3K2JSONErrOpts = waveJSONErrorOpts{
 
 var wave3K2FinalizeOpts = waveFinalizeOpts{MaxRecords: wave3K2MaxRecords}
 
-func wave3K2ExtractPortalDocsHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	sourceLabel := "GSA Site Scanning"
-	if mode == "usps_docs_html" {
-		sourceLabel = "USPS Developer Portal"
-	}
-	h1 := waveCommonExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: " + sourceLabel + "\n\n" + bodyMD,
-	}
-}
-
 // registerBuiltinHTMLModesWave3RegulatorsHealth registers this file's HTML modes; called once by ensureBuiltinHTMLModesRegistered.
+// Every mode was migrated to its adapter's `mode: dsl_v2` htmlRoute; the names stay registered as dispatchers so
+// packs and older manifests that still say `uses: legacy/<mode>` keep loading.
 func registerBuiltinHTMLModesWave3RegulatorsHealth() {
-	for _, mode := range []string{
-		"gao_reports_html",
-		"cbo_html",
-		"everycrs_html",
-		"gov_wp_newsroom_html",
-		"gsa_site_scanning_html",
-		"va_facilities_html",
-		"healthcare_gov_html",
-		"cms_price_transparency_html",
-		"medicaid_nadac_html",
-		"usps_docs_html",
-		"sba_dsbs_loans_html",
-	} {
-		m := mode
-		registerExternalHTMLModeLazyBuiltin(m, func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
-			return Wave3RegulatorsHealthRunHTML(m, rawHTML, baseURL, extractorID)
-		})
-	}
+	registerDSLV2DispatchHTMLModes(map[string]string{
+		"gao_reports_html":            "gao-reports",
+		"cbo_html":                    "cbo",
+		"everycrs_html":               "everycrsreport",
+		"gov_wp_newsroom_html":        "gov-wordpress-newsrooms",
+		"gsa_site_scanning_html":      "gsa-site-scanning",
+		"va_facilities_html":          "va-lighthouse-facilities",
+		"healthcare_gov_html":         "healthcare-gov-marketplace",
+		"cms_price_transparency_html": "cms-price-transparency",
+		"medicaid_nadac_html":         "medicaid-nadac",
+		"usps_docs_html":              "usps-addresses",
+		"sba_dsbs_loans_html":         "sba-dsbs-loans",
+	})
 }
 
 // IsWave3RegulatorsHealthHTMLMode reports whether mode is one of the Category K Part 2 HTML extractors (#289-#300).
@@ -186,70 +159,16 @@ func wave3K2DefaultExtractorID(mode string) string {
 	}
 }
 
-// Wave3RegulatorsHealthRunHTML executes a Category K Part 2 HTML extractor (#289-#300).
-func Wave3RegulatorsHealthRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if !IsWave3RegulatorsHealthHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
-		return nil
-	}
-	if len(rawHTML) > wave3K2MaxHTMLBytes {
-		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, wave3K2MaxHTMLBytes)
-	}
-	trimmedStart := strings.TrimLeft(rawHTML, " \t\r\n")
-	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
-		return nil
-	}
-
-	probe := rawHTML
-	if len(probe) > 65536 {
-		probe = probe[:65536]
-	}
-	probeLower := asciiLowerExtractString(probe)
-	urlLower := asciiLowerExtractString(baseURL)
-
-	// Cheap byte prefilter BEFORE common negative-shell checks or DOM extraction.
-	if !wave3K2MatchesModePrefilter(mode, probeLower, urlLower) {
-		return nil
-	}
-	if waveCommonHasNegativeShell(mode, rawHTML, probeLower, urlLower, &wave3K2NegShellOpts) {
-		return nil
-	}
-	if extractorID == "" {
-		extractorID = wave3K2DefaultExtractorID(mode)
-	}
-
-	var res *DeclarativePostFetchResult
-	switch mode {
-	case "gao_reports_html":
-		res = wave3K2ExtractGAOHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "cbo_html":
-		res = wave3K2ExtractCBOHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "everycrs_html":
-		res = wave3K2ExtractEveryCRSHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "gov_wp_newsroom_html":
-		res = wave3K2ExtractGovWPHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "gsa_site_scanning_html", "usps_docs_html":
-		res = wave3K2ExtractPortalDocsHTML(mode, rawHTML, baseURL, extractorID)
-	case "va_facilities_html":
-		res = wave3K2ExtractVAFacilitiesHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "healthcare_gov_html":
-		res = wave3K2ExtractHealthcareGovHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "cms_price_transparency_html":
-		res = wave3K2ExtractCMSPriceHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "medicaid_nadac_html":
-		res = wave3K2ExtractMedicaidHTML(rawHTML, probeLower, baseURL, extractorID)
-	case "sba_dsbs_loans_html":
-		res = wave3K2ExtractSBADSBSHTML(rawHTML, probeLower, baseURL, urlLower, extractorID)
-	}
-	if res == nil || strings.TrimSpace(res.Markdown) == "" {
-		return nil
-	}
-	return res
-}
-
 // RunWave3RegulatorsHealthHTMLMode executes a Category K Part 2 HTML extractor and returns JSON-marshaled DeclarativePostFetchResult.
 func RunWave3RegulatorsHealthHTMLMode(mode, rawHTML, baseURL string) (string, bool) {
-	res := Wave3RegulatorsHealthRunHTML(mode, rawHTML, baseURL, wave3K2DefaultExtractorID(mode))
-	res = sanitizePostFetchResultDeclHTML(res)
+	if !IsWave3RegulatorsHealthHTMLMode(mode) {
+		return "", false
+	}
+	fn := getExternalHTMLModeLazy(mode)
+	if fn == nil {
+		return "", false
+	}
+	res := sanitizePostFetchResultDeclHTML(fn(rawHTML, baseURL, nil, wave3K2DefaultExtractorID(mode)))
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return "", false
 	}
@@ -371,73 +290,6 @@ func FormatWave3RegulatorsHealthTextMode(mode, rawBody string, params map[string
 
 // ── Prefilters & Common Negative Shell Guards ───────────────────────────────────────────────────
 
-func wave3K2MatchesModePrefilter(mode, probeLower, urlLower string) bool {
-	switch mode {
-	case "gao_reports_html":
-		return strings.Contains(urlLower, "gao.gov") ||
-			strings.Contains(probeLower, "page-node-type-product") ||
-			strings.Contains(probeLower, "gao-uswds") ||
-			strings.Contains(probeLower, "what gao found") ||
-			strings.Contains(probeLower, "u.s. government accountability office")
-	case "cbo_html":
-		return strings.Contains(urlLower, "cbo.gov") ||
-			strings.Contains(probeLower, "congressional budget office") ||
-			strings.Contains(probeLower, "cbo-")
-	case "everycrs_html":
-		return strings.Contains(urlLower, "everycrsreport.com") ||
-			strings.Contains(probeLower, "everycrsreport") ||
-			strings.Contains(probeLower, "every crs report") ||
-			strings.Contains(probeLower, "crsreports.congress.gov")
-	case "gov_wp_newsroom_html":
-		if strings.Contains(probeLower, "woocommerce") || strings.Contains(probeLower, "wc-block") || strings.Contains(probeLower, "wc-ajax") {
-			return false
-		}
-		return strings.Contains(probeLower, "wp-content") ||
-			strings.Contains(probeLower, "wp-block-") ||
-			strings.Contains(probeLower, "wp-json") ||
-			strings.Contains(probeLower, "yoast") ||
-			strings.Contains(urlLower, "whitehouse.gov") ||
-			strings.Contains(urlLower, "news.va.gov") ||
-			strings.Contains(urlLower, "nasa.gov")
-	case "gsa_site_scanning_html":
-		return strings.Contains(probeLower, "site-scanning") ||
-			strings.Contains(probeLower, "site scanning") ||
-			strings.Contains(probeLower, "api.gsa.gov") ||
-			strings.Contains(urlLower, "open.gsa.gov")
-	case "va_facilities_html":
-		return strings.Contains(urlLower, "va.gov") ||
-			strings.Contains(probeLower, "va facilities") ||
-			strings.Contains(probeLower, "veterans affairs") ||
-			strings.Contains(probeLower, "lighthouse")
-	case "healthcare_gov_html":
-		return strings.Contains(urlLower, "healthcare.gov") ||
-			strings.Contains(probeLower, "healthcare.gov") ||
-			strings.Contains(probeLower, "health insurance marketplace")
-	case "cms_price_transparency_html":
-		return strings.Contains(probeLower, "cms-hpt.txt") ||
-			strings.Contains(probeLower, "standardcharges") ||
-			strings.Contains(probeLower, "45 cfr 180") ||
-			strings.Contains(probeLower, "transparency in coverage") ||
-			(strings.Contains(probeLower, "price transparency") &&
-				(strings.Contains(probeLower, "machine-readable") || strings.Contains(probeLower, "machine readable") || strings.Contains(probeLower, "mrf")))
-	case "medicaid_nadac_html":
-		return strings.Contains(urlLower, "data.medicaid.gov") ||
-			strings.Contains(probeLower, "nadac") ||
-			strings.Contains(probeLower, "medicaid")
-	case "usps_docs_html":
-		return strings.Contains(urlLower, "developers.usps.com") ||
-			strings.Contains(probeLower, "usps") ||
-			strings.Contains(probeLower, "addresses/v3")
-	case "sba_dsbs_loans_html":
-		return strings.Contains(urlLower, "sba.gov") ||
-			strings.Contains(probeLower, "sba open data") ||
-			strings.Contains(probeLower, "small business administration") ||
-			strings.Contains(probeLower, "dkan")
-	default:
-		return false
-	}
-}
-
 // ── Shared Formatting & DOM Helpers ─────────────────────────────────────────────────────────────
 
 func wave3K2IntPtr(n int) *int    { return &n }
@@ -529,54 +381,6 @@ func wave3K2AddLink(links *[]string, seen map[string]bool, raw, base string) {
 		seen[u] = true
 		*links = append(*links, u)
 	}
-}
-
-func wave3K2ExtractMainHTML(rawHTML, baseURL string) string {
-	frag := ""
-	for _, tag := range []string{"main", "article"} {
-		if inner, ok := findElementInnerLinearDeclHTML(rawHTML, tag, nil, 0); ok && len(strings.TrimSpace(inner)) > 40 {
-			frag = inner
-			break
-		}
-	}
-	if frag == "" {
-		if body, ok := findElementInnerLinearDeclHTML(rawHTML, "body", nil, 0); ok {
-			frag = body
-		} else {
-			frag = rawHTML
-		}
-	}
-	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
-		BaseURL:                 baseURL,
-		OnlyMainContent:         true,
-		IncludeImages:           false,
-		IsFragment:              true,
-		SkipUniversalExtractors: true,
-		SkipPlainText:           true,
-	})
-	return strings.TrimSpace(doc.Markdown)
-}
-
-func wave3K2ExtractLinks(frag, baseURL string, maxLinks int) []struct{ Text, URL string } {
-	anchors := waveCommonExtractAnchors(frag, maxLinks*3)
-	out := make([]struct{ Text, URL string }, 0, maxLinks)
-	seen := make(map[string]bool)
-	for _, a := range anchors {
-		if len(out) >= maxLinks {
-			break
-		}
-		u := SanitizeSchemaHTTPSURL(stdhtml.UnescapeString(strings.TrimSpace(a[0])), baseURL)
-		if u == "" || seen[u] {
-			continue
-		}
-		txt := waveCommonCleanText(a[1])
-		if txt == "" {
-			continue
-		}
-		seen[u] = true
-		out = append(out, struct{ Text, URL string }{Text: txt, URL: u})
-	}
-	return out
 }
 
 func wave3K2JoinBullets(bullets []string) string {
@@ -708,261 +512,11 @@ func wave3K2FormatRSSXML(rawBody, origURL, fallbackTitle string) (*DeclarativeFo
 	}, true
 }
 
-func wave3K2ExtractGAOHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := waveCommonExtractH1(rawHTML)
-	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
-	rawTitle := extractTitleLinearQuick(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, ogTitle, rawTitle)
-	title = strings.TrimSpace(strings.TrimSuffix(title, "| U.S. GAO"))
-	title = strings.TrimSpace(strings.TrimSuffix(title, "- U.S. GAO"))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-
-	reportID := wave3K2RxGAOID.FindString(baseURL + " " + title + " " + probeLower)
-	reportID = strings.ToUpper(reportID)
-	pubDate := wave3K2FirstNonEmpty(
-		waveCommonExtractMetaBounded(rawHTML, "article:published_time"),
-		waveCommonExtractMetaBounded(rawHTML, "dc.date"),
-		waveCommonFindISODateInText(probeLower, false),
-	)
-	desc := waveCommonExtractMetaBounded(rawHTML, "description")
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" && desc == "" {
-		return nil
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	for _, lnk := range wave3K2ExtractLinks(rawHTML, baseURL, 20) {
-		if strings.Contains(strings.ToLower(lnk.URL), ".pdf") || strings.Contains(strings.ToLower(lnk.URL), "/products/") {
-			wave3K2AddLink(&links, seen, lnk.URL, baseURL)
-		}
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **Source**: U.S. Government Accountability Office (GAO)")
-	if reportID != "" {
-		bullets = append(bullets, "- **Report Number**: `"+sanitizeDeclInlineCodeVal(reportID)+"`")
-	}
-	if pubDate != "" {
-		bullets = append(bullets, "- **Published**: "+escapeDeclMarkdownBrackets(pubDate))
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	blocks = append(blocks, wave3K2JoinBullets(bullets))
-	if bodyMD != "" {
-		blocks = append(blocks, bodyMD)
-	} else if desc != "" {
-		blocks = append(blocks, escapeDeclMarkdownBlock(desc))
-	}
-
-	rec := map[string]any{"title": title}
-	if reportID != "" {
-		rec["reportId"] = reportID
-	}
-	if pubDate != "" {
-		rec["published"] = pubDate
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   desc,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}
-}
-
-func wave3K2ExtractCBOHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := waveCommonExtractH1(rawHTML)
-	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
-	rawTitle := extractTitleLinearQuick(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, ogTitle, rawTitle)
-	title = strings.TrimSpace(strings.TrimSuffix(title, "| Congressional Budget Office"))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-
-	pubID := ""
-	if pm := wave3K2RxPubID.FindStringSubmatch(baseURL); len(pm) > 1 {
-		pubID = pm[1]
-	}
-	pubDate := wave3K2FirstNonEmpty(
-		waveCommonExtractMetaBounded(rawHTML, "article:published_time"),
-		waveCommonExtractMetaBounded(rawHTML, "dc.date"),
-		waveCommonFindISODateInText(probeLower, false),
-	)
-	desc := waveCommonExtractMetaBounded(rawHTML, "description")
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" && desc == "" {
-		return nil
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	for _, lnk := range wave3K2ExtractLinks(rawHTML, baseURL, 20) {
-		if strings.Contains(strings.ToLower(lnk.URL), ".pdf") || strings.Contains(strings.ToLower(lnk.URL), "/publication/") {
-			wave3K2AddLink(&links, seen, lnk.URL, baseURL)
-		}
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **Source**: Congressional Budget Office (CBO)")
-	if pubID != "" {
-		bullets = append(bullets, "- **Publication ID**: `"+sanitizeDeclInlineCodeVal(pubID)+"`")
-	}
-	if pubDate != "" {
-		bullets = append(bullets, "- **Published**: "+escapeDeclMarkdownBrackets(pubDate))
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	blocks = append(blocks, wave3K2JoinBullets(bullets))
-	if bodyMD != "" {
-		blocks = append(blocks, bodyMD)
-	} else if desc != "" {
-		blocks = append(blocks, escapeDeclMarkdownBlock(desc))
-	}
-
-	rec := map[string]any{"title": title}
-	if pubID != "" {
-		rec["publicationId"] = pubID
-	}
-	if pubDate != "" {
-		rec["published"] = pubDate
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   desc,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}
-}
-
 // ── #291 EveryCRSReport (CSV, HTML) ─────────────────────────────────────────────────────────────
-
-func wave3K2ExtractEveryCRSHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := waveCommonExtractH1(rawHTML)
-	rawTitle := extractTitleLinearQuick(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), rawTitle)
-	title = strings.TrimSpace(strings.TrimSuffix(title, "- EveryCRSReport.com"))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-	reportID := wave3K2RxCRSID.FindString(baseURL + " " + title)
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" {
-		return nil
-	}
-	var bullets []string
-	bullets = append(bullets, "- **Source**: EveryCRSReport")
-	if reportID != "" {
-		bullets = append(bullets, "- **Report Number**: `"+sanitizeDeclInlineCodeVal(strings.ToUpper(reportID))+"`")
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + wave3K2JoinBullets(bullets) + "\n\n" + bodyMD,
-	}
-}
 
 // ── #292 Federal .gov WordPress Newsrooms ───────────────────────────────────────────────────────
 
-func wave3K2GovAgencyName(origURL string) string {
-	u, err := url.Parse(origURL)
-	if err != nil {
-		return "Federal .gov Newsroom"
-	}
-	h := strings.ToLower(u.Hostname())
-	switch {
-	case strings.HasSuffix(h, "whitehouse.gov"):
-		return "The White House"
-	case h == "news.va.gov" || strings.HasSuffix(h, ".va.gov"):
-		return "U.S. Department of Veterans Affairs (VA News)"
-	case strings.HasSuffix(h, "nasa.gov"):
-		return "NASA"
-	default:
-		return "Federal .gov Newsroom"
-	}
-}
-
-func wave3K2ExtractGovWPHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := waveCommonExtractH1(rawHTML)
-	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
-	rawTitle := extractTitleLinearQuick(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, ogTitle, rawTitle)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-	if strings.Contains(probeLower, "nothing found") && len(rawHTML) < 16384 {
-		return nil
-	}
-	agency := wave3K2GovAgencyName(baseURL)
-	pubDate := wave3K2FirstNonEmpty(
-		waveCommonExtractMetaBounded(rawHTML, "article:published_time"),
-		waveCommonExtractMetaBounded(rawHTML, "article:modified_time"),
-	)
-	desc := waveCommonExtractMetaBounded(rawHTML, "description")
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" && desc == "" {
-		return nil
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **Agency**: "+escapeDeclMarkdownBrackets(agency))
-	if pubDate != "" {
-		bullets = append(bullets, "- **Published**: "+escapeDeclMarkdownBrackets(pubDate))
-	}
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	blocks = append(blocks, wave3K2JoinBullets(bullets))
-	if bodyMD != "" {
-		blocks = append(blocks, bodyMD)
-	} else {
-		blocks = append(blocks, escapeDeclMarkdownBlock(desc))
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID:   extractorID,
-		Title:         title,
-		Description:   desc,
-		Author:        agency,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-	}
-}
-
 // ── #294 VA Lighthouse Facilities ───────────────────────────────────────────────────────────────
-
-func wave3K2ExtractVAFacilitiesHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	// Reject unhydrated VA React locator shells when there is no rendered heading/content.
-	if strings.Contains(probeLower, `id="react-root"`) && !strings.Contains(probeLower, "<h1") && !strings.Contains(probeLower, "<article") {
-		return nil
-	}
-	h1 := waveCommonExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
-	title = strings.TrimSpace(strings.TrimSuffix(title, "| Veterans Affairs"))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-	if strings.Contains(probeLower, "page-react.html") && h1 == "" {
-		return nil
-	}
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: U.S. Department of Veterans Affairs\n\n" + bodyMD,
-	}
-}
 
 // ── #295 HealthCare.gov Marketplace ─────────────────────────────────────────────────────────────
 
@@ -1140,25 +694,6 @@ func wave3K2FormatHealthcareMarketplaceJSON(parsed any, origURL string) (*Declar
 	}
 
 	return nil, false
-}
-
-func wave3K2ExtractHealthcareGovHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := waveCommonExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
-	title = strings.TrimSpace(strings.TrimSuffix(title, "| HealthCare.gov"))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: HealthCare.gov\n\n" + bodyMD,
-	}
 }
 
 // ── #296 CMS Price Transparency (HPT, MRF JSON, MRF CSV, Archive Magic, HTML) ───────────────────
@@ -1722,33 +1257,6 @@ func wave3K2FormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, 
 	return nil, false
 }
 
-func wave3K2ExtractCMSPriceHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := waveCommonExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-	var links []string
-	seen := make(map[string]bool)
-	for _, lnk := range wave3K2ExtractLinks(rawHTML, baseURL, 25) {
-		lowU := strings.ToLower(lnk.URL)
-		if strings.Contains(lowU, "cms-hpt.txt") || strings.Contains(lowU, "standardcharges") || strings.Contains(lowU, "transparency") {
-			wave3K2AddLink(&links, seen, lnk.URL, baseURL)
-		}
-	}
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" && len(links) == 0 {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Category**: CMS Price Transparency\n\n" + bodyMD,
-		Links:       links,
-	}
-}
-
 // ── #297 Medicaid NADAC & #300 SBA DKAN ─────────────────────────────────────────────────────────
 
 func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*DeclarativeFormattedDoc, bool) {
@@ -1921,54 +1429,6 @@ func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*
 		}, true
 	}
 	return nil, false
-}
-
-func wave3K2ExtractMedicaidHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
-	h1 := waveCommonExtractH1(rawHTML)
-	ogTitle := waveCommonExtractMetaBounded(rawHTML, "og:title")
-	rawTitle := extractTitleLinearQuick(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, ogTitle, rawTitle)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-	// Reject unhydrated DKAN React shell when title is generic "CMS Medicaid Data" and there is no real dataset content.
-	if strings.EqualFold(strings.TrimSpace(ogTitle), "cms medicaid data") && h1 == "" && !hasJSONLDScriptToken(rawHTML) {
-		return nil
-	}
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: data.medicaid.gov\n\n" + bodyMD,
-	}
-}
-
-func wave3K2ExtractSBADSBSHTML(rawHTML, probeLower, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
-	// Reject empty React SPA shell on search.certifications.sba.gov / dsbs.sba.gov.
-	if (strings.Contains(urlLower, "search.certifications.sba.gov") || strings.Contains(urlLower, "dsbs.sba.gov") || strings.Contains(probeLower, `sba small business search`)) &&
-		strings.Contains(probeLower, `<div id="root">`) && !strings.Contains(probeLower, "<h1") && !strings.Contains(probeLower, "<table") {
-		return nil
-	}
-	h1 := waveCommonExtractH1(rawHTML)
-	title := wave3K2FirstNonEmpty(h1, waveCommonExtractMetaBounded(rawHTML, "og:title"), extractTitleLinearQuick(rawHTML))
-	title = strings.TrimSpace(strings.TrimSuffix(title, "| SBA open data"))
-	if title == "" || waveCommonIsNegativeTitle(title, &wave3K2TitleOpts) || waveCommonIsGenericTitle(title, &wave3K2TitleOpts) {
-		return nil
-	}
-	bodyMD := wave3K2ExtractMainHTML(rawHTML, baseURL)
-	if bodyMD == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: waveCommonExtractMetaBounded(rawHTML, "description"),
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n- **Source**: U.S. Small Business Administration (SBA)\n\n" + bodyMD,
-	}
 }
 
 // ── #298 USPS Addresses v3 & #299 Official Carrier Tracking ─────────────────────────────────────

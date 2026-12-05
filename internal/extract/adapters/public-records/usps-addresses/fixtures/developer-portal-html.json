@@ -1,0 +1,29 @@
+{
+  "adapterId": "usps-addresses",
+  "mode": "html",
+  "inputUrl": "https://developers.usps.com/addressesv3",
+  "mockPayload": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Addresses 3.0 | USPS Developer Portal</title><meta name=\"description\" content=\"USPS Addresses API documentation.\"></head><body><div class=\"layout\"><nav><a href=\"/apis\">APIs</a></nav><article><h1>Addresses 3.0</h1><p>The Addresses API validates and corrects US addresses, including ZIP + 4 lookups and city and state lookups by ZIP Code.</p><h2>Endpoints</h2><ul><li>GET /addresses/v3/address</li><li>GET /addresses/v3/city-state</li><li>GET /addresses/v3/zipcode</li></ul><p>All requests require an OAuth bearer token.</p></article></div></body></html>",
+  "expectTitleIncludes": "Addresses 3.0",
+  "expectMarkdownIncludes": [
+    "USPS Developer Portal",
+    "GET /addresses/v3/city-state",
+    "OAuth bearer token"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>usps</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Service Unavailable</title></head><body><h1>Down for maintenance</h1><p>usps developer portal</p></body></html>"
+    },
+    {
+      "name": "generic-portal-shell",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>USPS Developer Portal</title></head><body><div id=\"root\"></div><p>usps</p></body></html>"
+    }
+  ]
+}

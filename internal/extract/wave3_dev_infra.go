@@ -233,6 +233,14 @@ func wave3DevDefaultExtractorID(mode string) string {
 
 // Wave3DevInfraRunHTML executes a Category N HTML extractor and returns DeclarativePostFetchResult.
 func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
+	switch mode {
+	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "sourceforge_launchpad_html":
+		// Migrated to the adapter's `mode: dsl_v2` htmlRoute; the mode name stays as a dispatcher.
+		if extractorID == "" {
+			extractorID = wave3DevDefaultExtractorID(mode)
+		}
+		return dispatchLegacyHTMLModeToDSLV2(wave3DevDefaultExtractorID(mode), rawHTML, baseURL, nil, extractorID)
+	}
 	if !IsWave3DevInfraHTMLMode(mode) || len(rawHTML) == 0 || strings.IndexByte(rawHTML, '<') < 0 || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
@@ -267,10 +275,6 @@ func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarati
 
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "bitbucket_html", "artifact_hub_html", "apis_guru_html":
-		res = wave3DevExtractDocProseHTML(mode, rawHTML, baseURL, extractorID)
-	case "sourceforge_launchpad_html":
-		res = wave3DevExtractSourceForgeLaunchpadHTML(rawHTML, baseURL, urlLower, extractorID)
 	case "bugzilla_html":
 		res = wave3DevExtractBugzillaHTML(rawHTML, baseURL, extractorID)
 	case "vscode_marketplace_html":
@@ -419,14 +423,6 @@ func FormatWave3DevInfraTextMode(mode, rawBody string, params map[string]string,
 
 func wave3DevMatchesModePrefilter(mode, rawHTML, probeLower, urlLower string) bool {
 	switch mode {
-	case "bitbucket_html":
-		return strings.Contains(urlLower, "bitbucket.org") ||
-			strings.Contains(probeLower, "bitbucket")
-	case "sourceforge_launchpad_html":
-		return strings.Contains(urlLower, "sourceforge.net") ||
-			strings.Contains(urlLower, "launchpad.net") ||
-			strings.Contains(probeLower, "sourceforge") ||
-			strings.Contains(probeLower, "launchpad")
 	case "bugzilla_html":
 		return strings.Contains(urlLower, "show_bug.cgi") ||
 			strings.Contains(urlLower, "bugzilla") ||
@@ -450,18 +446,10 @@ func wave3DevMatchesModePrefilter(mode, rawHTML, probeLower, urlLower string) bo
 				indexFoldASCIIExtract(tail, "chromewebstoreconsumerfeui") >= 0
 		}
 		return false
-	case "artifact_hub_html":
-		return strings.Contains(urlLower, "artifacthub.io") ||
-			strings.Contains(probeLower, "artifact hub") ||
-			strings.Contains(probeLower, "artifacthub")
 	case "puppet_forge_html":
 		return strings.Contains(urlLower, "forge.puppet.com") ||
 			(strings.Contains(probeLower, "__next_data__") &&
 				(strings.Contains(probeLower, "puppet") || strings.Contains(probeLower, "pageprops")))
-	case "apis_guru_html":
-		return strings.Contains(urlLower, "apis.guru") ||
-			strings.Contains(probeLower, "apis.guru") ||
-			strings.Contains(probeLower, "openapi directory")
 	case "bundle_packagephobia_html":
 		return strings.Contains(urlLower, "bundlephobia.com") ||
 			strings.Contains(urlLower, "packagephobia.com") ||
@@ -649,113 +637,6 @@ func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
 		cur = next
 	}
 	return cur
-}
-
-// ── #327 Bitbucket Cloud ─────────────────────────────────────────────────────────────────────────
-
-// ── #328 SourceForge & Launchpad ─────────────────────────────────────────────────────────────────
-
-type wave3DevDocProseSpec struct {
-	requireDoc   bool
-	requireDesc  bool
-	capDescRunes bool
-	descSel      string
-	fragSel      string
-}
-
-var wave3DevDocProseSpecs = map[string]wave3DevDocProseSpec{
-	"apis_guru_html":    {requireDesc: true, fragSel: "main, article"},
-	"artifact_hub_html": {requireDesc: true, capDescRunes: true, fragSel: "main, article"},
-	"bitbucket_html":    {requireDoc: true, fragSel: "main, article, [data-qa='repository-directory']"},
-}
-
-func wave3DevExtractDocProseHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	spec := wave3DevDocProseSpecs[mode]
-	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
-	if spec.requireDoc && doc == nil {
-		return nil
-	}
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3DevTitleOpts, true, false)
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	if spec.descSel != "" && doc != nil {
-		desc = wave3DevFirstNonEmpty(
-			SanitizeSchemaPlainField(waveCommonCleanText(doc.Text(spec.descSel)), 800),
-			desc,
-		)
-	}
-	if spec.requireDesc && desc == "" {
-		return nil
-	}
-	mainMD := ""
-	if doc != nil {
-		mainMD = wave3DevFragToMD(doc.HTML(spec.fragSel), baseURL)
-	}
-	if desc == "" && mainMD == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if mainMD != "" {
-		blocks = append(blocks, mainMD)
-	}
-	outDesc := desc
-	if spec.capDescRunes {
-		outDesc = sliceRunesMax(desc, 260)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: outDesc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-	}
-}
-
-func wave3DevExtractSourceForgeLaunchpadHTML(rawHTML, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3DevTitleOpts, true, false)
-	if title == "" {
-		return nil
-	}
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	var bodyParts []string
-	if strings.Contains(urlLower, "launchpad.net") {
-		if sum := SanitizeSchemaPlainField(waveCommonCleanText(doc.Text("#summary")), 1500); sum != "" {
-			bodyParts = append(bodyParts, sum)
-		}
-		if mainFrag := doc.HTML("#maincontent, main, .yui-main"); mainFrag != "" {
-			if md := wave3DevFragToMD(mainFrag, baseURL); md != "" {
-				bodyParts = append(bodyParts, md)
-			}
-		}
-	} else {
-		if mainFrag := doc.HTML("main, .project-info, #project-overview, article"); mainFrag != "" {
-			if md := wave3DevFragToMD(mainFrag, baseURL); md != "" {
-				bodyParts = append(bodyParts, md)
-			}
-		}
-	}
-	if len(bodyParts) == 0 && desc == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	blocks = append(blocks, bodyParts...)
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-	}
 }
 
 // ── #329 Gerrit Code Review (XSSI )]}' Stripper) ─────────────────────────────────────────────────

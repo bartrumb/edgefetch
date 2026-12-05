@@ -372,6 +372,11 @@ type TextSourceSpec struct {
 
 // GuardSpec configures pre-parse and post-parse validation guards.
 type GuardSpec struct {
+	// Never marks a route that never emits (`guard: { never: true }`, never_guard.go): Execute returns (nil, false)
+	// before reading the body, so the page falls through to the next route or extractor. It excludes every other
+	// guard key, and the spec it sits in cannot have variants or a fallback (ValidateNeverGuard).
+	Never bool `json:"never,omitempty"`
+
 	// 64 KiB ASCII-lowercase probe substring prefilter (at least one needle must appear if non-empty).
 	RequireAnyProbe []string `json:"requireAnyProbe,omitempty"`
 	// PRIMITIVES-RFC P11: the same 64 KiB ASCII-lowercase probe, rejecting when any needle appears (e.g. an HTML

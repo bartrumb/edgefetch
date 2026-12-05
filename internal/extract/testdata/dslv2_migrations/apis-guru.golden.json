@@ -50,6 +50,26 @@
     "ok": false
   },
   {
+    "fixture": "directory-page-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "About APIs.guru",
+      "description": "APIs.guru is the Wikipedia for Web APIs: an OpenAPI directory of machine-readable API definitions.",
+      "markdown": "# About APIs.guru\n\nAPIs.guru is the Wikipedia for Web APIs: an OpenAPI directory of machine-readable API definitions.\n\n# About APIs.guru\n\nOur goal is to create a machine-readable Wikipedia for Web APIs in the OpenAPI format.\n\n## How it works\n\n- Definitions are collected from public sources\n- Every definition is validated and converted to OpenAPI 3\n\nBrowse the [openapi-directory](https://github.com/APIs-guru/openapi-directory) repository."
+    }
+  },
+  {
+    "fixture": "directory-page-html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "directory-page-html.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
     "fixture": "metrics.json",
     "case": "positive",
     "ok": true,

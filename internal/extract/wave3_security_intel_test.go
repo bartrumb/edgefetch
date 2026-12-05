@@ -110,13 +110,13 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 	if !kev.UniversalEngine {
 		t.Fatalf("cisa-kev must set universalEngine: true")
 	}
-	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.EffectiveMaxBytes() != 4194304 || tm.ExtractMode() != "cisa_kev_json" {
+	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.EffectiveMaxBytes() != 4194304 || tm.route.DSLV2 == nil {
 		t.Fatalf("cisa-kev JSON route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SecResolveManifest(t, kev, "https://www.cisa.gov/sites/default/files/csv/known_exploited_vulnerabilities.csv"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("cisa-kev CSV route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SecResolveManifest(t, kev, "https://cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.ExtractMode() != "cisa_kev_json" {
+	if tm, ok := wave3SecResolveManifest(t, kev, "https://cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("cisa-kev bare cisa.gov JSON route failed: ok=%v tm=%+v", ok, tm)
 	}
 	cisaAdv := byID["cisa-advisories-ics"]

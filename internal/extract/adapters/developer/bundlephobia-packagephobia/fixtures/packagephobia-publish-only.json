@@ -1,0 +1,12 @@
+{
+  "adapterId": "bundlephobia-packagephobia",
+  "mode": "twin",
+  "inputUrl": "https://packagephobia.com/v2/api.json?p=tiny-pkg",
+  "expectedFetchUrl": "https://packagephobia.com/v2/api.json?p=tiny-pkg",
+  "mockPayload": "{\"name\":\"tiny-pkg\",\"publish\":{\"bytes\":900}}",
+  "expectTitleIncludes": "tiny-pkg Install Size (Packagephobia)",
+  "expectMarkdownIncludes": [
+    "Publish Size",
+    "900 B"
+  ]
+}

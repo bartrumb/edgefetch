@@ -26,8 +26,127 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/searchspring_search
-    justification: "Shared Go search-companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
+    # The searchspring_search jsonMode (platform companion twin) runs this same spec (PRIMITIVES-RFC P10 policy).
+    dslV2:
+      defaults:
+        source: { kind: json }
+        collections:
+          items:
+            arrayPath: rows
+            filter:
+              any:
+                - { field: name, op: truthy }
+                - { field: title, op: truthy }
+                - { field: sku, op: truthy }
+        vars:
+          queryRaw: { paths: [ query ], sliceMax: 200, trim: true }
+          urlQuery: { queryParams: [ q ], sliceMax: 200, trim: true }
+          query: { coalesceVars: [ queryRaw, urlQuery ] }
+          pageSlug:
+            template: "{requestUrl}"
+            steps:
+              - { op: regex, pattern: '[?#].*$', mode: replace, to: "" }
+              - { op: regex, pattern: '(?i)(?:/+(?:(?:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)(?:\.(?:html?|json|xml))?|[^/]{1,2}|[^A-Za-z/]*))*/*$', mode: replace, to: "" }
+              - { op: regex, pattern: '^https?://[^/]+/(?:.*/)?([^/]+)$', mode: capture, group: 1 }
+              - { op: urlDecode, mode: path }
+              - { op: regex, pattern: '(?i)\.(?:html?|json|xml)$', mode: replace, to: "" }
+              - { op: replaceLiteral, from: "-", to: " " }
+              - { op: replaceLiteral, from: "_", to: " " }
+              - { op: trim }
+          pageHost:
+            template: "{requestUrl}"
+            steps:
+              - { op: regex, pattern: '^https?://([^/:?#]+)', mode: capture, group: 1 }
+              - { op: case, case: lower }
+              - { op: trimSuffix, suffix: "." }
+          pageTitle: { coalesceVars: [ pageSlug, pageHost ], sliceMax: 160, trim: true }
+          rawLen: { lenOf: rows }
+          pagTotal: { paths: [ pagination.totalResults ], steps: [ { op: regex, pattern: '^([0-9]+)(?:\.[0-9]+)?$', mode: capture, group: 1 } ] }
+          nbHitsRaw: { paths: [ nbHits ], steps: [ { op: regex, pattern: '^([0-9]+)(?:\.[0-9]+)?$', mode: capture, group: 1 } ] }
+          nbHits: { coalesceVars: [ nbHitsRaw ], steps: [ { op: when, when: { field: pagination, op: exists }, then: "", else: "{nbHitsRaw}" } ] }
+          total: { coalesceVars: [ pagTotal, nbHits, rawLen ] }
+          firstName: { paths: [ items.0.name, items.0.title, items.0.sku ], sliceMax: 240, trim: true }
+          itemCount: { lenOf: items }
+          oneTitle: { coalesceVars: [ firstName ], steps: [ { op: when, when: { var: itemCount, op: equals, value: "1" }, then: "{firstName}", else: "" } ] }
+          queryTitle: { template: "Search Results: {query}", whenVars: [ query ] }
+          docTitle: { coalesceVars: [ oneTitle, queryTitle, firstName, pageTitle ], default: "Search Results" }
+        emit:
+          titleTemplate: "{docTitle}"
+          bullets:
+            - { label: Total Results, template: "{total}" }
+          sections:
+            - heading: Results
+              arrayPath: items
+              limit: 25
+              requireItemVar: title
+              itemVars:
+                name: { paths: [ name, title ], sliceMax: 240, trim: true }
+                uid: { paths: [ uid, id, objectID ], sliceMax: 120, trim: true }
+                sku: { paths: [ sku ], sliceMax: 120, trim: true }
+                title: { coalesceVars: [ name, sku ] }
+                recId: { coalesceVars: [ uid, sku ] }
+                brand: { paths: [ brand ], sliceMax: 120, trim: true }
+                url: { paths: [ url ], steps: [ { op: resolveUrl } ] }
+                priceRaw: { paths: [ price ], trim: true }
+                priceNum:
+                  coalesceVars: [ priceRaw ]
+                  steps:
+                    - { op: regex, pattern: '^[$€£¥]+', mode: replace, to: "" }
+                    - { op: trim }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: regex, pattern: '^[0-9]+(?:\.[0-9]+)?$' }
+                priceStr:
+                  coalesceVars: [ priceNum ]
+                  steps:
+                    - { op: when, when: { var: priceRaw, op: matches, value: '^[0-9]+(?:\.[0-9]+)?$' }, then: "{priceNum}", else: "" }
+                    - { op: math, fn: round, decimals: 2 }
+                priceDisp: { coalesceVars: [ priceStr, priceRaw ], whenVars: [ priceNum ], sliceMax: 40, trim: true }
+                priceCell: { coalesceVars: [ priceDisp ], default: "-" }
+                skuCell: { coalesceVars: [ sku, uid ], default: "-" }
+                brandCell: { coalesceVars: [ brand ], default: "-" }
+              collectLinkVars: [ url ]
+              columns:
+                - { header: Product, template: "{title}" }
+                - { header: SKU, template: "{skuCell}", code: true }
+                - { header: Brand, template: "{brandCell}" }
+                - { header: Price, template: "{priceCell}" }
+              recordFields:
+                title: "{title}"
+                id: "{recId}"
+                sku: "{sku}"
+                brand: "{brand}"
+                price: "{priceNum}"
+                url: "{url}"
+              recordTypes:
+                price: number
+          pagination: { totalVar: total, omitFalseTruncated: true, cursorMode: offset }
+      variants:
+        - when: { isArray: results }
+          extract:
+            source: { kind: json }
+            collections:
+              items:
+                arrayPath: results
+                filter:
+                  any:
+                    - { field: name, op: truthy }
+                    - { field: title, op: truthy }
+                    - { field: sku, op: truthy }
+            vars:
+              rawLen: { lenOf: results }
+        - when: { isArray: hits }
+          extract:
+            source: { kind: json }
+            collections:
+              items:
+                arrayPath: hits
+                filter:
+                  any:
+                    - { field: name, op: truthy }
+                    - { field: title, op: truthy }
+                    - { field: sku, op: truthy }
+            vars:
+              rawLen: { lenOf: hits }
 
 htmlRoutes:
   - id: searchspring

@@ -10,7 +10,7 @@
     "West Clinic",
     "East Clinic"
   ],
-  "negativeCases": [
+  "formatterOnlyNegativeCases": [
     {
       "name": "cloudflare-challenge",
       "status": 200,

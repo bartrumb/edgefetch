@@ -341,6 +341,43 @@
     }
   },
   {
+    "fixture": "cve-filter-miss.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA KEV — CVE-2099-9999",
+      "publishedTime": "2099-01-02",
+      "markdown": "# CISA KEV — CVE-2099-9999\n\n- **Catalog Version**: `2099.01.02`\n- **Date Released**: 2099-01-02\n- **Total Catalog Entries**: 2\n- **Returned**: 0\n\nNo matching KEV entry found for CVE-2099-9999.",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "cve-filter.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CISA KEV — CVE-2099-0002",
+      "publishedTime": "2099-01-02",
+      "markdown": "# CISA KEV — CVE-2099-0002\n\n- **Catalog Version**: `2099.01.02`\n- **Date Released**: 2099-01-02\n- **Total Catalog Entries**: 1\n- **Returned**: 1\n\n## Known Exploited Vulnerabilities\n\n| CVE | Vendor | Product | Date Added | Due Date | Ransomware |\n| --- | --- | --- | --- | --- | --- |\n| `CVE-2099-0002` | - | Gadget | 2099-01-02 | 2099-01-23 | Unknown |",
+      "records": [
+        {
+          "cveID": "CVE-2099-0002",
+          "dateAdded": "2099-01-02",
+          "dueDate": "2099-01-23",
+          "knownRansomwareCampaignUse": "Unknown",
+          "name": "Example Gadget Vulnerability",
+          "product": "Gadget",
+          "vendorProject": ""
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

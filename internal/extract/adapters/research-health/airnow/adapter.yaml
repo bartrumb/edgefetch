@@ -27,8 +27,93 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/airnow_json
-    justification: "Held on Go: keyed AirNow API (AIRNOW_API_KEY) and unfixtured secondary/HTML routes."
+    # AirNow observation/forecast arrays (root array read as `obs`). AQI must be 0..1000 and is rounded to an int;
+    # lat/lon are typed numbers emitted only when both are in range. An object root (WebServiceError) yields no rows.
+    dslV2:
+      guard: { rejectJsonError: true, rejectIfFieldTruthy: WebServiceError }
+      source: { kind: json, json: { wrapRootArrayAs: obs } }
+      collections:
+        rows:
+          arrayPath: obs
+          filter:
+            any:
+              - { field: ReportingArea, op: truthy }
+              - { field: ParameterName, op: truthy }
+              - { field: AQI, op: exists }
+          limit: 25
+      vars:
+        firstArea: { paths: [ rows.0.ReportingArea ], trim: true, sliceMax: 120 }
+        firstState: { paths: [ rows.0.StateCode ], trim: true, sliceMax: 16 }
+        areaTitle: { steps: [ { op: joinNonEmpty, values: [ "{firstArea}", "{firstState}" ], sep: ", " } ], whenVars: [ firstArea ] }
+        firstDate:
+          paths: [ rows.0.DateObserved, rows.0.DateForecast ]
+          trim: true
+          steps: [ { op: regex, pattern: '^\d{4}-\d{2}-\d{2}' } ]
+      emit:
+        titleTemplate: "AirNow Air Quality — {areaTitle}"
+        titleWhenVar: areaTitle
+        titleFallbackTemplate: "AirNow Air Quality"
+        publishedTimeVar: firstDate
+        bullets:
+          - { label: Returned, template: "{_returned} of {_total} readings" }
+        sections:
+          - heading: Air Quality Observations
+            arrayPath: rows
+            failIfEmptyRows: true
+            itemVars:
+              date:
+                paths: [ DateObserved, DateForecast ]
+                trim: true
+                steps: [ { op: regex, pattern: '^\d{4}-\d{2}-\d{2}' } ]
+              area: { paths: [ ReportingArea ], trim: true, sliceMax: 120 }
+              state: { paths: [ StateCode ], trim: true, sliceMax: 16 }
+              areaState: { steps: [ { op: joinNonEmpty, values: [ "{area}", "{state}" ], sep: ", " } ] }
+              param: { paths: [ ParameterName ], trim: true, sliceMax: 32 }
+              tz: { paths: [ LocalTimeZone ], trim: true, sliceMax: 16 }
+              hr: { paths: [ HourObserved ], trim: true, sliceMax: 16 }
+              aqiRaw: { paths: [ AQI ], trim: true }
+              aqi:
+                coalesceVars: [ aqiRaw ]
+                steps:
+                  - op: when
+                    when: { all: [ { op: gte, num: 0 }, { op: lte, num: 1000 } ] }
+                    then: "{aqiRaw}"
+                    else: ""
+                  - { op: math, fn: round, decimals: 0 }
+              category: { paths: [ Category.Name ], trim: true, sliceMax: 64 }
+              latRaw: { paths: [ Latitude ], trim: true }
+              lonRaw: { paths: [ Longitude ], trim: true }
+              latOK:
+                coalesceVars: [ latRaw ]
+                steps: [ { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] }, then: "{latRaw}", else: "" } ]
+              lonOK:
+                coalesceVars: [ lonRaw ]
+                steps: [ { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] }, then: "{lonRaw}", else: "" } ]
+              lat: { template: "{latOK}", whenVars: [ latOK, lonOK ] }
+              lon: { template: "{lonOK}", whenVars: [ latOK, lonOK ] }
+            columns:
+              - { header: Area, template: "{areaState}" }
+              - { header: Parameter, template: "{param}" }
+              - { header: AQI, template: "{aqi}" }
+              - { header: Category, template: "{category}" }
+              - { header: Date, template: "{date}" }
+            recordFields:
+              source: airnow
+              date: "{date}"
+              hourObserved: "{hr}"
+              timeZone: "{tz}"
+              reportingArea: "{area}"
+              state: "{state}"
+              parameter: "{param}"
+              aqi: "{aqi}"
+              category: "{category}"
+              lat: "{lat}"
+              lon: "{lon}"
+            recordTypes:
+              aqi: int
+              lat: number
+              lon: number
+        pagination: { totalPath: obs, cursorMode: offset }
 htmlRoutes:
   - id: airnow
     match:

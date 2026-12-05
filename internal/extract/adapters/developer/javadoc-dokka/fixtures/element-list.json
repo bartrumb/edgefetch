@@ -17,14 +17,16 @@
       "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
     },
     {
-      "name": "only-modules",
-      "status": 200,
-      "payload": "module:java.base\nmodule:java.sql\n"
-    },
-    {
       "name": "blank",
       "status": 200,
       "payload": "  \n\n"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "only-modules",
+      "status": 200,
+      "payload": "module:java.base\nmodule:java.sql\n"
     }
   ]
 }

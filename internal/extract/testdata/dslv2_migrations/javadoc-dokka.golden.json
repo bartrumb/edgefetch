@@ -198,12 +198,12 @@
   },
   {
     "fixture": "element-list.json",
-    "case": "negative:only-modules",
+    "case": "negative:blank",
     "ok": false
   },
   {
     "fixture": "element-list.json",
-    "case": "negative:blank",
+    "case": "negative:only-modules",
     "ok": false
   },
   {

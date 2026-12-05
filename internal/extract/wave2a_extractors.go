@@ -115,18 +115,6 @@ func normalizePriceWave2a(v any) (float64, string, bool) {
 	return f, SanitizeSchemaPlainField(s, 40), true
 }
 
-func normalizeRatingWave2a(v any) string {
-	s := strings.TrimSpace(jsonScalarToString(v))
-	if s == "" {
-		return ""
-	}
-	f, err := strconv.ParseFloat(s, 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < 0 || f > 10 {
-		return ""
-	}
-	return SanitizeSchemaPlainField(s, 16)
-}
-
 func wave2aBoolPtr(b bool) *bool {
 	v := b
 	return &v
@@ -170,6 +158,17 @@ func wave2aIntPtr(n int) *int {
 	return &v
 }
 
+// siteSearchWidgetDSLV2AdapterIDs maps the legacy site-search widget jsonMode names to the adapter whose
+// dslV2 twin route now formats them.
+var siteSearchWidgetDSLV2AdapterIDs = map[string]string{
+	"algolia_search":       "algolia",
+	"searchspring_search":  "searchspring",
+	"constructor_io":       "constructor-io",
+	"bloomreach_discovery": "bloomreach-discovery",
+	"klevu":                "klevu",
+	"coveo":                "coveo",
+}
+
 // formatWave2aJSONMode dispatches Wave 2A jsonMode twin formatters.
 func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 	if mode == "" || !isWave2aOr2bJSONMode(mode) || len(rawBytes) == 0 || len(rawBytes) > wave2aMaxJSONBytes {
@@ -180,16 +179,22 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		return nil, false
 	}
 	switch mode {
-	case "algolia_search":
-		return formatAlgoliaSearchJSON(parsed, origURL)
-	case "searchspring_search":
-		return formatSearchspringJSON(parsed, origURL)
+	case "algolia_search", "searchspring_search", "constructor_io", "bloomreach_discovery", "klevu", "coveo":
+		// Migrated to the site-search widget adapters' dslV2 specs (PRIMITIVES-RFC P10 policy). The mode names
+		// stay so the platform companion twins and packs that still say `uses: legacy/<mode>` keep working.
+		return formatAdapterDSLV2CompanionJSON(siteSearchWidgetDSLV2AdapterIDs[mode], rawBytes, origURL)
 	case "bazaarvoice_reviews":
-		return formatBazaarvoiceReviewsJSON(parsed, origURL)
+		// Migrated to the bazaarvoice adapter's dslV2 spec (DSL v2 batch 2). The mode name stays so the platform
+		// companion twin and packs that still say `uses: legacy/bazaarvoice_reviews` keep working.
+		return formatAdapterDSLV2CompanionJSON("bazaarvoice", rawBytes, origURL)
 	case "powerreviews_reviews":
-		return formatPowerReviewsJSON(parsed, origURL)
+		// Migrated to the powerreviews adapter's dslV2 spec (DSL v2 batch 2); the mode name stays for the platform
+		// companion twin and packs that still say `uses: legacy/powerreviews_reviews`.
+		return formatAdapterDSLV2CompanionJSON("powerreviews", rawBytes, origURL)
 	case "yotpo_reviews":
-		return formatYotpoReviewsJSON(parsed, origURL)
+		// Migrated to the yotpo adapter's dslV2 spec (DSL v2 batch 2); the mode name stays for the platform
+		// companion twin and packs that still say `uses: legacy/yotpo_reviews`.
+		return formatAdapterDSLV2CompanionJSON("yotpo", rawBytes, origURL)
 	case "stockist_locations":
 		return formatAdapterDSLV2CompanionJSON("stockist", rawBytes, origURL)
 	case "storemapper_locations":
@@ -214,6 +219,10 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// Migrated to the confluence-public adapter's dslV2 spec (PRIMITIVES-RFC P3). The mode name stays so packs
 		// and manifests that still say `uses: legacy/confluence_public` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("confluence-public", rawBytes, origURL)
+	case "okendo_reviews":
+		// Migrated to the okendo adapter's dslV2 spec (DSL v2 batch 2). The mode name stays in isWave2bJSONMode so
+		// packs that still say `uses: legacy/okendo_reviews` keep validating and formatting.
+		return formatAdapterDSLV2CompanionJSON("okendo", rawBytes, origURL)
 	case "judgeme_reviews":
 		// Migrated to the judge-me adapter's dslV2 spec (HTML selection over a JSON string field,
 		// `source.json.htmlFragments`). The mode name stays so packs that still say `uses: legacy/judgeme_reviews`
@@ -257,239 +266,6 @@ func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlTo
 	default:
 		return formatWave2aJSONMode(mode, rawBytes, nil, origURL)
 	}
-}
-
-func formatAlgoliaSearchJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	if resArr, okRes := obj["results"].([]any); okRes && len(resArr) > 0 {
-		if first, okF := resArr[0].(map[string]any); okF {
-			obj = first
-		}
-	}
-	hits, okHits := obj["hits"].([]any)
-	if !okHits {
-		return nil, false
-	}
-	query := wave2aPlain(obj["query"], 200)
-	if len(hits) == 0 && query == "" {
-		return nil, false
-	}
-	title := ExtractSlugTitleFromURL(origURL)
-	if query != "" {
-		title = "Search Results: " + query
-	}
-	if title == "" {
-		title = "Search Results"
-	}
-	totalCount := len(hits)
-	if nb, okNB := jsonValueToFloat(obj["nbHits"]); okNB && !math.IsNaN(nb) && !math.IsInf(nb, 0) && nb >= 0 {
-		totalCount = int(nb)
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	truncated := false
-	for _, rh := range hits {
-		if len(recs) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		hm, okH := rh.(map[string]any)
-		if !okH {
-			continue
-		}
-		id := wave2aPlain(hm["objectID"], 120)
-		name := firstNonEmptyWave2a(wave2aPlain(hm["title"], 240), wave2aPlain(hm["name"], 240), id)
-		if name == "" {
-			continue
-		}
-		sku := wave2aPlain(hm["sku"], 120)
-		brand := wave2aPlain(hm["brand"], 120)
-		priceNum, priceStr, hasPrice := normalizePriceWave2a(hm["price"])
-		itemURL := SanitizeSchemaHTTPSURL(hm["url"], origURL)
-		if itemURL != "" {
-			links = append(links, itemURL)
-		}
-		rec := map[string]any{
-			"title": name,
-		}
-		if id != "" {
-			rec["objectID"] = id
-		}
-		if sku != "" {
-			rec["sku"] = sku
-		}
-		if brand != "" {
-			rec["brand"] = brand
-		}
-		if hasPrice {
-			rec["price"] = priceNum
-		}
-		if itemURL != "" {
-			rec["url"] = itemURL
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			escapeDeclMarkdownBrackets(name),
-			"`" + firstNonEmptyWave2a(sku, id, "-") + "`",
-			firstNonEmptyWave2a(brand, "-"),
-			firstNonEmptyWave2a(priceStr, "-"),
-		})
-	}
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if query != "" {
-		bullets = append(bullets, "- **Query**: `"+query+"`")
-	}
-	bullets = append(bullets, fmt.Sprintf("- **Total Hits**: %d", totalCount))
-	blocks = append(blocks, strings.Join(bullets, "\n"))
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Hits\n\n"+formatDeclarativeGFMTable([]string{"Title", "SKU / ID", "Brand", "Price"}, rows))
-	} else {
-		blocks = append(blocks, "No hits returned.")
-	}
-	outDoc := &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: strings.Join(blocks, "\n\n"),
-		Links:    links,
-		Records:  recs,
-		Total:    wave2aIntPtr(totalCount),
-		Returned: wave2aIntPtr(len(recs)),
-	}
-	if truncated || totalCount > len(recs) {
-		outDoc.Truncated = wave2aBoolPtr(true)
-		outDoc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return outDoc, true
-}
-
-func formatSearchspringJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	results, okR := obj["results"].([]any)
-	if !okR {
-		if hits, okH := obj["hits"].([]any); okH {
-			results = hits
-			okR = true
-		}
-	}
-	if !okR {
-		return nil, false
-	}
-	totalCount := len(results)
-	if pag, okP := obj["pagination"].(map[string]any); okP {
-		if tr, okTR := jsonValueToFloat(pag["totalResults"]); okTR && !math.IsNaN(tr) && !math.IsInf(tr, 0) && tr >= 0 {
-			totalCount = int(tr)
-		}
-	} else if nb, okNB := jsonValueToFloat(obj["nbHits"]); okNB && !math.IsNaN(nb) && !math.IsInf(nb, 0) && nb >= 0 {
-		totalCount = int(nb)
-	}
-	query := wave2aPlain(obj["query"], 200)
-	if query == "" {
-		if parsedU, uErr := url.Parse(origURL); uErr == nil {
-			query = wave2aPlain(parsedU.Query().Get("q"), 200)
-		}
-	}
-	title := ""
-	if query != "" {
-		title = "Search Results: " + query
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	truncated := false
-	for _, rr := range results {
-		if len(recs) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		name := firstNonEmptyWave2a(wave2aPlain(rm["name"], 240), wave2aPlain(rm["title"], 240))
-		uid := firstNonEmptyWave2a(wave2aPlain(rm["uid"], 120), wave2aPlain(rm["id"], 120), wave2aPlain(rm["objectID"], 120))
-		sku := wave2aPlain(rm["sku"], 120)
-		if name == "" && sku == "" {
-			continue
-		}
-		brand := wave2aPlain(rm["brand"], 120)
-		priceNum, priceStr, hasPrice := normalizePriceWave2a(rm["price"])
-		itemURL := SanitizeSchemaHTTPSURL(rm["url"], origURL)
-		if itemURL != "" {
-			links = append(links, itemURL)
-		}
-		rec := map[string]any{
-			"title": firstNonEmptyWave2a(name, sku),
-		}
-		if id := firstNonEmptyWave2a(uid, sku); id != "" {
-			rec["id"] = id
-		}
-		if sku != "" {
-			rec["sku"] = sku
-		}
-		if brand != "" {
-			rec["brand"] = brand
-		}
-		if hasPrice {
-			rec["price"] = priceNum
-		}
-		if itemURL != "" {
-			rec["url"] = itemURL
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			escapeDeclMarkdownBrackets(firstNonEmptyWave2a(name, sku)),
-			"`" + firstNonEmptyWave2a(sku, uid, "-") + "`",
-			firstNonEmptyWave2a(brand, "-"),
-			firstNonEmptyWave2a(priceStr, "-"),
-		})
-	}
-	if title == "" {
-		if len(recs) > 0 {
-			if t0, _ := recs[0]["title"].(string); t0 != "" {
-				title = t0
-			}
-		}
-		if title == "" {
-			title = ExtractSlugTitleFromURL(origURL)
-		}
-		if title == "" {
-			title = "Search Results"
-		}
-	} else if len(recs) == 1 {
-		if t0, _ := recs[0]["title"].(string); t0 != "" {
-			title = t0
-		}
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Total Results**: %d", totalCount),
-	}
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Results\n\n"+formatDeclarativeGFMTable([]string{"Product", "SKU", "Brand", "Price"}, rows))
-	}
-	outDoc := &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: strings.Join(blocks, "\n\n"),
-		Links:    links,
-		Records:  recs,
-		Total:    wave2aIntPtr(totalCount),
-		Returned: wave2aIntPtr(len(recs)),
-	}
-	if truncated || totalCount > len(recs) {
-		outDoc.Truncated = wave2aBoolPtr(true)
-		outDoc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return outDoc, true
 }
 
 func formatReviewsCommon(title string, avgRating string, totalCount int, reviews []map[string]any, truncated bool) *DeclarativeFormattedDoc {
@@ -546,233 +322,6 @@ func formatReviewsCommon(title string, avgRating string, totalCount int, reviews
 		outDoc.NextCursor = strconv.Itoa(len(reviews))
 	}
 	return outDoc
-}
-
-func formatBazaarvoiceReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	var rawRevs []any
-	if res, okR := obj["Results"].([]any); okR {
-		rawRevs = res
-	} else if revs, okRv := obj["reviews"].([]any); okRv {
-		rawRevs = revs
-	} else {
-		return nil, false
-	}
-	prodName := wave2aPlain(obj["productName"], 240)
-	avgRating := normalizeRatingWave2a(obj["averageRating"])
-	if inc, okInc := obj["Includes"].(map[string]any); okInc {
-		if prods, okP := inc["Products"].(map[string]any); okP {
-			for _, pv := range prods {
-				if pm, okPM := pv.(map[string]any); okPM {
-					if prodName == "" {
-						prodName = wave2aPlain(pm["Name"], 240)
-					}
-					if rs, okRS := pm["ReviewStatistics"].(map[string]any); okRS && avgRating == "" {
-						avgRating = normalizeRatingWave2a(rs["AverageOverallRating"])
-					}
-					break
-				}
-			}
-		}
-	}
-	totalCount := len(rawRevs)
-	if tr, okTR := jsonValueToFloat(obj["TotalResults"]); okTR && !math.IsNaN(tr) && !math.IsInf(tr, 0) && tr >= 0 {
-		totalCount = int(tr)
-	}
-	var reviews []map[string]any
-	truncated := false
-	for _, rr := range rawRevs {
-		if len(reviews) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		rec := make(map[string]any)
-		if id := firstNonEmptyWave2a(wave2aPlain(rm["Id"], 80), wave2aPlain(rm["id"], 80)); id != "" {
-			rec["id"] = id
-		}
-		if t := firstNonEmptyWave2a(wave2aPlain(rm["Title"], 200), wave2aPlain(rm["title"], 200)); t != "" {
-			rec["title"] = t
-		}
-		if txt := firstNonEmptyWave2a(wave2aPlain(rm["ReviewText"], wave2aCompactRecordChars), wave2aPlain(rm["text"], wave2aCompactRecordChars)); txt != "" {
-			rec["text"] = txt
-		}
-		if rat := firstNonEmptyWave2a(normalizeRatingWave2a(rm["Rating"]), normalizeRatingWave2a(rm["rating"])); rat != "" {
-			rec["rating"] = rat
-		}
-		if au := firstNonEmptyWave2a(wave2aPlain(rm["UserNickname"], 120), wave2aPlain(rm["author"], 120)); au != "" {
-			rec["author"] = au
-		}
-		if dt := normalizeISODateWave2a(jsonScalarToString(rm["SubmissionTime"])); dt != "" {
-			rec["date"] = dt
-		}
-		if len(rec) > 0 {
-			reviews = append(reviews, rec)
-		}
-	}
-	if len(reviews) == 0 && prodName == "" {
-		return nil, false
-	}
-	title := firstNonEmptyWave2a(prodName, ExtractSlugTitleFromURL(origURL))
-	return formatReviewsCommon(title, avgRating, totalCount, reviews, truncated), true
-}
-
-func formatPowerReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	prodName := wave2aPlain(obj["productName"], 240)
-	avgRating := normalizeRatingWave2a(obj["averageRating"])
-	var rawRevs []any
-	totalCount := 0
-
-	if resArr, okRes := obj["results"].([]any); okRes && len(resArr) > 0 {
-		if r0, okR0 := resArr[0].(map[string]any); okR0 {
-			if rollup, okRU := r0["rollup"].(map[string]any); okRU {
-				if avgRating == "" {
-					avgRating = normalizeRatingWave2a(rollup["average_rating"])
-				}
-				if rc, okRC := jsonValueToFloat(rollup["review_count"]); okRC && !math.IsNaN(rc) && !math.IsInf(rc, 0) && rc >= 0 {
-					totalCount = int(rc)
-				}
-			}
-			if revs, okRv := r0["reviews"].([]any); okRv {
-				rawRevs = revs
-			}
-		}
-	} else if revs, okRv := obj["reviews"].([]any); okRv {
-		rawRevs = revs
-	} else {
-		return nil, false
-	}
-	if totalCount == 0 {
-		totalCount = len(rawRevs)
-	}
-
-	var reviews []map[string]any
-	truncated := false
-	for _, rr := range rawRevs {
-		if len(reviews) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		det, _ := rm["details"].(map[string]any)
-		met, _ := rm["metrics"].(map[string]any)
-		if prodName == "" && det != nil {
-			prodName = wave2aPlain(det["product_name"], 240)
-		}
-		rec := make(map[string]any)
-		if id := firstNonEmptyWave2a(wave2aPlain(rm["ugc_id"], 80), wave2aPlain(rm["id"], 80)); id != "" {
-			rec["id"] = id
-		}
-		if t := firstNonEmptyWave2a(wave2aPlain(det["headline"], 200), wave2aPlain(rm["title"], 200)); t != "" {
-			rec["title"] = t
-		}
-		if txt := firstNonEmptyWave2a(wave2aPlain(det["comments"], wave2aCompactRecordChars), wave2aPlain(rm["text"], wave2aCompactRecordChars)); txt != "" {
-			rec["text"] = txt
-		}
-		if rat := firstNonEmptyWave2a(normalizeRatingWave2a(met["rating"]), normalizeRatingWave2a(rm["rating"])); rat != "" {
-			rec["rating"] = rat
-		}
-		if au := firstNonEmptyWave2a(wave2aPlain(det["nickname"], 120), wave2aPlain(rm["author"], 120)); au != "" {
-			rec["author"] = au
-		}
-		if len(rec) > 0 {
-			reviews = append(reviews, rec)
-		}
-	}
-	if len(reviews) == 0 && prodName == "" {
-		return nil, false
-	}
-	title := firstNonEmptyWave2a(prodName, ExtractSlugTitleFromURL(origURL))
-	return formatReviewsCommon(title, avgRating, totalCount, reviews, truncated), true
-}
-
-func formatYotpoReviewsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	prodName := wave2aPlain(obj["productName"], 240)
-	avgRating := normalizeRatingWave2a(obj["averageRating"])
-	var rawRevs []any
-	totalCount := 0
-
-	if resp, okResp := obj["response"].(map[string]any); okResp {
-		if bl, okBL := resp["bottomline"].(map[string]any); okBL {
-			avgRating = firstNonEmptyWave2a(avgRating, normalizeRatingWave2a(bl["average_score"]))
-			if tr, okTR := jsonValueToFloat(bl["total_review"]); okTR && !math.IsNaN(tr) && !math.IsInf(tr, 0) && tr >= 0 {
-				totalCount = int(tr)
-			}
-		}
-		if prods, okP := resp["products"].([]any); okP && len(prods) > 0 {
-			if p0, okP0 := prods[0].(map[string]any); okP0 && prodName == "" {
-				prodName = wave2aPlain(p0["name"], 240)
-			}
-		}
-		if revs, okRv := resp["reviews"].([]any); okRv {
-			rawRevs = revs
-		}
-	} else if revs, okRv := obj["reviews"].([]any); okRv {
-		rawRevs = revs
-	} else {
-		return nil, false
-	}
-	if totalCount == 0 {
-		totalCount = len(rawRevs)
-	}
-
-	var reviews []map[string]any
-	truncated := false
-	for _, rr := range rawRevs {
-		if len(reviews) >= maxWave2aExtractRecords {
-			truncated = true
-			break
-		}
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		userObj, _ := rm["user"].(map[string]any)
-		rec := make(map[string]any)
-		if id := wave2aPlain(rm["id"], 80); id != "" {
-			rec["id"] = id
-		}
-		if t := wave2aPlain(rm["title"], 200); t != "" {
-			rec["title"] = t
-		}
-		if txt := firstNonEmptyWave2a(wave2aPlain(rm["content"], wave2aCompactRecordChars), wave2aPlain(rm["text"], wave2aCompactRecordChars)); txt != "" {
-			rec["text"] = txt
-		}
-		if rat := firstNonEmptyWave2a(normalizeRatingWave2a(rm["score"]), normalizeRatingWave2a(rm["rating"])); rat != "" {
-			rec["rating"] = rat
-		}
-		if au := firstNonEmptyWave2a(wave2aPlain(userObj["display_name"], 120), wave2aPlain(rm["author"], 120)); au != "" {
-			rec["author"] = au
-		}
-		if dt := normalizeISODateWave2a(jsonScalarToString(rm["created_at"])); dt != "" {
-			rec["date"] = dt
-		}
-		if len(rec) > 0 {
-			reviews = append(reviews, rec)
-		}
-	}
-	if len(reviews) == 0 && prodName == "" {
-		return nil, false
-	}
-	title := firstNonEmptyWave2a(prodName, ExtractSlugTitleFromURL(origURL))
-	return formatReviewsCommon(title, avgRating, totalCount, reviews, truncated), true
 }
 
 // formatAdapterDSLV2HostRouteJSON runs the first `dslV2` twin route of a registered adapter whose match lists

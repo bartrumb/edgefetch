@@ -25,6 +25,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"nsf_awards_json", "research-health/nsf-awards", []string{"default.json", "awards-list.json", "award-single-parts.json"}, FormatWave3ScholarlyJSONDoc},
 		{"confluence_public", "developer/confluence-public", []string{"api-v2-page.json", "rest-storage-body.json"}, formatWave2aJSONModeForTest},
 		{"puppet_forge_json", "developer/ansible-puppet-forge", []string{"forgeapi-module.json", "forgeapi-sparse.json"}, FormatWave3DevInfraJSONDoc},
+		{"artifact_hub_json", "developer/artifact-hub", []string{"default.json", "api-direct.json"}, FormatWave3DevInfraJSONDoc},
+		{"bundlephobia_json", "developer/bundlephobia-packagephobia", []string{"default.json", "bundlephobia-page-twin.json", "bundlephobia-scoped-large.json"}, FormatWave3DevInfraJSONDoc},
+		{"packagephobia_json", "developer/bundlephobia-packagephobia", []string{"packagephobia-api.json", "packagephobia-publish-only.json"}, FormatWave3DevInfraJSONDoc},
 		// P5: only the NWIS IV branch moved to dslV2; the OGC API shapes stay on the Go mode (covered in wave2c_science_test.go).
 		{"usgs_water_json", "research-health/usgs-water", []string{"default.json", "nwis-site-multi.json", "nwis-truncated.json"}, FormatWave2cScienceJSONDoc},
 		// P5: only appdetails moved to dslV2; appreviews and ISteamNews stay on the Go mode.
@@ -34,6 +37,12 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"cms_data_json", "research-health/cms-data", []string{"default.json", "dataset-page.json", "datastore-query.json", "data-api-rows.json"}, FormatWave2cHealthTransportJSONDoc},
 		{"opengov_json", "public-records/opengov-portals", []string{"api-reports.json", "api-dataset-object.json", "transparency-results-truncated.json"}, FormatWave3GovJSONDoc},
 		{"coursedog_json", "public-records/coursedog", []string{"courses-list.json", "root-array.json", "self-object.json", "single-course.json"}, FormatWave3EduJSONDoc},
+		// DSL v2 batch 2 (research-health)
+		{"usda_nass_json", "research-health/usda-nass-fdc", []string{"nass-quickstats.json", "nass-no-commodity.json"}, wave2cEconFormatJSONDoc},
+		{"dailymed_list_json", "research-health/dailymed", []string{"spls-list.json", "drugnames.json"}, FormatWave2cHealthTransportJSONDoc},
+		{"medlineplus_connect_json", "research-health/medlineplus", []string{"connect-json.json", "connect-single.json"}, FormatWave2cHealthTransportJSONDoc},
+		{"airnow_json", "research-health/airnow", []string{"default.json", "multi.json"}, FormatWave2cScienceJSONDoc},
+		{"noaa_ncei_cdo_json", "research-health/noaa-ncei-cdo", []string{"default.json", "data-observations.json", "dataset-single.json"}, FormatWave2cScienceJSONDoc},
 		{"yext_locator", "commerce-social/yext-locator", []string{"answers-modules.json"}, func(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
 			return FormatWave2aJSONPublic(mode, raw, origURL, nil)
 		}},
@@ -45,6 +54,21 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"cms_hpt_txt", "research-health/cms-price-transparency", []string{"hpt-multi-location.json", "hpt-many-locations.json", "hpt-hospital-name.json"}, textModeForTest(FormatWave3RegulatorsHealthTextDoc)},
 		{"javadoc_element_list_text", "developer/javadoc-dokka", []string{"element-list.json", "dokka-package-list.json", "package-list-plain.json"}, textModeForTest(FormatWave2dDevTextDoc)},
 		{"opengtindb_text", "commerce-social/open-product-wikidata-gtin", []string{"default.json", "gtin-only.json", "name-invalid-gtin-field.json"}, textModeForTest(FormatWave3GTINIdentityTextDoc)},
+		// Site-search widget companion modes (PRIMITIVES-RFC P10 policy).
+		{"bloomreach_discovery", "commerce-social/bloomreach-discovery", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"constructor_io", "commerce-social/constructor-io", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"coveo", "developer/coveo", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"klevu", "commerce-social/klevu", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"algolia_search", "developer/algolia", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"searchspring_search", "commerce-social/searchspring", []string{"default.json"}, formatWave2aJSONModeForTest},
+		{"bazaarvoice_reviews", "commerce-social/bazaarvoice", []string{"default.json", "reviews-shape.json"}, formatWave2aJSONModeForTest},
+		{"powerreviews_reviews", "commerce-social/powerreviews", []string{"default.json", "reviews-shape.json", "slug-title.json"}, formatWave2aJSONModeForTest},
+		{"yotpo_reviews", "commerce-social/yotpo", []string{"default.json", "reviews-shape.json"}, formatWave2aJSONModeForTest},
+		{"okendo_reviews", "commerce-social/okendo", []string{"aggregate.json", "default.json", "store-reviews.json"}, formatWave2aJSONModeForTest},
+		// DSL v2 batch 2 (security intel)
+		{"first_epss_json", "developer/first-epss", []string{"default.json", "multi.json"}, FormatWave3SecurityIntelJSONDoc},
+		{"cisa_kev_json", "developer/cisa-kev", []string{"default.json", "cve-filter.json"}, FormatWave3SecurityIntelJSONDoc},
+		{"cert_transparency_json", "developer/certificate-transparency", []string{"default.json", "crt-sh.json"}, FormatWave3SecurityIntelJSONDoc},
 		// HTML selection over a JSON string field (`source.json.htmlFragments`): both judge-me shapes.
 		{"judgeme_reviews", "commerce-social/judge-me", []string{"default.json", "api-reviews-json.json", "widget-html-many.json", "widget-html-no-product.json", "widget-json-product-title.json"}, formatWave2aJSONModeForTest},
 		// Root-array list and Weaknesses / Categories / Views objects (P7 pagination.returnedVar).
@@ -60,13 +84,14 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 				t.Fatal(err)
 			}
 			var fx struct {
-				InputURL    string `json:"inputUrl"`
-				MockPayload string `json:"mockPayload"`
+				InputURL          string `json:"inputUrl"`
+				MockPayload       string `json:"mockPayload"`
+				AllowPageKeyTwins *bool  `json:"allowPageKeyTwins"`
 			}
 			if err := json.Unmarshal(raw, &fx); err != nil {
 				t.Fatal(err)
 			}
-			tm, ok := ResolveDeclarativeTwinWithOptions(fx.InputURL, DeclarativeResolveOptions{})
+			tm, ok := ResolveDeclarativeTwinWithOptions(fx.InputURL, DeclarativeResolveOptions{AllowPageKeyTwins: fx.AllowPageKeyTwins})
 			if !ok {
 				t.Fatalf("%s/%s: twin not resolved", tc.adapterDir, fxName)
 			}

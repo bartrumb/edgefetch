@@ -14,7 +14,9 @@
       "name": "opengtindb-error-5",
       "status": 200,
       "payload": "error=5\n---\nname=Should Not Render\n---\n"
-    },
+    }
+  ],
+  "formatterOnlyNegativeCases": [
     {
       "name": "no-error-line",
       "status": 200,

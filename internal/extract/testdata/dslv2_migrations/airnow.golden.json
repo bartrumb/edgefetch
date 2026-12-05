@@ -1,0 +1,103 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "AirNow Air Quality — Washington, DC",
+      "publishedTime": "2026-11-28",
+      "markdown": "# AirNow Air Quality — Washington, DC\n\n- **Returned**: 1 of 1 readings\n\n## Air Quality Observations\n\n| Area | Parameter | AQI | Category | Date |\n| --- | --- | --- | --- | --- |\n| Washington, DC | PM2.5 | 42 | Good | 2026-11-28 |",
+      "records": [
+        {
+          "aqi": 42,
+          "category": "Good",
+          "date": "2026-11-28",
+          "hourObserved": "5",
+          "lat": 38.919,
+          "lon": -77.013,
+          "parameter": "PM2.5",
+          "reportingArea": "Washington",
+          "source": "airnow",
+          "state": "DC",
+          "timeZone": "EST"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:webservice-error-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "AirNow Air Quality — New York City Region, NY",
+      "publishedTime": "2026-11-28",
+      "markdown": "# AirNow Air Quality — New York City Region, NY\n\n- **Returned**: 3 of 3 readings\n\n## Air Quality Observations\n\n| Area | Parameter | AQI | Category | Date |\n| --- | --- | --- | --- | --- |\n| New York City Region, NY | O3 | 31 | Good | 2026-11-28 |\n| New York City Region, NY | PM2.5 | 58 | Moderate | 2026-11-28 |\n| New York City Region, NY | PM10 | - | Unavailable | 2026-11-28 |",
+      "records": [
+        {
+          "aqi": 31,
+          "category": "Good",
+          "date": "2026-11-28",
+          "hourObserved": "14",
+          "lat": 40.7142,
+          "lon": -74.0064,
+          "parameter": "O3",
+          "reportingArea": "New York City Region",
+          "source": "airnow",
+          "state": "NY",
+          "timeZone": "EST"
+        },
+        {
+          "aqi": 58,
+          "category": "Moderate",
+          "date": "2026-11-28",
+          "hourObserved": "14",
+          "lat": 40.7142,
+          "lon": -74.0064,
+          "parameter": "PM2.5",
+          "reportingArea": "New York City Region",
+          "source": "airnow",
+          "state": "NY",
+          "timeZone": "EST"
+        },
+        {
+          "category": "Unavailable",
+          "date": "2026-11-28",
+          "hourObserved": "14",
+          "lat": 40.7142,
+          "lon": -74.0064,
+          "parameter": "PM10",
+          "reportingArea": "New York City Region",
+          "source": "airnow",
+          "state": "NY",
+          "timeZone": "EST"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  }
+]

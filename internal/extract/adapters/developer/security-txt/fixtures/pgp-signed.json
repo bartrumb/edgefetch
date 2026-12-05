@@ -10,7 +10,7 @@
     "tel:+1-201-555-0123",
     "2027-01-31"
   ],
-  "negativeCases": [
+  "formatterOnlyNegativeCases": [
     {
       "name": "html-shell",
       "status": 200,

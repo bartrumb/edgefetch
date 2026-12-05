@@ -25,6 +25,8 @@ Extracts Common Weakness Enumeration (CWE) JSON from cwe-api.mitre.org and XHTML
 
 ## Fixtures & Testing
 
+- [`fixtures/api-list.json`](./fixtures/api-list.json)
+- [`fixtures/cwe-page-category.json`](./fixtures/cwe-page-category.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

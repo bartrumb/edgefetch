@@ -7,13 +7,14 @@
   "expectTitleIncludes": "Optical Sensor Array",
   "expectMarkdownIncludes": [
     "Optics Corp",
-    "Ada Lovelace"
+    "reference marks"
   ],
-  "negativeCases": [
+  "formatterOnlyNegativeCases": [
     {
       "name": "empty-patents",
       "status": 200,
       "payload": "{\"total_patent_count\":0,\"patents\":[]}"
     }
-  ]
+  ],
+  "negativeCases": []
 }

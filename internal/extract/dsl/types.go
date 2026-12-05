@@ -895,6 +895,7 @@ type SectionSpec struct {
 	ItemVars              map[string]VarSpec        `json:"itemVars,omitempty"`
 	RequireItemVar        string                    `json:"requireItemVar,omitempty"`
 	Columns               []TableColumnSpec         `json:"columns,omitempty"`
+	AutoColumns           *AutoColumnsSpec          `json:"autoColumns,omitempty"`    // P7: data-driven columns (auto_columns.go)
 	TableSeparator        string                    `json:"tableSeparator,omitempty"` // "" (default `| --- |`) | "compact" (`|---|`)
 	ItemTemplate          string                    `json:"itemTemplate,omitempty"`
 	ItemBlockTemplate     string                    `json:"itemBlockTemplate,omitempty"`
@@ -932,8 +933,9 @@ type CodeByPathSpec struct {
 
 // PaginationSpec populates Document.Total, Returned, Truncated, and NextCursor.
 type PaginationSpec struct {
-	TotalPath           string `json:"totalPath,omitempty"` // numeric field, or an array whose length is the total
-	TotalVar            string `json:"totalVar,omitempty"`  // P2: integer total from a computed var (e.g. math max of meta total and lenOf)
+	TotalPath           string `json:"totalPath,omitempty"`   // numeric field, or an array whose length is the total
+	TotalVar            string `json:"totalVar,omitempty"`    // P2: integer total from a computed var (e.g. math max of meta total and lenOf)
+	ReturnedVar         string `json:"returnedVar,omitempty"` // P7: integer returned count from a computed var instead of the emitted row count
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`

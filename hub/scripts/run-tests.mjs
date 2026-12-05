@@ -66,6 +66,7 @@ const suiteSpecs = [
   ['test/adapters.test.ts', 'adapters.test.mjs'],
   ['test/adapter-dsl-collect-links.test.ts', 'adapter-dsl-collect-links.test.mjs'],
   ['test/adapter-dsl-paths.test.ts', 'adapter-dsl-paths.test.mjs'],
+  ['test/adapter-dsl-auto-columns.test.ts', 'adapter-dsl-auto-columns.test.mjs'],
   ['test/agent-advanced.test.ts', 'agent-advanced.test.mjs'],
   ['test/security-audit.test.ts', 'security-audit.test.mjs'],
   ['test/github-auth-multiuser.test.ts', 'github-auth-multiuser.test.mjs'],

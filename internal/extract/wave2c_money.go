@@ -103,6 +103,11 @@ func FormatWave2cMoneyJSONDoc(mode string, raw []byte, params map[string]string,
 	if !IsWave2cMoneyJSONMode(mode) || len(raw) == 0 || len(raw) > wave2cMoneyMaxJSONBytes {
 		return nil, false
 	}
+	if mode == "treasury_fiscal_json" {
+		// Migrated to the treasury-fiscal-data adapter's dslV2 spec (PRIMITIVES-RFC P7 autoColumns). The mode name
+		// stays so packs and manifests that still say `uses: legacy/treasury_fiscal_json` validate.
+		return formatAdapterDSLV2CompanionJSON("treasury-fiscal-data", raw, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(raw)
 	if !ok || parsed == nil {
 		return nil, false
@@ -182,8 +187,6 @@ func wave2cMoneyDispatchJSON(mode string, parsed any, params map[string]string, 
 		return wave2cMoneyFormatGrantsGovJSON(parsed, origURL)
 	case "fpds_sam_awards_json":
 		return wave2cMoneyFormatSAMAwardsJSON(parsed, origURL)
-	case "treasury_fiscal_json":
-		return wave2cMoneyFormatTreasuryFiscalJSON(parsed, origURL)
 	case "propublica_nonprofit_json":
 		return wave2cMoneyFormatProPublicaJSON(parsed, origURL)
 	case "irs_teos_json":
@@ -1562,130 +1565,6 @@ func wave2cMoneyFormatSAMAwardsJSON(parsed any, origURL string) (*DeclarativeFor
 		Returned:  wave2cMoneyIntPtr(len(recs)),
 		Truncated: wave2cMoneyBoolPtr(truncated),
 	}, true
-}
-
-// ============================================================================
-// #78 U.S. Treasury Fiscal Data (treasury_fiscal_json)
-// ============================================================================
-
-func wave2cMoneyFormatTreasuryFiscalJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cMoneyJSONErrorOpts) {
-		return nil, false
-	}
-	dataArr, hasData := obj["data"].([]any)
-	if !hasData {
-		if id, title, summary, updatedAt, isCan := wave2cMoneyIsCanonicalSummary(obj); isCan {
-			return wave2cMoneyBuildCanonicalDoc("treasury-fiscal-data", id, title, summary, updatedAt, origURL)
-		}
-		return nil, false
-	}
-	if len(dataArr) == 0 {
-		return nil, false
-	}
-
-	meta, _ := obj["meta"].(map[string]any)
-	labelsMap, _ := meta["labels"].(map[string]any)
-	totalCount := len(dataArr)
-	if tc, okTC := jsonValueToFloat(meta["total-count"]); okTC && tc >= float64(len(dataArr)) {
-		totalCount = int(tc)
-	}
-
-	firstRow, okFirst := dataArr[0].(map[string]any)
-	if !okFirst || len(firstRow) == 0 {
-		return nil, false
-	}
-
-	var keys []string
-	for k := range labelsMap {
-		if _, exists := firstRow[k]; exists {
-			keys = append(keys, k)
-		}
-	}
-	if len(keys) == 0 {
-		for k := range firstRow {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-	} else {
-		// Deterministic column order with record_date first if present
-		sort.Slice(keys, func(i, j int) bool {
-			if keys[i] == "record_date" {
-				return true
-			}
-			if keys[j] == "record_date" {
-				return false
-			}
-			return keys[i] < keys[j]
-		})
-	}
-	if len(keys) > 6 {
-		keys = keys[:6]
-	}
-
-	headers := make([]string, len(keys))
-	for i, k := range keys {
-		lbl := ""
-		if labelsMap != nil {
-			lbl = wave2cMoneyPlain(labelsMap[k], 64)
-		}
-		headers[i] = wave2cMoneyFirstNonEmpty(lbl, k)
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	for _, item := range dataArr {
-		rm, okR := item.(map[string]any)
-		if !okR {
-			continue
-		}
-		if len(recs) >= wave2cMoneyMaxRecords {
-			break
-		}
-		rec := map[string]any{"source": "treasury-fiscal-data"}
-		row := make([]string, len(keys))
-		for i, k := range keys {
-			val := wave2cMoneyPlain(rm[k], 160)
-			if val != "" {
-				rec[k] = val
-			}
-			row[i] = wave2cMoneyFirstNonEmpty(val, "-")
-		}
-		recs = append(recs, rec)
-		rows = append(rows, row)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "U.S. Treasury Fiscal Data"
-	if slugTitle := ExtractSlugTitleFromURL(origURL); slugTitle != "" &&
-		!strings.EqualFold(slugTitle, "debt to penny") &&
-		!strings.EqualFold(slugTitle, "debt to the penny") {
-		title = "U.S. Treasury Fiscal Data — " + slugTitle
-	} else if strings.Contains(strings.ToLower(origURL), "debt") {
-		title = "U.S. Treasury Debt to the Penny"
-	}
-
-	truncated := totalCount > len(recs)
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d", len(recs), totalCount),
-		"## Dataset Records\n\n" + formatDeclarativeGFMTable(headers, rows),
-	}
-	out := &DeclarativeFormattedDoc{
-		Title:         title,
-		PublishedTime: wave2cMoneyNormalizeDate(jsonScalarToString(firstRow["record_date"])),
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Records:       recs,
-		Total:         wave2cMoneyIntPtr(totalCount),
-		Returned:      wave2cMoneyIntPtr(len(recs)),
-		Truncated:     wave2cMoneyBoolPtr(truncated),
-	}
-	if truncated {
-		out.NextCursor = strconv.Itoa(len(recs))
-	}
-	return out, true
 }
 
 // ============================================================================

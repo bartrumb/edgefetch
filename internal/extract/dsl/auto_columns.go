@@ -1,0 +1,409 @@
+package dsl
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// PRIMITIVES-RFC P7 `autoColumns` bounds. The hub compiler mirrors them in DSL_V2_AUTO_COLUMNS_LIMITS
+// (hub/scripts/adapter-schema-and-docs.mjs); hub/test/adapter-dsl-auto-columns.test.ts keeps the two in sync.
+const (
+	// MaxAutoColumns caps `maxCols` (and the column count of any autoColumns table).
+	MaxAutoColumns = 32
+	// DefaultAutoColumns is the column cap when `maxCols` is unset.
+	DefaultAutoColumns = 8
+	// MaxAutoColumnsFirstN caps the rows scanned by `from: unionKeysFirstN`.
+	MaxAutoColumnsFirstN = 50
+	// DefaultAutoColumnsFirstN is the scan depth of `unionKeysFirstN` when `firstN` is unset.
+	DefaultAutoColumnsFirstN = 5
+	// MaxAutoColumnsListEntries caps `pinFirst`, `exclude.prefixes` and `exclude.keys`.
+	MaxAutoColumnsListEntries = 16
+	// MaxAutoColumnsChars caps `headerMaxChars`, `cellMaxChars` and `records.maxChars`.
+	MaxAutoColumnsChars = 1000
+	// MaxAutoColumnsRecordFields caps `records.maxFields`.
+	MaxAutoColumnsRecordFields = 32
+	// MaxAutoColumnsRowKeys caps the keys read from one row (key collection stays bounded on wide rows).
+	MaxAutoColumnsRowKeys = 512
+
+	defaultAutoColumnsHeaderChars = 64
+	defaultAutoColumnsCellChars   = 160
+)
+
+// Key sources of `autoColumns.from`.
+const (
+	AutoColumnsFromFirstRowKeys    = "firstRowKeys"
+	AutoColumnsFromUnionKeysFirstN = "unionKeysFirstN"
+	AutoColumnsFromLabels          = "labels"
+)
+
+// AutoColumnsExclude drops candidate keys before they become columns or row-mode record fields.
+type AutoColumnsExclude struct {
+	Prefixes []string `json:"prefixes,omitempty"`
+	Keys     []string `json:"keys,omitempty"`
+}
+
+// AutoColumnsKeySource is the `autoColumns.fallback` key source, tried when the primary source yields no keys.
+type AutoColumnsKeySource struct {
+	From     string              `json:"from"`
+	FirstN   int                 `json:"firstN,omitempty"`
+	Exclude  *AutoColumnsExclude `json:"exclude,omitempty"`
+	PinFirst []string            `json:"pinFirst,omitempty"`
+}
+
+// AutoColumnsRecordsSpec emits each rendered row as a record keyed by data keys (PRIMITIVES-RFC P7).
+type AutoColumnsRecordsSpec struct {
+	// Keys is "columns" (default: the column keys) or "row" (every row key, sorted, after `exclude`).
+	Keys string `json:"keys,omitempty"`
+	// MaxFields caps the non-empty fields one record takes in `keys: row` mode (default and max MaxAutoColumnsRecordFields).
+	MaxFields int `json:"maxFields,omitempty"`
+	// MaxChars truncates each value (default 160).
+	MaxChars int `json:"maxChars,omitempty"`
+}
+
+// AutoColumnsSpec derives a section's table columns from the data instead of a fixed `columns` list
+// (PRIMITIVES-RFC P7). Candidate keys come from `from`; `exclude` drops keys; keys are ordered (see
+// resolveAutoColumnKeys), `pinFirst` keys move to the front, and the list is cut to `maxCols`. When the
+// primary source yields no keys, `fallback` (one level, no nesting) is tried. Headers come from the
+// `labelsPath` map when it labels the key, else the key itself. Cells are plain text. `records` emits
+// each rendered row as a record keyed by the same data keys.
+type AutoColumnsSpec struct {
+	From     string              `json:"from"`
+	FirstN   int                 `json:"firstN,omitempty"`
+	Exclude  *AutoColumnsExclude `json:"exclude,omitempty"`
+	PinFirst []string            `json:"pinFirst,omitempty"`
+
+	Fallback *AutoColumnsKeySource `json:"fallback,omitempty"`
+
+	// LabelsPath is a root-relative path to a `{ key: label }` map. It feeds `from: labels` and header labels.
+	LabelsPath     string  `json:"labelsPath,omitempty"`
+	MaxCols        int     `json:"maxCols,omitempty"`
+	HeaderMaxChars int     `json:"headerMaxChars,omitempty"`
+	CellMaxChars   int     `json:"cellMaxChars,omitempty"`
+	EmptyValue     *string `json:"emptyValue,omitempty"`
+
+	Records *AutoColumnsRecordsSpec `json:"records,omitempty"`
+}
+
+func (ac *AutoColumnsSpec) primarySource() AutoColumnsKeySource {
+	return AutoColumnsKeySource{From: ac.From, FirstN: ac.FirstN, Exclude: ac.Exclude, PinFirst: ac.PinFirst}
+}
+
+func validAutoColumnsFrom(from string) bool {
+	switch from {
+	case AutoColumnsFromFirstRowKeys, AutoColumnsFromUnionKeysFirstN, AutoColumnsFromLabels:
+		return true
+	}
+	return false
+}
+
+func validateAutoColumnsKeySource(scope string, src AutoColumnsKeySource, labelsPath string) string {
+	if !validAutoColumnsFrom(src.From) {
+		return fmt.Sprintf("%s.from %q must be one of firstRowKeys, unionKeysFirstN, labels", scope, src.From)
+	}
+	if src.From == AutoColumnsFromLabels && strings.TrimSpace(labelsPath) == "" {
+		return fmt.Sprintf("%s.from labels requires autoColumns.labelsPath", scope)
+	}
+	if src.FirstN < 0 || src.FirstN > MaxAutoColumnsFirstN {
+		return fmt.Sprintf("%s.firstN (%d) out of range 0..%d", scope, src.FirstN, MaxAutoColumnsFirstN)
+	}
+	if src.FirstN > 0 && src.From != AutoColumnsFromUnionKeysFirstN {
+		return fmt.Sprintf("%s.firstN only applies to from unionKeysFirstN", scope)
+	}
+	if len(src.PinFirst) > MaxAutoColumnsListEntries {
+		return fmt.Sprintf("%s.pinFirst has %d keys (max %d)", scope, len(src.PinFirst), MaxAutoColumnsListEntries)
+	}
+	for _, k := range src.PinFirst {
+		if strings.TrimSpace(k) == "" {
+			return fmt.Sprintf("%s.pinFirst keys must be non-empty", scope)
+		}
+	}
+	if ex := src.Exclude; ex != nil {
+		if len(ex.Prefixes) > MaxAutoColumnsListEntries {
+			return fmt.Sprintf("%s.exclude.prefixes has %d entries (max %d)", scope, len(ex.Prefixes), MaxAutoColumnsListEntries)
+		}
+		if len(ex.Keys) > MaxAutoColumnsListEntries {
+			return fmt.Sprintf("%s.exclude.keys has %d entries (max %d)", scope, len(ex.Keys), MaxAutoColumnsListEntries)
+		}
+		for _, p := range ex.Prefixes {
+			if p == "" {
+				return fmt.Sprintf("%s.exclude.prefixes entries must be non-empty", scope)
+			}
+		}
+		for _, k := range ex.Keys {
+			if k == "" {
+				return fmt.Sprintf("%s.exclude.keys entries must be non-empty", scope)
+			}
+		}
+	}
+	return ""
+}
+
+// ValidateSectionAutoColumns checks a section's `autoColumns` (PRIMITIVES-RFC P7). It returns "" when the
+// section has no autoColumns or they are valid, else a message relative to the section. The hub compiler
+// (validateSectionAutoColumnsV2) returns the same messages from the shared case table
+// testdata/auto_columns_validation_cases.json.
+func ValidateSectionAutoColumns(sec SectionSpec) string {
+	ac := sec.AutoColumns
+	if ac == nil {
+		return ""
+	}
+	if len(sec.Columns) > 0 {
+		return "autoColumns and columns are mutually exclusive"
+	}
+	if sec.ItemTemplate != "" || sec.ItemBlockTemplate != "" || sec.GroupBy != nil || sec.SubsectionsArrayPath != "" ||
+		sec.ListArrayPath != "" || sec.TextVar != "" || sec.TreeComments != nil || sec.KVTable != nil {
+		return "autoColumns renders a table: it cannot be combined with itemTemplate, itemBlockTemplate, groupBy, subsectionsArrayPath, listArrayPath, textVar, treeComments or kvTable"
+	}
+	if sec.ArrayPath == "" && sec.SingleObjectPath == "" && sec.ObjectEntries == nil && sec.ParallelArrays == nil {
+		return "autoColumns requires a collection-backed section (arrayPath, singleObjectPath, objectEntries or parallelArrays)"
+	}
+	if msg := validateAutoColumnsKeySource("autoColumns", ac.primarySource(), ac.LabelsPath); msg != "" {
+		return msg
+	}
+	if ac.Fallback != nil {
+		if msg := validateAutoColumnsKeySource("autoColumns.fallback", *ac.Fallback, ac.LabelsPath); msg != "" {
+			return msg
+		}
+	}
+	if len(ac.LabelsPath) > 256 {
+		return "autoColumns.labelsPath must be <= 256 chars"
+	}
+	if err := ValidatePathExpr(ac.LabelsPath); err != nil || PathHasFanOut(ac.LabelsPath) {
+		return "autoColumns.labelsPath must be a plain path (no [*] fan-out)"
+	}
+	if ac.MaxCols < 0 || ac.MaxCols > MaxAutoColumns {
+		return fmt.Sprintf("autoColumns.maxCols (%d) out of range 0..%d", ac.MaxCols, MaxAutoColumns)
+	}
+	if ac.HeaderMaxChars < 0 || ac.HeaderMaxChars > MaxAutoColumnsChars {
+		return fmt.Sprintf("autoColumns.headerMaxChars (%d) out of range 0..%d", ac.HeaderMaxChars, MaxAutoColumnsChars)
+	}
+	if ac.CellMaxChars < 0 || ac.CellMaxChars > MaxAutoColumnsChars {
+		return fmt.Sprintf("autoColumns.cellMaxChars (%d) out of range 0..%d", ac.CellMaxChars, MaxAutoColumnsChars)
+	}
+	if ac.EmptyValue != nil && len(*ac.EmptyValue) > 64 {
+		return "autoColumns.emptyValue must be <= 64 chars"
+	}
+	if r := ac.Records; r != nil {
+		if r.Keys != "" && r.Keys != "columns" && r.Keys != "row" {
+			return fmt.Sprintf("autoColumns.records.keys %q must be columns or row", r.Keys)
+		}
+		if r.MaxFields < 0 || r.MaxFields > MaxAutoColumnsRecordFields {
+			return fmt.Sprintf("autoColumns.records.maxFields (%d) out of range 0..%d", r.MaxFields, MaxAutoColumnsRecordFields)
+		}
+		if r.MaxFields > 0 && r.Keys != "row" {
+			return "autoColumns.records.maxFields only applies to keys row"
+		}
+		if r.MaxChars < 0 || r.MaxChars > MaxAutoColumnsChars {
+			return fmt.Sprintf("autoColumns.records.maxChars (%d) out of range 0..%d", r.MaxChars, MaxAutoColumnsChars)
+		}
+	}
+	return ""
+}
+
+func autoColumnsExcluded(k string, ex *AutoColumnsExclude) bool {
+	if ex == nil {
+		return false
+	}
+	for _, p := range ex.Prefixes {
+		if strings.HasPrefix(k, p) {
+			return true
+		}
+	}
+	for _, x := range ex.Keys {
+		if k == x {
+			return true
+		}
+	}
+	return false
+}
+
+// autoColumnsRowKeys returns the row's keys, sorted, after `exclude`, at most MaxAutoColumnsRowKeys of them.
+func autoColumnsRowKeys(row map[string]any, ex *AutoColumnsExclude) []string {
+	keys := make([]string, 0, minInt(len(row), MaxAutoColumnsRowKeys))
+	for k := range row {
+		if !autoColumnsExcluded(k, ex) {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	if len(keys) > MaxAutoColumnsRowKeys {
+		keys = keys[:MaxAutoColumnsRowKeys]
+	}
+	return keys
+}
+
+// resolveAutoColumnKeys returns the ordered candidate keys of one key source, before `maxCols`:
+//   - firstRowKeys: the first row's keys, sorted;
+//   - unionKeysFirstN: the keys of the first `firstN` rows in first-seen order, each row's keys visited sorted;
+//   - labels: the keys of the labels map that the first row has, sorted.
+//
+// `pinFirst` keys that are candidates then move to the front, in pinFirst order.
+func resolveAutoColumnKeys(src AutoColumnsKeySource, rows []map[string]any, labels map[string]any) []string {
+	if len(rows) == 0 {
+		return nil
+	}
+	var keys []string
+	switch src.From {
+	case AutoColumnsFromFirstRowKeys:
+		keys = autoColumnsRowKeys(rows[0], src.Exclude)
+	case AutoColumnsFromUnionKeysFirstN:
+		n := src.FirstN
+		if n <= 0 {
+			n = DefaultAutoColumnsFirstN
+		}
+		seen := make(map[string]bool)
+		for i := 0; i < len(rows) && i < n; i++ {
+			for _, k := range autoColumnsRowKeys(rows[i], src.Exclude) {
+				if !seen[k] && len(keys) < MaxAutoColumnsRowKeys {
+					seen[k] = true
+					keys = append(keys, k)
+				}
+			}
+		}
+	case AutoColumnsFromLabels:
+		for k := range labels {
+			if _, has := rows[0][k]; has && !autoColumnsExcluded(k, src.Exclude) {
+				keys = append(keys, k)
+			}
+		}
+		sort.Strings(keys)
+		if len(keys) > MaxAutoColumnsRowKeys {
+			keys = keys[:MaxAutoColumnsRowKeys]
+		}
+	}
+	if len(src.PinFirst) == 0 || len(keys) == 0 {
+		return keys
+	}
+	present := make(map[string]bool, len(keys))
+	for _, k := range keys {
+		present[k] = true
+	}
+	ordered := make([]string, 0, len(keys))
+	pinned := make(map[string]bool, len(src.PinFirst))
+	for _, p := range src.PinFirst {
+		if present[p] && !pinned[p] {
+			pinned[p] = true
+			ordered = append(ordered, p)
+		}
+	}
+	for _, k := range keys {
+		if !pinned[k] {
+			ordered = append(ordered, k)
+		}
+	}
+	return ordered
+}
+
+// autoColumnsPlain renders one data value as single-line plain text: objects and arrays are empty, HTML tags
+// are stripped, entities decoded, invisible characters dropped and whitespace collapsed. Longer values are cut
+// to maxChars UTF-16 units.
+func autoColumnsPlain(v any, maxChars int) string {
+	s := ScalarToString(v)
+	if s == "" {
+		return ""
+	}
+	s = stripTagsInlineLinear(s)
+	if maxChars > 0 && len(s) > maxChars {
+		s = strings.TrimSpace(sliceUTF16UnitsMax(s, maxChars))
+	}
+	return s
+}
+
+// autoColumnsTable is the resolved column set of one section.
+type autoColumnsTable struct {
+	keys    []string
+	headers []string
+}
+
+// resolveAutoColumns picks the columns of an autoColumns section from its rows (after filter, dedupe and sort)
+// and the root object (labels map).
+func resolveAutoColumns(ac *AutoColumnsSpec, rows []map[string]any, rootObj map[string]any) autoColumnsTable {
+	var labels map[string]any
+	if ac.LabelsPath != "" {
+		labels, _ = GetByDotPath(rootObj, ac.LabelsPath).(map[string]any)
+	}
+	keys := resolveAutoColumnKeys(ac.primarySource(), rows, labels)
+	if len(keys) == 0 && ac.Fallback != nil {
+		keys = resolveAutoColumnKeys(*ac.Fallback, rows, labels)
+	}
+	maxCols := ac.MaxCols
+	if maxCols <= 0 {
+		maxCols = DefaultAutoColumns
+	}
+	if maxCols > MaxAutoColumns {
+		maxCols = MaxAutoColumns
+	}
+	if len(keys) > maxCols {
+		keys = keys[:maxCols]
+	}
+	headerMax := ac.HeaderMaxChars
+	if headerMax <= 0 {
+		headerMax = defaultAutoColumnsHeaderChars
+	}
+	headers := make([]string, len(keys))
+	for i, k := range keys {
+		h := ""
+		if labels != nil {
+			h = autoColumnsPlain(labels[k], headerMax)
+		}
+		if h == "" {
+			h = strings.TrimSpace(stripInvisibleSmugglingChars(k))
+		}
+		headers[i] = escapeMarkdownBrackets(h)
+	}
+	return autoColumnsTable{keys: keys, headers: headers}
+}
+
+// cells renders one row's cells (plain text, Markdown brackets escaped, emptyValue for blanks).
+func (t autoColumnsTable) cells(ac *AutoColumnsSpec, row map[string]any) []string {
+	cellMax := ac.CellMaxChars
+	if cellMax <= 0 {
+		cellMax = defaultAutoColumnsCellChars
+	}
+	emptyStr := "-"
+	if ac.EmptyValue != nil {
+		emptyStr = *ac.EmptyValue
+	}
+	out := make([]string, len(t.keys))
+	for i, k := range t.keys {
+		if v := autoColumnsPlain(row[k], cellMax); v != "" {
+			out[i] = escapeMarkdownBrackets(v)
+		} else {
+			out[i] = emptyStr
+		}
+	}
+	return out
+}
+
+// addRecordFields writes the row's auto record fields into rec. They are written after `recordFields` /
+// `recordTypes`, so a data key of the same name wins.
+func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]any, rec map[string]any) {
+	r := ac.Records
+	maxChars := r.MaxChars
+	if maxChars <= 0 {
+		maxChars = defaultAutoColumnsCellChars
+	}
+	if r.Keys != "row" {
+		for _, k := range t.keys {
+			if v := autoColumnsPlain(row[k], maxChars); v != "" {
+				rec[k] = v
+			}
+		}
+		return
+	}
+	maxFields := r.MaxFields
+	if maxFields <= 0 {
+		maxFields = MaxAutoColumnsRecordFields
+	}
+	added := 0
+	for _, k := range autoColumnsRowKeys(row, ac.Exclude) {
+		if added >= maxFields {
+			break
+		}
+		if v := autoColumnsPlain(row[k], maxChars); v != "" {
+			rec[k] = v
+			added++
+		}
+	}
+}

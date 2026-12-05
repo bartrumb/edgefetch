@@ -1,0 +1,20 @@
+{
+  "adapterId": "treasury-fiscal-data",
+  "mode": "twin",
+  "inputUrl": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?page[size]=3",
+  "expectedFetchUrl": "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates?page[size]=3",
+  "mockPayload": "{\"data\":[{\"record_date\":\"2026-10-31\",\"security_type_desc\":\"Marketable\",\"security_desc\":\"Treasury Bills\",\"avg_interest_rate_amt\":\"4.512\",\"src_line_nbr\":\"1\",\"record_fiscal_year\":\"2026\",\"record_fiscal_quarter\":\"4\",\"record_calendar_year\":\"2026\"},{\"record_date\":\"2026-10-31\",\"security_type_desc\":\"Marketable\",\"security_desc\":\"Treasury Notes\",\"avg_interest_rate_amt\":\"\",\"src_line_nbr\":\"1\",\"record_fiscal_year\":\"2026\",\"record_fiscal_quarter\":\"4\",\"record_calendar_year\":\"2026\"},{\"record_date\":\"2026-10-31\",\"security_type_desc\":\"Marketable\",\"security_desc\":\"Treasury Bonds\",\"avg_interest_rate_amt\":\"3.874\",\"src_line_nbr\":\"1\",\"record_fiscal_year\":\"2026\",\"record_fiscal_quarter\":null,\"record_calendar_year\":\"2026\"}],\"meta\":{\"count\":3,\"labels\":{\"record_date\":\"Record Date\",\"security_type_desc\":\"Security Type Description\",\"security_desc\":\"Security Description\",\"avg_interest_rate_amt\":\"Average Interest Rate Amount\",\"record_fiscal_year\":\"Fiscal Year\",\"record_fiscal_quarter\":\"Fiscal Quarter Number\",\"record_calendar_year\":\"Calendar Year\",\"retired_field\":\"Retired Field\"},\"total-count\":4512}}",
+  "expectTitleIncludes": "avg interest rates",
+  "expectMarkdownIncludes": [
+    "Average Interest Rate Amount",
+    "Treasury Bills",
+    "4.512"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Invalid Endpoint\",\"message\":\"Endpoint not found\"}"
+    }
+  ]
+}

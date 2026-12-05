@@ -275,6 +275,46 @@ Allowed keys: `guard`, `source`, `collections`, `vars`, `emit`, `section`. Any o
 - **Resolution:** `defaults` is resolved when the spec is decoded from JSON, in both the Go loader and the WASM module. The decoded `dsl.Spec` always has `Defaults == nil`, and `validateDSLV2SpecGo` rejects an unresolved block. Every bound is checked on the merged branches, so a bad value that arrives only through `defaults` is still rejected. The expanded spec is capped at 1 MiB (`dsl.MaxDefaultsExpandedBytes`).
 - **Agreement:** the JS schema generator's `defaults` key set and `dsl.DefaultsSpec` are pinned together by `TestDSLV2DefaultsSchemaAndCompilerAgree`. `FuzzDSLDefaults` checks that resolution is idempotent, bounded and panic-free.
 
+#### 3.3.3 Data-driven table columns (`autoColumns`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P7)
+
+A collection-backed section can take its table columns from the data instead of a fixed `columns` list:
+
+```yaml
+sections:
+  - heading: Dataset Records
+    arrayPath: data
+    autoColumns:
+      from: labels                 # firstRowKeys | unionKeysFirstN | labels
+      labelsPath: meta.labels      # optional { key: label } map; also names the headers
+      pinFirst: [ record_date ]
+      exclude: { prefixes: [ ":@" ], keys: [ id ] }
+      fallback: { from: firstRowKeys }   # tried when the primary source yields no keys
+      maxCols: 6
+      cellMaxChars: 160
+      records: { keys: columns }   # or { keys: row, maxFields: 12 }
+```
+
+| Key | Meaning | Bounds / default |
+| --- | --- | --- |
+| `from` | `firstRowKeys`: the first row's keys. `unionKeysFirstN`: keys of the first `firstN` rows, in first-seen order. `labels`: keys of the `labelsPath` map that the first row has. | required |
+| `firstN` | Rows scanned by `unionKeysFirstN` (only valid there). | 1..50, default 5 |
+| `exclude.prefixes` / `exclude.keys` | Keys dropped before ordering (and from `records.keys: row`). | ≤ 16 non-empty entries each |
+| `pinFirst` | Candidate keys moved to the front, in this order. Keys that are not candidates are ignored. | ≤ 16 |
+| `fallback` | One more key source (`from`, `firstN`, `exclude`, `pinFirst`; no nesting). | |
+| `labelsPath` | Root-relative plain path (no `[*]`) to a `{ key: label }` map. Required by `from: labels`. | ≤ 256 chars |
+| `maxCols` | Column cap, applied after `pinFirst`. | 1..32, default 8 |
+| `headerMaxChars` / `cellMaxChars` | Truncation, in UTF-16 units. | ≤ 1000, defaults 64 / 160 |
+| `emptyValue` | Cell text for a missing, null, object, array or blank value. | ≤ 64 chars, default `-` |
+| `records` | Emit each rendered row as a record. `keys: columns` (default) uses the column keys; `keys: row` uses every row key after `exclude`, sorted, up to `maxFields` non-empty values. `maxChars` truncates values. Auto fields are written after `recordFields` / `recordTypes`, so a data key of the same name wins. | `maxFields` ≤ 32, `maxChars` ≤ 1000 |
+
+- **Order:** each row's keys are visited in sorted order, so the result never depends on map iteration (JSON objects decode to Go maps, so source key order is not available).
+- **Rows:** keys come from the section's rows after `filter`, `dedupe` and `sort`, before `limit`; non-object elements are skipped. With no keys, or no row passing `requireItemVar`, the section is skipped, or fails the page with `failIfEmptyRows`.
+- **Cells and headers:** plain text. Tags are stripped, entities decoded, invisible characters dropped, whitespace collapsed and Markdown brackets escaped. A header uses the label when the labels map names the key, else the key.
+- **Exclusive with:** `columns`, `itemTemplate`, `itemBlockTemplate`, `groupBy`, `subsectionsArrayPath`, `listArrayPath`, `textVar`, `treeComments` and `kvTable`.
+- **Work:** at most 512 keys are read from one row and at most 50 rows are scanned, so key resolution is linear in the bounded input.
+- **Agreement:** `dsl.ValidateSectionAutoColumns` and the compiler's `validateSectionAutoColumnsV2` return the same messages from one case table (`internal/extract/dsl/testdata/auto_columns_validation_cases.json`). `hub/test/adapter-dsl-auto-columns.test.ts` also pins `DSL_V2_AUTO_COLUMNS_LIMITS` to the Go constants. `FuzzDSLAutoColumns` checks that output is deterministic, valid UTF-8 and never wider than `maxCols`.
+- **`pagination.returnedVar`:** a var whose number becomes `{_returned}` and the page's `returned` count, for a detail page that renders one record but no row section.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

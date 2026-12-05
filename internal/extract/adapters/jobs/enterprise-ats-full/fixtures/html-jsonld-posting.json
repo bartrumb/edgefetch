@@ -1,0 +1,24 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "html",
+  "inputUrl": "https://careers.phenom.com/us/en/job/PPM-1/principal-program-manager",
+  "mockPayload": "<!doctype html><html><head><title>Principal Program Manager | Acme Careers</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"JobPosting\", \"title\": \"Principal Program Manager\", \"hiringOrganization\": {\"@type\": \"Organization\", \"name\": \"Acme Robotics\"}, \"jobLocation\": [{\"@type\": \"Place\", \"address\": {\"addressLocality\": \"Pittsburgh\", \"addressRegion\": \"PA\", \"addressCountry\": \"US\"}}, {\"@type\": \"Place\", \"address\": {\"addressLocality\": \"Pittsburgh\", \"addressRegion\": \"PA\", \"addressCountry\": \"US\"}}, {\"@type\": \"Place\", \"name\": \"Detroit Hub\"}], \"jobLocationType\": \"TELECOMMUTE\", \"employmentType\": [\"FULL_TIME\", \"CONTRACTOR\"], \"baseSalary\": {\"@type\": \"MonetaryAmount\", \"currency\": \"USD\", \"value\": {\"@type\": \"QuantitativeValue\", \"minValue\": 150000, \"maxValue\": 190000, \"unitText\": \"YEAR\"}}, \"datePosted\": \"2026-11-02\", \"validThrough\": \"2026-12-31T23:59:59Z\", \"url\": \"https://careers.phenom.com/us/en/job/PPM-1/principal-program-manager\", \"description\": \"<p>Lead <strong>cross-functional</strong> robotics programs.</p><ul><li>Own roadmaps</li><li>Coordinate launches</li></ul>\"}</script></head><body><main><h1>Principal Program Manager</h1><p>Apply today.</p></main></body></html>",
+  "expectTitleIncludes": "Principal Program Manager",
+  "expectMarkdownIncludes": [
+    "Acme Robotics",
+    "Pittsburgh, PA, US",
+    "USD 150000 - 190000 / year"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    },
+    {
+      "name": "spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript.</noscript></body></html>"
+    }
+  ]
+}

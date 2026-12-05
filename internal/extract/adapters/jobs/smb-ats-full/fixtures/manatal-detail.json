@@ -1,0 +1,25 @@
+{
+  "adapterId": "smb-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://api.manatal.com/open/v3/career-page/examplecorp/jobs/2883259/",
+  "expectedFetchUrl": "https://api.manatal.com/open/v3/career-page/examplecorp/jobs/2883259/",
+  "mockPayload": "{\"id\":2883259,\"hash\":\"L9Y69V66\",\"position_name\":\"Senior Backend Engineer\",\"organization_name\":\"Example Corp\",\"city\":\"Bangkok\",\"state\":\"\",\"country\":\"Thailand\",\"is_remote\":true,\"contract_details\":\"Full-time\",\"created_at\":\"2026-11-15T08:00:00Z\",\"description\":\"<p>Build <em>scalable</em> recruitment APIs.</p><ul><li>Go</li><li>Python</li></ul>\"}",
+  "expectTitleIncludes": "Senior Backend Engineer — Example Corp",
+  "expectMarkdownIncludes": [
+    "Bangkok, Thailand (Remote)",
+    "2026-11-15",
+    "scalable"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "not-found-detail",
+      "status": 200,
+      "payload": "{\"detail\":\"Not found.\"}"
+    }
+  ]
+}

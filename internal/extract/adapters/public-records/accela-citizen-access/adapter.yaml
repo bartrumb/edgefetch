@@ -15,5 +15,79 @@ htmlRoutes:
   - id: accela-citizen-access
     match:
       exactSegments: false
-    uses: legacy/accela_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    # Was legacy/accela_html: CapDetail page read from the fixed ctl00_PlaceHolderMain_* span / div ids (permit number,
+    # type, status, expiration date, work location, project description). A page with neither a number nor a type
+    # (Default.aspx / "Message Bar" shells) rejects; the title is "<number> - <type>" only when both exist. Links come
+    # from the document list.
+    dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action" ]
+          requireVars: [ title ]
+        source:
+          kind: html
+          html:
+            selectAll:
+              docAnchors:
+                css: "div#ctl00_PlaceHolderMain_divDocumentlist a[href]"
+                maxItems: 60
+                fields:
+                  href: { cssAttr: { selector: ":scope", attr: href } }
+                  text: { cssText: [ ":scope" ] }
+        vars:
+          num: { cssText: [ "span#ctl00_PlaceHolderMain_lblPermitNumber" ] }
+          permitType: { cssText: [ "span#ctl00_PlaceHolderMain_lblPermitType" ] }
+          status: { cssText: [ "span#ctl00_PlaceHolderMain_lblRecordStatus" ] }
+          expDate: { cssText: [ "span#ctl00_PlaceHolderMain_lblExpirtionDate", "span#ctl00_PlaceHolderMain_lblExpirationDate" ] }
+          workLoc: { cssText: [ "div#ctl00_PlaceHolderMain_divWorkLocation" ] }
+          projDesc: { cssText: [ "div#ctl00_PlaceHolderMain_divProjectDescription" ] }
+          both: { template: "{num} - {permitType}", whenVars: [ num, permitType ] }
+          title: { coalesceVars: [ both, num, permitType ] }
+          docLinks:
+            paths: [ "docAnchors[*]" ]
+            each:
+              template: "{href}"
+              whenVars: [ text ]
+              steps: [ { op: resolveUrl } ]
+            dedupe: {}
+            limit: 20
+            join: "\n"
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: projDesc
+          bullets:
+            - { label: Platform, template: "Accela Citizen Access (Read-Only)" }
+            - { label: Permit Number, template: "`{num}`", whenVar: num }
+            - { label: Record Type, template: "{permitType}", whenVar: permitType }
+            - { label: Record Status, template: "{status}", whenVar: status }
+            - { label: Expiration Date, template: "{expDate}", whenVar: expDate }
+            - { label: Work Location, template: "{workLoc}", whenVar: workLoc }
+          sections:
+            - { heading: Project Description, textVar: projDesc, whenVar: projDesc }
+          linksVars: [ docLinks ]
+          recordFields:
+            source: "accela-citizen-access"
+            title: "{title}"
+            url: "{requestUrl}"
+            permitNumber: "{num}"
+            permitType: "{permitType}"
+            status: "{status}"
+            expirationDate: "{expDate}"
+            workLocation: "{workLoc}"
+          pagination:
+            defaultTotal: 1
+            omitFalseTruncated: true
+      variants:
+        # Legacy accela_html prefilter (the route runs on any host): an Accela marker in the first 64 KiB, or a CapDetail / Citizen Access URL.
+        - when: { probeContains: [ "accela", "ctl00_placeholdermain_lblpermitnumber", "ctl00_placeholdermain_lblpermittype" ] }
+          extract: {}
+        - when: { urlContains: "capdetail.aspx" }
+          extract: {}
+        - when: { urlContains: "/citizenaccess/" }
+          extract: {}
+        # Anything else is not this platform.
+        - when: { probeContains: [ "<" ] }
+          extract:
+            guard: { rejectAnyProbe: [ "<" ] }

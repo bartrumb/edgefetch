@@ -1,0 +1,30 @@
+{
+  "adapterId": "smb-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://examplecorp.zohorecruit.com/recruit/v2/JobOpenings",
+  "expectedFetchUrl": "https://examplecorp.zohorecruit.com/recruit/v2/JobOpenings",
+  "mockPayload": "{\"info\":{\"count\":2,\"more_records\":false},\"data\":[{\"id\":\"501\",\"Job_Title\":\"Recruitment Coordinator\",\"Organization_Name\":\"Example Recruit\",\"City\":\"Austin\",\"Employment_Type\":\"Full time\",\"Created_At\":\"2026-10-30\",\"Apply_URL\":\"https://examplecorp.zohorecruit.com/jobs/Careers/501\"},{\"id\":\"502\",\"Position_Name\":\"Payroll Analyst\",\"Location_Name\":\"Remote\",\"Contract_Details\":\"Contract\"}],\"totalCount\":99}",
+  "expectTitleIncludes": "SMB ATS Open Roles",
+  "expectMarkdownIncludes": [
+    "Recruitment Coordinator",
+    "Payroll Analyst"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "empty-data",
+      "status": 200,
+      "payload": "{\"data\":[]}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "invalid-token",
+      "payload": "{\"code\":\"INVALID_TOKEN\",\"message\":\"invalid oauth token\",\"status\":\"error\"}"
+    }
+  ]
+}

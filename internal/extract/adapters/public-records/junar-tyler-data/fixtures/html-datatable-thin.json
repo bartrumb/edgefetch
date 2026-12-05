@@ -1,0 +1,11 @@
+{
+  "adapterId": "junar-tyler-data",
+  "mode": "html",
+  "inputUrl": "https://data.paloalto.gov/dataviews/300200/street-sweeping/",
+  "mockPayload": "<!doctype html><html><head><title>Street Sweeping Schedule</title></head><body><div class=\"dataStreamBox\"><table class=\"datatable\"><tr><td>Mon</td></tr></table></div></body></html>",
+  "expectTitleIncludes": "Street Sweeping Schedule",
+  "expectMarkdownIncludes": [
+    "Junar / Tyler Open Data"
+  ],
+  "negativeCases": []
+}

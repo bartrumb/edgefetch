@@ -1,0 +1,29 @@
+{
+  "adapterId": "midmarket-career-portals",
+  "mode": "twin",
+  "inputUrl": "https://acme.paycomonline.com/api/ats/job-postings/open",
+  "expectedFetchUrl": "https://acme.paycomonline.com/api/ats/job-postings/open",
+  "mockPayload": "[{\"title\":\"Registered Nurse\",\"department\":\"Clinical\",\"location\":\"Omaha, NE\",\"url\":\"https://acme.paycomonline.com/v4/ats/web.php/jobs/ViewJobDetails?job=201\"},{\"title\":\"Medical Assistant\",\"category\":\"Clinical\",\"city\":\"Lincoln\",\"url\":\"http://insecure.example.com/job/202\"}]",
+  "expectTitleIncludes": "Paycom Open Positions (2 total)",
+  "expectMarkdownIncludes": [
+    "Registered Nurse",
+    "Medical Assistant"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "results-key-total-below-items",
+      "payload": "{\"results\":[{\"title\":\"Line Cook\"},{\"title\":\"Prep Cook\"}],\"total\":1,\"message\":\"ok\"}"
+    },
+    {
+      "name": "message-unavailable",
+      "payload": "{\"message\":\"Service Unavailable\",\"postings\":[{\"title\":\"Driver\"}]}"
+    }
+  ]
+}

@@ -85,6 +85,78 @@
     "ok": false
   },
   {
+    "fixture": "html-meeting.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City Council Regular Meeting",
+      "markdown": "# City Council Regular Meeting\n\nMeeting held in council chambers.\n\n[Agenda (HTML)](https://okc.primegov.com/Portal/Meeting?compiledFileId=501\u0026meetingTemplateId=9001) [Agenda Packet](https://okc.primegov.com/Public/CompileOutput?id=501) [Minutes | Approved](https://okc.primegov.com/content/minutes-9001.pdf) [Duplicate packet](https://okc.primegov.com/Public/CompileOutput?id=501)",
+      "links": [
+        "https://okc.primegov.com/Portal/Meeting?compiledFileId=501\u0026meetingTemplateId=9001",
+        "https://okc.primegov.com/Public/CompileOutput?id=501",
+        "https://okc.primegov.com/content/minutes-9001.pdf"
+      ],
+      "records": [
+        {
+          "source": "primegov",
+          "title": "Agenda (HTML)",
+          "url": "https://okc.primegov.com/Portal/Meeting?compiledFileId=501\u0026meetingTemplateId=9001"
+        },
+        {
+          "source": "primegov",
+          "title": "Agenda Packet",
+          "url": "https://okc.primegov.com/Public/CompileOutput?id=501"
+        },
+        {
+          "source": "primegov",
+          "title": "Minutes | Approved",
+          "url": "https://okc.primegov.com/content/minutes-9001.pdf"
+        }
+      ],
+      "total": 3,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "html-meeting.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-meeting.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-meeting.json",
+    "case": "negative:no-links-no-table",
+    "ok": false
+  },
+  {
+    "fixture": "html-meeting.json",
+    "case": "negative:table-thin-body",
+    "ok": false
+  },
+  {
+    "fixture": "html-table-archive.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Public Portal Archive - PrimeGov",
+      "markdown": "# Public Portal Archive - PrimeGov\n\n| Meeting | Date |\n| --- | --- |\n| Planning Commission | 2026-12-10 |\n| Board of Adjustment | 2026-12-11 |\n\narchive0 archive1 archive2 archive3 archive4 archive5 archive6 archive7 archive8 archive9 archive10 archive11\n\n[Help](https://okc.primegov.com/public/portal/help)"
+    }
+  },
+  {
+    "fixture": "html-table-archive.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-table-archive.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
     "fixture": "multi.json",
     "case": "positive",
     "ok": true,

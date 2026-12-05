@@ -82,8 +82,10 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// SAM contract awards, ProPublica, IRS TEOS, OpenCorporates, state SOS) to dslV2 routes (538 -> 529).
 	// PRIMITIVES-RFC P14-P17 moved the CISA / Exploit-DB RSS textModes, paylocity_feed and the Shopify filter /
 	// Rebuy-Searchanise jsonModes to dslV2 routes (529 -> 524).
-	if rep1.Summary.DistinctEntryPoints.Total < 520 {
-		t.Fatalf("expected >= 520 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 7 moved the wave3 local-government HTML pages (BoardDocs, CivicClerk, PrimeGov, agenda portals,
+	// Accela, EnerGov, ArcGIS Hub) and the CivicClerk / EnerGov / ArcGIS Hub / Junar JSON twins to dslV2 (524 -> 513).
+	if rep1.Summary.DistinctEntryPoints.Total < 510 {
+		t.Fatalf("expected >= 510 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

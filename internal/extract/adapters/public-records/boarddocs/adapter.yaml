@@ -38,9 +38,95 @@ routes:
     uses: legacy/boarddocs_text
     justification: "Parses stateful BoardDocs SEO meta/agenda fragment responses; live endpoint has no committed twin fixture."
 
+
 htmlRoutes:
   - id: boarddocs
     match:
       exactSegments: false
-    uses: legacy/boarddocs_html
-    justification: "Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates."
+    mode: dsl_v2
+    # Was legacy/boarddocs_html: meeting page, h1 > <title> (a generic or negative title rejects); the first 35
+    # distinct anchors with text whose URL names Board.nsf / BD-Get* / agenda become records (25 kept, every one a
+    # link); the #meeting-list / #agenda-content / main#main fragment is the Markdown body. A page without such links
+    # needs a body of at least 15 words.
+    dslV2:
+      defaults:
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe: [ "challenge-platform", "cf-turnstile", "you don't have permission to access", "cf-browser-verification", "cf_chl_opt", "attention required! | cloudflare", "errors.edgesuite.net", "<title>access denied</title>", "<title>403 forbidden</title>", "just a moment...", "error from cloudfront", "the request could not be satisfied", "<title>not acceptable</title>", "window.kpsdk", "kp_uidz", "_incapsula_resource", "incapsula incident", "x-amzn-waf-action" ]
+        source:
+          kind: html
+          html:
+            selectAll:
+              anchors:
+                css: "a[href]"
+                maxItems: 105
+                fields:
+                  href: { cssAttr: { selector: ":scope", attr: href } }
+                  text: { cssText: [ ":scope" ] }
+        collections:
+          # The first 35 distinct linked anchors with text, then the meeting links among them.
+          firstLinks:
+            arrayPath: anchors
+            filter:
+              all:
+                - { field: text, op: truthy }
+                - { field: href, op: matches, value: '^\s*(?:#|(?i:mailto|javascript|tel|data|vbscript|ftp):)', not: true }
+            dedupeBy: { keyPaths: [ href ] }
+            limit: 35
+          kept:
+            arrayPath: firstLinks
+            filter:
+              all:
+                - { field: href, op: matches, value: '(?i)board\.nsf|bd-get|agenda' }
+        vars:
+          h1: { cssText: [ "h1" ] }
+          docTitle: { cssText: [ "title" ] }
+          title:
+            coalesceVars: [ h1, docTitle ]
+            steps:
+              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$', to: "" }
+              - { op: regex, mode: replace, pattern: '(?i)^\s*(?:welcome\s+to\s+portal\s+home|search|message\s+bar|accela\s+citizen\s+access|selfservice\s+public\s+site|arcgis\s+hub|public\s+portal(?:\s*(?:\||-|•)\s*civicclerk)?)\s*$', to: "" }
+          body: { cssHtmlToMd: [ "div#meeting-list", "div#agenda-content", "main#main" ] }
+          keptCount:
+            paths: [ kept ]
+            steps: [ { op: count }, { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+          keptLinks:
+            paths: [ "kept[*]" ]
+            each:
+              template: "{href}"
+              steps: [ { op: resolveUrl } ]
+            dedupe: {}
+            join: "\n"
+          longBody:
+            template: "{body}"
+            steps: [ { op: regex, pattern: '\S+(?:\s+\S+){14}' } ]
+        emit:
+          titleTemplate: "{title}"
+          bullets:
+            - { label: Platform, template: "BoardDocs" }
+          bodyVar: body
+      variants:
+        - when: { cssExists: 'a[href*="board.nsf" i], a[href*="bd-get" i], a[href*="agenda" i]' }
+          extract:
+            guard:
+              requireVars: [ title, keptCount ]
+            emit:
+              linksVars: [ keptLinks ]
+              sections:
+                - arrayPath: kept
+                  limit: 25
+                  itemVars:
+                    url: { paths: [ href ], steps: [ { op: resolveUrl } ] }
+                    hidden: { literal: "" }
+                  itemBlockTemplate: "{hidden}"
+                  recordFields:
+                    source: "boarddocs"
+                    title: "{text}"
+                    url: "{url}"
+              pagination:
+                totalFromCollection: true
+                omitFalseTruncated: true
+        - when: { probeContains: [ "<" ] }
+          extract:
+            guard:
+              requireVars: [ title, longBody ]

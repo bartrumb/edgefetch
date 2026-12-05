@@ -1,0 +1,258 @@
+[
+  {
+    "fixture": "agenda-many-items.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Unified School District | BoardDocs",
+      "markdown": "# Example Unified School District | BoardDocs\n\n- **Platform**: BoardDocs\n\nRegular meeting of the Board of Education of the Example Unified School District, open session begins at six in the evening.",
+      "links": [
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/Public",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM1",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM2",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM3",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM4",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM5",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM6",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM7",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM8",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM9",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM10",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM11",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM12",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM13",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM14",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM15",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM16",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM17",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM18",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM19",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM20",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM21",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM22",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM23",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM24",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM25",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM26",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM27",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM28",
+        "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM29"
+      ],
+      "records": [
+        {
+          "source": "boarddocs",
+          "title": "Public | Home",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/Public"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 1: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM1"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 2: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM2"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 3: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM3"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 4: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM4"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 5: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM5"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 6: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM6"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 7: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM7"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 8: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM8"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 9: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM9"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 10: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM10"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 11: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM11"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 12: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM12"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 13: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM13"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 14: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM14"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 15: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM15"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 16: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM16"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 17: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM17"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 18: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM18"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 19: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM19"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 20: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM20"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 21: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM21"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 22: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM22"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 23: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM23"
+        },
+        {
+          "source": "boarddocs",
+          "title": "Agenda Item 24: Board Report",
+          "url": "https://go.boarddocs.com/ca/exusd/Board.nsf/goto?open\u0026id=ITEM24"
+        }
+      ],
+      "total": 30,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "agenda-many-items.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "agenda-many-items.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "agenda-many-items.json",
+    "case": "negative:no-links-thin-body",
+    "ok": false
+  },
+  {
+    "fixture": "agenda-many-items.json",
+    "case": "negative:generic-h1",
+    "ok": false
+  },
+  {
+    "fixture": "body-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example County Board of Education",
+      "markdown": "# Example County Board of Education\n\n- **Platform**: BoardDocs\n\npolicy0 policy1 policy2 policy3 policy4 policy5 policy6 policy7 policy8 policy9 policy10 policy11 policy12 policy13 policy14 policy15 policy16 policy17 policy18 policy19 BoardDocs\n\n[Help](https://go.boarddocs.com/ca/excoe/help)"
+    }
+  },
+  {
+    "fixture": "body-only.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "body-only.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "San Diego Unified Board of Education Meetings",
+      "markdown": "# San Diego Unified Board of Education Meetings\n\n- **Platform**: BoardDocs\n\n# San Diego Unified Board of Education Meetings\n\nPublic agendas, board policies, and supporting meeting packets for the San Diego Unified School District.\n\n[Upcoming Board Meetings](https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetMeetingsList)",
+      "links": [
+        "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetMeetingsList"
+      ],
+      "records": [
+        {
+          "source": "boarddocs",
+          "title": "Upcoming Board Meetings",
+          "url": "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetMeetingsList"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudfront-403-block",
+    "ok": false
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "adapterId": "tyler-energov",
+  "mode": "twin",
+  "inputUrl": "https://energovweb.capecoral.gov/EnerGov_Prod/SelfService/api/energov/search/plans",
+  "expectedFetchUrl": "https://energovweb.capecoral.gov/EnerGov_Prod/SelfService/api/energov/search/plans",
+  "mockPayload": "{\"results\":[{\"PlanNumber\":\"PLN26-0777\",\"Type\":\"Subdivision\",\"Status\":\"Approved\",\"AddressDisplay\":\"77 Lake Dr\"}]}",
+  "expectTitleIncludes": "EnerGov: PLN26-0777",
+  "expectMarkdownIncludes": [
+    "Subdivision"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NotFound\",\"message\":\"Not found\"}}"
+    }
+  ]
+}

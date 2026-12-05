@@ -1,0 +1,441 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senior Systems Software Engineer",
+      "publishedTime": "2024-11-15",
+      "markdown": "# Senior Systems Software Engineer\n\n- **Position ID**: `893391708161`\n- **Department**: Architecture \u0026 Systems\n- **Location**: Santa Clara, CA, United States\n- **Workplace**: onsite\n- **Posted**: 2024-11-15\n- **URL**: https://nvidia.eightfold.ai/careers/job/893391708161\n\n## Description\n\nDesign and optimize low-latency GPU runtime kernels and compiler toolchains.",
+      "links": [
+        "https://nvidia.eightfold.ai/careers/job/893391708161"
+      ],
+      "records": [
+        {
+          "datePosted": "2024-11-15",
+          "department": "Architecture \u0026 Systems",
+          "id": "893391708161",
+          "location": "Santa Clara, CA, United States",
+          "title": "Senior Systems Software Engineer",
+          "url": "https://nvidia.eightfold.ai/careers/job/893391708161"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-api-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-shell",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-board-api.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "acme.eightfold.ai — Open Positions (2 total)",
+      "markdown": "# acme.eightfold.ai — Open Positions (2 total)\n\n| Role | Department | Location | Workplace | Posted |\n| --- | --- | --- | --- | --- |\n| [Data Scientist](https://acme.eightfold.ai/careers/job/31) | AI | Seattle, WA | - | 2025-11-01 |\n| [Data Engineer](https://acme.eightfold.ai/careers/job/32) | AI | Seattle, WA | - | - |",
+      "links": [
+        "https://acme.eightfold.ai/careers/job/31",
+        "https://acme.eightfold.ai/careers/job/32"
+      ],
+      "records": [
+        {
+          "datePosted": "2025-11-01",
+          "department": "AI",
+          "id": "31",
+          "location": "Seattle, WA",
+          "title": "Data Scientist",
+          "url": "https://acme.eightfold.ai/careers/job/31"
+        },
+        {
+          "department": "AI",
+          "id": "32",
+          "location": "Seattle, WA",
+          "title": "Data Engineer",
+          "url": "https://acme.eightfold.ai/careers/job/32"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "eightfold-board-api.json",
+    "case": "negative:empty-json",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-board-api.json",
+    "case": "negative:positions-missing",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-board-domain.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "acme.eightfold.ai — Open Positions (57 total)",
+      "markdown": "# acme.eightfold.ai — Open Positions (57 total)\n\n| Role | Department | Location | Workplace | Posted |\n| --- | --- | --- | --- | --- |\n| [Product Designer](https://acme.eightfold.ai/careers/job/9001) | Design | New York, NY; Boston, MA | hybrid | 2025-11-18 |\n| [Backend Engineer \\| Payments](https://acme.eightfold.ai/careers/job/9002) | - | - | - | 2025-11-20 |\n| [QA Analyst](https://acme.eightfold.ai/careers/job/9004) | - | Remote | - | - |",
+      "links": [
+        "https://acme.eightfold.ai/careers/job/9001",
+        "https://acme.eightfold.ai/careers/job/9002",
+        "https://acme.eightfold.ai/careers/job/9004"
+      ],
+      "records": [
+        {
+          "datePosted": "2025-11-18",
+          "department": "Design",
+          "id": "9001",
+          "location": "New York, NY; Boston, MA",
+          "title": "Product Designer",
+          "url": "https://acme.eightfold.ai/careers/job/9001"
+        },
+        {
+          "datePosted": "2025-11-20",
+          "id": "9002",
+          "title": "Backend Engineer | Payments",
+          "url": "https://acme.eightfold.ai/careers/job/9002"
+        },
+        {
+          "id": "9004",
+          "location": "Remote",
+          "title": "QA Analyst",
+          "url": "https://acme.eightfold.ai/careers/job/9004"
+        }
+      ],
+      "total": 57,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "eightfold-board-domain.json",
+    "case": "negative:empty-json",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-board-domain.json",
+    "case": "negative:empty-positions",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-board-domain.json",
+    "case": "negative:status-404",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-board-tenant.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "acme.eightfold.ai — Open Positions (1 total)",
+      "markdown": "# acme.eightfold.ai — Open Positions (1 total)\n\n| Role | Department | Location | Workplace | Posted |\n| --- | --- | --- | --- | --- |\n| [Support Engineer](https://acme.eightfold.ai/careers/job/x%201) | - | Toronto, ON | onsite | - |",
+      "links": [
+        "https://acme.eightfold.ai/careers/job/x%201"
+      ],
+      "records": [
+        {
+          "id": "x 1",
+          "location": "Toronto, ON",
+          "title": "Support Engineer",
+          "url": "https://acme.eightfold.ai/careers/job/x%201"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "eightfold-board-tenant.json",
+    "case": "negative:empty-json",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-job-api-flat.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Data Platform Engineer",
+      "publishedTime": "2025-11-13",
+      "markdown": "# Data Platform Engineer\n\n- **Position ID**: `ATS-55`\n- **Location**: Austin, TX\n- **Workplace**: hybrid\n- **Posted**: 2025-11-13\n- **URL**: https://acme.eightfold.ai/api/pcsx/position_details?position_id=ab-1200\n\n## Description\n\nBuild streaming ingestion services for analytics teams across regions.",
+      "links": [
+        "https://acme.eightfold.ai/api/pcsx/position_details?position_id=ab-1200"
+      ],
+      "records": [
+        {
+          "datePosted": "2025-11-13",
+          "id": "ATS-55",
+          "location": "Austin, TX",
+          "title": "Data Platform Engineer",
+          "url": "https://acme.eightfold.ai/api/pcsx/position_details?position_id=ab-1200"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "eightfold-job-api-flat.json",
+    "case": "negative:status-500",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-job-api-flat.json",
+    "case": "negative:empty-data",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-job-api-flat.json",
+    "case": "negative:generic-title",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-job-api-flat.json",
+    "case": "negative:error-key",
+    "ok": false
+  },
+  {
+    "fixture": "eightfold-job-page-envelope.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Site Reliability Engineer",
+      "publishedTime": "2025-11-24",
+      "markdown": "# Site Reliability Engineer\n\n- **Position ID**: `77001`\n- **Department**: Infrastructure\n- **Location**: Remote, US; Denver, CO\n- **Workplace**: remote_local\n- **Posted**: 2025-11-24\n- **URL**: https://acme.eightfold.ai/careers/job/77001\n\n## Description\n\n## About\n\n- Operate Kubernetes fleets\n- Own incident response",
+      "links": [
+        "https://acme.eightfold.ai/careers/job/77001"
+      ],
+      "records": [
+        {
+          "datePosted": "2025-11-24",
+          "department": "Infrastructure",
+          "id": "77001",
+          "location": "Remote, US; Denver, CO",
+          "title": "Site Reliability Engineer",
+          "url": "https://acme.eightfold.ai/careers/job/77001"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "eightfold-job-page-envelope.json",
+    "case": "negative:empty-json",
+    "ok": false
+  },
+  {
+    "fixture": "html-avature-board.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Roles",
+      "markdown": "# Open Roles\n\nShowing 3 of 3 open roles.\n\n| Title | Organization | Location | Posted |\n| --- | --- | --- | --- |\n| [Buyer](https://acme.avature.net/careers/JobDetail/Buyer/5001) | - | - | - |\n| [Demand \\| Planner](https://acme.avature.net/careers/JobDetail/Planner/5002) | - | - | - |\n| [Pricing Analyst](https://acme.avature.net/careers/jobdetail/Analyst/5004) | - | - | - |",
+      "links": [
+        "https://acme.avature.net/careers/JobDetail/Buyer/5001",
+        "https://acme.avature.net/careers/JobDetail/Planner/5002",
+        "https://acme.avature.net/careers/jobdetail/Analyst/5004"
+      ],
+      "records": [
+        {
+          "title": "Buyer",
+          "url": "https://acme.avature.net/careers/JobDetail/Buyer/5001"
+        },
+        {
+          "title": "Demand | Planner",
+          "url": "https://acme.avature.net/careers/JobDetail/Planner/5002"
+        },
+        {
+          "title": "Pricing Analyst",
+          "url": "https://acme.avature.net/careers/jobdetail/Analyst/5004"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-avature-board.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-avature-jobdetail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Logistics Coordinator",
+      "markdown": "# Logistics Coordinator\n\n- **Location**: Reno, NV\n- **Schedule**: Full time\n\nLocation: Reno, NV\n\nSchedule Full time\n\nEmpty\n\nCoordinate inbound freight, carrier scheduling and dock assignments for the Reno distribution center.",
+      "links": [
+        "https://acme.avature.net/careers/JobDetail/Logistics-Coordinator/4411"
+      ]
+    }
+  },
+  {
+    "fixture": "html-avature-jobdetail.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-cornerstone-generic.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Clinical Educator",
+      "markdown": "# Clinical Educator\n\n## Overview\n\nDesign and deliver clinical onboarding for new nursing staff across three hospital campuses.\n\n[Apply](https://acme.csod.com/ux/ats/careersite/4/home/requisition/812/apply)",
+      "links": [
+        "https://acme.csod.com/ux/ats/careersite/4/home/requisition/812?c=acme"
+      ]
+    }
+  },
+  {
+    "fixture": "html-cornerstone-generic.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-cornerstone-generic.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-cornerstone-generic.json",
+    "case": "negative:short-main",
+    "ok": false
+  },
+  {
+    "fixture": "html-jsonld-posting.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Principal Program Manager — Acme Robotics",
+      "author": "Acme Robotics",
+      "publishedTime": "2026-11-02",
+      "markdown": "# Principal Program Manager — Acme Robotics\n\n- **Company**: Acme Robotics\n- **Location**: Pittsburgh, PA, US; Detroit Hub (Remote)\n- **Employment Type**: FULL_TIME, CONTRACTOR\n- **Compensation**: USD 150000 - 190000 / year\n- **Posted**: 2026-11-02\n- **Closes**: 2026-12-31\n- **URL**: https://careers.phenom.com/us/en/job/PPM-1/principal-program-manager\n\n## Description\n\nLead **cross-functional** robotics programs.\n\n- Own roadmaps\n- Coordinate launches",
+      "links": [
+        "https://careers.phenom.com/us/en/job/PPM-1/principal-program-manager"
+      ],
+      "records": [
+        {
+          "company": "Acme Robotics",
+          "datePosted": "2026-11-02",
+          "employmentType": "FULL_TIME, CONTRACTOR",
+          "location": "Pittsburgh, PA, US; Detroit Hub",
+          "salary": "USD 150000 - 190000 / year",
+          "title": "Principal Program Manager",
+          "url": "https://careers.phenom.com/us/en/job/PPM-1/principal-program-manager"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-jsonld-posting.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-jsonld-posting.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-phenom-ddo-board.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acme Robotics Careers",
+      "markdown": "# Acme Robotics Careers\n\nShowing 3 of 48 open roles.\n\n| Title | Organization | Location | Posted |\n| --- | --- | --- | --- |\n| [Robotics Engineer](https://careers.phenom.com/us/en/job/RE-1/robotics-engineer) | - | Columbus, OH | 2026-11-01 |\n| [Sales Lead \\| Midwest](https://careers.phenom.com/us/en/job/SL-2/sales-lead) | - | Chicago, IL | 2026-11-03 |\n| Recruiter | - | - | 2026-11-04 |",
+      "links": [
+        "https://careers.phenom.com/us/en/job/RE-1/robotics-engineer",
+        "https://careers.phenom.com/us/en/job/SL-2/sales-lead"
+      ],
+      "records": [
+        {
+          "datePosted": "2026-11-01",
+          "department": "Engineering",
+          "location": "Columbus, OH",
+          "title": "Robotics Engineer",
+          "url": "https://careers.phenom.com/us/en/job/RE-1/robotics-engineer"
+        },
+        {
+          "datePosted": "2026-11-03",
+          "location": "Chicago, IL",
+          "title": "Sales Lead | Midwest",
+          "url": "https://careers.phenom.com/us/en/job/SL-2/sales-lead"
+        },
+        {
+          "datePosted": "2026-11-04",
+          "title": "Recruiter"
+        }
+      ],
+      "total": 48,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "html-phenom-ddo-board.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-phenom-ddo-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Field Service Technician — Acme Robotics",
+      "author": "Acme Robotics",
+      "publishedTime": "2026-10-30",
+      "markdown": "# Field Service Technician — Acme Robotics\n\n- **Company**: Acme Robotics\n- **Location**: Columbus, OH, United States\n- **Employment Type**: Full time\n- **Posted**: 2026-10-30\n- **URL**: https://careers.phenom.com/us/en/job/FST-9/field-service-technician\n\n## Description\n\nInstall and maintain *autonomous* picking cells at customer sites.",
+      "links": [
+        "https://careers.phenom.com/us/en/job/FST-9/field-service-technician"
+      ],
+      "records": [
+        {
+          "company": "Acme Robotics",
+          "datePosted": "2026-10-30",
+          "employmentType": "Full time",
+          "location": "Columbus, OH, United States",
+          "title": "Field Service Technician",
+          "url": "https://careers.phenom.com/us/en/job/FST-9/field-service-technician"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-phenom-ddo-detail.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  }
+]

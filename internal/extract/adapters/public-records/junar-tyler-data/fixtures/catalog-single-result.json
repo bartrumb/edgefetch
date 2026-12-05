@@ -1,0 +1,13 @@
+{
+  "adapterId": "junar-tyler-data",
+  "mode": "twin",
+  "inputUrl": "https://data.tylertech.com/api/catalog/v1?q=water",
+  "expectedFetchUrl": "https://data.tylertech.com/api/catalog/v1?q=water",
+  "mockPayload": "{\"resultSetSize\":1,\"results\":[{\"resource\":{\"name\":\"Water Quality Samples\",\"id\":\"wq-0001\"},\"permalink\":\"https://data.tylertech.com/d/wq-0001\"}]}",
+  "expectTitleIncludes": "Water Quality Samples",
+  "expectMarkdownIncludes": [
+    "wq-0001",
+    "datastream"
+  ],
+  "negativeCases": []
+}

@@ -1,0 +1,24 @@
+{
+  "adapterId": "staffing-ats-pack",
+  "mode": "twin",
+  "inputUrl": "https://www2.jobdiva.com/portal/api/v1/jobs?a=examplekey",
+  "expectedFetchUrl": "https://www2.jobdiva.com/portal/api/v1/jobs?a=examplekey",
+  "mockPayload": "{\"count\":\"12\",\"jobs\":[],\"props\":{\"pageProps\":{\"jobBoard\":{\"positions\":[{\"title\":\"Network Administrator\",\"company\":\"Example Systems\",\"location\":\"Columbus, OH\",\"employmentType\":\"Contract\",\"datePosted\":\"Nov 10, 2026\",\"url\":\"https://www2.jobdiva.com/portal/job/5001\"},{\"title\":\"Help Desk Analyst\",\"city\":\"Akron\",\"posted_at\":\"2026-11-11 09:30:00\"}]}}}}",
+  "expectTitleIncludes": "Staffing ATS Open Roles",
+  "expectMarkdownIncludes": [
+    "Network Administrator",
+    "Help Desk Analyst"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "empty-envelope",
+      "status": 200,
+      "payload": "{\"count\":0,\"jobs\":[],\"results\":[]}"
+    }
+  ]
+}

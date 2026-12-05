@@ -1,0 +1,32 @@
+{
+  "adapterId": "enterprise-ats-full",
+  "mode": "twin",
+  "inputUrl": "https://acme.eightfold.ai/api/pcsx/position_details?position_id=ab-1200",
+  "expectedFetchUrl": "https://acme.eightfold.ai/api/pcsx/position_details?position_id=ab-1200",
+  "mockPayload": "{\"title\":\"Data Platform Engineer\",\"displayJobId\":\"\",\"atsJobId\":\"ATS-55\",\"work_location_option\":\"hybrid\",\"location\":\"Austin, TX\",\"t_create\":1763000000000,\"job_description\":\"Build streaming ingestion services for analytics teams across regions.\"}",
+  "expectTitleIncludes": "Data Platform Engineer",
+  "expectMarkdownIncludes": [
+    "ATS-55",
+    "Austin, TX",
+    "hybrid"
+  ],
+  "negativeCases": [],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "status-500",
+      "payload": "{\"status\":500,\"message\":\"Internal error\"}"
+    },
+    {
+      "name": "empty-data",
+      "payload": "{\"status\":200,\"data\":{}}"
+    },
+    {
+      "name": "generic-title",
+      "payload": "{\"data\":{\"name\":\"Job Details\",\"id\":1}}"
+    },
+    {
+      "name": "error-key",
+      "payload": "{\"error\":\"x\",\"data\":{\"name\":\"Real Role\"}}"
+    }
+  ]
+}

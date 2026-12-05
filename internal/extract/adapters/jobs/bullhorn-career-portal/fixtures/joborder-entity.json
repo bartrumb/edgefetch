@@ -1,0 +1,31 @@
+{
+  "adapterId": "bullhorn-career-portal",
+  "mode": "twin",
+  "inputUrl": "https://public-rest33.bullhornstaffing.com/rest-services/sample/entity/JobOrder/10421?fields=address,dateLastPublished,employmentType,id,publicDescription,publishedCategory,title",
+  "expectedFetchUrl": "https://public-rest33.bullhornstaffing.com/rest-services/sample/entity/JobOrder/10421?fields=address,dateLastPublished,employmentType,id,publicDescription,publishedCategory,title",
+  "mockPayload": "{\"data\":{\"id\":10421,\"title\":\"Registered Nurse - ICU\",\"employmentType\":\"Contract\",\"publishedCategory\":{\"id\":12,\"name\":\"Healthcare\"},\"address\":{\"city\":\"Denver\",\"state\":\"CO\",\"countryName\":\"United States\",\"countryCode\":\"US\"},\"dateLastPublished\":1795132800000,\"publicDescription\":\"<p>Provide <strong>critical care</strong> nursing for a 24-bed intensive care unit.</p><ul><li>Three 12-hour shifts</li><li>BLS and ACLS required</li></ul><p><a href=\\\"/apply/10421\\\">Apply online</a></p>\"}}",
+  "expectTitleIncludes": "Registered Nurse - ICU",
+  "expectMarkdownIncludes": [
+    "Healthcare",
+    "Denver, CO, United States",
+    "critical care"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "bad-corp-token",
+      "status": 200,
+      "payload": "{\"errorMessageKey\":\"errors.badCorpToken\",\"errorMessage\":\"Invalid corpToken\",\"errorCode\":400}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "entity-without-title",
+      "payload": "{\"data\":{\"id\":10499,\"employmentType\":\"Contract\",\"address\":{\"city\":\"Denver\"}}}"
+    }
+  ]
+}

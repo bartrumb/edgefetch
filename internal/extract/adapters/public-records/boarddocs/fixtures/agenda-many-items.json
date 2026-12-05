@@ -1,0 +1,33 @@
+{
+  "adapterId": "boarddocs",
+  "mode": "html",
+  "inputUrl": "https://go.boarddocs.com/ca/exusd/Board.nsf/Public",
+  "mockPayload": "<!doctype html><html><head><title>Example Unified School District | BoardDocs</title></head><body><div id=\"wrap\"><a href=\"/ca/exusd/help/topic0\">Help topic 0</a> <a href=\"/ca/exusd/help/topic1\">Help topic 1</a> <a href=\"/ca/exusd/help/topic2\">Help topic 2</a> <a href=\"/ca/exusd/help/topic3\">Help topic 3</a> <a href=\"/ca/exusd/help/topic4\">Help topic 4</a> <a href=\"/ca/exusd/Board.nsf/Public\">Public | Home</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM1\">Agenda Item 1: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM2\">Agenda Item 2: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM3\">Agenda Item 3: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM4\">Agenda Item 4: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM5\">Agenda Item 5: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM6\">Agenda Item 6: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM7\">Agenda Item 7: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM8\">Agenda Item 8: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM9\">Agenda Item 9: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM10\">Agenda Item 10: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM11\">Agenda Item 11: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM12\">Agenda Item 12: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM13\">Agenda Item 13: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM14\">Agenda Item 14: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM15\">Agenda Item 15: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM16\">Agenda Item 16: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM17\">Agenda Item 17: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM18\">Agenda Item 18: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM19\">Agenda Item 19: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM20\">Agenda Item 20: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM21\">Agenda Item 21: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM22\">Agenda Item 22: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM23\">Agenda Item 23: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM24\">Agenda Item 24: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM25\">Agenda Item 25: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM26\">Agenda Item 26: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM27\">Agenda Item 27: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM28\">Agenda Item 28: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM29\">Agenda Item 29: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM30\">Agenda Item 30: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM31\">Agenda Item 31: Board Report</a> <a href=\"/ca/exusd/Board.nsf/goto?open&amp;id=ITEM32\">Agenda Item 32: Board Report</a><div id=\"agenda-content\"><p>Regular meeting of the Board of Education of the Example Unified School District, open session begins at six in the evening.</p></div></div></body></html>",
+  "expectTitleIncludes": "Example Unified School District",
+  "expectMarkdownIncludes": [
+    "BoardDocs",
+    "Regular meeting"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-links-thin-body",
+      "payload": "<!doctype html><html><head><title>Example USD BoardDocs</title></head><body><div id=\"meeting-list\"><p>No meetings posted.</p><a href=\"/ca/exusd/help\">Help</a></div></body></html>"
+    },
+    {
+      "name": "generic-h1",
+      "payload": "<!doctype html><html><head><title>Example USD BoardDocs</title></head><body><h1>Search</h1><a href=\"/ca/exusd/Board.nsf/Public\">Board.nsf public</a></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "adapterId": "primegov",
+  "mode": "html",
+  "inputUrl": "https://okc.primegov.com/Portal/Meeting?compiledFileId=501&meetingTemplateId=9001",
+  "mockPayload": "<!doctype html><html><head><title>Meeting Details - PrimeGov</title></head><body><h1>City Council Regular Meeting</h1><nav><a href=\"/public/portal\">Portal home</a></nav><div class=\"meeting-details\"><p>Meeting held in council chambers.</p><a href=\"/Portal/Meeting?compiledFileId=501&amp;meetingTemplateId=9001\">Agenda (HTML)</a> <a href=\"/Public/CompileOutput?id=501\">Agenda Packet</a> <a href=\"https://okc.primegov.com/content/minutes-9001.pdf\">Minutes | Approved</a> <a href=\"/Public/CompileOutput?id=501\">Duplicate packet</a> <a href=\"/Portal/Meeting?meetingTemplateId=9002\"></a></div></body></html>",
+  "expectTitleIncludes": "City Council Regular Meeting",
+  "expectMarkdownIncludes": [
+    "Meeting held in council chambers"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-links-no-table",
+      "payload": "<!doctype html><html><head><title>PrimeGov Portal</title></head><body><h1>Upcoming Meetings</h1><p>council0 council1 council2 council3 council4 council5 council6 council7 council8 council9 council10 council11 council12 council13 council14 council15 council16 council17 council18 council19</p></body></html>"
+    },
+    {
+      "name": "table-thin-body",
+      "payload": "<!doctype html><html><head><title>PrimeGov Portal</title></head><body><h1>Upcoming Meetings</h1><table><tr><td>None</td></tr></table></body></html>"
+    }
+  ]
+}

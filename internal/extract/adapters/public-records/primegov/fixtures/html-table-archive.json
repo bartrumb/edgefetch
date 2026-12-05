@@ -1,0 +1,22 @@
+{
+  "adapterId": "primegov",
+  "mode": "html",
+  "inputUrl": "https://okc.primegov.com/public/portal/archive",
+  "mockPayload": "<!doctype html><html><head><title>Public Portal Archive - PrimeGov</title></head><body><table><tr><th>Meeting</th><th>Date</th></tr><tr><td>Planning Commission</td><td>2026-12-10</td></tr><tr><td>Board of Adjustment</td><td>2026-12-11</td></tr></table><p>archive0 archive1 archive2 archive3 archive4 archive5 archive6 archive7 archive8 archive9 archive10 archive11</p><a href=\"/public/portal/help\">Help</a></body></html>",
+  "expectTitleIncludes": "Public Portal Archive",
+  "expectMarkdownIncludes": [
+    "Planning Commission"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "adapterId": "civicclerk",
+  "mode": "twin",
+  "inputUrl": "https://exampletown.api.civicclerk.com/v1/Events/4105",
+  "expectedFetchUrl": "https://exampletown.api.civicclerk.com/v1/Events/4105",
+  "mockPayload": "{\"id\":4105,\"eventName\":\"Harbor Commission Special Meeting\",\"startDateTime\":\"2026-12-18T15:00:00Z\",\"categoryName\":\"Harbor Commission\",\"agendaName\":\"Special Agenda\",\"eventDescription\":\"Review of the harbor dredging contract.\",\"isPublished\":true}",
+  "expectTitleIncludes": "Harbor Commission Special Meeting",
+  "expectMarkdownIncludes": [
+    "Special Agenda"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NotFound\",\"message\":\"Not found\"}}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "single-unpublished",
+      "payload": "{\"id\":4106,\"eventName\":\"Unpublished Meeting\",\"isPublished\":false}"
+    },
+    {
+      "name": "single-no-name",
+      "payload": "{\"id\":4107,\"eventName\":\"   \"}"
+    }
+  ]
+}

@@ -1,0 +1,326 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City Council Meetings, Agendas and Minutes",
+      "description": "Maple Valley City Council agendas and approved minutes.",
+      "markdown": "# City Council Meetings, Agendas and Minutes\n\n- **CMS Platform**: revize\n- **Summary**: Maple Valley City Council agendas and approved minutes.\n\n## Documents \u0026 Resources\n\n| Title | URL |\n|---|---|\n| November 2026 Council Agenda | https://www.maplevalleywa.gov/revize/plugins/document_center/files/council_agenda_2026_11.pdf |\n\n# City Council Meetings, Agendas and Minutes\n\nAccess official Maple Valley City Council meeting packets, schedules, and approved minutes.\n\n[November 2026 Council Agenda](https://www.maplevalleywa.gov/revize/plugins/document_center/files/council_agenda_2026_11.pdf)",
+      "links": [
+        "https://www.maplevalleywa.gov/revize/plugins/document_center/files/council_agenda_2026_11.pdf"
+      ],
+      "records": [
+        {
+          "platform": "revize",
+          "source": "municipal-cms-pack",
+          "title": "November 2026 Council Agenda",
+          "url": "https://www.maplevalleywa.gov/revize/plugins/document_center/files/council_agenda_2026_11.pdf"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "opencities-documents.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Council Agendas and Minutes",
+      "description": "Agendas, minutes and packets for Exampleton council meetings.",
+      "markdown": "# Council Agendas and Minutes\n\n- **CMS Platform**: opencities\n- **Summary**: Agendas, minutes and packets for Exampleton council meetings.\n\n## Documents \u0026 Resources\n\n| Title | URL |\n|---|---|\n| Duplicate agenda link | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-1.pdf |\n| Council Agenda 2 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-2.pdf |\n| Council Agenda 3 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-3.pdf |\n| Council Agenda 4 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-4.pdf |\n| Council Agenda 5 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-5.pdf |\n| Council Agenda 6 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-6.pdf |\n| Council Agenda 7 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-7.pdf |\n| Council Agenda 8 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-8.pdf |\n| Council Agenda 9 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-9.pdf |\n| Council Agenda 10 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-10.pdf |\n| Council Agenda 11 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-11.pdf |\n| Council Agenda 12 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-12.pdf |\n| Council Agenda 13 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-13.pdf |\n| Council Agenda 14 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-14.pdf |\n| Council Agenda 15 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-15.pdf |\n| Council Agenda 16 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-16.pdf |\n| Council Agenda 17 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-17.pdf |\n| Council Agenda 18 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-18.pdf |\n| Council Agenda 19 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-19.pdf |\n| Council Agenda 20 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-20.pdf |\n| Council Agenda 21 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-21.pdf |\n| Council Agenda 22 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-22.pdf |\n| Council Agenda 23 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-23.pdf |\n| Council Agenda 24 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-24.pdf |\n| Council Agenda 25 \\| Regular | https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-25.pdf |\n\n# Search\n\nBrowse the council meeting archive below. Documents are published after each meeting.\n\n[About the council](https://www.glendaleaz.gov/about) [Duplicate agenda link](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-1.pdf) [Council Agenda 1 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-1.pdf) [Council Agenda 2 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-2.pdf) [Council Agenda 3 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-3.pdf) [Council Agenda 4 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-4.pdf) [Council Agenda 5 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-5.pdf) [Council Agenda 6 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-6.pdf) [Council Agenda 7 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-7.pdf) [Council Agenda 8 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-8.pdf) [Council Agenda 9 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-9.pdf) [Council Agenda 10 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-10.pdf) [Council Agenda 11 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-11.pdf) [Council Agenda 12 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-12.pdf) [Council Agenda 13 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-13.pdf) [Council Agenda 14 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-14.pdf) [Council Agenda 15 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-15.pdf) [Council Agenda 16 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-16.pdf) [Council Agenda 17 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-17.pdf) [Council Agenda 18 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-18.pdf) [Council Agenda 19 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-19.pdf) [Council Agenda 20 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-20.pdf) [Council Agenda 21 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-21.pdf) [Council Agenda 22 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-22.pdf) [Council Agenda 23 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-23.pdf) [Council Agenda 24 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-24.pdf) [Council Agenda 25 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-25.pdf) [Council Agenda 26 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-26.pdf) [Council Agenda 27 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-27.pdf) [Council Agenda 28 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-28.pdf) [Council Agenda 29 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-29.pdf) [Council Agenda 30 | Regular](https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-30.pdf) [Minutes archive \u0026 index](https://example.org/minutes/archive)",
+      "links": [
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-1.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-2.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-3.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-4.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-5.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-6.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-7.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-8.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-9.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-10.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-11.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-12.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-13.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-14.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-15.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-16.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-17.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-18.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-19.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-20.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-21.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-22.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-23.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-24.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-25.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-26.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-27.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-28.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-29.pdf",
+        "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-30.pdf",
+        "https://example.org/minutes/archive"
+      ],
+      "records": [
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Duplicate agenda link",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-1.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 2 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-2.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 3 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-3.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 4 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-4.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 5 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-5.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 6 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-6.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 7 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-7.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 8 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-8.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 9 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-9.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 10 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-10.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 11 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-11.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 12 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-12.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 13 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-13.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 14 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-14.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 15 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-15.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 16 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-16.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 17 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-17.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 18 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-18.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 19 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-19.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 20 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-20.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 21 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-21.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 22 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-22.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 23 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-23.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 24 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-24.pdf"
+        },
+        {
+          "platform": "opencities",
+          "source": "municipal-cms-pack",
+          "title": "Council Agenda 25 | Regular",
+          "url": "https://www.glendaleaz.gov/files/assets/city/v/1/agendas/council-agenda-25.pdf"
+        }
+      ],
+      "total": 31,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "opencities-documents.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "opencities-documents.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "opencities-documents.json",
+    "case": "negative:negative-h1",
+    "ok": false
+  },
+  {
+    "fixture": "opencities-documents.json",
+    "case": "negative:thin-no-documents",
+    "ok": false
+  },
+  {
+    "fixture": "opencities-documents.json",
+    "case": "negative:generic-only-title",
+    "ok": false
+  },
+  {
+    "fixture": "revize-no-container.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Planning Commission | Town of Sampleville",
+      "markdown": "# Planning Commission | Town of Sampleville\n\n- **CMS Platform**: revize\n\n## Documents \u0026 Resources\n\n| Title | URL |\n|---|---|\n| October 2026 Minutes | https://www.reno.gov/revize/sampleville/planning/commission_minutes_2026_10.pdf |\n| Agenda Packet (December) | https://www.reno.gov/departments/planning/agenda_packet.php?id=7 |",
+      "links": [
+        "https://www.reno.gov/revize/sampleville/planning/commission_minutes_2026_10.pdf",
+        "https://www.reno.gov/departments/planning/agenda_packet.php?id=7"
+      ],
+      "records": [
+        {
+          "platform": "revize",
+          "source": "municipal-cms-pack",
+          "title": "October 2026 Minutes",
+          "url": "https://www.reno.gov/revize/sampleville/planning/commission_minutes_2026_10.pdf"
+        },
+        {
+          "platform": "revize",
+          "source": "municipal-cms-pack",
+          "title": "Agenda Packet (December)",
+          "url": "https://www.reno.gov/departments/planning/agenda_packet.php?id=7"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "revize-no-container.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "revize-no-container.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "visioninternet-article.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Exampleton Library",
+      "markdown": "# Exampleton Library\n\n- **CMS Platform**: opencities\n\n## Library Hours\n\nThe Exampleton public library is open every weekday from nine in the morning until eight in the evening, and on Saturdays until five.\n\n[Library events](https://www.culvercity.gov/library/events)"
+    }
+  },
+  {
+    "fixture": "visioninternet-article.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "visioninternet-article.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

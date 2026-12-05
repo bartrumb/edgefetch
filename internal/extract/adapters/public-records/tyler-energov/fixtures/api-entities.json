@@ -1,0 +1,18 @@
+{
+  "adapterId": "tyler-energov",
+  "mode": "twin",
+  "inputUrl": "https://energovweb.capecoral.gov/energovprod/selfservice/api/energov/search/cases",
+  "expectedFetchUrl": "https://energovweb.capecoral.gov/energovprod/selfservice/api/energov/search/cases",
+  "mockPayload": "{\"Entities\":[{\"CaseNumber\":\"COD26-0001\",\"CaseType\":\"Code Case\",\"CaseStatus\":\"Open\"},{\"CaseNumber\":\"COD26-0002\",\"CaseType\":\"Code Case\",\"CaseStatus\":\"Closed\"}]}",
+  "expectTitleIncludes": "Tyler EnerGov Records",
+  "expectMarkdownIncludes": [
+    "COD26-0002"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NotFound\",\"message\":\"Not found\"}}"
+    }
+  ]
+}

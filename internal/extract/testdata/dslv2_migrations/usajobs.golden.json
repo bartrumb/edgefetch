@@ -1,0 +1,168 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USAJOBS Search Results (42 total)",
+      "markdown": "# USAJOBS Search Results (42 total)\n\n| Position | Agency | Location | Pay | Closes |\n| --- | --- | --- | --- | --- |\n| [IT Specialist (Software Engineering)](https://www.usajobs.gov/job/789012300) | Department of Commerce | Washington, DC | $117962.0 - $153354.0 (PA) | 2026-12-15 |\n| [Computer Scientist](https://www.usajobs.gov/job/789012400) | National Institute of Standards and Technology | Gaithersburg, MD | $139395.0 - $181216.0 (PA) | 2026-12-20 |",
+      "links": [
+        "https://www.usajobs.gov/job/789012300",
+        "https://www.usajobs.gov/job/789012400"
+      ],
+      "records": [
+        {
+          "datePosted": "2026-11-10",
+          "id": "789012300",
+          "location": "Washington, DC",
+          "organization": "Department of Commerce",
+          "salary": "$117962.0 - $153354.0 (PA)",
+          "summary": "Develop and maintain federal cloud data platforms.",
+          "title": "IT Specialist (Software Engineering)",
+          "url": "https://www.usajobs.gov/job/789012300",
+          "validThrough": "2026-12-15"
+        },
+        {
+          "datePosted": "2026-11-12",
+          "id": "789012400",
+          "location": "Gaithersburg, MD",
+          "organization": "National Institute of Standards and Technology",
+          "salary": "$139395.0 - $181216.0 (PA)",
+          "title": "Computer Scientist",
+          "url": "https://www.usajobs.gov/job/789012400",
+          "validThrough": "2026-12-20"
+        }
+      ],
+      "total": 42,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-problem-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-search-result",
+    "ok": false
+  },
+  {
+    "fixture": "html-duties-view.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Supervisory Budget Analyst",
+      "author": "Department of Energy",
+      "markdown": "# Supervisory Budget Analyst\n\n## Duties\n\n- Formulate and execute the annual operating budget for program offices.\n- Supervise a team of [budget analysts](https://www.usajobs.gov/help/working-in-government/).",
+      "links": [
+        "https://www.usajobs.gov/job/800100300"
+      ]
+    }
+  },
+  {
+    "fixture": "html-duties-view.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-duties-view.json",
+    "case": "negative:short-duties",
+    "ok": false
+  },
+  {
+    "fixture": "html-duties-view.json",
+    "case": "negative:generic-h1-only",
+    "ok": false
+  },
+  {
+    "fixture": "html-jobposting-ld.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hydrologist — U.S. Geological Survey",
+      "author": "U.S. Geological Survey",
+      "publishedTime": "2026-11-18",
+      "markdown": "# Hydrologist — U.S. Geological Survey\n\n- **Company**: U.S. Geological Survey\n- **Location**: Reston, VA\n- **Employment Type**: FULL_TIME\n- **Compensation**: USD 98000 / year\n- **Posted**: 2026-11-18\n- **Closes**: 2026-12-19\n- **URL**: https://www.usajobs.gov/job/800100200\n\n## Description\n\nConduct streamflow measurement and groundwater modeling for regional water-resource studies.",
+      "links": [
+        "https://www.usajobs.gov/job/800100200"
+      ],
+      "records": [
+        {
+          "company": "U.S. Geological Survey",
+          "datePosted": "2026-11-18",
+          "employmentType": "FULL_TIME",
+          "location": "Reston, VA",
+          "salary": "USD 98000 / year",
+          "title": "Hydrologist",
+          "url": "https://www.usajobs.gov/job/800100200"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-jobposting-ld.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-jobposting-ld.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-search-cards.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USAJOBS Search Results",
+      "markdown": "# USAJOBS Search Results\n\nShowing 3 of 3 open roles.\n\n| Title | Organization | Location | Posted |\n| --- | --- | --- | --- |\n| [Park Ranger (Interpretation)](https://www.usajobs.gov/job/800200) | National Park Service | Moab, Utah | - |\n| [Contract Specialist \\| GS-1102](https://www.usajobs.gov/job/800202) | General Services Administration | - | - |\n| [Wildlife Biologist](https://www.usajobs.gov/job/800203) | - | Multiple Locations | - |",
+      "links": [
+        "https://www.usajobs.gov/job/800200",
+        "https://www.usajobs.gov/job/800202",
+        "https://www.usajobs.gov/job/800203"
+      ],
+      "records": [
+        {
+          "company": "National Park Service",
+          "location": "Moab, Utah",
+          "title": "Park Ranger (Interpretation)",
+          "url": "https://www.usajobs.gov/job/800200"
+        },
+        {
+          "company": "General Services Administration",
+          "title": "Contract Specialist | GS-1102",
+          "url": "https://www.usajobs.gov/job/800202"
+        },
+        {
+          "location": "Multiple Locations",
+          "title": "Wildlife Biologist",
+          "url": "https://www.usajobs.gov/job/800203"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-search-cards.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  }
+]

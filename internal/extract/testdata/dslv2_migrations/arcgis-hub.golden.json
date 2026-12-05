@@ -1,0 +1,517 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Municipal Zoning Districts",
+      "markdown": "# Municipal Zoning Districts\n\n| Dataset | Owner | Modified |\n|---|---|---|\n| Municipal Zoning Districts | CityGIS | 2026-11-20T12:00:00Z |",
+      "links": [
+        "https://hub.arcgis.com/api/search/v1/collections/all/items/9f4a2e1c"
+      ],
+      "records": [
+        {
+          "description": "Official municipal zoning boundary polygons.",
+          "id": "9f4a2e1c",
+          "modified": "2026-11-20T12:00:00Z",
+          "owner": "CityGIS",
+          "source": "arcgis-hub",
+          "title": "Municipal Zoning Districts",
+          "url": "https://hub.arcgis.com/api/search/v1/collections/all/items/9f4a2e1c"
+        }
+      ],
+      "total": 1200,
+      "returned": 1,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-feature-collection",
+    "ok": false
+  },
+  {
+    "fixture": "html-catalog-titletag.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open Data Catalog of the District",
+      "description": "Catalog of all District datasets.",
+      "markdown": "# Open Data Catalog of the District\n\n- **Platform**: ArcGIS Hub\n\n## Description\n\nCatalog of all District datasets.",
+      "records": [
+        {
+          "source": "arcgis-hub",
+          "title": "Open Data Catalog of the District",
+          "url": "https://opendata.dc.gov/search"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-dataset-jsonld.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Street Lights 2026",
+      "description": "Every street light pole maintained by the city, with wattage and type.",
+      "markdown": "# Street Lights 2026\n\n- **Platform**: ArcGIS Hub\n\n## Description\n\nEvery street light pole maintained by the city, with wattage and type.\n\n## About this dataset\n\nPoint locations of street light poles across all eight wards, refreshed nightly from the asset management system.\n\n[Explore](https://opendata.dc.gov/datasets/street-lights/explore)",
+      "records": [
+        {
+          "source": "arcgis-hub",
+          "title": "Street Lights 2026",
+          "url": "https://opendata.dc.gov/datasets/street-lights/about"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "html-dataset-jsonld.json",
+    "case": "negative:thin-hub-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-dataset-jsonld.json",
+    "case": "negative:page-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "html-dataset-jsonld.json",
+    "case": "negative:thin-main-no-jsonld",
+    "ok": false
+  },
+  {
+    "fixture": "html-main-ogtitle.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "City Budget Explorer",
+      "description": "Interactive view of the adopted operating budget.",
+      "markdown": "# City Budget Explorer\n\n- **Platform**: ArcGIS Hub\n\n## Description\n\nInteractive view of the adopted operating budget.\n\nThe adopted operating budget for fiscal year 2027 is broken down by department, fund and program so residents can compare spending trends over five years.\n\n- Public Safety\n- Parks and Recreation",
+      "records": [
+        {
+          "source": "arcgis-hub",
+          "title": "City Budget Explorer",
+          "url": "https://example-city.hub.arcgis.com/pages/budget"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "search-geojson-capped.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ArcGIS Hub Datasets (hub.arcgis.com)",
+      "markdown": "# ArcGIS Hub Datasets (hub.arcgis.com)\n\n| Dataset | Owner | Modified |\n|---|---|---|\n| Synthetic Layer 1 | OpenDataTeam | 2026-01-02 |\n| Synthetic Layer 2 | OpenDataTeam | 2026-01-03 |\n| Synthetic Layer 3 | - | 2026-01-04 |\n| Synthetic Layer 4 | OpenDataTeam | 2026-01-05 |\n| Synthetic Layer 5 | OpenDataTeam | 2026-01-06 |\n| Synthetic Layer 6 | - | 2026-01-07 |\n| Synthetic Layer 7 | OpenDataTeam | 2026-01-08 |\n| Synthetic Layer 8 | OpenDataTeam | 2026-01-09 |\n| Synthetic Layer 9 | - | 2026-01-10 |\n| Synthetic Layer 10 | OpenDataTeam | 2026-01-11 |\n| Synthetic Layer 11 | OpenDataTeam | 2026-01-12 |\n| Synthetic Layer 12 | - | 2026-01-13 |\n| Synthetic Layer 13 | OpenDataTeam | 2026-01-14 |\n| Synthetic Layer 14 | OpenDataTeam | 2026-01-15 |\n| Synthetic Layer 15 | - | 2026-01-16 |\n| Synthetic Layer 16 | OpenDataTeam | 2026-01-17 |\n| Synthetic Layer 17 | OpenDataTeam | 2026-01-18 |\n| Synthetic Layer 18 | - | 2026-01-19 |\n| Synthetic Layer 19 | OpenDataTeam | 2026-01-20 |\n| Synthetic Layer 20 | OpenDataTeam | 2026-01-21 |\n| Synthetic Layer 21 | - | 2026-01-22 |\n| Synthetic Layer 22 | OpenDataTeam | 2026-01-23 |\n| Synthetic Layer 23 | OpenDataTeam | 2026-01-24 |\n| Synthetic Layer 24 | - | 2026-01-25 |\n| Synthetic Layer 25 | OpenDataTeam | 2026-01-26 |",
+      "links": [
+        "https://hub.arcgis.com/datasets/cap001",
+        "https://hub.arcgis.com/datasets/cap002",
+        "https://hub.arcgis.com/datasets/cap003",
+        "https://hub.arcgis.com/datasets/cap004",
+        "https://hub.arcgis.com/datasets/cap005",
+        "https://hub.arcgis.com/datasets/cap006",
+        "https://hub.arcgis.com/datasets/cap007",
+        "https://hub.arcgis.com/datasets/cap008",
+        "https://hub.arcgis.com/datasets/cap009",
+        "https://hub.arcgis.com/datasets/cap010",
+        "https://hub.arcgis.com/datasets/cap011",
+        "https://hub.arcgis.com/datasets/cap012",
+        "https://hub.arcgis.com/datasets/cap013",
+        "https://hub.arcgis.com/datasets/cap014",
+        "https://hub.arcgis.com/datasets/cap015",
+        "https://hub.arcgis.com/datasets/cap016",
+        "https://hub.arcgis.com/datasets/cap017",
+        "https://hub.arcgis.com/datasets/cap018",
+        "https://hub.arcgis.com/datasets/cap019",
+        "https://hub.arcgis.com/datasets/cap020",
+        "https://hub.arcgis.com/datasets/cap021",
+        "https://hub.arcgis.com/datasets/cap022",
+        "https://hub.arcgis.com/datasets/cap023",
+        "https://hub.arcgis.com/datasets/cap024",
+        "https://hub.arcgis.com/datasets/cap025",
+        "https://hub.arcgis.com/datasets/cap026",
+        "https://hub.arcgis.com/datasets/cap027"
+      ],
+      "records": [
+        {
+          "id": "cap001",
+          "modified": "2026-01-02",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 1",
+          "url": "https://hub.arcgis.com/datasets/cap001"
+        },
+        {
+          "id": "cap002",
+          "modified": "2026-01-03",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 2",
+          "url": "https://hub.arcgis.com/datasets/cap002"
+        },
+        {
+          "id": "cap003",
+          "modified": "2026-01-04",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 3",
+          "url": "https://hub.arcgis.com/datasets/cap003"
+        },
+        {
+          "id": "cap004",
+          "modified": "2026-01-05",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 4",
+          "url": "https://hub.arcgis.com/datasets/cap004"
+        },
+        {
+          "id": "cap005",
+          "modified": "2026-01-06",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 5",
+          "url": "https://hub.arcgis.com/datasets/cap005"
+        },
+        {
+          "id": "cap006",
+          "modified": "2026-01-07",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 6",
+          "url": "https://hub.arcgis.com/datasets/cap006"
+        },
+        {
+          "id": "cap007",
+          "modified": "2026-01-08",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 7",
+          "url": "https://hub.arcgis.com/datasets/cap007"
+        },
+        {
+          "id": "cap008",
+          "modified": "2026-01-09",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 8",
+          "url": "https://hub.arcgis.com/datasets/cap008"
+        },
+        {
+          "id": "cap009",
+          "modified": "2026-01-10",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 9",
+          "url": "https://hub.arcgis.com/datasets/cap009"
+        },
+        {
+          "id": "cap010",
+          "modified": "2026-01-11",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 10",
+          "url": "https://hub.arcgis.com/datasets/cap010"
+        },
+        {
+          "id": "cap011",
+          "modified": "2026-01-12",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 11",
+          "url": "https://hub.arcgis.com/datasets/cap011"
+        },
+        {
+          "id": "cap012",
+          "modified": "2026-01-13",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 12",
+          "url": "https://hub.arcgis.com/datasets/cap012"
+        },
+        {
+          "id": "cap013",
+          "modified": "2026-01-14",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 13",
+          "url": "https://hub.arcgis.com/datasets/cap013"
+        },
+        {
+          "id": "cap014",
+          "modified": "2026-01-15",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 14",
+          "url": "https://hub.arcgis.com/datasets/cap014"
+        },
+        {
+          "id": "cap015",
+          "modified": "2026-01-16",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 15",
+          "url": "https://hub.arcgis.com/datasets/cap015"
+        },
+        {
+          "id": "cap016",
+          "modified": "2026-01-17",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 16",
+          "url": "https://hub.arcgis.com/datasets/cap016"
+        },
+        {
+          "id": "cap017",
+          "modified": "2026-01-18",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 17",
+          "url": "https://hub.arcgis.com/datasets/cap017"
+        },
+        {
+          "id": "cap018",
+          "modified": "2026-01-19",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 18",
+          "url": "https://hub.arcgis.com/datasets/cap018"
+        },
+        {
+          "id": "cap019",
+          "modified": "2026-01-20",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 19",
+          "url": "https://hub.arcgis.com/datasets/cap019"
+        },
+        {
+          "id": "cap020",
+          "modified": "2026-01-21",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 20",
+          "url": "https://hub.arcgis.com/datasets/cap020"
+        },
+        {
+          "id": "cap021",
+          "modified": "2026-01-22",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 21",
+          "url": "https://hub.arcgis.com/datasets/cap021"
+        },
+        {
+          "id": "cap022",
+          "modified": "2026-01-23",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 22",
+          "url": "https://hub.arcgis.com/datasets/cap022"
+        },
+        {
+          "id": "cap023",
+          "modified": "2026-01-24",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 23",
+          "url": "https://hub.arcgis.com/datasets/cap023"
+        },
+        {
+          "id": "cap024",
+          "modified": "2026-01-25",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 24",
+          "url": "https://hub.arcgis.com/datasets/cap024"
+        },
+        {
+          "id": "cap025",
+          "modified": "2026-01-26",
+          "owner": "OpenDataTeam",
+          "source": "arcgis-hub",
+          "title": "Synthetic Layer 25",
+          "url": "https://hub.arcgis.com/datasets/cap025"
+        }
+      ],
+      "total": 9000,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "search-geojson-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ArcGIS Hub Datasets (hub.arcgis.com)",
+      "markdown": "# ArcGIS Hub Datasets (hub.arcgis.com)\n\n| Dataset | Owner | Modified |\n|---|---|---|\n| Park Boundaries \\| 2026 | ParksDept | 2026-10-01T08:00:00Z |\n| Trail Segments | Example County GIS | - |\n| Picnic Shelters | - | 2025-05-05 |\n| Park Boundaries \\| 2026 | ParksDept | - |",
+      "links": [
+        "https://hub.arcgis.com/datasets/a1b2c3",
+        "https://hub.arcgis.com/api/search/v1/collections/dataset/items/d4e5f6",
+        "https://hub.arcgis.com/api/search/v1/collections/dataset/items/g7h8i9"
+      ],
+      "records": [
+        {
+          "description": "Polygons for every public park.",
+          "id": "a1b2c3",
+          "modified": "2026-10-01T08:00:00Z",
+          "owner": "ParksDept",
+          "source": "arcgis-hub",
+          "title": "Park Boundaries | 2026",
+          "url": "https://hub.arcgis.com/datasets/a1b2c3"
+        },
+        {
+          "description": "Hiking and biking trail centerlines.",
+          "id": "d4e5f6",
+          "owner": "Example County GIS",
+          "source": "arcgis-hub",
+          "title": "Trail Segments",
+          "url": "https://hub.arcgis.com/api/search/v1/collections/dataset/items/d4e5f6"
+        },
+        {
+          "id": "g7h8i9",
+          "modified": "2025-05-05",
+          "source": "arcgis-hub",
+          "title": "Picnic Shelters",
+          "url": "https://hub.arcgis.com/api/search/v1/collections/dataset/items/g7h8i9"
+        },
+        {
+          "id": "j0k1l2",
+          "owner": "ParksDept",
+          "source": "arcgis-hub",
+          "title": "Park Boundaries | 2026",
+          "url": "https://hub.arcgis.com/datasets/a1b2c3"
+        }
+      ],
+      "total": 7,
+      "returned": 4,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "search-geojson-multi.json",
+    "case": "negative:http-500",
+    "ok": false
+  },
+  {
+    "fixture": "search-geojson-multi.json",
+    "case": "negative:features-without-titles",
+    "ok": false
+  },
+  {
+    "fixture": "search-geojson-multi.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "search-geojson-multi.json",
+    "case": "negative:no-known-shape",
+    "ok": false
+  },
+  {
+    "fixture": "v3-dataset-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Public Wi-Fi Hotspots",
+      "markdown": "# Public Wi-Fi Hotspots\n\n| Dataset | Owner | Modified |\n|---|---|---|\n| Public Wi-Fi Hotspots | Technology Office | 2026-09-09T09:09:09Z |",
+      "links": [
+        "https://opendata.dc.gov/datasets/public-wifi"
+      ],
+      "records": [
+        {
+          "description": "Locations of free public Wi-Fi.",
+          "id": "ds-777",
+          "modified": "2026-09-09T09:09:09Z",
+          "owner": "Technology Office",
+          "source": "arcgis-hub",
+          "title": "Public Wi-Fi Hotspots",
+          "url": "https://opendata.dc.gov/datasets/public-wifi"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "v3-datasets-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ArcGIS Hub Datasets (opendata.dc.gov)",
+      "markdown": "# ArcGIS Hub Datasets (opendata.dc.gov)\n\n| Dataset | Owner | Modified |\n|---|---|---|\n| Street Trees | UrbanForestry | 1767225600000 |\n| Bike Lanes | Transportation Office | - |\n| Snow Routes | - | 2026-02-02 |\n| Bus Stops | Transit | - |",
+      "links": [
+        "https://opendata.dc.gov/datasets/ds-001",
+        "https://opendata.dc.gov/datasets/ds-002"
+      ],
+      "records": [
+        {
+          "description": "Inventory of street trees.",
+          "id": "ds-001",
+          "modified": "1767225600000",
+          "owner": "UrbanForestry",
+          "source": "arcgis-hub",
+          "title": "Street Trees",
+          "url": "https://opendata.dc.gov/datasets/ds-001"
+        },
+        {
+          "description": "Protected and painted lanes.",
+          "id": "ds-002",
+          "owner": "Transportation Office",
+          "source": "arcgis-hub",
+          "title": "Bike Lanes",
+          "url": "https://opendata.dc.gov/datasets/ds-002"
+        },
+        {
+          "id": "ds-003",
+          "modified": "2026-02-02",
+          "source": "arcgis-hub",
+          "title": "Snow Routes"
+        },
+        {
+          "id": "ds-005",
+          "owner": "Transit",
+          "source": "arcgis-hub",
+          "title": "Bus Stops"
+        }
+      ],
+      "total": 57,
+      "returned": 4,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "v3-datasets-list.json",
+    "case": "negative:empty-data",
+    "ok": false
+  },
+  {
+    "fixture": "v3-datasets-list.json",
+    "case": "negative:empty-object-data",
+    "ok": false
+  },
+  {
+    "fixture": "v3-datasets-list.json",
+    "case": "negative:untitled-items",
+    "ok": false
+  },
+  {
+    "fixture": "v3-datasets-list.json",
+    "case": "negative:status-fail",
+    "ok": false
+  }
+]

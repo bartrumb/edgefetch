@@ -1,0 +1,18 @@
+{
+  "adapterId": "junar-tyler-data",
+  "mode": "twin",
+  "inputUrl": "https://demo.junar.com/api/v2/datastreams/PARKS-LOCATIONS/",
+  "expectedFetchUrl": "https://demo.junar.com/api/v2/datastreams/PARKS-LOCATIONS/",
+  "mockPayload": "{\"guid\":\"PARKS-LOCATIONS\",\"title\":\"Parks <b>Locations</b>\",\"description\":\"All municipal parks with addresses and amenities.\",\"user\":\"synthetic\",\"tags\":[\"parks\"]}",
+  "expectTitleIncludes": "Parks",
+  "expectMarkdownIncludes": [
+    "PARKS-LOCATIONS"
+  ],
+  "negativeCases": [],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "blank-title-and-guid",
+      "payload": "{\"title\":\"  \",\"guid\":\"\"}"
+    }
+  ]
+}

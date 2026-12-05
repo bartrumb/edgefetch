@@ -1,0 +1,18 @@
+{
+  "adapterId": "tyler-energov",
+  "mode": "twin",
+  "inputUrl": "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/permits/permit/abc",
+  "expectedFetchUrl": "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/permits/permit/abc",
+  "mockPayload": "{\"Result\":{\"PermitNumber\":\"BLD26-0999\",\"PermitType\":\"Pool Enclosure\",\"Status\":\"Finaled\",\"MainAddress\":\"300 Canal Ln\"},\"Entities\":[{\"CaseNumber\":\"IGNORED-1\"}]}",
+  "expectTitleIncludes": "EnerGov: BLD26-0999",
+  "expectMarkdownIncludes": [
+    "Pool Enclosure"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NotFound\",\"message\":\"Not found\"}}"
+    }
+  ]
+}

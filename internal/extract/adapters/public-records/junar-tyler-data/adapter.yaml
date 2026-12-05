@@ -25,8 +25,108 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/junar_tyler_json
-    justification: "Blocked by robots.txt Disallow: /api/catalog/v1 on live Tyler/Junar portals so no public twin fixture can be recorded."
+    # Was legacy/junar_tyler_json: a Tyler Data & Insights /api/catalog/v1 results[] list (resource, else the result
+    # itself; unnamed results are skipped; total is max(raw results, resultSetSize); every kept permalink is a link)
+    # or one Junar /api/v2/datastreams object (title, else guid). A lone record titles the document.
+    dslV2:
+      defaults:
+        guard:
+          rejectJsonError: true
+          # wave3 gov JSON error envelopes (waveCommonIsJSONError): a truthy `error`, or a failing status / code word.
+          rejectIfAnyFieldTruthy: [ error ]
+          rejectWhen:
+            - { field: status, op: in, ignoreCase: true, values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ] }
+            - { field: code, op: in, ignoreCase: true, values: [ not_found, unauthorized ] }
+        source: { kind: json }
+      variants:
+        - when: { isArray: results }
+          extract:
+            collections:
+              kept:
+                arrayPath: results
+                filter:
+                  any:
+                    - { field: resource.name, op: truthy }
+                    - { field: name, op: truthy }
+            vars:
+              oneTitle: { paths: [ kept.0.resource.name, kept.0.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              docTitle:
+                paths: [ kept ]
+                steps:
+                  - { op: count }
+                  - { op: when, when: { op: equals, value: "1" }, then: "{oneTitle}", else: "" }
+                  - { op: coalesce, values: [ "Open Data Catalog ({host})" ] }
+              setSize: { paths: [ resultSetSize ], steps: [ { op: regex, mode: capture, pattern: '^\d+' } ] }
+              total: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{setSize}" ] } ] }
+            emit:
+              titleTemplate: "{docTitle}"
+              sections:
+                # Every kept result contributes its permalink, not only the 25 rendered rows.
+                - arrayPath: results
+                  requireItemVar: name
+                  itemVars:
+                    name: { paths: [ resource.name, name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ resource.id, id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    rowType: { paths: [ resource.type, type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    url: { paths: [ permalink ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                    hidden: { literal: "" }
+                  itemBlockTemplate: "{hidden}"
+                  collectLinkVars: [ url ]
+                - arrayPath: results
+                  limit: 25
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    name: { paths: [ resource.name, name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+                    rowId: { paths: [ resource.id, id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+                    rowType: { paths: [ resource.type, type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                    url: { paths: [ permalink ], steps: [ { op: resolveUrl }, { op: regex, pattern: '^https://\S+$' } ] }
+                  collectLinkVars: [ url ]
+                  columns:
+                    - { header: Dataset, template: "{name}" }
+                    - { header: ID, template: "{rowId}", emptyValue: "-" }
+                    - { header: Type, template: "{rowType}", emptyValue: "datastream" }
+                  recordFields:
+                    source: "junar-tyler-data"
+                    title: "{name}"
+                    id: "{rowId}"
+                    type: "{rowType}"
+                    url: "{url}"
+              pagination:
+                totalVar: total
+                omitFalseTruncated: true
+        - when: { hasAnyPath: [ guid, title ] }
+          extract:
+            vars:
+              name: { coalesceVars: [ dsTitle, dsGuid ] }
+              dsTitle: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 220 }
+              dsGuid: { paths: [ guid ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              dsDesc: { paths: [ description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
+            emit:
+              titleTemplate: "{name}"
+              sections:
+                - singleObjectPath: "."
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  itemVars:
+                    name: { coalesceVars: [ dsTitle, dsGuid ] }
+                    rowId: { paths: [ guid ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                    rowType: { literal: "" }
+                  columns:
+                    - { header: Dataset, template: "{name}" }
+                    - { header: ID, template: "{rowId}", emptyValue: "-" }
+                    - { header: Type, template: "{rowType}", emptyValue: "datastream" }
+                  recordFields:
+                    source: "junar-tyler-data"
+                    title: "{name}"
+                    id: "{rowId}"
+                    url: "{requestUrl}"
+                    description: "{dsDesc}"
+              pagination:
+                defaultTotal: 1
+                omitFalseTruncated: true
 
 htmlRoutes:
   - id: junar-tyler-data

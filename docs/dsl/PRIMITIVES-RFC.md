@@ -56,7 +56,7 @@ Already present, so **not** proposed again: anti-XSSI prefix strip (`json.embedd
    - Every regex is RE2 (linear time, no backtracking), compiled lazily, and its pattern and input are size-capped.
 5. **Stage 3 stays last and unconditional.** New values still leave only through the emitter and its sanitizer; typed record values get the same per-string backstop as today's string records.
 6. **Schema and compiler agree.** Each PR updates `hub/scripts/adapter-schema-and-docs.mjs` (schema generation and compile-time key/op checks) and `internal/extract/dsl_v2_runtime.go` (`validateDSLV2*Go`) together, with a test that the op lists match.
-7. **WASM budget.** `GOOS=wasip1 GOARCH=wasm` startup memory must stay at or below 12 MiB (warn above 11.75 MiB). Each PR reports its delta.
+7. **WASM budget.** `GOOS=wasip1 GOARCH=wasm` startup memory must stay at or below 16 MiB (warn above 14 MiB). Each PR reports its delta. (Raised from 12 MiB / 11.75 MiB: the DSL v2 migration embeds more adapter manifests, so startup memory grows per batch. This is a self-imposed startup budget, about 12% of the 128 MB Cloudflare isolate limit, and is separate from the 12 MiB per-isolate request-body byte semaphore.)
 
 ---
 

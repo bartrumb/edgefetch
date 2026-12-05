@@ -600,7 +600,9 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 		}
 	}
 	if m.DSLV2 != nil && len(m.Routes) == 0 {
-		if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, "dslV2", *m.DSLV2, 0); err != nil {
+		if spec, err := m.DSLV2.Get(); err != nil {
+			return err
+		} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, "dslV2", *spec, 0); err != nil {
 			return err
 		}
 	}
@@ -610,7 +612,9 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 			return err
 		}
 		if r.DSLV2 != nil {
-			if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, rScope+".dslV2", *r.DSLV2, 0); err != nil {
+			if spec, err := r.DSLV2.Get(); err != nil {
+				return err
+			} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, rScope+".dslV2", *spec, 0); err != nil {
 				return err
 			}
 		}
@@ -640,7 +644,9 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 			return err
 		}
 		if hr.DSLV2 != nil {
-			if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, hrScope+".dslV2", *hr.DSLV2, 0); err != nil {
+			if spec, err := hr.DSLV2.Get(); err != nil {
+				return err
+			} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, hrScope+".dslV2", *spec, 0); err != nil {
 				return err
 			}
 		}

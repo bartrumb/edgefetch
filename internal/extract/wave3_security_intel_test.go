@@ -136,7 +136,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 		"https://www.cisa.gov/cybersecurity-advisories/ics-advisories.xml",
 		"https://cisa.gov/cybersecurity-advisories/ics-advisories.xml",
 	} {
-		if tm, ok := wave3SecResolveManifest(t, cisaAdv, advXML); !ok || tm.route.DSLV2 == nil || tm.route.DSLV2.Source.Kind != "xml" {
+		if tm, ok := wave3SecResolveManifest(t, cisaAdv, advXML); !ok || tm.route.DSLV2.Spec() == nil || tm.route.DSLV2.Spec().Source.Kind != "xml" {
 			t.Fatalf("cisa-advisories-ics RSS route failed for %s: ok=%v tm=%+v", advXML, ok, tm)
 		}
 	}

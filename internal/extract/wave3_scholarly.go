@@ -3,9 +3,7 @@ package extract
 import (
 	"bytes"
 	"encoding/json"
-	"encoding/xml"
 	"fmt"
-	"io"
 	"math"
 	"net/url"
 	"strconv"
@@ -389,19 +387,12 @@ func FormatWave3ScholarlyTextDoc(mode, rawBody string, params map[string]string,
 	if !IsWave3ScholarlyTextMode(mode) || len(rawBody) == 0 {
 		return nil, false
 	}
-	if len(rawBody) > wave3ScholarlyMaxTextBytes {
-		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3ScholarlyMaxTextBytes)
+	if mode == "dblp_xml" {
+		// Migrated to the dblp adapter's record-XML dslV2 route (PRIMITIVES-RFC P12 XML tree). The mode name stays so
+		// packs and manifests that still say `uses: legacy/dblp_xml` validate.
+		return formatAdapterDSLV2XMLRoute("dblp", []byte(rawBody), origURL)
 	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "dblp_xml":
-		doc, handled = wave3ScholarlyFormatDBLPXML(rawBody, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3ScholarlyFinalizeOpts), true
+	return nil, false
 }
 
 // FormatWave3ScholarlyTextMode formats a Category L text/XML payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -1868,157 +1859,6 @@ func wave3ScholarlyFormatRORJSON(parsed any, origURL string) (*DeclarativeFormat
 		Records:  []map[string]any{rec},
 		Total:    wave3ScholarlyIntPtr(1),
 		Returned: wave3ScholarlyIntPtr(1),
-	}, true
-}
-
-// ── #306 DBLP XML ───────────────────────────────────────────────────────────────────────────────
-
-func wave3ScholarlyFormatDBLPXML(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	low := asciiLowerExtractString(rawBody)
-	if strings.Contains(low, "anubis_version") || strings.Contains(low, "anubis_challenge") || strings.Contains(low, "making sure you're not a bot") || strings.Contains(low, "<html") {
-		return nil, false
-	}
-	dec := xml.NewDecoder(strings.NewReader(rawBody))
-	type dblpRec struct {
-		Kind    string
-		Key     string
-		Title   string
-		Authors []string
-		Venue   string
-		Year    string
-		EE      string
-		URL     string
-	}
-	var records []dblpRec
-	var cur *dblpRec
-	var curTag string
-	var curText strings.Builder
-	isRecordTag := func(name string) bool {
-		switch name {
-		case "article", "inproceedings", "proceedings", "book", "incollection", "phdthesis", "mastersthesis", "www", "data":
-			return true
-		default:
-			return false
-		}
-	}
-
-	for len(records) < wave3ScholarlyMaxRecords {
-		tok, err := dec.Token()
-		if err != nil {
-			if err == io.EOF {
-				break
-			}
-			break
-		}
-		switch tv := tok.(type) {
-		case xml.StartElement:
-			name := strings.ToLower(tv.Name.Local)
-			if cur == nil && isRecordTag(name) {
-				key := ""
-				for _, attr := range tv.Attr {
-					if strings.EqualFold(attr.Name.Local, "key") {
-						key = SanitizeSchemaPlainField(attr.Value, 120)
-						break
-					}
-				}
-				cur = &dblpRec{Kind: name, Key: key}
-			} else if cur != nil {
-				curTag = name
-				curText.Reset()
-			}
-		case xml.CharData:
-			if cur != nil && curTag != "" {
-				curText.Write(tv)
-			}
-		case xml.EndElement:
-			name := strings.ToLower(tv.Name.Local)
-			if cur != nil && isRecordTag(name) {
-				if cur.Title != "" {
-					records = append(records, *cur)
-				}
-				cur = nil
-				curTag = ""
-			} else if cur != nil && name == curTag {
-				val := SanitizeSchemaPlainField(curText.String(), 300)
-				switch curTag {
-				case "title":
-					cur.Title = strings.TrimSuffix(val, ".")
-				case "author", "editor":
-					if val != "" && len(cur.Authors) < 16 {
-						cur.Authors = append(cur.Authors, val)
-					}
-				case "booktitle", "journal", "school", "publisher":
-					if cur.Venue == "" {
-						cur.Venue = val
-					}
-				case "year":
-					cur.Year = val
-				case "ee":
-					if cur.EE == "" {
-						cur.EE = SanitizeSchemaHTTPSURL(val, origURL)
-					}
-				case "url":
-					if cur.URL == "" {
-						if strings.HasPrefix(val, "db/") || strings.HasPrefix(val, "rec/") {
-							cur.URL = "https://dblp.org/" + strings.TrimPrefix(val, "/")
-						} else {
-							cur.URL = SanitizeSchemaHTTPSURL(val, origURL)
-						}
-					}
-				}
-				curTag = ""
-			}
-		}
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-	for _, r := range records {
-		wave3ScholarlyAddLink(&links, seen, r.EE, origURL)
-		wave3ScholarlyAddLink(&links, seen, r.URL, origURL)
-		rec := map[string]any{
-			"source": "dblp",
-			"kind":   r.Kind,
-			"title":  r.Title,
-		}
-		if r.Key != "" {
-			rec["key"] = r.Key
-		}
-		if len(r.Authors) > 0 {
-			rec["authors"] = r.Authors
-		}
-		if r.Venue != "" {
-			rec["venue"] = r.Venue
-		}
-		if r.Year != "" {
-			rec["year"] = r.Year
-		}
-		if r.EE != "" {
-			rec["ee"] = r.EE
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{r.Title, strings.Join(r.Authors, ", "), r.Venue, r.Year})
-	}
-
-	title := records[0].Title
-	if len(records) > 1 {
-		title = "DBLP XML Records"
-	}
-	md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Title", "Authors", "Venue", "Year"}, rows)
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Author:        strings.Join(records[0].Authors, ", "),
-		PublishedTime: records[0].Year,
-		Markdown:      md,
-		Links:         links,
-		Records:       recs,
-		Total:         wave3ScholarlyIntPtr(len(recs)),
-		Returned:      wave3ScholarlyIntPtr(len(recs)),
 	}, true
 }
 

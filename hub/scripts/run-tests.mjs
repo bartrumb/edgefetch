@@ -70,6 +70,7 @@ const suiteSpecs = [
   ['test/adapter-dsl-line-readers.test.ts', 'adapter-dsl-line-readers.test.mjs'],
   ['test/adapter-dsl-version-order.test.ts', 'adapter-dsl-version-order.test.mjs'],
   ['test/adapter-dsl-html-fragments.test.ts', 'adapter-dsl-html-fragments.test.mjs'],
+  ['test/adapter-dsl-xml-tree.test.ts', 'adapter-dsl-xml-tree.test.mjs'],
   ['test/agent-advanced.test.ts', 'agent-advanced.test.mjs'],
   ['test/security-audit.test.ts', 'security-audit.test.mjs'],
   ['test/github-auth-multiuser.test.ts', 'github-auth-multiuser.test.mjs'],

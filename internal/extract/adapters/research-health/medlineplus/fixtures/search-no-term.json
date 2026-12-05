@@ -1,0 +1,12 @@
+{
+  "adapterId": "medlineplus",
+  "mode": "twin",
+  "inputUrl": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&retmax=2&term=sleep",
+  "expectedFetchUrl": "https://wsearch.nlm.nih.gov/ws/query?db=healthTopics&retmax=2&term=sleep",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><nlmSearchResult><count>0</count><list num=\"1\" start=\"0\" per=\"2\"><document rank=\"0\" url=\"https://medlineplus.gov/sleepdisorders.html\"><content name=\"title\">Sleep Disorders</content><content name=\"FullSummary\">&lt;p&gt;Sleep is a complex process.&lt;/p&gt;</content></document></list></nlmSearchResult>",
+  "expectTitleIncludes": "MedlinePlus Health Topics",
+  "expectMarkdownIncludes": [
+    "Sleep Disorders",
+    "complex process"
+  ]
+}

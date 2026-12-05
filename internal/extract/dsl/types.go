@@ -302,7 +302,7 @@ type HydrationSourceSpec struct {
 
 // XMLFeedSpec configures namespaced XML / RSS / Atom / JATS extraction (`maxItems <= 1000`).
 type XMLFeedSpec struct {
-	Mode                      string                  `json:"mode,omitempty"` // "items" (default) | "items_table" | "jats_article"
+	Mode                      string                  `json:"mode,omitempty"` // "items" (default) | "items_table" | "jats_article" | "tree"
 	RequireAnyTags            []string                `json:"requireAnyTags,omitempty"`
 	ItemTags                  []string                `json:"itemTags,omitempty"` // e.g. ["item", "entry"]
 	MaxItems                  int                     `json:"maxItems,omitempty"`
@@ -311,6 +311,9 @@ type XMLFeedSpec struct {
 	FirstItemVars             map[string][]string     `json:"firstItemVars,omitempty"`
 	Fields                    map[string]XMLFieldSpec `json:"fields,omitempty"`
 	IntoField                 string                  `json:"intoField,omitempty"` // defaults to "items"
+	// Tree configures `mode: tree` (PRIMITIVES-RFC P12): the document becomes a bounded JSON-like tree
+	// (`@attr`, `#text`, repeated elements as arrays) that paths, collections and conditions read (xml_tree.go).
+	Tree *XMLTreeSpec `json:"tree,omitempty"`
 }
 
 // XMLFieldSpec extracts tag text or attribute values (including `ns:tag` and `ns:tag@attr` or `tag[rel=alternate]@href`).

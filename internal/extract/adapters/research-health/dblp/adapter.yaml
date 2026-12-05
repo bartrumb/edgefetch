@@ -152,8 +152,115 @@ routes:
       kind: text
       accept: application/xml
       maxBytes: 2097152
-    uses: legacy/dblp_xml
-    justification: "Held on Go: DBLP person/venue XML bibliography routes (/pid/*.xml, /db/*.xml) lack committed XML fixtures (Anubis challenge on live HTML/XML endpoints)."
+    # DBLP record XML (`source.xml.mode: tree`, PRIMITIVES-RFC P12). `select` lists the outermost publication
+    # records of any kind, in document order, each carrying its element name in `#tag`.
+    dslV2:
+      guard:
+        # Legacy rejects HTML (Anubis challenge) pages; their tree root is `html` (or they are not XML at all).
+        rejectWhen:
+          - { field: html, op: exists }
+      source:
+        kind: xml
+        xml:
+          mode: tree
+          tree:
+            foldCase: true
+            alwaysArray: [ title, author, editor, booktitle, journal, school, publisher, year, ee, url ]
+            select:
+              recs:
+                tags: [ article, inproceedings, proceedings, book, incollection, phdthesis, mastersthesis, www, data ]
+                maxItems: 1000
+      collections:
+        # Legacy keeps the first 25 records that have a title.
+        kept:
+          arrayPath: recs
+          filter:
+            any:
+              - { field: "title.0", op: matches, value: "[^\\s.]" }
+              - { field: "title.1", op: matches, value: "[^\\s.]" }
+          limit: 25
+      vars:
+        keptLen: { lenOf: kept }
+        firstTitleCut: { paths: [ "kept.0.title[*]" ], steps: [ { op: stripTags } ], sliceMax: 300 }
+        firstTitle:
+          template: "{firstTitleCut}"
+          trim: true
+          steps: [ { op: regex, mode: replace, pattern: "\\.$", to: "" } ]
+        heading:
+          template: "{firstTitle}"
+          steps:
+            - { op: when, when: { var: keptLen, op: gt, num: 1 }, then: DBLP XML Records, else: "{firstTitle}" }
+        firstAuthors:
+          paths: [ "kept.0.author", "kept.0.editor" ]
+          each: { paths: [ "#text", _value ], steps: [ { op: stripTags } ], sliceMax: 300, trim: true }
+          limit: 16
+          join: ", "
+        firstYearCut: { paths: [ "kept.0.year[-1]", "kept.0.year[-1].#text" ], steps: [ { op: stripTags } ], sliceMax: 300 }
+        firstYear: { template: "{firstYearCut}", trim: true }
+      emit:
+        titleTemplate: "{heading}"
+        authorVar: firstAuthors
+        publishedTimeVar: firstYear
+        sections:
+          - arrayPath: kept
+            failIfEmptyRows: true
+            collectLinkVars: [ ee, link ]
+            itemVars:
+              kind: { paths: [ "#tag" ] }
+              keyCut: { paths: [ "@key" ], steps: [ { op: stripTags } ], sliceMax: 120 }
+              key: { template: "{keyCut}", trim: true }
+              titleCut: { paths: [ "title[*]" ], steps: [ { op: stripTags } ], sliceMax: 300 }
+              title:
+                template: "{titleCut}"
+                trim: true
+                steps: [ { op: regex, mode: replace, pattern: "\\.$", to: "" } ]
+              authors:
+                paths: [ author, editor ]
+                each: { paths: [ "#text", _value ], steps: [ { op: stripTags } ], sliceMax: 300, trim: true }
+                limit: 16
+                join: "\u241e"
+              authorsCell:
+                template: "{authors}"
+                markdownFormatted: true
+                steps: [ { op: replaceLiteral, from: "\u241e", to: ", " } ]
+              venueCut:
+                paths: [ "booktitle[*]", "booktitle[*].#text", "journal[*]", "journal[*].#text", "school[*]", "school[*].#text", "publisher[*]", "publisher[*].#text" ]
+                steps: [ { op: stripTags } ]
+                sliceMax: 300
+              venue: { template: "{venueCut}", trim: true }
+              yearCut: { paths: [ "year[-1]", "year[-1].#text" ], steps: [ { op: stripTags } ], sliceMax: 300 }
+              year: { template: "{yearCut}", trim: true }
+              ee:
+                paths: [ ee ]
+                each: { paths: [ "#text", _value ], trim: true, requireHttps: true }
+                limit: 1
+              link:
+                paths: [ url ]
+                each:
+                  paths: [ "#text", _value ]
+                  trim: true
+                  steps: [ { op: regex, mode: replace, pattern: "^((?:db|rec)/)", to: "https://dblp.org/$1" } ]
+                  requireHttps: true
+                limit: 1
+              titleCell: { template: "{title}", markdownFormatted: true }
+              venueCell: { template: "{venue}", markdownFormatted: true }
+            columns:
+              - { header: Title, template: "{titleCell}" }
+              - { header: Authors, template: "{authorsCell}" }
+              - { header: Venue, template: "{venueCell}" }
+              - { header: Year, template: "{year}" }
+            recordFields:
+              source: dblp
+              kind: "{kind}"
+              title: "{title}"
+              key: "{key}"
+              authors: "{authors}"
+              venue: "{venue}"
+              year: "{year}"
+              ee: "{ee}"
+            recordTypes:
+              authors: { type: array, sep: "\u241e" }
+        pagination: { totalVar: keptLen, omitFalseTruncated: true }
 htmlRoutes:
   - id: dblp
     match:

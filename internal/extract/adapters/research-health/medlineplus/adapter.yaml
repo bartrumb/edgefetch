@@ -23,8 +23,115 @@ routes:
       kind: text
       accept: text/xml
       maxBytes: 2097152
-    uses: legacy/medlineplus_xml
-    justification: "Held on Go: MedlinePlus Connect XML/JSON health-topic formatter with unfixtured secondary/HTML routes."
+    # NLM health-topics search XML (`source.xml.mode: tree`, PRIMITIVES-RFC P12). Each `<content name="...">` is keyed
+    # by its (lower-cased) name attribute and flattened to its text, so a document reads as
+    # `{"@url": ..., "title": [...], "organizationname": [...], "fullsummary": [...], "snippet": [...]}`.
+    dslV2:
+      guard:
+        # Legacy rejects HTML pages; the tree root is then `html` (or the body is not XML at all).
+        rejectWhen:
+          - { field: html, op: exists }
+      source:
+        kind: xml
+        xml:
+          mode: tree
+          requireAnyTags: [ nlmSearchResult ]
+          tree:
+            foldCase: true
+            keyAttr: { content: name }
+            mixedText: { content: "" }
+            alwaysArray: [ title, organizationname, fullsummary, snippet ]
+            select:
+              docs: { tags: [ document ], maxItems: 1000 }
+      collections:
+        # Legacy keeps the first 25 documents with a title or a full summary.
+        kept:
+          arrayPath: docs
+          filter:
+            any:
+              - { field: "title.0", op: matches, value: "\\S" }
+              - { field: "title.1", op: matches, value: "\\S" }
+              - { field: "fullsummary.0", op: matches, value: "\\S" }
+              - { field: "fullsummary.1", op: matches, value: "\\S" }
+          limit: 25
+      vars:
+        termCut:
+          paths: [ nlmsearchresult.term ]
+          steps: [ { op: stripTags } ]
+          sliceMax: 120
+        term: { template: "{termCut}", trim: true }
+        heading:
+          template: "MedlinePlus Search: {term}"
+          whenVars: [ term ]
+          fallbackTemplate: MedlinePlus Health Topics
+        countRaw:
+          paths: [ nlmsearchresult.count ]
+          steps:
+            - { op: trim }
+            - { op: regex, mode: match, pattern: "^[+-]?\\d{1,18}$" }
+        keptLen: { lenOf: kept }
+        total:
+          template: "{keptLen}"
+          steps: [ { op: math, fn: max, args: [ ".", "{countRaw}" ] } ]
+      emit:
+        titleTemplate: "{heading}"
+        bullets:
+          - { label: Results, template: "{_returned} returned of {total}" }
+        sections:
+          - heading: Topics
+            arrayPath: kept
+            failIfEmptyRows: true
+            collectLinkVars: [ url ]
+            itemVars:
+              url: { paths: [ "@url" ], trim: true, requireHttps: true }
+              titleCut:
+                paths: [ "title[*]" ]
+                steps:
+                  - { op: regex, mode: replace, pattern: "(?is)<script\\b.*?</script\\s*>|<style\\b.*?</style\\s*>", to: " " }
+                  - { op: stripTags }
+                sliceMax: 800
+              title: { template: "{titleCut}", trim: true }
+              orgCut:
+                paths: [ "organizationname[*]" ]
+                steps:
+                  - { op: regex, mode: replace, pattern: "(?is)<script\\b.*?</script\\s*>|<style\\b.*?</style\\s*>", to: " " }
+                  - { op: stripTags }
+                sliceMax: 800
+              org: { template: "{orgCut}", trim: true }
+              fullCut:
+                paths: [ "fullsummary[*]" ]
+                steps:
+                  - { op: regex, mode: replace, pattern: "(?is)<script\\b.*?</script\\s*>|<style\\b.*?</style\\s*>", to: " " }
+                  - { op: stripTags }
+                sliceMax: 800
+              snippetCut:
+                paths: [ "snippet[*]" ]
+                steps:
+                  - { op: regex, mode: replace, pattern: "(?is)<script\\b.*?</script\\s*>|<style\\b.*?</style\\s*>", to: " " }
+                  - { op: stripTags }
+                sliceMax: 800
+              sumAll: { coalesceVars: [ fullCut, snippetCut ], trim: true }
+              summary: { template: "{sumAll}", sliceMax: 260 }
+              sumCell: { template: "{sumAll}", sliceMax: 140 }
+              titleCell: { template: "{title}", markdownFormatted: true }
+              orgCell: { template: "{org}", markdownFormatted: true }
+              sumCellMd: { template: "{sumCell}", markdownFormatted: true }
+            columns:
+              - { header: Topic, template: "{titleCell}" }
+              - { header: Organization, template: "{orgCell}" }
+              - { header: Summary, template: "{sumCellMd}" }
+            keepEmptyRecordFields: true
+            recordFields:
+              source: medlineplus
+              title: "{title}"
+              url: "{url}"
+              organization: "{org}"
+              summary: "{summary}"
+            recordTypes:
+              url: { type: string, omitEmpty: true }
+              organization: { type: string, omitEmpty: true }
+              summary: { type: string, omitEmpty: true }
+        pagination: { totalVar: total, cursorMode: offset }
   - match:
       hosts:
         - connect.medlineplus.gov

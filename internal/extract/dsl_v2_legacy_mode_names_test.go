@@ -77,6 +77,13 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"judgeme_reviews", "commerce-social/judge-me", []string{"default.json", "api-reviews-json.json", "widget-html-many.json", "widget-html-no-product.json", "widget-json-product-title.json"}, formatWave2aJSONModeForTest},
 		// Root-array list and Weaknesses / Categories / Views objects (P7 pagination.returnedVar).
 		{"mitre_cwe_json", "developer/mitre-cwe-capec", []string{"default.json", "cwe-list-root-array.json", "weakness-mitigations.json", "category-unnamed.json", "view-definition-page.json"}, FormatWave3SecurityIntelJSONDoc},
+		// P12 XML tree (`source.xml.mode: tree`): text modes dispatch to the adapter's XML dslV2 route.
+		{"medlineplus_xml", "research-health/medlineplus", []string{"default.json", "search-many-truncated.json", "search-no-term.json"}, func(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+			return FormatWave2cHealthTransportTextDoc(mode, string(raw), params, origURL)
+		}},
+		{"dblp_xml", "research-health/dblp", []string{"rec-inproceedings-xml.json", "rec-multi-xml.json"}, func(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+			return FormatWave3ScholarlyTextDoc(mode, string(raw), params, origURL)
+		}},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

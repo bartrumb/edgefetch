@@ -105,5 +105,71 @@
     "fixture": "default.json",
     "case": "negative:empty-search-result",
     "ok": false
+  },
+  {
+    "fixture": "search-many-truncated.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Search: asthma [adult]",
+      "markdown": "# MedlinePlus Search: asthma \\[adult\\]\n\n- **Results**: 4 returned of 1200\n\n## Topics\n\n| Topic | Organization | Summary |\n| --- | --- | --- |\n| Asthma [Adults] | National Library of Medicine | Asthma is a chronic disease that affects your airways. Your airways are tubes that carry air in and out of your lungs. If you have asthma, t |\n| Asthma in Children | - | Asthma is the most common chronic childhood disease. |\n| Asthma \\| Duplicate URL | NIH | Short summary with spaces. |\n| Exercise-Induced Bronchoconstriction | - | - |",
+      "links": [
+        "https://medlineplus.gov/asthma.html",
+        "https://medlineplus.gov/asthmainchildren.html"
+      ],
+      "records": [
+        {
+          "organization": "National Library of Medicine",
+          "source": "medlineplus",
+          "summary": "Asthma is a chronic disease that affects your airways. Your airways are tubes that carry air in and out of your lungs. If you have asthma, the inside walls of your airways become sore and swollen \u0026 that makes them very sensitive.",
+          "title": "Asthma [Adults]",
+          "url": "https://medlineplus.gov/asthma.html"
+        },
+        {
+          "source": "medlineplus",
+          "summary": "Asthma is the most common chronic childhood disease.",
+          "title": "Asthma in Children",
+          "url": "https://medlineplus.gov/asthmainchildren.html"
+        },
+        {
+          "organization": "NIH",
+          "source": "medlineplus",
+          "summary": "Short summary with spaces.",
+          "title": "Asthma | Duplicate URL",
+          "url": "https://medlineplus.gov/asthma.html"
+        },
+        {
+          "source": "medlineplus",
+          "title": "Exercise-Induced Bronchoconstriction"
+        }
+      ],
+      "total": 1200,
+      "returned": 4,
+      "truncated": true,
+      "nextCursor": "4"
+    }
+  },
+  {
+    "fixture": "search-no-term.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MedlinePlus Health Topics",
+      "markdown": "# MedlinePlus Health Topics\n\n- **Results**: 1 returned of 1\n\n## Topics\n\n| Topic | Organization | Summary |\n| --- | --- | --- |\n| Sleep Disorders | - | Sleep is a complex process. |",
+      "links": [
+        "https://medlineplus.gov/sleepdisorders.html"
+      ],
+      "records": [
+        {
+          "source": "medlineplus",
+          "summary": "Sleep is a complex process.",
+          "title": "Sleep Disorders",
+          "url": "https://medlineplus.gov/sleepdisorders.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
   }
 ]

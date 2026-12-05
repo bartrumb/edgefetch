@@ -44,3 +44,16 @@ description = "gitleaks ignore file (fingerprints and comments only)"
 paths = [
   '''^\.gitleaksignore$''',
 ]
+
+[[allowlists]]
+# DBLP citation keys (e.g. journals/synth/Doe23) in synthetic dblp fixtures and the dblp golden; they are not credentials.
+description = "DBLP citation keys in dblp test fixtures"
+condition = "AND"
+regexTarget = "match"
+paths = [
+  '''^internal/extract/testdata/dslv2_migrations/dblp\.golden\.json$''',
+  '''^internal/extract/adapters/research-health/dblp/fixtures/[^/]+\.json$''',
+]
+regexes = [
+  '''(?:journals|conf|books|series|reference|phd|tr|ms|homepages|persons)/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+''',
+]

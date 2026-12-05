@@ -731,6 +731,9 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 		if err := json.Unmarshal(env.Meta, &p); err != nil {
 			return nil, err
 		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
+			return nil, err
+		}
 		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
 		var doc *extract.DeclarativeFormattedDoc
 		var ok bool
@@ -755,6 +758,9 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			CurrentMD   string                              `json:"currentMd"`
 		}
 		if err := json.Unmarshal(env.Meta, &p); err != nil {
+			return nil, err
+		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
 			return nil, err
 		}
 		rawHTML := rawStr
@@ -937,6 +943,9 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			TestNarrowingBaselineManifests []extract.DeclarativeAdapterManifest `json:"testNarrowingBaselineManifests"`
 		}
 		if err := json.Unmarshal(env.Meta, &p); err != nil {
+			return nil, err
+		}
+		if err := materializeManifestSetDSLV2(p.TestNarrowingBaselineManifests); err != nil {
 			return nil, err
 		}
 		if len(p.TestNarrowingBaselineManifests) > 0 {
@@ -1605,6 +1614,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return map[string]any{"ok": false, "error": err.Error()}, nil
 		}
+		if err := materializeManifestSetDSLV2(p.Manifests); err != nil {
+			return map[string]any{"ok": false, "error": err.Error()}, nil
+		}
 		if err := extract.ValidateDeclarativeManifests(p.Manifests); err != nil {
 			return map[string]any{"ok": false, "error": err.Error()}, nil
 		}
@@ -1628,6 +1640,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			AllowPageKeyTwins *bool                               `json:"allowPageKeyTwins"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
 			return nil, err
 		}
 		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
@@ -1700,6 +1715,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			return nil, err
 		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
+			return nil, err
+		}
 		opts := extract.DeclarativeResolveOptions{AllowPageKeyTwins: p.AllowPageKeyTwins}
 		var doc *extract.DeclarativeFormattedDoc
 		var ok bool
@@ -1724,6 +1742,9 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 			CurrentMD string                              `json:"currentMd"`
 		}
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			return nil, err
+		}
+		if err := extract.MaterializeDSLV2Specs(p.Manifest); err != nil {
 			return nil, err
 		}
 		var res *extract.DeclarativePostFetchResult
@@ -2925,4 +2946,15 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		return nil, fmt.Errorf("unknown wasm op %q", env.Op)
 	}
+}
+
+// materializeManifestSetDSLV2 decodes every lazily held `dslV2` spec of manifests decoded from RPC JSON, so a
+// malformed spec still fails the call with the decode error rather than surfacing later as a non-matching route.
+func materializeManifestSetDSLV2(ms []extract.DeclarativeAdapterManifest) error {
+	for i := range ms {
+		if err := extract.MaterializeDSLV2Specs(&ms[i]); err != nil {
+			return err
+		}
+	}
+	return nil
 }

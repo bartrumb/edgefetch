@@ -161,7 +161,7 @@ func assertDSLV2TwinRoute(t *testing.T, tc dslV2TwinCase) bool {
 	if prodOK != againOK || !reflect.DeepEqual(prod, again) {
 		t.Fatalf("%s: dsl:2 twin output is not deterministic:\n first: %#v\nsecond: %#v", tc.label, prod, again)
 	}
-	rt := roundTripDSLSpec(t, tc.label, tc.tm.route.DSLV2)
+	rt := roundTripDSLSpec(t, tc.label, tc.tm.route.DSLV2.Spec())
 	direct, directOK := formatDSLV2TwinRouteGo(rt, strings.TrimPrefix(tc.payload, "\ufeff"), tc.tm.origURL, tc.tm.params)
 	if prodOK != directOK || !reflect.DeepEqual(prod, direct) {
 		t.Fatalf("%s: production dsl:2 twin output differs from the round-tripped spec:\n production: %#v\nround-trip: %#v", tc.label, prod, direct)
@@ -238,9 +238,9 @@ func assertDSLV2HTMLRoute(t *testing.T, m *DeclarativeAdapterManifest, hr Declar
 		if extractorID == "" {
 			extractorID = m.ID
 		}
-		rt := roundTripDSLSpec(t, tc.label, hr.DSLV2)
+		rt := roundTripDSLSpec(t, tc.label, hr.DSLV2.Spec())
 		hrRT := hr
-		hrRT.DSLV2 = &rt
+		hrRT.DSLV2 = dsl.NewLazySpec(rt)
 		direct = executeDSLV2HTMLRouteGo(hrRT, ctx, params, extractorID, true)
 	}
 	if !reflect.DeepEqual(prod, direct) {

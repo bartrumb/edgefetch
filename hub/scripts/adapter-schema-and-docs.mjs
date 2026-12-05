@@ -242,6 +242,7 @@ export const DSL_V2_SMALL_PRIMITIVE_ERRORS = Object.freeze({
   caseInsensitiveVar: 'requires paths or lenOf',
   caseInsensitiveCollection: 'requires arrayPath or arrayPaths',
   headingTemplateLen: 'must be <= 512 bytes',
+  omitTruncated: 'cannot be combined with truncatedVar, omitFalseTruncated, cursorMode or totalOnly',
 });
 export const DSL_V2_REGEX_FIND_ALL_MAX = 4096;
 export const DSL_V2_HEADING_TEMPLATE_MAX_BYTES = 512;
@@ -295,6 +296,10 @@ export function validatePaginationV2(pg) {
   if (!pg) return '';
   if (pg.truncatedVar !== undefined && (typeof pg.truncatedVar !== 'string' || pg.truncatedVar.length === 0 || pg.truncatedVar.length > 64)) {
     return 'pagination.truncatedVar must be a var name of 1..64 chars';
+  }
+  if (pg.omitTruncated === true && ((pg.truncatedVar !== undefined && pg.truncatedVar !== '') || pg.omitFalseTruncated === true
+    || (pg.cursorMode !== undefined && pg.cursorMode !== '') || pg.totalOnly === true)) {
+    return `pagination.omitTruncated ${DSL_V2_SMALL_PRIMITIVE_ERRORS.omitTruncated}`;
   }
   if (pg.totalOnly !== true) return '';
   const set = (v) => v !== undefined && v !== '' && v !== false;
@@ -1040,7 +1045,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   codeByPath: new Set(['sourceVar', 'pathParam', 'rawIfMarkdown']),
   pagination: new Set([
     'totalPath', 'totalVar', 'returnedVar', 'truncatedVar', 'totalOnly', 'totalFromCollection', 'defaultTotal',
-    'omitFalseTruncated', 'nextCursorPath', 'cursorMode', 'idField',
+    'omitFalseTruncated', 'omitTruncated', 'nextCursorPath', 'cursorMode', 'idField',
   ]),
 };
 

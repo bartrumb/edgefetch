@@ -80,6 +80,8 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// cbo / gao RSS, healthcare marketplace, carrier tracking) and bundle_packagephobia_html to dslV2 (546 -> 538).
 	// DSL v2 batch 6 moved 9 wave2c money / elections / contracts jsonModes (FEC, Senate LDA, SAM.gov, Grants.gov,
 	// SAM contract awards, ProPublica, IRS TEOS, OpenCorporates, state SOS) to dslV2 routes (538 -> 529).
+	// PRIMITIVES-RFC P14-P17 moved the CISA / Exploit-DB RSS textModes, paylocity_feed and the Shopify filter /
+	// Rebuy-Searchanise jsonModes to dslV2 routes (529 -> 524).
 	if rep1.Summary.DistinctEntryPoints.Total < 520 {
 		t.Fatalf("expected >= 520 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}

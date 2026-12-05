@@ -6276,7 +6276,8 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		return formatNuGetRegistrationJSONGo(rawBytes, m.params, m.origURL)
 	}
 	if ext.JSONMode == "paylocity_feed" {
-		return formatPaylocityFeedJSONGo(rawBytes, m.params, m.origURL)
+		// Migrated to the ukg-paylocity-dover adapter's dslV2 feed route (PRIMITIVES-RFC P15).
+		return formatAdapterDSLV2CompanionJSONParams("ukg-paylocity-dover", rawBytes, m.origURL, m.params)
 	}
 	if ext.JSONMode != "" && isWave2aOr2bJSONMode(ext.JSONMode) {
 		return formatWave2aJSONMode(ext.JSONMode, rawBytes, m.params, m.origURL)

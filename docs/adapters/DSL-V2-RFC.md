@@ -501,6 +501,14 @@ vars:
 - **`pagination.totalOnly: true`:** the page reports `total` alone. `returned`, `truncated` and the derived cursor stay unset. It needs a total source (`totalPath`, `totalVar`, `totalFromCollection` or `defaultTotal`) and cannot be combined with `returnedVar`, `omitFalseTruncated`, `cursorMode` or `idField`.
 - **Validation:** `sort` lists (collections and sections) allow at most 8 keys, each with a `field`, `dir` of `asc`/`desc` and `type` of `str`, `num`, `date`, `bool` or `version`. `dsl.ValidateSortKeys` / `dsl.ValidatePagination` and the compiler's `validateSortKeysV2` / `validatePaginationV2` return the same messages from one case table (`internal/extract/dsl/testdata/version_validation_cases.json`); `hub/test/adapter-dsl-version-order.test.ts` pins `DSL_V2_VERSION_LIMITS` to the Go constants. `FuzzDSLVersionOrder` checks the parse bounds, that comparison is antisymmetric and transitive and never ties distinct versions, and that a `type: version` sort puts parseable values first, keeps unparseable values in input order and does not depend on input order.
 
+#### 3.3.5 Small primitives (`findAll`, `caseInsensitive`, `headingTemplate`, `sanitizeUntrusted`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P14–P17)
+
+- **`regex` `mode: findAll`** (P14) returns every match, or capture `group`, as a list. Options: `case: lower | upper`, `dedupe`, `limit` (0–4096), and `maxMatches` (scan cap, default and maximum 4096). No match gives `""`.
+- **`caseInsensitive: true`** (P15) on vars with `paths` or `lenOf`, and on collections with `arrayPath` / `arrayPaths`. Exact keys are tried first. Only if none resolves is each segment matched by case folding, and the smallest folding key wins.
+- **`emit.headingTemplate`** (P16) sets a Markdown H1 that differs from `title`. It expands with vars, params, `{_returned}` and `{_total}`, is sanitized and bracket-escaped, falls back to the title when empty, and is at most 512 bytes. **`pagination.omitTruncated`** reports `total` and `returned` without `truncated`.
+- **`op: sanitizeUntrusted`** (P17) is for third-party text, in this order: strip smuggling characters and tags, decode entities, rewrite `javascript:` / `vbscript:` / `data:` / `file:` / `blob:` to `blocked:`, then run the Go scraped-Markdown sanitizer, which is injected through `SanitizerHooks`.
+- **Validation:** `dsl` and the compiler return the same messages from one case table (`internal/extract/dsl/testdata/small_primitives_validation_cases.json`). The fuzz targets are `FuzzRegexFindAll`, `FuzzGetByDotPathFold` and `FuzzSanitizeUntrusted`.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

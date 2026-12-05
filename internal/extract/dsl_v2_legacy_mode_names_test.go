@@ -108,6 +108,19 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"irs_teos_json", "public-records/irs-teos", []string{"default.json", "all-search.json"}, FormatWave2cMoneyJSONDoc},
 		{"opencorporates_json", "public-records/opencorporates", []string{"api-company.json"}, FormatWave2cMoneyJSONDoc},
 		{"state_sos_json", "public-records/state-sos-business", []string{"api-records.json"}, FormatWave2cMoneyJSONDoc},
+		// PRIMITIVES-RFC P14-P17 small primitives: RSS CVE lists (findAll), case-insensitive feed keys,
+		// headingTemplate store catalogs.
+		{"cisa_advisories_rss", "developer/cisa-advisories-ics", []string{"default.json", "rss-feed.json", "rss-untitled-channel.json"}, textModeForTest(FormatWave3SecurityIntelTextDoc)},
+		{"exploit_db_rss", "developer/exploit-db", []string{"rss-feed.json", "rss-untitled-channel.json"}, textModeForTest(FormatWave3SecurityIntelTextDoc)},
+		{"paylocity_feed", "jobs/ukg-paylocity-dover", []string{"feed-array.json", "feed-board.json"}, func(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+			tm, ok := ResolveDeclarativeTwin(origURL)
+			if !ok {
+				tm = &DeclarativeTwinMatch{origURL: origURL}
+			}
+			return tm.formatJSONBytesTwin(raw, DeclarativeExtractSpec{JSONMode: mode})
+		}},
+		{"shopify_filter_apps_json", "commerce-social/shopify-filter-apps", []string{"default.json", "globo-filters.json"}, FormatWave3StoreAddonsJSONDoc},
+		{"rebuy_searchanise_json", "commerce-social/rebuy-searchanise", []string{"default.json", "rebuy-data.json", "rebuy-products.json"}, FormatWave3StoreAddonsJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

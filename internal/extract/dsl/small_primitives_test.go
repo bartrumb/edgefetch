@@ -162,10 +162,42 @@ func TestHeadingTemplate(t *testing.T) {
 	}
 }
 
+func TestPaginationOmitTruncated(t *testing.T) {
+	spec := Spec{
+		DSL:    Version2,
+		Source: SourceSpec{Kind: "json"},
+		Vars:   map[string]VarSpec{"n": {Paths: []string{"total"}}},
+		Emit: EmitSpec{
+			TitleTemplate: "Catalog",
+			Sections:      []SectionSpec{{ArrayPath: "items", Columns: []TableColumnSpec{{Header: "A", Template: "{a}"}}, ItemVars: map[string]VarSpec{"a": {Paths: []string{"a"}}}}},
+			Pagination:    &PaginationSpec{TotalVar: "n"},
+		},
+	}
+	body := `{"total":9,"items":[{"a":"1"},{"a":"2"}]}`
+	doc, ok := Execute(spec, Input{Body: body, URL: "https://example.com/"}, ExecuteOptions{})
+	if !ok || doc.Truncated == nil || !*doc.Truncated {
+		t.Fatalf("without omitTruncated a total above returned is truncated: %+v", doc)
+	}
+	spec.Emit.Pagination.OmitTruncated = true
+	doc, ok = Execute(spec, Input{Body: body, URL: "https://example.com/"}, ExecuteOptions{})
+	if !ok || doc.Truncated != nil || doc.Total == nil || *doc.Total != 9 || doc.Returned == nil || *doc.Returned != 2 {
+		t.Fatalf("omitTruncated keeps total and returned but drops truncated: %+v", doc)
+	}
+	for _, bad := range []PaginationSpec{
+		{TotalVar: "n", OmitTruncated: true, TruncatedVar: "n"},
+		{TotalVar: "n", OmitTruncated: true, OmitFalseTruncated: true},
+		{TotalVar: "n", OmitTruncated: true, TotalOnly: true},
+	} {
+		if err := ValidatePagination(&bad); !strings.Contains(err, OmitTruncatedErr) {
+			t.Fatalf("%+v: want %q, got %v", bad, OmitTruncatedErr, err)
+		}
+	}
+}
+
 func TestSanitizeUntrustedStep(t *testing.T) {
-	in := "  <p>Hi <b>there</b></p> &amp; <a href=\"javascript:alert(1)\">x</a> JavaScript:alert(2) data:text/html ​ok\x00  "
+	in := "  <p>Hi <b>there</b></p> &amp; <a href=\"javascript:alert(1)\">x</a> JavaScript:alert(2) data:text/html \u200bok\x00  "
 	got := evalSanitizeUntrustedStep(in, nil)
-	for _, bad := range []string{"<p>", "<b>", "javascript:", "JavaScript:", "data:", "​", "\x00"} {
+	for _, bad := range []string{"<p>", "<b>", "javascript:", "JavaScript:", "data:", "\u200b", "\x00"} {
 		if strings.Contains(got, bad) {
 			t.Fatalf("%q survived in %q", bad, got)
 		}
@@ -259,7 +291,7 @@ func FuzzGetByDotPathFold(f *testing.F) {
 // within MaxScalarOutputBytes; the step is idempotent on its own output's scheme rewriting.
 func FuzzSanitizeUntrusted(f *testing.F) {
 	f.Add(`<a href="javascript:alert(1)">x</a> &lt;script&gt; data:text/html,1`)
-	f.Add("‮​plain\x00 text")
+	f.Add("\u202e\u200bplain\x00 text")
 	f.Add("&#106;avascript:alert(1)")
 	f.Fuzz(func(t *testing.T, in string) {
 		if len(in) > 1<<14 {

@@ -163,5 +163,23 @@
       "vars": { "body": { "paths": ["text"], "steps": [{ "op": "trim" }, { "op": "sanitizeUntrusted" }, { "op": "truncate", "maxChars": 80, "ellipsis": "..." }] } },
       "emit": { "titleTemplate": "T", "bodyVar": "body" }
     }
+  },
+  {
+    "name": "P16 pagination omitTruncated",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "n": { "paths": ["total"] } },
+      "emit": { "titleTemplate": "T", "headingTemplate": "T ({n})", "pagination": { "totalVar": "n", "omitTruncated": true } }
+    }
+  },
+  {
+    "name": "P16 omitTruncated with cursorMode",
+    "valid": false,
+    "error": "pagination.omitTruncated cannot be combined with truncatedVar, omitFalseTruncated, cursorMode or totalOnly",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": { "titleTemplate": "T", "pagination": { "totalPath": "total", "omitTruncated": true, "cursorMode": "offset" } }
+    }
   }
 ]

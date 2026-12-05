@@ -728,6 +728,76 @@ source:
 
 **Unlocks:** review widgets and CMS APIs that ship rendered HTML in JSON. Examples: Judge.me widgets, Shopify section rendering, Drupal and WordPress `rendered` fields, Discourse `cooked`.
 
+### P14–P17. Small primitives: `findAll`, `caseInsensitive`, `headingTemplate`, `sanitizeUntrusted`
+
+Four small, independent gaps that each blocked a handful of routes. Shared validation messages live in `internal/extract/dsl/small_primitives.go`. Go (`TestDSLV2SmallPrimitivesValidation`) and the hub (`hub/test/adapter-dsl-small-primitives.test.ts`) run the same case table, `internal/extract/dsl/testdata/small_primitives_validation_cases.json`. The hub test also pins the messages and bounds to the Go constants.
+
+#### P14. `regex` `mode: findAll`
+
+```yaml
+cves:
+  paths: [ desc ]
+  steps:
+    - { op: regex, mode: findAll, pattern: '\bCVE-\d{4}-\d{4,7}\b', ignoreCase: true, case: upper, dedupe: true, limit: 10, maxMatches: 30 }
+    - { op: join, sep: ", " }
+```
+
+- **Output:** a list of every match, or of capture `group` N, of the current value. Empty matches are skipped. `case: lower | upper` folds each match, `dedupe` keeps the first of equal matches, and `limit` keeps the first N. No match gives `""`, so `whenVars` and `omitEmpty` behave as for any empty var.
+- **Bounds:** the input is at most 64 KiB, as for every regex mode. At most `maxMatches` matches are scanned (default and cap 4096). `limit` is 0–4096. The joined output is capped at the scalar output limit. RE2 keeps every scan linear.
+- **Validation:** `dedupe`, `maxMatches` and `case` are only valid on `findAll`, and `dedupe` / `maxMatches` are rejected on other ops. `group` must exist in the pattern.
+- **Migrated:** the CISA and Exploit-DB RSS routes (`cisa_advisories_rss`, `exploit_db_rss`), whose CVE column is "every CVE id in the description, uppercased, de-duplicated, at most 10".
+
+#### P15. `caseInsensitive` key lookup
+
+```yaml
+collections:
+  rows: { arrayPath: jobs, caseInsensitive: true }
+vars:
+  title: { paths: [ title, JobTitle ], caseInsensitive: true }
+  total: { lenOf: jobs, caseInsensitive: true }
+```
+
+- **Lookup:** each path is first tried with exact keys. Only when no path resolves is it retried with every object key matched by Unicode case folding (`strings.EqualFold`). When several keys fold to the same segment, the lexicographically smallest key wins, so the result never depends on map order.
+- **Scope:** vars with `paths` or `lenOf`, item vars, and collections with `arrayPath` / `arrayPaths`. Anywhere else it is rejected.
+- **Bounds:** a fold costs one scan of that object's keys per path segment. Paths keep their existing segment and fan-out limits.
+- **Migrated:** the Paylocity job feed (`paylocity_feed`). Its `{"Jobs": [...]}` key and field names arrive in any case.
+
+#### P16. `emit.headingTemplate` and `pagination.omitTruncated`
+
+```yaml
+emit:
+  titleTemplate: "Shopify Filter Catalog"
+  headingTemplate: "Shopify Filter Catalog ({total} products)"
+  pagination: { totalVar: total, omitTruncated: true }
+```
+
+- **`headingTemplate`:** the Markdown H1 differs from `title`. It expands like `titleTemplate` (vars, route params, `{_returned}`, `{_total}`), goes through the same meta-field sanitizer, and has its brackets escaped. An empty expansion falls back to the title. At most 512 bytes.
+- **`pagination.omitTruncated`:** reports `total` and `returned` but never `truncated` or the derived cursor. It is for legacy documents that never carried a truncation flag. It cannot be combined with `truncatedVar`, `omitFalseTruncated`, `cursorMode` or `totalOnly`.
+- **Migrated:** the Shopify filter apps and Rebuy / Searchanise JSON routes (`shopify_filter_apps_json`, `rebuy_searchanise_json`).
+
+#### P17. `sanitizeUntrusted` step
+
+```yaml
+text: { paths: [ text ], steps: [ { op: sanitizeUntrusted } ], sliceMax: 600 }
+```
+
+- **What it does, in order:**
+  1. Strips invisible and smuggling characters.
+  2. Strips tags with the linear tag stripper.
+  3. Decodes entities.
+  4. Rewrites the script-capable schemes `javascript:`, `vbscript:`, `data:`, `file:` and `blob:` (any case) to `blocked:`.
+  5. Runs the existing scraped-Markdown sanitizer (`SanitizeScrapedMarkdown`), which the runtime injects through `SanitizerHooks`.
+  6. Trims the result.
+
+  Without the hook (bare `dsl` package), it falls back to escaping dangerous raw HTML outside code fences.
+- **Bounds:** every pass is linear, and the output is capped at the scalar output limit.
+- **Not migrated with it:** `threads_api_json` and `beehiiv_api_json`. The step reproduces their text, but their list records keep the post text's newlines. The Stage 3 record sanitizer (`enforceStandaloneRecordStringInvariants`) flattens newlines in every DSL record string on purpose, and weakening that invariant for two routes is not worth it. Both stay in Go until records gain a reviewed multi-line text type.
+
+#### P18 (considered, skipped): FFIEC
+
+The FFIEC route builds data-driven columns from a payload that is not an array of objects. P7 `autoColumns` derives columns only from arrays of objects. Extending it would need a new collection shape or a second `autoColumns` mode for a single route, which breaks the "general, bounded primitive" rule (section 2). The route stays in Go until a second route needs the same shape.
+
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

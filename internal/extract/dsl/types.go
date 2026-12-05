@@ -1012,9 +1012,12 @@ type PaginationSpec struct {
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`
-	NextCursorPath      string `json:"nextCursorPath,omitempty"`
-	CursorMode          string `json:"cursorMode,omitempty"` // "" | "id" | "offset" | "path"
-	IDField             string `json:"idField,omitempty"`
+	// OmitTruncated (PRIMITIVES-RFC P16) reports Total and Returned but never Truncated (nor the derived cursor),
+	// for legacy documents that carried no truncation flag. See ValidatePagination for the exclusions.
+	OmitTruncated  bool   `json:"omitTruncated,omitempty"`
+	NextCursorPath string `json:"nextCursorPath,omitempty"`
+	CursorMode     string `json:"cursorMode,omitempty"` // "" | "id" | "offset" | "path"
+	IDField        string `json:"idField,omitempty"`
 }
 
 // ── Shared Bounded Value Navigation Helpers ─────────────────────────────────────────────────────

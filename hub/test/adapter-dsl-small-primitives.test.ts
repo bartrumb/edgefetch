@@ -61,6 +61,7 @@ test('small-primitives messages and bounds match the Go constants', () => {
       caseInsensitiveVar: goConst('CaseInsensitiveErrVar'),
       caseInsensitiveCollection: goConst('CaseInsensitiveErrCollection'),
       headingTemplateLen: goConst('HeadingTemplateErrLen'),
+      omitTruncated: goConst('OmitTruncatedErr'),
     },
   );
   assert.match(src, new RegExp(`MaxRegexReplacements\\s*=\\s*${DSL_V2_REGEX_FIND_ALL_MAX}\\b`));

@@ -373,6 +373,12 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 // companion modes (and the WASM format_wave2a_json entry) use it so they share one DSL spec with the
 // adapter's own routes instead of a duplicate Go formatter.
 func formatAdapterDSLV2CompanionJSON(adapterID string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return formatAdapterDSLV2CompanionJSONParams(adapterID, rawBytes, origURL, nil)
+}
+
+// formatAdapterDSLV2CompanionJSONParams is formatAdapterDSLV2CompanionJSON with the route params the spec's
+// templates may read (paylocity_feed: the board `guid`).
+func formatAdapterDSLV2CompanionJSONParams(adapterID string, rawBytes []byte, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
 	reg := loadRegistry()
 	if reg == nil || reg.byID == nil {
 		return nil, false
@@ -383,7 +389,7 @@ func formatAdapterDSLV2CompanionJSON(adapterID string, rawBytes []byte, origURL 
 	}
 	for i := range m.Routes {
 		if spec := m.Routes[i].DSLV2; spec != nil {
-			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
+			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
 		}
 	}
 	return nil, false

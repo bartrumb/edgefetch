@@ -19,6 +19,8 @@ const (
 	MaxHeadingTemplateBytes = 512
 	// HeadingTemplateErrLen rejects an oversized `emit.headingTemplate`.
 	HeadingTemplateErrLen = "must be <= 512 bytes"
+	// OmitTruncatedErr rejects `pagination.omitTruncated` next to an option that sets or derives truncation.
+	OmitTruncatedErr = "cannot be combined with truncatedVar, omitFalseTruncated, cursorMode or totalOnly"
 )
 
 // ValidateCaseInsensitiveVar reports the P15 rule for a var: `caseInsensitive` needs `paths` or `lenOf`.

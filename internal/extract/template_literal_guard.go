@@ -384,6 +384,7 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 	em := spec.Emit
 	for _, pair := range []struct{ name, val string }{
 		{"titleTemplate", em.TitleTemplate},
+		{"headingTemplate", em.HeadingTemplate},
 		{"titleFallbackTemplate", em.TitleFallbackTemplate},
 		{"descriptionTemplate", em.DescriptionTemplate},
 		{"authorTemplate", em.AuthorTemplate},

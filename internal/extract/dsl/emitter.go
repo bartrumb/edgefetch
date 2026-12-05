@@ -1037,6 +1037,16 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		title = strings.ReplaceAll(title, "{_total}", resolved["_total"])
 		title = sanitizeMetaField(title, opts.Sanitizer)
 	}
+	// P16: the H1 text, when emit.headingTemplate expands to something other than empty.
+	heading := title
+	if emit.HeadingTemplate != "" {
+		h := expandPlainTemplate(emit.HeadingTemplate, titleLookup)
+		h = strings.ReplaceAll(h, "{_returned}", resolved["_returned"])
+		h = strings.ReplaceAll(h, "{_total}", resolved["_total"])
+		if h = sanitizeMetaField(h, opts.Sanitizer); h != "" {
+			heading = h
+		}
+	}
 
 	var metaParts []string
 	for _, ml := range emit.MetaLine {
@@ -1161,7 +1171,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		bodyStartsH1 := strings.HasPrefix(bodyText, "# ")
 		h1Line := ""
 		if title != "" {
-			h1Line = "# " + escapeMarkdownBrackets(title)
+			h1Line = "# " + escapeMarkdownBrackets(heading)
 		}
 		if blockquote != "" {
 			if bodyStartsH1 {
@@ -1224,7 +1234,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		onlyBodyAlreadyTitled := bodyText != "" && strings.HasPrefix(bodyText, "# ") &&
 			len(metaParts) == 0 && blockquote == "" && intro == "" && len(bulletLines) == 0 && len(kvBlocks) == 0 && len(renderedSections) == 0
 		if !onlyBodyAlreadyTitled && title != "" {
-			blocks = append(blocks, "# "+escapeMarkdownBrackets(title))
+			blocks = append(blocks, "# "+escapeMarkdownBrackets(heading))
 		}
 		if len(metaParts) > 0 {
 			joinedMeta := strings.Join(metaParts, " · ")

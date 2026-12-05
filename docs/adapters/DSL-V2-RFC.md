@@ -311,7 +311,7 @@ htmlRoutes:
 - **Compile-time rules** (`dsl.ValidateNeverGuard` in Go, `validateNeverGuardV2` in the hub compiler, shared case table `internal/extract/dsl/testdata/never_guard_validation_cases.json`):
   - `never: true` excludes every other guard key. A key counts as set unless it is absent, `null`, `false` or `""`; an empty list is set.
   - The spec that holds it cannot have `variants` or a `fallback` (they could never run).
-  - It is not allowed in `defaults.guard`; put it on the branch.
+  - It is not allowed in `defaults.guard`; put it on the branch. Because `defaults` merges into every branch and a branch cannot remove an inherited key, a spec with a `never` variant must keep its shared guard out of `defaults` and repeat it on each emitting branch.
   - `source` and `emit` are still required, as for any spec.
 - `FuzzDSLNeverGuard` runs `never` specs with arbitrary sources and emit blocks over arbitrary bodies and checks that nothing is emitted.
 

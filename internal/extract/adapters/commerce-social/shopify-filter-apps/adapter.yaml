@@ -39,9 +39,9 @@ htmlRoutes:
     match:
       exactSegments: false
     mode: dsl_v2
-    # Companion no-op (was legacy/shopify_filter_apps_html): the probe guard requires and rejects the same needle, so the
+    # Companion no-op (was legacy/shopify_filter_apps_html): `guard: { never: true }` (DSL-V2-RFC §3.2.3), so the
     # route never emits and the page falls through to the twin upgrades and primary extractors.
     dslV2:
-      guard: { requireAnyProbe: [ "<" ], rejectAnyProbe: [ "<" ] }
+      guard: { never: true }
       source: { kind: html }
       emit: { titleTemplate: "" }

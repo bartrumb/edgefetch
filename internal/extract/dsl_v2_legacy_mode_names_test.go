@@ -90,6 +90,14 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"dpla_json", "public-records/dpla", []string{"default.json", "item-page-item-object.json", "multi.json"}, FormatWave2cIpArchivesJSONDoc},
 		{"uspto_patentsview_json", "public-records/uspto-patentsview", []string{"patentsview-api-single.json", "patentsview-api-multi.json", "default.json", "patents-page-multi-application.json"}, FormatWave2cIpArchivesJSONDoc},
 		{"smithsonian_open_access_json", "public-records/smithsonian-open-access", []string{"content.json", "object-page-default.json", "multi.json"}, FormatWave2cIpArchivesJSONDoc},
+		// DSL v2 batch 5 (RECLASSIFY batch 2, rest): wave3 dev-infra and regulators twins.
+		{"gerrit_json", "developer/gerrit", []string{"default.json", "changes-list.json", "change-detail-sparse.json"}, textModeForTest(FormatWave3DevInfraTextDoc)},
+		{"wordpress_plugin_json", "developer/wordpress-org-plugins", []string{"plugin-info-api.json", "plugin-info-short.json"}, FormatWave3DevInfraJSONDoc},
+		{"endoflife_json", "developer/endoflife-date", []string{"default.json", "api-v1-product.json", "api-product-json.json"}, FormatWave3DevInfraJSONDoc},
+		{"healthcare_marketplace_json", "research-health/healthcare-gov-marketplace", []string{"default.json", "plans-many.json", "plan-detail.json", "states.json", "counties.json"}, FormatWave3RegulatorsHealthJSONDoc},
+		{"carrier_tracking_json", "commerce-social/carrier-tracking-official", []string{"default.json", "ups-track.json", "fedex-track.json", "usps-no-events.json"}, FormatWave3RegulatorsHealthJSONDoc},
+		{"gao_rss_xml", "public-records/gao-reports", []string{"rss-feed.json"}, textModeForTest(FormatWave3RegulatorsHealthTextDoc)},
+		{"cbo_rss_xml", "public-records/cbo", []string{"default.json", "atom-feed.json"}, textModeForTest(FormatWave3RegulatorsHealthTextDoc)},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -144,6 +152,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"artifact_hub_html", "developer/artifact-hub", []string{"docs-page-html.json"}},
 		{"bitbucket_html", "developer/bitbucket-cloud", []string{"repo-page-html.json"}},
 		{"sourceforge_launchpad_html", "developer/sourceforge-launchpad", []string{"sourceforge-project-html.json", "launchpad-project-html.json"}},
+		// DSL v2 batch 5: `__NEXT_DATA__` initialResult through the bundlephobia spec, else title + meta description.
+		{"bundle_packagephobia_html", "developer/bundlephobia-packagephobia", []string{"bundlephobia-page-html.json", "packagephobia-page-html.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

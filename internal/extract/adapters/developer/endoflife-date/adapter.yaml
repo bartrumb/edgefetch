@@ -23,8 +23,43 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/endoflife_json
-    justification: "Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays."
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ label ] }
+      source: { kind: json }
+      vars:
+        name: { paths: [ result.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+        labelRaw: { paths: [ result.label ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+        label: { coalesceVars: [ labelRaw, name ] }
+        cat: { paths: [ result.category ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+        link: { paths: [ result.link ], requireHttps: true }
+      emit:
+        titleTemplate: "{label} Lifecycle (endoflife.date)"
+        bullets:
+          - { label: Product, template: "`{name}`", whenVar: name }
+          - { label: Category, template: "{cat}", whenVar: cat }
+        sections:
+          - arrayPath: result.releases
+            limit: 25
+            requireItemVar: cycle
+            failIfEmptyRows: true
+            itemVars:
+              cycle: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+              rel: { paths: [ releaseDate ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
+              eolFrom: { paths: [ eolFrom ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
+              latestV: { paths: [ latest.name ], steps: [ { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+              latestP: { paths: [ latest.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+              latest: { coalesceVars: [ latestV, latestP ] }
+              lts: { paths: [ isLts ], steps: [ { op: lookup, map: { "true": LTS }, default: "-" } ] }
+            columns:
+              - { header: Cycle, template: "{cycle}" }
+              - { header: Release Date, template: "{rel}" }
+              - { header: EOL From, template: "{eolFrom}" }
+              - { header: Latest, template: "{latest}" }
+              - { header: LTS, template: "{lts}" }
+            keepEmptyRecordFields: true
+            recordFields: { cycle: "{cycle}", releaseDate: "{rel}", eolFrom: "{eolFrom}", latest: "{latest}" }
+        linksVars: [ link ]
+        pagination: { totalPath: result.releases, totalOnly: true }
 
   - match:
       hosts:
@@ -36,8 +71,44 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/endoflife_json
-    justification: "Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on root release cycle arrays."
+    dslV2:
+      source: { kind: json, json: { wrapRootArrayAs: cycles } }
+      vars:
+        prod:
+          urlPathSegment: -1
+          steps:
+            - { op: trimSuffix, suffix: ".json", ignoreCase: true }
+            - { op: regex, pattern: '[-_]', mode: replace, to: " " }
+            - { op: when, when: { all: [ { op: matches, value: "[A-Za-z]" }, { op: lenGte, num: 3 } ] }, else: "{host}" }
+      emit:
+        titleTemplate: "endoflife.date: {prod}"
+        sections:
+          - arrayPath: cycles
+            limit: 25
+            requireItemVar: cycle
+            failIfEmptyRows: true
+            itemVars:
+              cycle: { paths: [ cycle ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+              rel: { paths: [ releaseDate ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
+              eolB: { paths: [ eol ], steps: [ { op: lookup, map: { "true": "EOL (true)", "false": "Supported (false)" } } ] }
+              eolD: { paths: [ eol ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 } ] }
+              eolP: { paths: [ eol ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+              eol: { coalesceVars: [ eolB, eolD, eolP ], steps: [ { op: coalesce, values: [ "-" ] } ] }
+              latestV: { paths: [ latest ], steps: [ { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+              latestP: { paths: [ latest ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+              latest: { coalesceVars: [ latestV, latestP ], steps: [ { op: coalesce, values: [ "-" ] } ] }
+              ltsB: { paths: [ lts ], steps: [ { op: lookup, map: { "true": "Yes", "false": "No" } } ] }
+              ltsD: { paths: [ lts ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 } ] }
+              ltsP: { paths: [ lts ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+              lts: { coalesceVars: [ ltsB, ltsD, ltsP ] }
+            columns:
+              - { header: Cycle, template: "{cycle}" }
+              - { header: Release Date, template: "{rel}" }
+              - { header: EOL, template: "{eol}" }
+              - { header: Latest, template: "{latest}" }
+              - { header: LTS, template: "{lts}" }
+            recordFields: { cycle: "{cycle}", releaseDate: "{rel}", eol: "{eol}", latest: "{latest}" }
+        pagination: { totalPath: cycles, totalOnly: true }
 
   - match:
       hosts:
@@ -61,8 +132,43 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/endoflife_json
-    justification: "Retained Go JSON formatter to stay under 2x Part A CPU/allocation ceiling on multi-release cycle arrays."
+    dslV2:
+      guard: { rejectJsonError: true, requireVars: [ label ] }
+      source: { kind: json }
+      vars:
+        name: { paths: [ result.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+        labelRaw: { paths: [ result.label ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+        label: { coalesceVars: [ labelRaw, name ] }
+        cat: { paths: [ result.category ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+        link: { paths: [ result.link ], requireHttps: true }
+      emit:
+        titleTemplate: "{label} Lifecycle (endoflife.date)"
+        bullets:
+          - { label: Product, template: "`{name}`", whenVar: name }
+          - { label: Category, template: "{cat}", whenVar: cat }
+        sections:
+          - arrayPath: result.releases
+            limit: 25
+            requireItemVar: cycle
+            failIfEmptyRows: true
+            itemVars:
+              cycle: { paths: [ name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+              rel: { paths: [ releaseDate ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
+              eolFrom: { paths: [ eolFrom ], steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', mode: capture, group: 1 }, { op: coalesce, values: [ "-" ] } ] }
+              latestV: { paths: [ latest.name ], steps: [ { op: trim }, { op: truncate, maxChars: 64 }, { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' } ] }
+              latestP: { paths: [ latest.name ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+              latest: { coalesceVars: [ latestV, latestP ] }
+              lts: { paths: [ isLts ], steps: [ { op: lookup, map: { "true": LTS }, default: "-" } ] }
+            columns:
+              - { header: Cycle, template: "{cycle}" }
+              - { header: Release Date, template: "{rel}" }
+              - { header: EOL From, template: "{eolFrom}" }
+              - { header: Latest, template: "{latest}" }
+              - { header: LTS, template: "{lts}" }
+            keepEmptyRecordFields: true
+            recordFields: { cycle: "{cycle}", releaseDate: "{rel}", eolFrom: "{eolFrom}", latest: "{latest}" }
+        linksVars: [ link ]
+        pagination: { totalPath: result.releases, totalOnly: true }
 
 htmlRoutes:
   - id: endoflife-date

@@ -234,7 +234,7 @@ func wave3DevDefaultExtractorID(mode string) string {
 // Wave3DevInfraRunHTML executes a Category N HTML extractor and returns DeclarativePostFetchResult.
 func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	switch mode {
-	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "sourceforge_launchpad_html":
+	case "bitbucket_html", "artifact_hub_html", "apis_guru_html", "sourceforge_launchpad_html", "bundle_packagephobia_html":
 		// Migrated to the adapter's `mode: dsl_v2` htmlRoute; the mode name stays as a dispatcher.
 		if extractorID == "" {
 			extractorID = wave3DevDefaultExtractorID(mode)
@@ -283,8 +283,6 @@ func Wave3DevInfraRunHTML(mode, rawHTML, baseURL, extractorID string) *Declarati
 		res = wave3DevExtractCWSHTML(rawHTML, probeLower, baseURL, extractorID)
 	case "puppet_forge_html":
 		res = wave3DevExtractPuppetForgeHTML(rawHTML, baseURL, extractorID)
-	case "bundle_packagephobia_html":
-		res = wave3DevExtractBundlePackagephobiaHTML(rawHTML, baseURL, extractorID)
 	}
 	if res == nil || strings.TrimSpace(res.Markdown) == "" {
 		return nil
@@ -340,6 +338,12 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 		return formatAdapterDSLV2HostRouteJSON("bundlephobia-packagephobia", "packagephobia.com", trimmed, origURL)
 	case "apis_guru_json":
 		return formatAdapterDSLV2HostRouteJSON("apis-guru", "api.apis.guru", trimmed, origURL)
+	case "wordpress_plugin_json":
+		// DSL v2 batch 5.
+		return formatAdapterDSLV2CompanionJSON("wordpress-org-plugins", trimmed, origURL)
+	case "endoflife_json":
+		// The v1 object and the root-array shapes live on separate routes; the mode accepts both.
+		return formatAdapterDSLV2AnyRouteJSON("endoflife-date", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
@@ -351,10 +355,6 @@ func formatWave3DevInfraJSON(mode string, raw []byte, _ map[string]string, origU
 	switch mode {
 	case "jira_public_json":
 		doc, handled = wave3DevFormatJiraJSON(parsed, origURL)
-	case "wordpress_plugin_json":
-		doc, handled = wave3DevFormatWordPressPluginJSON(parsed, origURL)
-	case "endoflife_json":
-		doc, handled = wave3DevFormatEndOfLifeJSON(parsed, origURL)
 	case "web_compat_json":
 		doc, handled = wave3DevFormatWebCompatJSON(parsed, origURL)
 	}
@@ -390,11 +390,14 @@ func formatWave3DevInfraText(mode, rawBody string, _ map[string]string, origURL 
 		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3DevMaxTextBytes)
 	}
 
+	if mode == "gerrit_json" {
+		// DSL v2 batch 5: the gerrit adapter's dslV2 route strips the `)]}'` XSSI prefix (`embeddedFrom: xssi`).
+		return formatAdapterDSLV2CompanionText("gerrit", "", rawBody, origURL)
+	}
+
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "gerrit_json":
-		doc, handled = wave3DevFormatGerritText(rawBody, origURL)
 	case "apis_guru_list_bounded":
 		doc, handled = wave3DevFormatAPIsGuruListBounded(rawBody, origURL)
 	case "web_compat_bounded", "web_compat_json":
@@ -510,38 +513,6 @@ func wave3DevStringVal(v any) string {
 	}
 }
 
-func wave3DevFloatVal(v any) (float64, bool) {
-	switch tv := v.(type) {
-	case float64:
-		if math.IsNaN(tv) || math.IsInf(tv, 0) {
-			return 0, false
-		}
-		return tv, true
-	case int:
-		return float64(tv), true
-	case int64:
-		return float64(tv), true
-	case json.Number:
-		f, err := tv.Float64()
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	case string:
-		s := strings.TrimSpace(strings.ReplaceAll(tv, ",", ""))
-		if s == "" {
-			return 0, false
-		}
-		f, err := strconv.ParseFloat(s, 64)
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	default:
-		return 0, false
-	}
-}
-
 func wave3DevPlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(wave3DevStringVal(v), maxLen)
 }
@@ -611,19 +582,6 @@ func wave3DevFragToMD(frag, baseURL string) string {
 	return strings.TrimSpace(doc.Markdown)
 }
 
-func wave3DevFormatBytes(n float64) string {
-	if n < 0 || math.IsNaN(n) || math.IsInf(n, 0) {
-		return ""
-	}
-	if n >= 1024*1024 {
-		return fmt.Sprintf("%.2f MiB (%.0f B)", n/(1024*1024), n)
-	}
-	if n >= 1024 {
-		return fmt.Sprintf("%.2f KiB (%.0f B)", n/1024, n)
-	}
-	return fmt.Sprintf("%.0f B", n)
-}
-
 func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
 	cur := obj
 	for _, k := range keys {
@@ -640,181 +598,6 @@ func wave3DevNestedMap(obj map[string]any, keys ...string) map[string]any {
 }
 
 // ── #329 Gerrit Code Review (XSSI )]}' Stripper) ─────────────────────────────────────────────────
-
-func stripGerritXSSIPrefix(raw string) string {
-	s := strings.TrimPrefix(raw, "\xEF\xBB\xBF")
-	s = strings.TrimLeft(s, " \t\r\n")
-	if strings.HasPrefix(s, ")]}'") {
-		s = s[4:]
-		s = strings.TrimLeft(s, " \t\r\n")
-	}
-	return s
-}
-
-func wave3DevFormatGerritText(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	cleaned := stripGerritXSSIPrefix(rawBody)
-	if cleaned == "" || (cleaned[0] != '{' && cleaned[0] != '[') {
-		return nil, false
-	}
-	parsed, ok := decodeJSONWithNumbers([]byte(cleaned))
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	if arr, isArr := parsed.([]any); isArr {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		for i, rawItem := range arr {
-			if i >= wave3DevMaxRecords {
-				break
-			}
-			it, okIt := rawItem.(map[string]any)
-			if !okIt {
-				continue
-			}
-			num := wave3DevPlain(it["_number"], 32)
-			subj := wave3DevPlain(it["subject"], 180)
-			proj := wave3DevPlain(it["project"], 120)
-			if subj == "" && num == "" {
-				continue
-			}
-			branch := wave3DevFirstNonEmpty(wave3DevPlain(it["branch"], 64), "-")
-			status := wave3DevFirstNonEmpty(wave3DevPlain(it["status"], 32), "-")
-			updated := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(it["updated"])), "-")
-			rows = append(rows, []string{num, escapeDeclMarkdownBrackets(proj), branch, status, updated, escapeDeclMarkdownBrackets(subj)})
-			rec := map[string]any{
-				"number":  num,
-				"project": proj,
-				"branch":  branch,
-				"status":  status,
-				"subject": subj,
-			}
-			if cid := wave3DevPlain(it["change_id"], 80); cid != "" {
-				rec["changeId"] = cid
-			}
-			if updated != "-" {
-				rec["updated"] = updated
-			}
-			recs = append(recs, rec)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		title := "Gerrit Changes"
-		md := "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"#", "Project", "Branch", "Status", "Updated", "Subject"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Records:  recs,
-		}, true
-	}
-
-	obj, okObj := parsed.(map[string]any)
-	if !okObj || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	subj := wave3DevPlain(obj["subject"], 240)
-	num := wave3DevPlain(obj["_number"], 32)
-	cid := wave3DevPlain(obj["change_id"], 80)
-	if subj == "" && cid == "" && num == "" {
-		return nil, false
-	}
-	proj := wave3DevPlain(obj["project"], 120)
-	branch := wave3DevPlain(obj["branch"], 80)
-	topic := wave3DevPlain(obj["topic"], 120)
-	status := wave3DevPlain(obj["status"], 48)
-	created := wave3DevNormalizeISODate(wave3DevStringVal(obj["created"]))
-	updated := wave3DevNormalizeISODate(wave3DevStringVal(obj["updated"]))
-	ins := wave3DevPlain(obj["insertions"], 24)
-	del := wave3DevPlain(obj["deletions"], 24)
-	var owner string
-	if om := wave3DevNestedMap(obj, "owner"); om != nil {
-		owner = wave3DevFirstNonEmpty(wave3DevPlain(om["name"], 120), wave3DevPlain(om["username"], 120))
-	}
-
-	title := subj
-	if num != "" && subj != "" {
-		title = fmt.Sprintf("Change %s: %s", num, subj)
-	} else if title == "" {
-		title = "Gerrit Change " + wave3DevFirstNonEmpty(num, cid)
-	}
-
-	var bullets []string
-	if num != "" {
-		bullets = append(bullets, "- **Change Number**: `"+num+"`")
-	}
-	if cid != "" {
-		bullets = append(bullets, "- **Change-Id**: `"+cid+"`")
-	}
-	if proj != "" {
-		bullets = append(bullets, "- **Project**: `"+proj+"`")
-	}
-	if branch != "" {
-		bullets = append(bullets, "- **Branch**: `"+branch+"`")
-	}
-	if topic != "" {
-		bullets = append(bullets, "- **Topic**: "+topic)
-	}
-	if status != "" {
-		bullets = append(bullets, "- **Status**: "+status)
-	}
-	if owner != "" {
-		bullets = append(bullets, "- **Owner**: "+owner)
-	}
-	if ins != "" || del != "" {
-		bullets = append(bullets, fmt.Sprintf("- **Diff Stats**: +%s / -%s", wave3DevFirstNonEmpty(ins, "0"), wave3DevFirstNonEmpty(del, "0")))
-	}
-	if created != "" {
-		bullets = append(bullets, "- **Created**: "+created)
-	}
-	if updated != "" {
-		bullets = append(bullets, "- **Updated**: "+updated)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if msgs, isM := obj["messages"].([]any); isM && len(msgs) > 0 {
-		var msgRows [][]string
-		for i, rm := range msgs {
-			if i >= 10 {
-				break
-			}
-			mm, okM := rm.(map[string]any)
-			if !okM {
-				continue
-			}
-			mDate := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(mm["date"])), "-")
-			var mAuthor string
-			if am := wave3DevNestedMap(mm, "author"); am != nil {
-				mAuthor = wave3DevFirstNonEmpty(wave3DevPlain(am["name"], 80), wave3DevPlain(am["username"], 80), "-")
-			}
-			mTxt := wave3DevPlain(mm["message"], 200)
-			if mTxt != "" {
-				msgRows = append(msgRows, []string{mDate, escapeDeclMarkdownBrackets(mAuthor), escapeDeclMarkdownBrackets(mTxt)})
-			}
-		}
-		if len(msgRows) > 0 {
-			blocks = append(blocks, "## Recent Messages\n\n"+formatDeclarativeGFMTable([]string{"Date", "Author", "Message"}, msgRows))
-		}
-	}
-
-	rec := map[string]any{"number": num, "changeId": cid, "project": proj, "branch": branch, "status": status, "subject": subj}
-	if updated != "" {
-		rec["updated"] = updated
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, origURL, origURL)
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Author:        owner,
-		PublishedTime: updated,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
 
 // ── #330 Bugzilla JSON & HTML ────────────────────────────────────────────────────────────────────
 
@@ -1032,87 +815,6 @@ func wave3DevFormatJiraJSON(parsed any, origURL string) (*DeclarativeFormattedDo
 }
 
 // ── #332 WordPress.org Plugins ───────────────────────────────────────────────────────────────────
-
-func wave3DevFormatWordPressPluginJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	name := wave3DevPlain(obj["name"], 180)
-	slug := wave3DevValidPkgIdent(wave3DevStringVal(obj["slug"]))
-	if name == "" || slug == "" {
-		return nil, false
-	}
-	ver := wave3DevValidVersion(wave3DevStringVal(obj["version"]))
-	author := SanitizeSchemaPlainField(waveCommonCleanText(wave3DevStringVal(obj["author"])), 120)
-	requires := wave3DevValidVersion(wave3DevStringVal(obj["requires"]))
-	tested := wave3DevValidVersion(wave3DevStringVal(obj["tested"]))
-	reqPHP := wave3DevValidVersion(wave3DevStringVal(obj["requires_php"]))
-	rating := wave3DevPlain(obj["rating"], 24)
-	installs := wave3DevPlain(obj["active_installs"], 32)
-	updated := wave3DevNormalizeISODate(wave3DevStringVal(obj["last_updated"]))
-	homepage := SanitizeSchemaHTTPSURL(wave3DevStringVal(obj["homepage"]), origURL)
-	dlLink := SanitizeSchemaHTTPSURL(wave3DevStringVal(obj["download_link"]), origURL)
-
-	var desc string
-	if secMap := wave3DevNestedMap(obj, "sections"); secMap != nil {
-		desc = SanitizeSchemaPlainField(waveCommonCleanText(wave3DevStringVal(secMap["description"])), 2500)
-	}
-	if desc == "" {
-		desc = wave3DevPlain(obj["short_description"], 1000)
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **Slug**: `"+slug+"`")
-	if ver != "" {
-		bullets = append(bullets, "- **Version**: `"+ver+"`")
-	}
-	if author != "" {
-		bullets = append(bullets, "- **Author**: "+author)
-	}
-	if installs != "" {
-		bullets = append(bullets, "- **Active Installations**: "+installs)
-	}
-	if rating != "" {
-		bullets = append(bullets, "- **Rating**: "+rating)
-	}
-	if requires != "" {
-		bullets = append(bullets, "- **Requires WordPress**: "+requires)
-	}
-	if tested != "" {
-		bullets = append(bullets, "- **Tested up to**: "+tested)
-	}
-	if reqPHP != "" {
-		bullets = append(bullets, "- **Requires PHP**: "+reqPHP)
-	}
-	if updated != "" {
-		bullets = append(bullets, "- **Last Updated**: "+updated)
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, homepage, origURL)
-	wave3DevAddLink(&links, seen, dlLink, origURL)
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(name), strings.Join(bullets, "\n")}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         name,
-		Description:   sliceRunesMax(desc, 260),
-		Author:        author,
-		PublishedTime: updated,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records: []map[string]any{{
-			"slug":           slug,
-			"name":           name,
-			"version":        ver,
-			"activeInstalls": installs,
-		}},
-	}, true
-}
 
 // ── #333 VS Code Marketplace & Open VSX ──────────────────────────────────────────────────────────
 
@@ -2230,252 +1932,4 @@ func wave3DevFormatWebCompatJSON(parsed any, origURL string) (*DeclarativeFormat
 
 // ── #338 endoflife.date ──────────────────────────────────────────────────────────────────────────
 
-func wave3DevFormatEOLExtract(v any) string {
-	switch tv := v.(type) {
-	case bool:
-		if tv {
-			return "EOL (true)"
-		}
-		return "Supported (false)"
-	default:
-		s := wave3DevStringVal(tv)
-		if iso := wave3DevNormalizeISODate(s); iso != "" {
-			return iso
-		}
-		return wave3DevPlain(s, 32)
-	}
-}
-
-// wave3DevFormatLTSExtract renders endoflife.date's `lts` field (boolean, or the date the cycle became LTS) for the
-// LTS column: true -> "Yes", false -> "No", dates/strings as for the EOL column.
-func wave3DevFormatLTSExtract(v any) string {
-	if b, ok := v.(bool); ok {
-		if b {
-			return "Yes"
-		}
-		return "No"
-	}
-	return wave3DevFormatEOLExtract(v)
-}
-
-func wave3DevFormatEndOfLifeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	// 1. Legacy endpoint: /api/<product>.json -> array of release cycle objects
-	if arr, isArr := parsed.([]any); isArr {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		var rows [][]string
-		var recs []map[string]any
-		for i, rc := range arr {
-			if i >= wave3DevMaxRecords {
-				break
-			}
-			cm, okCM := rc.(map[string]any)
-			if !okCM {
-				continue
-			}
-			cycle := wave3DevPlain(cm["cycle"], 48)
-			if cycle == "" {
-				continue
-			}
-			relDate := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(cm["releaseDate"])), "-")
-			eol := wave3DevFirstNonEmpty(wave3DevFormatEOLExtract(cm["eol"]), "-")
-			latest := wave3DevFirstNonEmpty(wave3DevValidVersion(wave3DevStringVal(cm["latest"])), wave3DevPlain(cm["latest"], 48), "-")
-			lts := wave3DevFirstNonEmpty(wave3DevFormatLTSExtract(cm["lts"]), "-")
-			rows = append(rows, []string{cycle, relDate, eol, latest, lts})
-			recs = append(recs, map[string]any{
-				"cycle":       cycle,
-				"releaseDate": relDate,
-				"eol":         eol,
-				"latest":      latest,
-			})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		prod := ExtractSlugTitleFromURL(origURL)
-		prod = strings.TrimSuffix(prod, ".json")
-		title := "endoflife.date: " + wave3DevFirstNonEmpty(prod, "Product Lifecycle")
-		md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Cycle", "Release Date", "EOL", "Latest", "LTS"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Records:  recs,
-			Total:    wave3DevIntPtr(len(arr)),
-		}, true
-	}
-
-	// 2. v1 endpoint: /api/v1/products/<product>/
-	obj, okObj := parsed.(map[string]any)
-	if !okObj || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	res := wave3DevNestedMap(obj, "result")
-	if res == nil {
-		return nil, false
-	}
-	name := wave3DevPlain(res["name"], 120)
-	label := wave3DevFirstNonEmpty(wave3DevPlain(res["label"], 160), name)
-	if label == "" {
-		return nil, false
-	}
-	cat := wave3DevPlain(res["category"], 64)
-	rels, isR := res["releases"].([]any)
-	if !isR || len(rels) == 0 {
-		return nil, false
-	}
-
-	var rows [][]string
-	var recs []map[string]any
-	for i, rr := range rels {
-		if i >= wave3DevMaxRecords {
-			break
-		}
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		rName := wave3DevPlain(rm["name"], 48)
-		if rName == "" {
-			continue
-		}
-		relDate := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(rm["releaseDate"])), "-")
-		eolFrom := wave3DevFirstNonEmpty(wave3DevNormalizeISODate(wave3DevStringVal(rm["eolFrom"])), "-")
-		var latestVer string
-		if lm := wave3DevNestedMap(rm, "latest"); lm != nil {
-			latestVer = wave3DevFirstNonEmpty(wave3DevValidVersion(wave3DevStringVal(lm["name"])), wave3DevPlain(lm["name"], 48))
-		}
-		isLts := "-"
-		if b, okB := rm["isLts"].(bool); okB && b {
-			isLts = "LTS"
-		}
-		rows = append(rows, []string{rName, relDate, eolFrom, wave3DevFirstNonEmpty(latestVer, "-"), isLts})
-		recs = append(recs, map[string]any{
-			"cycle":       rName,
-			"releaseDate": relDate,
-			"eolFrom":     eolFrom,
-			"latest":      latestVer,
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	var bullets []string
-	if name != "" {
-		bullets = append(bullets, "- **Product**: `"+name+"`")
-	}
-	if cat != "" {
-		bullets = append(bullets, "- **Category**: "+cat)
-	}
-	title := label + " Lifecycle (endoflife.date)"
-	md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + strings.Join(bullets, "\n") + "\n\n" + formatDeclarativeGFMTable([]string{"Cycle", "Release Date", "EOL From", "Latest", "LTS"}, rows)
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, wave3DevStringVal(res["link"]), origURL)
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Links:    links,
-		Records:  recs,
-		Total:    wave3DevIntPtr(len(rels)),
-	}, true
-}
-
 // ── #340 Bundlephobia & Packagephobia ────────────────────────────────────────────────────────────
-
-func wave3DevFormatBundlephobiaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3DevJSONErrorOpts) {
-		return nil, false
-	}
-	name := wave3DevValidPkgIdent(wave3DevStringVal(obj["name"]))
-	if name == "" || (obj["size"] == nil && obj["gzip"] == nil) {
-		return nil, false
-	}
-	ver := wave3DevValidVersion(wave3DevStringVal(obj["version"]))
-	desc := wave3DevPlain(obj["description"], 800)
-	repo := SanitizeSchemaHTTPSURL(wave3DevStringVal(obj["repository"]), origURL)
-	sizeF, okSize := wave3DevFloatVal(obj["size"])
-	gzipF, okGzip := wave3DevFloatVal(obj["gzip"])
-	depCount := wave3DevPlain(obj["dependencyCount"], 24)
-
-	title := name
-	if ver != "" {
-		title += "@" + ver
-	}
-	title += " Bundle Size (Bundlephobia)"
-
-	var bullets []string
-	bullets = append(bullets, "- **Package**: `"+name+"`")
-	if ver != "" {
-		bullets = append(bullets, "- **Version**: `"+ver+"`")
-	}
-	if okSize {
-		bullets = append(bullets, "- **Minified Size**: "+wave3DevFormatBytes(sizeF))
-	}
-	if okGzip {
-		bullets = append(bullets, "- **Minified + Gzipped Size**: "+wave3DevFormatBytes(gzipF))
-	}
-	if depCount != "" {
-		bullets = append(bullets, "- **Dependencies**: "+depCount)
-	}
-	if esm, okE := obj["hasJSModule"].(bool); okE {
-		bullets = append(bullets, fmt.Sprintf("- **Tree-shakeable ES Module**: %t", esm))
-	}
-	if repo != "" {
-		bullets = append(bullets, "- **Repository**: "+repo)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-	var links []string
-	seen := make(map[string]bool)
-	wave3DevAddLink(&links, seen, repo, origURL)
-	return &DeclarativeFormattedDoc{
-		Title:       title,
-		Description: sliceRunesMax(desc, 260),
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records: []map[string]any{{
-			"name":            name,
-			"version":         ver,
-			"size":            wave3DevPlain(obj["size"], 24),
-			"gzip":            wave3DevPlain(obj["gzip"], 24),
-			"dependencyCount": depCount,
-		}},
-	}, true
-}
-
-func wave3DevExtractBundlePackagephobiaHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if nd := waveCommonExtractNextDataObj(rawHTML); nd != nil {
-		if initial := wave3DevNestedMap(nd, "props", "pageProps", "initialResult"); initial != nil {
-			if doc, ok := wave3DevFormatBundlephobiaJSON(initial, baseURL); ok && doc != nil {
-				return &DeclarativePostFetchResult{
-					ExtractorID: extractorID,
-					Title:       doc.Title,
-					Description: doc.Description,
-					Markdown:    doc.Markdown,
-					Links:       doc.Links,
-					Records:     doc.Records,
-				}
-			}
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave3DevMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3DevTitleOpts, true, false)
-	desc := waveCommonExtractMetaDesc(rawHTML)
-	if title == "" || desc == "" {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + desc,
-	}
-}

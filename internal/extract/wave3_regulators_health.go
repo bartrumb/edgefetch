@@ -19,41 +19,6 @@ const (
 	wave3K2MaxHPTLocations = 50
 )
 
-var (
-	wave3K2RxGAOID = newLazyRegexp(`(?i)\bGAO-\d{2}-\d{4,7}[A-Z]?\b`)
-	wave3K2RxPubID = newLazyRegexp(`(?i)/publication/(\d+)`)
-)
-
-var wave3K2TitleOpts = waveNegativeTitleOpts{
-	ExtraNotFoundWordTokens: []string{
-		"406", "not acceptable", "forbidden",
-	},
-	ExtraGenericTitles: []string{
-		"search", "cms medicaid data", "medicaid.gov",
-		"sba small business search", "usps developer portal", "va.gov", "healthcare.gov",
-	},
-}
-
-var wave3K2NegShellOpts = waveNegativeShellOpts{
-	URL: waveNegativeURLOpts{
-		RejectErrorAspx:  true,
-		RejectLoginPaths: true,
-	},
-	Title:                wave3K2TitleOpts,
-	ConditionalMaintMaxB: 4096,
-	SPAShellMaxBytes:     0,
-	UseRootDivRegex:      true,
-	HardBodyMarkers: []string{
-		"var dd=", "var dd =", "dd={'rt'", "geo.captcha-delivery.com",
-		"captcha-delivery.com", "please enable js and disable any ad blocker",
-		"cf-mitigated", "just a moment...", "error from cloudfront",
-		"the request could not be satisfied", "<title>error 403</title>",
-		"<title>not acceptable</title>", "window.kpsdk", "kp_uidz",
-		"_incapsula_resource", "incapsula incident", "x-amzn-waf-action",
-		"the requested url was rejected", "your support id is",
-	},
-}
-
 var wave3K2JSONErrOpts = waveJSONErrorOpts{
 	CheckMessageMaxKeys:    3,
 	ExtraMessageSubstrings: []string{"no api key", "invalid api key"},
@@ -202,6 +167,14 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	// Migrated to dslV2 routes (DSL v2 batch 5). The mode names stay so packs and manifests that still say
+	// `uses: legacy/<mode>` (the frozen pack baseline) validate; every route of each adapter runs the same spec.
+	switch mode {
+	case "healthcare_marketplace_json":
+		return formatAdapterDSLV2CompanionJSON("healthcare-gov-marketplace", trimmed, origURL)
+	case "carrier_tracking_json":
+		return formatAdapterDSLV2CompanionJSON("carrier-tracking-official", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -210,12 +183,8 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "healthcare_marketplace_json":
-		doc, handled = wave3K2FormatHealthcareMarketplaceJSON(parsed, origURL)
 	case "medicaid_nadac_json":
 		doc, handled = wave3K2FormatMedicaidDKANJSON(parsed, origURL, "Medicaid NADAC Data")
-	case "carrier_tracking_json":
-		doc, handled = wave3K2FormatCarrierTrackingJSON(parsed, origURL)
 	case "sba_dkan_json":
 		doc, handled = wave3K2FormatMedicaidDKANJSON(parsed, origURL, "SBA Open Data (DKAN)")
 	}
@@ -250,6 +219,11 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 		return formatAdapterDSLV2CompanionText("everycrsreport", "/reports.csv", rawBody, origURL)
 	case "cms_hpt_txt":
 		return formatAdapterDSLV2CompanionText("cms-price-transparency", "/cms-hpt.txt", rawBody, origURL)
+	case "gao_rss_xml":
+		// DSL v2 batch 5: RSS/Atom feeds run the adapter's `source.kind: xml` dslV2 route.
+		return formatAdapterDSLV2XMLRoute("gao-reports", []byte(rawBody), origURL)
+	case "cbo_rss_xml":
+		return formatAdapterDSLV2XMLRoute("cbo", []byte(rawBody), origURL)
 	}
 
 	if mode == "cms_mrf_csv" {
@@ -262,10 +236,6 @@ func FormatWave3RegulatorsHealthTextDoc(mode, rawBody string, params map[string]
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "gao_rss_xml":
-		doc, handled = wave3K2FormatRSSXML(rawBody, origURL, "GAO Reports & Testimonies")
-	case "cbo_rss_xml":
-		doc, handled = wave3K2FormatRSSXML(rawBody, origURL, "Congressional Budget Office (CBO)")
 	case "cms_mrf_csv":
 		doc, handled = wave3K2FormatCMSMRFCSV(rawBody, origURL)
 	}
@@ -392,126 +362,6 @@ func wave3K2JoinBullets(bullets []string) string {
 
 // ── #289 GAO Reports & #290 CBO RSS/HTML ────────────────────────────────────────────────────────
 
-func wave3K2FormatRSSXML(rawBody, origURL, fallbackTitle string) (*DeclarativeFormattedDoc, bool) {
-	lowerProbe := asciiLowerExtractString(rawBody)
-	if len(lowerProbe) > 65536 {
-		lowerProbe = lowerProbe[:65536]
-	}
-	if isLikelyHTMLSoft404(rawBody) ||
-		containsAnyFoldASCIIExtract(lowerProbe, "challenge-platform", "cf-turnstile", "you don't have permission to access") ||
-		containsAnyFoldASCIIExtract(lowerProbe, waveDefaultHardWAFMarkers...) ||
-		containsAnyFoldASCIIExtract(lowerProbe, wave3K2NegShellOpts.HardBodyMarkers...) {
-		return nil, false
-	}
-	if !strings.Contains(lowerProbe, "<rss") && !strings.Contains(lowerProbe, "<feed") && !strings.Contains(lowerProbe, "<channel") {
-		return nil, false
-	}
-
-	itemTag := "item"
-	if !strings.Contains(lowerProbe, "<item") && strings.Contains(lowerProbe, "<entry") {
-		itemTag = "entry"
-	}
-	blocks := findAllLinearElementInnersGo(rawBody, itemTag, 200)
-	if len(blocks) == 0 {
-		return nil, false
-	}
-
-	head := rawBody
-	if idx := indexFoldASCIIExtract(head, "<"+itemTag); idx > 0 {
-		head = head[:idx]
-	}
-	feedTitle := SanitizeScrapedMeta(extractXMLTagTextGo(head, "title"))
-	if feedTitle == "" {
-		feedTitle = fallbackTitle
-	}
-
-	var rows [][]string
-	var records []map[string]any
-	var links []string
-	seenLink := make(map[string]bool)
-
-	for _, blk := range blocks {
-		itemTitle := waveCommonCleanText(extractXMLTagTextGo(blk, "title"))
-		itemLink := strings.TrimSpace(extractXMLTagTextGo(blk, "link"))
-		if itemLink == "" {
-			if open, ok := findOpenTagLinearDeclHTML(blk, "link", nil, 0); ok {
-				if href, okH := getAttrValueLinearDeclHTML(open.attrStr, "href"); okH {
-					itemLink = strings.TrimSpace(href)
-				}
-			}
-		}
-		if itemLink == "" {
-			itemLink = strings.TrimSpace(extractXMLTagTextGo(blk, "guid"))
-		}
-		pubDate := waveCommonCleanText(wave3K2FirstNonEmpty(
-			extractXMLTagTextGo(blk, "pubDate"),
-			extractXMLTagTextGo(blk, "published"),
-			extractXMLTagTextGo(blk, "updated"),
-			extractXMLTagTextGo(blk, "dc:date"),
-		))
-		desc := waveCommonCleanText(wave3K2FirstNonEmpty(
-			extractXMLTagTextGo(blk, "description"),
-			extractXMLTagTextGo(blk, "summary"),
-		))
-		if itemTitle == "" && itemLink == "" {
-			continue
-		}
-		safeLink := SanitizeSchemaHTTPSURL(itemLink, origURL)
-		if safeLink != "" {
-			wave3K2AddLink(&links, seenLink, safeLink, origURL)
-		}
-
-		if len(records) < wave3K2MaxRecords {
-			rec := map[string]any{
-				"title": itemTitle,
-			}
-			if pubDate != "" {
-				rec["published"] = pubDate
-			}
-			if safeLink != "" {
-				rec["url"] = safeLink
-			}
-			if desc != "" {
-				rec["summary"] = sliceRunesMax(desc, 240)
-			}
-			if gaoID := wave3K2RxGAOID.FindString(itemTitle + " " + safeLink); gaoID != "" {
-				rec["reportId"] = strings.ToUpper(gaoID)
-			} else if pm := wave3K2RxPubID.FindStringSubmatch(safeLink); len(pm) > 1 {
-				rec["publicationId"] = pm[1]
-			}
-			records = append(records, rec)
-
-			titleCell := escapeDeclMarkdownBrackets(itemTitle)
-			if safeLink != "" {
-				titleCell = "[" + escapeDeclMarkdownBrackets(itemTitle) + "](" + safeLink + ")"
-			}
-			rows = append(rows, []string{titleCell, pubDate, sliceRunesMax(desc, 140)})
-		}
-	}
-
-	if len(rows) == 0 {
-		return nil, false
-	}
-
-	var md []string
-	md = append(md, "# "+escapeDeclMarkdownBrackets(feedTitle))
-	md = append(md, fmt.Sprintf("- **Feed Items**: %d", len(blocks)))
-	md = append(md, formatDeclarativeGFMTable([]string{"Title", "Published", "Summary"}, rows))
-
-	total := len(blocks)
-	ret := len(records)
-	trunc := total > ret
-	return &DeclarativeFormattedDoc{
-		Title:     feedTitle,
-		Markdown:  strings.Join(md, "\n\n"),
-		Links:     links,
-		Records:   records,
-		Total:     wave3K2IntPtr(total),
-		Returned:  wave3K2IntPtr(ret),
-		Truncated: wave3K2BoolPtr(trunc),
-	}, true
-}
-
 // ── #291 EveryCRSReport (CSV, HTML) ─────────────────────────────────────────────────────────────
 
 // ── #292 Federal .gov WordPress Newsrooms ───────────────────────────────────────────────────────
@@ -519,182 +369,6 @@ func wave3K2FormatRSSXML(rawBody, origURL, fallbackTitle string) (*DeclarativeFo
 // ── #294 VA Lighthouse Facilities ───────────────────────────────────────────────────────────────
 
 // ── #295 HealthCare.gov Marketplace ─────────────────────────────────────────────────────────────
-
-func wave3K2FormatHealthcareMarketplaceJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := waveCommonAsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
-		return nil, false
-	}
-
-	if rawPlans := wave3K2Slice(obj["plans"]); len(rawPlans) > 0 {
-		var rows [][]string
-		var records []map[string]any
-		var links []string
-		seen := make(map[string]bool)
-		for _, el := range rawPlans {
-			if len(records) >= wave3K2MaxRecords {
-				break
-			}
-			pm := waveCommonAsMap(el)
-			if pm == nil {
-				continue
-			}
-			id := wave3K2Plain(pm["id"], 64)
-			name := wave3K2Plain(pm["name"], 200)
-			metal := wave3K2Plain(pm["metal_level"], 32)
-			ptype := wave3K2Plain(pm["type"], 32)
-			issuerName := ""
-			if iss := waveCommonAsMap(pm["issuer"]); iss != nil {
-				issuerName = wave3K2Plain(iss["name"], 120)
-			}
-			prem := wave3K2Plain(pm["premium"], 24)
-			premCredit := wave3K2Plain(pm["premium_w_credit"], 24)
-			if urlVal := SanitizeSchemaHTTPSURL(firstNonNilSchemaGo(pm["benefits_url"], pm["brochure_url"]), origURL); urlVal != "" {
-				wave3K2AddLink(&links, seen, urlVal, origURL)
-			}
-			if id == "" && name == "" {
-				continue
-			}
-			records = append(records, map[string]any{
-				"id":                id,
-				"name":              name,
-				"issuer":            issuerName,
-				"metalLevel":        metal,
-				"planType":          ptype,
-				"premium":           prem,
-				"premiumWithCredit": premCredit,
-			})
-			rows = append(rows, []string{
-				"`" + sanitizeDeclInlineCodeVal(id) + "`",
-				escapeDeclMarkdownBrackets(name),
-				escapeDeclMarkdownBrackets(issuerName),
-				metal,
-				ptype,
-				wave3K2FirstNonEmpty(premCredit, prem),
-			})
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		title := "HealthCare.gov Marketplace Plans"
-		return &DeclarativeFormattedDoc{
-			Title:     title,
-			Markdown:  "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Plan ID", "Plan Name", "Issuer", "Metal", "Type", "Premium"}, rows),
-			Links:     links,
-			Records:   records,
-			Total:     wave3K2IntPtr(len(rawPlans)),
-			Returned:  wave3K2IntPtr(len(records)),
-			Truncated: wave3K2BoolPtr(len(rawPlans) > len(records)),
-		}, true
-	}
-
-	if singlePlan := waveCommonAsMap(obj["plan"]); singlePlan != nil {
-		id := wave3K2Plain(singlePlan["id"], 64)
-		name := wave3K2Plain(singlePlan["name"], 200)
-		if id == "" && name == "" {
-			return nil, false
-		}
-		metal := wave3K2Plain(singlePlan["metal_level"], 32)
-		ptype := wave3K2Plain(singlePlan["type"], 32)
-		prem := wave3K2Plain(singlePlan["premium"], 24)
-		title := wave3K2FirstNonEmpty(name, id)
-		var bullets []string
-		if id != "" {
-			bullets = append(bullets, "- **Plan ID**: `"+sanitizeDeclInlineCodeVal(id)+"`")
-		}
-		if metal != "" {
-			bullets = append(bullets, "- **Metal Level**: "+metal)
-		}
-		if ptype != "" {
-			bullets = append(bullets, "- **Plan Type**: "+ptype)
-		}
-		if prem != "" {
-			bullets = append(bullets, "- **Premium**: $"+prem)
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + wave3K2JoinBullets(bullets),
-			Records: []map[string]any{{
-				"id":         id,
-				"name":       name,
-				"metalLevel": metal,
-				"planType":   ptype,
-				"premium":    prem,
-			}},
-		}, true
-	}
-
-	if rawStates := wave3K2Slice(obj["states"]); len(rawStates) > 0 {
-		var rows [][]string
-		var records []map[string]any
-		for _, el := range rawStates {
-			if len(records) >= wave3K2MaxRecords {
-				break
-			}
-			sm := waveCommonAsMap(el)
-			if sm == nil {
-				continue
-			}
-			abbr := wave3K2Plain(sm["abbrev"], 16)
-			name := wave3K2Plain(sm["name"], 120)
-			model := wave3K2Plain(sm["marketplace_model"], 64)
-			if abbr == "" && name == "" {
-				continue
-			}
-			records = append(records, map[string]any{"abbrev": abbr, "name": name, "marketplaceModel": model})
-			rows = append(rows, []string{abbr, escapeDeclMarkdownBrackets(name), model})
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		title := "HealthCare.gov Marketplace States"
-		return &DeclarativeFormattedDoc{
-			Title:     title,
-			Markdown:  "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"State", "Name", "Model"}, rows),
-			Records:   records,
-			Total:     wave3K2IntPtr(len(rawStates)),
-			Returned:  wave3K2IntPtr(len(records)),
-			Truncated: wave3K2BoolPtr(len(rawStates) > len(records)),
-		}, true
-	}
-
-	if rawCounties := wave3K2Slice(obj["counties"]); len(rawCounties) > 0 {
-		var rows [][]string
-		var records []map[string]any
-		for _, el := range rawCounties {
-			if len(records) >= wave3K2MaxRecords {
-				break
-			}
-			cm := waveCommonAsMap(el)
-			if cm == nil {
-				continue
-			}
-			fips := wave3K2Plain(cm["fips"], 16)
-			name := wave3K2Plain(cm["name"], 120)
-			state := wave3K2Plain(cm["state"], 16)
-			zip := wave3K2Plain(cm["zipcode"], 16)
-			if fips == "" && name == "" {
-				continue
-			}
-			records = append(records, map[string]any{"fips": fips, "name": name, "state": state, "zipcode": zip})
-			rows = append(rows, []string{"`" + sanitizeDeclInlineCodeVal(fips) + "`", escapeDeclMarkdownBrackets(name), state, zip})
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		title := "HealthCare.gov Marketplace Counties"
-		return &DeclarativeFormattedDoc{
-			Title:     title,
-			Markdown:  "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"FIPS", "County", "State", "ZIP"}, rows),
-			Records:   records,
-			Total:     wave3K2IntPtr(len(rawCounties)),
-			Returned:  wave3K2IntPtr(len(records)),
-			Truncated: wave3K2BoolPtr(len(rawCounties) > len(records)),
-		}, true
-	}
-
-	return nil, false
-}
 
 // ── #296 CMS Price Transparency (HPT, MRF JSON, MRF CSV, Archive Magic, HTML) ───────────────────
 
@@ -1432,260 +1106,3 @@ func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*
 }
 
 // ── #298 USPS Addresses v3 & #299 Official Carrier Tracking ─────────────────────────────────────
-
-func wave3K2FormatCarrierTrackingJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := waveCommonAsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave3K2JSONErrOpts) {
-		return nil, false
-	}
-
-	// 1. USPS Tracking v3
-	if tn := wave3K2Plain(obj["trackingNumber"], 64); tn != "" || obj["trackingEvents"] != nil {
-		status := wave3K2Plain(wave3K2FirstNonEmpty(wave3K2StringVal(obj["status"]), wave3K2StringVal(obj["statusCategory"])), 120)
-		summary := wave3K2Plain(obj["statusSummary"], 300)
-		expected := wave3K2Plain(obj["expectedDeliveryDate"], 64)
-		mailClass := wave3K2Plain(obj["mailClass"], 80)
-
-		var rows [][]string
-		var records []map[string]any
-		for _, ev := range wave3K2Slice(obj["trackingEvents"]) {
-			if len(records) >= wave3K2MaxRecords {
-				break
-			}
-			em := waveCommonAsMap(ev)
-			if em == nil {
-				continue
-			}
-			ts := wave3K2Plain(em["eventTimestamp"], 64)
-			evType := wave3K2Plain(em["eventType"], 160)
-			loc := strings.Trim(strings.Join([]string{
-				wave3K2Plain(em["eventCity"], 64),
-				wave3K2Plain(em["eventState"], 16),
-				wave3K2Plain(em["eventZIP"], 16),
-			}, ", "), ", ")
-			records = append(records, map[string]any{
-				"carrier":        "USPS",
-				"trackingNumber": tn,
-				"timestamp":      ts,
-				"event":          evType,
-				"location":       loc,
-			})
-			rows = append(rows, []string{ts, escapeDeclMarkdownBrackets(evType), escapeDeclMarkdownBrackets(loc)})
-		}
-		if tn == "" && len(records) == 0 {
-			return nil, false
-		}
-		if len(records) == 0 {
-			records = []map[string]any{{"carrier": "USPS", "trackingNumber": tn, "status": status}}
-		}
-		title := "USPS Tracking: " + wave3K2FirstNonEmpty(tn, status)
-		var bullets []string
-		bullets = append(bullets, "- **Carrier**: USPS")
-		if tn != "" {
-			bullets = append(bullets, "- **Tracking Number**: `"+sanitizeDeclInlineCodeVal(tn)+"`")
-		}
-		if status != "" {
-			bullets = append(bullets, "- **Status**: "+escapeDeclMarkdownBrackets(status))
-		}
-		if mailClass != "" {
-			bullets = append(bullets, "- **Service**: "+escapeDeclMarkdownBrackets(mailClass))
-		}
-		if expected != "" {
-			bullets = append(bullets, "- **Expected Delivery**: "+escapeDeclMarkdownBrackets(expected))
-		}
-		var md []string
-		md = append(md, "# "+escapeDeclMarkdownBrackets(title), wave3K2JoinBullets(bullets))
-		if summary != "" {
-			md = append(md, escapeDeclMarkdownBlock(summary))
-		}
-		if len(rows) > 0 {
-			md = append(md, "## Checkpoints\n\n"+formatDeclarativeGFMTable([]string{"Timestamp", "Event", "Location"}, rows))
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: strings.Join(md, "\n\n"),
-			Records:  records,
-		}, true
-	}
-
-	// 2. UPS Track v1 (`trackResponse.shipment[0].package[0]`)
-	if tr := waveCommonAsMap(obj["trackResponse"]); tr != nil {
-		ships := wave3K2Slice(tr["shipment"])
-		if len(ships) == 0 {
-			return nil, false
-		}
-		ship := waveCommonAsMap(ships[0])
-		if ship == nil {
-			return nil, false
-		}
-		pkgs := wave3K2Slice(ship["package"])
-		if len(pkgs) == 0 {
-			return nil, false
-		}
-		pkg := waveCommonAsMap(pkgs[0])
-		if pkg == nil {
-			return nil, false
-		}
-		tn := wave3K2Plain(pkg["trackingNumber"], 64)
-		curStatus := ""
-		if cs := waveCommonAsMap(pkg["currentStatus"]); cs != nil {
-			curStatus = wave3K2Plain(cs["description"], 120)
-		}
-		delivDate := ""
-		if dd := wave3K2Slice(pkg["deliveryDate"]); len(dd) > 0 {
-			if dm := waveCommonAsMap(dd[0]); dm != nil {
-				delivDate = wave3K2Plain(dm["date"], 32)
-			}
-		}
-
-		var rows [][]string
-		var records []map[string]any
-		for _, act := range wave3K2Slice(pkg["activity"]) {
-			if len(records) >= wave3K2MaxRecords {
-				break
-			}
-			am := waveCommonAsMap(act)
-			if am == nil {
-				continue
-			}
-			dt := strings.TrimSpace(wave3K2Plain(am["date"], 16) + " " + wave3K2Plain(am["time"], 16))
-			stDesc := ""
-			if sm := waveCommonAsMap(am["status"]); sm != nil {
-				stDesc = wave3K2Plain(sm["description"], 160)
-			}
-			if curStatus == "" {
-				curStatus = stDesc
-			}
-			locStr := ""
-			if lm := waveCommonAsMap(am["location"]); lm != nil {
-				if addr := waveCommonAsMap(lm["address"]); addr != nil {
-					locStr = strings.Trim(strings.Join([]string{
-						wave3K2Plain(addr["city"], 64),
-						wave3K2Plain(addr["stateProvince"], 16),
-						wave3K2Plain(addr["countryCode"], 16),
-					}, ", "), ", ")
-				}
-			}
-			records = append(records, map[string]any{
-				"carrier":        "UPS",
-				"trackingNumber": tn,
-				"timestamp":      dt,
-				"event":          stDesc,
-				"location":       locStr,
-			})
-			rows = append(rows, []string{dt, escapeDeclMarkdownBrackets(stDesc), escapeDeclMarkdownBrackets(locStr)})
-		}
-		if tn == "" && len(records) == 0 {
-			return nil, false
-		}
-		if len(records) == 0 {
-			records = []map[string]any{{"carrier": "UPS", "trackingNumber": tn, "status": curStatus}}
-		}
-		title := "UPS Tracking: " + wave3K2FirstNonEmpty(tn, curStatus)
-		var bullets []string
-		bullets = append(bullets, "- **Carrier**: UPS")
-		if tn != "" {
-			bullets = append(bullets, "- **Tracking Number**: `"+sanitizeDeclInlineCodeVal(tn)+"`")
-		}
-		if curStatus != "" {
-			bullets = append(bullets, "- **Status**: "+escapeDeclMarkdownBrackets(curStatus))
-		}
-		if delivDate != "" {
-			bullets = append(bullets, "- **Delivery Date**: "+escapeDeclMarkdownBrackets(delivDate))
-		}
-		var md []string
-		md = append(md, "# "+escapeDeclMarkdownBrackets(title), wave3K2JoinBullets(bullets))
-		if len(rows) > 0 {
-			md = append(md, "## Checkpoints\n\n"+formatDeclarativeGFMTable([]string{"Timestamp", "Event", "Location"}, rows))
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: strings.Join(md, "\n\n"),
-			Records:  records,
-		}, true
-	}
-
-	// 3. FedEx Track v1 (`output.completeTrackResults[0].trackResults[0]`)
-	if outMap := waveCommonAsMap(obj["output"]); outMap != nil {
-		complete := wave3K2Slice(outMap["completeTrackResults"])
-		if len(complete) == 0 {
-			return nil, false
-		}
-		c0 := waveCommonAsMap(complete[0])
-		if c0 == nil {
-			return nil, false
-		}
-		trs := wave3K2Slice(c0["trackResults"])
-		if len(trs) == 0 {
-			return nil, false
-		}
-		tr0 := waveCommonAsMap(trs[0])
-		if tr0 == nil || waveCommonAsMap(tr0["error"]) != nil {
-			return nil, false
-		}
-		tn := ""
-		if tni := waveCommonAsMap(tr0["trackingNumberInfo"]); tni != nil {
-			tn = wave3K2Plain(tni["trackingNumber"], 64)
-		}
-		status := ""
-		if lsd := waveCommonAsMap(tr0["latestStatusDetail"]); lsd != nil {
-			status = wave3K2Plain(firstNonNilSchemaGo(lsd["statusByLocale"], lsd["description"]), 120)
-		}
-		var rows [][]string
-		var records []map[string]any
-		for _, se := range wave3K2Slice(tr0["scanEvents"]) {
-			if len(records) >= wave3K2MaxRecords {
-				break
-			}
-			sem := waveCommonAsMap(se)
-			if sem == nil {
-				continue
-			}
-			dt := wave3K2Plain(sem["date"], 48)
-			desc := wave3K2Plain(sem["eventDescription"], 160)
-			locStr := ""
-			if sl := waveCommonAsMap(sem["scanLocation"]); sl != nil {
-				locStr = strings.Trim(strings.Join([]string{
-					wave3K2Plain(sl["city"], 64),
-					wave3K2Plain(sl["stateOrProvinceCode"], 16),
-					wave3K2Plain(sl["countryCode"], 16),
-				}, ", "), ", ")
-			}
-			records = append(records, map[string]any{
-				"carrier":        "FedEx",
-				"trackingNumber": tn,
-				"timestamp":      dt,
-				"event":          desc,
-				"location":       locStr,
-			})
-			rows = append(rows, []string{dt, escapeDeclMarkdownBrackets(desc), escapeDeclMarkdownBrackets(locStr)})
-		}
-		if tn == "" && len(records) == 0 {
-			return nil, false
-		}
-		if len(records) == 0 {
-			records = []map[string]any{{"carrier": "FedEx", "trackingNumber": tn, "status": status}}
-		}
-		title := "FedEx Tracking: " + wave3K2FirstNonEmpty(tn, status)
-		var bullets []string
-		bullets = append(bullets, "- **Carrier**: FedEx")
-		if tn != "" {
-			bullets = append(bullets, "- **Tracking Number**: `"+sanitizeDeclInlineCodeVal(tn)+"`")
-		}
-		if status != "" {
-			bullets = append(bullets, "- **Status**: "+escapeDeclMarkdownBrackets(status))
-		}
-		var md []string
-		md = append(md, "# "+escapeDeclMarkdownBrackets(title), wave3K2JoinBullets(bullets))
-		if len(rows) > 0 {
-			md = append(md, "## Checkpoints\n\n"+formatDeclarativeGFMTable([]string{"Timestamp", "Event", "Location"}, rows))
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: strings.Join(md, "\n\n"),
-			Records:  records,
-		}, true
-	}
-
-	return nil, false
-}

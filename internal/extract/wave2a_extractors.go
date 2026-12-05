@@ -389,6 +389,28 @@ func formatAdapterDSLV2CompanionJSON(adapterID string, rawBytes []byte, origURL 
 	return nil, false
 }
 
+// formatAdapterDSLV2AnyRouteJSON runs a registered adapter's `dslV2` twin routes in order and returns the first one
+// that formats the payload. Legacy mode names that accepted several payload shapes use it when the adapter split
+// those shapes across routes (endoflife-date: the v1 API object route and the `/api/*.json` root-array route).
+func formatAdapterDSLV2AnyRouteJSON(adapterID string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	for i := range m.Routes {
+		if spec := m.Routes[i].DSLV2; spec != nil {
+			if doc, ok := formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil); ok {
+				return doc, true
+			}
+		}
+	}
+	return nil, false
+}
+
 // formatAdapterDSLV2CompanionText runs a migrated text/CSV legacy mode through the adapter's dslV2 twin route. With
 // pathEquals set it picks the dslV2 route whose `match.pathEquals` lists that path (adapters with several dslV2
 // routes); otherwise the first dslV2 route.

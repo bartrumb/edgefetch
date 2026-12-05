@@ -30,8 +30,104 @@ routes:
       method: GET
       auth_mode: key
       maxBytes: 1048576
-    uses: legacy/carrier_tracking_json
-    justification: "Keyed OAuth/API-key carrier tracking endpoints (UPS/FedEx/USPS) missing live fixtures on routes[1..2]."
+    dslV2:
+      defaults:
+        guard: { rejectJsonError: true, requireVars: [ key ] }
+        source: { kind: json }
+        section:
+          heading: Checkpoints
+          limit: 25
+          keepEmptyRecordFields: true
+          columns:
+            - { header: Timestamp, template: "{ts}" }
+            - { header: Event, template: "{ev}" }
+            - { header: Location, template: "{loc}" }
+      variants:
+        - when: { hasAnyPath: [ trackingNumber, trackingEvents ] }
+          extract:
+            vars:
+              tn: { paths: [ trackingNumber ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              status: { paths: [ status, statusCategory ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+              summary: { paths: [ statusSummary ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 300 } ] }
+              expected: { paths: [ expectedDeliveryDate ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              svc: { paths: [ mailClass ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
+              hasEv: { lenOf: trackingEvents, steps: [ { op: regex, pattern: '^[1-9]\d*$' } ] }
+              key: { coalesceVars: [ tn, hasEv ] }
+              head: { coalesceVars: [ tn, status ] }
+            emit:
+              titleTemplate: "USPS Tracking: {head}"
+              bullets:
+                - { label: Carrier, template: USPS }
+                - { label: Tracking Number, template: "`{tn}`", whenVar: tn }
+                - { label: Status, template: "{status}", whenVar: status }
+                - { label: Service, template: "{svc}", whenVar: svc }
+                - { label: Expected Delivery, template: "{expected}", whenVar: expected }
+              sections:
+                - { heading: "", textVar: summary, whenVar: summary }
+                - arrayPath: trackingEvents
+                  itemVars:
+                    ts: { paths: [ eventTimestamp ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    ev: { paths: [ eventType ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+                    a: { paths: [ eventCity ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    b: { paths: [ eventState ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    c: { paths: [ eventZIP ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    loc: { template: "{a}, {b}, {c}", steps: [ { op: regex, pattern: '^[, ]+|[, ]+$', mode: replace, to: "" } ] }
+                  recordFields: { carrier: USPS, trackingNumber: "{tn}", timestamp: "{ts}", event: "{ev}", location: "{loc}" }
+                  emptyRecordFields: { carrier: USPS, trackingNumber: "{tn}", status: "{status}" }
+        - when: { hasPath: trackResponse }
+          extract:
+            vars:
+              tn: { paths: [ trackResponse.shipment.0.package.0.trackingNumber ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              status: { paths: [ trackResponse.shipment.0.package.0.currentStatus.description, "trackResponse.shipment.0.package.0.activity[*].status.description" ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+              dd: { paths: [ trackResponse.shipment.0.package.0.deliveryDate.0.date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+              hasEv: { lenOf: trackResponse.shipment.0.package.0.activity, steps: [ { op: regex, pattern: '^[1-9]\d*$' } ] }
+              key: { coalesceVars: [ tn, hasEv ] }
+              head: { coalesceVars: [ tn, status ] }
+            emit:
+              titleTemplate: "UPS Tracking: {head}"
+              bullets:
+                - { label: Carrier, template: UPS }
+                - { label: Tracking Number, template: "`{tn}`", whenVar: tn }
+                - { label: Status, template: "{status}", whenVar: status }
+                - { label: Delivery Date, template: "{dd}", whenVar: dd }
+              sections:
+                - arrayPath: trackResponse.shipment.0.package.0.activity
+                  itemVars:
+                    d: { paths: [ date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    t: { paths: [ time ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    ts: { template: "{d} {t}", steps: [ { op: trim } ] }
+                    ev: { paths: [ status.description ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+                    a: { paths: [ location.address.city ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    b: { paths: [ location.address.stateProvince ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    c: { paths: [ location.address.countryCode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    loc: { template: "{a}, {b}, {c}", steps: [ { op: regex, pattern: '^[, ]+|[, ]+$', mode: replace, to: "" } ] }
+                  recordFields: { carrier: UPS, trackingNumber: "{tn}", timestamp: "{ts}", event: "{ev}", location: "{loc}" }
+                  emptyRecordFields: { carrier: UPS, trackingNumber: "{tn}", status: "{status}" }
+        - when: { hasPath: output, condition: { field: output.completeTrackResults.0.trackResults.0.error, op: exists, not: true } }
+          extract:
+            vars:
+              tn: { paths: [ output.completeTrackResults.0.trackResults.0.trackingNumberInfo.trackingNumber ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              status: { paths: [ output.completeTrackResults.0.trackResults.0.latestStatusDetail.statusByLocale, output.completeTrackResults.0.trackResults.0.latestStatusDetail.description ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+              hasEv: { lenOf: output.completeTrackResults.0.trackResults.0.scanEvents, steps: [ { op: regex, pattern: '^[1-9]\d*$' } ] }
+              key: { coalesceVars: [ tn, hasEv ] }
+              head: { coalesceVars: [ tn, status ] }
+            emit:
+              titleTemplate: "FedEx Tracking: {head}"
+              bullets:
+                - { label: Carrier, template: FedEx }
+                - { label: Tracking Number, template: "`{tn}`", whenVar: tn }
+                - { label: Status, template: "{status}", whenVar: status }
+              sections:
+                - arrayPath: output.completeTrackResults.0.trackResults.0.scanEvents
+                  itemVars:
+                    ts: { paths: [ date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+                    ev: { paths: [ eventDescription ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+                    a: { paths: [ scanLocation.city ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    b: { paths: [ scanLocation.stateOrProvinceCode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    c: { paths: [ scanLocation.countryCode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    loc: { template: "{a}, {b}, {c}", steps: [ { op: regex, pattern: '^[, ]+|[, ]+$', mode: replace, to: "" } ] }
+                  recordFields: { carrier: FedEx, trackingNumber: "{tn}", timestamp: "{ts}", event: "{ev}", location: "{loc}" }
+                  emptyRecordFields: { carrier: FedEx, trackingNumber: "{tn}", status: "{status}" }
 
   - match:
       hosts:
@@ -47,8 +143,104 @@ routes:
         transactionSrc: edgefetch
       auth_mode: key
       maxBytes: 1048576
-    uses: legacy/carrier_tracking_json
-    justification: "Keyed OAuth/API-key carrier tracking endpoints (UPS/FedEx/USPS) missing live fixtures on routes[1..2]."
+    dslV2:
+      defaults:
+        guard: { rejectJsonError: true, requireVars: [ key ] }
+        source: { kind: json }
+        section:
+          heading: Checkpoints
+          limit: 25
+          keepEmptyRecordFields: true
+          columns:
+            - { header: Timestamp, template: "{ts}" }
+            - { header: Event, template: "{ev}" }
+            - { header: Location, template: "{loc}" }
+      variants:
+        - when: { hasAnyPath: [ trackingNumber, trackingEvents ] }
+          extract:
+            vars:
+              tn: { paths: [ trackingNumber ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              status: { paths: [ status, statusCategory ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+              summary: { paths: [ statusSummary ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 300 } ] }
+              expected: { paths: [ expectedDeliveryDate ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              svc: { paths: [ mailClass ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
+              hasEv: { lenOf: trackingEvents, steps: [ { op: regex, pattern: '^[1-9]\d*$' } ] }
+              key: { coalesceVars: [ tn, hasEv ] }
+              head: { coalesceVars: [ tn, status ] }
+            emit:
+              titleTemplate: "USPS Tracking: {head}"
+              bullets:
+                - { label: Carrier, template: USPS }
+                - { label: Tracking Number, template: "`{tn}`", whenVar: tn }
+                - { label: Status, template: "{status}", whenVar: status }
+                - { label: Service, template: "{svc}", whenVar: svc }
+                - { label: Expected Delivery, template: "{expected}", whenVar: expected }
+              sections:
+                - { heading: "", textVar: summary, whenVar: summary }
+                - arrayPath: trackingEvents
+                  itemVars:
+                    ts: { paths: [ eventTimestamp ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    ev: { paths: [ eventType ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+                    a: { paths: [ eventCity ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    b: { paths: [ eventState ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    c: { paths: [ eventZIP ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    loc: { template: "{a}, {b}, {c}", steps: [ { op: regex, pattern: '^[, ]+|[, ]+$', mode: replace, to: "" } ] }
+                  recordFields: { carrier: USPS, trackingNumber: "{tn}", timestamp: "{ts}", event: "{ev}", location: "{loc}" }
+                  emptyRecordFields: { carrier: USPS, trackingNumber: "{tn}", status: "{status}" }
+        - when: { hasPath: trackResponse }
+          extract:
+            vars:
+              tn: { paths: [ trackResponse.shipment.0.package.0.trackingNumber ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              status: { paths: [ trackResponse.shipment.0.package.0.currentStatus.description, "trackResponse.shipment.0.package.0.activity[*].status.description" ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+              dd: { paths: [ trackResponse.shipment.0.package.0.deliveryDate.0.date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+              hasEv: { lenOf: trackResponse.shipment.0.package.0.activity, steps: [ { op: regex, pattern: '^[1-9]\d*$' } ] }
+              key: { coalesceVars: [ tn, hasEv ] }
+              head: { coalesceVars: [ tn, status ] }
+            emit:
+              titleTemplate: "UPS Tracking: {head}"
+              bullets:
+                - { label: Carrier, template: UPS }
+                - { label: Tracking Number, template: "`{tn}`", whenVar: tn }
+                - { label: Status, template: "{status}", whenVar: status }
+                - { label: Delivery Date, template: "{dd}", whenVar: dd }
+              sections:
+                - arrayPath: trackResponse.shipment.0.package.0.activity
+                  itemVars:
+                    d: { paths: [ date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    t: { paths: [ time ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    ts: { template: "{d} {t}", steps: [ { op: trim } ] }
+                    ev: { paths: [ status.description ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+                    a: { paths: [ location.address.city ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    b: { paths: [ location.address.stateProvince ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    c: { paths: [ location.address.countryCode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    loc: { template: "{a}, {b}, {c}", steps: [ { op: regex, pattern: '^[, ]+|[, ]+$', mode: replace, to: "" } ] }
+                  recordFields: { carrier: UPS, trackingNumber: "{tn}", timestamp: "{ts}", event: "{ev}", location: "{loc}" }
+                  emptyRecordFields: { carrier: UPS, trackingNumber: "{tn}", status: "{status}" }
+        - when: { hasPath: output, condition: { field: output.completeTrackResults.0.trackResults.0.error, op: exists, not: true } }
+          extract:
+            vars:
+              tn: { paths: [ output.completeTrackResults.0.trackResults.0.trackingNumberInfo.trackingNumber ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              status: { paths: [ output.completeTrackResults.0.trackResults.0.latestStatusDetail.statusByLocale, output.completeTrackResults.0.trackResults.0.latestStatusDetail.description ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+              hasEv: { lenOf: output.completeTrackResults.0.trackResults.0.scanEvents, steps: [ { op: regex, pattern: '^[1-9]\d*$' } ] }
+              key: { coalesceVars: [ tn, hasEv ] }
+              head: { coalesceVars: [ tn, status ] }
+            emit:
+              titleTemplate: "FedEx Tracking: {head}"
+              bullets:
+                - { label: Carrier, template: FedEx }
+                - { label: Tracking Number, template: "`{tn}`", whenVar: tn }
+                - { label: Status, template: "{status}", whenVar: status }
+              sections:
+                - arrayPath: output.completeTrackResults.0.trackResults.0.scanEvents
+                  itemVars:
+                    ts: { paths: [ date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+                    ev: { paths: [ eventDescription ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+                    a: { paths: [ scanLocation.city ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    b: { paths: [ scanLocation.stateOrProvinceCode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    c: { paths: [ scanLocation.countryCode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    loc: { template: "{a}, {b}, {c}", steps: [ { op: regex, pattern: '^[, ]+|[, ]+$', mode: replace, to: "" } ] }
+                  recordFields: { carrier: FedEx, trackingNumber: "{tn}", timestamp: "{ts}", event: "{ev}", location: "{loc}" }
+                  emptyRecordFields: { carrier: FedEx, trackingNumber: "{tn}", status: "{status}" }
 
   - match:
       hosts:
@@ -70,5 +262,101 @@ routes:
       requestBody: '{"includeDetailedScans":true,"trackingInfo":[{"trackingNumberInfo":{"trackingNumber":"{trackingNumber}"}}]}'
       auth_mode: key
       maxBytes: 1048576
-    uses: legacy/carrier_tracking_json
-    justification: "Keyed OAuth/API-key carrier tracking endpoints (UPS/FedEx/USPS) missing live fixtures on routes[1..2]."
+    dslV2:
+      defaults:
+        guard: { rejectJsonError: true, requireVars: [ key ] }
+        source: { kind: json }
+        section:
+          heading: Checkpoints
+          limit: 25
+          keepEmptyRecordFields: true
+          columns:
+            - { header: Timestamp, template: "{ts}" }
+            - { header: Event, template: "{ev}" }
+            - { header: Location, template: "{loc}" }
+      variants:
+        - when: { hasAnyPath: [ trackingNumber, trackingEvents ] }
+          extract:
+            vars:
+              tn: { paths: [ trackingNumber ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              status: { paths: [ status, statusCategory ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+              summary: { paths: [ statusSummary ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 300 } ] }
+              expected: { paths: [ expectedDeliveryDate ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              svc: { paths: [ mailClass ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
+              hasEv: { lenOf: trackingEvents, steps: [ { op: regex, pattern: '^[1-9]\d*$' } ] }
+              key: { coalesceVars: [ tn, hasEv ] }
+              head: { coalesceVars: [ tn, status ] }
+            emit:
+              titleTemplate: "USPS Tracking: {head}"
+              bullets:
+                - { label: Carrier, template: USPS }
+                - { label: Tracking Number, template: "`{tn}`", whenVar: tn }
+                - { label: Status, template: "{status}", whenVar: status }
+                - { label: Service, template: "{svc}", whenVar: svc }
+                - { label: Expected Delivery, template: "{expected}", whenVar: expected }
+              sections:
+                - { heading: "", textVar: summary, whenVar: summary }
+                - arrayPath: trackingEvents
+                  itemVars:
+                    ts: { paths: [ eventTimestamp ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    ev: { paths: [ eventType ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+                    a: { paths: [ eventCity ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    b: { paths: [ eventState ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    c: { paths: [ eventZIP ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    loc: { template: "{a}, {b}, {c}", steps: [ { op: regex, pattern: '^[, ]+|[, ]+$', mode: replace, to: "" } ] }
+                  recordFields: { carrier: USPS, trackingNumber: "{tn}", timestamp: "{ts}", event: "{ev}", location: "{loc}" }
+                  emptyRecordFields: { carrier: USPS, trackingNumber: "{tn}", status: "{status}" }
+        - when: { hasPath: trackResponse }
+          extract:
+            vars:
+              tn: { paths: [ trackResponse.shipment.0.package.0.trackingNumber ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              status: { paths: [ trackResponse.shipment.0.package.0.currentStatus.description, "trackResponse.shipment.0.package.0.activity[*].status.description" ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+              dd: { paths: [ trackResponse.shipment.0.package.0.deliveryDate.0.date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 32 } ] }
+              hasEv: { lenOf: trackResponse.shipment.0.package.0.activity, steps: [ { op: regex, pattern: '^[1-9]\d*$' } ] }
+              key: { coalesceVars: [ tn, hasEv ] }
+              head: { coalesceVars: [ tn, status ] }
+            emit:
+              titleTemplate: "UPS Tracking: {head}"
+              bullets:
+                - { label: Carrier, template: UPS }
+                - { label: Tracking Number, template: "`{tn}`", whenVar: tn }
+                - { label: Status, template: "{status}", whenVar: status }
+                - { label: Delivery Date, template: "{dd}", whenVar: dd }
+              sections:
+                - arrayPath: trackResponse.shipment.0.package.0.activity
+                  itemVars:
+                    d: { paths: [ date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    t: { paths: [ time ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    ts: { template: "{d} {t}", steps: [ { op: trim } ] }
+                    ev: { paths: [ status.description ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+                    a: { paths: [ location.address.city ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    b: { paths: [ location.address.stateProvince ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    c: { paths: [ location.address.countryCode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    loc: { template: "{a}, {b}, {c}", steps: [ { op: regex, pattern: '^[, ]+|[, ]+$', mode: replace, to: "" } ] }
+                  recordFields: { carrier: UPS, trackingNumber: "{tn}", timestamp: "{ts}", event: "{ev}", location: "{loc}" }
+                  emptyRecordFields: { carrier: UPS, trackingNumber: "{tn}", status: "{status}" }
+        - when: { hasPath: output, condition: { field: output.completeTrackResults.0.trackResults.0.error, op: exists, not: true } }
+          extract:
+            vars:
+              tn: { paths: [ output.completeTrackResults.0.trackResults.0.trackingNumberInfo.trackingNumber ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+              status: { paths: [ output.completeTrackResults.0.trackResults.0.latestStatusDetail.statusByLocale, output.completeTrackResults.0.trackResults.0.latestStatusDetail.description ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 120 } ] }
+              hasEv: { lenOf: output.completeTrackResults.0.trackResults.0.scanEvents, steps: [ { op: regex, pattern: '^[1-9]\d*$' } ] }
+              key: { coalesceVars: [ tn, hasEv ] }
+              head: { coalesceVars: [ tn, status ] }
+            emit:
+              titleTemplate: "FedEx Tracking: {head}"
+              bullets:
+                - { label: Carrier, template: FedEx }
+                - { label: Tracking Number, template: "`{tn}`", whenVar: tn }
+                - { label: Status, template: "{status}", whenVar: status }
+              sections:
+                - arrayPath: output.completeTrackResults.0.trackResults.0.scanEvents
+                  itemVars:
+                    ts: { paths: [ date ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 48 } ] }
+                    ev: { paths: [ eventDescription ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 160 } ] }
+                    a: { paths: [ scanLocation.city ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 64 } ] }
+                    b: { paths: [ scanLocation.stateOrProvinceCode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    c: { paths: [ scanLocation.countryCode ], steps: [ { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 16 } ] }
+                    loc: { template: "{a}, {b}, {c}", steps: [ { op: regex, pattern: '^[, ]+|[, ]+$', mode: replace, to: "" } ] }
+                  recordFields: { carrier: FedEx, trackingNumber: "{tn}", timestamp: "{ts}", event: "{ev}", location: "{loc}" }
+                  emptyRecordFields: { carrier: FedEx, trackingNumber: "{tn}", status: "{status}" }

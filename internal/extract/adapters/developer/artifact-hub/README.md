@@ -5,7 +5,7 @@ Extracts Kubernetes Helm chart, operator, and CNCF package versions, repositorie
 
 - **ID:** `artifact-hub`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `artifacthub.io`
 
@@ -18,13 +18,15 @@ Extracts Kubernetes Helm chart, operator, and CNCF package versions, repositorie
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `artifact-hub#twin-0` | hosts: `artifacthub.io`, prefix: `/api/v1/packages/` | `legacy/artifact_hub_json` ([wave3DevFormatArtifactHubJSON](../../../wave3_dev_infra.go#L1432-L1514)) | Migrate me: `already-expressible` — Unfixtured direct API secondary route and SanitizeSchemaPlainField README escaping inside inline code spans. |
-| `twin` | `artifact-hub#twin-1` | hosts: `artifacthub.io`, `/packages/{kind}/{repo}/{pkg}` | `legacy/artifact_hub_json` ([wave3DevFormatArtifactHubJSON](../../../wave3_dev_infra.go#L1432-L1514)) | Migrate me: `already-expressible` — Unfixtured direct API secondary route and SanitizeSchemaPlainField README escaping inside inline code spans. |
-| `html` | `artifact-hub` | hosts: `artifacthub.io` | `legacy/artifact_hub_html` ([wave3DevExtractDocProseHTML](../../../wave3_dev_infra.go#L667-L711)) | Migrate me: `needs-primitive:negative-shell-guard` — Extracts doc prose with IncludeImages=false via shared wave3DevExtractDocProseHTML. |
+| `twin` | `artifact-hub#twin-0` | hosts: `artifacthub.io`, prefix: `/api/v1/packages/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `artifact-hub#twin-1` | hosts: `artifacthub.io`, `/packages/{kind}/{repo}/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `artifact-hub` | hosts: `artifacthub.io` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-direct.json`](./fixtures/api-direct.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/docs-page-html.json`](./fixtures/docs-page-html.json)
 
 ```bash
 npm --prefix hub run adapter:test -- artifact-hub

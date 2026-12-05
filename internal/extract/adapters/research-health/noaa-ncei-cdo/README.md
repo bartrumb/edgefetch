@@ -18,11 +18,13 @@ NOAA National Centers for Environmental Information CDO API v2 (token header) on
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov`, prefix: `/cdo-web/api/v2/` | `legacy/noaa_ncei_cdo_json` ([wave2cScienceFormatNoaaNceiCdoJSON](../../../wave2c_science.go#L724-L895)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed NOAA NCEI CDO token API (NOAA_CDO_TOKEN) and unfixtured HTML fallback. |
+| `twin` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov`, prefix: `/cdo-web/api/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov, www.ncdc.noaa.gov` | `legacy/noaa_ncei_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: keyed NOAA NCEI CDO token API (NOAA_CDO_TOKEN) and unfixtured HTML fallback. |
 
 ## Fixtures & Testing
 
+- [`fixtures/data-observations.json`](./fixtures/data-observations.json)
+- [`fixtures/dataset-single.json`](./fixtures/dataset-single.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

@@ -20,7 +20,7 @@ Extracts bioRxiv and medRxiv preprint metadata, versions, abstracts, and JATS XM
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `biorxiv-medrxiv` | hosts: `api.biorxiv.org`, prefix: `/details/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `biorxiv-medrxiv` | hosts: `www.biorxiv.org, biorxiv.org, www.medrxiv.org, medrxiv.org` | `legacy/biorxiv_medrxiv_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2764-L2909)) | Migrate me: `needs-primitive:date-format` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/biorxiv_medrxiv_html) lacks a dedicated HTML fixture. |
+| `html` | `biorxiv-medrxiv` | hosts: `www.biorxiv.org, biorxiv.org, www.medrxiv.org, medrxiv.org` | `legacy/biorxiv_medrxiv_html` ([wave3ScholarlyExtractAcademicMetaHTML](../../../wave3_scholarly.go#L2604-L2749)) | Migrate me: `needs-primitive:date-format` — Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/biorxiv_medrxiv_html) lacks a dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

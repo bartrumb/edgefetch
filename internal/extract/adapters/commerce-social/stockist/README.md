@@ -5,7 +5,7 @@ Extracts public Stockist store/dealer locator JSON payloads and discovers Stocki
 
 - **ID:** `stockist`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
 - **Domains:** `stockist.co`, `www.stockist.co`
@@ -20,7 +20,7 @@ Extracts public Stockist store/dealer locator JSON payloads and discovers Stocki
 |---|---|---|---|---|
 | `twin` | `stockist#twin-0` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations.json` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `stockist#twin-1` | hosts: `stockist.co, www.stockist.co`, `/api/v1/{tag}/locations/all` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `stockist` | `*` | `legacy/stockist_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `html` | `stockist` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

@@ -17,10 +17,10 @@ Extracts package versions, default/latest stable release, licenses, advisories, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `deps-dev#twin-0` | hosts: `api.deps.dev`, prefix: `/v3/` | `legacy/deps_dev_json` ([wave2dDevFormatDepsDevJSON](../../../wave2d_dev.go#L585-L803)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch. |
-| `twin` | `deps-dev#twin-1` | hosts: `deps.dev`, `/npm/{scope}/{pkg}` | `legacy/deps_dev_json` ([wave2dDevFormatDepsDevJSON](../../../wave2d_dev.go#L585-L803)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch. |
-| `twin` | `deps-dev#twin-2` | hosts: `deps.dev`, `/{system}/{pkg}` | `legacy/deps_dev_json` ([wave2dDevFormatDepsDevJSON](../../../wave2d_dev.go#L585-L803)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch. |
-| `html` | `deps-dev` | hosts: `deps.dev` | `legacy/deps_dev_html` ([wave2dDevRunDepsDevHTML](../../../wave2d_dev.go#L813-L835)) | Migrate me: `needs-primitive:negative-shell-guard` — Live deps.dev serves a CSR SPA shell so no live HTML fixture can be recorded; kept on Go legacy fallback per fixture gate. |
+| `twin` | `deps-dev#twin-0` | hosts: `api.deps.dev`, prefix: `/v3/` | `legacy/deps_dev_json` ([wave2dDevFormatDepsDevJSON](../../../wave2d_dev.go#L592-L810)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch. |
+| `twin` | `deps-dev#twin-1` | hosts: `deps.dev`, `/npm/{scope}/{pkg}` | `legacy/deps_dev_json` ([wave2dDevFormatDepsDevJSON](../../../wave2d_dev.go#L592-L810)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch. |
+| `twin` | `deps-dev#twin-2` | hosts: `deps.dev`, `/{system}/{pkg}` | `legacy/deps_dev_json` ([wave2dDevFormatDepsDevJSON](../../../wave2d_dev.go#L592-L810)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch. |
+| `html` | `deps-dev` | hosts: `deps.dev` | `legacy/deps_dev_html` ([wave2dDevRunDepsDevHTML](../../../wave2d_dev.go#L820-L842)) | Migrate me: `needs-primitive:negative-shell-guard` — Live deps.dev serves a CSR SPA shell so no live HTML fixture can be recorded; kept on Go legacy fallback per fixture gate. |
 
 ## Fixtures & Testing
 

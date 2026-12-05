@@ -5,7 +5,7 @@ Opt-in page-key adapter for PowerReviews Read API reviews; defaults OFF and fall
 
 - **ID:** `powerreviews`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `readservices-b2c.powerreviews.com`, `www.skechers.com`
@@ -18,12 +18,14 @@ Opt-in page-key adapter for PowerReviews Read API reviews; defaults OFF and fall
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `powerreviews` | hosts: `readservices-b2c.powerreviews.com`, `/m/{merchantId}/l/{locale}/product/{pageId}/reviews` | `legacy/powerreviews_reviews` ([formatPowerReviewsJSON](../../../wave2a_extractors.go#L620-L694)) | Migrate me: `needs-primitive:slug-case-format` — Shared Go review-widget formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go. |
-| `html` | `powerreviews` | `*` | `legacy/powerreviews_html` ([runCompanionNoOpHTML](../../../wave_common_guards.go#L74-L76)) | Migrate me: `already-expressible` — Companion no-op HTML route yielding universalEngine pages to primary storefront extractors. |
+| `twin` | `powerreviews` | hosts: `readservices-b2c.powerreviews.com`, `/m/{merchantId}/l/{locale}/product/{pageId}/reviews` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `powerreviews` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/reviews-shape.json`](./fixtures/reviews-shape.json)
+- [`fixtures/slug-title.json`](./fixtures/slug-title.json)
 
 ```bash
 npm --prefix hub run adapter:test -- powerreviews

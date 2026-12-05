@@ -18,8 +18,8 @@ Extracts ML model metadata, versions, hardware, and descriptions from Replicate 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `model-hub-pack` | hosts: `replicate.com, www.replicate.com` | `legacy/replicate_html` ([wave2dDevRunReplicateHTML](../../../wave2d_dev.go#L3151-L3275)) | Migrate me: `needs-primitive:hydration-balanced-json` — Merges Next.js __NEXT_DATA__ model/version/hardware props with JSON-LD SoftwareSourceCode and SSR Markdown fallback. |
-| `html` | `model-hub-pack` | hosts: `civitai.com, www.civitai.com` | `legacy/civitai_html` ([wave2dDevRunCivitaiHTML](../../../wave2d_dev.go#L3277-L3424)) | `needs-code:complex-graph-or-state-machine` — Traverses tRPC dehydratedState query cache inside Next.js __NEXT_DATA__ to join model metadata with latest modelVersions files. |
+| `html` | `model-hub-pack` | hosts: `replicate.com, www.replicate.com` | `legacy/replicate_html` ([wave2dDevRunReplicateHTML](../../../wave2d_dev.go#L2885-L3009)) | Migrate me: `needs-primitive:hydration-balanced-json` — Merges Next.js __NEXT_DATA__ model/version/hardware props with JSON-LD SoftwareSourceCode and SSR Markdown fallback. |
+| `html` | `model-hub-pack` | hosts: `civitai.com, www.civitai.com` | `legacy/civitai_html` ([wave2dDevRunCivitaiHTML](../../../wave2d_dev.go#L3011-L3158)) | `needs-code:complex-graph-or-state-machine` — Traverses tRPC dehydratedState query cache inside Next.js __NEXT_DATA__ to join model metadata with latest modelVersions files. |
 
 ## Fixtures & Testing
 

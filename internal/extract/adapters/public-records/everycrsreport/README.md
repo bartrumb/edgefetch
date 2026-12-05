@@ -5,7 +5,7 @@ Extracts Congressional Research Service reports from EveryCRSReport JSON metadat
 
 - **ID:** `everycrsreport`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.everycrsreport.com`, `everycrsreport.com`
 
@@ -21,12 +21,16 @@ Extracts Congressional Research Service reports from EveryCRSReport JSON metadat
 |---|---|---|---|---|
 | `twin` | `everycrsreport#twin-0` | `/reports/{reportId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `everycrsreport#twin-1` | `/reports/{reportId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `everycrsreport#twin-2` | equals: `/reports.csv` | `legacy/everycrs_csv` ([wave3K2FormatEveryCRSCSV](../../../wave3_regulators_health.go#L847-L933)) | Migrate me: `needs-primitive:csv-tsv-table` — Streams Range-bounded /reports.csv tolerating truncated EOF rows while emitting Returned=25, Truncated=true with nil Total. |
-| `html` | `everycrsreport` | `*` | `legacy/everycrs_html` ([wave3K2ExtractEveryCRSHTML](../../../wave3_regulators_health.go#L935-L958)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-primary adapter (default.json tests EveryCRSReport JSON/CSV twin); HTML report fallback lacks dedicated HTML fixture. |
+| `twin` | `everycrsreport#twin-2` | equals: `/reports.csv` | Pure Data (`DSL v2`, `text` twin) | - |
+| `html` | `everycrsreport` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/report-html.json`](./fixtures/report-html.json)
+- [`fixtures/reports-csv-many.json`](./fixtures/reports-csv-many.json)
+- [`fixtures/reports-csv-title-only.json`](./fixtures/reports-csv-title-only.json)
+- [`fixtures/reports-csv.json`](./fixtures/reports-csv.json)
 - [`fixtures/route-0-report-json.json`](./fixtures/route-0-report-json.json)
 
 ```bash

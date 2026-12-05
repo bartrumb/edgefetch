@@ -517,6 +517,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if lim <= 0 || lim > 500 {
 			lim = 500
 		}
+		// P20 `limitAfterRequire`: every row is evaluated and `limit` caps the rows that pass requireItemVar.
+		keepLimit := 0
+		keptRows := 0
+		if sec.LimitAfterRequire {
+			keepLimit = lim
+			lim = len(rawArr)
+		}
 		if lim > len(rawArr) {
 			lim = len(rawArr)
 		}
@@ -588,6 +595,12 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				}
 				if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
 					continue
+				}
+				if keepLimit > 0 {
+					keptRows++
+					if keptRows > keepLimit {
+						continue
+					}
 				}
 				isRowComposed := func(k string) bool {
 					if _, has := itemMap[k]; has {
@@ -775,6 +788,10 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				colEmpty[i] = col.EmptyValue
 			}
 			rows, _ := renderTableRows(sliced)
+			if keepLimit > 0 {
+				// P20: the section's pre-limit count is the rows that passed requireItemVar.
+				totalPreLimitRows += keptRows - rawSourceLen
+			}
 			if len(rows) == 0 {
 				if sec.FailIfEmptyRows {
 					return nil, false
@@ -1478,6 +1495,10 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 	if hasTotal {
 		doc.Total = &tot
 		trunc := tot > ret || forceTrunc
+		if pag.PageSize > 0 {
+			// PRIMITIVES-RFC P21: truncated means the total exceeds what one page can hold (or truncatedVar is set).
+			trunc = tot > pag.PageSize || ret > pag.PageSize || forceTrunc
+		}
 		if trunc || !pag.OmitFalseTruncated {
 			doc.Truncated = &trunc
 		}

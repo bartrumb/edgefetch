@@ -646,6 +646,9 @@ type ConditionSpec struct {
 	Num        *float64 `json:"num,omitempty"`
 	IgnoreCase bool     `json:"ignoreCase,omitempty"`
 	Not        bool     `json:"not,omitempty"`
+	// CaseInsensitive (PRIMITIVES-RFC P19) retries a `field` lookup with case-insensitive object keys
+	// (GetByDotPathFold) when the exact path misses. It needs `field`.
+	CaseInsensitive bool `json:"caseInsensitive,omitempty"`
 
 	All []ConditionSpec `json:"all,omitempty"`
 	Any []ConditionSpec `json:"any,omitempty"`
@@ -745,10 +748,13 @@ type CollectionPipelineSpec struct {
 	Concat         []string            `json:"concat,omitempty"`
 	ObjectEntries  *ObjectEntriesSpec  `json:"objectEntries,omitempty"`
 	ParallelArrays *ParallelArraysSpec `json:"parallelArrays,omitempty"`
-	Filter         *FilterSpec         `json:"filter,omitempty"`
-	DedupeBy       *DedupeSpec         `json:"dedupeBy,omitempty"`
-	Sort           []SortKeySpec       `json:"sort,omitempty"`
-	Limit          int                 `json:"limit,omitempty"`
+	// FindArray (PRIMITIVES-RFC P22) searches the JSON tree for the first array whose objects carry one of
+	// `itemKeys` (find_array.go). It is a source like `arrayPath`, so the later stages apply to its rows.
+	FindArray *FindArraySpec `json:"findArray,omitempty"`
+	Filter    *FilterSpec    `json:"filter,omitempty"`
+	DedupeBy  *DedupeSpec    `json:"dedupeBy,omitempty"`
+	Sort      []SortKeySpec  `json:"sort,omitempty"`
+	Limit     int            `json:"limit,omitempty"`
 }
 
 // UnnestSpec is one P6 `unnest` stage: every row's `ChildPath` value becomes child rows.
@@ -958,6 +964,11 @@ type SectionSpec struct {
 	Limit                int                 `json:"limit,omitempty"`
 	EmptyText            string              `json:"emptyText,omitempty"`
 	FailIfEmptyRows      bool                `json:"failIfEmptyRows,omitempty"` // v1 XML items_table parity when rows == 0
+	// LimitAfterRequire (PRIMITIVES-RFC P20) applies `limit` to the rows that pass `requireItemVar` instead of
+	// slicing the source first, so a dropped row never costs a slot. Every source row is evaluated (at most
+	// MaxCollectionItems), and `pagination.totalFromCollection` counts the kept rows rather than the source rows.
+	// It needs `requireItemVar` and `columns` (ValidateLimitAfterRequire).
+	LimitAfterRequire bool `json:"limitAfterRequire,omitempty"`
 
 	// Row variables & output formats:
 	ItemVars              map[string]VarSpec        `json:"itemVars,omitempty"`
@@ -1014,7 +1025,11 @@ type PaginationSpec struct {
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`
 	// OmitTruncated (PRIMITIVES-RFC P16) reports Total and Returned but never Truncated (nor the derived cursor),
 	// for legacy documents that carried no truncation flag. See ValidatePagination for the exclusions.
-	OmitTruncated  bool   `json:"omitTruncated,omitempty"`
+	OmitTruncated bool `json:"omitTruncated,omitempty"`
+	// PageSize (PRIMITIVES-RFC P21) is the most rows one document can hold. With it, `truncated` means the total
+	// exceeds the page size (rather than the returned count): a source that reports 12 rows of which 2 render is
+	// not truncated under a page size of 25. 1..MaxCollectionItems; see ValidatePagination for the exclusions.
+	PageSize       int    `json:"pageSize,omitempty"`
 	NextCursorPath string `json:"nextCursorPath,omitempty"`
 	CursorMode     string `json:"cursorMode,omitempty"` // "" | "id" | "offset" | "path"
 	IDField        string `json:"idField,omitempty"`

@@ -23,7 +23,7 @@
     { "name": "too many arrayPaths", "collections": { "c": { "arrayPaths": ["a", "b", "c", "d", "e", "f", "g", "h", "i"] } }, "want": "collections.c.arrayPaths has 9 paths (max 8)" },
     { "name": "blank arrayPaths entry", "collections": { "c": { "arrayPaths": ["a", " "] } }, "want": "collections.c.arrayPaths[1] must be a non-empty path" },
     { "name": "asArray without path", "collections": { "c": { "asArray": true, "objectEntries": { "paths": ["m"] } } }, "want": "collections.c.asArray requires arrayPath or arrayPaths" },
-    { "name": "no source", "collections": { "c": { "limit": 3 } }, "want": "collections.c needs a source (arrayPath, arrayPaths, objectEntries, parallelArrays) or concat" },
+    { "name": "no source", "collections": { "c": { "limit": 3 } }, "want": "collections.c needs a source (arrayPath, arrayPaths, findArray, objectEntries, parallelArrays) or concat" },
     { "name": "three unnest stages", "collections": { "c": { "arrayPath": "a", "unnest": [{ "childPath": "b" }, { "childPath": "c" }, { "childPath": "d" }] } }, "want": "collections.c.unnest has 3 stages (max 2)" },
     { "name": "unnest without source", "collections": { "b": { "arrayPath": "x" }, "c": { "concat": ["b"], "unnest": [{ "childPath": "d" }] } }, "want": "collections.c.unnest requires a source" },
     { "name": "unnest without childPath", "collections": { "c": { "arrayPath": "a", "unnest": [{ "childPath": "" }] } }, "want": "collections.c.unnest[0].childPath is required" },

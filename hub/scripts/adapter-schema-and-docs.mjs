@@ -244,6 +244,76 @@ export const DSL_V2_SMALL_PRIMITIVE_ERRORS = Object.freeze({
   headingTemplateLen: 'must be <= 512 bytes',
   omitTruncated: 'cannot be combined with truncatedVar, omitFalseTruncated, cursorMode or totalOnly',
 });
+// PRIMITIVES-RFC P19-P22 listing-primitive messages and bounds; equal to the Go constants in
+// internal/extract/dsl/listing_primitives.go and find_array.go, pinned by hub/test/adapter-dsl-listing-primitives.test.ts.
+export const DSL_V2_LISTING_PRIMITIVE_ERRORS = Object.freeze({
+  conditionCaseInsensitive: 'requires field',
+  limitAfterRequire: 'requires requireItemVar and columns, and cannot be combined with groupBy, autoColumns or recordLimit',
+  pageSizeRange: 'must be 1..2000',
+  pageSizeCombo: 'cannot be combined with omitTruncated or totalOnly',
+  findArrayKeys: 'must list at least one key',
+  findArrayTooMany: 'has more than 16 keys',
+  findArrayKey: 'entries must be non-empty keys without dots',
+  findArrayDepth: 'must be 0..8',
+  findArraySource: 'cannot be combined with arrayPath, arrayPaths, asArray, scalarRows, objectEntries or parallelArrays',
+});
+export const DSL_V2_FIND_ARRAY_LIMITS = Object.freeze({ maxDepth: 8, maxKeys: 16 });
+
+/** P19 condition-leaf `caseInsensitive` rule shared with Go `dsl.ValidateConditionCaseInsensitive`. */
+export function validateConditionCaseInsensitiveV2(c) {
+  if (c?.caseInsensitive === true && (c.field === undefined || c.field === '')) {
+    return `caseInsensitive ${DSL_V2_LISTING_PRIMITIVE_ERRORS.conditionCaseInsensitive}`;
+  }
+  return '';
+}
+
+/** P20 section `limitAfterRequire` rule shared with Go `dsl.ValidateLimitAfterRequire`. */
+export function validateLimitAfterRequireV2(sec) {
+  if (sec?.limitAfterRequire !== true) return '';
+  const hasCols = Array.isArray(sec.columns) && sec.columns.length > 0;
+  if (!sec.requireItemVar || !hasCols || sec.groupBy !== undefined || sec.autoColumns !== undefined || (sec.recordLimit ?? 0) > 0) {
+    return `limitAfterRequire ${DSL_V2_LISTING_PRIMITIVE_ERRORS.limitAfterRequire}`;
+  }
+  return '';
+}
+
+/** P21 `pagination.pageSize` rule shared with Go `dsl.ValidatePageSize`. */
+export function validatePageSizeV2(pg) {
+  if (!pg || pg.pageSize === undefined || pg.pageSize === 0) return '';
+  if (!Number.isInteger(pg.pageSize) || pg.pageSize < 0 || pg.pageSize > 2000) {
+    return `pagination.pageSize ${DSL_V2_LISTING_PRIMITIVE_ERRORS.pageSizeRange}`;
+  }
+  if (pg.omitTruncated === true || pg.totalOnly === true) {
+    return `pagination.pageSize ${DSL_V2_LISTING_PRIMITIVE_ERRORS.pageSizeCombo}`;
+  }
+  return '';
+}
+
+/** P22 collection `findArray` rules shared with Go `dsl.ValidateFindArray`. */
+export function validateFindArrayV2(name, cp) {
+  const fa = cp?.findArray;
+  if (fa === undefined || fa === null) return '';
+  const E = DSL_V2_LISTING_PRIMITIVE_ERRORS;
+  const L = DSL_V2_FIND_ARRAY_LIMITS;
+  const pfx = `collections.${name}.findArray`;
+  const list = (v) => (Array.isArray(v) ? v : []);
+  if (list(fa.keys).length === 0) return `${pfx}.keys ${E.findArrayKeys}`;
+  if (list(fa.itemKeys).length === 0) return `${pfx}.itemKeys ${E.findArrayKeys}`;
+  for (const [field, vals] of [['keys', list(fa.keys)], ['descend', list(fa.descend)], ['itemKeys', list(fa.itemKeys)]]) {
+    if (vals.length > L.maxKeys) return `${pfx}.${field} ${E.findArrayTooMany}`;
+    for (const k of vals) {
+      if (typeof k !== 'string' || k.trim() === '' || k.includes('.')) return `${pfx}.${field} ${E.findArrayKey}`;
+    }
+  }
+  const depth = fa.maxDepth ?? 0;
+  if (!Number.isInteger(depth) || depth < 0 || depth > L.maxDepth) return `${pfx}.maxDepth ${E.findArrayDepth}`;
+  const hasArrayPaths = Array.isArray(cp.arrayPaths) && cp.arrayPaths.length > 0;
+  if ((typeof cp.arrayPath === 'string' && cp.arrayPath !== '') || hasArrayPaths || cp.objectEntries !== undefined
+    || cp.parallelArrays !== undefined || cp.asArray === true || cp.scalarRows === true) {
+    return `${pfx} ${E.findArraySource}`;
+  }
+  return '';
+}
 export const DSL_V2_REGEX_FIND_ALL_MAX = 4096;
 export const DSL_V2_HEADING_TEMPLATE_MAX_BYTES = 512;
 export const DSL_V2_MATH_FNS = new Set(['max', 'min', 'add', 'sub', 'mul', 'div', 'round', 'abs']);
@@ -301,6 +371,8 @@ export function validatePaginationV2(pg) {
     || (pg.cursorMode !== undefined && pg.cursorMode !== '') || pg.totalOnly === true)) {
     return `pagination.omitTruncated ${DSL_V2_SMALL_PRIMITIVE_ERRORS.omitTruncated}`;
   }
+  const pageSizeErr = validatePageSizeV2(pg);
+  if (pageSizeErr) return pageSizeErr;
   if (pg.totalOnly !== true) return '';
   const set = (v) => v !== undefined && v !== '' && v !== false;
   if (!set(pg.totalPath) && !set(pg.totalVar) && pg.totalFromCollection !== true && pg.defaultTotal === undefined) {
@@ -360,7 +432,11 @@ export function validateCollectionsV2(cols) {
     const cp = cols[name] ?? {};
     const arrayPaths = Array.isArray(cp.arrayPaths) ? cp.arrayPaths : [];
     const hasPath = (typeof cp.arrayPath === 'string' && cp.arrayPath !== '') || arrayPaths.length > 0;
-    const sources = (hasPath ? 1 : 0) + (cp.objectEntries !== undefined ? 1 : 0) + (cp.parallelArrays !== undefined ? 1 : 0);
+    const findArrayErr = validateFindArrayV2(name, cp);
+    if (findArrayErr) return findArrayErr;
+    const hasFindArray = cp.findArray !== undefined && cp.findArray !== null;
+    const sources = (hasPath ? 1 : 0) + (cp.objectEntries !== undefined ? 1 : 0) + (cp.parallelArrays !== undefined ? 1 : 0)
+      + (hasFindArray ? 1 : 0);
     const concat = Array.isArray(cp.concat) ? cp.concat : [];
     const unnest = Array.isArray(cp.unnest) ? cp.unnest : [];
     if (sources > 1) return `collections.${name}: use only one of arrayPath/arrayPaths, objectEntries or parallelArrays`;
@@ -371,13 +447,13 @@ export function validateCollectionsV2(cols) {
     }
     if (cp.asArray === true && !hasPath) return `collections.${name}.asArray requires arrayPath or arrayPaths`;
     if (cp.scalarRows === true && !hasPath) return `collections.${name}.scalarRows requires arrayPath or arrayPaths`;
-    if (cp.caseInsensitive === true && !hasPath) {
+    if (cp.caseInsensitive === true && !hasPath && !hasFindArray) {
       return `collections.${name}.caseInsensitive ${DSL_V2_SMALL_PRIMITIVE_ERRORS.caseInsensitiveCollection}`;
     }
     const sortErr = validateSortKeysV2(cp.sort);
     if (sortErr) return `collections.${name}.${sortErr}`;
     if (sources === 0 && concat.length === 0) {
-      return `collections.${name} needs a source (arrayPath, arrayPaths, objectEntries, parallelArrays) or concat`;
+      return `collections.${name} needs a source (arrayPath, arrayPaths, findArray, objectEntries, parallelArrays) or concat`;
     }
     if (unnest.length > L.maxUnnestStages) return `collections.${name}.unnest has ${unnest.length} stages (max ${L.maxUnnestStages})`;
     if (unnest.length > 0 && sources === 0) return `collections.${name}.unnest requires a source`;
@@ -951,14 +1027,15 @@ export const DSL_V2_SCHEMA_KEYS = {
   arrayFieldGate: new Set(['arrayPath', 'field']),
   objectEntries: new Set(['paths', 'keyField']),
   collection: new Set([
-    'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'caseInsensitive', 'unnest', 'concat',
+    'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'caseInsensitive', 'findArray', 'unnest', 'concat',
     'objectEntries', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'limit',
   ]),
+  findArray: new Set(['keys', 'descend', 'itemKeys', 'maxDepth']),
   unnest: new Set(['childPath', 'parentFields', 'keyField']),
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
-  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase', 'not', 'all', 'any']),
+  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase', 'caseInsensitive', 'not', 'all', 'any']),
   fieldPrefixFilter: new Set(['field', 'prefix']),
   fieldSuffixesFilter: new Set(['field', 'suffixes']),
   tagFilterParam: new Set(['param', 'skipIfEquals', 'tagsField']),
@@ -1035,7 +1112,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   section: new Set([
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
-    'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'emptyText', 'failIfEmptyRows',
+    'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'limitAfterRequire', 'emptyText', 'failIfEmptyRows',
     'itemVars', 'requireItemVar', 'columns', 'autoColumns', 'tableSeparator', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
     'collectLinkVars', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'recordLimit', 'emptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
@@ -1045,7 +1122,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   codeByPath: new Set(['sourceVar', 'pathParam', 'rawIfMarkdown']),
   pagination: new Set([
     'totalPath', 'totalVar', 'returnedVar', 'truncatedVar', 'totalOnly', 'totalFromCollection', 'defaultTotal',
-    'omitFalseTruncated', 'omitTruncated', 'nextCursorPath', 'cursorMode', 'idField',
+    'omitFalseTruncated', 'omitTruncated', 'nextCursorPath', 'cursorMode', 'idField', 'pageSize',
   ]),
 };
 
@@ -1401,6 +1478,9 @@ function validateDslV2Guard(guard, ctxPath, assertKeysFn, meta) {
 function validateDslV2Collections(collections, ctxPath, assertKeysFn, meta) {
   for (const [ck, cv] of Object.entries(collections)) {
     assertKeysFn(cv, DSL_V2_SCHEMA_KEYS.collection, `${ctxPath}.collections.${ck}`);
+    if (cv.findArray !== undefined) {
+      assertKeysFn(cv.findArray, DSL_V2_SCHEMA_KEYS.findArray, `${ctxPath}.collections.${ck}.findArray`);
+    }
     if (cv.limit !== undefined && (!Number.isInteger(cv.limit) || cv.limit < 0 || cv.limit > 2000)) {
       throw new Error(`${ctxPath}.collections.${ck}.limit: must be 0..2000`);
     }
@@ -1922,7 +2002,7 @@ export function validateConditionV2(cond, ctxPath, assertKeysFn, meta, opts = {}
   }
   const isGroup = (Array.isArray(cond.all) && cond.all.length > 0) || (Array.isArray(cond.any) && cond.any.length > 0);
   if (isGroup) {
-    for (const k of ['op', 'field', 'var', 'value', 'valueVar', 'values', 'num']) {
+    for (const k of ['op', 'field', 'var', 'value', 'valueVar', 'values', 'num', 'caseInsensitive']) {
       if (cond[k] !== undefined) throw new Error(`${ctxPath}.${k}: an all/any group cannot also set ${k}`);
     }
     for (const key of ['all', 'any']) {
@@ -1944,6 +2024,8 @@ export function validateConditionV2(cond, ctxPath, assertKeysFn, meta, opts = {}
   if (!allowVars && (cond.var !== undefined || cond.valueVar !== undefined)) {
     throw new Error(`${ctxPath}: var/valueVar are not available in guard or variant conditions`);
   }
+  const ciErr = validateConditionCaseInsensitiveV2(cond);
+  if (ciErr) throw new Error(`${ctxPath}: ${ciErr}`);
   if (cond.valueVar !== undefined && (cond.value !== undefined || cond.num !== undefined)) {
     throw new Error(`${ctxPath}: valueVar cannot be combined with value or num`);
   }
@@ -2089,6 +2171,8 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
   if (emptyRecErr) throw new Error(`${secPath}.${emptyRecErr}`);
   const recLimitErr = validateSectionRecordLimitV2(sec);
   if (recLimitErr) throw new Error(`${secPath}.${recLimitErr}`);
+  const limitAfterErr = validateLimitAfterRequireV2(sec);
+  if (limitAfterErr) throw new Error(`${secPath}.${limitAfterErr}`);
   if (sec.autoColumns !== undefined) {
     const ac = sec.autoColumns;
     assertKeysFn(ac, DSL_V2_SCHEMA_KEYS.autoColumns, `${secPath}.autoColumns`);
@@ -3411,6 +3495,17 @@ export function generateAdapterSchemaObject({
                 },
                 asArray: { type: 'boolean' },
                 scalarRows: { type: 'boolean' },
+                findArray: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['keys', 'itemKeys'],
+                  properties: {
+                    keys: { type: 'array', minItems: 1, maxItems: DSL_V2_FIND_ARRAY_LIMITS.maxKeys, items: { type: 'string', minLength: 1 } },
+                    descend: { type: 'array', maxItems: DSL_V2_FIND_ARRAY_LIMITS.maxKeys, items: { type: 'string', minLength: 1 } },
+                    itemKeys: { type: 'array', minItems: 1, maxItems: DSL_V2_FIND_ARRAY_LIMITS.maxKeys, items: { type: 'string', minLength: 1 } },
+                    maxDepth: { type: 'integer', minimum: 0, maximum: DSL_V2_FIND_ARRAY_LIMITS.maxDepth },
+                  },
+                },
                 sort: { $ref: '#/$defs/DslV2Sort' },
                 unnest: {
                   type: 'array',
@@ -3474,6 +3569,7 @@ export function generateAdapterSchemaObject({
                     filter: { $ref: '#/$defs/DslV2Filter' },
                     itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/DslV2Var' } },
                     limit: { type: 'integer', minimum: 0, maximum: 2000 },
+                    limitAfterRequire: { type: 'boolean' },
                     tableSeparator: { type: 'string', enum: ['compact'] },
                     autoColumns: { $ref: '#/$defs/DslV2AutoColumns' },
                     sort: { $ref: '#/$defs/DslV2Sort' },
@@ -3483,7 +3579,10 @@ export function generateAdapterSchemaObject({
               pagination: {
                 type: 'object',
                 additionalProperties: false,
-                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.pagination, { totalOnly: { type: 'boolean' } }),
+                properties: propsFromSet(DSL_V2_SCHEMA_KEYS.pagination, {
+                  totalOnly: { type: 'boolean' },
+                  pageSize: { type: 'integer', minimum: 1, maximum: 2000 },
+                }),
               },
             }),
           },
@@ -3583,6 +3682,7 @@ export function generateAdapterSchemaObject({
         properties: propsFromSet(DSL_V2_SCHEMA_KEYS.condition, {
           op: { type: 'string', enum: [...DSL_V2_CONDITION_OPS].sort((a, b) => a.localeCompare(b)) },
           valueVar: { type: 'string' },
+          caseInsensitive: { type: 'boolean' },
           not: { type: 'boolean' },
           all: { type: 'array', maxItems: DSL_V2_CONDITION_MAX_LEAVES, items: { $ref: '#/$defs/DslV2Condition' } },
           any: { type: 'array', maxItems: DSL_V2_CONDITION_MAX_LEAVES, items: { $ref: '#/$defs/DslV2Condition' } },

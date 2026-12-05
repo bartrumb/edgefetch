@@ -287,6 +287,9 @@ func ValidatePagination(pg *PaginationSpec) string {
 	if pg.OmitTruncated && (pg.TruncatedVar != "" || pg.OmitFalseTruncated || pg.CursorMode != "" || pg.TotalOnly) {
 		return "pagination.omitTruncated " + OmitTruncatedErr
 	}
+	if msg := ValidatePageSize(pg); msg != "" {
+		return msg
+	}
 	if !pg.TotalOnly {
 		return ""
 	}

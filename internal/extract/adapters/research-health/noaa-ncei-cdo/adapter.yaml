@@ -23,8 +23,135 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/noaa_ncei_cdo_json
-    justification: "Held on Go: keyed NOAA NCEI CDO token API (NOAA_CDO_TOKEN) and unfixtured HTML fallback."
+    # NOAA NCEI CDO v2: a lone entity (no `results` key, e.g. /datasets/GHCND), observation rows (`/data`, rows carry
+    # `datatype` + `date`) or catalog rows (datasets, stations, ...). Coverage is datacoverage x 100 with one decimal.
+    dslV2:
+      guard: { rejectJsonError: true }
+      defaults:
+        source: { kind: json }
+        vars:
+          total:
+            lenOf: results
+            steps: [ { op: math, fn: max, args: [ ".", "{metaCount}" ], decimals: 0 } ]
+          metaCount: { paths: [ metadata.resultset.count ], trim: true }
+        section:
+          heading: Results
+          limit: 25
+          failIfEmptyRows: true
+      variants:
+        - when: { condition: { field: results, op: exists, not: true } }
+          extract:
+            guard: { rejectJsonError: true, requireVars: [ id, name ] }
+            vars:
+              id: { paths: [ id ], trim: true, sliceMax: 64 }
+              name: { paths: [ name ], trim: true, sliceMax: 200 }
+              mindate: { paths: [ mindate ], trim: true, steps: [ { op: regex, pattern: '^\d{4}-\d{2}-\d{2}' } ] }
+              maxdate: { paths: [ maxdate ], trim: true, steps: [ { op: regex, pattern: '^\d{4}-\d{2}-\d{2}' } ] }
+              minOr: { coalesceVars: [ mindate ], default: "?" }
+              maxOr: { coalesceVars: [ maxdate ], default: "?" }
+              window: { steps: [ { op: joinNonEmpty, values: [ "{mindate}", "{maxdate}" ] } ] }
+              covRaw: { paths: [ datacoverage ], trim: true }
+              covPct:
+                coalesceVars: [ covRaw ]
+                steps:
+                  - { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 1 } ] }, then: "{covRaw}", else: "" }
+                  - { op: math, fn: mul, args: [ ".", "100" ], decimals: 1 }
+              cov: { template: "{covPct}%", whenVars: [ covPct ] }
+            emit:
+              titleTemplate: "{name} ({id}) — NOAA NCEI CDO"
+              publishedTimeVar: maxdate
+              bullets:
+                - { label: ID, template: "`{id}`" }
+                - { label: Coverage Window, template: "{minOr} to {maxOr}", whenVar: window }
+                - { label: Data Coverage, template: "{cov}", whenVar: cov }
+              recordFields:
+                source: noaa-ncei-cdo
+                id: "{id}"
+                name: "{name}"
+                mindate: "{mindate}"
+                maxdate: "{maxdate}"
+                datacoverage: "{cov}"
+              pagination: { defaultTotal: 1 }
+        - when:
+            condition:
+              all:
+                - { field: results.0.datatype, op: exists }
+                - { field: results.0.date, op: exists }
+          extract:
+            collections:
+              rows:
+                arrayPath: results
+                filter:
+                  any:
+                    - { field: date, op: truthy }
+                    - { field: datatype, op: truthy }
+            emit:
+              titleTemplate: "NOAA NCEI Climate Observations"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total} records" }
+              sections:
+                - arrayPath: rows
+                  keepEmptyRecordFields: true
+                  itemVars:
+                    date: { paths: [ date ], trim: true, steps: [ { op: regex, pattern: '^\d{4}-\d{2}-\d{2}' } ] }
+                    datatype: { paths: [ datatype ], trim: true, sliceMax: 64 }
+                    station: { paths: [ station ], trim: true, sliceMax: 64 }
+                    value: { paths: [ value ], trim: true, sliceMax: 32 }
+                  columns:
+                    - { header: Date, template: "{date}" }
+                    - { header: Station, template: "{station}" }
+                    - { header: Datatype, template: "{datatype}" }
+                    - { header: Value, template: "{value}" }
+                  recordFields:
+                    source: noaa-ncei-cdo
+                    date: "{date}"
+                    datatype: "{datatype}"
+                    value: "{value}"
+                    station: "{station}"
+                  recordTypes:
+                    station: { type: string, omitEmpty: true }
+              pagination: { totalVar: total, cursorMode: offset }
+        - when: { isArray: results }
+          extract:
+            collections:
+              rows:
+                arrayPath: results
+                filter:
+                  any:
+                    - { field: id, op: truthy }
+                    - { field: name, op: truthy }
+            emit:
+              titleTemplate: "NOAA NCEI Climate Data Online (CDO)"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total} records" }
+              sections:
+                - arrayPath: rows
+                  itemVars:
+                    id: { paths: [ id ], trim: true, sliceMax: 64 }
+                    name: { paths: [ name ], trim: true, sliceMax: 200 }
+                    mindate: { paths: [ mindate ], trim: true, steps: [ { op: regex, pattern: '^\d{4}-\d{2}-\d{2}' } ] }
+                    maxdate: { paths: [ maxdate ], trim: true, steps: [ { op: regex, pattern: '^\d{4}-\d{2}-\d{2}' } ] }
+                    covRaw: { paths: [ datacoverage ], trim: true }
+                    covPct:
+                      coalesceVars: [ covRaw ]
+                      steps:
+                        - { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 1 } ] }, then: "{covRaw}", else: "" }
+                        - { op: math, fn: mul, args: [ ".", "100" ], decimals: 1 }
+                    cov: { template: "{covPct}%", whenVars: [ covPct ] }
+                  columns:
+                    - { header: ID, template: "{id}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Min Date, template: "{mindate}" }
+                    - { header: Max Date, template: "{maxdate}" }
+                    - { header: Coverage, template: "{cov}" }
+                  recordFields:
+                    source: noaa-ncei-cdo
+                    id: "{id}"
+                    name: "{name}"
+                    mindate: "{mindate}"
+                    maxdate: "{maxdate}"
+                    datacoverage: "{cov}"
+              pagination: { totalVar: total, cursorMode: offset }
 htmlRoutes:
   - id: noaa-ncei-cdo
     match:

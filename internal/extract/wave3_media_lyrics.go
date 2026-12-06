@@ -370,6 +370,12 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		// mirrors wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/lastfm_json`.
 		return formatAdapterDSLV2HostRouteJSON("setlist-lastfm", "ws.audioscrobbler.com", trimmed, origURL)
 	}
+	if mode == "setlist_fm_json" {
+		// Migrated to the setlist-lastfm adapter's api.setlist.fm dslV2 route (DSL v2 batch 22; songs are a P6 unnest
+		// numbered by the section rowNumberVar). Its guard mirrors wave3MediaJSONErrOpts. The mode name stays for packs
+		// and manifests that still say `uses: legacy/setlist_fm_json`.
+		return formatAdapterDSLV2HostRouteJSON("setlist-lastfm", "api.setlist.fm", trimmed, origURL)
+	}
 	if mode == "igdb_json" {
 		// Migrated to the igdb adapter's shared dslV2 spec (DSL v2 batch 22; both twin routes inherit it). Its
 		// `games` collection filter mirrors wave3MediaJSONErrOpts per element. The mode name stays for packs and
@@ -394,8 +400,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave3MediaFormatMusicBrainzJSON(parsed, origURL)
 	case "podcast_index_json":
 		doc, handled = wave3MediaFormatPodcastIndexJSON(parsed, origURL)
-	case "setlist_fm_json":
-		doc, handled = wave3MediaFormatSetlistFmJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1937,157 +1941,7 @@ func wave3MediaExtractSpotifyHTML(rawHTML, baseURL, extractorID string) *Declara
 	}
 }
 
-// ── #382 Setlist.fm & Last.fm (`setlist_fm_json`, `lastfm_json`, `setlist_lastfm_html`) ──────────
-
-func wave3MediaFormatSetlistFmJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-
-	if slArr, hasSL := obj["setlist"].([]any); hasSL {
-		if len(slArr) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		for _, it := range slArr {
-			if len(recs) >= wave3MediaMaxRecords {
-				break
-			}
-			m, okM := it.(map[string]any)
-			if !okM {
-				continue
-			}
-			art := wave3MediaPlain(wave3MediaNestedMap(m, "artist")["name"], 140)
-			ven := wave3MediaPlain(wave3MediaNestedMap(m, "venue")["name"], 140)
-			evDate := wave3MediaPlain(m["eventDate"], 32)
-			idStr := wave3MediaPlain(m["id"], 32)
-			if art == "" && ven == "" {
-				continue
-			}
-			rows = append(rows, []string{
-				escapeDeclMarkdownBrackets(wave3MediaFirstNonEmpty(art, "-")),
-				escapeDeclMarkdownBrackets(wave3MediaFirstNonEmpty(ven, "-")),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(evDate), "-"),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(idStr), "-"),
-			})
-			recs = append(recs, map[string]any{"id": idStr, "artist": art, "venue": ven, "eventDate": evDate})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		md := "# Setlist.fm Search Results\n\n" + formatDeclarativeGFMTable([]string{"Artist", "Venue", "Date", "ID"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:    "Setlist.fm Search Results",
-			Markdown: md,
-			Records:  recs,
-		}, true
-	}
-
-	idStr := wave3MediaPlain(obj["id"], 32)
-	artist := wave3MediaPlain(wave3MediaNestedMap(obj, "artist")["name"], 160)
-	if artist == "" {
-		artist = wave3MediaPlain(obj["name"], 160)
-	}
-	if idStr == "" && artist == "" {
-		return nil, false
-	}
-	evDate := wave3MediaPlain(obj["eventDate"], 32)
-	venueMap := wave3MediaNestedMap(obj, "venue")
-	venueName := wave3MediaPlain(venueMap["name"], 160)
-	cityName := wave3MediaPlain(wave3MediaNestedMap(venueMap, "city")["name"], 100)
-	tourName := wave3MediaPlain(wave3MediaNestedMap(obj, "tour")["name"], 160)
-	pageURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(obj["url"]), origURL)
-	var links []string
-	seen := make(map[string]bool)
-	wave3MediaAddLink(&links, seen, pageURL, origURL)
-
-	var songs []string
-	var rows [][]string
-	if setsMap := wave3MediaNestedMap(obj, "sets"); setsMap != nil {
-		if setArr, okS := setsMap["set"].([]any); okS {
-			for _, rs := range setArr {
-				sm, okSM := rs.(map[string]any)
-				if !okSM {
-					continue
-				}
-				setName := wave3MediaFirstNonEmpty(wave3MediaPlain(sm["name"], 64), "Main Set")
-				if sArr, okSongs := sm["song"].([]any); okSongs {
-					for _, rSong := range sArr {
-						if len(songs) >= wave3MediaMaxRecords {
-							break
-						}
-						sg, okSG := rSong.(map[string]any)
-						if !okSG {
-							continue
-						}
-						sName := wave3MediaPlain(sg["name"], 160)
-						if sName == "" {
-							continue
-						}
-						songs = append(songs, sName)
-						rows = append(rows, []string{strconv.Itoa(len(songs)), escapeDeclMarkdownBrackets(setName), escapeDeclMarkdownBrackets(sName)})
-					}
-				}
-			}
-		}
-	}
-
-	title := artist
-	if venueName != "" {
-		title = fmt.Sprintf("%s at %s", artist, venueName)
-		if evDate != "" {
-			title += " (" + evDate + ")"
-		}
-	}
-	var bullets []string
-	if idStr != "" {
-		bullets = append(bullets, "- **Setlist ID**: "+escapeDeclMarkdownBrackets(idStr))
-	}
-	if artist != "" {
-		bullets = append(bullets, "- **Artist**: "+escapeDeclMarkdownBrackets(artist))
-	}
-	if venueName != "" {
-		loc := venueName
-		if cityName != "" {
-			loc += ", " + cityName
-		}
-		bullets = append(bullets, "- **Venue**: "+escapeDeclMarkdownBrackets(loc))
-	}
-	if evDate != "" {
-		bullets = append(bullets, "- **Event Date**: "+escapeDeclMarkdownBrackets(evDate))
-	}
-	if tourName != "" {
-		bullets = append(bullets, "- **Tour**: "+escapeDeclMarkdownBrackets(tourName))
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Setlist\n\n"+formatDeclarativeGFMTable([]string{"#", "Set", "Song"}, rows))
-	}
-	rec := map[string]any{
-		"id":     idStr,
-		"artist": artist,
-	}
-	if venueName != "" {
-		rec["venue"] = venueName
-	}
-	if evDate != "" {
-		rec["eventDate"] = evDate
-	}
-	if len(songs) > 0 {
-		rec["songs"] = songs
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Author:        artist,
-		PublishedTime: evDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
+// ── #382 Setlist.fm & Last.fm (`setlist_lastfm_html`; `setlist_fm_json` and `lastfm_json` are dslV2 routes) ──
 
 func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)

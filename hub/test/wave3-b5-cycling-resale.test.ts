@@ -4,9 +4,9 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { resolveAdapterFixturePath, resolveManifestPath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { checkUnboundedTwinEndpointGuard } from '../src/extractors/twin-companions';
@@ -147,14 +147,14 @@ function makeOverflowMock(statusCode: number, bodyStr: string, ct: string, final
 
 test('Wave 3 B5 Integration: All 27 adapter IDs registered, telemetry aligned, zero Rule 7 additions & Rule 9 clean', () => {
   assert.equal(ALL_B5_IDS.length, 27, 'Batch B5 must cover all 27 adapters (#341-#367)');
-  const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
+  const registered = new Map(getDeclarativeSiteAdapters().map((a) => [a.id, a]));
 
   for (const id of ALL_B5_IDS) {
     const adapter = registered.get(id);
-    assert.ok(adapter, `Missing DECLARATIVE_SITE_ADAPTERS entry: ${id}`);
+    assert.ok(adapter, `Missing getDeclarativeSiteAdapters() entry: ${id}`);
     assert.notEqual(adapter.authMode, 'detect-only', `${id} must never be detect-only`);
     assert.equal(adapter.category, EXPECTED_CATEGORY_BY_ID[id], `${id} category mismatch`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,

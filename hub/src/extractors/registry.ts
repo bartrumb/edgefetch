@@ -43,7 +43,7 @@ import {
 } from './commerce-engine';
 import {
   buildAdapterFromValidatedManifest,
-  DECLARATIVE_SITE_ADAPTERS,
+  getDeclarativeSiteAdapters,
   resolveBuiltInDeclarativeTwinFast,
   type DeclarativeAdapterManifest,
 } from './declarative';
@@ -206,14 +206,27 @@ class AdapterRegistryIndex {
   }
 }
 
-const ALL_REGISTERED_ADAPTERS: SiteAdapter[] = [...DECLARATIVE_SITE_ADAPTERS];
-
-const DEFAULT_INDEX = new AdapterRegistryIndex(ALL_REGISTERED_ADAPTERS);
+// Built on first use, not at module load: the built-in adapters come from the Go engine's registry view
+// (`getDeclarativeSiteAdapters`), so importing this module (every hub route does) never starts the engine.
+let defaultIndexMemo: AdapterRegistryIndex | null = null;
 const tempAdapters: SiteAdapter[] = [];
+
+function defaultIndex(): AdapterRegistryIndex {
+  if (!defaultIndexMemo) {
+    defaultIndexMemo = new AdapterRegistryIndex([...getDeclarativeSiteAdapters(), ...tempAdapters]);
+  }
+  return defaultIndexMemo;
+}
+
+/** Index to be fully replaced: skips building the baseline when nothing has used the registry yet. */
+function defaultIndexForReplace(): AdapterRegistryIndex {
+  defaultIndexMemo ??= new AdapterRegistryIndex([]);
+  return defaultIndexMemo;
+}
 
 /** Looks up a registered declarative `SiteAdapter` by exact `id`, returning `undefined` if absent. */
 export function findRegisteredAdapterById(id: string): SiteAdapter | undefined {
-  return DEFAULT_INDEX.all.find((a) => a.id === id);
+  return defaultIndex().all.find((a) => a.id === id);
 }
 
 /** Looks up a registered declarative `SiteAdapter` by exact `id`. */
@@ -224,10 +237,6 @@ export function getRegisteredAdapterById(id: string): SiteAdapter {
   }
   return found;
 }
-
-export const shopifyAdapter: SiteAdapter = getRegisteredAdapterById('shopify');
-export const woocommerceAdapter: SiteAdapter = getRegisteredAdapterById('woocommerce');
-export const icimsAdapter: SiteAdapter = getRegisteredAdapterById('icims');
 
 /** Go worker `classify.AcceptFor(KindText, ...)` strict MIME allowlist (`internal/classify/classify.go`). */
 export const GO_KIND_TEXT_ACCEPT_ALLOWLIST = new Set([
@@ -349,7 +358,7 @@ export function resolveSiteExtractorTwin(
     return wrapResolvedTwin(fastRes.value.id, fastRes.value);
   }
 
-  for (const adapter of DEFAULT_INDEX.candidatesForHost(host)) {
+  for (const adapter of defaultIndex().candidatesForHost(host)) {
     if (!adapter.resolveTwin) continue;
     const twinRes = runAdapterSyncInBulkhead(adapter.id, (inp) => adapter.resolveTwin!(inp), ctx);
     if (!twinRes.ok) continue;
@@ -374,7 +383,7 @@ export function hasHtmlSiteAdapterForHost(urlStr: string): boolean {
   const host = parsedUrl.hostname.toLowerCase();
   // Check adapters whose declared exact/wildcard domains match this host (including declared BigCommerce/platform domains)
   // without pulling in unmatched universal engines for arbitrary hosts.
-  return DEFAULT_INDEX.explicitCandidatesForHost(host).some(
+  return defaultIndex().explicitCandidatesForHost(host).some(
     (a) => typeof a.extractHtml === 'function' && (!a.hasHtmlRouteForUrl || a.hasHtmlRouteForUrl(parsedUrl)),
   );
 }
@@ -429,7 +438,7 @@ const BUILTIN_ATS_CORE_CATALOG: AdapterCatalogEntry[] = [
 
 /** Returns all registered Site & ATS Adapters for `GET /v1/extractors`, CLI/SDK inspection, and test verification. */
 export function listRegisteredAdapters(categoryFilter?: string): AdapterCatalogEntry[] {
-  const fromModular: AdapterCatalogEntry[] = DEFAULT_INDEX.all.map((a) => {
+  const fromModular: AdapterCatalogEntry[] = defaultIndex().all.map((a) => {
     const modes: Array<'twin' | 'html' | 'ats' | 'catalog' | 'detect-only'> = [];
     if (a.resolveTwin) modes.push('twin');
     if (a.extractHtml) modes.push('html');
@@ -479,7 +488,7 @@ export function findRegisteredAdapterPoliciesForHost(host: string): Array<{
     maxConcurrent?: number;
     strictRobots?: boolean;
   }> = [];
-  for (const a of DEFAULT_INDEX.candidatesForHost(h)) {
+  for (const a of defaultIndex().candidatesForHost(h)) {
     if (a.universalEngine) continue;
     if (
       a.userAgentProfile ||
@@ -503,31 +512,33 @@ export function findRegisteredAdapterPoliciesForHost(host: string): Array<{
 
 /** Exposes raw `SiteAdapter` objects for automated test validation. */
 export function getRawRegisteredSiteAdapters(): readonly SiteAdapter[] {
-  return DEFAULT_INDEX.all;
+  return defaultIndex().all;
 }
 
 /** Registers a temporary `SiteAdapter` in the default index for tests and returns an unregister callback. */
 export function registerTemporarySiteAdapterForTests(adapter: SiteAdapter): () => void {
+  const index = defaultIndex();
   tempAdapters.push(adapter);
-  DEFAULT_INDEX.register(adapter);
+  index.register(adapter);
   return () => {
     const tempIdx = tempAdapters.indexOf(adapter);
     if (tempIdx >= 0) tempAdapters.splice(tempIdx, 1);
-    const allIdx = DEFAULT_INDEX.all.indexOf(adapter);
-    if (allIdx >= 0) DEFAULT_INDEX.all.splice(allIdx, 1);
-    for (const [host, list] of DEFAULT_INDEX.byExactHost.entries()) {
+    const idx = defaultIndex();
+    const allIdx = idx.all.indexOf(adapter);
+    if (allIdx >= 0) idx.all.splice(allIdx, 1);
+    for (const [host, list] of idx.byExactHost.entries()) {
       const filtered = list.filter((a) => a !== adapter);
-      if (filtered.length === 0) DEFAULT_INDEX.byExactHost.delete(host);
-      else if (filtered.length !== list.length) DEFAULT_INDEX.byExactHost.set(host, filtered);
+      if (filtered.length === 0) idx.byExactHost.delete(host);
+      else if (filtered.length !== list.length) idx.byExactHost.set(host, filtered);
     }
-    for (let i = DEFAULT_INDEX.wildcards.length - 1; i >= 0; i--) {
-      if (DEFAULT_INDEX.wildcards[i]!.adapter === adapter) {
-        DEFAULT_INDEX.wildcards.splice(i, 1);
+    for (let i = idx.wildcards.length - 1; i >= 0; i--) {
+      if (idx.wildcards[i]!.adapter === adapter) {
+        idx.wildcards.splice(i, 1);
       }
     }
-    for (let i = DEFAULT_INDEX.universalEngines.length - 1; i >= 0; i--) {
-      if (DEFAULT_INDEX.universalEngines[i] === adapter) {
-        DEFAULT_INDEX.universalEngines.splice(i, 1);
+    for (let i = idx.universalEngines.length - 1; i >= 0; i--) {
+      if (idx.universalEngines[i] === adapter) {
+        idx.universalEngines.splice(i, 1);
       }
     }
   };
@@ -535,13 +546,13 @@ export function registerTemporarySiteAdapterForTests(adapter: SiteAdapter): () =
 
 /** Returns all registered `SiteAdapter` definitions that implement a `CatalogSpec` (`shopify`, `woocommerce`, etc.). */
 export function listCatalogAdapters(): SiteAdapter[] {
-  return DEFAULT_INDEX.all.filter((a) => Boolean(a.catalog));
+  return defaultIndex().all.filter((a) => Boolean(a.catalog));
 }
 
 /** Looks up a `CatalogSpec`-capable `SiteAdapter` by platform identifier (`shopify`, `woocommerce`). */
 export function getCatalogAdapter(platform: string): SiteAdapter | null {
   const norm = platform.trim().toLowerCase();
-  return DEFAULT_INDEX.all.find((a) => a.catalog && a.catalog.platform.toLowerCase() === norm) ?? null;
+  return defaultIndex().all.find((a) => a.catalog && a.catalog.platform.toLowerCase() === norm) ?? null;
 }
 
 /**
@@ -550,12 +561,14 @@ export function getCatalogAdapter(platform: string): SiteAdapter | null {
  */
 export function swapRegisteredDeclarativeAdaptersFromPack(manifests: readonly DeclarativeAdapterManifest[]): void {
   const built = manifests.map((m) => buildAdapterFromValidatedManifest(m, true));
-  DEFAULT_INDEX.replaceAll([...built, ...tempAdapters]);
+  defaultIndexForReplace().replaceAll([...built, ...tempAdapters]);
 }
 
 /**
  * Reverts the active JS declarative adapter index to the embedded `compiled.json` baseline (`packSeq: 0`).
  */
 export function resetRegisteredDeclarativeAdaptersToBaseline(): void {
-  DEFAULT_INDEX.replaceAll([...ALL_REGISTERED_ADAPTERS, ...tempAdapters]);
+  // Never built: the first use builds the baseline anyway, so there is nothing to revert (and no engine call).
+  if (!defaultIndexMemo) return;
+  defaultIndexMemo.replaceAll([...getDeclarativeSiteAdapters(), ...tempAdapters]);
 }

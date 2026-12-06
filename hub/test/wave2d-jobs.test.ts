@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl, resolveUserAgentProfile, USER_AGENT_PROFILES } from '../src/adapter-policy';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer } from '../src/otel';
@@ -58,10 +58,10 @@ function createMemoryR2Bucket() {
 const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2D Category S: All 6 US Jobs adapter IDs registered in manifests and telemetry allowlists, and Rule 7 allowlists untouched', () => {
-  const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
+  const registered = new Map(getDeclarativeSiteAdapters().map((a) => [a.id, a]));
   for (const id of WAVE2D_JOBS_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Category S manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,

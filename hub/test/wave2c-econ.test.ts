@@ -4,8 +4,8 @@ import test from 'node:test';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
@@ -59,10 +59,10 @@ function createMemoryR2Bucket() {
 const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2C Cat K: All 8 Economy & Statistics adapter IDs registered in manifests and telemetry allowlists', () => {
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of WAVE2C_ECON_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2C Cat K manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,
@@ -122,7 +122,7 @@ test('Wave 2C Cat K: Routing, path-scoping, policies & robots guardrails for #87
   assert.equal(resolveSiteExtractorTwin('https://api.data.gov/nasa/planetary/apod'), null);
 
   // #94 nces-ipeds: strictRobots + minIntervalMs >= 1000 + never /collegenavigator/ in exampleUrls
-  const ncesAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'nces-ipeds');
+  const ncesAdapter = getDeclarativeSiteAdapters().find((a) => a.id === 'nces-ipeds');
   assert.ok(ncesAdapter);
   for (const ex of ncesAdapter.exampleUrls) {
     assert.equal(ex.toLowerCase().includes('/collegenavigator/'), false, `nces-ipeds exampleUrls must never include /collegenavigator/: ${ex}`);

@@ -12,9 +12,9 @@ import {
   scrubSecretFromText,
   sealUserApiKey,
 } from '../src/api-keys';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer } from '../src/otel';
@@ -109,13 +109,13 @@ function reqUrl(input: RequestInfo | URL): URL {
 
 test('Wave 3 B4 Integration: All 40 adapter IDs registered, telemetry aligned, zero Rule 7 additions', () => {
   assert.equal(ALL_B4_IDS.length, 40, 'Batch B4 must cover all 40 adapters (#301-#340)');
-  const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
+  const registered = new Map(getDeclarativeSiteAdapters().map((a) => [a.id, a]));
 
   for (const id of ALL_B4_IDS) {
     const adapter = registered.get(id);
-    assert.ok(adapter, `Missing DECLARATIVE_SITE_ADAPTERS entry: ${id}`);
+    assert.ok(adapter, `Missing getDeclarativeSiteAdapters() entry: ${id}`);
     assert.notEqual(adapter.authMode, 'detect-only', `${id} must never be detect-only`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,

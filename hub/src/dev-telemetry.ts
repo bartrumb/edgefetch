@@ -10,7 +10,7 @@
  *       `{ schemaVersion: 1, version, runtime, os, arch, mode, spanName, adapterId, wafVendor, httpStatus, errorClass }`
  *     — ZERO URLs, ZERO hostnames, ZERO paths, ZERO query strings, ZERO vault server/tool names, ZERO stack messages, ZERO tokens!
  */
-import compiledBundleJson from './generated/compiled.json';
+import { memoizeOnManifestView } from './manifest-view';
 import hubPkg from '../package.json';
 import type { SqlStorageLike } from './oauth';
 import type { OtlpSpanInput } from './otel';
@@ -207,7 +207,7 @@ interface CompiledTelemetryManifestEntry {
   htmlRoutes?: Array<{ id?: string }>;
 }
 
-const BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS: readonly string[] = [
+export const BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS: readonly string[] = [
   'arbeitnow',
   'ashby',
   'ashby-board',
@@ -302,9 +302,8 @@ const BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS: readonly string[] = [
   'youtube',
 ];
 
-function collectCompiledManifestTelemetryIds(): string[] {
+function collectCompiledManifestTelemetryIds(manifests: readonly CompiledTelemetryManifestEntry[]): string[] {
   const out: string[] = [];
-  const manifests = (compiledBundleJson as { manifests?: CompiledTelemetryManifestEntry[] }).manifests ?? [];
   for (const m of manifests) {
     if (m.id) out.push(m.id);
     if (m.twin?.id) out.push(m.twin.id);
@@ -322,11 +321,24 @@ function collectCompiledManifestTelemetryIds(): string[] {
  * Exhaustive allowlist of static built-in EdgeFetch adapter, ATS, commerce, and pipeline extractor IDs,
  * derived directly from `internal/extract/manifests/compiled.json` plus non-manifest built-in pipeline IDs.
  * Guarantees zero customer domains, zero hostnames, and zero private federated MCP server/tool slugs can ever be emitted!
+ *
+ * The manifest ids come from the Go engine's embedded-bundle registry view (`manifest-view.ts`) on the first telemetry
+ * event of an isolate, never at module load. If the engine cannot answer, only the non-manifest ids are allowed for
+ * that call (fail closed: an unlisted id is scrubbed to `''`, never emitted).
  */
-export const KNOWN_TELEMETRY_ADAPTER_IDS: ReadonlySet<string> = new Set([
-  ...BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS,
-  ...collectCompiledManifestTelemetryIds(),
-]);
+const knownTelemetryAdapterIdsFromView = memoizeOnManifestView(
+  (view): ReadonlySet<string> =>
+    new Set([...BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS, ...collectCompiledManifestTelemetryIds(view.manifests ?? [])]),
+);
+const NON_MANIFEST_TELEMETRY_ADAPTER_IDS: ReadonlySet<string> = new Set(BUILTIN_NON_MANIFEST_TELEMETRY_ADAPTER_IDS);
+
+export function getKnownTelemetryAdapterIds(): ReadonlySet<string> {
+  try {
+    return knownTelemetryAdapterIdsFromView();
+  } catch {
+    return NON_MANIFEST_TELEMETRY_ADAPTER_IDS;
+  }
+}
 
 const SAFE_SEMVER_RE = /^(?:\d{1,3}\.\d{1,3}\.\d{1,4}(?:-(?:alpha|beta|rc)(?:\.\d{1,3})?)?|dev|unknown)$/;
 const SAFE_SPAN_NAME_RE =
@@ -522,7 +534,7 @@ function normalizeSafeAdapterId(raw: unknown): string {
   if (lower.startsWith('mcp:')) {
     return 'mcp-federated';
   }
-  return KNOWN_TELEMETRY_ADAPTER_IDS.has(lower) ? lower : '';
+  return getKnownTelemetryAdapterIds().has(lower) ? lower : '';
 }
 
 function normalizeSafeWafVendor(raw: unknown): string | null {
@@ -626,7 +638,7 @@ export function validateDevErrorReport(candidate: unknown): { ok: true; value: D
   if (typeof obj.spanName !== 'string' || !SAFE_SPAN_NAME_RE.test(obj.spanName)) {
     return { ok: false, error: 'invalid spanName' };
   }
-  if (typeof obj.adapterId !== 'string' || (obj.adapterId !== '' && !KNOWN_TELEMETRY_ADAPTER_IDS.has(obj.adapterId))) {
+  if (typeof obj.adapterId !== 'string' || (obj.adapterId !== '' && !getKnownTelemetryAdapterIds().has(obj.adapterId))) {
     return { ok: false, error: 'invalid adapterId' };
   }
   if (typeof obj.wafVendor !== 'string' || (obj.wafVendor !== '' && !KNOWN_TELEMETRY_WAF_VENDORS.has(obj.wafVendor))) {

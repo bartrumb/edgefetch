@@ -4,8 +4,8 @@ import test from 'node:test';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { createInMemoryApiKeyVaultStore, resolveOfficialApiProviderSpecForUrl } from '../src/api-keys';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer } from '../src/otel';
@@ -88,10 +88,10 @@ function createMemoryR2Bucket() {
 const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2D Group B: All 16 US News & Video adapter IDs registered in manifests and telemetry allowlists', () => {
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of WAVE2D_MEDIA_VIDEO_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Group B manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,

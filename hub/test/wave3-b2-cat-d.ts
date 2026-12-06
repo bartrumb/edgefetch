@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer } from '../src/otel';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
@@ -28,14 +28,14 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 export function registerWave3B2CatDTests(): void {
   test('Wave 3 B2 Category D: All 8 Universal Schema.org adapters registered with universalEngine, telemetry IDs, and Rule 7 compliance', () => {
-    const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
+    const registered = new Map(getDeclarativeSiteAdapters().map((a) => [a.id, a]));
 
     for (const id of WAVE3_B2_CAT_D_IDS) {
       const adapter = registered.get(id);
       assert.ok(adapter, `Missing Wave 3 B2 Category D manifest: ${id}`);
       assert.equal(adapter.universalEngine, true, `${id} must set universalEngine: true`);
       assert.equal(adapter.authMode, 'html', `${id} must use auth_mode: html`);
-      assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+      assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
       assert.equal(
         validateSingleErrorEvent({
           schemaVersion: 1,

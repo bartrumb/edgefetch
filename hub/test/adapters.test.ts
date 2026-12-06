@@ -15,7 +15,6 @@ import {
   getRegisteredAdapterById,
   GO_KIND_TEXT_ACCEPT_ALLOWLIST,
   hasHtmlSiteAdapterForHost,
-  icimsAdapter,
   isShopifyHtmlOrHeaders,
   isWooCommerceHtmlOrHeaders,
   listCatalogAdapters,
@@ -25,8 +24,6 @@ import {
   resolveCustomDomainShopifyProductTwinUrl,
   resolveCustomDomainWooCommerceProductTwinUrl,
   resolveSiteExtractorTwin,
-  shopifyAdapter,
-  woocommerceAdapter,
 } from '../src/extractors/registry.ts';
 import {
   compileDeclarativeAdapter,
@@ -100,6 +97,9 @@ const internetArchiveAdapter = getRegisteredAdapterById('internet-archive');
 const socrataAdapter = getRegisteredAdapterById('socrata');
 const arxivAdapter = getRegisteredAdapterById('arxiv');
 const openalexAdapter = getRegisteredAdapterById('openalex');
+const shopifyAdapter = getRegisteredAdapterById('shopify');
+const woocommerceAdapter = getRegisteredAdapterById('woocommerce');
+const icimsAdapter = getRegisteredAdapterById('icims');
 const shopifyCatalogSpec = shopifyAdapter.catalog!;
 const woocommerceCatalogSpec = woocommerceAdapter.catalog!;
 import worker from '../src/index.ts';
@@ -817,12 +817,12 @@ test('ADAPTER-7: Podcast & HN Hardening — Fault-isolated adapter bulkhead + In
 
 test('ADAPTER-8: Vetted DevEx Stack — parseHtmlDoc (htmlparser2), compileLinearRegex (re2js) & Shared Go+TS Declarative Manifests', async () => {
   const { parseHtmlDoc, compileLinearRegex } = await import('../src/extractors/utils.ts');
-  const { DECLARATIVE_SITE_ADAPTERS } = await import('../src/extractors/declarative.ts');
+  const { getDeclarativeSiteAdapters } = await import('../src/extractors/declarative.ts');
 
   // 1. All 56+ shared Go+TS declarative YAML manifests compiled cleanly and contain zero detect-only manifests
-  assert.ok(DECLARATIVE_SITE_ADAPTERS.length >= 56, `expected >= 56 declarative adapters, got ${DECLARATIVE_SITE_ADAPTERS.length}`);
+  assert.ok(getDeclarativeSiteAdapters().length >= 56, `expected >= 56 declarative adapters, got ${getDeclarativeSiteAdapters().length}`);
   assert.equal(
-    DECLARATIVE_SITE_ADAPTERS.filter((a) => a.authMode === 'detect-only').length,
+    getDeclarativeSiteAdapters().filter((a) => a.authMode === 'detect-only').length,
     0,
     'compiled.json must contain zero manifests with auth_mode=detect-only',
   );

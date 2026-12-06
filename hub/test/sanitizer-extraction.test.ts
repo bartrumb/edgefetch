@@ -32,7 +32,7 @@ import {
 import {
   compileDeclarativeAdapter,
   compileValidatedManifestSet,
-  DECLARATIVE_SITE_ADAPTERS,
+  getDeclarativeSiteAdapters,
   type DeclarativeAdapterManifest,
   parseDeclarativeManifest,
 } from '../src/extractors/declarative.ts';
@@ -1395,7 +1395,7 @@ test('R7-H9: Declarative adapter linear link sanitization, MediaWiki 2 MiB linea
     twin: { id: 'owner-b', fetchUrl: 'https://api-a.example.com/v2.json', kind: 'json', accept: 'application/json' },
   };
   assert.throws(() => compileValidatedManifestSet([mA, mB]), /Duplicate domain/i);
-  assert.ok(DECLARATIVE_SITE_ADAPTERS.length >= 68, `expected >= 68 declarative adapters, got ${DECLARATIVE_SITE_ADAPTERS.length}`);
+  assert.ok(getDeclarativeSiteAdapters().length >= 68, `expected >= 68 declarative adapters, got ${getDeclarativeSiteAdapters().length}`);
 });
 
 test('R7-PI: Prompt-injection scanner catches all 58/58 Markdown & 20/20 HTML evasion variants and runs in < 25ms on 2 MiB', () => {

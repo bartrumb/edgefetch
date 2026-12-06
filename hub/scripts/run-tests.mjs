@@ -135,6 +135,7 @@ const suiteSpecs = [
   ['test/wave2-security-fixes.test.ts', 'wave2-security-fixes.test.mjs'],
   ['test/hub-secrets-policy.test.ts', 'hub-secrets-policy.test.mjs'],
   ['test/hub-policy-integration.test.ts', 'hub-policy-integration.test.mjs'],
+  ['test/manifest-view.test.ts', 'manifest-view.test.mjs'],
   ['test/admin-robots-bypass.test.ts', 'admin-robots-bypass.test.mjs'],
   ['test/vertical-tools.test.ts', 'vertical-tools.test.mjs'],
   ['test/favicon.test.ts', 'favicon.test.mjs'],

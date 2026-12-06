@@ -333,7 +333,12 @@ jobs:
         working-directory: .
         run: node --test telemetry/test/collector.test.ts
       - run: npm run type-check
-      - run: npm run deploy:dry
+      - name: Bundle dry-run & Worker gzip upload budget (warn > 9.50 MiB, fail > 9.90 MiB)
+        # Cloudflare refuses a paid-plan Worker over 10 MiB gzip, and the Go WASM engine is most of the upload.
+        run: |
+          set -o pipefail
+          npm run deploy:dry 2>&1 | tee "$RUNNER_TEMP/deploy-dry.log"
+          npm run bundle:check-budget -- "$RUNNER_TEMP/deploy-dry.log"
       - name: Verify Home Assistant Add-on CHANGELOG.md sync & version header
         working-directory: .
         run: |

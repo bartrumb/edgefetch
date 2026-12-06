@@ -25,6 +25,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"usitc_hts_json", "public-records/usitc-hts", []string{"default.json", "export-range.json", "export-heading.json", "data-truncated.json", "hts-key.json"}, FormatWave3TradeJSONDoc},                                                                  // DSL v2 batch 21
 		{"bgp_asn_ripe_json", "developer/bgp-asn", []string{"default.json", "prefixes.json"}, FormatWave3SecurityIntelJSONDoc},
 		{"coverart_archive_json", "commerce-social/musicbrainz-coverart", []string{"default.json", "multi.json"}, FormatWave3MediaLyricsJSONDoc},
+		{"lastfm_json", "commerce-social/setlist-lastfm", []string{"lastfm-artist.json", "lastfm-track.json", "lastfm-album.json"}, FormatWave3MediaLyricsJSONDoc}, // DSL v2 batch 21
 		{"nsf_awards_json", "research-health/nsf-awards", []string{"default.json", "awards-list.json", "award-single-parts.json"}, FormatWave3ScholarlyJSONDoc},
 		{"confluence_public", "developer/confluence-public", []string{"api-v2-page.json", "rest-storage-body.json"}, formatWave2aJSONModeForTest},
 		{"puppet_forge_json", "developer/ansible-puppet-forge", []string{"forgeapi-module.json", "forgeapi-sparse.json"}, FormatWave3DevInfraJSONDoc},

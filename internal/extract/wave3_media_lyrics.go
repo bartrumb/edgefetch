@@ -365,6 +365,11 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		// wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/steam_store_json`.
 		return formatAdapterDSLV2HostRouteJSON("steam-store", "api.steampowered.com", trimmed, origURL)
 	}
+	if mode == "lastfm_json" {
+		// Migrated to the setlist-lastfm adapter's ws.audioscrobbler.com dslV2 route (DSL v2 batch 21); its guard
+		// mirrors wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/lastfm_json`.
+		return formatAdapterDSLV2HostRouteJSON("setlist-lastfm", "ws.audioscrobbler.com", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -385,8 +390,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave3MediaFormatPodcastIndexJSON(parsed, origURL)
 	case "setlist_fm_json":
 		doc, handled = wave3MediaFormatSetlistFmJSON(parsed, origURL)
-	case "lastfm_json":
-		doc, handled = wave3MediaFormatLastfmJSON(parsed, origURL)
 	case "igdb_json":
 		doc, handled = wave3MediaFormatIGDBJSON(parsed, origURL)
 	}
@@ -2080,89 +2083,6 @@ func wave3MediaFormatSetlistFmJSON(parsed any, origURL string) (*DeclarativeForm
 		Links:         links,
 		Records:       []map[string]any{rec},
 	}, true
-}
-
-func wave3MediaFormatLastfmJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-
-	if art := wave3MediaNestedMap(obj, "artist"); art != nil {
-		name := wave3MediaPlain(art["name"], 200)
-		if name == "" {
-			return nil, false
-		}
-		mbid := wave3MediaPlain(art["mbid"], 64)
-		stats := wave3MediaNestedMap(art, "stats")
-		listeners := wave3MediaPlain(stats["listeners"], 32)
-		playcount := wave3MediaPlain(stats["playcount"], 32)
-		bio := wave3MediaPlain(wave3MediaNestedMap(art, "bio")["summary"], 1600)
-		var tags []string
-		if tArr, okT := wave3MediaNestedMap(art, "tags")["tag"].([]any); okT {
-			tags = wave3MediaJoinNamesArray(tArr, "name", 8)
-		}
-		var bullets []string
-		if mbid != "" {
-			bullets = append(bullets, "- **MBID**: "+escapeDeclMarkdownBrackets(mbid))
-		}
-		if listeners != "" {
-			bullets = append(bullets, "- **Listeners**: "+escapeDeclMarkdownBrackets(listeners))
-		}
-		if playcount != "" {
-			bullets = append(bullets, "- **Playcount**: "+escapeDeclMarkdownBrackets(playcount))
-		}
-		if len(tags) > 0 {
-			bullets = append(bullets, "- **Tags**: "+escapeDeclMarkdownBrackets(strings.Join(tags, ", ")))
-		}
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(name), strings.Join(bullets, "\n")}
-		if bio != "" {
-			blocks = append(blocks, "## Biography\n\n"+escapeDeclPlainTextPreservingNewlines(bio))
-		}
-		rec := map[string]any{"name": name}
-		if listeners != "" {
-			rec["listeners"] = listeners
-		}
-		if playcount != "" {
-			rec["playcount"] = playcount
-		}
-		return &DeclarativeFormattedDoc{
-			Title:       name,
-			Description: sliceRunesMax(bio, 260),
-			Markdown:    strings.Join(blocks, "\n\n"),
-			Records:     []map[string]any{rec},
-		}, true
-	}
-
-	for _, k := range []string{"track", "album"} {
-		if sub := wave3MediaNestedMap(obj, k); sub != nil {
-			name := wave3MediaPlain(sub["name"], 200)
-			if name == "" {
-				continue
-			}
-			artist := wave3MediaFirstNonEmpty(wave3MediaPlain(sub["artist"], 160), wave3MediaPlain(wave3MediaNestedMap(sub, "artist")["name"], 160))
-			listeners := wave3MediaPlain(sub["listeners"], 32)
-			playcount := wave3MediaPlain(sub["playcount"], 32)
-			var bullets []string
-			if artist != "" {
-				bullets = append(bullets, "- **Artist**: "+escapeDeclMarkdownBrackets(artist))
-			}
-			if listeners != "" {
-				bullets = append(bullets, "- **Listeners**: "+escapeDeclMarkdownBrackets(listeners))
-			}
-			if playcount != "" {
-				bullets = append(bullets, "- **Playcount**: "+escapeDeclMarkdownBrackets(playcount))
-			}
-			return &DeclarativeFormattedDoc{
-				Title:    name,
-				Author:   artist,
-				Markdown: "# " + escapeDeclMarkdownBrackets(name) + "\n\n" + strings.Join(bullets, "\n"),
-				Records:  []map[string]any{{"title": name, "artist": artist}},
-			}, true
-		}
-	}
-
-	return nil, false
 }
 
 func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {

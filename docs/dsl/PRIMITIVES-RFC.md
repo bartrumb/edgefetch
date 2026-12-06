@@ -1098,7 +1098,39 @@ Remaining differences (in each case the DSL is stricter, or the effect is neglig
 - **Entities:** hrefs with double-encoded entities (`&amp;amp;`) can decode differently.
 - **Conversion count:** level 3 may run up to 6 rich-text conversions where legacy runs 1–5. This affects cost only; the output is the same.
 
-Follow-up: the `usajobs` level-1 JSON-LD vars lack scalar `pathTypes`, so the DSL reads an array-valued `title` or `name` where legacy reads `""`. This route adds `pathTypes: [string, number, bool]` to its copy; the `usajobs` route is unchanged here.
+Follow-up (done in batch 13): the `usajobs` level-1 JSON-LD vars lacked scalar `pathTypes`, so the DSL read an array-valued `title` or `name` where legacy read `""`. This route added `pathTypes: [string, number, bool]` to its copy. Batch 13 adds the same `pathTypes` to the `usajobs` copy (title, name, organization name, location parts, remote flag, salary fields, employment-type elements, dates, URL and description), pinned by `TestUSAJobsJSONLDScalarPathTypes`. The goldens are unchanged because no fixture carries a non-scalar value there.
+
+### Batch 13 survey: the Shopify / WooCommerce commerce cluster (not migrated)
+
+Batch 13 targeted the five `commerceMode` twins (`shopify_catalog_page`, `woocommerce_catalog_page`, `shopify_product`, `shopify_product_js`, `woocommerce_product`) and the `shopify_html` / `woocommerce_html` HTML routes. None of them moved. No primitive was added, because a byte-identical migration would change production output.
+
+**Blocker: two Go formatters serve the same manifest routes.**
+
+- The Go node formats these twins with `formatCommerceTwinGo` (`internal/extract/declarative.go`). It renders a thin table (catalog: Product / Vendor / Type / Updated; WooCommerce list: Product / SKU) and emits no records.
+- The hub formats the same routes with the `internal/catalog` formatters through WASM (`commerce_format_shopify_feed`, `commerce_format_wc_list`, `commerce_format_wc_product`, `commerce_enrich_shopify_json`). The hub's `formatCommerceTwinDoc` picks them whenever `resolve_twin` reports a `commerceMode`. Their output has SKUs, prices, pagination bullets and typed `CatalogRecord` records with variant objects.
+- A `dsl: 2` route removes the `commerceMode`, so the hub would run the DSL spec instead. A spec that is byte-identical to the Go goldens (`TestDSLV2MigrationGolden` runs `formatCommerceTwinGo`) would drop the hub's records, SKUs and prices. Hub tests such as e2e-expansion `F02.1`–`F02.5` and `F03.*` pin that hub output. A spec that matches the hub instead is not byte-identical to the Go goldens, and it needs record values that are arrays of objects (the deferred P1 `type: objects`).
+
+Someone has to choose the canonical output first: the `internal/catalog` formatters, or `formatCommerceTwinGo`. The same URL can give different Markdown today, depending on whether a worker node or the Worker formats it. After that choice, the Go side can drop the other formatter, and the migration can follow. The HTML routes also emit `variants` / `options` object arrays in their records (`enrichShopifyProductFromObjectDeclHTML`, `extractWooCommerceProductHTMLDeclHTML`), so they need P1 `type: objects` as well.
+
+**The classifier tags for these entry points are stale.** Read against `formatCommerceTwinGo`, each tag maps to something narrower:
+
+| Tag | What the Go code does | Expressible with |
+| --- | --- | --- |
+| `date-format` | `sanitizeCommerceDateGo` escapes the raw `published_at` / `updated_at` / `date_created` text (64 runes); no date is parsed or reformatted. | Inline Markdown escaping (below). |
+| `lookup-switch` | The character `switch` in `escapeCommerceTextGo` / `formatCommerceSKUSpanGo`. | Inline Markdown escaping and a code-span writer (below). |
+| `array-dedupe-merge` | `collectSafeCommerceImagesGo` dedupes images, but only the first safe image is rendered. | P4 `each` without `join` (first non-empty). |
+| `string-split-join` | Comma-separated `tags` strings, at most 30 kept, joined with `", "`. | P33 `regexSplit` + P4 `each`, except that `regexSplit.limit` stops at 64 parts. |
+| `currency-format` | `fmt.Sprintf("$%.2f", f)` for `f >= 0` (`.js` prices divided by 100). There are no currency codes and no grouping. | P2 `math` (`div`, `decimals: 2`) plus a `when` step; `formatCurrency` parses `"$1"` strings, which legacy rejects. |
+
+What a byte-identical twin migration would still need beyond existing primitives:
+
+- An inline Markdown escape step with `escapeCommerceTextGo` semantics. It strips invisible characters, optionally decodes entities, collapses only the ASCII and line-separator whitespace runes, and neutralizes links. It caps at N UTF-16 units, escapes `<` `[` `]` `` ` `` and position-dependent `#` / `>` / `-*+=`, and escapes bare `//` URLs. The closest existing step is P29 `plainField`, which strips tags and decodes entities unconditionally. The natural design is a table of `plainField` profiles (`schema`, `markdownInline`, `markdownInlineHTML`, `codeSpan`) behind the existing `SanitizePlainField` hook pattern.
+- A CommonMark code-span writer for SKUs: a fence one longer than the longest backtick run, padded when the value starts or ends with a backtick or space. Today's column `code: true` rewrites backticks to `'` instead.
+- An H1 that keeps pre-escaped text. The emitter always runs `escapeMarkdownBrackets` on the heading, which would turn an escaped `\[` into `\\[`. An opt-in `emit.headingEscape: inline` could expand the heading like bullet templates, so `markdownFormatted` vars stay verbatim.
+- An empty-table placeholder line ("No products returned on this page.").
+- Raw-index caps that count non-object elements (`i >= 120`, `i >= 60`), which section `limit` does not.
+
+The Shopify catalog-page `fetchURL` check (section 5) turns out to be static per route. Route 4 (`/collections/<handle>` → `products.json?limit=50`) always rejects an empty `products` list, and route 1 never does. A `guard.rejectWhen` with `lenEq: 0` on route 4 expresses it, and a legacy-mode dispatcher can keep the check as a thin Go preamble.
 
 ---
 
@@ -1144,7 +1176,7 @@ Complexity is a 1–5 estimate of engine code plus validation, schema and fuzz s
 | `FormatWordPressRestPostJSON`: prompt-injection side channel only | Security plumbing outside extraction. |
 | `formatAEMModelJSON`, `wave3DevFormatWebCompatJSON` (BCD branch) | Recursive tree walks emitting document-order output. Revisit only if P12 `flattenTree` lands and proves sufficient. |
 | `wave3GTINExtractProp65WarningsHTML`, `wave3EduExtractFinalsiteHTML`, `wave3EduExtractEdlioThrillshareHTML` | Fuzzy header-substring mapping and best-heading heuristics. Exact parity needs the Go heuristics; P7 would change output. |
-| Shopify catalog-page `fetchURL` check | Depends on fetch metadata the DSL does not receive. |
+| Shopify catalog-page `fetchURL` check | Depends on fetch metadata the DSL does not receive. It is static per adapter route, though (see the batch 13 survey in section 3); the real blocker for the commerce twins is the Go/hub formatter split described there. |
 
 ### Rejected as site-specific primitives in disguise
 

@@ -223,7 +223,13 @@ func ResolveAllEntryPoints(idx *CodebaseIndex) (*ManifestResolutionResult, error
 				Uses:    m.Uses,
 			})
 		}
-		routes = append(routes, m.Routes...)
+		for _, r := range m.Routes {
+			// PRIMITIVES-RFC P35: a route that sets none of extract, dslV2 or uses runs the manifest's shared dslV2.
+			if m.DSLV2 != nil && m.Match == nil && r.DSLV2 == nil && r.Uses == "" && r.Extract == (rawExtract{}) {
+				r.DSLV2 = m.DSLV2
+			}
+			routes = append(routes, r)
+		}
 
 		adapterUsedGo := false
 		var pureModes []string

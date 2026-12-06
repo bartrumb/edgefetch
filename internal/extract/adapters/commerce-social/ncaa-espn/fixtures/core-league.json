@@ -1,0 +1,43 @@
+{
+  "adapterId": "ncaa-espn",
+  "mode": "twin",
+  "inputUrl": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl",
+  "expectedFetchUrl": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl",
+  "mockPayload": "{\"$ref\":\"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl?lang=en&region=us\",\"id\":\"28\",\"guid\":\"abc\",\"uid\":\"s:20~l:28\",\"name\":\"National Football League\",\"displayName\":\"National Football League\",\"abbreviation\":\"NFL\",\"shortName\":\"NFL\",\"slug\":\"nfl\",\"isTournament\":false,\"season\":{\"$ref\":\"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026?lang=en&region=us\",\"year\":2026,\"startDate\":\"2026-07-31T07:00Z\",\"displayName\":\"2026-27\"},\"status\":{\"$ref\":\"http://sports.core.api.espn.com/v2/sports/football/leagues/nfl/status\"}}",
+  "expectTitleIncludes": "National Football League",
+  "expectMarkdownIncludes": [
+    "**Abbreviation**: NFL",
+    "**ID**: 28",
+    "**Season**: 2026-27"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\":{\"code\":404,\"message\":\"Not found\"}}"
+    },
+    {
+      "name": "status-404",
+      "payload": "{\"status\":404,\"name\":\"National Football League\",\"displayName\":\"National Football League\"}"
+    },
+    {
+      "name": "status-string-500",
+      "payload": "{\"status\":\"Error 500: upstream\",\"displayName\":\"National Football League\"}"
+    },
+    {
+      "name": "code-403",
+      "payload": "{\"code\":403,\"displayName\":\"National Football League\"}"
+    },
+    {
+      "name": "message-envelope",
+      "payload": "{\"message\":\"Resource not found\",\"detail\":\"missing\"}"
+    },
+    {
+      "name": "empty-object",
+      "payload": "{}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[{\"displayName\":\"National Football League\"}]"
+    }
+  ]
+}

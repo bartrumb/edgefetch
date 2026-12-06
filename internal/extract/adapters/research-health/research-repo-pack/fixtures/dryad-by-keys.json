@@ -1,0 +1,12 @@
+{
+  "adapterId": "research-repo-pack",
+  "mode": "twin",
+  "inputUrl": "https://api.osf.io/v2/nodes/dryad1/",
+  "expectedFetchUrl": "https://api.osf.io/v2/nodes/dryad1/",
+  "mockPayload": "{\"identifier\":\"doi:bad\",\"versionNumber\":3,\"title\":\"Dryad Keyed Dataset\",\"publicationDate\":\"2024/13/40\",\"license\":\"\"}",
+  "expectTitleIncludes": "Dryad Keyed Dataset",
+  "expectMarkdownIncludes": [
+    "Dryad",
+    "2024"
+  ]
+}

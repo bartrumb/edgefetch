@@ -2,7 +2,6 @@ package extract
 
 import (
 	"fmt"
-	"math"
 	"net/url"
 	"slices"
 	"sort"
@@ -93,26 +92,6 @@ func normalizeISODateWave2a(raw string) string {
 		}
 	}
 	return ""
-}
-
-func normalizePriceWave2a(v any) (float64, string, bool) {
-	if f, ok := jsonValueToFloat(v); ok {
-		if !math.IsNaN(f) && !math.IsInf(f, 0) && f >= 0 {
-			return f, strconv.FormatFloat(f, 'f', 2, 64), true
-		}
-		return 0, "", false
-	}
-	s := strings.TrimSpace(jsonScalarToString(v))
-	if s == "" {
-		return 0, "", false
-	}
-	clean := strings.TrimSpace(strings.TrimLeft(s, "$€£¥"))
-	clean = strings.ReplaceAll(clean, ",", "")
-	f, err := strconv.ParseFloat(clean, 64)
-	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f < 0 {
-		return 0, "", false
-	}
-	return f, SanitizeSchemaPlainField(s, 40), true
 }
 
 func wave2aBoolPtr(b bool) *bool {
@@ -232,6 +211,11 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// DSL v2 batch 19: the six headless-cms-delivery twin routes share one pure-data dslV2 spec. The mode name
 		// stays for the platform twin (`json:headless_cms_doc`) and packs that still say `uses: legacy/headless_cms_doc`.
 		return formatAdapterDSLV2CompanionJSON("headless-cms-delivery", rawBytes, origURL)
+	case "small_search":
+		// DSL v2 batch 20: the four small-search twin routes inherit one shared pure-data dslV2 spec (PRIMITIVES-RFC
+		// P35). The mode name stays for the platform twin (`json:small_search`) and packs that still say
+		// `uses: legacy/small_search`.
+		return formatAdapterDSLV2CompanionJSON("small-search", rawBytes, origURL)
 	default:
 		return formatWave2bJSONMode(mode, parsed, params, origURL)
 	}

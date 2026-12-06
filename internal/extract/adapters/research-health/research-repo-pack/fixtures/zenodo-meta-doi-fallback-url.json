@@ -1,0 +1,12 @@
+{
+  "adapterId": "research-repo-pack",
+  "mode": "twin",
+  "inputUrl": "https://www.zenodo.org/api/records/1001",
+  "expectedFetchUrl": "https://www.zenodo.org/api/records/1001",
+  "mockPayload": "{\"id\":1001,\"metadata\":{\"title\":\"Zenodo Software Release\",\"doi\":\"doi:10.5281/zenodo.1001\",\"publication_date\":\"2024-03\",\"description\":\"Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data.\",\"creators\":[{\"name\":\"Author 1\"},{\"name\":\"Author 2\"},{\"name\":\"Author 3\"},{\"name\":\"Author 4\"},{\"name\":\"Author 5\"},{\"name\":\"Author 6\"},{\"name\":\"Author 7\"},{\"name\":\"Author 8\"},{\"name\":\"Author 9\"},{\"name\":\"Author 10\"},{\"name\":\"Author 11\"},{\"name\":\"Author 12\"},{\"name\":\"Author 13\"},{\"name\":\"Author 14\"},{\"name\":\"Author 15\"},{\"name\":\"Author 16\"},{\"name\":\"Author 17\"},{\"name\":\"Author 18\"}],\"license\":{\"id\":42},\"keywords\":\"not-an-array\"},\"files\":[]}",
+  "expectTitleIncludes": "Zenodo Software Release",
+  "expectMarkdownIncludes": [
+    "Author 16",
+    "https://zenodo.org/records/1001"
+  ]
+}

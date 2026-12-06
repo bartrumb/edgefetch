@@ -1,0 +1,12 @@
+{
+  "adapterId": "research-repo-pack",
+  "mode": "twin",
+  "inputUrl": "https://api.osf.io/v2/nodes/abc12/",
+  "expectedFetchUrl": "https://api.osf.io/v2/nodes/abc12/",
+  "mockPayload": "{\"data\":{\"id\":\"abc12\",\"type\":\"nodes\",\"attributes\":{\"title\":\"OSF Fallback\",\"date_modified\":\"2021-06-07T08:09:10.123456\"},\"links\":{\"html\":\"http://insecure.example/x\"}}}",
+  "expectTitleIncludes": "OSF Fallback",
+  "expectMarkdownIncludes": [
+    "https://osf.io/abc12/",
+    "2021-06-07"
+  ]
+}

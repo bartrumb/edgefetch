@@ -1636,6 +1636,138 @@ Throwaway differential (not committed), run against a copy of the deleted format
   - **Strapi `attributes` with a `documentId` and an id that sanitizes to empty** (50): for example `"id": "<div></div>"` or a missing id. Legacy's v4 test failed on the sanitized id, so it fell through to v5 and read `data`. The merged variant reads `attributes`, so the title and body come from `attributes`. A real Strapi v4 response always has a numeric `id`, and v5 has no `attributes`.
   - **URL paths with more than 64 segments** (4): `regexSplit`'s limit stops before the last segments, so the slug title comes from a different segment.
 
+### P35. Shared route spec: one top-level `dslV2` inherited by `routes[]`
+
+> **Implemented** (batch 20). Go: `internal/extract/shared_route_spec.go`, `scanLazySpecOnce` in `pack_loader.go`, `dsl.DecodeAuthoredSpec`. Hub: `manifestSharesRouteDslV2` / `routeInheritsSharedDslV2` in `compile-manifests.mjs`, schema in `adapter-schema-and-docs.mjs`.
+
+**Problem.** Batch 19 hit the signed-pack template-literal cap (`MaxPackManifestLiteralBytes`, 2,048 bytes per manifest). The cap counted three copies that are not real bytes:
+
+- every route carried its own copy of the same `dslV2` spec;
+- P10 `defaults` were counted after being merged into every variant;
+- a pure-static var was re-counted on every `{ref}`, across all those copies.
+
+`congress_gov_json` (9 routes, 7 shapes) needed about 3.6 KiB that way. The cap is a security control, so it stays at 2,048. What changed is what it counts, and how routes share a spec.
+
+**Shape.** No new key. A manifest that has `routes[]` and a top-level `dslV2`, and none of the single-route `match`, `twin`, `extract`, `uses`, `params` or `justification`, holds its routes' shared spec:
+
+```yaml
+dsl: 2
+dslV2:            # one definition; may use defaults + variants as usual
+  defaults: { ... }
+  variants: [ ... ]
+routes:
+  - match: { ... }
+    twin: { ... }   # no extract / dslV2 / uses: inherits the top-level dslV2
+  - match: { ... }
+    twin: { ... }
+    uses: legacy/some_mode   # keeps its own implementation
+```
+
+- A route that sets none of `extract`, `dslV2` or `uses` inherits the spec whole. A route that sets one keeps it; nothing is merged field by field.
+- The shared spec needs `dsl: 2`, and at least one route must inherit it (a dead spec is an error).
+- A route that inherits cannot carry `params` or `justification` (they still require `uses`).
+
+**Closest primitive: P10 `defaults`.** P10 lets the branches of one spec inherit what they do not set. P35 applies the same rule one level up, so the routes of one manifest inherit the spec they do not set. It reuses a key that already exists (the single-route shorthand's top-level `dslV2`) and the shorthand's meaning is unchanged. Alternatives considered:
+
+- **A named spec map plus a route reference** (`dslV2Specs` + `dslV2Ref`): new syntax, and references would need resolution, recursion and fan-out bounds. One shared spec per manifest has been enough: when routes need different shapes, `variants` with `urlPathPrefix` or payload predicates dispatch inside the one spec. A map stays an extension point.
+- **Only fixing the count** (dedupe identical copies): the copies would stay in YAML and `compiled.json` (`headless-cms-delivery` carries six identical copies), and a one-byte edit to one copy would double the count. The count does dedupe identical copies as well, so packs that inline them are not penalised.
+- **YAML anchors:** disabled on purpose (`maxAliasCount: 0`, no merge keys) in both the hub parser and `ParseDeclarativeYAMLManifest`.
+- **A manifest-level `defaults`:** routes would still repeat their `variants`, which hold most of a multi-shape spec.
+
+**Counting (`ValidatePackTemplates`, `PACKS-RFC` §2.3).** The cap is unchanged. Bytes are counted on the spec as authored:
+
+- Each distinct `dslV2` definition in a manifest is scanned once. The key is its authored JSON, so inherited routes (same pointer) and identical copies count once. Routes with different specs still add up.
+- The spec is decoded with `dsl.DecodeAuthoredSpec`, which keeps its `defaults` block unmerged. The block's literals count once, and its vars are in scope for every branch, so repeated `{ref}`s to them still count.
+- The merged spec (what the runtime runs) is then scanned again with counting off. That keeps every injection check on each branch, including a phrase split across a `defaults` var and a branch var.
+- A nested spec with its own `defaults` is still merged before counting, so it is over-counted, never under-counted.
+
+On the current bundle the largest drops are `headless-cms-delivery` (1,549 → 154 bytes), `college-scorecard` (1,606 → 290), `enterprise-ats-full` (1,985 → 777) and `uspto-tsdr` (2,024 → 977; it was 24 bytes under the cap).
+
+**Where it runs.**
+
+- **Go parser and validator:** `validateManifestRulesGo` checks the rules and points every inheriting route at the shared `*dsl.LazySpec`. `registerManifestInRegistry` does the same for the embedded bundle, which is registered without validation. Resolution is idempotent and copies `routes` before the first write, so it never writes through to a caller's slice. The shared spec is validated once, not once per route.
+- **Hub compiler and schema:** `compile-manifests.mjs` mirrors the rules with the same messages (`SHARED_ROUTE_DSLV2_ERRORS`). In `adapter.schema.json`, `RouteSpec` gains a fourth `oneOf` branch (no implementation), and the manifest requires `dslV2` + `dsl: 2` when a route has no implementation, and at least one such route when `dslV2` sits next to `routes`. Generated READMEs mark inheriting routes "shared `dslV2`". `adapterinv` labels them `dsl_v2`. The Worker passes manifests to WASM, so it needs no change. The WASM `validate_manifest` op returns the manifest with inheriting routes unresolved (`SharedRouteDSLV2AsAuthored`). Otherwise each route would carry a marshalled copy of the shared spec, and the `validate_manifest_set` round trip over the full bundle would exceed the 4 MiB edge WASM input budget.
+- **Pack verifier:** `ValidatePackTemplates` runs before `ValidateDeclarativeManifests`, on unresolved routes. It scans the top-level `dslV2` once, whether it is the shorthand's or the shared spec.
+
+**Validation and tests.**
+
+- `internal/extract/testdata/shared_route_spec_validation_cases.json` (7 cases) drives both `TestSharedRouteSpecValidationCases` and `hub/test/adapter-shared-route-spec.test.ts`. The hub test also checks its messages against the Go constants.
+- Regression (`TestPackTemplateLiteralCapCountsAuthoredBytes`): a 9-route, 7-variant shared spec with 1,598 authored bytes (25,074 when expanded) passes. 2,118 authored bytes fail. Two different specs whose sum is over the cap fail. Static-var amplification from a `defaults` block still fails. A split injection across a defaults var and a branch var still fails.
+- Pack verifier: `TestSharedRouteSpecPackCountsAuthoredLiterals` (Go `BuildUnsignedPack` → sign → `VerifyAndLoadAdapterPack`, then format through two inheriting routes) and hub `PACKS-6` (WebCrypto + WASM) activate the same 1,598-byte pack and reject the 2,118-byte one.
+
+**Bounds.**
+
+- Inheritance is one pointer assignment per route, done once. A spec cannot refer to another spec or to a route, so there is nothing to recurse into, and the fan-out is the route count. Routes share one `LazySpec`, so there is one decoded copy in memory, not one per route.
+- `DecodeAuthoredSpec` only reads what is written and never expands its input. The merged decode keeps its 1 MiB `MaxDefaultsExpandedBytes` cap.
+- `FuzzSharedRouteSpecLiteralCap` (1–32 routes, 1–8 variants, literals up to 256 bytes) checks three things. The count is exactly the authored bytes. It is the same for 1 route, N inheriting routes and N identical copies. Resolution only ever assigns the manifest's own spec and is idempotent. `FuzzDecodeAuthoredSpec` checks that the authored decode never panics or grows, and equals the runtime decode when there is no `defaults`. Locally: `FuzzSharedRouteSpecLiteralCap` ran for 60 s and `FuzzDecodeAuthoredSpec` for 8.5M execs, both clean.
+
+#### Extension points
+
+- **Several shared specs in one manifest:** a `dslV2Specs` map with a route-level reference. A reference must name a map entry, never another reference, so it cannot recurse. Count each entry once with the same authored key.
+- **`htmlRoutes`:** they do not inherit today (each needs `mode: dsl_v2` and its own `dslV2`). The same rule could apply to `mode: dsl_v2` routes without a spec. The counter already dedupes identical HTML specs.
+- **Re-marshalled manifests:** `LazySpec.MarshalJSON` emits the merged spec (pinned by `lazy_test.go`). A pack built by re-marshalling decoded manifests would carry merged `defaults` and be counted that way. Packs are built from `compiled.json` bytes (`cmd/adapterpack`), so this does not arise today. Emitting `AuthoredJSON` instead is the fix if it ever does.
+- **Nested `defaults`:** counted after merging (over-counts). `DecodeAuthoredSpec` could recurse into branches if a spec ever needs it.
+
+### Batch 20: route-dense jsonMode entry points on P35
+
+> **Implemented** (batch 20). Five entry points, 22 twin routes; no primitive was added beyond P35. Distinct Go entry points 462 → 457; combined pure-data routes 514 → 536 of 1,121 (45.85% → 47.81%; CI `--min-pure-data-pct=47.8`).
+
+Every route of each manifest below now carries only `match` + `twin` and inherits one top-level `dslV2` (P35). The HTML routes keep their legacy modes. For each entry point, legacy goldens were committed first, then `TestDSLV2MigrationGolden` was made byte-identical. Each legacy mode name still dispatches to the spec through `formatAdapterDSLV2CompanionJSON` and has a row in `TestMigratedLegacyModeNamesStayCompiledIn`. Each legacy formatter is deleted. `TestAllPureDataRoutesV1ToV2ByteIdentical` (`twinRoutesLikeInventory`) now resolves inherited routes the way `cmd/adapterinv` and the registry do.
+
+- **`research_repo_pack_json`** (5 routes: Zenodo, api.figshare.com, figshare.com, Dryad, OSF).
+  - Six variants for five shapes, in legacy order. Zenodo and Dryad each have a `urlContains` form and a payload-key form.
+  - OSF matches `data.type` "nodes" after whitespace, `\p{Cf}` and tags.
+  - P10 `defaults` hold:
+    - the wave3 scholarly error guard;
+    - the DOI normaliser: a prefix strip, then a match on `^10\.\d{4,9}/\S+$`;
+    - the date normaliser: eight anchored month/day-range replaces plus a leading ISO capture, with no `formatDate`;
+    - a 260-character description `sliceMax`, bullets and record.
+  - `defaults` declares every per-variant var empty. Otherwise an undeclared var name falls back to the root payload key of the same name.
+- **`discogs_json`** (5 routes: api.discogs.com and the www release / master / artist / label pages).
+  - Two variants: a `results` array (search table; `failIfEmptyRows`; `keepEmptyRecordFields`), else the entity page.
+  - Artists, genres, styles and labels use P4 `each` with `dedupe`/`limit`. Labels use `joinNonEmpty`.
+  - Legacy `wave3MediaPlain` decoded entities once more before the plain-field pass, so the spec uses `stripTags` + `plainField`. `plainField` alone keeps `&lt;x&gt;`.
+- **`ncaa_espn_json`** (4 routes: ESPN core / site APIs, data.ncaa.com).
+  - An error-envelope variant with `guard: {never: true}`.
+  - A scoreboard variant: P20 `limitAfterRequire`, `failIfEmptyRows`, `pagination.totalPath`.
+  - A standings variant: P6 `unnest` with `parentFields`. It hands off to the entity fallback through P27 `guard.fallbackUnlessVars`.
+  - An entity fallback. `format: raw_scalar` keeps the JSON number spelling.
+- **`regulations_gov_json`** (4 routes: API v4 and the web document / docket / comment pages).
+  - Three variants on `data`: object, empty array, non-empty array.
+  - `defaults` hold the wave2c error guard, the `meta.totalElements` total and the pagination.
+  - The list uses `limit: 25` + `limitAfterRequire` + `requireItemVar`. Attachments use `each` for the markdown and a `[*]` fan-out for links.
+- **`small_search`** (4 routes: Searchanise, Doofinder v5/v6, Findify, Nosto).
+  - Six first-match variants pick only the hit collection, an engine tag and the totals. One row builder in `defaults` serves every engine through `when` steps gated on the tag.
+  - Prices use P34 `toInt mode: truncate`, P29 `plainField` and `math`. Slugs use P33 `regexSplit`.
+
+**Differentials** (throwaway, ≥ 20,000 payloads per entry point, never committed). Payloads per entry point: research 24,000; discogs 25,000; ncaa 25,000 + 25,000 realistic; regulations 25,000; small_search 30,000.
+
+Every mismatch fell into a class. The accepted classes were:
+
+- stricter `javascript:` dropping;
+- kept `&gt;` in the H1;
+- the `](` neutralizer;
+- URLs with spaces dropped;
+- int clamp / overflow omission;
+- JSON `null` read as absent;
+- host case canonicalization (batch 15);
+- paths over 64 segments (batch 19);
+- the Stage 3 record and cell sanitizers (escaped `<`, collapsed whitespace, invisible characters, the 180-rune cell cap).
+
+New classes, all from synthetic inputs and none from production traces:
+
+- **URLs with unsafe characters dropped** (research 80, discogs 580). This extends the spaces class to `( ) [ ] < >`, backtick, CR/LF and protocol-relative URLs (regulations 105). Legacy percent-encoded or upgraded these; `resolveUrl` drops them. Research then uses the repository URL template as the record link.
+- **Host / port canonicalization** (research 16, regulations 124, small_search 144). Legacy lowercased the host and stripped `:443`; `resolveUrl` keeps the URL as written.
+- **Backtick in a code-span id or DOI** (research 5). The DSL writes `'`; legacy broke the span.
+- **Empty-string object key in `genres` / `styles`** (discogs 545). Legacy read an object element's `""` key; the DSL reads string elements only. The real API returns string arrays.
+- **Array-valued `fileUrl`** (regulations 44). The `[*]` fan-out flattens it and gates each element through the https and `resolveUrl` checks. Legacy ignored it.
+- **Truncated flag at the 25-item cap.** Regulations: legacy set `truncated` at the cap even when the total was ≤ 25; the DSL sets it only when total > returned. Small_search: 1 case of null-only overflow rows.
+- **`small_search` prices.** "-0" is normalized to "0.00" (121). A numeral over the 64-byte `math` operand cap shows "-" in the cell, though the record price is kept (115). Duplicate item URLs are deduped in `links` (31).
+
+**Left in Go.**
+- `lemmy_json`: comment records keep raw multi-line Markdown, and every record string passes the single-line Stage 3 invariant. It joins `threads_api_json` and `beehiiv_api_json` in waiting for a reviewed multi-line record text type.
+- `congress_gov_json` (9 routes): not migrated in this batch.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

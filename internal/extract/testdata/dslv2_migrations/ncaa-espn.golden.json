@@ -1,0 +1,506 @@
+[
+  {
+    "fixture": "core-league.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "National Football League",
+      "markdown": "# National Football League\n\n- **Abbreviation**: NFL\n- **ID**: 28\n- **Slug**: nfl\n- **Season**: 2026-27",
+      "records": [
+        {
+          "abbreviation": "NFL",
+          "id": "28",
+          "name": "National Football League",
+          "season": "2026",
+          "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "core-league.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "core-league.json",
+    "case": "negative:status-404",
+    "ok": false
+  },
+  {
+    "fixture": "core-league.json",
+    "case": "negative:status-string-500",
+    "ok": false
+  },
+  {
+    "fixture": "core-league.json",
+    "case": "negative:code-403",
+    "ok": false
+  },
+  {
+    "fixture": "core-league.json",
+    "case": "negative:message-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "core-league.json",
+    "case": "negative:empty-object",
+    "ok": false
+  },
+  {
+    "fixture": "core-league.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "core-team.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Kansas City Chiefs",
+      "markdown": "# Kansas City Chiefs\n\n- **Abbreviation**: KC\n- **ID**: 12\n- **Slug**: kansas-city-chiefs",
+      "records": [
+        {
+          "abbreviation": "KC",
+          "id": "12",
+          "name": "Kansas City Chiefs",
+          "url": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/12"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Free agency tracker: 2026-27 offseason trades and moves",
+      "description": "Tracking every major MLB free-agent signing and offseason trade.",
+      "publishedTime": "2026-11-25T14:00:00Z",
+      "markdown": "# Free agency tracker: 2026-27 offseason trades and moves\n\n- **Publisher**: ESPN\n- **Published**: 2026-11-25T14:00:00Z\n\nTracking every major MLB free-agent signing and offseason trade.\n\nTracking every major MLB free-agent signing and offseason trade across the league.",
+      "records": [
+        {
+          "author": "",
+          "publishedTime": "2026-11-25T14:00:00Z",
+          "publisher": "ESPN",
+          "title": "Free agency tracker: 2026-27 offseason trades and moves",
+          "url": "https://www.espn.com/mlb/story/_/id/50328768/free-agency-tracker-offseason-trades-moves-2026-2027"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell-no-jsonld",
+    "ok": false
+  },
+  {
+    "fixture": "ncaa-cas-entity.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NCAA FBS Football",
+      "markdown": "# NCAA FBS Football\n\n- **Season**: 2026",
+      "records": [
+        {
+          "name": "NCAA FBS Football",
+          "season": "2026",
+          "url": "https://data.ncaa.com/cas/sports/football/fbs/2026/summary.json"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "scoreboard-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NCAAF",
+      "markdown": "# NCAAF\n\n| Game | Date | Status |\n|---|---|---|\n| Team Z0 @ Team A0 | 2026-11-29T12:00Z | Final |\n| Team Y1 @ Team B1 | 2026-11-29T13:00Z | In Progress |\n| Team W3 @ Team D3 | 2026-11-29T15:00Z | Final |\n| Team V4 @ Team E4 | 2026-11-29T16:00Z | In Progress |\n| Team T6 @ Team G6 | 2026-11-29T18:00Z | Final |\n| Bowl / Semifinal | 2026-11-29T19:00Z | In Progress |\n| Team R8 @ Team I8 | 2026-11-29T20:00Z | Halftime |\n| Team Q9 @ Team J9 | 2026-11-29T21:00Z | Final |\n| Team P10 @ Team K10 | 2026-11-29T12:00Z | In Progress |\n| Team O11 @ Team L11 | 2026-11-29T13:00Z | Halftime |\n| Team N12 @ Team M12 | 2026-11-29T14:00Z | Final |\n| Team M13 @ Team N13 | 2026-11-29T15:00Z | In Progress |\n| Team L14 @ Team O14 | 2026-11-29T16:00Z | Halftime |\n| Team K15 @ Team P15 | 2026-11-29T17:00Z | Final |\n| Team J16 @ Team Q16 | 2026-11-29T18:00Z | In Progress |\n| Team I17 @ Team R17 | 2026-11-29T19:00Z | Halftime |\n| Team H18 @ Team S18 | 2026-11-29T20:00Z | Final |\n| Team G19 @ Team T19 | 2026-11-29T21:00Z | In Progress |\n| Team F20 @ Team U20 | 2026-11-29T12:00Z | Halftime |\n| Team E21 @ Team V21 | 2026-11-29T13:00Z | Final |\n| Team D22 @ Team W22 | 2026-11-29T14:00Z | In Progress |\n| Team C23 @ Team X23 | 2026-11-29T15:00Z | Halftime |\n| Team B24 @ Team Y24 | 2026-11-29T16:00Z | Final |\n| Team A25 @ Team Z25 | 2026-11-29T17:00Z | In Progress |\n| Team Z26 @ Team A26 | 2026-11-29T18:00Z | Halftime |",
+      "records": [
+        {
+          "date": "2026-11-29T12:00Z",
+          "id": "401780000",
+          "name": "Team Z0 @ Team A0",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-29T13:00Z",
+          "id": "401780001",
+          "name": "Team Y1 @ Team B1",
+          "status": "In Progress"
+        },
+        {
+          "date": "2026-11-29T15:00Z",
+          "id": "401780003",
+          "name": "Team W3 @ Team D3",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-29T16:00Z",
+          "id": "401780004",
+          "name": "Team V4 @ Team E4",
+          "status": "In Progress"
+        },
+        {
+          "date": "2026-11-29T18:00Z",
+          "id": "401780006",
+          "name": "Team T6 @ Team G6",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-29T19:00Z",
+          "id": "401780007",
+          "name": "Bowl | Semifinal",
+          "status": "In Progress"
+        },
+        {
+          "date": "2026-11-29T20:00Z",
+          "id": "401780008",
+          "name": "Team R8 @ Team I8",
+          "status": "Halftime"
+        },
+        {
+          "date": "2026-11-29T21:00Z",
+          "id": "401780009",
+          "name": "Team Q9 @ Team J9",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-29T12:00Z",
+          "id": "401780010",
+          "name": "Team P10 @ Team K10",
+          "status": "In Progress"
+        },
+        {
+          "date": "2026-11-29T13:00Z",
+          "id": "401780011",
+          "name": "Team O11 @ Team L11",
+          "status": "Halftime"
+        },
+        {
+          "date": "2026-11-29T14:00Z",
+          "id": "401780012",
+          "name": "Team N12 @ Team M12",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-29T15:00Z",
+          "id": "401780013",
+          "name": "Team M13 @ Team N13",
+          "status": "In Progress"
+        },
+        {
+          "date": "2026-11-29T16:00Z",
+          "id": "401780014",
+          "name": "Team L14 @ Team O14",
+          "status": "Halftime"
+        },
+        {
+          "date": "2026-11-29T17:00Z",
+          "id": "401780015",
+          "name": "Team K15 @ Team P15",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-29T18:00Z",
+          "id": "401780016",
+          "name": "Team J16 @ Team Q16",
+          "status": "In Progress"
+        },
+        {
+          "date": "2026-11-29T19:00Z",
+          "id": "401780017",
+          "name": "Team I17 @ Team R17",
+          "status": "Halftime"
+        },
+        {
+          "date": "2026-11-29T20:00Z",
+          "id": "401780018",
+          "name": "Team H18 @ Team S18",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-29T21:00Z",
+          "id": "401780019",
+          "name": "Team G19 @ Team T19",
+          "status": "In Progress"
+        },
+        {
+          "date": "2026-11-29T12:00Z",
+          "id": "401780020",
+          "name": "Team F20 @ Team U20",
+          "status": "Halftime"
+        },
+        {
+          "date": "2026-11-29T13:00Z",
+          "id": "401780021",
+          "name": "Team E21 @ Team V21",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-29T14:00Z",
+          "id": "401780022",
+          "name": "Team D22 @ Team W22",
+          "status": "In Progress"
+        },
+        {
+          "date": "2026-11-29T15:00Z",
+          "id": "401780023",
+          "name": "Team C23 @ Team X23",
+          "status": "Halftime"
+        },
+        {
+          "date": "2026-11-29T16:00Z",
+          "id": "401780024",
+          "name": "Team B24 @ Team Y24",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-29T17:00Z",
+          "id": "401780025",
+          "name": "Team A25 @ Team Z25",
+          "status": "In Progress"
+        },
+        {
+          "date": "2026-11-29T18:00Z",
+          "id": "401780026",
+          "name": "Team Z26 @ Team A26",
+          "status": "Halftime"
+        }
+      ],
+      "total": 31,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "National Football League",
+      "markdown": "# National Football League\n\n| Game | Date | Status |\n|---|---|---|\n| NYG @ DAL | 2026-11-26T17:30Z | Final |\n| KC @ DET | 2026-11-26T21:30Z | Final/OT |\n| Green Bay Packers at Philadelphia Eagles | 2026-11-27T01:20Z | Scheduled |\n| BUF @ MIA | 2026-11-30T18:00Z |  |",
+      "records": [
+        {
+          "date": "2026-11-26T17:30Z",
+          "id": "401772001",
+          "name": "NYG @ DAL",
+          "status": "Final"
+        },
+        {
+          "date": "2026-11-26T21:30Z",
+          "id": "401772002",
+          "name": "KC @ DET",
+          "status": "Final/OT"
+        },
+        {
+          "date": "2026-11-27T01:20Z",
+          "id": "401772003",
+          "name": "Green Bay Packers at Philadelphia Eagles",
+          "status": "Scheduled"
+        },
+        {
+          "date": "2026-11-30T18:00Z",
+          "id": "401772004",
+          "name": "BUF @ MIA",
+          "status": ""
+        }
+      ],
+      "total": 4,
+      "returned": 4,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "negative:empty-events",
+    "ok": false
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "negative:events-without-names",
+    "ok": false
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "negative:status-404",
+    "ok": false
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "negative:status-string-500",
+    "ok": false
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "negative:code-403",
+    "ok": false
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "negative:message-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "negative:empty-object",
+    "ok": false
+  },
+  {
+    "fixture": "scoreboard.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "standings-no-teams.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NCAA Division I Men's Basketball",
+      "markdown": "# NCAA Division I Men's Basketball\n\n- **Abbreviation**: D1\n- **ID**: 50\n- **Slug**: mens-college-basketball",
+      "records": [
+        {
+          "abbreviation": "D1",
+          "id": "50",
+          "name": "NCAA Division I Men's Basketball",
+          "url": "https://site.web.api.espn.com/apis/v2/sports/basketball/mens-college-basketball/standings?group=50"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "standings.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "National Football League",
+      "markdown": "# National Football League\n\n| Conference | Team |\n|---|---|\n| American Football Conference | Eastern City 1 Eastern Team 1 |\n| American Football Conference | Eastern Team 2 |\n| American Football Conference | Eastern City 3 Eastern Team 3 |\n| American Football Conference | Eastern City 4 Eastern Team 4 |\n| American Football Conference | Eastern City 5 Eastern Team 5 |\n| American Football Conference | Eastern City 6 Eastern Team 6 |\n| American Football Conference | Eastern City 7 Eastern Team 7 |\n| American Football Conference | Eastern City 8 Eastern Team 8 |\n| American Football Conference | Eastern City 9 Eastern Team 9 |\n| American Football Conference | Eastern City 10 Eastern Team 10 |\n| American Football Conference | Eastern City 11 Eastern Team 11 |\n| American Football Conference | Eastern City 12 Eastern Team 12 |\n| American Football Conference | Eastern City 13 Eastern Team 13 |\n| American Football Conference | Eastern City 14 Eastern Team 14 |\n| American Football Conference | Eastern City 15 Eastern Team 15 |\n| American Football Conference | Eastern City 16 Eastern Team 16 |\n| NFC | Western City 1 Western Team 1 |\n| NFC | Western Team 2 |\n| NFC | Western City 3 Western Team 3 |\n| NFC | Western City 4 Western Team 4 |\n| NFC | Western City 5 Western Team 5 |\n| NFC | Western City 6 Western Team 6 |\n| NFC | Western City 7 Western Team 7 |\n| NFC | Western City 8 Western Team 8 |\n| NFC | Western City 9 Western Team 9 |",
+      "records": [
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 1 Eastern Team 1"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern Team 2"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 3 Eastern Team 3"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 4 Eastern Team 4"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 5 Eastern Team 5"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 6 Eastern Team 6"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 7 Eastern Team 7"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 8 Eastern Team 8"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 9 Eastern Team 9"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 10 Eastern Team 10"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 11 Eastern Team 11"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 12 Eastern Team 12"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 13 Eastern Team 13"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 14 Eastern Team 14"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 15 Eastern Team 15"
+        },
+        {
+          "conference": "American Football Conference",
+          "team": "Eastern City 16 Eastern Team 16"
+        },
+        {
+          "conference": "NFC",
+          "team": "Western City 1 Western Team 1"
+        },
+        {
+          "conference": "NFC",
+          "team": "Western Team 2"
+        },
+        {
+          "conference": "NFC",
+          "team": "Western City 3 Western Team 3"
+        },
+        {
+          "conference": "NFC",
+          "team": "Western City 4 Western Team 4"
+        },
+        {
+          "conference": "NFC",
+          "team": "Western City 5 Western Team 5"
+        },
+        {
+          "conference": "NFC",
+          "team": "Western City 6 Western Team 6"
+        },
+        {
+          "conference": "NFC",
+          "team": "Western City 7 Western Team 7"
+        },
+        {
+          "conference": "NFC",
+          "team": "Western City 8 Western Team 8"
+        },
+        {
+          "conference": "NFC",
+          "team": "Western City 9 Western Team 9"
+        }
+      ],
+      "total": 32,
+      "returned": 25,
+      "truncated": true
+    }
+  }
+]

@@ -197,7 +197,7 @@ func IsWave3ScholarlyJSONMode(mode string) bool {
 		"nih_reporter_json",
 		"nsf_awards_json", // runs the nsf-awards adapter's dslV2 route (PRIMITIVES-RFC P3)
 		"doe_osti_json",
-		"research_repo_pack_json":
+		"research_repo_pack_json": // runs the research-repo-pack adapter's shared dslV2 spec (DSL v2 batch 20)
 		return true
 	default:
 		return false
@@ -341,6 +341,11 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 		// that still say `uses: legacy/orcid_json`.
 		return formatAdapterDSLV2CompanionJSON("orcid", trimmed, origURL)
 	}
+	if mode == "research_repo_pack_json" {
+		// Migrated to the research-repo-pack adapter's shared dslV2 spec (DSL v2 batch 20); the mode name stays for
+		// packs and manifests that still say `uses: legacy/research_repo_pack_json`.
+		return formatAdapterDSLV2CompanionJSON("research-repo-pack", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -363,8 +368,6 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 		doc, handled = wave3ScholarlyFormatNIHReporterJSON(parsed, origURL)
 	case "doe_osti_json":
 		doc, handled = wave3ScholarlyFormatDOEOSTIJSON(parsed, origURL)
-	case "research_repo_pack_json":
-		doc, handled = wave3ScholarlyFormatRepoPackJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -2234,205 +2237,6 @@ func wave3ScholarlyFormatDOEOSTIJSON(parsed any, origURL string) (*DeclarativeFo
 		Records:  recs,
 		Total:    wave3ScholarlyIntPtr(len(recs)),
 		Returned: wave3ScholarlyIntPtr(len(recs)),
-	}, true
-}
-
-// ── #312 Research Repository Pack JSON (Zenodo, Figshare, Dryad, OSF) ───────────────────────────
-
-func wave3ScholarlyFormatRepoPackJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
-		return nil, false
-	}
-
-	var repoName, recID, title, desc, doi, pubDate, license, itemURL string
-	var authors, keywords []string
-	var fileCount int
-
-	lowURL := strings.ToLower(origURL)
-
-	// 1. OSF JSON:API (`data.type == "nodes"`)
-	if dataObj := wave3ScholarlyMapAt(m, "data"); dataObj != nil && wave3ScholarlyPlain(dataObj["type"], 24) == "nodes" {
-		repoName = "OSF"
-		recID = wave3ScholarlyPlain(dataObj["id"], 32)
-		attrs := wave3ScholarlyMapAt(dataObj, "attributes")
-		if attrs == nil {
-			return nil, false
-		}
-		title = wave3ScholarlyPlain(attrs["title"], 280)
-		desc = wave3ScholarlyPlain(attrs["description"], 3500)
-		pubDate = wave3ScholarlyNormalizeDate(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(attrs["date_modified"]), wave3ScholarlyStringVal(attrs["date_created"])))
-		keywords = wave3ScholarlyJoinStrings(attrs["tags"], 10)
-		itemURL = SanitizeSchemaHTTPSURL(wave3ScholarlyStringVal(wave3ScholarlyValAt(dataObj, "links", "html")), origURL)
-		if itemURL == "" && recID != "" {
-			itemURL = "https://osf.io/" + recID + "/"
-		}
-	} else if m["metadata"] != nil && (strings.Contains(lowURL, "zenodo.org") || m["conceptrecid"] != nil || m["recid"] != nil) {
-		// 2. Zenodo record JSON
-		repoName = "Zenodo"
-		recID = wave3ScholarlyPlain(m["id"], 32)
-		meta := wave3ScholarlyMapAt(m, "metadata")
-		if meta == nil {
-			return nil, false
-		}
-		title = wave3ScholarlyPlain(meta["title"], 280)
-		desc = wave3ScholarlyPlain(waveCommonCleanText(wave3ScholarlyStringVal(meta["description"])), 3500)
-		doi = wave3ScholarlyNormalizeDOI(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(m["doi"]), wave3ScholarlyStringVal(meta["doi"])))
-		pubDate = wave3ScholarlyNormalizeDate(wave3ScholarlyStringVal(meta["publication_date"]))
-		license = wave3ScholarlyPlain(wave3ScholarlyValAt(meta, "license", "id"), 64)
-		keywords = wave3ScholarlyJoinStrings(meta["keywords"], 10)
-		if creators, okC := meta["creators"].([]any); okC {
-			for _, cv := range creators {
-				if len(authors) >= 16 {
-					break
-				}
-				if cm, okCM := cv.(map[string]any); okCM {
-					if n := wave3ScholarlyPlain(cm["name"], 100); n != "" {
-						authors = append(authors, n)
-					}
-				}
-			}
-		}
-		if files, okF := m["files"].([]any); okF {
-			fileCount = len(files)
-		}
-		itemURL = SanitizeSchemaHTTPSURL(wave3ScholarlyStringVal(wave3ScholarlyValAt(m, "links", "self_html")), origURL)
-		if itemURL == "" && recID != "" {
-			itemURL = "https://zenodo.org/records/" + recID
-		}
-	} else if strings.Contains(lowURL, "datadryad.org") || m["identifier"] != nil && (m["storageSize"] != nil || m["versionNumber"] != nil) {
-		// 3. Dryad API v2 dataset JSON
-		repoName = "Dryad"
-		recID = wave3ScholarlyPlain(m["id"], 32)
-		title = wave3ScholarlyPlain(m["title"], 280)
-		desc = wave3ScholarlyPlain(waveCommonCleanText(wave3ScholarlyStringVal(m["abstract"])), 3500)
-		doi = wave3ScholarlyNormalizeDOI(wave3ScholarlyStringVal(m["identifier"]))
-		pubDate = wave3ScholarlyNormalizeDate(wave3ScholarlyStringVal(m["publicationDate"]))
-		license = wave3ScholarlyPlain(m["license"], 120)
-		keywords = wave3ScholarlyJoinStrings(m["keywords"], 10)
-		if aArr, okA := m["authors"].([]any); okA {
-			for _, av := range aArr {
-				if len(authors) >= 16 {
-					break
-				}
-				if am, okAM := av.(map[string]any); okAM {
-					full := strings.TrimSpace(wave3ScholarlyPlain(am["firstName"], 50) + " " + wave3ScholarlyPlain(am["lastName"], 50))
-					if full != "" {
-						authors = append(authors, full)
-					}
-				}
-			}
-		}
-		if doi != "" {
-			itemURL = "https://datadryad.org/dataset/doi:" + doi
-		}
-	} else {
-		// 4. Figshare API v2 article JSON
-		repoName = "Figshare"
-		recID = wave3ScholarlyPlain(m["id"], 32)
-		title = wave3ScholarlyPlain(m["title"], 280)
-		desc = wave3ScholarlyPlain(waveCommonCleanText(wave3ScholarlyStringVal(m["description"])), 3500)
-		doi = wave3ScholarlyNormalizeDOI(wave3ScholarlyStringVal(m["doi"]))
-		pubDate = wave3ScholarlyNormalizeDate(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(m["published_date"]), wave3ScholarlyStringVal(m["posted_date"]), wave3ScholarlyStringVal(m["created_date"])))
-		license = wave3ScholarlyPlain(wave3ScholarlyValAt(m, "license", "name"), 80)
-		keywords = wave3ScholarlyJoinStrings(m["tags"], 10)
-		if aArr, okA := m["authors"].([]any); okA {
-			for _, av := range aArr {
-				if len(authors) >= 16 {
-					break
-				}
-				if am, okAM := av.(map[string]any); okAM {
-					if fn := wave3ScholarlyPlain(am["full_name"], 100); fn != "" {
-						authors = append(authors, fn)
-					}
-				}
-			}
-		}
-		if files, okF := m["files"].([]any); okF {
-			fileCount = len(files)
-		}
-		itemURL = SanitizeSchemaHTTPSURL(wave3ScholarlyFirstNonEmpty(wave3ScholarlyStringVal(m["url_public_html"]), wave3ScholarlyStringVal(m["figshare_url"])), origURL)
-	}
-
-	if title == "" {
-		return nil, false
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **Repository**: "+repoName)
-	if recID != "" {
-		bullets = append(bullets, "- **Record ID**: `"+recID+"`")
-	}
-	if doi != "" {
-		bullets = append(bullets, "- **DOI**: `"+doi+"`")
-	}
-	if len(authors) > 0 {
-		bullets = append(bullets, "- **Authors**: "+strings.Join(authors, ", "))
-	}
-	if pubDate != "" {
-		bullets = append(bullets, "- **Published**: "+pubDate)
-	}
-	if license != "" {
-		bullets = append(bullets, "- **License**: "+license)
-	}
-	if fileCount > 0 {
-		bullets = append(bullets, "- **Files**: "+strconv.Itoa(fileCount))
-	}
-	if len(keywords) > 0 {
-		bullets = append(bullets, "- **Keywords**: "+strings.Join(keywords, ", "))
-	}
-	if itemURL != "" {
-		bullets = append(bullets, "- **URL**: "+itemURL)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+desc)
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	wave3ScholarlyAddLink(&links, seen, itemURL, origURL)
-	if doi != "" {
-		wave3ScholarlyAddLink(&links, seen, "https://doi.org/"+doi, origURL)
-	}
-
-	rec := map[string]any{
-		"source":     "research-repo-pack",
-		"repository": repoName,
-		"title":      title,
-	}
-	if recID != "" {
-		rec["id"] = recID
-	}
-	if doi != "" {
-		rec["doi"] = doi
-	}
-	if pubDate != "" {
-		rec["publishedDate"] = pubDate
-	}
-	if license != "" {
-		rec["license"] = license
-	}
-	if len(authors) > 0 {
-		rec["authors"] = authors
-	}
-	if itemURL != "" {
-		rec["url"] = itemURL
-	}
-
-	shortDesc := desc
-	shortDesc = wave3ScholarlyTruncateDesc(shortDesc)
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   shortDesc,
-		Author:        strings.Join(authors, ", "),
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave3ScholarlyIntPtr(1),
-		Returned:      wave3ScholarlyIntPtr(1),
 	}, true
 }
 

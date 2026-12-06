@@ -17,7 +17,7 @@ Extracts JobPosting JSON-LD (including HTML-entity-encoded application/ld&#x2B;j
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `tech-job-boards-jsonld` | hosts: `builtin.com, www.builtin.com, wellfound.com, www.wellfound.com, dice.com, www.dice.com` | `legacy/tech_job_boards_jsonld_html` ([wave2dJobsExtractTechBoardsJSONLDHTML](../../../wave2d_jobs.go#L1432-L1479)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Decodes HTML-entity-encoded script[type='application/ld&#x2B;json'] @graph JobPosting blocks on BuiltIn while rejecting Cloudflare Turnstile and empty Next.js shells. |
+| `html` | `tech-job-boards-jsonld` | hosts: `builtin.com, www.builtin.com, wellfound.com, www.wellfound.com, dice.com, www.dice.com` | `legacy/tech_job_boards_jsonld_html` ([wave2dJobsExtractTechBoardsJSONLDHTML](../../../wave2d_jobs.go#L1351-L1398)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Decodes HTML-entity-encoded script[type='application/ld&#x2B;json'] @graph JobPosting blocks on BuiltIn while rejecting Cloudflare Turnstile and empty Next.js shells. |
 
 ## Fixtures & Testing
 

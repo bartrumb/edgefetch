@@ -5,7 +5,7 @@ NCES IPEDS and Digest of Education Statistics HTML adapter with Urban Institute 
 
 - **ID:** `nces-ipeds`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `nces.ed.gov`, `educationdata.urban.org`
 
@@ -19,11 +19,12 @@ NCES IPEDS and Digest of Education Statistics HTML adapter with Urban Institute 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `nces-ipeds` | hosts: `educationdata.urban.org`, prefix: `/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `nces-ipeds` | hosts: `nces.ed.gov, educationdata.urban.org` | `legacy/nces_ipeds_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1221-L1282)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Urban Institute Education Data API twin); shares wave2cEconExtractSpaGuardedHTML fallback. |
+| `html` | `nces-ipeds` | hosts: `nces.ed.gov, educationdata.urban.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- nces-ipeds

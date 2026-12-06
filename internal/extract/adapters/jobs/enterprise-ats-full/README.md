@@ -25,7 +25,7 @@ Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/sear
 | `twin` | `enterprise-ats-full#twin-2` | host: `*.eightfold.ai`, `/careers`, query: `domain` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `enterprise-ats-full#twin-3` | host: `*.eightfold.ai`, `/careers` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `enterprise-ats-full#twin-4` | host: `*.eightfold.ai`, equals: `/api/pcsx/search` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `enterprise-ats-full` | host: `*.eightfold.ai` \| hosts: `careers.phenom.com, www.phenom.com` \| host: `*.avature.net` \| hosts: `www.avature.net` \| host: `*.csod.com`, prefix: `/ux/ats/careersite/` \| hosts: `www.csod.com`, prefix: `/ux/ats/careersite/` | `legacy/enterprise_ats_full_html` ([wave2dJobsExtractEnterpriseATSHTML](../../../wave2d_jobs.go#L1232-L1428)) | Migrate me: `needs-primitive:hydration-balanced-json` — Normalizes Phenom window.phApp.ddo, Avature portal cards, Cornerstone PascalCase JSON/DOM, and Eightfold JobPosting JSON-LD with universalEngine exclusions. |
+| `html` | `enterprise-ats-full` | host: `*.eightfold.ai` \| hosts: `careers.phenom.com, www.phenom.com` \| host: `*.avature.net` \| hosts: `www.avature.net` \| host: `*.csod.com`, prefix: `/ux/ats/careersite/` \| hosts: `www.csod.com`, prefix: `/ux/ats/careersite/` | `legacy/enterprise_ats_full_html` ([wave2dJobsExtractEnterpriseATSHTML](../../../wave2d_jobs.go#L1151-L1347)) | Migrate me: `needs-primitive:hydration-balanced-json` — Normalizes Phenom window.phApp.ddo, Avature portal cards, Cornerstone PascalCase JSON/DOM, and Eightfold JobPosting JSON-LD with universalEngine exclusions. |
 
 ## Fixtures & Testing
 
@@ -36,11 +36,14 @@ Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/sear
 - [`fixtures/eightfold-job-api-flat.json`](./fixtures/eightfold-job-api-flat.json)
 - [`fixtures/eightfold-job-page-envelope.json`](./fixtures/eightfold-job-page-envelope.json)
 - [`fixtures/html-avature-board.json`](./fixtures/html-avature-board.json)
+- [`fixtures/html-avature-detail-body.json`](./fixtures/html-avature-detail-body.json)
 - [`fixtures/html-avature-jobdetail.json`](./fixtures/html-avature-jobdetail.json)
 - [`fixtures/html-cornerstone-generic.json`](./fixtures/html-cornerstone-generic.json)
+- [`fixtures/html-cornerstone-jsonld-pascal.json`](./fixtures/html-cornerstone-jsonld-pascal.json)
 - [`fixtures/html-jsonld-posting.json`](./fixtures/html-jsonld-posting.json)
 - [`fixtures/html-phenom-ddo-board.json`](./fixtures/html-phenom-ddo-board.json)
 - [`fixtures/html-phenom-ddo-detail.json`](./fixtures/html-phenom-ddo-detail.json)
+- [`fixtures/html-phenom-ddo-key.json`](./fixtures/html-phenom-ddo-key.json)
 
 ```bash
 npm --prefix hub run adapter:test -- enterprise-ats-full

@@ -5,7 +5,7 @@ U.S. Department of Education College Scorecard API adapter scoped to api.data.go
 
 - **ID:** `college-scorecard`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `collegescorecard.ed.gov`, `api.data.gov`
 
@@ -19,11 +19,12 @@ U.S. Department of Education College Scorecard API adapter scoped to api.data.go
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `college-scorecard` | hosts: `api.data.gov`, prefix: `/ed/collegescorecard` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `college-scorecard` | hosts: `collegescorecard.ed.gov` | `legacy/college_scorecard_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1221-L1282)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests College Scorecard API twin); shares wave2cEconExtractSpaGuardedHTML fallback helper. |
+| `html` | `college-scorecard` | hosts: `collegescorecard.ed.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- college-scorecard

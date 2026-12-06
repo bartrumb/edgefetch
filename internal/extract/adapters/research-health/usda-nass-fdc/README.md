@@ -22,11 +22,12 @@ USDA FoodData Central REST API v1 (/fdc/v1/...) and NASS QuickStats (/api/api_GE
 | `twin` | `usda-nass-fdc#twin-0` | hosts: `api.nal.usda.gov`, `/fdc/v1/food/{fdcId}` | `legacy/usda_fdc_json` ([wave2cEconFormatUsdaFdcJSON](../../../wave2c_econ.go#L817-L942)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed USDA FoodData Central / NASS QuickStats APIs (USDA_FDC_API_KEY / USDA_NASS_API_KEY). |
 | `twin` | `usda-nass-fdc#twin-1` | hosts: `api.nal.usda.gov`, prefix: `/fdc/v1/foods` | `legacy/usda_fdc_json` ([wave2cEconFormatUsdaFdcJSON](../../../wave2c_econ.go#L817-L942)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: keyed USDA FoodData Central / NASS QuickStats APIs (USDA_FDC_API_KEY / USDA_NASS_API_KEY). |
 | `twin` | `usda-nass-fdc#twin-2` | hosts: `quickstats.nass.usda.gov`, equals: `/api/api_GET, /api/api_GET/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `usda-nass-fdc` | hosts: `fdc.nal.usda.gov` | `legacy/usda_fdc_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1221-L1282)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: keyed USDA FoodData Central / NASS QuickStats APIs (USDA_FDC_API_KEY / USDA_NASS_API_KEY). |
+| `html` | `usda-nass-fdc` | hosts: `fdc.nal.usda.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 - [`fixtures/nass-no-commodity.json`](./fixtures/nass-no-commodity.json)
 - [`fixtures/nass-quickstats.json`](./fixtures/nass-quickstats.json)
 

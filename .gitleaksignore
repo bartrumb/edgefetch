@@ -5,3 +5,5 @@
 2e359dfdd3bc827a39bf67f8b031da0aa8e1db53:internal/extract/wave3_regulators_test.go:generic-api-key:98
 # This file's own old comment (line 4 in commit ab1c18c6) matched generic-api-key.
 ab1c18c60084677bba774e6bd26082d611468f01:.gitleaksignore:generic-api-key:4
+# A Go auth-mode comparison on line 154 matched generic-api-key in batch 17 commit e64608d9 (#407); the line now carries a gitleaks:allow marker.
+e64608d9b0579b3cbe01714d5b6c9839871296d3:internal/extract/wave3_media_lyrics_test.go:generic-api-key:154

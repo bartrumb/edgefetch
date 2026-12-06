@@ -151,7 +151,7 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 	}
 	tmSpAPI, okSpAPI := wave3MediaResolveManifest(t, sp, "https://api.spotify.com/v1/shows/4rOoJ6Egrf8K2IrywzwOMk")
 	// DSL v2 batch 17: the /v1/ route runs its dslV2 spec instead of legacy/spotify_api_json.
-	if !okSpAPI || tmSpAPI.AuthMode != "key" || tmSpAPI.route.DSLV2 == nil {
+	if !okSpAPI || tmSpAPI.AuthMode != "key" || tmSpAPI.route.DSLV2 == nil { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("spotify api route failed: ok=%v tm=%+v", okSpAPI, tmSpAPI)
 	}
 	if tmSpHTML, okSpHTML := wave3MediaResolveManifest(t, sp, "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"); okSpHTML || tmSpHTML != nil {

@@ -99,7 +99,11 @@ func twinRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeRouteSp
 		}
 		routes = append(routes, r)
 	}
-	return append(routes, m.Routes...)
+	// PRIMITIVES-RFC P35: routes that set none of extract, dslV2 or uses run the manifest's shared dslV2 (mirrors
+	// cmd/adapterinv). resolveSharedRouteDSLV2 copies Routes before writing, so the bundle is left untouched.
+	shared := *m
+	resolveSharedRouteDSLV2(&shared)
+	return append(routes, shared.Routes...)
 }
 
 // isPureDataTwinRouteLikeInventory mirrors the `cmd/adapterinv` pure-data rule for twin routes (DSL v1 or v2).

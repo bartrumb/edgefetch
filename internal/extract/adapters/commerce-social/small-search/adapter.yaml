@@ -15,6 +15,346 @@ requires_page_key_opt_in: true
 exampleUrls:
   - "https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10"
 
+# Was legacy/small_search on all four routes (DSL v2 batch 20). One shared spec (PRIMITIVES-RFC P35) that every
+# route inherits; the small_search jsonMode (platform companion twin) runs it too. The legacy shape cascade is six
+# variants in legacy order (Nosto search.products / data.products / products, Findify, Searchanise, Doofinder).
+# Each variant names its hit array (`hits`), total, query and an engine flag `eng`; `defaults` holds the shared
+# row builder, which reads the engine-specific keys gated on `eng`.
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+        - { field: meta.responseCode, op: gte, num: 400 }
+      requireVars: [ docTitle ]
+    vars:
+      q1: { queryParams: [ q ], steps: [ { op: plainField, maxChars: 200 } ] }
+      q2: { queryParams: [ query ], steps: [ { op: plainField, maxChars: 200 } ] }
+      q3: { queryParams: [ term ], steps: [ { op: plainField, maxChars: 200 } ] }
+      q4: { queryParams: [ search ], steps: [ { op: plainField, maxChars: 200 } ] }
+      q5: { queryParams: [ keyword ], steps: [ { op: plainField, maxChars: 200 } ] }
+      urlQ: { coalesceVars: [ q1, q2, q3, q4, q5 ] }
+      query: { coalesceVars: [ qP, urlQ ] }
+      # Legacy wrote the query and the table cells raw (no inline-code or bracket rewriting).
+      qMd: { template: "`{query}`", whenVars: [ query ], markdownFormatted: true }
+      totalNum:
+        coalesceVars: [ totalRaw ]
+        steps:
+          - { op: when, when: { op: gte, num: 0 } }
+          - { op: toInt, mode: truncate }
+      total: { coalesceVars: [ totalNum, rawLen ] }
+      # The first hit that makes a row: `t:<title>` (name / title, else sku / id) or `u:<url>` (title from the URL).
+      firstKey:
+        paths: [ hits ]
+        limit: 1
+        each: { coalesceVars: [ kT, kU, kI ] }
+        eachVars:
+          uN: { paths: [ url ], pathTypes: [ string ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: regex, mode: replace, pattern: '^[\s\x{85}\x{A0}\p{Z}]*//', to: 'https://' } ] }
+          uA: { paths: [ product_url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: f } }, { op: plainField, maxChars: 500 } ] }
+          uB: { paths: [ link ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ s, d ] } }, { op: plainField, maxChars: 500 } ] }
+          uC: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ f, s, d ] } }, { op: plainField, maxChars: 500 } ] }
+          tN: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: plainField, maxChars: 240 } ] }
+          tT: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          tM: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ f, s, d ] } }, { op: plainField, maxChars: 240 } ] }
+          sk: { paths: [ product_code ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: s } }, { op: plainField, maxChars: 120 } ] }
+          pA: { paths: [ productId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: plainField, maxChars: 120 } ] }
+          pB: { paths: [ product_id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: s } }, { op: plainField, maxChars: 120 } ] }
+          pC: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          kT: { coalesceVars: [ tN, tT, tM ], steps: [ { op: regex, mode: replace, pattern: '^([\s\S]+)$', to: 't:${1}' } ] }
+          kU: { coalesceVars: [ uN, uA, uB, uC ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^([\s\S]+)$', to: 'u:${1}' } ] }
+          kI: { coalesceVars: [ sk, pA, pB, pC ], steps: [ { op: regex, mode: replace, pattern: '^([\s\S]+)$', to: 't:${1}' } ] }
+      # One mark per hit (`v` makes a row, `j` does not): legacy flags truncation when any hit follows the 25th row.
+      marks:
+        paths: [ hits ]
+        join: ","
+        each: { coalesceVars: [ vv, jj ] }
+        eachVars:
+          uN: { paths: [ url ], pathTypes: [ string ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: regex, mode: replace, pattern: '^[\s\x{85}\x{A0}\p{Z}]*//', to: 'https://' } ] }
+          uA: { paths: [ product_url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: f } }, { op: plainField, maxChars: 500 } ] }
+          uB: { paths: [ link ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ s, d ] } }, { op: plainField, maxChars: 500 } ] }
+          uC: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ f, s, d ] } }, { op: plainField, maxChars: 500 } ] }
+          tN: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: plainField, maxChars: 240 } ] }
+          tT: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          tM: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ f, s, d ] } }, { op: plainField, maxChars: 240 } ] }
+          sk: { paths: [ product_code ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: s } }, { op: plainField, maxChars: 120 } ] }
+          pA: { paths: [ productId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: plainField, maxChars: 120 } ] }
+          pB: { paths: [ product_id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: s } }, { op: plainField, maxChars: 120 } ] }
+          pC: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          kT: { coalesceVars: [ tN, tT, tM ], steps: [ { op: regex, mode: replace, pattern: '^([\s\S]+)$', to: 't:${1}' } ] }
+          kU: { coalesceVars: [ uN, uA, uB, uC ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^([\s\S]+)$', to: 'u:${1}' } ] }
+          kI: { coalesceVars: [ sk, pA, pB, pC ], steps: [ { op: regex, mode: replace, pattern: '^([\s\S]+)$', to: 't:${1}' } ] }
+          vv: { coalesceVars: [ kT, kU, kI ], steps: [ { op: regex, mode: replace, pattern: '^[\s\S]+$', to: v } ] }
+          jj: { literal: j }
+      trunc: { coalesceVars: [ marks ], steps: [ { op: regex, mode: match, pattern: '^(?:[^v]*v){25}[^vj]*[vj]' } ] }
+      firstTxt: { coalesceVars: [ firstKey ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^t:([\s\S]*)$' } ] }
+      firstUrl: { coalesceVars: [ firstKey ], steps: [ { op: regex, mode: capture, group: 1, pattern: '^u:([\s\S]*)$' } ] }
+      fPath:
+        template: '{firstUrl}'
+        steps:
+          - { op: regex, mode: capture, group: 1, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*([^?#]*)' }
+          - { op: urlDecode, mode: path }
+      fSegs:
+        regexSplit: { template: '{fPath}', pattern: /, limit: 64 }
+        each: { coalesceVars: [ sgOk ] }
+        eachVars:
+          sgT: { paths: [ _value ], steps: [ { op: trim } ] }
+          sgD: { template: '{sgT}', steps: [ { op: urlDecode, mode: path } ] }
+          sg:
+            coalesceVars: [ sgD, sgT ]
+            steps:
+              - { op: regex, mode: replace, pattern: '(?i)\.(?:html?|json|xml)$', to: '' }
+              - { op: regex, mode: replace, to: '', pattern: '^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$' }
+              - { op: regex, mode: match, pattern: '[A-Za-z]' }
+              - { op: regex, mode: match, pattern: '^(?:[\s\S]{3,}|[\s\S]?[^\x00-\x7f][\s\S]?)$' }
+              - { op: regex, mode: replace, pattern: '[-_]', to: ' ' }
+              - { op: plainField, maxChars: 160 }
+          sgOk: { coalesceVars: [ sg ] }
+        join: "\n"
+      fSlug: { coalesceVars: [ fSegs ], steps: [ { op: regex, mode: replace, pattern: '(?s)^.*\n', to: '' } ] }
+      fHost:
+        template: '{firstUrl}'
+        steps:
+          - { op: regex, mode: capture, group: 1, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://(?:[^/?#@]*@)?([^/?#:]*)' }
+          - { op: case, case: lower }
+          - { op: regex, mode: replace, pattern: \.$, to: '' }
+      firstTitle: { coalesceVars: [ firstTxt, fSlug, fHost ], steps: [ { op: plainField, maxChars: 240 } ] }
+      docTitle: { template: "Search Results: {query}", whenVars: [ query ], fallbackVar: firstTitle }
+      hasRows: { coalesceVars: [ firstKey ] }
+      noResults: { literal: "No results returned." }
+    emit:
+      titleTemplate: "{docTitle}"
+      bullets:
+        - { label: Query, template: "{qMd}", whenVar: query }
+        - { label: Total Results, template: "{total}" }
+      sections:
+        - heading: Results
+          arrayPath: hits
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: title
+          itemVars:
+            uN: { paths: [ url ], pathTypes: [ string ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: regex, mode: replace, pattern: '^[\s\x{85}\x{A0}\p{Z}]*//', to: 'https://' } ] }
+            uA: { paths: [ product_url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: f } }, { op: plainField, maxChars: 500 } ] }
+            uB: { paths: [ link ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ s, d ] } }, { op: plainField, maxChars: 500 } ] }
+            uC: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ f, s, d ] } }, { op: plainField, maxChars: 500 } ] }
+            url: { coalesceVars: [ uN, uA, uB, uC ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+            path:
+              template: '{url}'
+              steps:
+                - { op: regex, mode: capture, group: 1, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*([^?#]*)' }
+                - { op: urlDecode, mode: path }
+            segs:
+              regexSplit: { template: '{path}', pattern: /, limit: 64 }
+              each: { coalesceVars: [ sgOk ] }
+              eachVars:
+                sgT: { paths: [ _value ], steps: [ { op: trim } ] }
+                sgD: { template: '{sgT}', steps: [ { op: urlDecode, mode: path } ] }
+                sg:
+                  coalesceVars: [ sgD, sgT ]
+                  steps:
+                    - { op: regex, mode: replace, pattern: '(?i)\.(?:html?|json|xml)$', to: '' }
+                    - { op: regex, mode: replace, to: '', pattern: '^(?i:all|query|search|summary|reviews|locations|stores|entities|api|v1|v2|v3|pub|products|catalog|indexes|ccstore|occ|wcs|resources)$' }
+                    - { op: regex, mode: match, pattern: '[A-Za-z]' }
+                    - { op: regex, mode: match, pattern: '^(?:[\s\S]{3,}|[\s\S]?[^\x00-\x7f][\s\S]?)$' }
+                    - { op: regex, mode: replace, pattern: '[-_]', to: ' ' }
+                    - { op: plainField, maxChars: 160 }
+                sgOk: { coalesceVars: [ sg ] }
+              join: "\n"
+            slug: { coalesceVars: [ segs ], steps: [ { op: regex, mode: replace, pattern: '(?s)^.*\n', to: '' } ] }
+            host:
+              template: '{url}'
+              steps:
+                - { op: regex, mode: capture, group: 1, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://(?:[^/?#@]*@)?([^/?#:]*)' }
+                - { op: case, case: lower }
+                - { op: regex, mode: replace, pattern: \.$, to: '' }
+            tN: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: plainField, maxChars: 240 } ] }
+            tT: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+            tM: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ f, s, d ] } }, { op: plainField, maxChars: 240 } ] }
+            sku: { paths: [ product_code ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: s } }, { op: plainField, maxChars: 120 } ] }
+            pA: { paths: [ productId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: plainField, maxChars: 120 } ] }
+            pB: { paths: [ product_id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: s } }, { op: plainField, maxChars: 120 } ] }
+            pC: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+            pid: { coalesceVars: [ pA, pB, pC ] }
+            title: { coalesceVars: [ tN, tT, tM, slug, host, sku, pid ] }
+            brand: { paths: [ brand ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+            # Price: Doofinder prefers a non-null sale_price; Findify reads the first element of a price array.
+            pS: { paths: [ sale_price ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: d } } ] }
+            p0: { paths: [ price.0 ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: f } } ] }
+            pP:
+              paths: [ price ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - op: when
+                  when:
+                    not: true
+                    any:
+                      - all:
+                          - { var: eng, op: equals, value: d }
+                          - { field: sale_price, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+                      - all:
+                          - { var: eng, op: equals, value: f }
+                          - { field: price, fieldTypes: [ array ], op: lenGte, num: 1 }
+            pRaw: { coalesceVars: [ pS, p0, pP ], steps: [ { op: trim } ] }
+            # A value that parses as a number is the price when >= 0 (shown with 2 decimals); otherwise currency
+            # symbols and thousands commas are stripped and the raw text is shown.
+            p1: { coalesceVars: [ pRaw ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+            pNeg: { coalesceVars: [ pRaw ], steps: [ { op: when, when: { op: lt, num: 0 } } ] }
+            p2:
+              coalesceVars: [ pRaw ]
+              steps:
+                - { op: when, when: { not: true, any: [ { var: p1, op: truthy }, { var: pNeg, op: truthy } ] } }
+                - { op: regex, mode: replace, pattern: '^[$€£¥]+', to: '' }
+                - { op: trim }
+                - { op: replaceLiteral, from: ",", to: "" }
+                - { op: regex, mode: match, pattern: '^[\x21-\x7e]+$' }
+                - { op: when, when: { op: gte, num: 0 } }
+            p1s: { coalesceVars: [ p1 ], steps: [ { op: math, fn: max, decimals: 2 } ] }
+            p2s: { coalesceVars: [ pRaw ], steps: [ { op: when, when: { var: p2, op: truthy } }, { op: plainField, maxChars: 40 } ] }
+            priceNum: { coalesceVars: [ p1, p2 ] }
+            priceDisp: { coalesceVars: [ p1s, p2s ] }
+            cN1: { paths: [ priceCurrencyCode ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: plainField, maxChars: 12 } ] }
+            cN2: { paths: [ currency ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: equals, value: n } }, { op: plainField, maxChars: 12 } ] }
+            cO: { paths: [ currency ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: eng, op: in, values: [ f, s, d ] } } ] }
+            curr: { coalesceVars: [ cN1, cN2, cO ], steps: [ { op: trim }, { op: case, case: upper }, { op: regex, pattern: '^[A-Z]{3}$' } ] }
+            currRec: { coalesceVars: [ curr ], steps: [ { op: when, when: { var: priceNum, op: truthy } } ] }
+            priceCell:
+              coalesceVars: [ priceDisp ]
+              markdownFormatted: true
+              default: "-"
+              steps:
+                - { op: when, when: { all: [ { var: currRec, op: truthy }, { var: priceDisp, op: contains, valueVar: currRec, ignoreCase: true, not: true } ] }, then: "{currRec} {priceDisp}", else: "{priceDisp}" }
+            idCell: { coalesceVars: [ sku, pid ], default: "-" }
+            idMd: { coalesceVars: [ idCell ], steps: [ { op: regex, mode: replace, pattern: '^([\s\S]*)$', to: '`${1}`' } ], markdownFormatted: true }
+            brandCell: { coalesceVars: [ brand ], default: "-", markdownFormatted: true }
+          collectLinkVars: [ url ]
+          columns:
+            - { header: Product, template: "{title}" }
+            - { header: ID / SKU, template: "{idMd}" }
+            - { header: Brand, template: "{brandCell}" }
+            - { header: Price, template: "{priceCell}" }
+          recordFields:
+            title: "{title}"
+            id: "{pid}"
+            sku: "{sku}"
+            brand: "{brand}"
+            price: "{priceNum}"
+            currency: "{currRec}"
+            url: "{url}"
+          recordTypes:
+            price: number
+        - { textVar: noResults, unlessVar: hasRows }
+      pagination: { totalVar: total, truncatedVar: trunc, omitFalseTruncated: true, cursorMode: offset }
+  variants:
+    # Nosto: data.search.products, else data.products when data is an object, else products.
+    - when: { condition: { field: data.search.products.hits, fieldTypes: [ array ], op: lenGte, num: 0 } }
+      extract:
+        collections: { hits: { arrayPath: data.search.products.hits, scalarRows: true } }
+        vars:
+          eng: { literal: n }
+          qP: { paths: [ data.search.query ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          totalRaw: { paths: [ data.search.products.total ], pathTypes: [ string, number ] }
+          rawLen: { lenOf: data.search.products.hits }
+    - when:
+        condition:
+          all:
+            - { field: data.products.hits, fieldTypes: [ array ], op: lenGte, num: 0 }
+            - { not: true, field: data.search.products, fieldTypes: [ object ], op: lenGte, num: 0 }
+      extract:
+        collections: { hits: { arrayPath: data.products.hits, scalarRows: true } }
+        vars:
+          eng: { literal: n }
+          qP: { paths: [ data.search.query ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          totalRaw: { paths: [ data.products.total ], pathTypes: [ string, number ] }
+          rawLen: { lenOf: data.products.hits }
+    - when:
+        condition:
+          all:
+            - { field: products.hits, fieldTypes: [ array ], op: lenGte, num: 0 }
+            - { not: true, field: data, fieldTypes: [ object ], op: lenGte, num: 0 }
+      extract:
+        collections: { hits: { arrayPath: products.hits, scalarRows: true } }
+        vars:
+          eng: { literal: n }
+          query: { coalesceVars: [ urlQ ] }
+          totalRaw: { paths: [ products.total ], pathTypes: [ string, number ] }
+          rawLen: { lenOf: products.hits }
+    # Findify: items + meta, with neither totalItems nor currentItemCount.
+    - when:
+        condition:
+          all:
+            - { field: items, fieldTypes: [ array ], op: lenGte, num: 0 }
+            - { field: meta, fieldTypes: [ object ], op: lenGte, num: 0 }
+            - { not: true, field: totalItems, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+            - { not: true, field: currentItemCount, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+      extract:
+        collections: { hits: { arrayPath: items, scalarRows: true } }
+        vars:
+          eng: { literal: f }
+          qP: { paths: [ meta.q ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          totalRaw: { paths: [ meta.total ], pathTypes: [ string, number ] }
+          rawLen: { lenOf: items }
+    # Searchanise: items + totalItems / currentItemCount / itemsPerPage / hasItems.
+    - when:
+        condition:
+          all:
+            - { field: items, fieldTypes: [ array ], op: lenGte, num: 0 }
+          any:
+            - { field: totalItems, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+            - { field: currentItemCount, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+            - { field: itemsPerPage, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+            - { field: hasItems, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+      extract:
+        collections: { hits: { arrayPath: items, scalarRows: true } }
+        vars:
+          eng: { literal: s }
+          query: { coalesceVars: [ urlQ ] }
+          totalRaw: { paths: [ totalItems ], pathTypes: [ string, number ] }
+          rawLen: { lenOf: items }
+    # Doofinder: results.
+    - when: { condition: { field: results, fieldTypes: [ array ], op: lenGte, num: 0 } }
+      extract:
+        collections: { hits: { arrayPath: results, scalarRows: true } }
+        vars:
+          eng: { literal: d }
+          qP: { paths: [ query ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          totalRaw: { paths: [ total ], pathTypes: [ string, number ] }
+          rawLen: { lenOf: results }
+
 routes:
   - match:
       hosts:
@@ -29,8 +369,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    uses: legacy/small_search
-    justification: "Shared Go multi-engine search formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..3] lack live fixtures)."
 
   - match:
       anyOf:
@@ -55,8 +393,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    uses: legacy/small_search
-    justification: "Shared Go multi-engine search formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..3] lack live fixtures)."
 
   - match:
       hosts:
@@ -70,8 +406,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    uses: legacy/small_search
-    justification: "Shared Go multi-engine search formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..3] lack live fixtures)."
 
   - match:
       hosts:
@@ -86,8 +420,6 @@ routes:
       contentType: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    uses: legacy/small_search
-    justification: "Shared Go multi-engine search formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..3] lack live fixtures)."
 
 htmlRoutes:
   - id: small-search

@@ -55,6 +55,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		// DSL v2 batch 19: the six headless-cms-delivery twin routes share one spec; the platform twin's
 		// `json:headless_cms_doc` format mode runs through the same name.
 		{"headless_cms_doc", "developer/headless-cms-delivery", []string{"contentful-entry.json", "contentful-slug-title.json", "storyblok-story.json", "builder-entry.json", "prismic-doc.json", "sanity-array.json", "strapi-v4.json", "strapi-v5.json"}, formatWave2aJSONModeForTest},
+		// DSL v2 batch 20: the four small-search twin routes (Nosto, Findify, Searchanise, Doofinder) share one spec.
+		{"small_search", "commerce-social/small-search", []string{"default.json", "nosto-search.json", "nosto-data-products.json", "nosto-empty-query.json", "findify-search.json", "searchanise-no-query.json", "doofinder-search.json", "doofinder-v6-many.json"}, formatWave2aJSONModeForTest},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

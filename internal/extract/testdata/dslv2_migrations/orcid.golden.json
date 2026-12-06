@@ -1,0 +1,174 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Josiah Stinkney Carberry",
+      "description": "Professor of Psychoceramics at Brown University.",
+      "author": "Josiah Stinkney Carberry",
+      "markdown": "# Josiah Stinkney Carberry\n\n- **ORCID**: `0000-0002-1825-0097`\n- **Profile**: https://orcid.org/0000-0002-1825-0097\n- **Employments**: 1\n- **Works Listed**: 1\n\n## Biography\n\nProfessor of Psychoceramics at Brown University.\n\n## Employments\n\n| Organization | Role | Start | End |\n| --- | --- | --- | --- |\n| Brown University | Professor of Psychoceramics | 1929 | - |\n\n## Works\n\n| Title | Type | Year |\n| --- | --- | --- |\n| Cracked Pots and Ancient Ceramics | journal-article | 1955 |",
+      "links": [
+        "https://orcid.org/0000-0002-1825-0097",
+        "https://library.brown.edu/"
+      ],
+      "records": [
+        {
+          "biography": "Professor of Psychoceramics at Brown University.",
+          "name": "Josiah Stinkney Carberry",
+          "orcid": "0000-0002-1825-0097",
+          "source": "orcid",
+          "url": "https://orcid.org/0000-0002-1825-0097"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-angular-csr-shell",
+    "ok": false
+  },
+  {
+    "fixture": "id-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ORCID 0000-0009-7777-888X",
+      "author": "ORCID 0000-0009-7777-888X",
+      "markdown": "# ORCID 0000-0009-7777-888X\n\n- **ORCID**: `0000-0009-7777-888X`\n- **Profile**: https://orcid.org/0000-0009-7777-888X\n- **Works Listed**: 1\n\n## Works\n\n| Title | Type | Year |\n| --- | --- | --- |\n| Only Work | - | 1999 |",
+      "links": [
+        "https://orcid.org/0000-0009-7777-888X"
+      ],
+      "records": [
+        {
+          "name": "ORCID 0000-0009-7777-888X",
+          "orcid": "0000-0009-7777-888X",
+          "source": "orcid",
+          "url": "https://orcid.org/0000-0009-7777-888X"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "id-only.json",
+    "case": "negative:http-400-bad-id",
+    "ok": false
+  },
+  {
+    "fixture": "person-root.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Casey",
+      "description": "Short synthetic biography.",
+      "author": "Casey",
+      "markdown": "# Casey\n\n## Biography\n\nShort synthetic biography.",
+      "links": [
+        "https://casey.example.net/"
+      ],
+      "records": [
+        {
+          "biography": "Short synthetic biography.",
+          "name": "Casey",
+          "source": "orcid"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "person-root.json",
+    "case": "negative:http-404-null-name",
+    "ok": false
+  },
+  {
+    "fixture": "record-given-family.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Blake Sample",
+      "author": "Blake Sample",
+      "markdown": "# Blake Sample\n\n- **ORCID**: `0000-0009-3333-4444`\n- **Profile**: https://orcid.org/0000-0009-3333-4444\n- **Employments**: 10\n- **Works Listed**: 15\n\n## Employments\n\n| Organization | Role | Start | End |\n| --- | --- | --- | --- |\n| Group 0 Org | Role 0 | 2000 | - |\n| Group 1 Org | Role 1 | 2001 | - |\n| Group 2 Org | Role 2 | 2002 | - |\n| Group 3 Org | Role 3 | 2003 | - |\n| Group 4 Org | Role 4 | 2004 | - |\n| Group 5 Org | Role 5 | 2005 | - |\n| Group 6 Org | Role 6 | 2006 | - |\n| Group 7 Org | Role 7 | 2007 | - |\n| Group 8 Org | Role 8 | 2008 | - |\n| Group 9 Org | Role 9 | 2009 | - |\n\n## Works\n\n| Title | Type | Year |\n| --- | --- | --- |\n| Synthetic Work 00 | journal-article | 2000 |\n| Synthetic Work 01 | journal-article | 2001 |\n| Synthetic Work 02 | journal-article | 2002 |\n| Synthetic Work 03 | journal-article | 2003 |\n| Synthetic Work 04 | journal-article | 2004 |\n| Synthetic Work 05 | journal-article | 2005 |\n| Synthetic Work 06 | journal-article | 2006 |\n| Synthetic Work 07 | journal-article | 2007 |\n| Synthetic Work 08 | journal-article | 2008 |\n| Synthetic Work 09 | journal-article | 2009 |\n| Synthetic Work 10 | journal-article | 2010 |\n| Synthetic Work 11 | journal-article | 2011 |\n| Synthetic Work 12 | journal-article | 2012 |\n| Synthetic Work 13 | journal-article | 2013 |\n| Synthetic Work 14 | journal-article | 2014 |",
+      "links": [
+        "https://orcid.org/0000-0009-3333-4444"
+      ],
+      "records": [
+        {
+          "name": "Blake Sample",
+          "orcid": "0000-0009-3333-4444",
+          "source": "orcid",
+          "url": "https://orcid.org/0000-0009-3333-4444"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "record-given-family.json",
+    "case": "negative:http-404-empty",
+    "ok": false
+  },
+  {
+    "fixture": "record-rich.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Avery [Synthetic] Example",
+      "description": "Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fi...",
+      "author": "Avery [Synthetic] Example",
+      "markdown": "# Avery \\[Synthetic\\] Example\n\n- **ORCID**: `0000-0009-1111-222X`\n- **Profile**: https://orcid.org/0000-0009-1111-222X\n- **Employments**: 3\n- **Works Listed**: 3\n\n## Biography\n\nAvery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers.\n\n## Employments\n\n| Organization | Role | Start | End |\n| --- | --- | --- | --- |\n| Example University | Professor of Testing | 2015 | - |\n| Example Labs \\| R\u0026D | - | 2008 | 2014 |\n| Example Institute | Visiting Fellow | 2004 | 2006 |\n\n## Works\n\n| Title | Type | Year |\n| --- | --- | --- |\n| Parsing Synthetic Records | journal-article | 2021 |\n| Tables \\| Pipes and [Brackets] | conference-paper | 2019 |\n| No Type Work | - | - |",
+      "links": [
+        "https://orcid.org/0000-0009-1111-222X",
+        "https://lab.example.org/avery",
+        "https://example.com/"
+      ],
+      "records": [
+        {
+          "biography": "Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers. Avery Example studies synthetic datasets \u0026 test fixtures for parsers.",
+          "name": "Avery [Synthetic] Example",
+          "orcid": "0000-0009-1111-222X",
+          "source": "orcid",
+          "url": "https://orcid.org/0000-0009-1111-222X"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "record-rich.json",
+    "case": "negative:http-404-error-code",
+    "ok": false
+  },
+  {
+    "fixture": "record-rich.json",
+    "case": "negative:http-401-message",
+    "ok": false
+  },
+  {
+    "fixture": "record-rich.json",
+    "case": "negative:http-500-status-error",
+    "ok": false
+  }
+]

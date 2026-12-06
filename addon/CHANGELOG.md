@@ -2,15 +2,37 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.8.48] - 2026-12-06
 
 ### Added
-- **SOCKS5 egress proxy for self-hosted nodes:** `--proxy=<url>` or `EDGEFETCH_PROXY_URL` sends crawl fetches through a SOCKS5 proxy. It works in `--mode=agent`, the standalone server/hub binary, the one-shot CLI, `edgefetch mcp`, `serve` and `desktop`.
+- **SOCKS5 egress proxy for self-hosted nodes** (#411): `--proxy=<url>` or `EDGEFETCH_PROXY_URL` sends crawl fetches through a SOCKS5 proxy. It works in `--mode=agent`, the standalone server/hub binary, the one-shot CLI, `edgefetch mcp`, `serve` and `desktop`.
   - `socks5://` resolves DNS locally and keeps the full dial-time SSRF check: the proxy is only ever asked to reach a public IP that already passed `RejectNonPublicPeer`.
   - `socks5h://` lets the proxy resolve DNS. IP-literal and local-only hostnames are still refused, but the resolved address is the proxy's responsibility (see `docs/USAGE.md`).
   - Optional `user:pass@` authentication (RFC 1929). Credentials are redacted in logs, errors and config dumps.
   - Headless Chromium tunnels go through the same proxy. `robots.txt`, pacing and `Retry-After` are unchanged.
   - The SOCKS client is in-repo (`internal/socks5`); `go.mod` is unchanged. The Cloudflare Worker hub is not affected.
+- **DSL v2 primitives P23–P34** (#394, #398, #400):
+  - `autoColumns.from: headerRow` and `objectEntries.valueField` for government and portal tables;
+  - page-state readers: `jsonLd`, `jsObjects`, `fallbackUnlessVars`, `eachVars`, `plainField`, `pathTypes`;
+  - rich text and coercion: `cssRichText`, `selectAll.keepEmpty`, `regexSplit`, `toInt`.
+- **DSL v2 primitive extensions:**
+  - P1 `type: objects` (#403);
+  - P3 `ConditionSpec.fieldTypes` and P5 section link fan-out (#404);
+  - a `formatDate` layout table with `date.min`/`date.max` (#406) and `output: isoPassThrough` (#410);
+  - P7 `autoColumns.order: document` and `records.keepEmpty`, and P11 `recordLimit` on `autoColumns` sections (#408).
+- [`docs/adapters/MIGRATION.md`](docs/adapters/MIGRATION.md): the DSL v2 migration strategy, the byte-identical migration recipe, the extend-first primitive rule, and why pure-data adapters are easier to write and fix (#409).
+
+### Changed
+- **More adapters are pure-data `dsl: 2`.** Each migration produces byte-identical output to the Go formatter it replaces; the formatter is then deleted. The pure-data route share rose from 43.2% to 45.9% (514 of 1,121 routes) in batches 9–19 (#394, #397, #398, #400, #403, #404, #406, #407, #408, #410). Migrated in this release:
+  - generic government and portal HTML routes;
+  - USAJOBS, enterprise ATS full HTML, AUR, ORCID, the Spotify Web API, Open Icecat, Laserfiche WebLink, Opendatasoft records, Typeform, the MCP registry and Smithery;
+  - six headless CMS delivery APIs (Contentful, Storyblok, Builder.io, Sanity, Prismic, Strapi).
+- **Commerce twins:** the Go node and the Cloudflare Worker now return the same catalog output for Shopify and WooCommerce product routes (#403).
+- **Worker:** manifest data is served lazily from the Go WASM engine, cutting the gzipped Worker upload from about 9.4 MiB to about 8.8 MiB. A bundle budget check now runs in CI (#401).
+- The release gate runs CPU-budget tests apart from the race suite (#396).
+
+### Fixed
+- USAJOBS JSON-LD scalar fields are read with `pathTypes` (#402).
 
 ## [2.8.47] - 2026-12-05
 

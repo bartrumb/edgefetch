@@ -192,6 +192,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/small-search",
 	// Batch 21: congress_gov_json (API v3 and eight www bill twins; seven response shapes, one shared spec).
 	"public-records/congress-gov",
+	// Batch 21: courtlistener_v4_json (REST v4 list, court, cluster/docket, opinion and person shapes; one shared spec).
+	"public-records/courtlistener",
 }
 
 type dslV2MigrationGoldenCase struct {

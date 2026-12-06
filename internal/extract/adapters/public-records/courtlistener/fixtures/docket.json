@@ -1,0 +1,13 @@
+{
+  "adapterId": "courtlistener",
+  "mode": "twin",
+  "inputUrl": "https://www.courtlistener.com/docket/4214664/national-veterans-legal-services-program-v-united-states/",
+  "expectedFetchUrl": "https://www.courtlistener.com/api/rest/v4/dockets/4214664/",
+  "mockPayload": "{\"id\": 4214664, \"case_name\": \"National Veterans Legal Services Program v. United States\", \"docket_number\": \"1:16-cv-00745\", \"date_filed\": \"2016-04-21\", \"assigned_to_str\": \"Paul L. Friedman\", \"cause\": \"28:1346 Tort Claim\", \"nature_of_suit\": \"Other Statutory Actions\", \"citation_count\": 0, \"absolute_url\": \"\", \"resource_uri\": \"https://www.courtlistener.com/api/rest/v4/dockets/4214664/\"}",
+  "expectTitleIncludes": "National Veterans Legal Services Program",
+  "expectMarkdownIncludes": [
+    "**Docket Number**: `1:16-cv-00745`",
+    "**Cause**: 28:1346 Tort Claim",
+    "**Nature of Suit**: Other Statutory Actions"
+  ]
+}

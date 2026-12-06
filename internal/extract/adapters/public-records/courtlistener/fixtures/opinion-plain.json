@@ -1,0 +1,17 @@
+{
+  "adapterId": "courtlistener",
+  "mode": "twin",
+  "inputUrl": "https://www.courtlistener.com/api/rest/v4/opinions/77/",
+  "expectedFetchUrl": "https://www.courtlistener.com/api/rest/v4/opinions/77/",
+  "mockPayload": "{\"id\": \"77\", \"author_str\": \"\", \"html_with_citations\": \"\", \"plain_text\": \"  Plain   opinion text\\nwith lines.  \", \"date_created\": \"bad\"}",
+  "expectTitleIncludes": "CourtListener Opinion #77",
+  "expectMarkdownIncludes": [
+    "Plain"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "opinion-empty",
+      "payload": "{\"id\": 5, \"html_with_citations\": \"\", \"plain_text\": \"\", \"author_str\": \"\"}"
+    }
+  ]
+}

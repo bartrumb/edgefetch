@@ -1,0 +1,13 @@
+{
+  "adapterId": "courtlistener",
+  "mode": "twin",
+  "inputUrl": "https://www.courtlistener.com/api/rest/v4/opinions/9417431/",
+  "expectedFetchUrl": "https://www.courtlistener.com/api/rest/v4/opinions/9417431/",
+  "mockPayload": "{\"id\": 9417431, \"author_str\": \"Roberts\", \"type\": \"020lead\", \"date_created\": \"2023-06-30T10:11:12-07:00\", \"html_with_citations\": \"<div><p>It is so ordered. See <a href=\\\"/opinion/108713/marbury-v-madison/\\\">Marbury</a> and <a href=\\\"https://example.org/x\\\">external</a>.</p><blockquote>Quoted text</blockquote></div>\", \"plain_text\": \"ignored\", \"absolute_url\": \"/opinion/9417431/students-for-fair-admissions/\"}",
+  "expectTitleIncludes": "CourtListener Opinion #9417431 (Roberts)",
+  "expectMarkdownIncludes": [
+    "**Opinion ID**: `9417431`",
+    "## Opinion Text",
+    "It is so ordered."
+  ]
+}

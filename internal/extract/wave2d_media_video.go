@@ -177,6 +177,11 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 		// manifests that still say `uses: legacy/nyt_api_json` keep validating.
 		return formatAdapterDSLV2CompanionJSON("nyt-api", payload, origURL)
 	}
+	if mode == "rumble_odysee_json" {
+		// Migrated to the rumble-odysee adapter's shared dslV2 spec (DSL v2 batch 21). The mode name stays so packs
+		// and manifests that still say `uses: legacy/rumble_odysee_json` keep validating.
+		return formatAdapterDSLV2CompanionJSON("rumble-odysee", payload, origURL)
+	}
 
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
@@ -192,8 +197,6 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave2dFormatNewsletterGhostJSON(parsed, origURL)
 	case "twitch_kick_json":
 		doc, handled = wave2dFormatTwitchKickJSON(parsed, origURL)
-	case "rumble_odysee_json":
-		doc, handled = wave2dFormatRumbleOdyseeJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1037,146 +1040,6 @@ func wave2dFormatTwitchKickJSON(parsed any, origURL string) (*DeclarativeFormatt
 		doc.NextCursor = strconv.Itoa(len(recs))
 	}
 	return doc, true
-}
-
-// ── #162 Rumble & Odysee JSON ───────────────────────────────────────────────────────────────────
-
-func wave2dFormatRumbleOdyseeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
-		return nil, false
-	}
-
-	// 1. Odysee LBRY JSON-RPC response (`result.value` or `result.items[]`)
-	if resObj, okRes := obj["result"].(map[string]any); okRes {
-		if items, okItems := resObj["items"].([]any); okItems && len(items) > 0 {
-			var recs []map[string]any
-			var rows [][]string
-			var links []string
-			for _, el := range items {
-				if len(recs) >= wave2dMaxRecords {
-					break
-				}
-				im, okIM := el.(map[string]any)
-				if !okIM {
-					continue
-				}
-				val, _ := im["value"].(map[string]any)
-				title := wave2dFirstNonEmpty(wave2dPlain(val["title"], 240), wave2dPlain(im["name"], 160))
-				if title == "" {
-					continue
-				}
-				relTime := wave2dUnixToISO(val["release_time"])
-				canURL := wave2dValidHTTPS(strings.Replace(wave2dPlain(im["canonical_url"], 300), "lbry://", "https://odysee.com/", 1))
-				if canURL != "" {
-					links = append(links, canURL)
-				}
-				rec := map[string]any{"source": "rumble-odysee", "title": title}
-				if cid := wave2dPlain(im["claim_id"], 64); cid != "" {
-					rec["claimId"] = cid
-				}
-				if relTime != "" {
-					rec["publishedAt"] = relTime
-				}
-				if canURL != "" {
-					rec["url"] = canURL
-				}
-				recs = append(recs, rec)
-				rows = append(rows, []string{title, wave2dFirstNonEmpty(relTime, "-"), wave2dFirstNonEmpty(canURL, "-")})
-			}
-			if len(recs) > 0 {
-				total := len(items)
-				truncated := total > len(recs)
-				return &DeclarativeFormattedDoc{
-					Title:     "Odysee Claims",
-					Markdown:  "# Odysee Claims\n\n" + formatDeclarativeGFMTable([]string{"Title", "Released", "URL"}, rows),
-					Links:     links,
-					Records:   recs,
-					Total:     wave2dIntPtr(total),
-					Returned:  wave2dIntPtr(len(recs)),
-					Truncated: wave2dBoolPtr(truncated),
-				}, true
-			}
-		}
-		if val, okV := resObj["value"].(map[string]any); okV {
-			title := wave2dPlain(val["title"], 280)
-			if title != "" {
-				desc := wave2dPlain(val["description"], 2000)
-				relTime := wave2dUnixToISO(val["release_time"])
-				var blocks []string
-				blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-				if relTime != "" {
-					blocks = append(blocks, "- **Published**: "+relTime)
-				}
-				if desc != "" {
-					blocks = append(blocks, desc)
-				}
-				return &DeclarativeFormattedDoc{
-					Title:         title,
-					Description:   sliceRunesMax(desc, 300),
-					PublishedTime: relTime,
-					Markdown:      strings.Join(blocks, "\n\n"),
-					Records:       []map[string]any{{"source": "rumble-odysee", "title": title}},
-					Total:         wave2dIntPtr(1),
-					Returned:      wave2dIntPtr(1),
-					Truncated:     wave2dBoolPtr(false),
-				}, true
-			}
-		}
-	}
-
-	// 2. Odysee oEmbed JSON
-	title := wave2dPlain(obj["title"], 280)
-	if title == "" {
-		return nil, false
-	}
-	author := wave2dPlain(obj["author_name"], 160)
-	authorURL := wave2dValidHTTPS(wave2dPlain(obj["author_url"], 400))
-	thumbURL := wave2dValidHTTPS(wave2dPlain(obj["thumbnail_url"], 400))
-	provider := wave2dPlain(obj["provider_name"], 80)
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if provider != "" {
-		bullets = append(bullets, "- **Provider**: "+escapeDeclMarkdownBrackets(provider))
-	}
-	if author != "" {
-		bullets = append(bullets, "- **Channel**: "+escapeDeclMarkdownBrackets(author))
-	}
-	if authorURL != "" {
-		bullets = append(bullets, "- **Channel URL**: "+authorURL)
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	var links []string
-	if authorURL != "" {
-		links = append(links, authorURL)
-	}
-	if thumbURL != "" {
-		links = append(links, thumbURL)
-	}
-	rec := map[string]any{
-		"source": "rumble-odysee",
-		"title":  title,
-	}
-	if author != "" {
-		rec["author"] = author
-	}
-	if authorURL != "" {
-		rec["authorUrl"] = authorURL
-	}
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Author:    author,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   []map[string]any{rec},
-		Total:     wave2dIntPtr(1),
-		Returned:  wave2dIntPtr(1),
-		Truncated: wave2dBoolPtr(false),
-	}, true
 }
 
 // ── Shared Streaming RSS/Atom XML Formatter (#151, #153, #154, #155) ────────────────────────────

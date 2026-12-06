@@ -5,7 +5,7 @@ Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1
 
 - **ID:** `grants-gov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `grants.gov`, `www.grants.gov`, `api.grants.gov`
 
@@ -20,7 +20,7 @@ Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1
 |---|---|---|---|---|
 | `twin` | `grants-gov#twin-0` | hosts: `grants.gov, www.grants.gov`, `/search-results-detail/{oppId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `grants-gov#twin-1` | hosts: `api.grants.gov`, prefix: `/v1/api/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `grants-gov` | hosts: `grants.gov, www.grants.gov` | `legacy/grants_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Grants.gov API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `html` | `grants-gov` | hosts: `grants.gov, www.grants.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -29,6 +29,7 @@ Upgrades grants.gov opportunity pages to official keyless POST api.grants.gov/v1
 - [`fixtures/canonical-summary.json`](./fixtures/canonical-summary.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/floor-only.json`](./fixtures/floor-only.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- grants-gov

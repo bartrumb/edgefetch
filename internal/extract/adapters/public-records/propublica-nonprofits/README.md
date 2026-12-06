@@ -5,7 +5,7 @@ Upgrades ProPublica Nonprofit Explorer organization pages to keyless Form 990 JS
 
 - **ID:** `propublica-nonprofits`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `projects.propublica.org`
 
@@ -20,13 +20,14 @@ Upgrades ProPublica Nonprofit Explorer organization pages to keyless Form 990 JS
 |---|---|---|---|---|
 | `twin` | `propublica-nonprofits#twin-0` | hosts: `projects.propublica.org`, `/nonprofits/organizations/{ein}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `propublica-nonprofits#twin-1` | hosts: `projects.propublica.org`, prefix: `/nonprofits/api/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `propublica-nonprofits` | hosts: `projects.propublica.org`, prefix: `/nonprofits/` | `legacy/propublica_nonprofit_html` ([wave2cMoneyRunProPublicaHTML](../../../wave2c_money.go#L758-L760)) | Migrate me: `needs-primitive:currency-format` — Twin-primary adapter (default.json tests ProPublica Nonprofit Explorer API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback. |
+| `html` | `propublica-nonprofits` | hosts: `projects.propublica.org`, prefix: `/nonprofits/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/api-organization.json`](./fixtures/api-organization.json)
 - [`fixtures/api-short-ein.json`](./fixtures/api-short-ein.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- propublica-nonprofits

@@ -5,7 +5,7 @@ Upgrades fec.gov candidate and committee pages to official OpenFEC API v1 JSON s
 
 - **ID:** `fec`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `www.fec.gov`, `fec.gov`, `api.open.fec.gov`
 
@@ -21,7 +21,7 @@ Upgrades fec.gov candidate and committee pages to official OpenFEC API v1 JSON s
 | `twin` | `fec#twin-0` | hosts: `www.fec.gov, fec.gov`, `/data/candidate/{candId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `fec#twin-1` | hosts: `www.fec.gov, fec.gov`, `/data/committee/{commId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `fec#twin-2` | hosts: `api.open.fec.gov`, prefix: `/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `fec` | hosts: `www.fec.gov, fec.gov` | `legacy/fec_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenFEC API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `html` | `fec` | hosts: `www.fec.gov, fec.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -30,6 +30,7 @@ Upgrades fec.gov candidate and committee pages to official OpenFEC API v1 JSON s
 - [`fixtures/api-canonical.json`](./fixtures/api-canonical.json)
 - [`fixtures/committee.json`](./fixtures/committee.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- fec

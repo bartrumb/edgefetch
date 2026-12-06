@@ -5,7 +5,7 @@ Extracts SAM.gov contract opportunities and entity registrations via official SA
 
 - **ID:** `sam-gov`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `sam.gov`, `www.sam.gov`, `api.sam.gov`
 
@@ -24,7 +24,7 @@ Extracts SAM.gov contract opportunities and entity registrations via official SA
 | `twin` | `sam-gov#twin-2` | hosts: `api.sam.gov`, prefix: `/prod/opportunities/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `sam-gov#twin-3` | hosts: `api.sam.gov`, prefix: `/entity-information/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `sam-gov#twin-4` | hosts: `api.sam.gov`, prefix: `/prod/entity-information/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `sam-gov` | hosts: `sam.gov, www.sam.gov` | `legacy/sam_gov_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests SAM.gov Entity/Opportunities API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback. |
+| `html` | `sam-gov` | hosts: `sam.gov, www.sam.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -35,6 +35,7 @@ Extracts SAM.gov contract opportunities and entity registrations via official SA
 - [`fixtures/canonical.json`](./fixtures/canonical.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/entities.json`](./fixtures/entities.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 - [`fixtures/opportunities-multi.json`](./fixtures/opportunities-multi.json)
 
 ```bash

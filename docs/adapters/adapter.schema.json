@@ -5960,7 +5960,8 @@
               "enum": [
                 "firstRowKeys",
                 "unionKeysFirstN",
-                "labels"
+                "labels",
+                "headerRow"
               ]
             },
             "pinFirst": {
@@ -5983,8 +5984,13 @@
           "enum": [
             "firstRowKeys",
             "unionKeysFirstN",
-            "labels"
+            "labels",
+            "headerRow"
           ]
+        },
+        "headerFallback": {
+          "type": "string",
+          "maxLength": 64
         },
         "headerMaxChars": {
           "type": "integer",
@@ -6030,6 +6036,9 @@
               "maximum": 32
             }
           }
+        },
+        "skipEmptyRows": {
+          "type": "boolean"
         }
       }
     },

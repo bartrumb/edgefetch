@@ -5,7 +5,7 @@ Extracts Senate Lobbying Disclosure Act filings from lda.gov (and lda.senate.gov
 
 - **ID:** `senate-lda`
 - **Category:** `public-records`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `lda.gov`, `lda.senate.gov`
 
@@ -20,7 +20,7 @@ Extracts Senate Lobbying Disclosure Act filings from lda.gov (and lda.senate.gov
 |---|---|---|---|---|
 | `twin` | `senate-lda#twin-0` | hosts: `lda.gov, lda.senate.gov`, `/filings/public/filing/{filingId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `senate-lda#twin-1` | hosts: `lda.gov, lda.senate.gov`, prefix: `/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `senate-lda` | hosts: `lda.gov, lda.senate.gov` | `legacy/senate_lda_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Senate LDA REST API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback helper. |
+| `html` | `senate-lda` | hosts: `lda.gov, lda.senate.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -28,6 +28,7 @@ Extracts Senate Lobbying Disclosure Act filings from lda.gov (and lda.senate.gov
 - [`fixtures/api-filings-list.json`](./fixtures/api-filings-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/filing-registrant-only.json`](./fixtures/filing-registrant-only.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- senate-lda

@@ -20,14 +20,15 @@ Extracts keyless FPDS Atom XML contract award feeds (FEEDNAME=PUBLIC) and key-au
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `fpds-sam-contract-awards#twin-0` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/FEEDS/ATOM` | Pure Data (`DSL v2`, `text` twin) | - |
-| `twin` | `fpds-sam-contract-awards#twin-1` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `q` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L141-L146)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds. |
-| `twin` | `fpds-sam-contract-awards#twin-2` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `s` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L141-L146)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds. |
+| `twin` | `fpds-sam-contract-awards#twin-1` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `q` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L158-L163)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds. |
+| `twin` | `fpds-sam-contract-awards#twin-2` | hosts: `fpds.gov, www.fpds.gov`, equals: `/ezsearch/search.do`, query: `s` | `legacy/fpds_atom_xml` ([FormatWave2cMoneyTextDoc](../../../wave2c_money.go#L158-L163)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds. |
 | `twin` | `fpds-sam-contract-awards#twin-3` | hosts: `api.sam.gov`, prefix: `/contract-awards` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `fpds-sam-contract-awards` | hosts: `fpds.gov, www.fpds.gov` | `legacy/fpds_sam_awards_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests SAM Contract Awards API twin); shares wave2cMoneyExtractSpaGuardedHTML fallback. |
+| `html` | `fpds-sam-contract-awards` | hosts: `fpds.gov, www.fpds.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 - [`fixtures/multi-entry.json`](./fixtures/multi-entry.json)
 - [`fixtures/sam-awards-data.json`](./fixtures/sam-awards-data.json)
 - [`fixtures/sam-awards-summary.json`](./fixtures/sam-awards-summary.json)

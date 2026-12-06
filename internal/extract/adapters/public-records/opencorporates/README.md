@@ -20,7 +20,7 @@ Upgrades opencorporates.com company pages to key-authenticated OpenCorporates AP
 |---|---|---|---|---|
 | `twin` | `opencorporates#twin-0` | hosts: `opencorporates.com, www.opencorporates.com`, `/companies/{jurisdiction}/{companyNumber}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `opencorporates#twin-1` | hosts: `api.opencorporates.com`, prefix: `/v0.4/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `opencorporates` | hosts: `opencorporates.com, www.opencorporates.com`, prefix: `/companies/` | `legacy/opencorporates_html` ([wave2cMoneyRunOpenCorporatesHTML](../../../wave2c_money.go#L613-L675)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenCorporates API twin); HTML company fallback lacks dedicated HTML fixture. |
+| `html` | `opencorporates` | hosts: `opencorporates.com, www.opencorporates.com`, prefix: `/companies/` | `legacy/opencorporates_html` ([wave2cMoneyRunOpenCorporatesHTML](../../../wave2c_money.go#L611-L673)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OpenCorporates API twin); HTML company fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

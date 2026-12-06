@@ -18,7 +18,7 @@ U.S. DOE/EPA FuelEconomy.gov /ws/rest/ JSON API adapter for vehicle MPG, range, 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `epa-fueleconomy` | prefix: `/ws/rest/` | `legacy/fueleconomy_json` ([wave2cHTFormatFuelEconomyJSON](../../../wave2c_health_transport.go#L1661-L1787)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed numeric MPG, cylinder, displacement, and fuel-cost fields (comb08, city08, highway08) in wave2cHTFormatFuelEconomyJSON. |
+| `twin` | `epa-fueleconomy` | prefix: `/ws/rest/` | `legacy/fueleconomy_json` ([wave2cHTFormatFuelEconomyJSON](../../../wave2c_health_transport.go#L1664-L1790)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed numeric MPG, cylinder, displacement, and fuel-cost fields (comb08, city08, highway08) in wave2cHTFormatFuelEconomyJSON. |
 
 ## Fixtures & Testing
 

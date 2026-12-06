@@ -1,0 +1,28 @@
+{
+  "adapterId": "rdap",
+  "mode": "twin",
+  "inputUrl": "https://data.iana.org/rdap/dns.json",
+  "expectedFetchUrl": "https://data.iana.org/rdap/dns.json",
+  "mockPayload": "{\"description\": \"RDAP bootstrap file for Domain Name System registrations [DNS]\", \"publication\": \"2024-05-14T18:00:02Z\", \"version\": \"1.0\", \"services\": [[[\"com\", \"net\"], [\"https://rdap.verisign.com/com/v1/\"]], [[\"org\"], [\"https://rdap.publicinterestregistry.org/rdap/\"]], [[\"x\"]], [[], [\"https://example.com/empty-keys/\"]], [[\"io\", \"\", 5], [\"http://insecure.example/\", \"https://rdap.nic.io/\", \"javascript:alert(1)\"]], \"junk\", [[\"dup\"], [\"https://rdap.verisign.com/com/v1/\"]]]}",
+  "expectTitleIncludes": "RDAP bootstrap file",
+  "expectMarkdownIncludes": [
+    "- **Bootstrap Version**: `1.0`",
+    "- **Publication**: 2024-05-14",
+    "- **Total Service Entries**: 7",
+    "| Keys / Prefixes | RDAP Base URLs |"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "type-error",
+      "payload": "{\"type\": \"error\", \"services\": [[[\"com\"], [\"https://rdap.verisign.com/com/v1/\"]]]}"
+    },
+    {
+      "name": "empty-services",
+      "payload": "{\"description\": \"x\", \"services\": []}"
+    },
+    {
+      "name": "no-usable-pairs",
+      "payload": "{\"services\": [[[\"com\"], []], [[], [\"https://rdap.example/\"]]]}"
+    }
+  ]
+}

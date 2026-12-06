@@ -202,6 +202,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/usitc-hts",
 	// Batch 21: lastfm_json (Audioscrobbler artist, else track or album; the Setlist.fm routes stay on Go).
 	"commerce-social/setlist-lastfm",
+	// Batch 21: rdap_bootstrap_json (IANA `services` [[keys], [urls]] pairs; the RDAP object routes stay on Go).
+	"developer/rdap",
 }
 
 type dslV2MigrationGoldenCase struct {

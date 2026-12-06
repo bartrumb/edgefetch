@@ -527,7 +527,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 					Chain:             chain,
 				}, nil
 			}
-			cands := findExtractorCalleeInNodes(idx, pp, matchedCase.Body, fn.Key)
+			cands := narrowCandidatesToMode(idx, findExtractorCalleeInNodes(idx, pp, matchedCase.Body, fn.Key), modeVal)
 			if len(cands) == 1 && !nodesConstructResultStruct(matchedCase.Body) {
 				return traceDispatcherToLeaf(idx, cands[0], modeVal, nextChain, depth+1)
 			}
@@ -545,7 +545,7 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 	}
 
 	if matchedIf != nil {
-		cands := findExtractorCalleeInNodes(idx, pp, matchedIf.Body.List, fn.Key)
+		cands := narrowCandidatesToMode(idx, findExtractorCalleeInNodes(idx, pp, matchedIf.Body.List, fn.Key), modeVal)
 		if len(cands) == 1 && !nodesConstructResultStruct(matchedIf.Body.List) {
 			return traceDispatcherToLeaf(idx, cands[0], modeVal, nextChain, depth+1)
 		}
@@ -619,6 +619,65 @@ func traceDispatcherToLeaf(idx *CodebaseIndex, fn *FuncInfo, modeVal string, cha
 		Func:  fn,
 		Chain: chain,
 	}, nil
+}
+
+// narrowCandidatesToMode picks the callee that handles modeVal when a matched mode branch calls several extractors.
+// A family branch such as `if IsWave2cLawJSONMode(ext.JSONMode) { ... }` can hold a nested special case for one
+// sibling mode (a migrated mode dispatched to its dslV2 spec) next to the family dispatcher. Only the callees whose
+// body names the mode literal, directly or through a string-keyed helper they call, handle it. When exactly one
+// does, it is the candidate; otherwise the list is returned unchanged (the caller then keeps the branch inline).
+func narrowCandidatesToMode(idx *CodebaseIndex, cands []*FuncInfo, modeVal string) []*FuncInfo {
+	if len(cands) < 2 || modeVal == "" {
+		return cands
+	}
+	var keep []*FuncInfo
+	for _, c := range cands {
+		if funcMentionsModeLiteral(idx, c, modeVal, 0) {
+			keep = append(keep, c)
+		}
+	}
+	if len(keep) == 1 {
+		return keep
+	}
+	return cands
+}
+
+// funcMentionsModeLiteral reports whether fn's body contains the string constant modeVal, or calls a function whose
+// first parameter is a string (a mode-keyed helper) that does, up to three calls deep.
+func funcMentionsModeLiteral(idx *CodebaseIndex, fn *FuncInfo, modeVal string, depth int) bool {
+	if fn == nil || fn.Decl == nil || fn.Decl.Body == nil || depth > 3 {
+		return false
+	}
+	pp := idx.Packages[fn.PkgRelDir]
+	found := false
+	ast.Inspect(fn.Decl.Body, func(n ast.Node) bool {
+		if found || n == nil {
+			return false
+		}
+		if expr, ok := n.(ast.Expr); ok {
+			if lit, okL := evalStringConstOrLit(pp, expr); okL && lit == modeVal {
+				found = true
+				return false
+			}
+		}
+		if ce, ok := n.(*ast.CallExpr); ok {
+			sub := resolveCallTarget(idx, pp, ce)
+			if sub != nil && sub.Key != fn.Key && firstParamIsString(sub) && funcMentionsModeLiteral(idx, sub, modeVal, depth+1) {
+				found = true
+				return false
+			}
+		}
+		return true
+	})
+	return found
+}
+
+func firstParamIsString(fn *FuncInfo) bool {
+	if fn == nil || fn.TypeObj == nil {
+		return false
+	}
+	sig, ok := fn.TypeObj.Type().(*types.Signature)
+	return ok && sig.Params().Len() > 0 && sig.Params().At(0).Type().String() == "string"
 }
 
 func callForwardsFirstParam(fn *FuncInfo, ce *ast.CallExpr) bool {

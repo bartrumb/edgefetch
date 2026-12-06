@@ -253,15 +253,53 @@ test('WAVE2A-4: renderAdapterReadme emits tier badge, Go file#Lstart-Lend links,
             kind: 'json',
             accept: 'application/json',
           },
-          uses: 'legacy/congress_gov_json',
+          uses: 'legacy/ecfr_api_json',
         },
       ],
     },
     { repoRoot },
   );
   assert.match(readmeGo, /\*\*Go-Backed\*\*/);
-  assert.match(readmeGo, /`legacy\/congress_gov_json` \(\[[^\]]+\]\(\.\.\/\.\.\/\.\.\/wave2c_law\.go#L\d+-L\d+\)\)/);
-  assert.match(readmeGo, /Migrate me: `/);
+  // ecfr_api_json is a needs-code entry point that stays in Go (congress_gov_json moves to a dslV2 spec), so the
+  // route links its own formatter (never the formatJSONBytesTwin root dispatcher) and carries a plain note.
+  assert.match(readmeGo, /`legacy\/ecfr_api_json` \(\[wave2cLawFormatECFRJSON\]\(\.\.\/\.\.\/\.\.\/wave2c_law\.go#L\d+-L\d+\)\)/);
+  assert.match(readmeGo, /\| `needs-code:[a-z0-9-]+` \|/);
+  assert.doesNotMatch(readmeGo, /declarative\.go#L/);
+
+  // "Migrate me" hints belong to needs-primitive entry points. Pick one from the inventory rather than pinning a
+  // mode name, because migration batches keep moving named modes to dslV2 specs.
+  const inventory = JSON.parse(readFileSync(join(repoRoot, 'docs', 'adapters', 'INVENTORY.json'), 'utf8')) as {
+    entryPoints: Array<{ id: string; mode?: string; file?: string; expressibility?: string }>;
+  };
+  const primitiveEp = inventory.entryPoints.find(
+    (ep) =>
+      ep.id.startsWith('jsonMode:') &&
+      ep.expressibility?.startsWith('needs-primitive:') &&
+      /^internal\/extract\/[a-z0-9_]+\.go$/.test(ep.file ?? '') &&
+      ep.file !== 'internal/extract/declarative.go',
+  );
+  assert.ok(primitiveEp, 'INVENTORY.json lists at least one needs-primitive jsonMode entry point');
+  const primitiveMode = primitiveEp.id.slice('jsonMode:'.length);
+  const readmeMigrate = renderAdapterReadme(
+    {
+      id: 'migrate-demo',
+      name: 'Migrate Demo',
+      category: 'developer',
+      description: 'Demonstrates Migrate me hints for needs-primitive entry points.',
+      domains: ['migrate.example.com'],
+      exampleUrls: ['https://migrate.example.com/item/1'],
+      routes: [
+        {
+          match: { pathPrefix: '/item/' },
+          twin: { id: 'migrate-demo-item', fetchUrl: 'https://migrate.example.com/api/item/1.json', kind: 'json', accept: 'application/json' },
+          uses: `legacy/${primitiveMode}`,
+        },
+      ],
+    },
+    { repoRoot },
+  );
+  assert.match(readmeMigrate, /Migrate me: `needs-primitive:/);
+  assert.ok(readmeMigrate.includes(`../../../${String(primitiveEp.file).slice('internal/extract/'.length)}#L`), readmeMigrate);
 
   const readmePure = renderAdapterReadme(
     {

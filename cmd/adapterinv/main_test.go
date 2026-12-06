@@ -124,6 +124,15 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 		if ep.Expressibility == "" {
 			t.Fatalf("entry point %s missing expressibility classification", ep.ID)
 		}
+		// A mode must resolve past the root twin dispatchers to its own formatter. A family branch that also holds a
+		// nested special case for a migrated sibling mode once made every wave2c law mode resolve to
+		// formatJSONBytesTwin (so READMEs linked declarative.go and the classifier saw the whole dispatcher).
+		if ep.Function == "(DeclarativeTwinMatch).formatJSONBytesTwin" || ep.Function == "(DeclarativeTwinMatch).formatTextTwin" {
+			t.Fatalf("entry point %s resolved to the root dispatcher %s", ep.ID, ep.Function)
+		}
+		if ep.ID == "jsonMode:ecfr_api_json" && (ep.Function != "wave2cLawFormatECFRJSON" || ep.File != "internal/extract/wave2c_law.go") {
+			t.Fatalf("ecfr_api_json resolved to %s in %s, want wave2cLawFormatECFRJSON in internal/extract/wave2c_law.go", ep.Function, ep.File)
+		}
 	}
 
 	// 4. Verify --check fails with non-zero exit code when stale, CRLF-drifted, or missing!

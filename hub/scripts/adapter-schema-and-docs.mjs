@@ -1148,7 +1148,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'pattern', 'mode', 'group', 'fn', 'args', 'decimals',
     'scheme', 'normalize', 'dedupe', 'maxMatches', 'noImages',
   ]),
-  dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid']),
+  dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid', 'layouts', 'min', 'max']),
   currencyFormat: new Set([
     'currency', 'currencyPath', 'currencyVar', 'scale', 'decimals', 'style', 'thousandsSep', 'onInvalid',
   ]),
@@ -2246,6 +2246,66 @@ export function validateRegexSplitV2(v) {
 // PRIMITIVES-RFC P34 modes; equal to dsl.ValidateToIntStep.
 export const DSL_V2_TO_INT_MODES = new Set(['strict', 'truncate']);
 
+// DSL v2 batch 16 `formatDate` layout table: the names of dsl.DateLayoutTable, in order (a hub test pins the match).
+// A new layout is one row in date_layouts.go plus its name here.
+export const DSL_V2_DATE_LAYOUTS = Object.freeze([
+  'epoch', 'epochSeconds', 'epochMillis', 'rfc3339', 'rfc1123', 'rfc822', 'isoDate', 'isoDateTimeLocal', 'mdy',
+  'yyyymmdd', 'humanDate', 'dayMonthYear',
+]);
+// Equal to dsl.MaxDateLayouts.
+export const DSL_V2_MAX_DATE_LAYOUTS = 8;
+
+// Mirrors dsl.parseDateBound: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ`, calendar-valid; returns Unix seconds or null.
+function parseDateBoundV2(s) {
+  if (typeof s !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})Z)?$/.exec(s);
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const [h, mi, se] = m[4] === undefined ? [0, 0, 0] : [Number(m[4]), Number(m[5]), Number(m[6])];
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const dim = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (mo < 1 || mo > 12 || d < 1 || d > dim[mo - 1] || h > 23 || mi > 59 || se > 59) return null;
+  const dt = new Date(0);
+  dt.setUTCFullYear(y, mo - 1, d);
+  dt.setUTCHours(h, mi, se, 0);
+  return Math.floor(dt.getTime() / 1000);
+}
+
+// Mirrors dsl.ValidateDateFormatSpec (DSL v2 batch 16 `date.layouts`, `date.min`, `date.max`): a reason, or ''.
+export function validateDateFormatV2(ds) {
+  if (ds === undefined || ds === null || typeof ds !== 'object') return '';
+  const layouts = ds.layouts;
+  if (Array.isArray(layouts) && layouts.length > 0) {
+    if (layouts.length > DSL_V2_MAX_DATE_LAYOUTS) return `date.layouts must have at most ${DSL_V2_MAX_DATE_LAYOUTS} entries`;
+    const hasInput = Array.isArray(ds.inputLayouts) && ds.inputLayouts.length > 0;
+    if (hasInput || (ds.epochUnit !== undefined && ds.epochUnit !== '')) {
+      return 'date.layouts cannot be combined with inputLayouts or epochUnit';
+    }
+    const seen = new Set();
+    for (const [i, name] of layouts.entries()) {
+      if (!DSL_V2_DATE_LAYOUTS.includes(name)) {
+        return `date.layouts[${i}] ${JSON.stringify(String(name))} is not a known layout (${DSL_V2_DATE_LAYOUTS.join(', ')})`;
+      }
+      if (seen.has(name)) return `date.layouts[${i}] ${JSON.stringify(name)} is repeated`;
+      seen.add(name);
+    }
+  } else if (layouts !== undefined && layouts !== null && !Array.isArray(layouts)) {
+    return 'date.layouts must be a list';
+  }
+  let lo = null;
+  let hi = null;
+  if (ds.min !== undefined && ds.min !== '') {
+    lo = parseDateBoundV2(ds.min);
+    if (lo === null) return `date.min ${JSON.stringify(String(ds.min))} must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ`;
+  }
+  if (ds.max !== undefined && ds.max !== '') {
+    hi = parseDateBoundV2(ds.max);
+    if (hi === null) return `date.max ${JSON.stringify(String(ds.max))} must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ`;
+  }
+  if (lo !== null && hi !== null && lo > hi) return 'date.min must not be after date.max';
+  return '';
+}
+
 // PRIMITIVES-RFC P30 JSON type names; equal to dsl.ValidatePathTypes.
 export const DSL_V2_PATH_TYPES = Object.freeze(['string', 'number', 'bool', 'array', 'object']);
 
@@ -2480,6 +2540,8 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
       }
       if (st.when !== undefined) validateConditionV2(st.when, `${sPath}.when`, assertKeysFn, meta);
       if (st.date !== undefined) assertKeysFn(st.date, DSL_V2_SCHEMA_KEYS.dateFormat, `${sPath}.date`);
+      const dateReason = validateDateFormatV2(st.date);
+      if (dateReason) throw new Error(`${sPath}.${dateReason}`);
       if (st.currency !== undefined) assertKeysFn(st.currency, DSL_V2_SCHEMA_KEYS.currencyFormat, `${sPath}.currency`);
       if (st.number !== undefined) assertKeysFn(st.number, DSL_V2_SCHEMA_KEYS.numberFormat, `${sPath}.number`);
       if (st.bytes !== undefined) assertKeysFn(st.bytes, DSL_V2_SCHEMA_KEYS.bytesFormat, `${sPath}.bytes`);
@@ -4166,6 +4228,21 @@ export function generateAdapterSchemaObject({
                 decimals: { type: 'integer', minimum: 0, maximum: DSL_V2_SCALAR_LIMITS.mathDecimals },
                 scheme: { type: 'string', enum: [...DSL_V2_CHECK_DIGIT_SCHEMES], description: 'checkDigit: identifier checksum scheme.' },
                 normalize: { type: 'string', enum: [...DSL_V2_CHECK_DIGIT_NORMALIZE], description: 'checkDigit: gtin14 left-pads a valid GTIN to 14 digits.' },
+                date: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.dateFormat, {
+                    layouts: {
+                      type: 'array',
+                      maxItems: DSL_V2_MAX_DATE_LAYOUTS,
+                      uniqueItems: true,
+                      items: { type: 'string', enum: [...DSL_V2_DATE_LAYOUTS] },
+                      description: 'formatDate: ordered layout-table names; only these are tried (excludes inputLayouts and epochUnit).',
+                    },
+                    min: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$', description: 'formatDate: inclusive UTC lower bound.' },
+                    max: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$', description: 'formatDate: inclusive UTC upper bound.' },
+                  }),
+                },
               }),
             },
           },

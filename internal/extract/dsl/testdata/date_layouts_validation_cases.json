@@ -1,0 +1,811 @@
+[
+ {
+  "name": "no layouts keeps the built-in parser",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "output": "isoDate"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "one epoch layout",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "epoch"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "epoch with the AUR window",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "epoch"
+        ],
+        "output": "isoDateTime",
+        "min": "2000-01-01",
+        "max": "2100-01-01"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "every layout once (first eight)",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "epoch",
+         "rfc3339",
+         "rfc1123",
+         "rfc822",
+         "isoDate",
+         "isoDateTimeLocal",
+         "mdy",
+         "yyyymmdd"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "the other table rows",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "epochSeconds",
+         "epochMillis",
+         "humanDate",
+         "dayMonthYear"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "bounds with a time of day",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "min": "1970-01-01T00:00:01Z",
+        "max": "9999-12-31T23:59:59Z"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "bounds alone on the built-in parser",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "inputLayouts": [
+         "1/2/2006"
+        ],
+        "min": "1990-01-01"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "equal bounds",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "isoDate"
+        ],
+        "min": "2024-02-29",
+        "max": "2024-02-29"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "onInvalid keep with layouts",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "mdy",
+         "isoDate"
+        ],
+        "onInvalid": "keep"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "empty layouts list is no layouts",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [],
+        "epochUnit": "s"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "unknown layout name",
+  "valid": false,
+  "error": "is not a known layout",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "epoch",
+         "iso8601"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "go layout string is not a name",
+  "valid": false,
+  "error": "is not a known layout",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "2006-01-02"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "repeated layout",
+  "valid": false,
+  "error": "is repeated",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "epoch",
+         "rfc3339",
+         "epoch"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "too many layouts",
+  "valid": false,
+  "error": "at most 8 entries",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "epoch",
+         "epochSeconds",
+         "epochMillis",
+         "rfc3339",
+         "rfc1123",
+         "rfc822",
+         "isoDate",
+         "mdy",
+         "yyyymmdd"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "layouts with inputLayouts",
+  "valid": false,
+  "error": "cannot be combined with inputLayouts or epochUnit",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "epoch"
+        ],
+        "inputLayouts": [
+         "2006-01-02"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "layouts with epochUnit",
+  "valid": false,
+  "error": "cannot be combined with inputLayouts or epochUnit",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "layouts": [
+         "isoDate"
+        ],
+        "epochUnit": "ms"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "min not a date",
+  "valid": false,
+  "error": "date.min",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "min": "yesterday"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "max with an offset",
+  "valid": false,
+  "error": "date.max",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "max": "2100-01-01T00:00:00+01:00"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "max with fractional seconds",
+  "valid": false,
+  "error": "date.max",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "max": "2100-01-01T00:00:00.5Z"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "min lowercase z",
+  "valid": false,
+  "error": "date.min",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "min": "2000-01-01T00:00:00z"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "min day out of range",
+  "valid": false,
+  "error": "date.min",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "min": "2023-02-29"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "max hour 24",
+  "valid": false,
+  "error": "date.max",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "max": "2023-01-01T24:00:00Z"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "max second 60",
+  "valid": false,
+  "error": "date.max",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "max": "2023-01-01T23:59:60Z"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "min month 13",
+  "valid": false,
+  "error": "date.min",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "min": "2023-13-01"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "min after max",
+  "valid": false,
+  "error": "must not be after",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "min": "2100-01-01",
+        "max": "2000-01-01"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "min after max by one second",
+  "valid": false,
+  "error": "must not be after",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "min": "2000-01-01T00:00:01Z",
+        "max": "2000-01-01"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "unpadded bound",
+  "valid": false,
+  "error": "date.min",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "min": "2000-1-1"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ }
+]

@@ -281,8 +281,253 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/aur_json
-    justification: "Emits typed integer votes and string-array licenses/depends fields with 1-vs-N card/table layout switch."
+    # One package renders a bullet card, several a table; the layout follows the rows kept after the name check, as
+    # legacy did. LastModified uses the batch 16 `formatDate` layout table (`epoch`: seconds, or milliseconds from
+    # 1e11) inside the legacy 2000..2100 window. Package links use `urlEncode` path mode (Go url.PathEscape).
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard:
+        requireVars: [ keptNames ]
+        rejectWhen:
+          # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
+          # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
+          - any:
+              - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
+          - any:
+              - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
+              - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
+              - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
+              - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
+              - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
+          - any:
+              - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
+          - any:
+              - { field: error_code, op: gte, num: 400 }
+              - { field: statusCode, op: gte, num: 400 }
+              - { field: status_code, op: gte, num: 400 }
+              - { field: HTTP_status_code, op: gte, num: 400 }
+              - { field: status-code, op: gte, num: 400 }
+              - { field: status, op: gte, num: 400 }
+              - { field: code, op: gte, num: 400 }
+              - { field: data.status, op: gte, num: 400 }
+          - { field: success, op: equals, value: "false" }
+          - { field: code, op: matches, value: '^\s*rest_' }
+          - all:
+              - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
+              - { field: message, op: matches, value: '\S' }
+          - { field: type, op: matches, value: '(?i)^\s*error\s*$', fieldTypes: [ string ] }
+      vars:
+        keptNames:
+          paths: [ results ]
+          pathTypes: [ array ]
+          each: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          limit: 25
+          join: "\n"
+        keptCount: { coalesceVars: [ keptNames ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
+        isSingle:
+          literal: "-"
+          steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "1", else: "" } ]
+        # The first kept row, tab-joined (plainField collapses whitespace, so no field holds a tab).
+        firstRow:
+          paths: [ results ]
+          pathTypes: [ array ]
+          each: { template: "{eName}\t{eVer}\t{eMaint}\t{eLm}\t{eDesc}", whenVars: [ eName ] }
+          eachVars:
+            eName: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+            eVer: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+            eMaint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+            eDesc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+            eLm: { paths: [ LastModified ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
+          limit: 1
+        fName: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 0 } ] }
+        fVer: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 1 } ] }
+        fMaint: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 2 } ] }
+        fLm: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 3 } ] }
+        fDesc: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 4 } ] }
+        heading: { literal: "-", steps: [ { op: joinNonEmpty, values: [ "{fName}", "{fVer}" ], sep: " " } ] }
+        metaDesc: { coalesceVars: [ fDesc ], steps: [ { op: truncate, maxChars: 300, ellipsis: "" } ] }
+        bVer: { template: "`{fVer}`", whenVars: [ isSingle, fVer ], markdownFormatted: true }
+        bMaint: { template: "{fMaint}", whenVars: [ isSingle ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ] }
+        bLm: { template: "{fLm}", whenVars: [ isSingle ] }
+      emit:
+        titleTemplate: "{heading} (AUR)"
+        descriptionVar: metaDesc
+        authorVar: fMaint
+        publishedTimeVar: fLm
+        bullets:
+          - { label: Ecosystem, template: "Arch Linux AUR", whenVar: isSingle }
+          - { label: Version, template: "{bVer}", whenVar: bVer }
+          - { label: Maintainer, template: "{bMaint}", whenVar: bMaint }
+          - { label: Last Modified, template: "{bLm}", whenVar: bLm }
+        sections:
+          # Several packages: the table (and one record per kept row, at most 25).
+          - arrayPath: results
+            unlessVar: isSingle
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: name
+            itemVars:
+              name: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              ver: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              maint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              desc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+              nameEsc: { coalesceVars: [ name ], steps: [ { op: urlEncode, mode: path } ] }
+              aurUrl: { template: "https://aur.archlinux.org/packages/{nameEsc}", whenVars: [ name ] }
+              pkgLink:
+                paths: [ URL ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: plainField, maxChars: 400 }
+                  - { op: when, when: { op: prefix, value: "https://" }, else: "" }
+                  - { op: resolveUrl }
+                  - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+              licenses:
+                paths: [ License ]
+                pathTypes: [ array ]
+                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                limit: 6
+                join: "\n"
+              depends:
+                paths: [ Depends ]
+                pathTypes: [ array ]
+                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                limit: 12
+                join: "\n"
+              votes:
+                paths: [ NumVotes ]
+                pathTypes: [ string, number ]
+                steps: [ { op: when, when: { op: gte, num: 0 }, else: "" }, { op: toInt, mode: truncate } ]
+              lm:
+                paths: [ LastModified ]
+                steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ]
+              # Legacy decoded the plain-field `&gt;` when it sanitized the whole Markdown page.
+              verCell: { coalesceVars: [ ver ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              maintCell: { coalesceVars: [ maint ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              licCell: { coalesceVars: [ licenses ], steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              nameCell: { coalesceVars: [ name ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+              descBlock: { coalesceVars: [ desc ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+            collectLinkVars: [ pkgLink, aurUrl ]
+            keepEmptyRecordFields: true
+            recordFields:
+              source: os-package-pack
+              ecosystem: aur
+              name: "{name}"
+              version: "{ver}"
+              url: "{aurUrl}"
+              maintainer: "{maint}"
+              licenses: "{licenses}"
+              depends: "{depends}"
+              votes: "{votes}"
+              publishedAt: "{lm}"
+            recordTypes:
+              maintainer: { type: string, omitEmpty: true }
+              licenses: { type: array, sep: "\n", omitEmpty: true }
+              depends: { type: array, sep: "\n", omitEmpty: true }
+              votes: { type: int, omitEmpty: true }
+              publishedAt: { type: string, omitEmpty: true }
+            columns:
+              - { header: Package, template: "{nameCell}" }
+              - { header: Version, template: "{verCell}" }
+              - { header: Maintainer, template: "{maintCell}" }
+              - { header: Licenses, template: "{licCell}" }
+          # One package: the description block after the bullets, and the same record.
+          - arrayPath: results
+            whenVar: isSingle
+            limit: 1
+            limitAfterRequire: true
+            requireItemVar: name
+            itemBlockTemplate: "{descBlock}"
+            itemVars:
+              name: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              ver: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              maint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              desc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+              nameEsc: { coalesceVars: [ name ], steps: [ { op: urlEncode, mode: path } ] }
+              aurUrl: { template: "https://aur.archlinux.org/packages/{nameEsc}", whenVars: [ name ] }
+              pkgLink:
+                paths: [ URL ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: plainField, maxChars: 400 }
+                  - { op: when, when: { op: prefix, value: "https://" }, else: "" }
+                  - { op: resolveUrl }
+                  - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+              licenses:
+                paths: [ License ]
+                pathTypes: [ array ]
+                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                limit: 6
+                join: "\n"
+              depends:
+                paths: [ Depends ]
+                pathTypes: [ array ]
+                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                limit: 12
+                join: "\n"
+              votes:
+                paths: [ NumVotes ]
+                pathTypes: [ string, number ]
+                steps: [ { op: when, when: { op: gte, num: 0 }, else: "" }, { op: toInt, mode: truncate } ]
+              lm:
+                paths: [ LastModified ]
+                steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ]
+              # Legacy decoded the plain-field `&gt;` when it sanitized the whole Markdown page.
+              verCell: { coalesceVars: [ ver ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              maintCell: { coalesceVars: [ maint ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              licCell: { coalesceVars: [ licenses ], steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              nameCell: { coalesceVars: [ name ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+              descBlock: { coalesceVars: [ desc ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+            collectLinkVars: [ pkgLink, aurUrl ]
+            keepEmptyRecordFields: true
+            recordFields:
+              source: os-package-pack
+              ecosystem: aur
+              name: "{name}"
+              version: "{ver}"
+              url: "{aurUrl}"
+              maintainer: "{maint}"
+              licenses: "{licenses}"
+              depends: "{depends}"
+              votes: "{votes}"
+              publishedAt: "{lm}"
+            recordTypes:
+              maintainer: { type: string, omitEmpty: true }
+              licenses: { type: array, sep: "\n", omitEmpty: true }
+              depends: { type: array, sep: "\n", omitEmpty: true }
+              votes: { type: int, omitEmpty: true }
+              publishedAt: { type: string, omitEmpty: true }
+        pagination: { totalPath: results }
 
   - match:
       hosts:
@@ -299,8 +544,253 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/aur_json
-    justification: "Emits typed integer votes and string-array licenses/depends fields with 1-vs-N card/table layout switch."
+    # One package renders a bullet card, several a table; the layout follows the rows kept after the name check, as
+    # legacy did. LastModified uses the batch 16 `formatDate` layout table (`epoch`: seconds, or milliseconds from
+    # 1e11) inside the legacy 2000..2100 window. Package links use `urlEncode` path mode (Go url.PathEscape).
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard:
+        requireVars: [ keptNames ]
+        rejectWhen:
+          # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
+          # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
+          - any:
+              - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
+          - any:
+              - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
+              - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
+              - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
+              - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
+              - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
+          - any:
+              - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
+              - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
+              - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
+          - any:
+              - { field: error_code, op: gte, num: 400 }
+              - { field: statusCode, op: gte, num: 400 }
+              - { field: status_code, op: gte, num: 400 }
+              - { field: HTTP_status_code, op: gte, num: 400 }
+              - { field: status-code, op: gte, num: 400 }
+              - { field: status, op: gte, num: 400 }
+              - { field: code, op: gte, num: 400 }
+              - { field: data.status, op: gte, num: 400 }
+          - { field: success, op: equals, value: "false" }
+          - { field: code, op: matches, value: '^\s*rest_' }
+          - all:
+              - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
+              - { field: message, op: matches, value: '\S' }
+          - { field: type, op: matches, value: '(?i)^\s*error\s*$', fieldTypes: [ string ] }
+      vars:
+        keptNames:
+          paths: [ results ]
+          pathTypes: [ array ]
+          each: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          limit: 25
+          join: "\n"
+        keptCount: { coalesceVars: [ keptNames ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
+        isSingle:
+          literal: "-"
+          steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "1", else: "" } ]
+        # The first kept row, tab-joined (plainField collapses whitespace, so no field holds a tab).
+        firstRow:
+          paths: [ results ]
+          pathTypes: [ array ]
+          each: { template: "{eName}\t{eVer}\t{eMaint}\t{eLm}\t{eDesc}", whenVars: [ eName ] }
+          eachVars:
+            eName: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+            eVer: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+            eMaint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+            eDesc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+            eLm: { paths: [ LastModified ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
+          limit: 1
+        fName: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 0 } ] }
+        fVer: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 1 } ] }
+        fMaint: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 2 } ] }
+        fLm: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 3 } ] }
+        fDesc: { coalesceVars: [ firstRow ], steps: [ { op: split, sep: "\t", index: 4 } ] }
+        heading: { literal: "-", steps: [ { op: joinNonEmpty, values: [ "{fName}", "{fVer}" ], sep: " " } ] }
+        metaDesc: { coalesceVars: [ fDesc ], steps: [ { op: truncate, maxChars: 300, ellipsis: "" } ] }
+        bVer: { template: "`{fVer}`", whenVars: [ isSingle, fVer ], markdownFormatted: true }
+        bMaint: { template: "{fMaint}", whenVars: [ isSingle ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ] }
+        bLm: { template: "{fLm}", whenVars: [ isSingle ] }
+      emit:
+        titleTemplate: "{heading} (AUR)"
+        descriptionVar: metaDesc
+        authorVar: fMaint
+        publishedTimeVar: fLm
+        bullets:
+          - { label: Ecosystem, template: "Arch Linux AUR", whenVar: isSingle }
+          - { label: Version, template: "{bVer}", whenVar: bVer }
+          - { label: Maintainer, template: "{bMaint}", whenVar: bMaint }
+          - { label: Last Modified, template: "{bLm}", whenVar: bLm }
+        sections:
+          # Several packages: the table (and one record per kept row, at most 25).
+          - arrayPath: results
+            unlessVar: isSingle
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: name
+            itemVars:
+              name: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              ver: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              maint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              desc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+              nameEsc: { coalesceVars: [ name ], steps: [ { op: urlEncode, mode: path } ] }
+              aurUrl: { template: "https://aur.archlinux.org/packages/{nameEsc}", whenVars: [ name ] }
+              pkgLink:
+                paths: [ URL ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: plainField, maxChars: 400 }
+                  - { op: when, when: { op: prefix, value: "https://" }, else: "" }
+                  - { op: resolveUrl }
+                  - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+              licenses:
+                paths: [ License ]
+                pathTypes: [ array ]
+                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                limit: 6
+                join: "\n"
+              depends:
+                paths: [ Depends ]
+                pathTypes: [ array ]
+                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                limit: 12
+                join: "\n"
+              votes:
+                paths: [ NumVotes ]
+                pathTypes: [ string, number ]
+                steps: [ { op: when, when: { op: gte, num: 0 }, else: "" }, { op: toInt, mode: truncate } ]
+              lm:
+                paths: [ LastModified ]
+                steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ]
+              # Legacy decoded the plain-field `&gt;` when it sanitized the whole Markdown page.
+              verCell: { coalesceVars: [ ver ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              maintCell: { coalesceVars: [ maint ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              licCell: { coalesceVars: [ licenses ], steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              nameCell: { coalesceVars: [ name ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+              descBlock: { coalesceVars: [ desc ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+            collectLinkVars: [ pkgLink, aurUrl ]
+            keepEmptyRecordFields: true
+            recordFields:
+              source: os-package-pack
+              ecosystem: aur
+              name: "{name}"
+              version: "{ver}"
+              url: "{aurUrl}"
+              maintainer: "{maint}"
+              licenses: "{licenses}"
+              depends: "{depends}"
+              votes: "{votes}"
+              publishedAt: "{lm}"
+            recordTypes:
+              maintainer: { type: string, omitEmpty: true }
+              licenses: { type: array, sep: "\n", omitEmpty: true }
+              depends: { type: array, sep: "\n", omitEmpty: true }
+              votes: { type: int, omitEmpty: true }
+              publishedAt: { type: string, omitEmpty: true }
+            columns:
+              - { header: Package, template: "{nameCell}" }
+              - { header: Version, template: "{verCell}" }
+              - { header: Maintainer, template: "{maintCell}" }
+              - { header: Licenses, template: "{licCell}" }
+          # One package: the description block after the bullets, and the same record.
+          - arrayPath: results
+            whenVar: isSingle
+            limit: 1
+            limitAfterRequire: true
+            requireItemVar: name
+            itemBlockTemplate: "{descBlock}"
+            itemVars:
+              name: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              ver: { paths: [ Version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              maint: { paths: [ Maintainer ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              desc: { paths: [ Description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+              nameEsc: { coalesceVars: [ name ], steps: [ { op: urlEncode, mode: path } ] }
+              aurUrl: { template: "https://aur.archlinux.org/packages/{nameEsc}", whenVars: [ name ] }
+              pkgLink:
+                paths: [ URL ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: plainField, maxChars: 400 }
+                  - { op: when, when: { op: prefix, value: "https://" }, else: "" }
+                  - { op: resolveUrl }
+                  - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+              licenses:
+                paths: [ License ]
+                pathTypes: [ array ]
+                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                limit: 6
+                join: "\n"
+              depends:
+                paths: [ Depends ]
+                pathTypes: [ array ]
+                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                limit: 12
+                join: "\n"
+              votes:
+                paths: [ NumVotes ]
+                pathTypes: [ string, number ]
+                steps: [ { op: when, when: { op: gte, num: 0 }, else: "" }, { op: toInt, mode: truncate } ]
+              lm:
+                paths: [ LastModified ]
+                steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ]
+              # Legacy decoded the plain-field `&gt;` when it sanitized the whole Markdown page.
+              verCell: { coalesceVars: [ ver ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              maintCell: { coalesceVars: [ maint ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              licCell: { coalesceVars: [ licenses ], steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              nameCell: { coalesceVars: [ name ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+              descBlock: { coalesceVars: [ desc ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+            collectLinkVars: [ pkgLink, aurUrl ]
+            keepEmptyRecordFields: true
+            recordFields:
+              source: os-package-pack
+              ecosystem: aur
+              name: "{name}"
+              version: "{ver}"
+              url: "{aurUrl}"
+              maintainer: "{maint}"
+              licenses: "{licenses}"
+              depends: "{depends}"
+              votes: "{votes}"
+              publishedAt: "{lm}"
+            recordTypes:
+              maintainer: { type: string, omitEmpty: true }
+              licenses: { type: array, sep: "\n", omitEmpty: true }
+              depends: { type: array, sep: "\n", omitEmpty: true }
+              votes: { type: int, omitEmpty: true }
+              publishedAt: { type: string, omitEmpty: true }
+        pagination: { totalPath: results }
 
   - match:
       hosts:

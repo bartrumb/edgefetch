@@ -2,6 +2,20 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.8.49] - 2026-12-06
+
+### Added
+- **P35 shared route spec** (#414): a top-level `dslV2` next to `routes[]` is inherited by every route that sets no `extract`, `dslV2` or `uses`. No new keys. The 2,048-byte signed-pack template-literal cap is unchanged but now counts bytes as authored (each distinct spec once, defaults once), so one shared spec no longer counts once per route.
+- **P20 `rowNumberVar`** (#417): the 1-based number of the section rows actually kept, counted after `requireItemVar` and the limit, across `groupBy` groups. Readable from columns, templates and records (not from `itemVars`).
+
+### Changed
+- **Half of all adapter routes are now pure-data `dsl: 2`**: 566 of 1,121 (50.49%), up from 514 (45.9%) in 2.8.48 (#414, #415, #417). Each migration is byte-identical to the Go formatter it replaces, and the formatter is deleted. The CI ratchet rises to 50.4%. Migrated in this release:
+  - research repositories (Zenodo, Dryad, OSF, Figshare), Discogs, NCAA/ESPN, Regulations.gov and the small-site search APIs (Nosto, Findify, Searchanise, Doofinder);
+  - Congress.gov, CourtListener v4, Rumble/Odysee, Twitch/Kick, USITC HTS, the Steam store and Last.fm;
+  - Bike Index, IGDB and setlist.fm.
+- **The Go engine shrinks as adapters migrate**: deleting the replaced formatters removed about 69 KB of WASM code in batch 22 alone; the Worker upload is 8.91 MiB gzip.
+- **Faster signed adapter-pack validation** (#416): the manifest validators allocate about 60% less (about 360 MB instead of 880 MB per full-bundle validation natively). Error labels are built only on failure, struct field tables are parsed once per type, and subtrees that cannot hold a condition or path field are skipped. The hub adapter-packs suite drops from 194 s to 113 s locally (140 s in CI, down from up to the 480 s limit). Checks, limits and error text are unchanged.
+
 ## [2.8.48] - 2026-12-06
 
 ### Added

@@ -1,0 +1,12 @@
+{
+  "adapterId": "usitc-hts",
+  "mode": "twin",
+  "inputUrl": "https://hts.usitc.gov/reststop/search?keyword=wool%20%5Bfine%5D+yarn&x=1",
+  "expectedFetchUrl": "https://hts.usitc.gov/reststop/search?keyword=wool%20%5Bfine%5D+yarn&x=1",
+  "mockPayload": "{\"hts\": [{\"htsno\": \"5107.10.00\", \"description\": \"Wool yarn\", \"units\": [\"kg\"], \"footnotes\": [{\"columns\": [\"other\"], \"value\": \"Note\"}]}]}",
+  "expectTitleIncludes": "USITC HTS Search:",
+  "expectMarkdownIncludes": [
+    "5107.10.00",
+    "other: Note"
+  ]
+}

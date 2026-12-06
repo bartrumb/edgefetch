@@ -198,6 +198,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/rumble-odysee",
 	// Batch 21: twitch_kick_json (Kick v2 channel, Twitch Helix / Kick public v1 `data[]`; one shared spec).
 	"commerce-social/twitch-kick",
+	// Batch 21: usitc_hts_json (root array or results / items / hts / data rows; query-derived titles; one shared spec).
+	"public-records/usitc-hts",
 }
 
 type dslV2MigrationGoldenCase struct {

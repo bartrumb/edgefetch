@@ -5967,6 +5967,12 @@
                 "headerRow"
               ]
             },
+            "order": {
+              "type": "string",
+              "enum": [
+                "document"
+              ]
+            },
             "pinFirst": {
               "type": "array",
               "maxItems": 16,
@@ -6009,6 +6015,12 @@
           "minimum": 0,
           "maximum": 32
         },
+        "order": {
+          "type": "string",
+          "enum": [
+            "document"
+          ]
+        },
         "pinFirst": {
           "type": "array",
           "maxItems": 16,
@@ -6021,6 +6033,9 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "keepEmpty": {
+              "type": "boolean"
+            },
             "keys": {
               "type": "string",
               "enum": [
@@ -6360,7 +6375,49 @@
               "bytes": {},
               "case": {},
               "currency": {},
-              "date": {},
+              "date": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "epochUnit": {},
+                  "inputLayouts": {},
+                  "layouts": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "epoch",
+                        "epochSeconds",
+                        "epochMillis",
+                        "rfc3339",
+                        "rfc1123",
+                        "rfc822",
+                        "isoDate",
+                        "isoDateTimeLocal",
+                        "mdy",
+                        "yyyymmdd",
+                        "humanDate",
+                        "dayMonthYear"
+                      ]
+                    },
+                    "description": "formatDate: ordered layout-table names; only these are tried (excludes inputLayouts and epochUnit)."
+                  },
+                  "max": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$",
+                    "description": "formatDate: inclusive UTC upper bound."
+                  },
+                  "min": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}Z)?$",
+                    "description": "formatDate: inclusive UTC lower bound."
+                  },
+                  "onInvalid": {},
+                  "output": {}
+                }
+              },
               "decimals": {
                 "type": "integer",
                 "minimum": 0,

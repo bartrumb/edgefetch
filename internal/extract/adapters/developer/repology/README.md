@@ -18,9 +18,9 @@ Extracts cross-distribution package versions from Repology API v1 and project HT
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `repology#twin-0` | hosts: `repology.org`, prefix: `/api/v1/project/` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L1855-L1990)) | Migrate me: `needs-primitive:array-sort` — Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation. |
-| `twin` | `repology#twin-1` | hosts: `repology.org`, `/project/{project}` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L1855-L1990)) | Migrate me: `needs-primitive:array-sort` — Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation. |
-| `html` | `repology` | hosts: `repology.org` | `legacy/repology_html` ([wave2dDevRunRepologyHTML](../../../wave2d_dev.go#L1992-L2040)) | Migrate me: `needs-primitive:html-table-kv` — Disallowed by repology.org/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate. |
+| `twin` | `repology#twin-0` | hosts: `repology.org`, prefix: `/api/v1/project/` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L1719-L1854)) | Migrate me: `needs-primitive:array-sort` — Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation. |
+| `twin` | `repology#twin-1` | hosts: `repology.org`, `/project/{project}` | `legacy/repology_json` ([wave2dDevFormatRepologyJSON](../../../wave2d_dev.go#L1719-L1854)) | Migrate me: `needs-primitive:array-sort` — Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation. |
+| `html` | `repology` | hosts: `repology.org` | `legacy/repology_html` ([wave2dDevRunRepologyHTML](../../../wave2d_dev.go#L1856-L1904)) | Migrate me: `needs-primitive:html-table-kv` — Disallowed by repology.org/robots.txt so no live HTML fixture can be recorded; kept on Go legacy handler per fixture gate. |
 
 ## Fixtures & Testing
 

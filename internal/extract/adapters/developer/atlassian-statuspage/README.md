@@ -19,8 +19,8 @@ Extracts Atlassian Statuspage /api/v2/summary.json and incidents.json endpoints 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `atlassian-statuspage` | equals: `/api/v2/summary.json, /api/v2/incidents.json, /api/v2/status.json, /api/v2/components.json` | `legacy/statuspage_v2` ([formatStatuspageV2JSON](../../../wave2a_extractors.go#L585-L732)) | Migrate me: `needs-primitive:date-format` — Merges active-first and resolved incidents into a single table with dynamic 25-row shared cap across incidents and components. |
-| `html` | `atlassian-statuspage` | `*` | `legacy/statuspage_html` ([runWave2aHTMLMode[case:statuspage_html]](../../../wave2a_extractors.go#L1166-L1251)) | Migrate me: `needs-primitive:html-select-all` — Extracts Atlassian Statuspage component/incident DOM rows with 25-record truncation metadata and soft-404 guards. |
+| `twin` | `atlassian-statuspage` | equals: `/api/v2/summary.json, /api/v2/incidents.json, /api/v2/status.json, /api/v2/components.json` | `legacy/statuspage_v2` ([formatStatuspageV2JSON](../../../wave2a_extractors.go#L589-L736)) | Migrate me: `needs-primitive:date-format` — Merges active-first and resolved incidents into a single table with dynamic 25-row shared cap across incidents and components. |
+| `html` | `atlassian-statuspage` | `*` | `legacy/statuspage_html` ([runWave2aHTMLMode[case:statuspage_html]](../../../wave2a_extractors.go#L1170-L1255)) | Migrate me: `needs-primitive:html-select-all` — Extracts Atlassian Statuspage component/incident DOM rows with 25-record truncation metadata and soft-404 guards. |
 
 ## Fixtures & Testing
 

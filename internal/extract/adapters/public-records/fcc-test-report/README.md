@@ -17,8 +17,8 @@ Extracts FCC OET Equipment Authorization System (EAS) grant metadata and test-re
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `fcc-test-report` | hosts: `apps.fcc.gov`, prefix: `/oetcf/eas/` | `legacy/fcc_test_report_json` ([wave3GTINFormatFCCTestReportJSON](../../../wave3_gtin_identity.go#L1711-L1804)) | Migrate me: `needs-primitive:multi-shape-dispatch` — No public keyless FCC OET JSON twin fixture available; parses multi-table exhibit metadata in wave3GTINFormatFCCTestReportJSON. |
-| `html` | `fcc-test-report` | hosts: `apps.fcc.gov`, prefix: `/oetcf/eas/` | `legacy/fcc_test_report_html` ([wave3GTINExtractFCCTestReportHTML](../../../wave3_gtin_identity.go#L1823-L1901)) | Migrate me: `needs-primitive:html-table-kv` — Requires ReplaceLinks=true and wave3GTINIsFCCExhibitLink filtering on OET exhibit attachments plus dynamic KV table rows. |
+| `twin` | `fcc-test-report` | hosts: `apps.fcc.gov`, prefix: `/oetcf/eas/` | `legacy/fcc_test_report_json` ([wave3GTINFormatFCCTestReportJSON](../../../wave3_gtin_identity.go#L1554-L1647)) | Migrate me: `needs-primitive:multi-shape-dispatch` — No public keyless FCC OET JSON twin fixture available; parses multi-table exhibit metadata in wave3GTINFormatFCCTestReportJSON. |
+| `html` | `fcc-test-report` | hosts: `apps.fcc.gov`, prefix: `/oetcf/eas/` | `legacy/fcc_test_report_html` ([wave3GTINExtractFCCTestReportHTML](../../../wave3_gtin_identity.go#L1666-L1744)) | Migrate me: `needs-primitive:html-table-kv` — Requires ReplaceLinks=true and wave3GTINIsFCCExhibitLink filtering on OET exhibit attachments plus dynamic KV table rows. |
 
 ## Fixtures & Testing
 

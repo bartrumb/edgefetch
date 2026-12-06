@@ -20,15 +20,21 @@ Extracts public Typeform field definitions via api.typeform.com/forms/{formId} o
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `public-forms#twin-0` | host: `*.typeform.com`, `/to/{formId}` | `legacy/typeform_json` ([wave2dSportsFormatTypeformJSON](../../../wave2d_sports_misc.go#L1969-L2096)) | Migrate me: `already-expressible` — Shared Go Typeform form-definition formatter called directly by typeform_html (0 Go LOC removable) and lacks routes[1..2] fixtures. |
-| `twin` | `public-forms#twin-1` | hosts: `typeform.com, www.typeform.com`, `/to/{formId}` | `legacy/typeform_json` ([wave2dSportsFormatTypeformJSON](../../../wave2d_sports_misc.go#L1969-L2096)) | Migrate me: `already-expressible` — Shared Go Typeform form-definition formatter called directly by typeform_html (0 Go LOC removable) and lacks routes[1..2] fixtures. |
-| `twin` | `public-forms#twin-2` | hosts: `api.typeform.com`, `/forms/{formId}` | `legacy/typeform_json` ([wave2dSportsFormatTypeformJSON](../../../wave2d_sports_misc.go#L1969-L2096)) | Migrate me: `already-expressible` — Shared Go Typeform form-definition formatter called directly by typeform_html (0 Go LOC removable) and lacks routes[1..2] fixtures. |
-| `html` | `public-forms` | host: `*.typeform.com` \| hosts: `typeform.com, www.typeform.com, form.typeform.com` | `legacy/typeform_html` ([wave2dSportsExtractTypeformHTML](../../../wave2d_sports_misc.go#L2098-L2139)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Typeform window.rendererData question schemas and field types; twin-first without HTML fixture. |
-| `html` | `public-forms` | hosts: `jotform.com, www.jotform.com, form.jotform.com` \| host: `*.jotform.com` | `legacy/jotform_html` ([wave2dSportsExtractJotformHTML](../../../wave2d_sports_misc.go#L2141-L2236)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts JotForm form fields and labels from inline JS/DOM; twin-first without HTML fixture. |
+| `twin` | `public-forms#twin-0` | host: `*.typeform.com`, `/to/{formId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `public-forms#twin-1` | hosts: `typeform.com, www.typeform.com`, `/to/{formId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `public-forms#twin-2` | hosts: `api.typeform.com`, `/forms/{formId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `html` | `public-forms` | host: `*.typeform.com` \| hosts: `typeform.com, www.typeform.com, form.typeform.com` | `legacy/typeform_html` ([wave2dSportsExtractTypeformHTML](../../../wave2d_sports_misc.go#L1973-L2017)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts Typeform window.rendererData question schemas and field types; twin-first without HTML fixture. |
+| `html` | `public-forms` | hosts: `jotform.com, www.jotform.com, form.jotform.com` \| host: `*.jotform.com` | `legacy/jotform_html` ([wave2dSportsExtractJotformHTML](../../../wave2d_sports_misc.go#L2019-L2114)) | Migrate me: `needs-primitive:hydration-balanced-json` — Extracts JotForm form fields and labels from inline JS/DOM; twin-first without HTML fixture. |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-meta-fallback.json`](./fixtures/html-meta-fallback.json)
+- [`fixtures/html-renderer-data.json`](./fixtures/html-renderer-data.json)
+- [`fixtures/html-renderer-no-fields.json`](./fixtures/html-renderer-no-fields.json)
+- [`fixtures/twin-api-no-fields.json`](./fixtures/twin-api-no-fields.json)
+- [`fixtures/twin-api-titleless-fields.json`](./fixtures/twin-api-titleless-fields.json)
+- [`fixtures/twin-www-many-fields.json`](./fixtures/twin-www-many-fields.json)
 
 ```bash
 npm --prefix hub run adapter:test -- public-forms

@@ -19,9 +19,9 @@ Upgrades AEM /content/<site>/...html pages to .model.json / .infinity.json Sling
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `aem#twin-0` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L746-L890)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
-| `twin` | `aem#twin-1` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L746-L890)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
-| `twin` | `aem#twin-2` | `/content/{siteSeg}/{pagePath...}` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L746-L890)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
+| `twin` | `aem#twin-0` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L750-L894)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
+| `twin` | `aem#twin-1` | `*` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L750-L894)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
+| `twin` | `aem#twin-2` | `/content/{siteSeg}/{pagePath...}` | `legacy/aem_model` ([formatAEMModelJSON](../../../wave2a_extractors.go#L750-L894)) | `needs-code:complex-graph-or-state-machine` — Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go. |
 | `html` | `aem` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

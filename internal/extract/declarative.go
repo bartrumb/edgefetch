@@ -1212,29 +1212,69 @@ func checkASCIIPrintableKeyGo(k string) error {
 }
 
 func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) error {
+	return validateValueAgainstReflectType(v, t, newWalkPath(pathLabel))
+}
+
+var (
+	reflectLazySpecType        = reflect.TypeOf(dsl.LazySpec{})
+	reflectSpecType            = reflect.TypeOf(dsl.Spec{})
+	reflectSegmentSpecType     = reflect.TypeOf(DeclarativeSegmentSpec{})
+	reflectParamSegmentType    = reflect.TypeOf(DeclarativeParamSegment{})
+	reflectRecordTypeSpecType  = reflect.TypeOf(dsl.RecordTypeSpec{})
+	reflectExactSegmentsType   = reflect.TypeOf(DeclarativeExactSegments{})
+	reflectExactJSONFieldCache sync.Map // reflect.Type -> map[string]reflect.Type
+)
+
+// exactJSONFields maps a struct type's JSON field names (Go name when the tag gives none; `json:"-"`
+// skipped) to their types. Built once per type: the strict-key check runs over every pack manifest.
+func exactJSONFields(t reflect.Type) map[string]reflect.Type {
+	if v, ok := reflectExactJSONFieldCache.Load(t); ok {
+		return v.(map[string]reflect.Type)
+	}
+	exactFields := make(map[string]reflect.Type, t.NumField())
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		if f.PkgPath != "" {
+			continue
+		}
+		tag := f.Tag.Get("json")
+		if tag == "-" {
+			continue
+		}
+		jsonName, _, _ := strings.Cut(tag, ",")
+		if jsonName == "" {
+			jsonName = f.Name
+		}
+		exactFields[jsonName] = f.Type
+	}
+	v, _ := reflectExactJSONFieldCache.LoadOrStore(t, exactFields)
+	return v.(map[string]reflect.Type)
+}
+
+func validateValueAgainstReflectType(v any, t reflect.Type, pathLabel *walkPath) error {
 	if v == nil || t == nil {
 		return nil
 	}
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	if t == reflect.TypeOf(dsl.LazySpec{}) {
+	if t == reflectLazySpecType {
 		// `dslV2` fields hold the spec lazily; its JSON shape is dsl.Spec.
-		t = reflect.TypeOf(dsl.Spec{})
+		t = reflectSpecType
 	}
-	if t == reflect.TypeOf(DeclarativeSegmentSpec{}) {
+	if t == reflectSegmentSpecType {
 		if _, isStr := v.(string); isStr {
 			return nil
 		}
-		return validateValueAgainstReflectTypeGo(v, reflect.TypeOf(DeclarativeParamSegment{}), pathLabel)
+		return validateValueAgainstReflectType(v, reflectParamSegmentType, pathLabel)
 	}
-	if t == reflect.TypeOf(dsl.RecordTypeSpec{}) {
+	if t == reflectRecordTypeSpecType {
 		// `recordTypes: {k: bool}` shorthand (dsl.RecordTypeSpec.UnmarshalJSON); the object form is checked strictly below.
 		if _, isStr := v.(string); isStr {
 			return nil
 		}
 	}
-	if t == reflect.TypeOf(DeclarativeExactSegments{}) {
+	if t == reflectExactSegmentsType {
 		switch v.(type) {
 		case bool, float64:
 			return nil
@@ -1249,22 +1289,7 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 		if !ok {
 			return fmt.Errorf("%s: expected JSON object", pathLabel)
 		}
-		exactFields := make(map[string]reflect.Type, t.NumField())
-		for i := 0; i < t.NumField(); i++ {
-			f := t.Field(i)
-			if f.PkgPath != "" {
-				continue
-			}
-			tag := f.Tag.Get("json")
-			if tag == "-" {
-				continue
-			}
-			jsonName := strings.Split(tag, ",")[0]
-			if jsonName == "" {
-				jsonName = f.Name
-			}
-			exactFields[jsonName] = f.Type
-		}
+		exactFields := exactJSONFields(t)
 		for k, child := range obj {
 			if err := checkASCIIPrintableKeyGo(k); err != nil {
 				return err
@@ -1273,7 +1298,10 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 			if !found {
 				return fmt.Errorf("%s: unknown or case-mismatched JSON key %q", pathLabel, k)
 			}
-			if err := validateValueAgainstReflectTypeGo(child, ft, pathLabel+"."+k); err != nil {
+			pathLabel.field(k)
+			err := validateValueAgainstReflectType(child, ft, pathLabel)
+			pathLabel.pop()
+			if err != nil {
 				return err
 			}
 		}
@@ -1289,7 +1317,10 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 			if err := checkASCIIPrintableKeyGo(k); err != nil {
 				return err
 			}
-			if err := validateValueAgainstReflectTypeGo(child, elemType, pathLabel+"."+k); err != nil {
+			pathLabel.field(k)
+			err := validateValueAgainstReflectType(child, elemType, pathLabel)
+			pathLabel.pop()
+			if err != nil {
 				return err
 			}
 		}
@@ -1302,7 +1333,10 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 		}
 		elemType := t.Elem()
 		for idx, el := range arr {
-			if err := validateValueAgainstReflectTypeGo(el, elemType, fmt.Sprintf("%s[%d]", pathLabel, idx)); err != nil {
+			pathLabel.index(idx)
+			err := validateValueAgainstReflectType(el, elemType, pathLabel)
+			pathLabel.pop()
+			if err != nil {
 				return err
 			}
 		}
@@ -1316,13 +1350,19 @@ func validateValueAgainstReflectTypeGo(v any, t reflect.Type, pathLabel string) 
 				if err := checkASCIIPrintableKeyGo(k); err != nil {
 					return err
 				}
-				if err := validateValueAgainstReflectTypeGo(child, t, pathLabel+"."+k); err != nil {
+				pathLabel.field(k)
+				err := validateValueAgainstReflectType(child, t, pathLabel)
+				pathLabel.pop()
+				if err != nil {
 					return err
 				}
 			}
 		case []any:
 			for idx, el := range typed {
-				if err := validateValueAgainstReflectTypeGo(el, t, fmt.Sprintf("%s[%d]", pathLabel, idx)); err != nil {
+				pathLabel.index(idx)
+				err := validateValueAgainstReflectType(el, t, pathLabel)
+				pathLabel.pop()
+				if err != nil {
 					return err
 				}
 			}

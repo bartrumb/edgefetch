@@ -452,48 +452,59 @@ var (
 // (op, depth, leaves, RE2 pattern). Guard rejectWhen/requireWhen and variant when.condition run before
 // vars exist, so they may not use var/valueVar.
 func validateDSLV2ConditionsGo(v reflect.Value, path string, allowVars bool) error {
+	return walkDSLV2Conditions(v, newWalkPath(path), allowVars)
+}
+
+// walkDSLV2Conditions skips subtrees whose type cannot hold a ConditionSpec and renders the
+// error path only on failure; the checks and their order are those of the eager walk it replaced.
+func walkDSLV2Conditions(v reflect.Value, path *walkPath, allowVars bool) error {
+	if !mayHoldConditionSpec.may(v.Type()) {
+		return nil
+	}
 	switch v.Kind() {
 	case reflect.Pointer, reflect.Interface:
 		if v.IsNil() {
 			return nil
 		}
-		return validateDSLV2ConditionsGo(v.Elem(), path, allowVars)
+		return walkDSLV2Conditions(v.Elem(), path, allowVars)
 	case reflect.Slice, reflect.Array:
 		for i := 0; i < v.Len(); i++ {
-			if err := validateDSLV2ConditionsGo(v.Index(i), fmt.Sprintf("%s[%d]", path, i), allowVars); err != nil {
+			path.index(i)
+			err := walkDSLV2Conditions(v.Index(i), path, allowVars)
+			path.pop()
+			if err != nil {
 				return err
 			}
 		}
 	case reflect.Map:
 		iter := v.MapRange()
 		for iter.Next() {
-			if err := validateDSLV2ConditionsGo(iter.Value(), fmt.Sprintf("%s.%v", path, iter.Key()), allowVars); err != nil {
+			path.mapKey(iter.Key())
+			err := walkDSLV2Conditions(iter.Value(), path, allowVars)
+			path.pop()
+			if err != nil {
 				return err
 			}
 		}
 	case reflect.Struct:
-		if v.Type() == dslConditionSpecType {
+		t := v.Type()
+		if t == dslConditionSpecType {
 			if err := dsl.ValidateConditionTree(v.Interface().(dsl.ConditionSpec), allowVars); err != nil {
 				return fmt.Errorf("%s: %w", path, err)
 			}
 			return nil
 		}
-		for i := 0; i < v.NumField(); i++ {
-			f := v.Type().Field(i)
-			if f.PkgPath != "" {
-				continue
-			}
-			name := strings.Split(f.Tag.Get("json"), ",")[0]
-			if name == "" || name == "-" {
-				name = f.Name
-			}
+		for _, f := range exportedFieldMeta(t) {
 			childAllow := allowVars
-			if (v.Type() == dslGuardSpecType && (f.Name == "RejectWhen" || f.Name == "RequireWhen")) ||
-				(v.Type() == dslShapePredicateType && f.Name == "Condition") ||
-				(v.Type() == dslDelimitedSpecType && f.Name == "Where") {
+			if (t == dslGuardSpecType && (f.goName == "RejectWhen" || f.goName == "RequireWhen")) ||
+				(t == dslShapePredicateType && f.goName == "Condition") ||
+				(t == dslDelimitedSpecType && f.goName == "Where") {
 				childAllow = false
 			}
-			if err := validateDSLV2ConditionsGo(v.Field(i), path+"."+name, childAllow); err != nil {
+			path.field(f.name)
+			err := walkDSLV2Conditions(v.Field(f.index), path, childAllow)
+			path.pop()
+			if err != nil {
 				return err
 			}
 		}
@@ -511,12 +522,20 @@ func isDSLV2PathField(name string) bool {
 // validateDSLV2PathsGo walks a spec and checks every path-ish string against the PRIMITIVES-RFC P5
 // bounds (dsl.ValidatePathExpr). inPath is true below a path-ish field (e.g. the elements of `paths`).
 func validateDSLV2PathsGo(v reflect.Value, path string, inPath bool) error {
+	return walkDSLV2Paths(v, newWalkPath(path), inPath)
+}
+
+// walkDSLV2Paths outside a path-ish field skips subtrees whose type has no path-ish field below it.
+func walkDSLV2Paths(v reflect.Value, path *walkPath, inPath bool) error {
+	if !inPath && !mayHoldPathField.may(v.Type()) {
+		return nil
+	}
 	switch v.Kind() {
 	case reflect.Pointer, reflect.Interface:
 		if v.IsNil() {
 			return nil
 		}
-		return validateDSLV2PathsGo(v.Elem(), path, inPath)
+		return walkDSLV2Paths(v.Elem(), path, inPath)
 	case reflect.String:
 		if inPath {
 			if err := dsl.ValidatePathExpr(v.String()); err != nil {
@@ -525,31 +544,32 @@ func validateDSLV2PathsGo(v reflect.Value, path string, inPath bool) error {
 		}
 	case reflect.Slice, reflect.Array:
 		for i := 0; i < v.Len(); i++ {
-			if err := validateDSLV2PathsGo(v.Index(i), fmt.Sprintf("%s[%d]", path, i), inPath); err != nil {
+			path.index(i)
+			err := walkDSLV2Paths(v.Index(i), path, inPath)
+			path.pop()
+			if err != nil {
 				return err
 			}
 		}
 	case reflect.Map:
 		iter := v.MapRange()
 		for iter.Next() {
-			if err := validateDSLV2PathsGo(iter.Value(), fmt.Sprintf("%s.%v", path, iter.Key()), inPath); err != nil {
+			path.mapKey(iter.Key())
+			err := walkDSLV2Paths(iter.Value(), path, inPath)
+			path.pop()
+			if err != nil {
 				return err
 			}
 		}
 	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			f := v.Type().Field(i)
-			if f.PkgPath != "" {
-				continue
-			}
-			name := strings.Split(f.Tag.Get("json"), ",")[0]
-			if name == "" || name == "-" {
-				name = f.Name
-			}
+		for _, f := range exportedFieldMeta(v.Type()) {
 			// Same rule as validateDslV2PathExprs in JS: the field name decides, and string fields of an
 			// object under a path-ish field (e.g. dynamicKeyPath.base) stay path-ish.
-			childIn := isDSLV2PathField(name) || (inPath && f.Type.Kind() == reflect.String)
-			if err := validateDSLV2PathsGo(v.Field(i), path+"."+name, childIn); err != nil {
+			childIn := isDSLV2PathField(f.name) || (inPath && f.typ.Kind() == reflect.String)
+			path.field(f.name)
+			err := walkDSLV2Paths(v.Field(f.index), path, childIn)
+			path.pop()
+			if err != nil {
 				return err
 			}
 		}

@@ -26,6 +26,8 @@ Extracts OpenGTINdb key=value product records (?ean=<gtin>) and Wikidata P3962 S
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/gtin-only.json`](./fixtures/gtin-only.json)
 - [`fixtures/name-invalid-gtin-field.json`](./fixtures/name-invalid-gtin-field.json)
+- [`fixtures/sparql-bindings.json`](./fixtures/sparql-bindings.json)
+- [`fixtures/sparql-single.json`](./fixtures/sparql-single.json)
 
 ```bash
 npm --prefix hub run adapter:test -- open-product-wikidata-gtin

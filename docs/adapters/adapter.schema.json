@@ -6068,7 +6068,8 @@
                 "int",
                 "number",
                 "bool",
-                "array"
+                "array",
+                "objects"
               ]
             },
             "path": {
@@ -6084,6 +6085,25 @@
             },
             "omitEmpty": {
               "type": "boolean"
+            },
+            "fields": {
+              "type": "object",
+              "description": "type objects only: sub-field name -> record type, each read at its path relative to the element (PRIMITIVES-RFC P1).",
+              "minProperties": 1,
+              "maxProperties": 32,
+              "propertyNames": {
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/DslV2RecordType"
+              }
+            },
+            "maxItems": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 256,
+              "description": "type objects only: keep at most this many objects (0 = 256)."
             }
           }
         }
@@ -6152,6 +6172,21 @@
           "type": "boolean"
         },
         "field": {},
+        "fieldTypes": {
+          "type": "array",
+          "maxItems": 5,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "bool",
+              "array",
+              "object"
+            ]
+          }
+        },
         "ignoreCase": {},
         "not": {
           "type": "boolean"
@@ -6271,6 +6306,33 @@
         "preferWhere": {},
         "queryParams": {},
         "regexExtract": {},
+        "regexSplit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "template",
+            "pattern",
+            "limit"
+          ],
+          "description": "PRIMITIVES-RFC P33: split an expanded template on an RE2 separator into the element list of `each`.",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            },
+            "pattern": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "template": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          }
+        },
         "replaceFrom": {},
         "replaceTo": {},
         "requireHttpPrefix": {},
@@ -6353,9 +6415,11 @@
                   "replace",
                   "findAll",
                   "query",
-                  "path"
+                  "path",
+                  "strict",
+                  "truncate"
                 ],
-                "description": "regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path."
+                "description": "regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path. toInt: strict|truncate."
               },
               "noImages": {},
               "normalize": {
@@ -6399,6 +6463,7 @@
                   "stripLeadingH1",
                   "stripTags",
                   "sum",
+                  "toInt",
                   "trim",
                   "trimPrefix",
                   "trimSuffix",

@@ -23,8 +23,8 @@ Extracts package metadata and newest stable versions from Dart pub.dev, R CRAN H
 | `twin` | `lang-registry-pack#twin-1` | hosts: `pub.dev`, `/packages/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `lang-registry-pack#twin-2` | hosts: `api.anaconda.org`, prefix: `/package/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `lang-registry-pack#twin-3` | hosts: `anaconda.org`, `/{channel}/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `lang-registry-pack` | hosts: `cran.r-project.org`, prefix: `/web/packages/` | `legacy/cran_html` ([wave2dDevRunCranHTML](../../../wave2d_dev.go#L1055-L1133)) | Migrate me: `needs-primitive:html-table-kv` — Collects full-page CRAN DOI/ORCID/GitHub hyperlinks alongside summary table metadata. |
-| `html` | `lang-registry-pack` | hosts: `cocoapods.org`, prefix: `/pods/` | `legacy/cocoapods_html` ([wave2dDevRunCocoaPodsHTML](../../../wave2d_dev.go#L1135-L1194)) | Migrate me: `needs-primitive:string-split-join` — Parses CocoaPods <h1><span>version</span></h1> subheading structure and collects full-page podspec/GitHub hyperlinks. |
+| `html` | `lang-registry-pack` | hosts: `cran.r-project.org`, prefix: `/web/packages/` | `legacy/cran_html` ([wave2dDevRunCranHTML](../../../wave2d_dev.go#L1057-L1135)) | Migrate me: `needs-primitive:html-table-kv` — Collects full-page CRAN DOI/ORCID/GitHub hyperlinks alongside summary table metadata. |
+| `html` | `lang-registry-pack` | hosts: `cocoapods.org`, prefix: `/pods/` | `legacy/cocoapods_html` ([wave2dDevRunCocoaPodsHTML](../../../wave2d_dev.go#L1137-L1196)) | Migrate me: `needs-primitive:string-split-join` — Parses CocoaPods <h1><span>version</span></h1> subheading structure and collects full-page podspec/GitHub hyperlinks. |
 
 ## Fixtures & Testing
 

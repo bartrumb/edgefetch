@@ -824,5 +824,209 @@
     "fixture": "summaries.json",
     "case": "negative:all-summaries-unusable",
     "ok": false
+  },
+  {
+    "fixture": "www-house-concurrent-resolution.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Authorizing the use of the Capitol Grounds",
+      "description": "Referred to the Committee on Rules.",
+      "publishedTime": "2023-03-08",
+      "markdown": "# Authorizing the use of the Capitol Grounds\n\n- **Bill**: `HCONRES 12`\n- **Congress**: 118\n- **Origin Chamber**: House\n- **Introduced**: 2023-03-08\n- **Sponsors**: Rep. Example HCONRES [D-NY-1]\n- **Latest Action**: 2023-04-01 — Referred to the Committee on Rules.\n- **Cosponsors**: 2\n- **Actions**: 3\n- **Legislation URL**: [HCONRES 12](https://www.congress.gov/bill/118th-congress/house-concurrent-resolution/12)",
+      "links": [
+        "https://www.congress.gov/bill/118th-congress/house-concurrent-resolution/12"
+      ],
+      "records": [
+        {
+          "bill": "HCONRES 12",
+          "congress": "118",
+          "introducedDate": "2023-03-08",
+          "latestAction": "Referred to the Committee on Rules.",
+          "latestActionDate": "2023-04-01",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "sponsors": [
+            "Rep. Example HCONRES [D-NY-1]"
+          ],
+          "title": "Authorizing the use of the Capitol Grounds",
+          "updateDate": "2024-01-10T12:00:00Z",
+          "url": "https://www.congress.gov/bill/118th-congress/house-concurrent-resolution/12"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "www-house-joint-resolution.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Disapproving the rule submitted by the Department of Labor",
+      "description": "Referred to the Committee on Rules.",
+      "publishedTime": "2023-03-06",
+      "markdown": "# Disapproving the rule submitted by the Department of Labor\n\n- **Bill**: `HJRES 44`\n- **Congress**: 118\n- **Origin Chamber**: House\n- **Introduced**: 2023-03-06\n- **Sponsors**: Rep. Example HJRES [D-NY-1]\n- **Latest Action**: 2023-04-01 — Referred to the Committee on Rules.\n- **Cosponsors**: 2\n- **Actions**: 3\n- **Legislation URL**: [HJRES 44](https://www.congress.gov/bill/118th-congress/house-joint-resolution/44)",
+      "links": [
+        "https://www.congress.gov/bill/118th-congress/house-joint-resolution/44"
+      ],
+      "records": [
+        {
+          "bill": "HJRES 44",
+          "congress": "118",
+          "introducedDate": "2023-03-06",
+          "latestAction": "Referred to the Committee on Rules.",
+          "latestActionDate": "2023-04-01",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "sponsors": [
+            "Rep. Example HJRES [D-NY-1]"
+          ],
+          "title": "Disapproving the rule submitted by the Department of Labor",
+          "updateDate": "2024-01-10T12:00:00Z",
+          "url": "https://www.congress.gov/bill/118th-congress/house-joint-resolution/44"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "www-house-resolution.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Electing officers of the House of Representatives",
+      "description": "Referred to the Committee on Rules.",
+      "publishedTime": "2023-03-05",
+      "markdown": "# Electing officers of the House of Representatives\n\n- **Bill**: `HRES 1`\n- **Congress**: 118\n- **Origin Chamber**: House\n- **Introduced**: 2023-03-05\n- **Sponsors**: Rep. Example HRES [D-NY-1]\n- **Latest Action**: 2023-04-01 — Referred to the Committee on Rules.\n- **Cosponsors**: 2\n- **Actions**: 3\n- **Legislation URL**: [HRES 1](https://www.congress.gov/bill/118th-congress/house-resolution/1)",
+      "links": [
+        "https://www.congress.gov/bill/118th-congress/house-resolution/1"
+      ],
+      "records": [
+        {
+          "bill": "HRES 1",
+          "congress": "118",
+          "introducedDate": "2023-03-05",
+          "latestAction": "Referred to the Committee on Rules.",
+          "latestActionDate": "2023-04-01",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "sponsors": [
+            "Rep. Example HRES [D-NY-1]"
+          ],
+          "title": "Electing officers of the House of Representatives",
+          "updateDate": "2024-01-10T12:00:00Z",
+          "url": "https://www.congress.gov/bill/118th-congress/house-resolution/1"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "www-senate-concurrent-resolution.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Setting forth the congressional budget",
+      "description": "Referred to the Committee on Rules.",
+      "publishedTime": "2023-03-08",
+      "markdown": "# Setting forth the congressional budget\n\n- **Bill**: `SCONRES 3`\n- **Congress**: 118\n- **Origin Chamber**: Senate\n- **Introduced**: 2023-03-08\n- **Sponsors**: Rep. Example SCONRES [D-NY-1]\n- **Latest Action**: 2023-04-01 — Referred to the Committee on Rules.\n- **Cosponsors**: 2\n- **Actions**: 3\n- **Legislation URL**: [SCONRES 3](https://www.congress.gov/bill/118th-congress/senate-concurrent-resolution/3)",
+      "links": [
+        "https://www.congress.gov/bill/118th-congress/senate-concurrent-resolution/3"
+      ],
+      "records": [
+        {
+          "bill": "SCONRES 3",
+          "congress": "118",
+          "introducedDate": "2023-03-08",
+          "latestAction": "Referred to the Committee on Rules.",
+          "latestActionDate": "2023-04-01",
+          "originChamber": "Senate",
+          "source": "congress-gov",
+          "sponsors": [
+            "Rep. Example SCONRES [D-NY-1]"
+          ],
+          "title": "Setting forth the congressional budget",
+          "updateDate": "2024-01-10T12:00:00Z",
+          "url": "https://www.congress.gov/bill/118th-congress/senate-concurrent-resolution/3"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "www-senate-joint-resolution.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Providing for congressional disapproval of a rule",
+      "description": "Referred to the Committee on Rules.",
+      "publishedTime": "2023-03-06",
+      "markdown": "# Providing for congressional disapproval of a rule\n\n- **Bill**: `SJRES 9`\n- **Congress**: 118\n- **Origin Chamber**: Senate\n- **Introduced**: 2023-03-06\n- **Sponsors**: Rep. Example SJRES [D-NY-1]\n- **Latest Action**: 2023-04-01 — Referred to the Committee on Rules.\n- **Cosponsors**: 2\n- **Actions**: 3\n- **Legislation URL**: [SJRES 9](https://www.congress.gov/bill/118th-congress/senate-joint-resolution/9)",
+      "links": [
+        "https://www.congress.gov/bill/118th-congress/senate-joint-resolution/9"
+      ],
+      "records": [
+        {
+          "bill": "SJRES 9",
+          "congress": "118",
+          "introducedDate": "2023-03-06",
+          "latestAction": "Referred to the Committee on Rules.",
+          "latestActionDate": "2023-04-01",
+          "originChamber": "Senate",
+          "source": "congress-gov",
+          "sponsors": [
+            "Rep. Example SJRES [D-NY-1]"
+          ],
+          "title": "Providing for congressional disapproval of a rule",
+          "updateDate": "2024-01-10T12:00:00Z",
+          "url": "https://www.congress.gov/bill/118th-congress/senate-joint-resolution/9"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "www-senate-resolution.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Designating a national awareness week",
+      "description": "Referred to the Committee on Rules.",
+      "publishedTime": "2023-03-05",
+      "markdown": "# Designating a national awareness week\n\n- **Bill**: `SRES 25`\n- **Congress**: 118\n- **Origin Chamber**: Senate\n- **Introduced**: 2023-03-05\n- **Sponsors**: Rep. Example SRES [D-NY-1]\n- **Latest Action**: 2023-04-01 — Referred to the Committee on Rules.\n- **Cosponsors**: 2\n- **Actions**: 3\n- **Legislation URL**: [SRES 25](https://www.congress.gov/bill/118th-congress/senate-resolution/25)",
+      "links": [
+        "https://www.congress.gov/bill/118th-congress/senate-resolution/25"
+      ],
+      "records": [
+        {
+          "bill": "SRES 25",
+          "congress": "118",
+          "introducedDate": "2023-03-05",
+          "latestAction": "Referred to the Committee on Rules.",
+          "latestActionDate": "2023-04-01",
+          "originChamber": "Senate",
+          "source": "congress-gov",
+          "sponsors": [
+            "Rep. Example SRES [D-NY-1]"
+          ],
+          "title": "Designating a national awareness week",
+          "updateDate": "2024-01-10T12:00:00Z",
+          "url": "https://www.congress.gov/bill/118th-congress/senate-resolution/25"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
   }
 ]

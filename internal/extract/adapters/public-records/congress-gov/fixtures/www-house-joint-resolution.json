@@ -1,0 +1,12 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.congress.gov/bill/118th-congress/house-joint-resolution/44",
+  "expectedFetchUrl": "https://api.congress.gov/v3/bill/118/hjres/44?format=json",
+  "mockPayload": "{\"bill\": {\"congress\": 118, \"type\": \"HJRES\", \"number\": \"44\", \"title\": \"Disapproving the rule submitted by the Department of Labor\", \"originChamber\": \"House\", \"introducedDate\": \"2023-03-06\", \"updateDate\": \"2024-01-10T12:00:00Z\", \"legislationUrl\": \"https://www.congress.gov/bill/118th-congress/house-joint-resolution/44\", \"sponsors\": [{\"fullName\": \"Rep. Example HJRES [D-NY-1]\"}], \"latestAction\": {\"actionDate\": \"2023-04-01\", \"text\": \"Referred to the Committee on Rules.\"}, \"cosponsors\": {\"count\": 2}, \"actions\": {\"count\": 3}}}",
+  "expectTitleIncludes": "Disapproving the rule submitted by the Department of Labor",
+  "expectMarkdownIncludes": [
+    "HJRES 44",
+    "Referred to the Committee on Rules."
+  ]
+}

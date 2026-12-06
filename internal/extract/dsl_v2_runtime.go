@@ -419,6 +419,9 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 				return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
 			}
 		}
+		if reason := dsl.ValidateDateFormatSpec(st.Date); reason != "" {
+			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
+		}
 		if reason := dsl.ValidateTextSanitizeStep(st); reason != "" {
 			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
 		}

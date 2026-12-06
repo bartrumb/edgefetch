@@ -2,6 +2,16 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **SOCKS5 egress proxy for self-hosted nodes:** `--proxy=<url>` or `EDGEFETCH_PROXY_URL` sends crawl fetches through a SOCKS5 proxy. It works in `--mode=agent`, the standalone server/hub binary, the one-shot CLI, `edgefetch mcp`, `serve` and `desktop`.
+  - `socks5://` resolves DNS locally and keeps the full dial-time SSRF check: the proxy is only ever asked to reach a public IP that already passed `RejectNonPublicPeer`.
+  - `socks5h://` lets the proxy resolve DNS. IP-literal and local-only hostnames are still refused, but the resolved address is the proxy's responsibility (see `docs/USAGE.md`).
+  - Optional `user:pass@` authentication (RFC 1929). Credentials are redacted in logs, errors and config dumps.
+  - Headless Chromium tunnels go through the same proxy. `robots.txt`, pacing and `Retry-After` are unchanged.
+  - The SOCKS client is in-repo (`internal/socks5`); `go.mod` is unchanged. The Cloudflare Worker hub is not affected.
+
 ## [2.8.47] - 2026-12-05
 
 ### Added

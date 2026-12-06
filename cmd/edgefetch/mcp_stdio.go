@@ -36,8 +36,14 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
+	if err := deps.resolveProxy(""); err != nil {
+		_, _ = fmt.Fprintf(stderr, "edgefetch mcp: %v\n", err)
+		return 2
+	}
 	if deps.transport == nil {
-		deps.transport = newCrawlTransport(60*time.Second, 2)
+		tr := newCrawlTransport(60*time.Second, 2)
+		applyEgressProxy(tr, deps.proxy, false, nil)
+		deps.transport = tr
 	}
 	if deps.allow == nil {
 		deps.allow = crawl.PublicHTTPS
@@ -51,6 +57,7 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 	// Never log to stdout in stdio MCP mode; stdout belongs strictly to newline-delimited JSON-RPC 2.0 frames.
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
+	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-mcp-stdio", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()
@@ -771,8 +778,14 @@ func runServeModeWithDeps(ctx context.Context, args []string, stdout, stderr io.
 	}
 	allowPrivate := hasFlag(args, "--allow-private")
 	addr := "127.0.0.1:" + port
+	_, proxyFlag := splitProxyFlag(args)
+	if err := deps.resolveProxy(proxyFlag); err != nil {
+		_, _ = fmt.Fprintf(stderr, "serve failed: %v\n", err)
+		return 2
+	}
 
 	allowFn, transport := resolveCrawlPolicy(allowPrivate, 60*time.Second, 2)
+	applyEgressProxy(transport, deps.proxy, allowPrivate, nil)
 	var rt http.RoundTripper = transport
 	if !allowPrivate {
 		if deps.allow != nil {
@@ -796,6 +809,7 @@ func runServeModeWithDeps(ctx context.Context, args []string, stdout, stderr io.
 
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	crawler := crawl.NewCrawler(rt, allowFn, crawl.DefaultUserAgent, log)
+	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-serve", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()
@@ -847,8 +861,15 @@ func runDesktopModeWithDeps(ctx context.Context, args []string, stdout, stderr i
 	noOpen := hasFlag(args, "--no-open")
 	addr := "127.0.0.1:" + port
 
+	_, proxyFlag := splitProxyFlag(args)
+	if err := deps.resolveProxy(proxyFlag); err != nil {
+		_, _ = fmt.Fprintf(stderr, "desktop server failed: %v\n", err)
+		return 2
+	}
 	allowFn := crawl.PublicHTTPS
-	var rt http.RoundTripper = newCrawlTransport(60*time.Second, 2)
+	desktopTr := newCrawlTransport(60*time.Second, 2)
+	applyEgressProxy(desktopTr, deps.proxy, false, nil)
+	var rt http.RoundTripper = desktopTr
 	if deps.allow != nil {
 		allowFn = deps.allow
 	}
@@ -869,6 +890,7 @@ func runDesktopModeWithDeps(ctx context.Context, args []string, stdout, stderr i
 
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	crawler := crawl.NewCrawler(rt, allowFn, crawl.DefaultUserAgent, log)
+	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-desktop", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()

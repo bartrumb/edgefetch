@@ -968,15 +968,23 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 		}
 
 		allowPrivate := shouldAllowPrivateOrigin(cliArgs, deps.getenv)
+		egressProxy, proxyErr := resolveEgressProxy(flagValue(cliArgs, proxyFlagPrefix), deps.getenv)
+		if proxyErr != nil {
+			log.Error("egress_proxy_config", slog.String("error", proxyErr.Error()))
+			return 2
+		}
 		allow, crawlTr := newAgentCrawlPolicy(allowPrivate, cfg.AllowedHosts, cfg.HubURLs, 90*time.Second, 4)
+		applyEgressProxy(crawlTr, egressProxy, allowPrivate, cfg.HubURLs)
 		siteLog := log.With(slog.String("site", cfg.SiteID))
 		siteLog.Info("agent_startup",
 			slog.Int("controllers", len(cfg.HubURLs)),
 			slog.Bool("allow_private", allowPrivate),
+			slog.String("egress_proxy", egressProxyLabel(egressProxy)),
 			slog.Int("gomaxprocs", runtime.GOMAXPROCS(0)),
 			slog.String("go", runtime.Version()))
 		crawler := crawl.NewCrawler(crawlTr, allow, cfg.UserAgent, siteLog)
 		defer func() { _ = crawler.Close() }()
+		attachBrowserEgress(crawler, egressProxy)
 		crawler.SetRobotsBypassHosts(mcpfed.NormalizeRobotsBypassHosts(cfg.RobotsBypassHosts))
 		crawler.SetAllowNoSandboxBrowser(cfg.AllowNoSandboxBrowser)
 		crawler.SetOtelExporter(otel.NewExporterFromEnv(deps.getenv, "edgefetch-agent-"+cfg.SiteID, agent.Version, hubTr))
@@ -1078,6 +1086,15 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 			allow = crawl.WithAllowedHosts(allow, haAddon.AllowedHosts)
 		}
 	}
+	egressProxy, proxyErr := resolveEgressProxy(flagValue(cliArgs, proxyFlagPrefix), deps.getenv)
+	if proxyErr != nil {
+		log.Error("egress_proxy_config", slog.String("error", proxyErr.Error()))
+		return 2
+	}
+	applyEgressProxy(crawlTr, egressProxy, allowPrivate, agentCfg.HubURLs)
+	if egressProxy != nil {
+		log.Info("egress_proxy", slog.String("proxy", egressProxyLabel(egressProxy)), slog.Bool("remote_dns", egressProxy.RemoteDNS()))
+	}
 
 	defaultOtelSvc := "edgefetch-server"
 	if modes.hub {
@@ -1088,6 +1105,7 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	if !(modes.hub && !modes.agent && disableFallback) {
 		crawler = crawl.NewCrawler(crawlTr, allow, ua, log)
 		defer func() { _ = crawler.Close() }()
+		attachBrowserEgress(crawler, egressProxy)
 	}
 	bypassHosts := mcpfed.NormalizeRobotsBypassHosts(splitCSV(firstNonEmpty(deps.getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"), deps.getenv("ROBOTS_BYPASS_HOSTS"), deps.getenv("CRAWLER_ROBOTS_BYPASS_HOSTS"))))
 	if len(bypassHosts) == 0 && len(agentCfg.RobotsBypassHosts) > 0 {

@@ -2191,6 +2191,19 @@ func (r *Renderer) Available() bool {
 	return !disabled && (r.chromeBin != "" || r.dialOverrideWS != "")
 }
 
+// SetUpstreamDial routes the loopback CONNECT proxy's upstream TCP dials through fn instead of the default direct
+// dialer guarded by `politeness.RejectNonPublicPeer`. fn MUST enforce an equivalent public-peer policy itself (for
+// example `socks5.Dialer`, which checks every target before it reaches the SOCKS proxy). Nil restores the default.
+// It takes effect the next time Chromium is launched.
+func (r *Renderer) SetUpstreamDial(fn func(ctx context.Context, network, addr string) (net.Conn, error)) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.proxyDial = fn
+	r.mu.Unlock()
+}
+
 // SetAllowNoSandbox configures whether Chromium may fall back to `--no-sandbox` when the host OS or
 // Home Assistant OS AppArmor/seccomp profile blocks unprivileged user namespaces (`CLONE_NEWUSER`).
 // Ignored when EDGEFETCH_REQUIRE_BROWSER_SANDBOX is set.

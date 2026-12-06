@@ -106,9 +106,9 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// DSL v2 batch 19 (formatDate isoPassThrough) moved the six headless_cms_doc routes to one dslV2 spec (463 -> 462).
 	// DSL v2 batch 20 (P35 shared route spec) moved research_repo_pack_json, discogs_json, ncaa_espn_json,
 	// regulations_gov_json and small_search (22 routes) to one shared dslV2 spec each (462 -> 457).
-	// DSL v2 batch 21 (P35) moved congress_gov_json (9 routes) to one shared dslV2 spec (457 -> 456).
-	if rep1.Summary.DistinctEntryPoints.Total < 456 {
-		t.Fatalf("expected >= 456 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 21 (P35) moved congress_gov_json (9 routes) and courtlistener_v4_json (3 routes) to shared dslV2 specs (457 -> 455).
+	if rep1.Summary.DistinctEntryPoints.Total < 455 {
+		t.Fatalf("expected >= 455 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

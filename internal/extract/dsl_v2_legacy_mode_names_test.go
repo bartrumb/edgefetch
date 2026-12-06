@@ -66,6 +66,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"regulations_gov_json", "public-records/regulations-gov", []string{"default.json", "docket-single.json", "comment-single.json", "api-document-scalars.json", "api-list.json", "api-list-many.json", "api-list-empty.json"}, legacyJSONModeViaTwinForTest},
 		// DSL v2 batch 21: the nine congress-gov twin routes inherit one shared spec (P35, wave2c law jsonMode).
 		{"congress_gov_json", "public-records/congress-gov", []string{"default.json", "bill-senate-fallbacks.json", "bills-list.json", "bills-empty.json", "amendment.json", "member.json", "nomination.json", "committee.json", "summaries.json"}, legacyJSONModeViaTwinForTest},
+		// DSL v2 batch 21: the three courtlistener twin routes (REST v4, opinion and docket pages) share one spec.
+		{"courtlistener_v4_json", "public-records/courtlistener", []string{"default.json", "api-court.json", "cluster-citations.json", "docket.json", "opinion-html.json", "opinion-plain.json", "person.json", "search-list.json", "search-empty.json"}, legacyJSONModeViaTwinForTest},
 		// DSL v2 batch 20: the four small-search twin routes (Nosto, Findify, Searchanise, Doofinder) share one spec.
 		{"small_search", "commerce-social/small-search", []string{"default.json", "nosto-search.json", "nosto-data-products.json", "nosto-empty-query.json", "findify-search.json", "searchanise-no-query.json", "doofinder-search.json", "doofinder-v6-many.json"}, formatWave2aJSONModeForTest},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},

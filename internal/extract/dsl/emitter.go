@@ -560,6 +560,16 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			lim = len(rawArr)
 		}
 		sliced := rawArr[:lim]
+		// `rowNumberVar` (P20 extension, batch 22): the 1-based ordinal of the rows this section keeps, i.e. the rows
+		// that passed requireItemVar and the P20 limit, counted across groups. Set before cells, templates and
+		// records read the row, after itemVars were evaluated (so itemVars never see it).
+		rowOrdinal := 0
+		numberRow := func(itemMap map[string]string) {
+			if sec.RowNumberVar != "" {
+				rowOrdinal++
+				itemMap[sec.RowNumberVar] = strconv.Itoa(rowOrdinal)
+			}
+		}
 
 		secItemVarKeys := sortedMapKeys(sec.ItemVars)
 		evalRowMap := func(itemObj map[string]any, idx int) (map[string]string, map[string]bool) {
@@ -634,6 +644,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						continue
 					}
 				}
+				numberRow(itemMap)
 				isRowComposed := func(k string) bool {
 					if _, has := itemMap[k]; has {
 						return itemComposed != nil && itemComposed[k]
@@ -811,6 +822,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
 							continue
 						}
+						numberRow(itemMap)
 						for _, lv := range sec.CollectLinkVars {
 							pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 						}
@@ -958,6 +970,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						continue
 					}
 				}
+				numberRow(itemMap)
 				isRowComp := func(k string) bool {
 					if _, has := itemMap[k]; has {
 						return itemComposed[k]
@@ -1047,6 +1060,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				if sec.RequireItemVar != "" && strings.TrimSpace(baseRowLookup(sec.RequireItemVar)) == "" {
 					continue
 				}
+				numberRow(itemMap)
 				for _, lv := range sec.CollectLinkVars {
 					pushSectionLinkVar(sec.ItemVars, lv, baseRowLookup)
 				}

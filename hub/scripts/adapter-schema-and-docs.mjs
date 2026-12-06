@@ -266,8 +266,11 @@ export const DSL_V2_LISTING_PRIMITIVE_ERRORS = Object.freeze({
   findArrayKey: 'entries must be non-empty keys without dots',
   findArrayDepth: 'must be 0..8',
   findArraySource: 'cannot be combined with arrayPath, arrayPaths, asArray, scalarRows, objectEntries or parallelArrays',
+  rowNumberVarName: 'must be a name of 1..64 letters, digits or underscores, not starting with a digit, and not index1, requireItemVar or an itemVars key',
+  rowNumberVarRender: 'requires columns, itemTemplate or itemBlockTemplate, and cannot be combined with autoColumns',
 });
 export const DSL_V2_FIND_ARRAY_LIMITS = Object.freeze({ maxDepth: 8, maxKeys: 16 });
+export const DSL_V2_ROW_NUMBER_VAR_MAX_LEN = 64;
 
 /** P19 condition-leaf `caseInsensitive` rule shared with Go `dsl.ValidateConditionCaseInsensitive`. */
 export function validateConditionCaseInsensitiveV2(c) {
@@ -283,6 +286,24 @@ export function validateLimitAfterRequireV2(sec) {
   const hasCols = (Array.isArray(sec.columns) && sec.columns.length > 0) || (typeof sec.itemBlockTemplate === 'string' && sec.itemBlockTemplate !== '');
   if (!sec.requireItemVar || !hasCols || sec.groupBy !== undefined || sec.autoColumns !== undefined || (sec.recordLimit ?? 0) > 0) {
     return `limitAfterRequire ${DSL_V2_LISTING_PRIMITIVE_ERRORS.limitAfterRequire}`;
+  }
+  return '';
+}
+
+/** Batch 22 section `rowNumberVar` rule shared with Go `dsl.ValidateRowNumberVar`. */
+export function validateRowNumberVarV2(sec) {
+  const name = sec?.rowNumberVar;
+  if (name === undefined || name === '') return '';
+  const okName = typeof name === 'string' && name.length <= DSL_V2_ROW_NUMBER_VAR_MAX_LEN && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
+  const itemVars = sec.itemVars && typeof sec.itemVars === 'object' ? sec.itemVars : {};
+  if (!okName || Object.prototype.hasOwnProperty.call(itemVars, name) || name === 'index1' || name === sec.requireItemVar) {
+    return `rowNumberVar ${DSL_V2_LISTING_PRIMITIVE_ERRORS.rowNumberVarName}`;
+  }
+  const renders = (Array.isArray(sec.columns) && sec.columns.length > 0)
+    || (typeof sec.itemTemplate === 'string' && sec.itemTemplate !== '')
+    || (typeof sec.itemBlockTemplate === 'string' && sec.itemBlockTemplate !== '');
+  if (!renders || sec.autoColumns !== undefined) {
+    return `rowNumberVar ${DSL_V2_LISTING_PRIMITIVE_ERRORS.rowNumberVarRender}`;
   }
   return '';
 }
@@ -1201,7 +1222,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   section: new Set([
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
-    'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'limitAfterRequire', 'emptyText', 'failIfEmptyRows',
+    'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'limitAfterRequire', 'rowNumberVar', 'emptyText', 'failIfEmptyRows',
     'itemVars', 'requireItemVar', 'columns', 'autoColumns', 'tableSeparator', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
     'collectLinkVars', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'recordLimit', 'emptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
@@ -2659,6 +2680,8 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
   if (recLimitErr) throw new Error(`${secPath}.${recLimitErr}`);
   const limitAfterErr = validateLimitAfterRequireV2(sec);
   if (limitAfterErr) throw new Error(`${secPath}.${limitAfterErr}`);
+  const rowNumberErr = validateRowNumberVarV2(sec);
+  if (rowNumberErr) throw new Error(`${secPath}.${rowNumberErr}`);
   if (sec.autoColumns !== undefined) {
     const ac = sec.autoColumns;
     assertKeysFn(ac, DSL_V2_SCHEMA_KEYS.autoColumns, `${secPath}.autoColumns`);
@@ -4090,6 +4113,7 @@ export function generateAdapterSchemaObject({
                     itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/DslV2Var' } },
                     limit: { type: 'integer', minimum: 0, maximum: 2000 },
                     limitAfterRequire: { type: 'boolean' },
+                    rowNumberVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
                     tableSeparator: { type: 'string', enum: ['compact'] },
                     autoColumns: { $ref: '#/$defs/DslV2AutoColumns' },
                     sort: { $ref: '#/$defs/DslV2Sort' },

@@ -18,8 +18,8 @@ Extracts OpenGTINdb key=value product records (?ean=<gtin>) and Wikidata P3962 S
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `open-product-wikidata-gtin#twin-0` | query: `ean` \| query: `ean` | Pure Data (`DSL v2`, `text` twin) | - |
-| `twin` | `open-product-wikidata-gtin#twin-1` | hosts: `query.wikidata.org`, equals: `/sparql` | `legacy/wikidata_gtin_sparql_json` ([wave3GTINFormatWikidataSPARQLJSON](../../../wave3_gtin_identity.go#L1488-L1581)) | Migrate me: `already-expressible` — Disallowed by query.wikidata.org/robots.txt (Disallow: /sparql) so live fixture cannot be politely recorded. |
-| `html` | `open-product-wikidata-gtin` | hosts: `opengtindb.org, www.opengtindb.org, query.wikidata.org` | `legacy/open_product_wikidata_html` ([wave3GTINExtractOpenProductWikidataHTML](../../../wave3_gtin_identity.go#L1583-L1639)) | Migrate me: `needs-primitive:html-table-kv` — Validates GS1 GTIN check digits across Open Product Data, Wikidata P3962/P9537, and barcode tables. |
+| `twin` | `open-product-wikidata-gtin#twin-1` | hosts: `query.wikidata.org`, equals: `/sparql` | `legacy/wikidata_gtin_sparql_json` ([wave3GTINFormatWikidataSPARQLJSON](../../../wave3_gtin_identity.go#L1331-L1424)) | Migrate me: `needs-primitive:array-dedupe-merge` — Disallowed by query.wikidata.org/robots.txt (Disallow: /sparql) so live fixture cannot be politely recorded. |
+| `html` | `open-product-wikidata-gtin` | hosts: `opengtindb.org, www.opengtindb.org, query.wikidata.org` | `legacy/open_product_wikidata_html` ([wave3GTINExtractOpenProductWikidataHTML](../../../wave3_gtin_identity.go#L1426-L1482)) | Migrate me: `needs-primitive:html-table-kv` — Validates GS1 GTIN check digits across Open Product Data, Wikidata P3962/P9537, and barcode tables. |
 
 ## Fixtures & Testing
 

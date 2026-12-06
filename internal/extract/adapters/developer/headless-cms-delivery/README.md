@@ -5,7 +5,7 @@ Opt-in single-page doc delivery twin for Sanity, Storyblok, Prismic, Contentful,
 
 - **ID:** `headless-cms-delivery`
 - **Category:** `developer`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `3do82whm.apicdn.sanity.io`, `www.sanity.io`, `api.storyblok.com`, `www.storyblok.com`, `nextjs-starter-prismic-blog.cdn.prismic.io`, `prismic.io`, `cdn.contentful.com`, `cdn.builder.io`, `www.builder.io`, `strapi.io`
@@ -21,18 +21,26 @@ Opt-in single-page doc delivery twin for Sanity, Storyblok, Prismic, Contentful,
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `headless-cms-delivery#twin-0` | hosts: `cdn.contentful.com`, `/spaces/{spaceId}/environments/{envId}/entries/{entryId}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
-| `twin` | `headless-cms-delivery#twin-1` | hosts: `api.storyblok.com, api-us.storyblok.com`, `/v2/cdn/stories/{slug...}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
-| `twin` | `headless-cms-delivery#twin-2` | hosts: `cdn.builder.io`, `/api/v3/content/{model}/{entryId}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
-| `twin` | `headless-cms-delivery#twin-3` | host: `*.apicdn.sanity.io`, `/{version}/data/query/{dataset}`, query: `query` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
-| `twin` | `headless-cms-delivery#twin-4` | host: `*.cdn.prismic.io`, `/api/v2/documents/search`, query: `q` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
-| `twin` | `headless-cms-delivery#twin-5` | `/api/{contentType}/{docId}` | `legacy/headless_cms_doc` ([formatHeadlessCMSDoc](../../../wave2b_status_changelog_cms.go#L1405-L1520)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared with platform companion twin discovery (platform_twins.go) and enforces strict single-doc CMS payload validation. |
+| `twin` | `headless-cms-delivery#twin-0` | hosts: `cdn.contentful.com`, `/spaces/{spaceId}/environments/{envId}/entries/{entryId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `headless-cms-delivery#twin-1` | hosts: `api.storyblok.com, api-us.storyblok.com`, `/v2/cdn/stories/{slug...}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `headless-cms-delivery#twin-2` | hosts: `cdn.builder.io`, `/api/v3/content/{model}/{entryId}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `headless-cms-delivery#twin-3` | host: `*.apicdn.sanity.io`, `/{version}/data/query/{dataset}`, query: `query` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `headless-cms-delivery#twin-4` | host: `*.cdn.prismic.io`, `/api/v2/documents/search`, query: `q` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `headless-cms-delivery#twin-5` | `/api/{contentType}/{docId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `headless-cms-delivery` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/builder-entry.json`](./fixtures/builder-entry.json)
+- [`fixtures/contentful-entry.json`](./fixtures/contentful-entry.json)
+- [`fixtures/contentful-slug-title.json`](./fixtures/contentful-slug-title.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/prismic-doc.json`](./fixtures/prismic-doc.json)
+- [`fixtures/sanity-array.json`](./fixtures/sanity-array.json)
 - [`fixtures/sanity-docs-html.json`](./fixtures/sanity-docs-html.json)
+- [`fixtures/storyblok-story.json`](./fixtures/storyblok-story.json)
+- [`fixtures/strapi-v4.json`](./fixtures/strapi-v4.json)
+- [`fixtures/strapi-v5.json`](./fixtures/strapi-v5.json)
 
 ```bash
 npm --prefix hub run adapter:test -- headless-cms-delivery

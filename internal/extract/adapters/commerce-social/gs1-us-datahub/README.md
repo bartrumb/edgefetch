@@ -19,8 +19,8 @@ Extracts Verified by GS1 / GS1 US Data Hub GTIN brand-owner, GLN, company prefix
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `gs1-us-datahub` | hosts: `api.gs1us.org` | `legacy/gs1_us_json` ([wave3GTINFormatGS1USJSON](../../../wave3_gtin_identity.go#L578-L738)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Validates strict GS1 mod-10 GTIN check digits via NormalizeStrictGTIN across heterogeneous brand/packaging payloads. |
-| `html` | `gs1-us-datahub` | hosts: `www.gs1us.org, gs1us.org, gepir.gs1.org, www.gs1.org` | `legacy/gs1_us_html` ([wave3GTINExtractGS1USHTML](../../../wave3_gtin_identity.go#L740-L847)) | Migrate me: `needs-primitive:html-table-kv` — Key-gated adapter with strict GS1 company-prefix and GTIN check-digit validation in Go. |
+| `twin` | `gs1-us-datahub` | hosts: `api.gs1us.org` | `legacy/gs1_us_json` ([wave3GTINFormatGS1USJSON](../../../wave3_gtin_identity.go#L581-L741)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Validates strict GS1 mod-10 GTIN check digits via NormalizeStrictGTIN across heterogeneous brand/packaging payloads. |
+| `html` | `gs1-us-datahub` | hosts: `www.gs1us.org, gs1us.org, gepir.gs1.org, www.gs1.org` | `legacy/gs1_us_html` ([wave3GTINExtractGS1USHTML](../../../wave3_gtin_identity.go#L743-L850)) | Migrate me: `needs-primitive:html-table-kv` — Key-gated adapter with strict GS1 company-prefix and GTIN check-digit validation in Go. |
 
 ## Fixtures & Testing
 

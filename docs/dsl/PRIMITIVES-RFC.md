@@ -232,6 +232,11 @@ Needs a `len` source, added in the same PR: a var option `lenOf: <path>` returns
 
 **Unlocks:** 14 functions / ~33 routes. Examples: SAM opp URLs, PatentsView, TSDR, ODS, RIDB, NSF, NASA ADS, Eightfold, Manatal, deps.dev (decode).
 
+##### Extension points (`urlEncode`, DSL v2 batch 16)
+
+- `mode: path` is exactly `url.PathEscape`; batch 16's AUR package links (`https://aur.archlinux.org/packages/{nameEsc}`) use it unchanged, so no new URL primitive was added for "PathEscape-exact" URLs.
+- A new escaping rule is a new `mode` value on this step (Go switch in the step runner, hub `urlEncode` mode enum, JSON Schema enum, shared validation case), never a separate op. Any mode must stay a pure `net/url` call with no allocation beyond the 64 KiB scalar cap.
+
 **Family security bounds:**
 - All four are pure `strings` / `strconv` / `net/url` / RE2.
 - No step can loop over its own output.
@@ -1247,6 +1252,53 @@ P1 `type: objects` (above) closes the record half (`variants`, `options`, `image
 **Finding: merchant description HTML renders as live Markdown.** The catalog formatters convert `body_html` to Markdown, so a heading or a link inside a merchant description survives as a real heading or link in the `## Product Details` part. The structured fields (title, vendor, SKU, tags, options, dates) are escaped. Production has always worked this way. The deleted Go formatter escaped descriptions to inert text, so the Go node used to be stricter. `internal/catalog/commerce_twin_security_test.go` pins both behaviours: no raw `<`, no script content, no forbidden image URLs in Markdown or records, inert structured fields, and live description Markdown. Tightening it is a product decision for a later batch.
 
 **Gap noted, not changed:** the Go hub's `PreFetchTwinDoc` path returns Markdown and metadata but not `records` / `pagination` for twins, so self-hosted-hub clients do not see the catalog records that the Go node and the Worker now emit.
+
+
+### Batch 16: the date family (`formatDate.layouts`, `min`, `max`)
+
+**Closest existing primitive: `formatDate` (`DateFormatSpec`). It was extended, not replaced.** `formatDate` already owned epoch auto-detect, `inputLayouts`, `output` and `onInvalid`, and ~254 routes already format dates through it or through Go helpers it can replace. A second "parseDate" op would have split one concept across two steps with two validators. What it lacked was (a) a way to say *which* families of input to accept, in order, without pasting Go reference layouts into YAML, and (b) a validity window.
+
+- **Shape:**
+  ```yaml
+  - op: formatDate
+    date:
+      layouts: [epoch, rfc3339, mdy]   # ordered names from the layout table; first that parses wins
+      output: isoDateTime              # unchanged output names
+      min: "2000-01-01"                # inclusive UTC bound, YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ
+      max: "2100-01-01"
+      onInvalid: keep                  # unchanged; also applies to out-of-range dates
+  ```
+- **Layout table (`dsl.DateLayoutTable`, mirrored as `DSL_V2_DATE_LAYOUTS`):** `epoch` (seconds, auto-switching to milliseconds at ≥ 1e11), `epochSeconds`, `epochMillis`, `rfc3339`, `rfc1123` (with `Z`/zone name and one-digit day variants), `rfc822`, `isoDate`, `isoDateTimeLocal`, `mdy` (`M/D/YYYY`, zero-padded or not), `yyyymmdd` (string or number), `humanDate` (`Jan 2, 2006`, `January 2, 2006`), `dayMonthYear` (`2 Jan 2006`). Each row is either an epoch unit or a list of Go reference layouts. **Adding a layout is a data row** plus its name in the hub list; a hub test pins the two lists equal by parsing `date_layouts.go`.
+- **Behaviour:**
+  - With `layouts`, only the listed rows run, in order; the built-in fallback list and `inputLayouts` are not tried. Without `layouts`, parsing is unchanged.
+  - Epoch rows accept JSON numbers and trimmed numeric strings (`strconv.ParseFloat`, NaN/Inf rejected) and reuse the existing `epochFloatToUTC` (positive values only, capped at 9999-12-31).
+  - Layout rows accept strings and numbers (so `20240301` as a JSON number reads as `yyyymmdd`), trimmed, at most 256 bytes.
+  - `min`/`max` compare whole UTC seconds, inclusive, and also apply to the built-in parser and to `output: isoDateKeepTime`. Out of range means invalid: empty, or the raw value under `onInvalid: keep`.
+- **Validation (Go `dsl.ValidateDateFormatSpec` from `validateDSLV2VarBodyGo`; hub `validateDateFormatV2`; shared cases in `internal/extract/dsl/testdata/date_layouts_validation_cases.json`, 27 cases run by `TestDSLV2DateLayoutsValidation` and `hub/test/adapter-dsl-date-layouts.test.ts`):**
+  - at most 8 layouts, each a known name, no repeats;
+  - `layouts` cannot be combined with `inputLayouts` or `epochUnit` (one way to say it);
+  - bounds must be exactly `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM:SSZ` and a real calendar time (no offsets, fractions, lowercase `z`, Feb 29 in non-leap years, hour 24, second 60); `min` must not be after `max`;
+  - the JSON Schema `date` object is `additionalProperties: false`, with an enum `layouts` array (`maxItems`, `uniqueItems`) and a bound pattern.
+- **Bounds:** at most 8 rows × at most 4 Go layouts each = 32 `time.Parse` calls per value, over at most 256 bytes. No regex, no loops over output. `FuzzDSLDateLayouts` asserts no panic, determinism, a 2 s per-call ceiling, that the validator never accepts > 8 / unknown / repeated names or `min > max`, that values over 256 bytes never parse through a layout, and that every `isoDateTime` result re-parses as RFC 3339 inside `[min, max]` (12.8M execs locally, clean). `TestFormatDateLayoutsTable` covers every row, order sensitivity, bound edges and `onInvalid: keep`.
+
+#### Extension points
+
+- **New input format:** add a `DateLayoutTable` row (name + Go layouts, or name + epoch unit) and the same name in `DSL_V2_DATE_LAYOUTS`. No engine code. Keep each row's Go layout list ≤ 4 so the 32-parse bound holds, or raise the bound here.
+- **New output format:** unchanged path: a new `output` name in `FormatDateValue` and the hub enum.
+- **Relative bounds** ("not after today") are deliberately absent: output must not depend on the wall clock, or goldens and the twin parity tests stop being deterministic. If one is ever needed, it must take the clock from the request context, not `time.Now`.
+- **Time zones** stay UTC-only. A `zone` option would be a new key validated against a fixed IANA allowlist, never a free string passed to `time.LoadLocation` (the Worker's WASM build has no tzdata).
+
+**Migrated (batch 16): `aur_json`.** Both `developer/os-package-pack` AUR routes (`aur.archlinux.org/rpc/v5/info` and `/packages/{pkg}`) are pure-data `dsl: 2`. Legacy goldens came from batch 15 (`91926a1d`); `TestDSLV2MigrationGolden` is byte-identical on both fixtures (single- and multi-result). The legacy mode name stays compiled in and dispatches to the route; `wave2dDevFormatAURJSON` and `wave2dDevUnixToISO` are deleted. Distinct Go entry points: 470 → 469; pure-data share 44.51% of 1,121 routes (ratchet 44.3 → 44.5).
+
+- `LastModified` → `formatDate {layouts: [epoch], output: isoDateTime, min: 2000-01-01, max: 2100-01-01}`, which is exactly the legacy seconds/milliseconds detection and window.
+- Package URLs → `urlEncode mode: path`.
+- Single vs multi layout without a new primitive: a top-level `each` over `results` (`limit: 25`, `join`) counts kept rows; `whenVar` / `unlessVar` on two sections pick the table or the single block, and `template` vars gated by `whenVars` carry the single-result bullets.
+
+Throwaway differential (not committed), 20,000 synthetic payloads per entry point (`aur-rpc`, `aur-pkg`). On the full generator: 4,640 mismatches, all in deliberate classes. With dangerous schemes and 2^63-size vote counts removed from the generator: 27 per entry point, all class (c):
+
+- **(a) Dangerous-scheme values** (3,292): stricter `javascript:` dropping by the Stage 3 invariants (batch 15 class).
+- **(b) Vote counts ≥ 2^63** (1,344): the record field is omitted. Legacy converted the float with `int(...)`, which is implementation-defined in Go and printed `-9223372036854775808`.
+- **(c) A table cell containing `](` followed by a later `&` in the same row** (≈0.1%, 4–27 per run): the Stage 3 link neutralizer rewrites the rest of the row to `](#)`. Legacy left the text raw. Cell-level escaping to avoid it raised mismatches elsewhere, so it is accepted as a safety-direction difference.
 
 ---
 

@@ -1,0 +1,28 @@
+{
+  "adapterId": "research-repo-pack",
+  "mode": "twin",
+  "inputUrl": "https://zenodo.org/api/records/24485086",
+  "expectedFetchUrl": "https://zenodo.org/api/records/24485086",
+  "mockPayload": "{\"id\":24485086,\"conceptrecid\":\"24485085\",\"doi\":\"https://doi.org/10.5281/zenodo.24485086\",\"metadata\":{\"title\":\"Zenodo [Corpus] of <i>Things</i> & more\",\"publication_date\":\"2025/1/9\",\"description\":\"<p>A corpus of <b>annotated</b> texts &amp; tables.</p><p>Second &eacute; paragraph.</p>\",\"license\":{\"id\":\"cc-by-4.0\"},\"keywords\":[\"nlp\",\" corpus \",\"\",5,\"x\",\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\"],\"creators\":[{\"name\":\"Doe, Jane\"},{\"name\":\"\"},\"bad\",{\"name\":\"Roe, Richard\"}],\"doi\":\"10.9999/ignored\"},\"files\":[{\"key\":\"a.csv\"},{\"key\":\"b.csv\"}],\"links\":{\"self_html\":\"https://zenodo.org/records/24485086\"}}",
+  "expectTitleIncludes": "Zenodo",
+  "expectMarkdownIncludes": [
+    "Zenodo",
+    "10.5281/zenodo.24485086",
+    "Doe, Jane",
+    "cc-by-4.0"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "metadata-not-object",
+      "payload": "{\"id\":1,\"recid\":1,\"metadata\":\"x\",\"title\":\"Root Title\"}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[{\"title\":\"Array Root\"}]"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"status\":\"error\",\"message\":\"Record not found\"}"
+    }
+  ]
+}

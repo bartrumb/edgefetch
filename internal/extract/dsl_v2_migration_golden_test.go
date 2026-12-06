@@ -180,6 +180,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/public-forms",
 	// Batch 19: multi-route jsonMode entry points (formatDate isoPassThrough).
 	"developer/headless-cms-delivery",
+	// Batch 20: research_repo_pack_json (Zenodo, Figshare, Dryad, OSF twin routes; one shared spec).
+	"research-health/research-repo-pack",
 }
 
 type dslV2MigrationGoldenCase struct {

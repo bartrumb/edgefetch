@@ -1,0 +1,329 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Global Climate Reanalysis Dataset 2020-2025",
+      "description": "Gridded atmospheric reanalysis measurements across global stations.",
+      "author": "Alice Researcher, Bob Scientist",
+      "publishedTime": "2025-10-01",
+      "markdown": "# Global Climate Reanalysis Dataset 2020-2025\n\n- **Repository**: Figshare\n- **Record ID**: `35148283`\n- **DOI**: `10.6084/m9.figshare.35148283`\n- **Authors**: Alice Researcher, Bob Scientist\n- **Published**: 2025-10-01\n- **License**: CC BY 4.0\n- **Files**: 1\n- **Keywords**: climate, reanalysis\n- **URL**: https://figshare.com/articles/dataset/Global_Climate_Reanalysis/35148283\n\n## Description\n\nGridded atmospheric reanalysis measurements across global stations.",
+      "links": [
+        "https://figshare.com/articles/dataset/Global_Climate_Reanalysis/35148283",
+        "https://doi.org/10.6084/m9.figshare.35148283"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Alice Researcher",
+            "Bob Scientist"
+          ],
+          "doi": "10.6084/m9.figshare.35148283",
+          "id": "35148283",
+          "license": "CC BY 4.0",
+          "publishedDate": "2025-10-01",
+          "repository": "Figshare",
+          "source": "research-repo-pack",
+          "title": "Global Climate Reanalysis Dataset 2020-2025",
+          "url": "https://figshare.com/articles/dataset/Global_Climate_Reanalysis/35148283"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:figshare-202-empty-waf",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "dryad-by-keys.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Dryad Keyed Dataset",
+      "publishedTime": "2024",
+      "markdown": "# Dryad Keyed Dataset\n\n- **Repository**: Dryad\n- **Published**: 2024",
+      "records": [
+        {
+          "publishedDate": "2024",
+          "repository": "Dryad",
+          "source": "research-repo-pack",
+          "title": "Dryad Keyed Dataset"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "dryad-dataset.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Dryad Ecological Data",
+      "description": "Field data from three sites.",
+      "author": "Ann Lee, Solo, Only",
+      "publishedTime": "2024-03-01",
+      "markdown": "# Dryad Ecological Data\n\n- **Repository**: Dryad\n- **Record ID**: `1234`\n- **DOI**: `10.5061/dryad.7rh4625`\n- **Authors**: Ann Lee, Solo, Only\n- **Published**: 2024-03-01\n- **License**: https://spdx.org/licenses/CC0-1.0.html\n- **Keywords**: ecology, birds\n- **URL**: https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625\n\n## Description\n\nField data from three sites.",
+      "links": [
+        "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625",
+        "https://doi.org/10.5061/dryad.7rh4625"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Ann Lee",
+            "Solo",
+            "Only"
+          ],
+          "doi": "10.5061/dryad.7rh4625",
+          "id": "1234",
+          "license": "https://spdx.org/licenses/CC0-1.0.html",
+          "publishedDate": "2024-03-01",
+          "repository": "Dryad",
+          "source": "research-repo-pack",
+          "title": "Dryad Ecological Data",
+          "url": "https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "dryad-dataset.json",
+    "case": "negative:missing-title",
+    "ok": false
+  },
+  {
+    "fixture": "figshare-fallbacks.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Figshare Fallback Dataset",
+      "description": "Plain description.",
+      "author": "Grace Hopper",
+      "publishedTime": "2022-07-04",
+      "markdown": "# Figshare Fallback Dataset\n\n- **Repository**: Figshare\n- **Record ID**: `35148299`\n- **Authors**: Grace Hopper\n- **Published**: 2022-07-04\n- **Keywords**: alpha, beta\n- **URL**: https://figshare.com/articles/dataset/Some_Dataset/35148299\n\n## Description\n\nPlain description.",
+      "links": [
+        "https://figshare.com/articles/dataset/Some_Dataset/35148299"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Grace Hopper"
+          ],
+          "id": "35148299",
+          "publishedDate": "2022-07-04",
+          "repository": "Figshare",
+          "source": "research-repo-pack",
+          "title": "Figshare Fallback Dataset",
+          "url": "https://figshare.com/articles/dataset/Some_Dataset/35148299"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "osf-fallback-url.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OSF Fallback",
+      "publishedTime": "2021-06-07",
+      "markdown": "# OSF Fallback\n\n- **Repository**: OSF\n- **Record ID**: `abc12`\n- **Published**: 2021-06-07\n- **URL**: https://osf.io/abc12/",
+      "links": [
+        "https://osf.io/abc12/"
+      ],
+      "records": [
+        {
+          "id": "abc12",
+          "publishedDate": "2021-06-07",
+          "repository": "OSF",
+          "source": "research-repo-pack",
+          "title": "OSF Fallback",
+          "url": "https://osf.io/abc12/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "osf-node.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OSF Preprint Project",
+      "description": "Open Science study \u0026 data",
+      "publishedTime": "2020-01-02",
+      "markdown": "# OSF Preprint Project\n\n- **Repository**: OSF\n- **Record ID**: `k7thf`\n- **Published**: 2020-01-02\n- **Keywords**: open, science\n- **URL**: https://osf.io/k7thf/\n\n## Description\n\nOpen Science study \u0026 data",
+      "links": [
+        "https://osf.io/k7thf/"
+      ],
+      "records": [
+        {
+          "id": "k7thf",
+          "publishedDate": "2020-01-02",
+          "repository": "OSF",
+          "source": "research-repo-pack",
+          "title": "OSF Preprint Project",
+          "url": "https://osf.io/k7thf/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "osf-node.json",
+    "case": "negative:osf-no-attributes",
+    "ok": false
+  },
+  {
+    "fixture": "zenodo-by-recid.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Concept Record",
+      "publishedTime": "2023-12-31",
+      "markdown": "# Concept Record\n\n- **Repository**: Zenodo\n- **Record ID**: `777`\n- **Published**: 2023-12-31\n- **URL**: https://zenodo.org/records/777",
+      "links": [
+        "https://zenodo.org/records/777"
+      ],
+      "records": [
+        {
+          "id": "777",
+          "publishedDate": "2023-12-31",
+          "repository": "Zenodo",
+          "source": "research-repo-pack",
+          "title": "Concept Record",
+          "url": "https://zenodo.org/records/777"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "zenodo-meta-doi-fallback-url.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Zenodo Software Release",
+      "description": "Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about rep...",
+      "author": "Author 1, Author 2, Author 3, Author 4, Author 5, Author 6, Author 7, Author 8, Author 9, Author 10, Author 11, Author 12, Author 13, Author 14, Author 15, Author 16",
+      "publishedTime": "2024-03",
+      "markdown": "# Zenodo Software Release\n\n- **Repository**: Zenodo\n- **Record ID**: `1001`\n- **DOI**: `10.5281/zenodo.1001`\n- **Authors**: Author 1, Author 2, Author 3, Author 4, Author 5, Author 6, Author 7, Author 8, Author 9, Author 10, Author 11, Author 12, Author 13, Author 14, Author 15, Author 16\n- **Published**: 2024-03\n- **License**: 42\n- **URL**: https://zenodo.org/records/1001\n\n## Description\n\nLong abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data. Long abstract sentence about reproducible research artifacts and open data.",
+      "links": [
+        "https://zenodo.org/records/1001",
+        "https://doi.org/10.5281/zenodo.1001"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Author 1",
+            "Author 2",
+            "Author 3",
+            "Author 4",
+            "Author 5",
+            "Author 6",
+            "Author 7",
+            "Author 8",
+            "Author 9",
+            "Author 10",
+            "Author 11",
+            "Author 12",
+            "Author 13",
+            "Author 14",
+            "Author 15",
+            "Author 16"
+          ],
+          "doi": "10.5281/zenodo.1001",
+          "id": "1001",
+          "license": "42",
+          "publishedDate": "2024-03",
+          "repository": "Zenodo",
+          "source": "research-repo-pack",
+          "title": "Zenodo Software Release",
+          "url": "https://zenodo.org/records/1001"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "zenodo-record.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Zenodo [Corpus] of Things \u0026 more",
+      "description": "A corpus of annotated texts \u0026 tables. Second é paragraph.",
+      "author": "Doe, Jane, Roe, Richard",
+      "publishedTime": "2025-01-09",
+      "markdown": "# Zenodo \\[Corpus\\] of Things \u0026 more\n\n- **Repository**: Zenodo\n- **Record ID**: `24485086`\n- **DOI**: `10.5281/zenodo.24485086`\n- **Authors**: Doe, Jane, Roe, Richard\n- **Published**: 2025-01-09\n- **License**: cc-by-4.0\n- **Files**: 2\n- **Keywords**: nlp, corpus, 5, x, a, b, c, d, e, f\n- **URL**: https://zenodo.org/records/24485086\n\n## Description\n\nA corpus of annotated texts \u0026 tables. Second é paragraph.",
+      "links": [
+        "https://zenodo.org/records/24485086",
+        "https://doi.org/10.5281/zenodo.24485086"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Doe, Jane",
+            "Roe, Richard"
+          ],
+          "doi": "10.5281/zenodo.24485086",
+          "id": "24485086",
+          "license": "cc-by-4.0",
+          "publishedDate": "2025-01-09",
+          "repository": "Zenodo",
+          "source": "research-repo-pack",
+          "title": "Zenodo [Corpus] of Things \u0026 more",
+          "url": "https://zenodo.org/records/24485086"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "zenodo-record.json",
+    "case": "negative:metadata-not-object",
+    "ok": false
+  },
+  {
+    "fixture": "zenodo-record.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "zenodo-record.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  }
+]

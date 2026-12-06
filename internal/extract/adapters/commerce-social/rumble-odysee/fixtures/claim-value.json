@@ -1,0 +1,18 @@
+{
+  "adapterId": "rumble-odysee",
+  "mode": "twin",
+  "inputUrl": "https://api.na-backend.odysee.com/api/v1/proxy?m=claim_search&x=1",
+  "expectedFetchUrl": "https://api.na-backend.odysee.com/api/v1/proxy?m=claim_search&x=1",
+  "mockPayload": "{\"result\": {\"value\": {\"title\": \"A <i>stream</i> title\", \"description\": \"Line one\\n\\nLine two long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long \", \"release_time\": 1700000000}}}",
+  "expectTitleIncludes": "A stream title",
+  "expectMarkdownIncludes": [
+    "**Published**: 2023-11-14T22:13:20Z",
+    "Line one"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "value-no-title",
+      "payload": "{\"result\": {\"value\": {\"title\": \"\"}}}"
+    }
+  ]
+}

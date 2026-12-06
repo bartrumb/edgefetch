@@ -1,0 +1,11 @@
+{
+  "adapterId": "rumble-odysee",
+  "mode": "twin",
+  "inputUrl": "https://www.odysee.com/$/oembed?url=x",
+  "expectedFetchUrl": "https://www.odysee.com/$/oembed?url=x",
+  "mockPayload": "{\"title\": 12345, \"author_url\": \"http://odysee.com/@x\", \"thumbnail_url\": \"javascript:alert(1)\"}",
+  "expectTitleIncludes": "12345",
+  "expectMarkdownIncludes": [
+    "# 12345"
+  ]
+}

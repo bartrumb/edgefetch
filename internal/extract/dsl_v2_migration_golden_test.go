@@ -194,6 +194,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/congress-gov",
 	// Batch 21: courtlistener_v4_json (REST v4 list, court, cluster/docket, opinion and person shapes; one shared spec).
 	"public-records/courtlistener",
+	// Batch 21: rumble_odysee_json (Odysee oEmbed and JSON-RPC claim list / claim value; one shared spec).
+	"commerce-social/rumble-odysee",
 }
 
 type dslV2MigrationGoldenCase struct {

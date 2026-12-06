@@ -1,0 +1,11 @@
+{
+  "adapterId": "rumble-odysee",
+  "mode": "twin",
+  "inputUrl": "https://api.na-backend.odysee.com/api/v1/proxy?m=claim_search&x=2",
+  "expectedFetchUrl": "https://api.na-backend.odysee.com/api/v1/proxy?m=claim_search&x=2",
+  "mockPayload": "{\"result\": {\"items\": [{\"name\": \"\"}, 5], \"value\": {\"title\": \"From value\", \"release_time\": \"bad\"}}}",
+  "expectTitleIncludes": "From value",
+  "expectMarkdownIncludes": [
+    "# From value"
+  ]
+}

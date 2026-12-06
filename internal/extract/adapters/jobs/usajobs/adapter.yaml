@@ -275,14 +275,14 @@ htmlRoutes:
         titleChk: { template: "ok{negT}{negH}", steps: [ { op: when, when: { op: equals, value: "ok" }, else: "" } ] }
 
         # ── Level 1: JobPosting JSON-LD (legacy wave2dJobsNormalizeJobPostingLD + BuildPostingResult) ──
-        ldTRaw: { paths: [ postings.0.title ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 220 }, { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
+        ldTRaw: { paths: [ postings.0.title ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 }, { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
         ldTGn: { template: "{ldTRaw}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
         ldT:
           template: "{ldTRaw}"
           steps:
             - { op: when, else: "", when: { op: matches, not: true, value: '(?i)^\s*(?:loading(?:\.{0,3})?|please\s+wait\.{0,3}|redirecting\.{0,3}|just\s+a\s+moment\.{0,3}|home|welcome|index|untitled)\s*[:.!]?\s*$' } }
             - { op: when, else: "", when: { var: ldTGn, op: in, not: true, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] } }
-        ldNRaw: { paths: [ postings.0.name ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 220 }, { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
+        ldNRaw: { paths: [ postings.0.name ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 }, { op: stripTags }, { op: plainField, maxChars: 240 }, { op: regex, mode: replace, ignoreCase: true, pattern: '\s+job\s+details?(?:\s*[|\-\x{2013}\x{2014}].*)?$', to: "" }, { op: trim } ] }
         ldNGn: { template: "{ldNRaw}", steps: [ { op: case, case: lower }, { op: regex, mode: replace, pattern: '[:.!]+$', to: "" }, { op: trim } ] }
         ldN:
           template: "{ldNRaw}"
@@ -291,7 +291,7 @@ htmlRoutes:
             - { op: when, else: "", when: { var: ldNGn, op: in, not: true, values: [ "job detail", "job details", "job description", "job info", "job information", "job posting", "career", "careers", "career home", "career portal", "career site", "career page", "career center", "career opportunities", "careers home", "careers portal", "careers site", "careers page", "careers center", "careers opportunities", "review vacancy", "search jobs", "search results", "search openings", "search positions", "search careers", "job search", "job search results", "job", "jobs", "job listing", "job listings", "job openings", "job opportunities", "current openings", "open positions", "position", "positions", "role", "roles", "search", "apply", "apply now", "join our team", "login", "log in", "sign in", "usajobs", "statejobsny", "statejobsny - public information", "statejobsny-public information", "statejobsny - public information: review vacancy", "statejobsny - public information : review vacancy", "calcareers", "builtin", "wellfound", "dice" ] } }
         title: { coalesceVars: [ ldT, ldN ] }
         # hiringOrganization is an object (its `name`) or a string; any other type is ignored (PRIMITIVES-RFC P30).
-        coObj: { paths: [ postings.0.hiringOrganization.name ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 140 } ] }
+        coObj: { paths: [ postings.0.hiringOrganization.name ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
         coStr: { paths: [ postings.0.hiringOrganization ], caseInsensitive: true, pathTypes: [ string ], steps: [ { op: plainField, maxChars: 140 } ] }
         coRaw: { coalesceVars: [ coObj, coStr ] }
         coCl: { template: "{coRaw}", steps: [ { op: stripTags }, { op: trim } ] }
@@ -311,38 +311,38 @@ htmlRoutes:
           eachVars:
             lStr: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
             hasAddr: { lenOf: address, caseInsensitive: true, pathTypes: [ object ] }
-            l1a: { paths: [ address.addressLocality ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 60 } ] }
-            l1s: { paths: [ addressLocality ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 60 } ] }
+            l1a: { paths: [ address.addressLocality ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
+            l1s: { paths: [ addressLocality ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
             l1: { template: "-", steps: [ { op: when, when: { var: hasAddr, op: matches, value: '.' }, then: "{l1a}", else: "{l1s}" } ] }
-            l2a: { paths: [ address.addressRegion ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 60 } ] }
-            l2s: { paths: [ addressRegion ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 60 } ] }
+            l2a: { paths: [ address.addressRegion ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
+            l2s: { paths: [ addressRegion ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
             l2: { template: "-", steps: [ { op: when, when: { var: hasAddr, op: matches, value: '.' }, then: "{l2a}", else: "{l2s}" } ] }
-            l3a: { paths: [ address.addressCountry ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 60 } ] }
-            l3s: { paths: [ addressCountry ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 60 } ] }
+            l3a: { paths: [ address.addressCountry ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
+            l3s: { paths: [ addressCountry ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
             l3: { template: "-", steps: [ { op: when, when: { var: hasAddr, op: matches, value: '.' }, then: "{l3a}", else: "{l3s}" } ] }
             lAddr: { template: "", steps: [ { op: joinNonEmpty, values: [ "{l1}", "{l2}", "{l3}" ], sep: ", " } ] }
-            lName: { paths: [ name ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 120 } ] }
+            lName: { paths: [ name ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
           dedupe: {}
           join: "; "
-        remote: { paths: [ postings.0.jobLocationType ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 40 }, { op: when, when: { op: matches, value: '(?i)^telecommute$' }, then: "1", else: "" } ] }
+        remote: { paths: [ postings.0.jobLocationType ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 }, { op: when, when: { op: matches, value: '(?i)^telecommute$' }, then: "1", else: "" } ] }
         remoteOnly: { template: "Remote", whenVars: [ remote ] }
         locRemote: { template: "{locs} (Remote)", whenVars: [ remote, locs ], steps: [ { op: when, when: { var: locs, op: matches, not: true, value: '(?i)remote' }, else: "{locs}" } ] }
         locLine: { coalesceVars: [ locRemote, locs, remoteOnly ] }
         recLoc: { coalesceVars: [ locs, remoteOnly ] }
-        salCur: { paths: [ postings.0.baseSalary.currency ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 8 } ] }
+        salCur: { paths: [ postings.0.baseSalary.currency ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
         # baseSalary: amounts and unit come from its `value` object when that is an object, else from baseSalary itself.
         salHasV: { lenOf: postings.0.baseSalary.value, caseInsensitive: true, pathTypes: [ object ] }
-        salMinV: { paths: [ postings.0.baseSalary.value.minValue ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 24 } ] }
-        salMinT: { paths: [ postings.0.baseSalary.minValue ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 24 } ] }
+        salMinV: { paths: [ postings.0.baseSalary.value.minValue ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+        salMinT: { paths: [ postings.0.baseSalary.minValue ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
         salMin: { template: "-", steps: [ { op: when, when: { var: salHasV, op: matches, value: '.' }, then: "{salMinV}", else: "{salMinT}" } ] }
-        salMaxV: { paths: [ postings.0.baseSalary.value.maxValue ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 24 } ] }
-        salMaxT: { paths: [ postings.0.baseSalary.maxValue ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 24 } ] }
+        salMaxV: { paths: [ postings.0.baseSalary.value.maxValue ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+        salMaxT: { paths: [ postings.0.baseSalary.maxValue ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
         salMax: { template: "-", steps: [ { op: when, when: { var: salHasV, op: matches, value: '.' }, then: "{salMaxV}", else: "{salMaxT}" } ] }
-        salExV: { paths: [ postings.0.baseSalary.value.value ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 24 } ] }
-        salExT: { paths: [ postings.0.baseSalary.value ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 24 } ] }
+        salExV: { paths: [ postings.0.baseSalary.value.value ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+        salExT: { paths: [ postings.0.baseSalary.value ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
         salExact: { template: "-", steps: [ { op: when, when: { var: salHasV, op: matches, value: '.' }, then: "{salExV}", else: "{salExT}" } ] }
-        salUnV: { paths: [ postings.0.baseSalary.value.unitText ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 20 } ] }
-        salUnT: { paths: [ postings.0.baseSalary.unitText ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 20 } ] }
+        salUnV: { paths: [ postings.0.baseSalary.value.unitText ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 } ] }
+        salUnT: { paths: [ postings.0.baseSalary.unitText ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 } ] }
         salUnit: { template: "-", steps: [ { op: when, when: { var: salHasV, op: matches, value: '.' }, then: "{salUnV}", else: "{salUnT}" }, { op: case, case: lower } ] }
         salRange: { template: "{salMin} - {salMax}", whenVars: [ salMin, salMax ] }
         salAmt: { coalesceVars: [ salRange, salExact, salMin, salMax ] }
@@ -350,26 +350,26 @@ htmlRoutes:
         salWithUnit: { template: "{salCurAmt} / {salUnit}", whenVars: [ salCurAmt, salUnit ] }
         salary: { coalesceVars: [ salWithUnit, salCurAmt ] }
         # employmentType: a string (80 chars) or an array of scalars (40 chars each); other types are ignored.
-        empArr: { paths: [ postings.0.employmentType ], caseInsensitive: true, pathTypes: [ array ], each: { paths: [ _value ], steps: [ { op: plainField, maxChars: 40 } ] }, join: ", " }
+        empArr: { paths: [ postings.0.employmentType ], caseInsensitive: true, pathTypes: [ array ], each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }, join: ", " }
         empStr: { paths: [ postings.0.employmentType ], caseInsensitive: true, pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 } ] }
         emp: { coalesceVars: [ empArr, empStr ] }
         # Dates (legacy wave2dJobsNormalizeDate): an ISO date prefix, else M/D/YYYY (1900-2100), else "Jan 2, 2006".
-        dpRaw: { paths: [ postings.0.datePosted ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 40 }, { op: trim } ] }
+        dpRaw: { paths: [ postings.0.datePosted ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 }, { op: trim } ] }
         dpIso: { template: "{dpRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
         dpUs: { template: "{dpRaw}", steps: [ { op: regex, mode: replace, pattern: '^(\d)/', to: '0${1}/' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d)/', to: '${1}/0${2}/' }, { op: regex, mode: match, pattern: '^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d{2})/(\d{4})$', to: '${3}-${1}-${2}' } ] }
         dpMon: { template: "{dpRaw}", steps: [ { op: regex, mode: match, ignoreCase: true, pattern: '^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006" ] } } ] }
         datePosted: { coalesceVars: [ dpIso, dpUs, dpMon ] }
-        vtRaw: { paths: [ postings.0.validThrough ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 40 }, { op: trim } ] }
+        vtRaw: { paths: [ postings.0.validThrough ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 }, { op: trim } ] }
         vtIso: { template: "{vtRaw}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ] }
         vtUs: { template: "{vtRaw}", steps: [ { op: regex, mode: replace, pattern: '^(\d)/', to: '0${1}/' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d)/', to: '${1}/0${2}/' }, { op: regex, mode: match, pattern: '^(?:0[1-9]|1[0-2])/(?:0[1-9]|[12]\d|3[01])/(?:19\d\d|20\d\d|2100)$' }, { op: regex, mode: replace, pattern: '^(\d{2})/(\d{2})/(\d{4})$', to: '${3}-${1}-${2}' } ] }
         vtMon: { template: "{vtRaw}", steps: [ { op: regex, mode: match, ignoreCase: true, pattern: '^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december) \d{1,2}, \d{4}$' }, { op: formatDate, date: { inputLayouts: [ "Jan 2, 2006", "January 2, 2006" ] } } ] }
         validThrough: { coalesceVars: [ vtIso, vtUs, vtMon ] }
-        ldUrl: { paths: [ postings.0.url ], caseInsensitive: true, steps: [ { op: plainField, maxChars: 500 }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
+        ldUrl: { paths: [ postings.0.url ], caseInsensitive: true, pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 }, { op: regex, mode: match, pattern: '^(?:https://|/)' }, { op: resolveUrl } ] }
         pageUrl: { template: "{requestUrl}", steps: [ { op: regex, mode: match, pattern: '^https://' }, { op: resolveUrl } ] }
         applyLink: { coalesceVars: [ ldUrl, pageUrl ] }
         # Description (legacy wave2dJobsRichText): HTML converts without images through the scraped-Markdown
         # sanitizer (P29), anything else is a plain field; both cap at 16000 characters.
-        descSrc: { paths: [ postings.0.description ], caseInsensitive: true }
+        descSrc: { paths: [ postings.0.description ], caseInsensitive: true, pathTypes: [ string, number, bool ] }
         descProbe: { template: "{descSrc}", steps: [ { op: truncate, maxChars: 60000 }, { op: regex, mode: match, pattern: '<[A-Za-z!/]' } ] }
         descHtml: { template: "{descSrc}", whenVars: [ descProbe ], markdownFormatted: true, steps: [ { op: trim }, { op: htmlToMd, noImages: true }, { op: truncate, maxChars: 16000 } ] }
         descPlain: { template: "{descSrc}", steps: [ { op: trim }, { op: stripTags }, { op: plainField, maxChars: 16000 } ] }

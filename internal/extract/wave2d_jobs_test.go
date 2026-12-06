@@ -553,3 +553,60 @@ func TestWave2dJobsNormalizeTimestampUnixHandles64BitValues(t *testing.T) {
 		}
 	}
 }
+
+// TestUSAJobsJSONLDScalarPathTypes pins the usajobs level-1 JSON-LD reads to scalar values (PRIMITIVES-RFC P30
+// `pathTypes: [string, number, bool]`, as on the enterprise-ats-full route). Legacy wave2dJobsNormalizeJobPostingLD
+// read every field through a scalar switch, so an array- or object-valued `title`, `name`, location part, salary
+// field, date or URL read "" there and must read "" here too, instead of the DSL's first-element path read.
+func TestUSAJobsJSONLDScalarPathTypes(t *testing.T) {
+	const u = "https://www.usajobs.gov/job/800100201"
+	page := func(posting string) string {
+		return `<!doctype html><html><head><title>USAJOBS - Job Announcement</title><script type="application/ld+json">` +
+			posting + `</script></head><body><main><h1 id="job-title">Announcement</h1></main></body></html>`
+	}
+	run := func(posting string) (*DeclarativePostFetchResult, bool) {
+		raw, ok := RunWave2dJobsHTMLMode("usajobs_html", page(posting), u)
+		if !ok {
+			return nil, false
+		}
+		return wave2dJobsDecodeHTMLResult(t, raw), true
+	}
+
+	// An array-valued title is ignored, so the string `name` supplies the title.
+	res, ok := run(`{"@type":"JobPosting","title":["Array Title"],"name":"Hydrologist","hiringOrganization":"U.S. Geological Survey","description":"Conduct streamflow measurement."}`)
+	if !ok {
+		t.Fatal("array title with a string name must format")
+	}
+	if !strings.HasPrefix(res.Title, "Hydrologist") || strings.Contains(res.Markdown, "Array Title") {
+		t.Fatalf("array title must be ignored: title=%q markdown=%q", res.Title, res.Markdown)
+	}
+
+	// Numbers and booleans are scalars and stay readable.
+	if res, ok := run(`{"@type":"JobPosting","title":12345,"hiringOrganization":{"name":"Example Agency"},"description":"Numeric title."}`); !ok || !strings.HasPrefix(res.Title, "12345") {
+		t.Fatalf("numeric title must stay readable: ok=%v res=%+v", ok, res)
+	}
+
+	// Array- or object-valued fields do not leak into the bullets.
+	res, ok = run(`{"@type":"JobPosting","title":"Cartographer","hiringOrganization":{"name":["Array Agency"]},` +
+		`"jobLocation":{"address":{"addressLocality":["Array City"],"addressRegion":"VA"}},` +
+		`"jobLocationType":["TELECOMMUTE"],"baseSalary":{"currency":["USD"],"value":{"value":[98000],"unitText":"YEAR"}},` +
+		`"datePosted":["2026-11-18"],"validThrough":{"v":"12/19/2026"},"url":["https://www.usajobs.gov/job/1"],` +
+		`"description":["Array description"]}`)
+	if !ok {
+		t.Fatal("scalar title with array-valued fields must format")
+	}
+	for _, leak := range []string{"Array Agency", "Array City", "Remote", "USD", "98000", "2026-11-18", "2026-12-19", "https://www.usajobs.gov/job/1", "Array description"} {
+		if strings.Contains(res.Markdown, leak) {
+			t.Errorf("non-scalar value %q leaked into the markdown:\n%s", leak, res.Markdown)
+		}
+	}
+	if !strings.Contains(res.Markdown, "VA") {
+		t.Errorf("scalar region must still render:\n%s", res.Markdown)
+	}
+
+	// With only an array title and no usable name, level 1 yields nothing and the page falls through to the
+	// later levels; it must never render the array element as the title.
+	if res, ok := run(`{"@type":"JobPosting","title":["Only Array"],"description":"x"}`); ok && strings.Contains(res.Title, "Only Array") {
+		t.Fatalf("array-only title must not become the title: %q", res.Title)
+	}
+}

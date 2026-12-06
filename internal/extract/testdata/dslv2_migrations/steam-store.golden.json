@@ -69,6 +69,62 @@
     }
   },
   {
+    "fixture": "appreviews-summary-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Steam App Reviews",
+      "markdown": "# Steam App Reviews\n\n- **Summary**: Very Positive\n- **Positive / Negative**: 0 / 12 (Total: 0)",
+      "records": [
+        {
+          "reviewScoreDesc": "Very Positive",
+          "totalReviews": ""
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "appreviews.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Steam App Reviews",
+      "markdown": "# Steam App Reviews\n\n- **Summary**: Overwhelmingly \\[Positive\\]\n- **Positive / Negative**: 412345 / 3210 (Total: 415555)\n\n| Review ID | Recommended | Excerpt |\n| --- | --- | --- |\n| 171234567 | true | Still the best puzzle game. Thinking with \\[portals\\] \\| co-op |\n| 171234568 | false | Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short… |\n| - | true | - |\n| 171234570 | - | - |",
+      "records": [
+        {
+          "recommendationId": "171234567",
+          "review": "Still the best puzzle game. Thinking with [portals] | co-op",
+          "votedUp": true
+        },
+        {
+          "recommendationId": "171234568",
+          "review": "Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short",
+          "votedUp": false
+        },
+        {
+          "recommendationId": "",
+          "review": "",
+          "votedUp": true
+        },
+        {
+          "recommendationId": "171234570",
+          "review": "",
+          "votedUp": false
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "appreviews.json",
+    "case": "negative:no-reviews-no-summary",
+    "ok": false
+  },
+  {
+    "fixture": "appreviews.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -154,6 +210,55 @@
   {
     "fixture": "html.json",
     "case": "negative:empty-csr-shell",
+    "ok": false
+  },
+  {
+    "fixture": "news.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Steam App 620 News",
+      "markdown": "# Steam App 620 News\n\n| Headline | Author | Feed |\n| --- | --- | --- |\n| Portal 2 \\[Update\\] \\| Patch | Valve | Community Announcements |\n| Second headline | - | PC Gamer |\n| Relative link | Editor | - |\n| Plain http | - | - |",
+      "links": [
+        "https://store.steampowered.com/news/app/620/view/1",
+        "https://api.steampowered.com/news/app/620/view/4"
+      ],
+      "records": [
+        {
+          "appid": "620",
+          "title": "Portal 2 [Update] | Patch",
+          "url": "https://store.steampowered.com/news/app/620/view/1"
+        },
+        {
+          "appid": "620",
+          "title": "Second headline",
+          "url": "https://store.steampowered.com/news/app/620/view/1"
+        },
+        {
+          "appid": "620",
+          "title": "Relative link",
+          "url": "https://api.steampowered.com/news/app/620/view/4"
+        },
+        {
+          "appid": "620",
+          "title": "Plain http"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "news.json",
+    "case": "negative:empty-newsitems",
+    "ok": false
+  },
+  {
+    "fixture": "news.json",
+    "case": "negative:untitled-only",
+    "ok": false
+  },
+  {
+    "fixture": "news.json",
+    "case": "negative:not-found",
     "ok": false
   }
 ]

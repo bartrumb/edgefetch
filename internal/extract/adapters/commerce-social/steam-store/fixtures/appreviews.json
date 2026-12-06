@@ -1,0 +1,23 @@
+{
+  "adapterId": "steam-store",
+  "mode": "twin",
+  "inputUrl": "https://store.steampowered.com/appreviews/620?json=1&num_per_page=4",
+  "expectedFetchUrl": "https://store.steampowered.com/appreviews/620?json=1&num_per_page=4",
+  "mockPayload": "{\"success\": 1, \"query_summary\": {\"num_reviews\": 4, \"review_score\": 9, \"review_score_desc\": \"Overwhelmingly [Positive]\", \"total_positive\": 412345, \"total_negative\": 3210, \"total_reviews\": 415555}, \"reviews\": [{\"recommendationid\": \"171234567\", \"voted_up\": true, \"review\": \"Still the <b>best</b> puzzle game.\\nThinking with [portals] | co-op\"}, {\"recommendationid\": 171234568, \"voted_up\": false, \"review\": \"Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short \"}, \"not-a-review\", {\"voted_up\": \"true\", \"review\": \"\"}, {\"recommendationid\": \"171234570\"}], \"cursor\": \"AoJ4\"}",
+  "expectTitleIncludes": "Steam App Reviews",
+  "expectMarkdownIncludes": [
+    "- **Summary**: Overwhelmingly",
+    "- **Positive / Negative**: 412345 / 3210 (Total: 415555)",
+    "| Review ID | Recommended | Excerpt |"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-reviews-no-summary",
+      "payload": "{\"success\": 1, \"query_summary\": {\"num_reviews\": 0}, \"reviews\": []}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"success\": 2, \"error\": 1, \"query_summary\": {\"review_score_desc\": \"x\"}}"
+    }
+  ]
+}

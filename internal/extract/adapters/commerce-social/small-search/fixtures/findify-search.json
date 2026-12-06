@@ -1,0 +1,26 @@
+{
+  "adapterId": "small-search",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://api-v3.findify.io/v3/search?user=u1&q=shirt",
+  "expectedFetchUrl": "https://api-v3.findify.io/v3/search?user=u1&q=shirt",
+  "mockPayload": "{\"meta\":{\"rid\":\"abc\",\"q\":\"linen shirt\",\"limit\":24,\"total\":\"3.7\"},\"items\":[{\"id\":\"F1\",\"title\":\"Linen Shirt\",\"brand\":\"Acme\",\"price\":[49.99,59.99],\"currency\":\"gbp\",\"product_url\":\"https://shop.example.com/products/linen-shirt\"},{\"id\":\"F2\",\"name\":\"Linen Shorts\",\"price\":\"\",\"url\":\"https://shop.example.com/products/linen-shorts\"},{\"id\":\"F3\",\"price\":-3},{\"title\":\"\",\"product_url\":\"javascript:alert(1)\",\"url\":\"https://shop.example.com/x\"}]}",
+  "expectTitleIncludes": "linen shirt",
+  "expectMarkdownIncludes": [
+    "Linen Shirt",
+    "GBP 49.99",
+    "Linen Shorts"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Index not found.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Search service maintenance.</p></body></html>"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "adapterId": "small-search",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://eu1-search.doofinder.com/5/search?hashid=abc123&query=lamp",
+  "expectedFetchUrl": "https://eu1-search.doofinder.com/5/search?hashid=abc123&query=lamp",
+  "mockPayload": "{\"query\":\"desk lamp\",\"query_name\":\"match_and\",\"total\":2,\"results_per_page\":20,\"results\":[{\"id\":\"D1\",\"title\":\"Desk Lamp\",\"link\":\"https://shop.example.com/desk-lamp.html\",\"price\":\"39.00\",\"sale_price\":\"29.00\",\"brand\":\"Lumo\",\"currency\":\"EUR\"},{\"id\":\"D2\",\"name\":\"Floor Lamp\",\"url\":\"https://shop.example.com/floor-lamp\",\"price\":99,\"sale_price\":null}]}",
+  "expectTitleIncludes": "desk lamp",
+  "expectMarkdownIncludes": [
+    "Desk Lamp",
+    "EUR 29.00",
+    "Floor Lamp"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Index not found.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Search service maintenance.</p></body></html>"
+    }
+  ]
+}

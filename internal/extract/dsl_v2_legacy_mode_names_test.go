@@ -36,6 +36,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"anaconda_json", "developer/lang-registry-pack", []string{"anaconda-api.json", "anaconda-page.json", "anaconda-prerelease-only.json", "anaconda-no-versions.json"}, FormatWave2dDevJSONDoc},
 		{"winget_json", "developer/os-package-pack", []string{"winget-api.json", "winget-run-prerelease-only.json", "winget-version-field.json"}, FormatWave2dDevJSONDoc},
 		{"mcp_registry_json", "developer/mcp-registry", []string{"default.json", "servers-many.json", "server-envelope.json"}, FormatWave2dDevJSONDoc},
+		{"smithery_registry_json", "developer/mcp-directories", []string{"default.json", "servers-list.json", "server-detail.json"}, FormatWave2dDevJSONDoc},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

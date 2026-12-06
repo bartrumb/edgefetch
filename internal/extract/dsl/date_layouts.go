@@ -80,6 +80,9 @@ func ValidateDateFormatSpec(ds *DateFormatSpec) string {
 	if ds == nil {
 		return ""
 	}
+	if msg := validateISOPassThrough(ds); msg != "" {
+		return msg
+	}
 	if len(ds.Layouts) > 0 {
 		if len(ds.Layouts) > MaxDateLayouts {
 			return fmt.Sprintf("date.layouts must have at most %d entries", MaxDateLayouts)

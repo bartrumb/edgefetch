@@ -2288,6 +2288,13 @@ function parseDateBoundV2(s) {
 // Mirrors dsl.ValidateDateFormatSpec (DSL v2 batch 16 `date.layouts`, `date.min`, `date.max`): a reason, or ''.
 export function validateDateFormatV2(ds) {
   if (ds === undefined || ds === null || typeof ds !== 'object') return '';
+  if (ds.output === 'isoPassThrough') {
+    // Mirrors dsl.validateISOPassThrough (DSL v2 batch 19).
+    const set = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
+    if (set(ds.layouts) || set(ds.inputLayouts) || set(ds.epochUnit) || set(ds.min) || set(ds.max)) {
+      return 'date.output isoPassThrough cannot be combined with layouts, inputLayouts, epochUnit, min or max';
+    }
+  }
   const layouts = ds.layouts;
   if (Array.isArray(layouts) && layouts.length > 0) {
     if (layouts.length > DSL_V2_MAX_DATE_LAYOUTS) return `date.layouts must have at most ${DSL_V2_MAX_DATE_LAYOUTS} entries`;

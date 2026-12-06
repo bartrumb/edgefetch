@@ -34,7 +34,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		// P5: only the NWIS IV branch moved to dslV2; the OGC API shapes stay on the Go mode (covered in wave2c_science_test.go).
 		{"usgs_water_json", "research-health/usgs-water", []string{"default.json", "nwis-site-multi.json", "nwis-truncated.json"}, FormatWave2cScienceJSONDoc},
 		// P5: only appdetails moved to dslV2; appreviews and ISteamNews stay on the Go mode.
-		{"steam_store_json", "commerce-social/steam-store", []string{"default.json", "appdetails-api-free.json", "appdetails-computed-price.json"}, FormatWave3MediaLyricsJSONDoc},
+		{"steam_store_json", "commerce-social/steam-store", []string{"default.json", "appdetails-api-free.json", "appdetails-computed-price.json", "appreviews.json", "appreviews-summary-only.json", "news.json"}, FormatWave3MediaLyricsJSONDoc}, // + DSL v2 batch 21
 		// P9 version ordering / pagination.totalOnly: each mode dispatches to the adapter's dslV2 route for its API host.
 		{"anaconda_json", "developer/lang-registry-pack", []string{"anaconda-api.json", "anaconda-page.json", "anaconda-prerelease-only.json", "anaconda-no-versions.json"}, FormatWave2dDevJSONDoc},
 		{"winget_json", "developer/os-package-pack", []string{"winget-api.json", "winget-run-prerelease-only.json", "winget-version-field.json"}, FormatWave2dDevJSONDoc},

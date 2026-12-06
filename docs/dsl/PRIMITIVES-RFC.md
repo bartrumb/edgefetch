@@ -1497,6 +1497,76 @@ New classes:
 
 Accepted classes: entities (including `&gt;` vs `>` in records), `javascript:` drops, the `](` / `]:` neutralizer.
 
+**Migrated: `typeform_json` (and the `typeform_html` `rendererData` path).** All three `commerce-social/public-forms` twin routes run one pure-data `dsl: 2` spec, duplicated per route because the compiler forbids YAML anchors:
+
+- `{org}.typeform.com/to/{id}`;
+- `www.typeform.com/to/{id}`;
+- `api.typeform.com/forms/{id}`.
+
+No primitive was added or extended. Goldens came first, from synthetic fixtures. Twin fixtures:
+
+- the recorded `default.json`;
+- more than 25 kept fields mixing non-object, titleless, numeric-id, HTML and bracketed values;
+- only titleless fields, which gives the single-record shape;
+- no `fields` key, with 16 Go-only formatter rejects (generic titles, error envelopes, a root array).
+
+HTML fixtures: `rendererData` with fields, `rendererData` without usable fields, and the meta fallback.
+
+`TestDSLV2MigrationGolden` is byte-identical on all of them, including the HTML pages.
+
+- The `typeform_html` extractor now re-marshals the page's `rendererData.form` and calls the route's spec. Its meta-tag fallback and the negative-shell checks stay Go. This is the Paycom `configsFromHost` precedent.
+- The legacy `typeform_json` mode name dispatches to the spec.
+- `wave2dSportsFormatTypeformJSON` is deleted.
+- Distinct Go entry points: 464 → 463. Pure-data share is 508 / 1,121 = 45.32% (ratchet 45.0 → 45.3).
+
+How the legacy logic maps onto existing primitives:
+
+- **Table or form record, with no variants.**
+  - Legacy rendered a per-field table with typed records. When no field survived its filter (an object with a non-blank plain-field title), it emitted one form record instead, whose `id` is kept even when blank.
+  - Variant predicates only see the payload, so they cannot tell a titleless field from a usable one after `plainField`.
+  - The emitter already has the needed rule: doc-level `emit.recordFields` are emitted only when no section produced a record (P6-era behavior). So the Fields section carries the per-field `recordFields` / `recordTypes` (`required: bool`, `id` omitted when blank, `choices: array`), and `emit.recordFields` with `keepEmptyRecordFields` carries the form record.
+  - Batch 17 suggested a "records when no rows" option; it was not needed.
+- **Totals.**
+  - Legacy's total was every `fields` element when the table rendered, titleless and non-object ones included, so a form with one unusable field reports `truncated` with a next cursor. Otherwise the total was 1.
+  - A `hasRows` var reproduces this: an `each` with `limit: 1` over the plain titles. `total` is `lenOf fields`, or 1 when `hasRows` is blank, and feeds `pagination.totalVar` with `cursorMode: offset`.
+  - The section uses `limitAfterRequire` (P20), so the 25-row cap counts kept fields, as legacy's loop did.
+- **Gate.**
+  - The guard mirrors `waveCommonIsJSONError` with the wave2d options, in the Spotify layout:
+    - error keys by type (strings non-blank; arrays and objects non-empty; numbers only for `errorCode` / `error-code`);
+    - seven status keys ≥ 400;
+    - `success: false`;
+    - `messageNumber` of any type;
+    - `rest_` codes.
+  - The generic-title check is a `when` var plus `requireVars`, the batch 17 pattern: the `waveCommonRxGenericTitle` regex with `ignoreCase`, or an `in` over the wave2d generic list.
+  - The legacy `code`-without-title reject needs no rule: a missing title already fails `requireVars`.
+  - **Mode prefilter.** The JSON source has the same size bound, BOM trim and `{` / `[` root check, and the guard is the gate. So the universal engine cannot claim other JSON, and the batch 17 note's gating variants are not needed.
+  - WAF / challenge markers do not apply to a JSON twin. The HTML path keeps its Go negative-shell check.
+- **Escaping.**
+  - Legacy wrote bullet values and table cells as raw plain fields, unescaped. Those vars are `markdownFormatted`, so the emitter does not add bracket escapes; the H1 is still escaped, as in legacy.
+  - Scalars use the default format, not `raw_scalar`: `ScalarToString` normalizes `1e2` → `100` and `0.0` → `0` exactly like legacy `jsonScalarToString`.
+
+Throwaway differential:
+
+- **Twin route:** 21,000 synthetic payloads over the three route shapes. The generator covers:
+  - scalar, array and object values in every field;
+  - generic and near-generic titles;
+  - error keys with null, empty, zero and 4xx values;
+  - `required` as bool, string and number;
+  - non-array `choices`, more than 25 fields, and BOM / whitespace / array-root prefixes.
+- **HTML:** 6,000 pages embedding the same forms as `rendererData`, checked against legacy's HTML finalize.
+
+With dangerous-scheme, entity and link inputs and null error keys removed: **0 mismatches** on both.
+
+The full generator gave 2,297 twin and 346 HTML mismatches, in these classes:
+
+- **Dangerous schemes:**
+  - a `javascript:` title rejects the document (176 twin);
+  - on the HTML path, the page then falls back to the meta-tag extractor (45);
+  - `javascript:` record values are dropped (640 twin, 296 HTML).
+- **Kept `&gt;` in table cells** where legacy decoded it (the batch 15 entity class).
+- **The `](` neutralizer:** on the HTML path, the second sanitizer pass can now swallow the rest of a table row that starts with `](`.
+- **`messageNumber: null`** (new class, 9): legacy rejected on key presence. The DSL reads a JSON `null` as absent, so it accepts. Real Typeform envelopes never send a null `messageNumber`.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

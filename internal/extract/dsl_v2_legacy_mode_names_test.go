@@ -49,6 +49,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"laserfiche_doc_json", "public-records/laserfiche-weblink", []string{"doc-rich.json", "doc-minimal.json", "doc-string-ids.json"}, legacyJSONModeViaTwinForTest},
 		// The Opendatasoft records route; its title reads the datasetId route param.
 		{"opendatasoft_records_json", "public-records/opendatasoft", []string{"records-ordered.json", "records-many.json", "records-empty.json", "records-geo-only.json"}, legacyJSONModeViaTwinForTest},
+		// The three Typeform form-definition twin routes (one spec, no route params); typeform_html's rendererData
+		// path calls the same spec.
+		{"typeform_json", "commerce-social/public-forms", []string{"default.json", "twin-www-many-fields.json", "twin-api-titleless-fields.json", "twin-api-no-fields.json"}, FormatWave2dSportsMiscJSONDoc},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

@@ -99,7 +99,11 @@ func twinRoutesLikeInventory(m *DeclarativeAdapterManifest) []DeclarativeRouteSp
 		}
 		routes = append(routes, r)
 	}
-	return append(routes, m.Routes...)
+	// PRIMITIVES-RFC P35: compiled.json keeps the shared dslV2 at the top level; inheriting routes run it like
+	// cmd/adapterinv counts them. resolveSharedRouteDSLV2 copies Routes before writing, so m stays untouched.
+	shared := *m
+	resolveSharedRouteDSLV2(&shared)
+	return append(routes, shared.Routes...)
 }
 
 // isPureDataTwinRouteLikeInventory mirrors the `cmd/adapterinv` pure-data rule for twin routes (DSL v1 or v2).

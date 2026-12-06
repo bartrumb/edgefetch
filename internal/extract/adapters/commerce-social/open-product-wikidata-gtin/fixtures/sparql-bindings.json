@@ -1,0 +1,20 @@
+{
+  "adapterId": "open-product-wikidata-gtin",
+  "mode": "twin",
+  "inputUrl": "https://query.wikidata.org/sparql?query=SELECT%20%3Fitem%20WHERE%20%7B%7D&format=json",
+  "expectedFetchUrl": "https://query.wikidata.org/sparql?query=SELECT%20%3Fitem%20WHERE%20%7B%7D&format=json",
+  "mockPayload": "{\"head\":{\"vars\":[\"item\",\"itemLabel\",\"gtin\",\"brandLabel\",\"itemDescription\"]},\"results\":{\"bindings\":[{\"item\":{\"type\":\"uri\",\"value\":\"https://www.wikidata.org/entity/Q100001\"},\"itemLabel\":{\"type\":\"literal\",\"value\":\"Synthetic Cola\"},\"gtin\":{\"type\":\"literal\",\"value\":\"0 12000 16115 5\"},\"brandLabel\":{\"type\":\"literal\",\"value\":\"Example Beverages\"},\"itemDescription\":{\"type\":\"literal\",\"value\":\"carbonated <b>soft</b> drink | 330 ml\"}},{\"entity\":{\"value\":\"https://www.wikidata.org/entity/Q100002\"},\"label\":{\"value\":\"Synthetic Fineliner\"},\"ean\":{\"value\":\"4006381333931\"},\"manufacturerLabel\":{\"value\":\"Example Pens\"}},{\"product\":{\"value\":\"https://www.wikidata.org/entity/Q100003\"},\"upc\":{\"value\":\"ISBN-123\"},\"description\":{\"value\":\"label-less product\"}}]}}",
+  "expectTitleIncludes": "Wikidata GTIN Query Results",
+  "expectMarkdownIncludes": [
+    "Synthetic Cola",
+    "012000161155",
+    "Example Pens"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

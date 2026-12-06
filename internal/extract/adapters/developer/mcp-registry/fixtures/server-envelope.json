@@ -1,0 +1,19 @@
+{
+  "adapterId": "mcp-registry",
+  "mode": "twin",
+  "inputUrl": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.example%2Fgamma/versions/latest",
+  "expectedFetchUrl": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.example%2Fgamma/versions/latest",
+  "mockPayload": "{\"server\":{\"name\":\"io.github.example/gamma\",\"title\":\"Gamma [Preview] Server\",\"description\":\"Gamma <b>synthetic</b> server.\",\"version\":\"2.0.0\",\"websiteUrl\":\"https://gamma.example.com\",\"remotes\":[{\"url\":\"https://mcp.gamma.example.com/mcp\"}]},\"_meta\":{\"io.modelcontextprotocol.registry/official\":{\"status\":\"active\"}}}",
+  "expectTitleIncludes": "Gamma",
+  "expectMarkdownIncludes": [
+    "2.0.0",
+    "https://gamma.example.com"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

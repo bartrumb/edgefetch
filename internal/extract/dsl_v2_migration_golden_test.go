@@ -180,6 +180,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/public-forms",
 	// Batch 19: multi-route jsonMode entry points (formatDate isoPassThrough).
 	"developer/headless-cms-delivery",
+	// Batch 20: discogs_json (five Discogs API / www twin routes, one shared spec).
+	"commerce-social/discogs",
 }
 
 type dslV2MigrationGoldenCase struct {

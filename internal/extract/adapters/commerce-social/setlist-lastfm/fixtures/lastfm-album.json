@@ -1,0 +1,21 @@
+{
+  "adapterId": "setlist-lastfm",
+  "mode": "twin",
+  "inputUrl": "https://ws.audioscrobbler.com/2.0/?method=album.getinfo&artist=Cher&album=Believe&format=json",
+  "expectedFetchUrl": "https://ws.audioscrobbler.com/2.0/?method=album.getinfo&artist=Cher&album=Believe&format=json",
+  "mockPayload": "{\"track\": {\"name\": \"\"}, \"album\": {\"name\": \"Believe [Deluxe]\", \"artist\": \"Cher\"}}",
+  "expectTitleIncludes": "Believe",
+  "expectMarkdownIncludes": [
+    "- **Artist**: Cher"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-shapes",
+      "payload": "{\"results\": {\"opensearch:totalResults\": \"0\"}}"
+    },
+    {
+      "name": "unnamed-album",
+      "payload": "{\"album\": {\"artist\": \"Cher\"}}"
+    }
+  ]
+}

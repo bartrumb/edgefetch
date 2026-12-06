@@ -200,6 +200,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/twitch-kick",
 	// Batch 21: usitc_hts_json (root array or results / items / hts / data rows; query-derived titles; one shared spec).
 	"public-records/usitc-hts",
+	// Batch 21: lastfm_json (Audioscrobbler artist, else track or album; the Setlist.fm routes stay on Go).
+	"commerce-social/setlist-lastfm",
 }
 
 type dslV2MigrationGoldenCase struct {

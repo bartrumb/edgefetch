@@ -98,8 +98,13 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// DSL v2 batch 17 moved orcid_json (both ORCID twin routes) to dslV2 routes (469 -> 468).
 	// DSL v2 batch 17 moved spotify_api_json (the api.spotify.com route) to a dslV2 route (468 -> 467).
 	// DSL v2 batch 17 moved open_icecat_json to a dslV2 route (467 -> 466).
-	if rep1.Summary.DistinctEntryPoints.Total < 466 {
-		t.Fatalf("expected >= 466 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 18 moved laserfiche_doc_json (the WebLink DocView route) to a dslV2 route (466 -> 465).
+	// DSL v2 batch 18 (P7 autoColumns order: document, records.keepEmpty; P11 recordLimit on autoColumns) moved
+	// opendatasoft_records_json to a dslV2 route (465 -> 464).
+	// DSL v2 batch 18 moved the three typeform_json routes to one dslV2 spec, which typeform_html's rendererData path
+	// now calls too (464 -> 463).
+	if rep1.Summary.DistinctEntryPoints.Total < 463 {
+		t.Fatalf("expected >= 463 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

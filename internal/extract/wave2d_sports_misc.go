@@ -137,6 +137,7 @@ func IsWave2dSportsMiscJSONMode(mode string) bool {
 	case "mlb_statsapi_json",
 		"nhl_api_json",
 		"strava_segments_json",
+		// typeform_json is a pure-data dslV2 route (DSL v2 batch 18); the legacy name dispatches to it.
 		"typeform_json":
 		return true
 	default:
@@ -154,6 +155,11 @@ func FormatWave2dSportsMiscJSONDoc(mode string, raw []byte, params map[string]st
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}
+	if mode == "typeform_json" {
+		// DSL v2 batch 18: the three commerce-social/public-forms twin routes are pure-data dslV2; the kept legacy
+		// mode name dispatches to that spec.
+		return formatAdapterDSLV2CompanionJSONParams("public-forms", payload, origURL, params)
+	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
 		return nil, false
@@ -168,8 +174,6 @@ func FormatWave2dSportsMiscJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave2dSportsFormatNHLJSON(parsed, origURL)
 	case "strava_segments_json":
 		doc, handled = wave2dSportsFormatStravaJSON(parsed, origURL)
-	case "typeform_json":
-		doc, handled = wave2dSportsFormatTypeformJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1966,139 +1970,13 @@ func wave2dSportsExtractPublicShareHTML(rawHTML, baseURL, extractorID string) *D
 
 // ── #199 Public Forms (Typeform & Jotform) ──────────────────────────────────────────────────────
 
-func wave2dSportsFormatTypeformJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave2dSportsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
-		return nil, false
-	}
-	// Typeform API errors often use {"code":"FORM_NOT_FOUND","description":"..."} without title/fields.
-	if _, hasCode := obj["code"]; hasCode && obj["fields"] == nil && obj["title"] == nil {
-		return nil, false
-	}
-	title := wave2dSportsPlain(obj["title"], 240)
-	if title == "" || wave2dSportsIsGenericTitle(title) {
-		return nil, false
-	}
-	formID := wave2dSportsPlain(obj["id"], 48)
-	formType := wave2dSportsPlain(obj["type"], 32)
-	lang := ""
-	if settings := wave2dSportsMap(obj["settings"]); settings != nil {
-		lang = wave2dSportsPlain(settings["language"], 16)
-	}
-	fields := wave2dSportsSlice(obj["fields"])
-	total := len(fields)
-	var recs []map[string]any
-	var rows [][]string
-
-	for _, fEl := range fields {
-		if len(recs) >= wave2dSportsMaxRecords {
-			break
-		}
-		fm := wave2dSportsMap(fEl)
-		if fm == nil {
-			continue
-		}
-		fid := wave2dSportsPlain(fm["id"], 48)
-		ftitle := wave2dSportsPlain(fm["title"], 200)
-		ftype := wave2dSportsPlain(fm["type"], 48)
-		if ftitle == "" {
-			continue
-		}
-		required := false
-		if valM := wave2dSportsMap(fm["validations"]); valM != nil {
-			if req, ok := valM["required"].(bool); ok {
-				required = req
-			}
-		}
-		var choices []string
-		if props := wave2dSportsMap(fm["properties"]); props != nil {
-			for _, cEl := range wave2dSportsSlice(props["choices"]) {
-				if cm := wave2dSportsMap(cEl); cm != nil {
-					if lbl := wave2dSportsPlain(cm["label"], 80); lbl != "" {
-						choices = append(choices, lbl)
-					}
-				}
-			}
-		}
-		rec := map[string]any{
-			"source":   "public-forms",
-			"platform": "typeform",
-			"title":    ftitle,
-			"type":     ftype,
-			"required": required,
-		}
-		if fid != "" {
-			rec["id"] = fid
-		}
-		if len(choices) > 0 {
-			rec["choices"] = choices
-		}
-		recs = append(recs, rec)
-		reqCell := "no"
-		if required {
-			reqCell = "yes"
-		}
-		rows = append(rows, []string{
-			ftitle,
-			wave2dSportsFirstNonEmpty(ftype, "-"),
-			reqCell,
-			wave2dSportsFirstNonEmpty(strings.Join(choices, ", "), "-"),
-		})
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if formID != "" {
-		bullets = append(bullets, "- **Form ID**: "+formID)
-	}
-	if formType != "" {
-		bullets = append(bullets, "- **Type**: "+formType)
-	}
-	if lang != "" {
-		bullets = append(bullets, "- **Language**: "+lang)
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Fields\n\n"+formatDeclarativeGFMTable([]string{"Question", "Type", "Required", "Choices"}, rows))
-	} else {
-		recs = []map[string]any{
-			{
-				"source":   "public-forms",
-				"platform": "typeform",
-				"id":       formID,
-				"title":    title,
-			},
-		}
-		total = 1
-	}
-
-	truncated := total > len(recs)
-	var links []string
-	if u := wave2dSportsValidHTTPS(origURL); u != "" {
-		links = []string{u}
-	}
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2dSportsIntPtr(total),
-		Returned:  wave2dSportsIntPtr(len(recs)),
-		Truncated: wave2dSportsBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
 func wave2dSportsExtractTypeformHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	if rd := wave2dSportsExtractBalancedJSObj(rawHTML, "rendererData"); rd != nil {
 		if form := wave2dSportsMap(rd["form"]); form != nil {
-			if doc, ok := wave2dSportsFormatTypeformJSON(form, baseURL); ok && doc != nil {
+			// The embedded form definition goes through the public-forms twin routes' dslV2 spec (DSL v2 batch 18,
+			// was wave2dSportsFormatTypeformJSON). decodeJSONWithNumbers kept json.Number, so numbers re-encode verbatim.
+			payload, _ := json.Marshal(form) // a nil payload (marshal error) never formats
+			if doc, ok := formatAdapterDSLV2CompanionJSON("public-forms", payload, baseURL); ok && doc != nil {
 				return &DeclarativePostFetchResult{
 					ExtractorID: extractorID,
 					Title:       doc.Title,

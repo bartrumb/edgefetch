@@ -560,8 +560,12 @@ export function validateSectionRecordLimitV2(sec) {
     return `recordLimit (${n}) out of range 0..${DSL_V2_LINE_READER_LIMITS.maxSectionRecordLimit}`;
   }
   const hasRecords = (sec.recordFields && Object.keys(sec.recordFields).length > 0) || (sec.recordTypes && Object.keys(sec.recordTypes).length > 0);
-  if (!Array.isArray(sec.columns) || sec.columns.length === 0 || !hasRecords) {
-    return 'recordLimit requires columns and recordFields or recordTypes';
+  const columnsRecords = Array.isArray(sec.columns) && sec.columns.length > 0 && hasRecords;
+  // DSL v2 batch 18: a P7 autoColumns table that emits `records` takes the same cap.
+  const autoColumnsRecords = sec.autoColumns !== undefined && sec.autoColumns !== null &&
+    sec.autoColumns.records !== undefined && sec.autoColumns.records !== null;
+  if (!columnsRecords && !autoColumnsRecords) {
+    return 'recordLimit requires columns with recordFields or recordTypes, or autoColumns with records';
   }
   return '';
 }
@@ -765,6 +769,10 @@ function validateAutoColumnsKeySourceV2(scope, src, labelsPath) {
   const firstN = src.firstN ?? 0;
   if (!dslV2IntIn(firstN, 0, L.maxFirstN)) return `${scope}.firstN (${firstN}) out of range 0..${L.maxFirstN}`;
   if (firstN > 0 && from !== 'unionKeysFirstN') return `${scope}.firstN only applies to from unionKeysFirstN`;
+  // DSL v2 batch 18: `order: document` keeps firstRowKeys in source order (Go AutoColumnsOrderDocument).
+  const order = src.order ?? '';
+  if (order !== '' && order !== 'document') return `${scope}.order ${JSON.stringify(String(order))} must be document`;
+  if (order !== '' && from !== 'firstRowKeys') return `${scope}.order only applies to from firstRowKeys`;
   const pin = Array.isArray(src.pinFirst) ? src.pinFirst : [];
   if (pin.length > L.maxListEntries) return `${scope}.pinFirst has ${pin.length} keys (max ${L.maxListEntries})`;
   for (const k of pin) {
@@ -799,7 +807,7 @@ export function validateSectionAutoColumnsV2(sec) {
   if (!sec.arrayPath && !sec.singleObjectPath && sec.objectEntries === undefined && sec.parallelArrays === undefined) {
     return 'autoColumns requires a collection-backed section (arrayPath, singleObjectPath, objectEntries or parallelArrays)';
   }
-  const primary = { from: ac.from, firstN: ac.firstN, exclude: ac.exclude, pinFirst: ac.pinFirst };
+  const primary = { from: ac.from, firstN: ac.firstN, exclude: ac.exclude, pinFirst: ac.pinFirst, order: ac.order };
   let msg = validateAutoColumnsKeySourceV2('autoColumns', primary, ac.labelsPath);
   if (msg) return msg;
   const hasFallback = ac.fallback !== undefined && ac.fallback !== null;
@@ -821,6 +829,12 @@ export function validateSectionAutoColumnsV2(sec) {
   if (hasFallback) {
     msg = validateAutoColumnsKeySourceV2('autoColumns.fallback', ac.fallback, ac.labelsPath);
     if (msg) return msg;
+  }
+  const documentOrder = ac.order === 'document' || (hasFallback && ac.fallback.order === 'document');
+  const arrayPath = String(sec.arrayPath ?? '');
+  const singleObjectPath = String(sec.singleObjectPath ?? '');
+  if (documentOrder && ((arrayPath === '' && singleObjectPath === '') || arrayPath.includes('[') || singleObjectPath.includes('['))) {
+    return 'autoColumns.order document requires a plain arrayPath or singleObjectPath (no [*] fan-out or [n] index)';
   }
   const labelsPath = String(ac.labelsPath ?? '');
   if (labelsPath.length > 256) return 'autoColumns.labelsPath must be <= 256 chars';
@@ -1179,11 +1193,11 @@ export const DSL_V2_SCHEMA_KEYS = {
   autoColumns: new Set([
     'from', 'firstN', 'exclude', 'pinFirst', 'fallback',
     'labelsPath', 'maxCols', 'headerMaxChars', 'cellMaxChars', 'emptyValue', 'records',
-    'headerFallback', 'skipEmptyRows',
+    'headerFallback', 'skipEmptyRows', 'order',
   ]),
-  autoColumnsKeySource: new Set(['from', 'firstN', 'exclude', 'pinFirst']),
+  autoColumnsKeySource: new Set(['from', 'firstN', 'exclude', 'pinFirst', 'order']),
   autoColumnsExclude: new Set(['prefixes', 'keys']),
-  autoColumnsRecords: new Set(['keys', 'maxFields', 'maxChars']),
+  autoColumnsRecords: new Set(['keys', 'maxFields', 'maxChars', 'keepEmpty']),
   section: new Set([
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
@@ -4090,6 +4104,7 @@ export function generateAdapterSchemaObject({
           firstN: { type: 'integer', minimum: 0, maximum: L.maxFirstN },
           exclude,
           pinFirst: strList,
+          order: { type: 'string', enum: ['document'] },
         };
         const chars = { type: 'integer', minimum: 0, maximum: L.maxChars };
         return {
@@ -4118,6 +4133,7 @@ export function generateAdapterSchemaObject({
                 keys: { type: 'string', enum: ['columns', 'row'] },
                 maxFields: { type: 'integer', minimum: 0, maximum: L.maxRecordFields },
                 maxChars: chars,
+                keepEmpty: { type: 'boolean' },
               }),
             },
           }),

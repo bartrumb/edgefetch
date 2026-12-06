@@ -1,0 +1,12 @@
+{
+  "adapterId": "laserfiche-weblink",
+  "mode": "twin",
+  "inputUrl": "https://docs.example-county.gov/PublicDocs/DocView.aspx?id=777&repo=County-Records",
+  "expectedFetchUrl": "https://docs.example-county.gov/PublicDocs/DocumentService.aspx/GetBasicDocumentInfo",
+  "mockPayload": "{\"data\":{\"name\":\"Resolution 99\",\"id\":\"777\",\"pageCount\":\"3.9\",\"extension\":\"\",\"parentId\":\"88\",\"metadata\":{\"path\":\"\",\"templateName\":null,\"created\":\"\",\"modified\":\"\",\"fInfo\":[{\"name\":\"Type\",\"values\":[\"Resolution\"]}]}}}",
+  "expectTitleIncludes": "Resolution 99",
+  "expectMarkdownIncludes": [
+    "Browse folder",
+    "Type: Resolution"
+  ]
+}

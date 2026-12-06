@@ -1,0 +1,319 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "US State Boundaries",
+      "description": "This dataset represents States and equivalent entities, which are the primary governmental divisions of the United States. The TIGER/Line shapefiles and related database files (.dbf) are an extract of selected geographic and cartographic information from the U.S. Census Bureau's Master Address File",
+      "author": "U.S. Census Bureau",
+      "publishedTime": "2017-06-27T13:41:50+00:00",
+      "markdown": "# US State Boundaries\n\n- **Portal**: `public.opendatasoft.com` (Opendatasoft)\n- **Dataset ID**: `us-state-boundaries`\n- **Publisher**: U.S. Census Bureau\n- **License**: Public domain\n- **Modified**: 2017-06-27T13:41:50+00:00\n- **Records**: 56\n- **Themes**: Administration\n- **Keywords**: States, US, Boundary, Boundaries\n- **Records API**: `https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=20`\n- **CSV Export**: `https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/exports/csv`\n\n## Description\n\nThis dataset represents States and equivalent entities, which are the primary governmental divisions of the United States. The TIGER/Line shapefiles and related database files (.dbf) are an extract of selected geographic and cartographic information from the U.S. Census Bureau's Master Address File / Topologically Integrated Geographic Encoding and Referencing (MAF/TIGER) Database (MTDB). The MTDB represents a seamless national file with no overlaps or gaps between parts, however, each TIGER/Line shapefile is designed to stand alone as an independent data set, or they can be combined to cover the entire nation. In addition to the fifty States, the Census Bureau treats the District of Columbia, Puerto Rico, and each of the Island Areas (American Samoa, the Commonwealth of the Northern Mariana Islands, Guam, and the U.S. Virgin Islands) as the statistical equivalents of States for the purpose of data presentation.\n\n## Fields\n\n| Name | Label | Type | Description |\n| --- | --- | --- | --- |\n| `gid` | gid | int | - |\n| `arealand` | arealand | text | - |\n| `division` | division | int | - |\n| `intptlat` | intptlat | double | - |\n| `name` | name | text | - |\n| `objectid` | objectid | int | - |\n| `areawater` | areawater | text | - |\n| `intptlon` | intptlon | double | - |",
+      "links": [
+        "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=20",
+        "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/exports/csv"
+      ],
+      "records": [
+        {
+          "datasetId": "us-state-boundaries",
+          "fields": [
+            {
+              "label": "gid",
+              "name": "gid",
+              "type": "int"
+            },
+            {
+              "label": "arealand",
+              "name": "arealand",
+              "type": "text"
+            },
+            {
+              "label": "division",
+              "name": "division",
+              "type": "int"
+            },
+            {
+              "label": "intptlat",
+              "name": "intptlat",
+              "type": "double"
+            },
+            {
+              "label": "name",
+              "name": "name",
+              "type": "text"
+            },
+            {
+              "label": "objectid",
+              "name": "objectid",
+              "type": "int"
+            },
+            {
+              "label": "areawater",
+              "name": "areawater",
+              "type": "text"
+            },
+            {
+              "label": "intptlon",
+              "name": "intptlon",
+              "type": "double"
+            }
+          ],
+          "modified": "2017-06-27T13:41:50+00:00",
+          "publisher": "U.S. Census Bureau",
+          "recordsUrl": "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=20",
+          "title": "US State Boundaries"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "records-empty.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "parking-tickets — Opendatasoft records",
+      "markdown": "# parking-tickets — Opendatasoft records\n\n- **Portal**: `data.jerseycitynj.gov`\n- **Rows**: 0 total (showing 0)\n\nNo rows matched this query.",
+      "total": 0,
+      "returned": 0
+    }
+  },
+  {
+    "fixture": "records-geo-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "park-points — Opendatasoft records",
+      "markdown": "# park-points — Opendatasoft records\n\n- **Portal**: `parks.opendatasoft.com`\n- **Rows**: 2 total (showing 2)\n\n| _id | geo_shape | geometry |\n| --- | --- | --- |\n| a1 | - | - |\n| a2 | - | - |",
+      "records": [
+        {
+          "_id": "a1"
+        },
+        {
+          "_id": "a2"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "records-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "building-permits — Opendatasoft records",
+      "markdown": "# building-permits — Opendatasoft records\n\n- **Portal**: `data.townofcary.org`\n- **Rows**: 1200 total (showing 50)\n\n| valuation | status | issued | permit_no |\n| --- | --- | --- | --- |\n| 0 | Issued | 2024-03-01 | BP-0000 |\n| - | Final | 2024-03-02 | BP-0001 |\n| - | Void | 2024-03-03 | BP-0002 |\n| - | Issued | 2024-03-04 | BP-0003 |\n| 4000 | Final | 2024-03-05 | BP-0004 |\n| - | Void | 2024-03-06 | BP-0005 |\n| - | Issued | 2024-03-07 | BP-0006 |\n| - | Final | 2024-03-08 | BP-0007 |\n| 8000 | Void | 2024-03-09 | BP-0008 |\n| - | Issued | 2024-03-10 | BP-0009 |\n| - | Final | 2024-03-11 | BP-0010 |\n| - | Void | 2024-03-12 | BP-0011 |\n| 12000 | Issued | 2024-03-13 | BP-0012 |\n| - | Final | 2024-03-14 | BP-0013 |\n| - | Void | 2024-03-15 | BP-0014 |\n| - | Issued | 2024-03-16 | BP-0015 |\n| 16000 | Final | 2024-03-17 | BP-0016 |\n| - | Void | 2024-03-18 | BP-0017 |\n| - | Issued | 2024-03-19 | BP-0018 |\n| - | Final | 2024-03-20 | BP-0019 |\n| 20000 | Void | 2024-03-21 | BP-0020 |\n| - | Issued | 2024-03-22 | BP-0021 |\n| - | Final | 2024-03-23 | BP-0022 |\n| - | Void | 2024-03-24 | BP-0023 |\n| 24000 | Issued | 2024-03-25 | BP-0024 |\n| - | Final | 2024-03-26 | BP-0025 |\n| - | Void | 2024-03-27 | BP-0026 |\n| - | Issued | 2024-03-28 | BP-0027 |\n| 28000 | Final | 2024-03-01 | BP-0028 |\n| - | Void | 2024-03-02 | BP-0029 |\n| - | Issued | 2024-03-03 | BP-0030 |\n| - | Final | 2024-03-04 | BP-0031 |\n| 32000 | Void | 2024-03-05 | BP-0032 |\n| - | Issued | 2024-03-06 | BP-0033 |\n| - | Final | 2024-03-07 | BP-0034 |\n| - | Void | 2024-03-08 | BP-0035 |\n| 36000 | Issued | 2024-03-09 | BP-0036 |\n| - | Final | 2024-03-10 | BP-0037 |\n| - | Void | 2024-03-11 | BP-0038 |\n| - | Issued | 2024-03-12 | BP-0039 |\n| 40000 | Final | 2024-03-13 | BP-0040 |\n| - | Void | 2024-03-14 | BP-0041 |\n| - | Issued | 2024-03-15 | BP-0042 |\n| - | Final | 2024-03-16 | BP-0043 |\n| 44000 | Void | 2024-03-17 | BP-0044 |\n| - | Issued | 2024-03-18 | BP-0045 |\n| - | Final | 2024-03-19 | BP-0046 |\n| - | Void | 2024-03-20 | BP-0047 |\n| 48000 | Issued | 2024-03-21 | BP-0048 |\n| - | Final | 2024-03-22 | BP-0049 |",
+      "records": [
+        {
+          "issued": "2024-03-01",
+          "permit_no": "BP-0000",
+          "status": "Issued",
+          "valuation": "0"
+        },
+        {
+          "issued": "2024-03-02",
+          "permit_no": "BP-0001",
+          "status": "Final"
+        },
+        {
+          "issued": "2024-03-03",
+          "permit_no": "BP-0002",
+          "status": "Void"
+        },
+        {
+          "issued": "2024-03-04",
+          "permit_no": "BP-0003",
+          "status": "Issued"
+        },
+        {
+          "issued": "2024-03-05",
+          "permit_no": "BP-0004",
+          "status": "Final",
+          "valuation": "4000"
+        },
+        {
+          "issued": "2024-03-06",
+          "permit_no": "BP-0005",
+          "status": "Void"
+        },
+        {
+          "issued": "2024-03-07",
+          "permit_no": "BP-0006",
+          "status": "Issued"
+        },
+        {
+          "issued": "2024-03-08",
+          "permit_no": "BP-0007",
+          "status": "Final"
+        },
+        {
+          "issued": "2024-03-09",
+          "permit_no": "BP-0008",
+          "status": "Void",
+          "valuation": "8000"
+        },
+        {
+          "issued": "2024-03-10",
+          "permit_no": "BP-0009",
+          "status": "Issued"
+        },
+        {
+          "issued": "2024-03-11",
+          "permit_no": "BP-0010",
+          "status": "Final"
+        },
+        {
+          "issued": "2024-03-12",
+          "permit_no": "BP-0011",
+          "status": "Void"
+        },
+        {
+          "issued": "2024-03-13",
+          "permit_no": "BP-0012",
+          "status": "Issued",
+          "valuation": "12000"
+        },
+        {
+          "issued": "2024-03-14",
+          "permit_no": "BP-0013",
+          "status": "Final"
+        },
+        {
+          "issued": "2024-03-15",
+          "permit_no": "BP-0014",
+          "status": "Void"
+        },
+        {
+          "issued": "2024-03-16",
+          "permit_no": "BP-0015",
+          "status": "Issued"
+        },
+        {
+          "issued": "2024-03-17",
+          "permit_no": "BP-0016",
+          "status": "Final",
+          "valuation": "16000"
+        },
+        {
+          "issued": "2024-03-18",
+          "permit_no": "BP-0017",
+          "status": "Void"
+        },
+        {
+          "issued": "2024-03-19",
+          "permit_no": "BP-0018",
+          "status": "Issued"
+        },
+        {
+          "issued": "2024-03-20",
+          "permit_no": "BP-0019",
+          "status": "Final"
+        },
+        {
+          "issued": "2024-03-21",
+          "permit_no": "BP-0020",
+          "status": "Void",
+          "valuation": "20000"
+        },
+        {
+          "issued": "2024-03-22",
+          "permit_no": "BP-0021",
+          "status": "Issued"
+        },
+        {
+          "issued": "2024-03-23",
+          "permit_no": "BP-0022",
+          "status": "Final"
+        },
+        {
+          "issued": "2024-03-24",
+          "permit_no": "BP-0023",
+          "status": "Void"
+        },
+        {
+          "issued": "2024-03-25",
+          "permit_no": "BP-0024",
+          "status": "Issued",
+          "valuation": "24000"
+        }
+      ],
+      "total": 1200,
+      "returned": 50,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "records-ordered.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "us-state-boundaries — Opendatasoft records",
+      "markdown": "# us-state-boundaries — Opendatasoft records\n\n- **Portal**: `public.opendatasoft.com`\n- **Rows**: 56 total (showing 3)\n\n| stusab | name | tags | region | meta | notes | division | ratio |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| CA | California \\[West\\] | - | West | - | See \\[annex\\]\\(https://example.org/a) | 9 | 1.5 |\n| NY | New York \\| Empire | - | Northeast | - | - | 2 | 0.25 |\n| TX | Texas \u0026 more | - | - | - | padded | 7 | 1000000000000000000000 |",
+      "records": [
+        {
+          "division": "9",
+          "name": "California [West]",
+          "notes": "See [annex](https://example.org/a)",
+          "ratio": "1.5",
+          "region": "West",
+          "stusab": "CA"
+        },
+        {
+          "division": "2",
+          "name": "New York | Empire",
+          "ratio": "0.25",
+          "region": "Northeast",
+          "stusab": "NY"
+        },
+        {
+          "division": "7",
+          "name": "Texas \u0026 more",
+          "notes": "padded",
+          "ratio": "1000000000000000000000",
+          "stusab": "TX"
+        }
+      ],
+      "total": 56,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "records-ordered.json",
+    "case": "negative:ods-error-code",
+    "ok": false
+  },
+  {
+    "fixture": "records-ordered.json",
+    "case": "negative:short-message",
+    "ok": false
+  },
+  {
+    "fixture": "records-ordered.json",
+    "case": "negative:results-not-array",
+    "ok": false
+  }
+]

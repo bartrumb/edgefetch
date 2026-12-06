@@ -214,7 +214,8 @@ func round2FormatDKANDatastore(parsed any, payload []byte, host string, params m
 	return round2RowsDoc("DKAN datastore", host, params["datasetId"], results, cols, labels, int(count))
 }
 
-// round2RowsDoc renders generic tabular API rows (DKAN datastore / Opendatasoft records).
+// round2RowsDoc renders generic tabular API rows (DKAN datastore). The Opendatasoft records twin renders the same
+// table from its dslV2 spec (DSL v2 batch 18).
 func round2RowsDoc(kind, host, datasetID string, results []any, cols []string, labels map[string]string, total int) *DeclarativeFormattedDoc {
 	var filtered []string
 	for _, c := range cols {
@@ -412,20 +413,6 @@ func round2FormatODSDataset(parsed any, host string) *DeclarativeFormattedDoc {
 	}
 	return &DeclarativeFormattedDoc{Title: title, Description: sliceRunesMax(desc, 300), Author: pub, PublishedTime: mod,
 		Markdown: sb.String(), Links: []string{recordsURL, exportURL}, Records: []map[string]any{rec}, Total: round2Total(1), Returned: round2Total(1)}
-}
-
-func round2FormatODSRecords(parsed any, payload []byte, host string, params map[string]string) *DeclarativeFormattedDoc {
-	obj, ok := parsed.(map[string]any)
-	if !ok || round2IsGenericError(obj) {
-		return nil
-	}
-	results, ok := obj["results"].([]any)
-	if !ok {
-		return nil
-	}
-	total, _ := jsonValueToFloat(obj["total_count"])
-	cols := extractOrderedObjectKeys(payload, []string{"results", "0"})
-	return round2RowsDoc("Opendatasoft", host, params["datasetId"], results, cols, nil, int(total))
 }
 
 // ── #262 Shopify Storefront API (tokenless) ───────────────────────────────────────────────────

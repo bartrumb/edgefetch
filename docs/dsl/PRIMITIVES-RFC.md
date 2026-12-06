@@ -461,7 +461,7 @@ Deliberate differences, which only show up off the fixtures:
 > **Implemented**, narrower than the sketch below. Reference: [DSL-V2-RFC §3.3.3](../adapters/DSL-V2-RFC.md). Code: `internal/extract/dsl/auto_columns.go`; compiler `validateSectionAutoColumnsV2` in `hub/scripts/adapter-schema-and-docs.mjs`.
 >
 > - **Key sources:** `firstRowKeys`, `unionKeysFirstN` (`firstN` ≤ 50, default 5) and `labels`, which takes the keys of the `labelsPath` map that the first row has. A one-level `fallback` key source runs when the primary yields no keys. `labelsPath` also names headers for every source.
-> - **Order:** sorted, not source order. JSON objects decode to Go maps, so source key order does not survive decoding; sorting keeps output deterministic. `unionKeysFirstN` is first-seen order, with each row's keys visited sorted. `pinFirst` then moves keys to the front.
+> - **Order:** sorted, not source order. JSON objects decode to Go maps, so source key order does not survive decoding; sorting keeps output deterministic. `unionKeysFirstN` is first-seen order, with each row's keys visited sorted. `pinFirst` then moves keys to the front. Batch 18 added `order: document` for `firstRowKeys`, which reads source order from the raw body (see "P7 extension: `autoColumns.order: document`").
 > - **`exclude`:** `prefixes` and `keys` (≤ 16 each).
 > - **Caps:** `maxCols` ≤ 32 (default 8), `headerMaxChars` / `cellMaxChars` ≤ 1000 (defaults 64 / 160), `emptyValue` (default `-`). At most 512 keys are read per row.
 > - **`records`:** an object, not `true`. `keys: columns` keys each record by the column keys. `keys: row` uses every row key after `exclude`, sorted, up to `maxFields` (≤ 32) non-empty values. `maxChars` truncates values.
@@ -1349,6 +1349,223 @@ Throwaway differential: 20,000 synthetic payloads across four request shapes (GT
 
 - `typeform_json` (`commerce-social/public-forms`, 3 routes, universalEngine). `wave2dSportsFormatTypeformJSON` is also called by the `typeform_html` extractor on the page's `rendererData.form`, so the Go formatter cannot be deleted until that HTML path dispatches to the DSL route as well. The output switches between a per-field table with typed records (`required` bool, `choices` array, `id` omitted when blank) and a single form record whose `id` is kept even when blank; that needs either two gated variants or a records-when-no-rows emit option. Total, returned, truncated and next-cursor follow the kept-field count. It also needs gating variants that reproduce the mode prefilter, so the universal engine cannot claim other JSON.
 - `laserfiche_doc_json` and `opendatasoft_records_json` (round-2 universalEngine twins). Not started. Opendatasoft's ordered object keys should become an option on `objectEntries` (P24) or P1 `objects`, not a new primitive, as planned.
+
+### Batch 18: the universalEngine twins batch 17 left on Go
+
+Batch 18 takes the three universalEngine JSON twins batch 17 deferred, one commit per route. The GTIN-identity routes (`wikidata_gtin_sparql_json`, `upcitemdb_json`, `barcodelookup_json`) stay out of scope, for the same reason as batch 17.
+
+**Migrated: `laserfiche_doc_json`.** The `public-records/laserfiche-weblink` DocView twin route (`DocumentService.aspx/GetBasicDocumentInfo`) is pure-data `dsl: 2`. No primitive was added or extended. Goldens were committed first, from three synthetic fixtures:
+
+- a rich document: 38 metadata fields mixing scalar, array and object `values`, plus null-shell, no-metadata and no-data negatives;
+- a minimal entry with a blank id and empty metadata;
+- string-typed ids with a fractional `pageCount` and a non-zero `parentId`.
+
+`TestDSLV2MigrationGolden` is byte-identical on all three. The legacy mode name dispatches to the route with the route params; `round2FormatLaserficheDoc` is deleted. The folder-listing route (`laserfiche_folder_json`) stays on Go. Distinct Go entry points: 466 → 465. Pure-data share is 44.96% (ratchet 44.8 → 44.9).
+
+How the legacy logic maps onto existing primitives:
+
+- **Mode prefilter and gate.** Legacy accepted at most 4 MiB, trimmed a BOM, required a `{` / `[` root and an object `data` with a non-blank `name` and an object `metadata`.
+  - The JSON source has the same 4 MiB bound and BOM handling.
+  - The guard does the rest: `requireVars: [name]` plus `requireWhen` on `data.metadata` with `fieldTypes: [object]`. An array root, a scalar root and WebLink's all-null shell all fail it.
+  - One output shape needs no `variants`.
+  - Stricter direction: payloads nested more than 32 levels (`dsl.MaxJSONDepth`) now reject, where legacy decoded them.
+- **Links.** Legacy built `DocView.aspx` / `Browse.aspx` links only when the virtual directory was known, and path-escaped it.
+  - A `vdirP` var (`urlEncode mode: path`) is in both links' `whenVars`. So the kept mode name, called without route params, renders no links, as before.
+  - `parentId` `0` is blanked with a `when … equals "0"` step.
+- **Metadata fields.** Each field renders as `name: value`, at most 30 of them.
+  - Legacy's `round2Text` picked the value from `values` (a scalar, the first array element, or an object's `name` / `@value` / `value` / `data` / `text`), else from `value`. The spec reproduces this as an `each` over `fInfo` with bracket-index `eachVars` (`"values[0]"`, `"values[0].@value"`, …) and a `coalesceVars` in that order. That stays within the 16-var `eachVars` cap.
+  - The joined lines are re-split with `regexSplit` so each item gets legacy's bullet escaping.
+- **Bracket escaping.** Bullet text and metadata items escape `[` / `]` unless an odd backslash run already escaped them, then turn `](` into `]\(` (legacy `escapeUnescapedMarkdownBracketsGo`). A marker-free regex does this:
+  - `(^|[^\\])((?:\\\\)*)([\[\]])` → `${1}${2}\${3}`, applied twice so adjacent brackets are both reached.
+  - The hub compiler rejects control runes in `to`, so the NUL-marker form is not an option.
+  - Values that need it are `markdownFormatted` vars, so the emitter does not escape them again.
+- **`pageCount`** is `toInt mode: truncate`. A string `"3.9"` gives 3, as legacy's float truncation did.
+
+Throwaway differential: 21,000 synthetic payloads over three WebLink hosts and virtual directories. The generator covers:
+
+- scalar, array and nested `values`;
+- missing, null, empty and array `metadata`;
+- string, number and boolean ids;
+- `parentId` spellings (`0`, `"0"`, `0.0`, `"00"`);
+- root arrays and BOM / whitespace prefixes.
+
+With the dangerous-scheme, entity and link inputs removed from the generator: 831 mismatches, in three classes.
+
+- **(a) `pageCount` ≥ 2^63:** the int-overflow class. The DSL prints 0; legacy's `int(float)` printed `-9223372036854775808`.
+- **(b) A document name that already contains backslash-escaped brackets** (new class, safety direction): the emitter always escapes the H1 heading, so `\[x\]` gains a second escape. A heading option would be the place to change it if a real portal ever needs it. WebLink names are folder and file names, so none has turned up.
+- **(c) `values` nested two or more levels deep** (new class): arrays of arrays, objects inside objects, an object whose value is an array. Legacy's recursive `round2Text` walked these; the spec reads one level. Real WebLink responses send `values` as a flat string array.
+
+With the full generator: 4,108 mismatches. Every extra one falls in an accepted class:
+
+- dangerous-scheme rejects, and the `fields` record dropped for `javascript:`;
+- kept `&gt;` (476 bullet lines: Created, Template, Modified, Folder Path);
+- the `](` / `]:` link neutralizer.
+
+**Migrated: `opendatasoft_records_json`.** The `public-records/opendatasoft` records route (Explore API v2.1 `/records`) is pure-data `dsl: 2`. Goldens came first, from four synthetic fixtures:
+
+- `records-ordered.json`: rows whose keys are deliberately out of alphabetical order, with `_`-prefixed, `geo_` and `geometry` keys;
+- `records-many.json`: more than 50 rows and more than 8 columns, so the row cap, the record cap of 25 and the column cap all bite;
+- `records-empty.json`: `results: []`;
+- `records-geo-only.json`: a first row with only excluded keys.
+
+`TestDSLV2MigrationGolden` is byte-identical on all four. The legacy mode name dispatches to the route with the route params; `round2FormatODSRecords` is deleted (`round2RowsDoc` stays, for DKAN). Distinct Go entry points: 465 → 464. Pure-data share is 505 / 1,121 = 45.05% (ratchet 44.9 → 45.0).
+
+The spec:
+
+- **Gate:**
+  - The guard requires an array `results`.
+  - It rejects an `errors` or `error_code` key of any type.
+  - It also rejects an object with a non-empty string `message` and at most 3 keys, which is legacy's error-envelope test.
+- **Header:** title `{datasetId} — Opendatasoft records`, falling back to `Opendatasoft records`; `Portal` and `Rows: {total} total (showing {shown})` bullets.
+  - `total` is `max(total_count, len(results))`, with `toInt mode: truncate`.
+  - `shown` is `min(len(results), 50)`.
+- **Two variants:**
+  - Non-empty `results`: an `autoColumns` table (`firstRowKeys`, `order: document`, excluding `_*`, `geo_*` and `geometry`, with a sorted `firstRowKeys` fallback, 8 columns, 200-char cells) and `records: { keys: columns, maxChars: 200, keepEmpty: true }` under `recordLimit: 25`.
+  - Empty `results`: the "No rows matched this query." line, with `pagination.omitTruncated`.
+
+The route needed three extensions to existing primitives. No new primitive was added.
+
+#### P7 extension: `autoColumns.order: document` (batch 18)
+
+Legacy Opendatasoft took its columns from the first row's keys **in source order**. P7 always sorted them, because JSON objects decode to Go maps. That is the one thing the route could not express.
+
+- **Shape:** `order: document` on the `autoColumns` spec or on its `fallback` key source. It is valid only with `from: firstRowKeys`. Any other value, or `order` with another `from`, is a validation error.
+- **Behavior:**
+  - The emitter traces the first rendered row back to its source array element. It uses map identity, so a row that `filter` or `sort` moved still traces.
+  - It then reads that element's keys in source order from the raw body. The reader is the same bounded token walk `kvTable` uses for key order: at most 500 keys, a duplicate key keeps its first position.
+  - `exclude` and `pinFirst` then apply as before.
+  - When the trace fails (no raw body, a decode mismatch), the keys fall back to sorted order, so output never depends on map iteration.
+- **Paths:** `order: document` requires a plain `arrayPath` or `singleObjectPath`. A `[*]` fan-out or `[n]` index is rejected at validation, because its element index does not name one source object.
+- **Bounds:**
+  - 500 raw keys per traced object; at most `MaxAutoColumnsRowKeys` (512) keys returned, deduplicated;
+  - the row trace scans at most `MaxCollectionItems` elements;
+  - `maxCols` ≤ 32 is unchanged.
+  - The fuzz invariant (`FuzzDSLAutoColumns`): document keys are always a duplicate-free subset of the row's own keys, within the cap.
+
+**Why P7 and not P24 or P1.** Batch 17 planned this as an option on `objectEntries` (P24) or P1 `type: objects`. Both build the *rows*. Here the rows are already right and only the *column order* is wrong, and column choice belongs to `autoColumns`. Putting it on P24 would have meant re-expressing the table as key/value entries and losing `exclude`, `pinFirst`, the caps and `records`. The raw key-order reader is not new either: it is the `orderedKeysFor` walk `kvTable` already uses.
+
+#### P7 extension: `autoColumns.records.keepEmpty` (batch 18)
+
+`records` skipped a row whose column values were all empty. Legacy Opendatasoft emitted `{}` for it, keeping records aligned one-to-one with table rows; 58% of differential payloads had at least one such row.
+
+- **Shape:** `records.keepEmpty: true` (boolean). It works with `keys: columns` and `keys: row`.
+- **Behavior:** a rendered row with no non-empty value emits `{}`, and it counts toward `recordLimit`.
+- **Bounds:** none new. A kept record is empty, and the record count is still bounded by the section `limit` and `recordLimit`.
+
+#### P11 extension: `recordLimit` on `autoColumns` sections (batch 18)
+
+`recordLimit` caps records below the rendered row count. It used to need `columns` with `recordFields` / `recordTypes`. Legacy Opendatasoft rendered 50 rows but emitted 25 records.
+
+- **Shape:** `recordLimit` is also valid on a section whose `autoColumns` has `records`.
+  - Validation message, shared by Go and the hub: `recordLimit requires columns with recordFields or recordTypes, or autoColumns with records`.
+- **Behavior:** only the first `recordLimit` rendered rows emit records. Every row up to `limit` still renders.
+- **Bounds:** same as before (`recordLimit` ≤ `limit`).
+
+#### Extension points
+
+- **`order`** is an enum with one value, so later orders slot in without a new key. `order: document` on `unionKeysFirstN` (first-seen order across rows) is the obvious next one. It is rejected today because no route needs it.
+- The row trace is generic over any `arrayPath` / `singleObjectPath`. Fan-out paths could be traced later by carrying the source path through `[*]`.
+- **`keepEmpty`** sits on `records`, so a future per-row record option belongs beside it.
+- **P11 `recordLimit`** now keys off "the section emits records". Any new record-emitting table mode only has to join that check.
+
+**Agreement and tests.** All three changes run through the shared validation tables, which Go and the hub compiler both load, down to the message:
+
+- `auto_columns_validation_cases.json`: 9 new cases, 44 in total;
+- `line_readers_validation_cases.json`: 2 new cases and 2 updated messages, 52 in total.
+
+The hub mirror is in `validateSectionAutoColumnsV2`, `validateAutoColumnsKeySourceV2` and `validateSectionRecordLimitV2`, plus the schema `order` enum and `keepEmpty`. Go unit tests are in `auto_columns_order_test.go`. `FuzzDSLAutoColumns` gained 6 seeds and the document-keys invariant (9.5M executions, clean).
+
+**Differential.** 21,000 synthetic payloads covering:
+
+- shuffled and duplicate keys;
+- `_` / `geo_` / `geometry` keys;
+- non-object and empty-object rows;
+- empty, null, nested and long values;
+- error envelopes, `total_count` spellings, and BOM / whitespace prefixes.
+
+The full generator produced 12,093 mismatches. With duplicate keys removed: 9,969. With every class below removed: 54, all `errors: null`.
+
+New classes:
+
+- **Duplicate keys in the first row:**
+  - Legacy repeated the column; the DSL keeps the first position with the decoded (last) value.
+  - This can also change which keys fill the 8-column cap.
+- **First element not an object, or `{}`:** legacy rendered a zero-column `|  |` table. The DSL takes keys from the first object row, or, when no row has a key, omits the table. This is the same direction as P7's Treasury / CMS note above.
+- **Cells over 180 characters:** the DSL table cap gives 179 characters plus `…` (legacy cut at 200). Records still keep 200.
+- **Values with already-backslash-escaped brackets** gain a second escape. This is the same as laserfiche class (b).
+- **`errors: null` / `error_code: null`:** legacy rejected on key presence; the DSL accepts, since a null error field is not an error.
+
+Accepted classes: entities (including `&gt;` vs `>` in records), `javascript:` drops, the `](` / `]:` neutralizer.
+
+**Migrated: `typeform_json` (and the `typeform_html` `rendererData` path).** All three `commerce-social/public-forms` twin routes run one pure-data `dsl: 2` spec, duplicated per route because the compiler forbids YAML anchors:
+
+- `{org}.typeform.com/to/{id}`;
+- `www.typeform.com/to/{id}`;
+- `api.typeform.com/forms/{id}`.
+
+No primitive was added or extended. Goldens came first, from synthetic fixtures. Twin fixtures:
+
+- the recorded `default.json`;
+- more than 25 kept fields mixing non-object, titleless, numeric-id, HTML and bracketed values;
+- only titleless fields, which gives the single-record shape;
+- no `fields` key, with 16 Go-only formatter rejects (generic titles, error envelopes, a root array).
+
+HTML fixtures: `rendererData` with fields, `rendererData` without usable fields, and the meta fallback.
+
+`TestDSLV2MigrationGolden` is byte-identical on all of them, including the HTML pages.
+
+- The `typeform_html` extractor now re-marshals the page's `rendererData.form` and calls the route's spec. Its meta-tag fallback and the negative-shell checks stay Go. This is the Paycom `configsFromHost` precedent.
+- The legacy `typeform_json` mode name dispatches to the spec.
+- `wave2dSportsFormatTypeformJSON` is deleted.
+- Distinct Go entry points: 464 → 463. Pure-data share is 508 / 1,121 = 45.32% (ratchet 45.0 → 45.3).
+
+How the legacy logic maps onto existing primitives:
+
+- **Table or form record, with no variants.**
+  - Legacy rendered a per-field table with typed records. When no field survived its filter (an object with a non-blank plain-field title), it emitted one form record instead, whose `id` is kept even when blank.
+  - Variant predicates only see the payload, so they cannot tell a titleless field from a usable one after `plainField`.
+  - The emitter already has the needed rule: doc-level `emit.recordFields` are emitted only when no section produced a record (P6-era behavior). So the Fields section carries the per-field `recordFields` / `recordTypes` (`required: bool`, `id` omitted when blank, `choices: array`), and `emit.recordFields` with `keepEmptyRecordFields` carries the form record.
+  - Batch 17 suggested a "records when no rows" option; it was not needed.
+- **Totals.**
+  - Legacy's total was every `fields` element when the table rendered, titleless and non-object ones included, so a form with one unusable field reports `truncated` with a next cursor. Otherwise the total was 1.
+  - A `hasRows` var reproduces this: an `each` with `limit: 1` over the plain titles. `total` is `lenOf fields`, or 1 when `hasRows` is blank, and feeds `pagination.totalVar` with `cursorMode: offset`.
+  - The section uses `limitAfterRequire` (P20), so the 25-row cap counts kept fields, as legacy's loop did.
+- **Gate.**
+  - The guard mirrors `waveCommonIsJSONError` with the wave2d options, in the Spotify layout:
+    - error keys by type (strings non-blank; arrays and objects non-empty; numbers only for `errorCode` / `error-code`);
+    - seven status keys ≥ 400;
+    - `success: false`;
+    - `messageNumber` of any type;
+    - `rest_` codes.
+  - The generic-title check is a `when` var plus `requireVars`, the batch 17 pattern: the `waveCommonRxGenericTitle` regex with `ignoreCase`, or an `in` over the wave2d generic list.
+  - The legacy `code`-without-title reject needs no rule: a missing title already fails `requireVars`.
+  - **Mode prefilter.** The JSON source has the same size bound, BOM trim and `{` / `[` root check, and the guard is the gate. So the universal engine cannot claim other JSON, and the batch 17 note's gating variants are not needed.
+  - WAF / challenge markers do not apply to a JSON twin. The HTML path keeps its Go negative-shell check.
+- **Escaping.**
+  - Legacy wrote bullet values and table cells as raw plain fields, unescaped. Those vars are `markdownFormatted`, so the emitter does not add bracket escapes; the H1 is still escaped, as in legacy.
+  - Scalars use the default format, not `raw_scalar`: `ScalarToString` normalizes `1e2` → `100` and `0.0` → `0` exactly like legacy `jsonScalarToString`.
+
+Throwaway differential:
+
+- **Twin route:** 21,000 synthetic payloads over the three route shapes. The generator covers:
+  - scalar, array and object values in every field;
+  - generic and near-generic titles;
+  - error keys with null, empty, zero and 4xx values;
+  - `required` as bool, string and number;
+  - non-array `choices`, more than 25 fields, and BOM / whitespace / array-root prefixes.
+- **HTML:** 6,000 pages embedding the same forms as `rendererData`, checked against legacy's HTML finalize.
+
+With dangerous-scheme, entity and link inputs and null error keys removed: **0 mismatches** on both.
+
+The full generator gave 2,297 twin and 346 HTML mismatches, in these classes:
+
+- **Dangerous schemes:**
+  - a `javascript:` title rejects the document (176 twin);
+  - on the HTML path, the page then falls back to the meta-tag extractor (45);
+  - `javascript:` record values are dropped (640 twin, 296 HTML).
+- **Kept `&gt;` in table cells** where legacy decoded it (the batch 15 entity class).
+- **The `](` neutralizer:** on the HTML path, the second sanitizer pass can now swallow the rest of a table row that starts with `](`.
+- **`messageNumber: null`** (new class, 9): legacy rejected on key presence. The DSL reads a JSON `null` as absent, so it accepts. Real Typeform envelopes never send a null `messageNumber`.
 
 ---
 

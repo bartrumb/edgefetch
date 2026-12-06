@@ -1,0 +1,30 @@
+{
+  "adapterId": "laserfiche-weblink",
+  "mode": "twin",
+  "inputUrl": "https://records.example-city.gov/WebLink/DocView.aspx?id=5001&dbid=0&repo=CityClerk",
+  "expectedFetchUrl": "https://records.example-city.gov/WebLink/DocumentService.aspx/GetBasicDocumentInfo",
+  "mockPayload": "{\"data\":{\"name\":\"Ordinance [2024-07] | Budget Amendment\",\"id\":5001,\"pageCount\":12,\"extension\":\"pdf\",\"parentId\":4900,\"metadata\":{\"path\":\"\\\\Clerk\\\\Ordinances\\\\2024\\\\\",\"templateName\":\"City Clerk Records\",\"created\":\"1/5/2024 9:00:00 AM\",\"modified\":\"2/6/2024 10:30:00 AM\",\"fInfo\":[{\"name\":\"Ordinance Number\",\"values\":[\"2024-07\",\"ignored second\"]},{\"name\":\"Council [District]\",\"value\":\"District 3 | North\"},{\"name\":\"Adopted\",\"values\":[{\"name\":\"Object Name Value\"}]},{\"name\":\"Blank Values\",\"values\":[\"\"],\"value\":\"Fallback Value\"},{\"name\":\"\",\"value\":\"no name skipped\"},{\"name\":\"No Value\",\"value\":\"\"},{\"name\":\"Numeric\",\"value\":42},{\"name\":\"Entity &amp; Tags\",\"value\":\"<b>Bold</b> &amp; plain\"},{\"name\":\"Extra Field 00\",\"value\":\"Value 00\"},{\"name\":\"Extra Field 01\",\"value\":\"Value 01\"},{\"name\":\"Extra Field 02\",\"value\":\"Value 02\"},{\"name\":\"Extra Field 03\",\"value\":\"Value 03\"},{\"name\":\"Extra Field 04\",\"value\":\"Value 04\"},{\"name\":\"Extra Field 05\",\"value\":\"Value 05\"},{\"name\":\"Extra Field 06\",\"value\":\"Value 06\"},{\"name\":\"Extra Field 07\",\"value\":\"Value 07\"},{\"name\":\"Extra Field 08\",\"value\":\"Value 08\"},{\"name\":\"Extra Field 09\",\"value\":\"Value 09\"},{\"name\":\"Extra Field 10\",\"value\":\"Value 10\"},{\"name\":\"Extra Field 11\",\"value\":\"Value 11\"},{\"name\":\"Extra Field 12\",\"value\":\"Value 12\"},{\"name\":\"Extra Field 13\",\"value\":\"Value 13\"},{\"name\":\"Extra Field 14\",\"value\":\"Value 14\"},{\"name\":\"Extra Field 15\",\"value\":\"Value 15\"},{\"name\":\"Extra Field 16\",\"value\":\"Value 16\"},{\"name\":\"Extra Field 17\",\"value\":\"Value 17\"},{\"name\":\"Extra Field 18\",\"value\":\"Value 18\"},{\"name\":\"Extra Field 19\",\"value\":\"Value 19\"},{\"name\":\"Extra Field 20\",\"value\":\"Value 20\"},{\"name\":\"Extra Field 21\",\"value\":\"Value 21\"},{\"name\":\"Extra Field 22\",\"value\":\"Value 22\"},{\"name\":\"Extra Field 23\",\"value\":\"Value 23\"},{\"name\":\"Extra Field 24\",\"value\":\"Value 24\"},{\"name\":\"Extra Field 25\",\"value\":\"Value 25\"},{\"name\":\"Extra Field 26\",\"value\":\"Value 26\"},{\"name\":\"Extra Field 27\",\"value\":\"Value 27\"},{\"name\":\"Extra Field 28\",\"value\":\"Value 28\"},{\"name\":\"Extra Field 29\",\"value\":\"Value 29\"}]}}}",
+  "expectTitleIncludes": "Budget Amendment",
+  "expectMarkdownIncludes": [
+    "Metadata Fields",
+    "Clerk / Ordinances / 2024",
+    "Open in WebLink"
+  ],
+  "negativeCases": [
+    {
+      "name": "null-weblink-shell",
+      "status": 404,
+      "payload": "{\"data\":{\"name\":null,\"id\":0,\"pageCount\":0,\"metadata\":null}}"
+    },
+    {
+      "name": "no-metadata",
+      "status": 404,
+      "payload": "{\"data\":{\"name\":\"Orphan Entry\",\"id\":7}}"
+    },
+    {
+      "name": "no-data",
+      "status": 404,
+      "payload": "{\"Message\":\"There was an error processing the request.\"}"
+    }
+  ]
+}

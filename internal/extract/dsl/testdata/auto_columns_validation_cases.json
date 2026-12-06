@@ -878,5 +878,230 @@
         ]
       }
     }
+  },
+  {
+    "name": "order document on firstRowKeys",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document",
+              "exclude": {
+                "prefixes": [
+                  "_"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order document on fallback firstRowKeys",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "labels",
+              "labelsPath": "meta.labels",
+              "fallback": {
+                "from": "firstRowKeys",
+                "order": "document"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order document on singleObjectPath",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "singleObjectPath": "row",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order unknown value",
+    "valid": false,
+    "error": "autoColumns.order \"source\" must be document",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "source"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order on unionKeysFirstN",
+    "valid": false,
+    "error": "autoColumns.order only applies to from firstRowKeys",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "unionKeysFirstN",
+              "order": "document"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "fallback order on labels",
+    "valid": false,
+    "error": "autoColumns.fallback.order only applies to from firstRowKeys",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "labelsPath": "meta.labels",
+              "fallback": {
+                "from": "labels",
+                "order": "document"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order document with objectEntries",
+    "valid": false,
+    "error": "autoColumns.order document requires a plain arrayPath or singleObjectPath (no [*] fan-out or [n] index)",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "objectEntries": {
+              "paths": [
+                "byKey"
+              ]
+            },
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "order document with fan-out arrayPath",
+    "valid": false,
+    "error": "autoColumns.order document requires a plain arrayPath or singleObjectPath (no [*] fan-out or [n] index)",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "groups[*].rows",
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "records keepEmpty",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "heading": "Rows",
+            "arrayPath": "rows",
+            "recordLimit": 25,
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "order": "document",
+              "records": {
+                "keys": "columns",
+                "keepEmpty": true
+              }
+            }
+          }
+        ]
+      }
+    }
   }
 ]

@@ -1,0 +1,504 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EdgeFetch Customer Feedback Survey",
+      "markdown": "# EdgeFetch Customer Feedback Survey\n\n- **Form ID**: PxcVKQGb\n- **Type**: quiz\n- **Language**: en\n\n## Fields\n\n| Question | Type | Required | Choices |\n| --- | --- | --- | --- |\n| What is your primary use case? | multiple_choice | yes | Research, Monitoring |\n| Work email | email | no | - |",
+      "links": [
+        "https://tfsales.typeform.com/to/PxcVKQGb"
+      ],
+      "records": [
+        {
+          "choices": [
+            "Research",
+            "Monitoring"
+          ],
+          "id": "fld_1",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "What is your primary use case?",
+          "type": "multiple_choice"
+        },
+        {
+          "id": "fld_2",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Work email",
+          "type": "email"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-typeform-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-explore-incorrectURL",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-meta-fallback.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Garden Club Membership",
+      "description": "Join the garden club: monthly meetups, seed swaps and plot tours.",
+      "markdown": "# Garden Club Membership\n\nJoin the garden club: monthly meetups, seed swaps and plot tours.",
+      "links": [
+        "https://garden.typeform.com/to/Gg99Kk00"
+      ],
+      "records": [
+        {
+          "platform": "typeform",
+          "source": "public-forms",
+          "title": "Garden Club Membership"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-renderer-data.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Customer Intake",
+      "markdown": "# Customer Intake\n\n- **Form ID**: Hh77Jj88\n- **Type**: form\n- **Language**: de\n\n## Fields\n\n| Question | Type | Required | Choices |\n| --- | --- | --- | --- |\n| Company | short_text | yes | - |\n| Team size | dropdown | no | 1-10, 11-50, 51+ |\n| Anything else? | long_text | no | - |",
+      "links": [
+        "https://acme.typeform.com/to/Hh77Jj88"
+      ],
+      "records": [
+        {
+          "id": "h1",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "Company",
+          "type": "short_text"
+        },
+        {
+          "choices": [
+            "1-10",
+            "11-50",
+            "51+"
+          ],
+          "id": "h2",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Team size",
+          "type": "dropdown"
+        },
+        {
+          "id": "h4",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Anything else?",
+          "type": "long_text"
+        }
+      ],
+      "total": 4,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "html-renderer-no-fields.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Quick Poll",
+      "markdown": "# Quick Poll\n\n- **Form ID**: Pp55Rr66\n- **Type**: quiz",
+      "links": [
+        "https://www.typeform.com/to/Pp55Rr66"
+      ],
+      "records": [
+        {
+          "id": "Pp55Rr66",
+          "platform": "typeform",
+          "source": "public-forms",
+          "title": "Quick Poll"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Library Card Request",
+      "markdown": "# Library Card Request\n\n- **Form ID**: 777\n- **Type**: form",
+      "links": [
+        "https://api.typeform.com/forms/Mm33Nn44"
+      ],
+      "records": [
+        {
+          "id": "777",
+          "platform": "typeform",
+          "source": "public-forms",
+          "title": "Library Card Request"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:generic-title-typeform",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:generic-title-explore",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:generic-title-loading",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:generic-title-home-punct",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:blank-plain-title",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:object-title",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:errors-array",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:error-object",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:error-code-number",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:message-number",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:success-false",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:status-string-404",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:status-code-500",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:rest-code",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:code-without-title",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-no-fields.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "twin-api-titleless-fields.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Event RSVP",
+      "markdown": "# Event RSVP\n\n- **Type**: quiz",
+      "links": [
+        "https://api.typeform.com/forms/Qq11Ww22"
+      ],
+      "records": [
+        {
+          "id": "",
+          "platform": "typeform",
+          "source": "public-forms",
+          "title": "Event RSVP"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "twin-www-many-fields.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Volunteer Sign-Up [2026] | Spring",
+      "markdown": "# Volunteer Sign-Up \\[2026\\] | Spring\n\n- **Form ID**: Zx9Wq2Lm\n- **Type**: form\n- **Language**: es\n\n## Fields\n\n| Question | Type | Required | Choices |\n| --- | --- | --- | --- |\n| Full name | short_text | yes | - |\n| Preferred shift [AM/PM] | multiple_choice | no | Morning, 3, Evening, Late, night |\n| Cost \\| per day | number | no | - |\n| No id field \u0026 entity | - | no | - |\n| Blank id | - | no | - |\n| Do you agree to the `terms`? | yes_no | yes | Yes, No |\n| Loooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo… | long_text | no | - |\n| Rate us 1-5 | opinion_scale | no | - |\n| Question 9 | short_text | yes | - |\n| Question 10 | email | no | - |\n| Question 11 | short_text | no | - |\n| Question 12 | email | yes | - |\n| Question 13 | short_text | no | - |\n| Question 14 | email | no | - |\n| Question 15 | short_text | yes | - |\n| Question 16 | email | no | - |\n| Question 17 | short_text | no | - |\n| Question 18 | email | yes | - |\n| Question 19 | short_text | no | - |\n| Question 20 | email | no | - |\n| Question 21 | short_text | yes | - |\n| Question 22 | email | no | - |\n| Question 23 | short_text | no | - |\n| Question 24 | email | yes | - |\n| Question 25 | short_text | no | - |",
+      "links": [
+        "https://www.typeform.com/to/Zx9Wq2Lm"
+      ],
+      "records": [
+        {
+          "id": "f1",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "Full name",
+          "type": "short_text"
+        },
+        {
+          "choices": [
+            "Morning",
+            "3",
+            "Evening",
+            "Late, night"
+          ],
+          "id": "f2",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Preferred shift [AM/PM]",
+          "type": "multiple_choice"
+        },
+        {
+          "id": "12345",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Cost | per day",
+          "type": "number"
+        },
+        {
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "No id field \u0026 entity",
+          "type": ""
+        },
+        {
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Blank id",
+          "type": ""
+        },
+        {
+          "choices": [
+            "Yes",
+            "No"
+          ],
+          "id": "f6",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "Do you agree to the `terms`?",
+          "type": "yes_no"
+        },
+        {
+          "id": "f7",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Looooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo",
+          "type": "long_text"
+        },
+        {
+          "id": "f8",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Rate us 1-5",
+          "type": "opinion_scale"
+        },
+        {
+          "id": "f9",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "Question 9",
+          "type": "short_text"
+        },
+        {
+          "id": "f10",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 10",
+          "type": "email"
+        },
+        {
+          "id": "f11",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 11",
+          "type": "short_text"
+        },
+        {
+          "id": "f12",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "Question 12",
+          "type": "email"
+        },
+        {
+          "id": "f13",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 13",
+          "type": "short_text"
+        },
+        {
+          "id": "f14",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 14",
+          "type": "email"
+        },
+        {
+          "id": "f15",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "Question 15",
+          "type": "short_text"
+        },
+        {
+          "id": "f16",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 16",
+          "type": "email"
+        },
+        {
+          "id": "f17",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 17",
+          "type": "short_text"
+        },
+        {
+          "id": "f18",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "Question 18",
+          "type": "email"
+        },
+        {
+          "id": "f19",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 19",
+          "type": "short_text"
+        },
+        {
+          "id": "f20",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 20",
+          "type": "email"
+        },
+        {
+          "id": "f21",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "Question 21",
+          "type": "short_text"
+        },
+        {
+          "id": "f22",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 22",
+          "type": "email"
+        },
+        {
+          "id": "f23",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 23",
+          "type": "short_text"
+        },
+        {
+          "id": "f24",
+          "platform": "typeform",
+          "required": true,
+          "source": "public-forms",
+          "title": "Question 24",
+          "type": "email"
+        },
+        {
+          "id": "f25",
+          "platform": "typeform",
+          "required": false,
+          "source": "public-forms",
+          "title": "Question 25",
+          "type": "short_text"
+        }
+      ],
+      "total": 35,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  }
+]

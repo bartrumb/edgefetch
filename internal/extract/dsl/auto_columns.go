@@ -2,6 +2,7 @@ package dsl
 
 import (
 	"fmt"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,6 +45,12 @@ const (
 	AutoColumnsFromHeaderRow = "headerRow"
 )
 
+// AutoColumnsOrderDocument (`autoColumns.order: document`, DSL v2 batch 18) keeps `from: firstRowKeys` keys in the
+// order the first row's object spells them in the source JSON instead of sorting them. The order is read from the
+// raw body with the same bounded token walk as `kvTable` key order (at most 500 keys, duplicates dropped). Rows that
+// cannot be traced to the raw body (a reordered or rebuilt row, a non-JSON source) keep the sorted order.
+const AutoColumnsOrderDocument = "document"
+
 // AutoColumnsExclude drops candidate keys before they become columns or row-mode record fields.
 type AutoColumnsExclude struct {
 	Prefixes []string `json:"prefixes,omitempty"`
@@ -56,6 +63,8 @@ type AutoColumnsKeySource struct {
 	FirstN   int                 `json:"firstN,omitempty"`
 	Exclude  *AutoColumnsExclude `json:"exclude,omitempty"`
 	PinFirst []string            `json:"pinFirst,omitempty"`
+	// Order is "" (sorted keys) or AutoColumnsOrderDocument (`from: firstRowKeys` only).
+	Order string `json:"order,omitempty"`
 }
 
 // AutoColumnsRecordsSpec emits each rendered row as a record keyed by data keys (PRIMITIVES-RFC P7).
@@ -66,6 +75,9 @@ type AutoColumnsRecordsSpec struct {
 	MaxFields int `json:"maxFields,omitempty"`
 	// MaxChars truncates each value (default 160).
 	MaxChars int `json:"maxChars,omitempty"`
+	// KeepEmpty (DSL v2 batch 18) emits a record for every rendered row, `{}` when no field has a value, so
+	// records[i] stays the i-th table row. Without it a row with no values emits no record.
+	KeepEmpty bool `json:"keepEmpty,omitempty"`
 }
 
 // AutoColumnsSpec derives a section's table columns from the data instead of a fixed `columns` list
@@ -79,6 +91,8 @@ type AutoColumnsSpec struct {
 	FirstN   int                 `json:"firstN,omitempty"`
 	Exclude  *AutoColumnsExclude `json:"exclude,omitempty"`
 	PinFirst []string            `json:"pinFirst,omitempty"`
+	// Order (DSL v2 batch 18): see AutoColumnsKeySource.Order.
+	Order string `json:"order,omitempty"`
 
 	Fallback *AutoColumnsKeySource `json:"fallback,omitempty"`
 
@@ -99,7 +113,12 @@ type AutoColumnsSpec struct {
 }
 
 func (ac *AutoColumnsSpec) primarySource() AutoColumnsKeySource {
-	return AutoColumnsKeySource{From: ac.From, FirstN: ac.FirstN, Exclude: ac.Exclude, PinFirst: ac.PinFirst}
+	return AutoColumnsKeySource{From: ac.From, FirstN: ac.FirstN, Exclude: ac.Exclude, PinFirst: ac.PinFirst, Order: ac.Order}
+}
+
+// usesDocumentOrder reports whether the primary source or the fallback asks for `order: document`.
+func (ac *AutoColumnsSpec) usesDocumentOrder() bool {
+	return ac.Order == AutoColumnsOrderDocument || (ac.Fallback != nil && ac.Fallback.Order == AutoColumnsOrderDocument)
 }
 
 func validAutoColumnsFrom(from string) bool {
@@ -122,6 +141,12 @@ func validateAutoColumnsKeySource(scope string, src AutoColumnsKeySource, labels
 	}
 	if src.FirstN > 0 && src.From != AutoColumnsFromUnionKeysFirstN {
 		return fmt.Sprintf("%s.firstN only applies to from unionKeysFirstN", scope)
+	}
+	if src.Order != "" && src.Order != AutoColumnsOrderDocument {
+		return fmt.Sprintf("%s.order %q must be document", scope, src.Order)
+	}
+	if src.Order != "" && src.From != AutoColumnsFromFirstRowKeys {
+		return fmt.Sprintf("%s.order only applies to from firstRowKeys", scope)
 	}
 	if len(src.PinFirst) > MaxAutoColumnsListEntries {
 		return fmt.Sprintf("%s.pinFirst has %d keys (max %d)", scope, len(src.PinFirst), MaxAutoColumnsListEntries)
@@ -192,6 +217,10 @@ func ValidateSectionAutoColumns(sec SectionSpec) string {
 			return msg
 		}
 	}
+	if ac.usesDocumentOrder() && ((sec.ArrayPath == "" && sec.SingleObjectPath == "") || PathHasFanOut(sec.ArrayPath) ||
+		strings.Contains(sec.ArrayPath, "[") || strings.Contains(sec.SingleObjectPath, "[")) {
+		return "autoColumns.order document requires a plain arrayPath or singleObjectPath (no [*] fan-out or [n] index)"
+	}
 	if len(ac.LabelsPath) > 256 {
 		return "autoColumns.labelsPath must be <= 256 chars"
 	}
@@ -259,20 +288,51 @@ func autoColumnsRowKeys(row map[string]any, ex *AutoColumnsExclude) []string {
 	return keys
 }
 
+// autoColumnsDocumentKeys keeps the document-order keys `ordered` that the row has, first occurrence only, after
+// `exclude`, at most MaxAutoColumnsRowKeys of them. It returns nil when ordered is empty, so the caller sorts.
+func autoColumnsDocumentKeys(row map[string]any, ordered []string, ex *AutoColumnsExclude) []string {
+	if len(ordered) == 0 {
+		return nil
+	}
+	keys := make([]string, 0, minInt(len(ordered), MaxAutoColumnsRowKeys))
+	seen := make(map[string]bool, len(ordered))
+	for _, k := range ordered {
+		if len(keys) >= MaxAutoColumnsRowKeys {
+			break
+		}
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		if _, has := row[k]; has && !autoColumnsExcluded(k, ex) {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
 // resolveAutoColumnKeys returns the ordered candidate keys of one key source, before `maxCols`:
-//   - firstRowKeys: the first row's keys, sorted;
+//   - firstRowKeys: the first row's keys, sorted (`order: document`: in source order when docKeys traces the row);
 //   - unionKeysFirstN: the keys of the first `firstN` rows in first-seen order, each row's keys visited sorted;
 //   - labels: the keys of the labels map that the first row has, sorted.
 //
-// `pinFirst` keys that are candidates then move to the front, in pinFirst order.
-func resolveAutoColumnKeys(src AutoColumnsKeySource, rows []map[string]any, labels map[string]any) []string {
+// `pinFirst` keys that are candidates then move to the front, in pinFirst order. docKeys may be nil.
+func resolveAutoColumnKeys(src AutoColumnsKeySource, rows []map[string]any, labels map[string]any, docKeys func(map[string]any) []string) []string {
 	if len(rows) == 0 {
 		return nil
 	}
 	var keys []string
 	switch src.From {
 	case AutoColumnsFromFirstRowKeys:
-		keys = autoColumnsRowKeys(rows[0], src.Exclude)
+		traced := false
+		if src.Order == AutoColumnsOrderDocument && docKeys != nil {
+			if ordered := docKeys(rows[0]); len(ordered) > 0 {
+				keys, traced = autoColumnsDocumentKeys(rows[0], ordered, src.Exclude), true
+			}
+		}
+		if !traced {
+			keys = autoColumnsRowKeys(rows[0], src.Exclude)
+		}
 	case AutoColumnsFromUnionKeysFirstN:
 		n := src.FirstN
 		if n <= 0 {
@@ -336,6 +396,30 @@ func autoColumnsPlain(v any, maxChars int) string {
 	return s
 }
 
+// autoColumnsSourceKeyOrder returns row's keys in source order for `order: document`: the `singleObjectPath` object,
+// or the `arrayPath` element that is row itself (map identity, so a filtered or sorted row still traces; a rebuilt
+// row does not). orderedKeys reads the raw body (kvTable key order) and falls back to sorted keys. nil when the
+// row is not an element of the section's source array.
+func autoColumnsSourceKeyOrder(sec SectionSpec, rootObj, row map[string]any, orderedKeys func(string) []string) []string {
+	if orderedKeys == nil || row == nil {
+		return nil
+	}
+	if sec.SingleObjectPath != "" {
+		return orderedKeys(sec.SingleObjectPath)
+	}
+	if sec.ArrayPath == "" || strings.Contains(sec.ArrayPath, "[") {
+		return nil
+	}
+	arr, _ := GetByDotPath(rootObj, sec.ArrayPath).([]any)
+	want := reflect.ValueOf(row).UnsafePointer()
+	for i := 0; i < len(arr) && i < MaxCollectionItems; i++ {
+		if m, ok := arr[i].(map[string]any); ok && reflect.ValueOf(m).UnsafePointer() == want {
+			return orderedKeys(sec.ArrayPath + "." + strconv.Itoa(i))
+		}
+	}
+	return nil
+}
+
 // autoColumnsTable is the resolved column set of one section.
 type autoColumnsTable struct {
 	keys    []string
@@ -343,15 +427,16 @@ type autoColumnsTable struct {
 }
 
 // resolveAutoColumns picks the columns of an autoColumns section from its rows (after filter, dedupe and sort)
-// and the root object (labels map).
-func resolveAutoColumns(ac *AutoColumnsSpec, rows []map[string]any, rootObj map[string]any) autoColumnsTable {
+// and the root object (labels map). docKeys (nil unless `order: document` is used) returns a row's keys in source
+// order, or nil when the row cannot be traced to the raw body.
+func resolveAutoColumns(ac *AutoColumnsSpec, rows []map[string]any, rootObj map[string]any, docKeys func(map[string]any) []string) autoColumnsTable {
 	var labels map[string]any
 	if ac.LabelsPath != "" {
 		labels, _ = GetByDotPath(rootObj, ac.LabelsPath).(map[string]any)
 	}
-	keys := resolveAutoColumnKeys(ac.primarySource(), rows, labels)
+	keys := resolveAutoColumnKeys(ac.primarySource(), rows, labels, docKeys)
 	if len(keys) == 0 && ac.Fallback != nil {
-		keys = resolveAutoColumnKeys(*ac.Fallback, rows, labels)
+		keys = resolveAutoColumnKeys(*ac.Fallback, rows, labels, docKeys)
 	}
 	maxCols := ac.MaxCols
 	if maxCols <= 0 {

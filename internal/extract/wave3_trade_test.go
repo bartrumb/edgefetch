@@ -96,12 +96,12 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 		}
 	}
 
-	// #271 usitc-hts routes
+	// #271 usitc-hts routes (shared dslV2 spec since DSL v2 batch 21)
 	hts := byID["usitc-hts"]
-	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/search?keyword=bicycle"); !ok || tm.ExtractMode() != "usitc_hts_json" {
+	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/search?keyword=bicycle"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("usitc-hts search route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false"); !ok || tm.ExtractMode() != "usitc_hts_json" {
+	if tm, ok := wave3TradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("usitc-hts exportList route failed: ok=%v tm=%+v", ok, tm)
 	}
 

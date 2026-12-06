@@ -11,6 +11,591 @@ exampleUrls:
   - "https://hts.usitc.gov/reststop/search?keyword=bicycle"
   - "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false"
 
+# Was legacy/usitc_hts_json (DSL v2 batch 21). One spec shared by the three twin routes (P35). The guard mirrors
+# waveCommonIsJSONError with the wave3 trade options (status fail words, short `message`/`detail` error text). Rows come
+# from a root array, else the first non-empty `results`, `items`, `hts` or `data` array; the title reads the request
+# URL's `keyword`, or `from`/`to`, like legacy.
+dsl: 2
+dslV2:
+  defaults:
+    source: {kind: json}
+    guard:
+      rejectWhen:
+      - any:
+        - {field: error, op: truthy, fieldTypes: [string, bool]}
+        - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errors, op: truthy, fieldTypes: [string, bool]}
+        - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+        - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+        - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+        - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+        - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+        - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+        - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+      - any:
+        - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+        - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: fault, op: truthy, fieldTypes: [string, bool]}
+        - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: exception, op: truthy, fieldTypes: [string, bool]}
+        - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+      - any:
+        - {field: error_code, op: gte, num: 400}
+        - {field: statusCode, op: gte, num: 400}
+        - {field: status_code, op: gte, num: 400}
+        - {field: HTTP_status_code, op: gte, num: 400}
+        - {field: status-code, op: gte, num: 400}
+        - {field: status, op: gte, num: 400}
+        - {field: code, op: gte, num: 400}
+        - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+        - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+        - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
+      - any:
+        - {field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
+        - {field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
+        - {field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$'}
+      - all:
+        - {field: '.', op: lenLte, num: 4}
+        - any:
+          - {field: message, op: contains, value: 'not found', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'unauthorized', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'invalid', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'forbidden', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'api key', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'access token', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'rate limit', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'does not exist', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'no http resource', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'notauthenticated', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'login required', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'authentication', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'missing', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'security parameters', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: message, op: contains, value: 'subscription key', ignoreCase: true, fieldTypes: [string, number, bool]}
+      - all:
+        - {field: '.', op: lenLte, num: 4}
+        - any:
+          - {field: detail, op: contains, value: 'not found', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'unauthorized', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'invalid', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'forbidden', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'api key', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'access token', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'rate limit', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'does not exist', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'no http resource', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'notauthenticated', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'login required', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'authentication', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'missing', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'security parameters', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: detail, op: contains, value: 'subscription key', ignoreCase: true, fieldTypes: [string, number, bool]}
+      - all:
+        - {field: '.', op: lenLte, num: 4}
+        - any:
+          - {field: Message, op: contains, value: 'not found', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'unauthorized', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'invalid', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'forbidden', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'api key', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'access token', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'rate limit', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'does not exist', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'no http resource', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'notauthenticated', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'login required', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'authentication', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'missing', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'security parameters', ignoreCase: true, fieldTypes: [string, number, bool]}
+          - {field: Message, op: contains, value: 'subscription key', ignoreCase: true, fieldTypes: [string, number, bool]}
+  variants:
+  - when:
+      condition: {field: '.', op: lenGte, num: 1, fieldTypes: [array]}
+    extract:
+      source: {kind: json, json: {wrapRootArrayAs: items}}
+      vars:
+        kw: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?keyword=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 80}]}
+        from: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?from=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        to: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?to=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        toDiff: {coalesceVars: [to], steps: [{op: when, when: {op: notEquals, valueVar: from}, else: ''}]}
+        tKw: {template: 'USITC HTS Search: {kw}', whenVars: [kw]}
+        tRange: {template: 'USITC HTS Range: {from} to {toDiff}', whenVars: [from, toDiff]}
+        tHead: {template: 'USITC HTS Heading: {from}', whenVars: [from]}
+        title: {coalesceVars: [tKw, tRange, tHead], default: USITC Harmonized Tariff Schedule}
+        nItems: {lenOf: items}
+      emit:
+        titleTemplate: '{title}'
+        bullets:
+        - {label: Returned, template: '{_returned} of {_total} tariff lines'}
+        sections:
+        - heading: Tariff Lines
+          arrayPath: items
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: keep
+          failIfEmptyRows: true
+          itemVars:
+            htsno: {paths: [htsno], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 32}]}
+            desc: {paths: [description], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 240}]}
+            keep: {coalesceVars: [htsno, desc]}
+            indent: {paths: [indent], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 8}]}
+            general: {paths: [general], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            special: {paths: [special], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 140}]}
+            other: {paths: [other], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            ad1: {paths: [additionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            ad2: {paths: [addiitionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            add: {coalesceVars: [ad1, ad2]}
+            units:
+              paths: [units]
+              each: {paths: [_value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 24}]}
+              join: "\n"
+            fn:
+              paths: [footnotes]
+              each: {template: '{fCols}: {fVal}', whenVars: [fCols, fVal], fallbackVar: fVal}
+              eachVars:
+                fVal: {paths: [value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 160}]}
+                # Element vars cannot nest `each`: a var-level join over the columns array. Blank labels (legacy skipped
+                # them) leave empty `/` segments, removed by three bounded passes; then the whole is plain-sanitized.
+                fCols:
+                  paths: [columns]
+                  pathTypes: [array]
+                  join: /
+                  steps:
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '^[\s\x{85}\x{A0}\p{Z}]*/|/[\s\x{85}\x{A0}\p{Z}]*$', to: ''}
+                  - {op: plainField, maxChars: 200}
+              limit: 4
+              join: '; '
+            addPart: {template: 'Additional: {add}', whenVars: [add]}
+            fnOrAdd: {coalesceVars: [fn, addPart]}
+            notes: {template: '{fn}; {addPart}', whenVars: [fn, addPart], fallbackVar: fnOrAdd}
+            cH: {coalesceVars: [htsno], default: '-', markdownFormatted: true}
+            cD: {coalesceVars: [desc], default: '-', markdownFormatted: true}
+            cG: {coalesceVars: [general], default: '-', markdownFormatted: true}
+            cS: {coalesceVars: [special], default: '-', markdownFormatted: true}
+            cO: {coalesceVars: [other], default: '-', markdownFormatted: true}
+            cN: {coalesceVars: [notes], default: '-', markdownFormatted: true}
+          columns:
+          - {header: HTS No., template: '{cH}'}
+          - {header: Description, template: '{cD}'}
+          - {header: General, template: '{cG}'}
+          - {header: Special, template: '{cS}'}
+          - {header: Other, template: '{cO}'}
+          - {header: Footnotes / Sec. 301, template: '{cN}'}
+          keepEmptyRecordFields: true
+          recordFields:
+            source: usitc-hts
+            htsno: '{htsno}'
+            description: '{desc}'
+            indent: '{indent}'
+            units: '{units}'
+            general: '{general}'
+            special: '{special}'
+            other: '{other}'
+            footnotes: '{notes}'
+            additionalDuties: '{add}'
+          recordTypes:
+            indent: {type: string, omitEmpty: true}
+            units: {type: array, sep: "\n", omitEmpty: true}
+            general: {type: string, omitEmpty: true}
+            special: {type: string, omitEmpty: true}
+            other: {type: string, omitEmpty: true}
+            footnotes: {type: string, omitEmpty: true}
+            additionalDuties: {type: string, omitEmpty: true}
+        pagination: {totalVar: nItems, cursorMode: offset}
+
+  - when:
+      condition: {field: results, op: lenGte, num: 1, fieldTypes: [array]}
+    extract:
+      vars:
+        kw: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?keyword=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 80}]}
+        from: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?from=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        to: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?to=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        toDiff: {coalesceVars: [to], steps: [{op: when, when: {op: notEquals, valueVar: from}, else: ''}]}
+        tKw: {template: 'USITC HTS Search: {kw}', whenVars: [kw]}
+        tRange: {template: 'USITC HTS Range: {from} to {toDiff}', whenVars: [from, toDiff]}
+        tHead: {template: 'USITC HTS Heading: {from}', whenVars: [from]}
+        title: {coalesceVars: [tKw, tRange, tHead], default: USITC Harmonized Tariff Schedule}
+        nItems: {lenOf: results}
+      emit:
+        titleTemplate: '{title}'
+        bullets:
+        - {label: Returned, template: '{_returned} of {_total} tariff lines'}
+        sections:
+        - heading: Tariff Lines
+          arrayPath: results
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: keep
+          failIfEmptyRows: true
+          itemVars:
+            htsno: {paths: [htsno], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 32}]}
+            desc: {paths: [description], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 240}]}
+            keep: {coalesceVars: [htsno, desc]}
+            indent: {paths: [indent], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 8}]}
+            general: {paths: [general], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            special: {paths: [special], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 140}]}
+            other: {paths: [other], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            ad1: {paths: [additionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            ad2: {paths: [addiitionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            add: {coalesceVars: [ad1, ad2]}
+            units:
+              paths: [units]
+              each: {paths: [_value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 24}]}
+              join: "\n"
+            fn:
+              paths: [footnotes]
+              each: {template: '{fCols}: {fVal}', whenVars: [fCols, fVal], fallbackVar: fVal}
+              eachVars:
+                fVal: {paths: [value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 160}]}
+                # Element vars cannot nest `each`: a var-level join over the columns array. Blank labels (legacy skipped
+                # them) leave empty `/` segments, removed by three bounded passes; then the whole is plain-sanitized.
+                fCols:
+                  paths: [columns]
+                  pathTypes: [array]
+                  join: /
+                  steps:
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '^[\s\x{85}\x{A0}\p{Z}]*/|/[\s\x{85}\x{A0}\p{Z}]*$', to: ''}
+                  - {op: plainField, maxChars: 200}
+              limit: 4
+              join: '; '
+            addPart: {template: 'Additional: {add}', whenVars: [add]}
+            fnOrAdd: {coalesceVars: [fn, addPart]}
+            notes: {template: '{fn}; {addPart}', whenVars: [fn, addPart], fallbackVar: fnOrAdd}
+            cH: {coalesceVars: [htsno], default: '-', markdownFormatted: true}
+            cD: {coalesceVars: [desc], default: '-', markdownFormatted: true}
+            cG: {coalesceVars: [general], default: '-', markdownFormatted: true}
+            cS: {coalesceVars: [special], default: '-', markdownFormatted: true}
+            cO: {coalesceVars: [other], default: '-', markdownFormatted: true}
+            cN: {coalesceVars: [notes], default: '-', markdownFormatted: true}
+          columns:
+          - {header: HTS No., template: '{cH}'}
+          - {header: Description, template: '{cD}'}
+          - {header: General, template: '{cG}'}
+          - {header: Special, template: '{cS}'}
+          - {header: Other, template: '{cO}'}
+          - {header: Footnotes / Sec. 301, template: '{cN}'}
+          keepEmptyRecordFields: true
+          recordFields:
+            source: usitc-hts
+            htsno: '{htsno}'
+            description: '{desc}'
+            indent: '{indent}'
+            units: '{units}'
+            general: '{general}'
+            special: '{special}'
+            other: '{other}'
+            footnotes: '{notes}'
+            additionalDuties: '{add}'
+          recordTypes:
+            indent: {type: string, omitEmpty: true}
+            units: {type: array, sep: "\n", omitEmpty: true}
+            general: {type: string, omitEmpty: true}
+            special: {type: string, omitEmpty: true}
+            other: {type: string, omitEmpty: true}
+            footnotes: {type: string, omitEmpty: true}
+            additionalDuties: {type: string, omitEmpty: true}
+        pagination: {totalVar: nItems, cursorMode: offset}
+
+  - when:
+      condition: {field: items, op: lenGte, num: 1, fieldTypes: [array]}
+    extract:
+      vars:
+        kw: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?keyword=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 80}]}
+        from: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?from=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        to: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?to=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        toDiff: {coalesceVars: [to], steps: [{op: when, when: {op: notEquals, valueVar: from}, else: ''}]}
+        tKw: {template: 'USITC HTS Search: {kw}', whenVars: [kw]}
+        tRange: {template: 'USITC HTS Range: {from} to {toDiff}', whenVars: [from, toDiff]}
+        tHead: {template: 'USITC HTS Heading: {from}', whenVars: [from]}
+        title: {coalesceVars: [tKw, tRange, tHead], default: USITC Harmonized Tariff Schedule}
+        nItems: {lenOf: items}
+      emit:
+        titleTemplate: '{title}'
+        bullets:
+        - {label: Returned, template: '{_returned} of {_total} tariff lines'}
+        sections:
+        - heading: Tariff Lines
+          arrayPath: items
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: keep
+          failIfEmptyRows: true
+          itemVars:
+            htsno: {paths: [htsno], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 32}]}
+            desc: {paths: [description], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 240}]}
+            keep: {coalesceVars: [htsno, desc]}
+            indent: {paths: [indent], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 8}]}
+            general: {paths: [general], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            special: {paths: [special], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 140}]}
+            other: {paths: [other], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            ad1: {paths: [additionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            ad2: {paths: [addiitionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            add: {coalesceVars: [ad1, ad2]}
+            units:
+              paths: [units]
+              each: {paths: [_value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 24}]}
+              join: "\n"
+            fn:
+              paths: [footnotes]
+              each: {template: '{fCols}: {fVal}', whenVars: [fCols, fVal], fallbackVar: fVal}
+              eachVars:
+                fVal: {paths: [value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 160}]}
+                # Element vars cannot nest `each`: a var-level join over the columns array. Blank labels (legacy skipped
+                # them) leave empty `/` segments, removed by three bounded passes; then the whole is plain-sanitized.
+                fCols:
+                  paths: [columns]
+                  pathTypes: [array]
+                  join: /
+                  steps:
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '^[\s\x{85}\x{A0}\p{Z}]*/|/[\s\x{85}\x{A0}\p{Z}]*$', to: ''}
+                  - {op: plainField, maxChars: 200}
+              limit: 4
+              join: '; '
+            addPart: {template: 'Additional: {add}', whenVars: [add]}
+            fnOrAdd: {coalesceVars: [fn, addPart]}
+            notes: {template: '{fn}; {addPart}', whenVars: [fn, addPart], fallbackVar: fnOrAdd}
+            cH: {coalesceVars: [htsno], default: '-', markdownFormatted: true}
+            cD: {coalesceVars: [desc], default: '-', markdownFormatted: true}
+            cG: {coalesceVars: [general], default: '-', markdownFormatted: true}
+            cS: {coalesceVars: [special], default: '-', markdownFormatted: true}
+            cO: {coalesceVars: [other], default: '-', markdownFormatted: true}
+            cN: {coalesceVars: [notes], default: '-', markdownFormatted: true}
+          columns:
+          - {header: HTS No., template: '{cH}'}
+          - {header: Description, template: '{cD}'}
+          - {header: General, template: '{cG}'}
+          - {header: Special, template: '{cS}'}
+          - {header: Other, template: '{cO}'}
+          - {header: Footnotes / Sec. 301, template: '{cN}'}
+          keepEmptyRecordFields: true
+          recordFields:
+            source: usitc-hts
+            htsno: '{htsno}'
+            description: '{desc}'
+            indent: '{indent}'
+            units: '{units}'
+            general: '{general}'
+            special: '{special}'
+            other: '{other}'
+            footnotes: '{notes}'
+            additionalDuties: '{add}'
+          recordTypes:
+            indent: {type: string, omitEmpty: true}
+            units: {type: array, sep: "\n", omitEmpty: true}
+            general: {type: string, omitEmpty: true}
+            special: {type: string, omitEmpty: true}
+            other: {type: string, omitEmpty: true}
+            footnotes: {type: string, omitEmpty: true}
+            additionalDuties: {type: string, omitEmpty: true}
+        pagination: {totalVar: nItems, cursorMode: offset}
+
+  - when:
+      condition: {field: hts, op: lenGte, num: 1, fieldTypes: [array]}
+    extract:
+      vars:
+        kw: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?keyword=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 80}]}
+        from: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?from=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        to: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?to=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        toDiff: {coalesceVars: [to], steps: [{op: when, when: {op: notEquals, valueVar: from}, else: ''}]}
+        tKw: {template: 'USITC HTS Search: {kw}', whenVars: [kw]}
+        tRange: {template: 'USITC HTS Range: {from} to {toDiff}', whenVars: [from, toDiff]}
+        tHead: {template: 'USITC HTS Heading: {from}', whenVars: [from]}
+        title: {coalesceVars: [tKw, tRange, tHead], default: USITC Harmonized Tariff Schedule}
+        nItems: {lenOf: hts}
+      emit:
+        titleTemplate: '{title}'
+        bullets:
+        - {label: Returned, template: '{_returned} of {_total} tariff lines'}
+        sections:
+        - heading: Tariff Lines
+          arrayPath: hts
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: keep
+          failIfEmptyRows: true
+          itemVars:
+            htsno: {paths: [htsno], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 32}]}
+            desc: {paths: [description], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 240}]}
+            keep: {coalesceVars: [htsno, desc]}
+            indent: {paths: [indent], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 8}]}
+            general: {paths: [general], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            special: {paths: [special], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 140}]}
+            other: {paths: [other], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            ad1: {paths: [additionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            ad2: {paths: [addiitionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            add: {coalesceVars: [ad1, ad2]}
+            units:
+              paths: [units]
+              each: {paths: [_value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 24}]}
+              join: "\n"
+            fn:
+              paths: [footnotes]
+              each: {template: '{fCols}: {fVal}', whenVars: [fCols, fVal], fallbackVar: fVal}
+              eachVars:
+                fVal: {paths: [value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 160}]}
+                # Element vars cannot nest `each`: a var-level join over the columns array. Blank labels (legacy skipped
+                # them) leave empty `/` segments, removed by three bounded passes; then the whole is plain-sanitized.
+                fCols:
+                  paths: [columns]
+                  pathTypes: [array]
+                  join: /
+                  steps:
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '^[\s\x{85}\x{A0}\p{Z}]*/|/[\s\x{85}\x{A0}\p{Z}]*$', to: ''}
+                  - {op: plainField, maxChars: 200}
+              limit: 4
+              join: '; '
+            addPart: {template: 'Additional: {add}', whenVars: [add]}
+            fnOrAdd: {coalesceVars: [fn, addPart]}
+            notes: {template: '{fn}; {addPart}', whenVars: [fn, addPart], fallbackVar: fnOrAdd}
+            cH: {coalesceVars: [htsno], default: '-', markdownFormatted: true}
+            cD: {coalesceVars: [desc], default: '-', markdownFormatted: true}
+            cG: {coalesceVars: [general], default: '-', markdownFormatted: true}
+            cS: {coalesceVars: [special], default: '-', markdownFormatted: true}
+            cO: {coalesceVars: [other], default: '-', markdownFormatted: true}
+            cN: {coalesceVars: [notes], default: '-', markdownFormatted: true}
+          columns:
+          - {header: HTS No., template: '{cH}'}
+          - {header: Description, template: '{cD}'}
+          - {header: General, template: '{cG}'}
+          - {header: Special, template: '{cS}'}
+          - {header: Other, template: '{cO}'}
+          - {header: Footnotes / Sec. 301, template: '{cN}'}
+          keepEmptyRecordFields: true
+          recordFields:
+            source: usitc-hts
+            htsno: '{htsno}'
+            description: '{desc}'
+            indent: '{indent}'
+            units: '{units}'
+            general: '{general}'
+            special: '{special}'
+            other: '{other}'
+            footnotes: '{notes}'
+            additionalDuties: '{add}'
+          recordTypes:
+            indent: {type: string, omitEmpty: true}
+            units: {type: array, sep: "\n", omitEmpty: true}
+            general: {type: string, omitEmpty: true}
+            special: {type: string, omitEmpty: true}
+            other: {type: string, omitEmpty: true}
+            footnotes: {type: string, omitEmpty: true}
+            additionalDuties: {type: string, omitEmpty: true}
+        pagination: {totalVar: nItems, cursorMode: offset}
+
+  - when:
+      condition: {field: data, op: lenGte, num: 1, fieldTypes: [array]}
+    extract:
+      vars:
+        kw: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?keyword=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 80}]}
+        from: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?from=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        to: {template: '{requestUrl}', steps: [{op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?to=([^&#]*)'}, {op: urlDecode}, {op: plainField, maxChars: 32}]}
+        toDiff: {coalesceVars: [to], steps: [{op: when, when: {op: notEquals, valueVar: from}, else: ''}]}
+        tKw: {template: 'USITC HTS Search: {kw}', whenVars: [kw]}
+        tRange: {template: 'USITC HTS Range: {from} to {toDiff}', whenVars: [from, toDiff]}
+        tHead: {template: 'USITC HTS Heading: {from}', whenVars: [from]}
+        title: {coalesceVars: [tKw, tRange, tHead], default: USITC Harmonized Tariff Schedule}
+        nItems: {lenOf: data}
+      emit:
+        titleTemplate: '{title}'
+        bullets:
+        - {label: Returned, template: '{_returned} of {_total} tariff lines'}
+        sections:
+        - heading: Tariff Lines
+          arrayPath: data
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: keep
+          failIfEmptyRows: true
+          itemVars:
+            htsno: {paths: [htsno], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 32}]}
+            desc: {paths: [description], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 240}]}
+            keep: {coalesceVars: [htsno, desc]}
+            indent: {paths: [indent], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 8}]}
+            general: {paths: [general], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            special: {paths: [special], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 140}]}
+            other: {paths: [other], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 80}]}
+            ad1: {paths: [additionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            ad2: {paths: [addiitionalDuties], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 120}]}
+            add: {coalesceVars: [ad1, ad2]}
+            units:
+              paths: [units]
+              each: {paths: [_value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 24}]}
+              join: "\n"
+            fn:
+              paths: [footnotes]
+              each: {template: '{fCols}: {fVal}', whenVars: [fCols, fVal], fallbackVar: fVal}
+              eachVars:
+                fVal: {paths: [value], pathTypes: [string, number, bool], format: raw_scalar, steps: [{op: plainField, maxChars: 160}]}
+                # Element vars cannot nest `each`: a var-level join over the columns array. Blank labels (legacy skipped
+                # them) leave empty `/` segments, removed by three bounded passes; then the whole is plain-sanitized.
+                fCols:
+                  paths: [columns]
+                  pathTypes: [array]
+                  join: /
+                  steps:
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '/[\s\x{85}\x{A0}\p{Z}]*/', to: /}
+                  - {op: regex, mode: replace, pattern: '^[\s\x{85}\x{A0}\p{Z}]*/|/[\s\x{85}\x{A0}\p{Z}]*$', to: ''}
+                  - {op: plainField, maxChars: 200}
+              limit: 4
+              join: '; '
+            addPart: {template: 'Additional: {add}', whenVars: [add]}
+            fnOrAdd: {coalesceVars: [fn, addPart]}
+            notes: {template: '{fn}; {addPart}', whenVars: [fn, addPart], fallbackVar: fnOrAdd}
+            cH: {coalesceVars: [htsno], default: '-', markdownFormatted: true}
+            cD: {coalesceVars: [desc], default: '-', markdownFormatted: true}
+            cG: {coalesceVars: [general], default: '-', markdownFormatted: true}
+            cS: {coalesceVars: [special], default: '-', markdownFormatted: true}
+            cO: {coalesceVars: [other], default: '-', markdownFormatted: true}
+            cN: {coalesceVars: [notes], default: '-', markdownFormatted: true}
+          columns:
+          - {header: HTS No., template: '{cH}'}
+          - {header: Description, template: '{cD}'}
+          - {header: General, template: '{cG}'}
+          - {header: Special, template: '{cS}'}
+          - {header: Other, template: '{cO}'}
+          - {header: Footnotes / Sec. 301, template: '{cN}'}
+          keepEmptyRecordFields: true
+          recordFields:
+            source: usitc-hts
+            htsno: '{htsno}'
+            description: '{desc}'
+            indent: '{indent}'
+            units: '{units}'
+            general: '{general}'
+            special: '{special}'
+            other: '{other}'
+            footnotes: '{notes}'
+            additionalDuties: '{add}'
+          recordTypes:
+            indent: {type: string, omitEmpty: true}
+            units: {type: array, sep: "\n", omitEmpty: true}
+            general: {type: string, omitEmpty: true}
+            special: {type: string, omitEmpty: true}
+            other: {type: string, omitEmpty: true}
+            footnotes: {type: string, omitEmpty: true}
+            additionalDuties: {type: string, omitEmpty: true}
+        pagination: {totalVar: nItems, cursorMode: offset}
+
 routes:
   - match:
       hosts:
@@ -28,8 +613,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/usitc_hts_json
-    justification: "Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures."
 
   - match:
       hosts:
@@ -58,8 +641,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/usitc_hts_json
-    justification: "Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures."
 
   - match:
       hosts:
@@ -74,8 +655,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/usitc_hts_json
-    justification: "Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures."
 
 htmlRoutes:
   - id: usitc-hts

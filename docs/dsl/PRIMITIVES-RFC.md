@@ -1824,6 +1824,98 @@ New classes, all from synthetic inputs and none from production traces:
 - **`usgs_water_json`** (OGC route) is classified `already-expressible`. It has four layouts: features, collections, single collection, and NWIS-on-OGC-host. Its generic error check also differs from `rejectJsonError`: no `< 600` bound, `errorCode` instead of `fault`/`exception`/`ok`, and any `status ≥ 400`. It needs an exact `rejectWhen` rewrite and was out of scope for the remaining time.
 - **`bike_index_json`** (3 routes) and **`igdb_json`** (per-item guard plus single-vs-multi layout) are next in line.
 
+### Batch 22: kept-row ordinals (`rowNumberVar`, a P20 extension)
+
+> **Implemented** (batch 22). Three entry points, 6 twin routes, and one primitive extension. Distinct Go entry points 450 → 447. Combined pure-data routes 560 → 566 of 1,121 (49.96% → 50.49%); CI `--min-pure-data-pct=50.4`. The target was 570; see "Not migrated" below for why the batch stops at 566.
+
+The recipe is the same as batch 21:
+- legacy goldens committed first;
+- `TestDSLV2MigrationGolden` byte-identical;
+- the legacy mode name still dispatches;
+- a `TestMigratedLegacyModeNamesStayCompiledIn` row;
+- the legacy formatter deleted in the same batch.
+
+The batch exists to shrink the Go/WASM legacy surface, so each formatter deletion is part of the change, not a follow-up.
+
+- **`bike_index_json`** (3 routes, P35 top-level spec). A single `bike` record, else the `bikes` search table, else the empty-result note. `formatBikeIndexJSON` and its helpers (`formatBikeIndexBikeRecord`, `normalizeBikeIndexUnixTimestamp`, `extractQueryFromOrigURLWave2b`) are deleted from `wave2b_cycling.go`.
+- **`igdb_json`** (2 routes, P35). A root array, or a lone root object (`asArray`), becomes the `allRows` collection. The `games` collection keeps named, non-error objects, at most 25. Its filter is the wave3 media JSON error check read per element:
+  - error keys;
+  - status codes;
+  - `success` / `status` false;
+  - the short-envelope message phrases.
+
+  Exactly one kept game renders the detail layout; two or more render the "IGDB Games" table. `wave3MediaFormatIGDBJSON` is deleted.
+- **`setlist_fm_json`** (1 route, route-level `dslV2` on api.setlist.fm, next to batch 21's lastfm route).
+  - The guard reuses the lastfm route's wave3 media error vars.
+  - A `setlist` array is the search table (`limitAfterRequire`, an artist or venue required).
+  - Otherwise one setlist is rendered. Its songs come from a two-stage P6 collection: `sets.set` rows whose `song` is an array, then unnested with the set name as a parent field. Songs are numbered by the new `rowNumberVar`.
+  - The route dispatches through `formatAdapterDSLV2HostRouteJSON("setlist-lastfm", "api.setlist.fm", …)`, and `wave3MediaFormatSetlistFmJSON` is deleted. The `setlist_lastfm_html` extractor stays on Go.
+
+#### `rowNumberVar`: the 1-based ordinal of kept section rows
+
+Legacy setlist numbered the songs it kept: a song with no name took no number, and numbering ran across sets. Section rows already had `index1`, but that is the source position, so a skipped song left a gap.
+
+**Closest primitive: P20 `limitAfterRequire`.** P20 already decides which rows are kept (rows that pass `requireItemVar`, up to `limit`). The ordinal is a count of exactly those rows, so it extends P20's row loop rather than being a new primitive:
+- `rowNumberVar: n` on a section sets `n` after `requireItemVar` and the P20 limit pass;
+- it counts across `groupBy` groups;
+- it covers table rows, the `groupBy` item list, `itemBlockTemplate` and `itemTemplate`.
+
+It is set after `itemVars` are evaluated, so columns, templates and `recordFields` can read it, but `itemVars` cannot. That keeps it a pure output of the keep decision, not an input to it.
+
+A new P6 "numbered unnest" was rejected. Numbering at the collection stage would count source rows before the section's keep rule, which is the gap legacy avoided.
+
+- **Bounds:**
+  - The name is 1..`MaxRowNumberVarLen` (64) letters, digits or underscores, not starting with a digit.
+  - It cannot be `index1`, the section's `requireItemVar`, or an `itemVars` key.
+  - It requires `columns`, `itemTemplate` or `itemBlockTemplate`, and is rejected with `autoColumns`.
+  - The ordinal never exceeds the kept-row count, which is bounded by `MaxCollectionItems`.
+- **Validation:**
+  - Go: `dsl.ValidateRowNumberVar`, called from `dsl_v2_runtime.go`.
+  - Hub: `validateRowNumberVarV2`, plus the schema property pattern `^[A-Za-z_][A-Za-z0-9_]{0,63}$`.
+  - Both share `RowNumberVarErrName` / `RowNumberVarErrRender` and ten cases in `listing_primitives_validation_cases.json`. `adapter-dsl-listing-primitives.test.ts` pins the two error strings and `MaxRowNumberVarLen`.
+- **Tests:**
+  - `TestRowNumberVarCountsKeptRows` and `TestRowNumberVarTemplates`.
+  - `FuzzDSLRowNumberVar`, over arbitrary JSON, limits and `limitAfterRequire`. Every generated section must validate, record `i` must carry ordinal `i+1` (no gaps, no duplicates), and records stay within the collection cap (46 s locally, clean).
+
+#### Extension points
+
+- **A different start or step** (0-based, or counting down) would be a `rowNumberStart` / `rowNumberStep` pair on the same section. Prefer `math` on `{n}` in the template unless a route needs the value in records.
+- **Per-group ordinals** (restart at each `groupBy` group) would be a `rowNumberScope: group` option. Today the count runs across groups because the only consumer (setlist) numbers across sets.
+- **Ordinals visible to `itemVars`** would need the keep decision to move before item-var evaluation, which changes P20's contract. Do not do this without a route that needs it.
+
+**Spec-writing findings** (no runtime change):
+- **Collections are stored into the root object.** A spec reading the root as `"."` (for example the wave3 short-envelope check `{ field: ".", op: lenLte, num: 5 }`) sees one extra key per collection. IGDB's lone-object variant allows 6 keys when `allRows` is present. Setlist's single-setlist variant re-declares the lastfm envelope vars with `lenLte 7` for its `setRows` / `songs` collections. Without that, a 5-key error envelope with collections slipped through (1 payload in the differential).
+- **Empty record fields.** `keepEmptyRecordFields: true` plus per-field `recordTypes … omitEmpty: true` reproduces legacy records that always carry some keys (`id`, `artist`) and omit others when empty.
+- **Script-scheme values are cleared at emit time, after templating.** A title template that begins with a `javascript:` artist (`"{artist} at {venue}"`) is cleared as a whole, so the document has no title and rejects. This belongs to the accepted "stricter `javascript:`" class.
+
+**Differentials** (throwaway, ≥ 20,000 payloads per entry point, never committed; the old tree was a pre-migration archive of this branch).
+- **bike_index_json:** 24,000 payloads, 15,913 identical.
+- **igdb_json:** 24,000 payloads, 16,870 identical.
+- **setlist_fm_json:** 22,000 payloads, 17,697 identical.
+
+None left an unclassified mismatch. Accepted classes:
+- stricter `javascript:` dropping (igdb 3,595; setlist 1,117 plus 132 whole-title clears);
+- URL canonicalization and unsafe-URL drops (igdb 3,202; setlist 705);
+- kept entities in the H1;
+- the `](` neutralizer;
+- the batch 21 empty bullets block (bike 7, igdb 120).
+
+New classes, all from synthetic inputs:
+- **IGDB:**
+  - names that are empty only after entity decoding (part of the 205 entity cases);
+  - the per-item message check reads the raw string, so a phrase split by markup, or past 240 characters, is still caught (5).
+- **Setlist:**
+  - **Empty-artist setlist** (1,505): legacy emitted an empty `# ` H1 when there was no artist and no venue; the DSL has no title and rejects.
+  - **Artist-less venue title** (844): legacy wrote `#  at X` with a double space, the DSL writes `# at X`. The `title` field was already trimmed in both.
+
+A probe of numeric error-key values (`"errorMessages": 1` and similar) matched legacy for igdb and setlist. It found that batch 21's `lastfm_json` route accepts numeric `errorMessages`, `developer-message` or `exception` values, which legacy rejected. This predates batch 22 and is left for a follow-up.
+
+**Not migrated (why 566, not 570).**
+- **`libraries_io_json`** (3 routes) needs a per-row version pick. Each search row chooses the newest stable among that row's `versions[].number`, but P9 sorting exists only on collections; neither `itemVars` nor `each` can sort. Closest primitive: P9 `sort.type: version`. Extension: `sort` / `limit` on an `each` var. Its single-package branch also needs wave2d's same-core pre-release tie-break: bytewise in legacy, tag precedence in P9 (`v8.0.0-alpha.12` vs `8.0.0-beta.1`), which would be a documented class.
+- **`changelog_roadmap_json`** (1 route) uses `normalizeCommunityDate`. That is about 30 Go layouts behind ISO, help-center, ordinal and timezone-abbreviation rewrites. `formatDate.inputLayouts` falls back to the built-in layouts, so it accepts more than legacy. An exact mirror needs regex-gated shapes per layout family.
+- **`vanilla_forums`, `state_legislatures_json`, `hud_user_json`** fan out to two to six sub-formatters each, with HTML-to-Markdown bodies, and are out of scope for one batch.
+- **`deps_dev_json`, `epa_envirofacts_json`, `semantic_scholar_json`** were not attempted. They are 208–290-line multi-endpoint formatters, and the libraries.io finding (per-row sorting) applies to deps.dev's version lists too.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

@@ -216,6 +216,10 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// P35). The mode name stays for the platform twin (`json:small_search`) and packs that still say
 		// `uses: legacy/small_search`.
 		return formatAdapterDSLV2CompanionJSON("small-search", rawBytes, origURL)
+	case "bike_index_json":
+		// DSL v2 batch 22: the three bike-index twin routes inherit one shared pure-data dslV2 spec (P35). The mode
+		// name stays for packs that still say `uses: legacy/bike_index_json`.
+		return formatAdapterDSLV2CompanionJSON("bike-index", rawBytes, origURL)
 	default:
 		return formatWave2bJSONMode(mode, parsed, params, origURL)
 	}

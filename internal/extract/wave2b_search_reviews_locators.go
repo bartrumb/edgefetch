@@ -4,7 +4,6 @@ import (
 	"fmt"
 	stdhtml "html"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +32,7 @@ func isWave2bJSONMode(mode string) bool {
 		"judgeme_reviews",
 		"stamped_loox_junip_reviews",
 		"dealer_locator_pack",
+		// bike_index_json is pure-data dslV2 (DSL v2 batch 22); the name stays for packs.
 		"bike_index_json",
 		"trailforks_api_json",
 		"confluence_public", // runs the confluence-public adapter's dslV2 route (PRIMITIVES-RFC P3)
@@ -80,7 +80,7 @@ func formatWave2bJSONMode(mode string, parsed any, params map[string]string, ori
 		return formatStampedLooxJunipJSON(parsed, origURL)
 	case "dealer_locator_pack":
 		return formatDealerLocatorPackJSON(parsed, origURL)
-	case "bike_index_json", "trailforks_api_json":
+	case "trailforks_api_json":
 		return formatWave2bCyclingJSONMode(mode, parsed, origURL)
 	case "notion_public_site":
 		return formatWave2bHelpCenterJSONMode(mode, parsed, params, origURL)
@@ -205,20 +205,6 @@ func parseFiniteFloatWave2b(v any) (float64, bool) {
 		return 0, false
 	}
 	return f, true
-}
-
-func extractQueryFromOrigURLWave2b(origURL string) string {
-	u, err := url.Parse(strings.TrimSpace(origURL))
-	if err != nil {
-		return ""
-	}
-	q := u.Query()
-	for _, key := range []string{"q", "query", "term", "search", "keyword"} {
-		if val := SanitizeSchemaPlainField(q.Get(key), 200); val != "" {
-			return val
-		}
-	}
-	return ""
 }
 
 func extractNextDataJSONDeclHTML(rawHTML string) string {

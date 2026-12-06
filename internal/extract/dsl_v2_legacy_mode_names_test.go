@@ -74,6 +74,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"courtlistener_v4_json", "public-records/courtlistener", []string{"default.json", "api-court.json", "cluster-citations.json", "docket.json", "opinion-html.json", "opinion-plain.json", "person.json", "search-list.json", "search-empty.json"}, legacyJSONModeViaTwinForTest},
 		// DSL v2 batch 20: the four small-search twin routes (Nosto, Findify, Searchanise, Doofinder) share one spec.
 		{"small_search", "commerce-social/small-search", []string{"default.json", "nosto-search.json", "nosto-data-products.json", "nosto-empty-query.json", "findify-search.json", "searchanise-no-query.json", "doofinder-search.json", "doofinder-v6-many.json"}, formatWave2aJSONModeForTest},
+		// DSL v2 batch 22: the three bike-index twin routes share one spec.
+		{"bike_index_json", "public-records/bike-index", []string{"default.json", "api-bike.json", "search.json", "search-empty.json", "search-many.json"}, formatWave2aJSONModeForTest},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

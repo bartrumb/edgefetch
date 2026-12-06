@@ -1343,6 +1343,13 @@ Throwaway differential: 20,000 synthetic payloads (all three paths, scalar / arr
 
 Throwaway differential: 20,000 synthetic payloads across four request shapes (GTIN, `icecat_id` with and without `gtin`, 8-digit GTIN), with scalar / array / object fields, GTIN lists mixing valid, short, long, full-width and hyphenated codes, `StatusCode` strings (`$1`, `1,000`, `NaN`, ` 0 `), `msg` variants and error keys. 1,051 mismatches (5.3%), all in classes (a) dangerous-scheme values and (b) entity in the H1. With those two inputs removed from the generator: **0 mismatches**. Remaining known edges, not produced by the generator: legacy matched the GTIN query key case-insensitively (any spelling) and took the first value even when blank, from Go's randomized map order; the DSL reads `GTIN` then `gtin`, first non-blank value.
 
+**No primitive touched.** All three routes use existing primitives unchanged, so batch 17 adds no "Extension points" subsection. One pattern recurs: guards cannot read vars, so a check that needs a transformed value (Spotify's plain-field messages, Icecat's `StatusCode` parsing) lives in a `when` var that yields `"1"` or `""`, plus `requireVars`. Write it as `when: { not: true, … }, then: "1", else: ""`. A `then: ""` is read as "no replacement" and keeps the current value.
+
+**Not migrated in batch 17 (left for the next batch):**
+
+- `typeform_json` (`commerce-social/public-forms`, 3 routes, universalEngine). `wave2dSportsFormatTypeformJSON` is also called by the `typeform_html` extractor on the page's `rendererData.form`, so the Go formatter cannot be deleted until that HTML path dispatches to the DSL route as well. The output switches between a per-field table with typed records (`required` bool, `choices` array, `id` omitted when blank) and a single form record whose `id` is kept even when blank; that needs either two gated variants or a records-when-no-rows emit option. Total, returned, truncated and next-cursor follow the kept-field count. It also needs gating variants that reproduce the mode prefilter, so the universal engine cannot claim other JSON.
+- `laserfiche_doc_json` and `opendatasoft_records_json` (round-2 universalEngine twins). Not started. Opendatasoft's ordered object keys should become an option on `objectEntries` (P24) or P1 `objects`, not a new primitive, as planned.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

@@ -228,6 +228,10 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// `source.json.htmlFragments`). The mode name stays so packs that still say `uses: legacy/judgeme_reviews`
 		// keep working.
 		return formatAdapterDSLV2CompanionJSON("judge-me", rawBytes, origURL)
+	case "headless_cms_doc":
+		// DSL v2 batch 19: the six headless-cms-delivery twin routes share one pure-data dslV2 spec. The mode name
+		// stays for the platform twin (`json:headless_cms_doc`) and packs that still say `uses: legacy/headless_cms_doc`.
+		return formatAdapterDSLV2CompanionJSON("headless-cms-delivery", rawBytes, origURL)
 	default:
 		return formatWave2bJSONMode(mode, parsed, params, origURL)
 	}

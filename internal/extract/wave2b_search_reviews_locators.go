@@ -39,6 +39,7 @@ func isWave2bJSONMode(mode string) bool {
 		"vanilla_forums",
 		"status_page_pack",
 		"changelog_roadmap_json",
+		// headless_cms_doc is pure-data dslV2 (DSL v2 batch 19); the name stays for the platform twin and packs.
 		"headless_cms_doc",
 		"hubspot_hubdb_json":
 		return true
@@ -86,7 +87,7 @@ func formatWave2bJSONMode(mode string, parsed any, params map[string]string, ori
 		return formatWave2bHelpCenterJSONMode(mode, parsed, params, origURL)
 	case "vanilla_forums":
 		return formatWave2bCommunityJSONMode(mode, parsed, origURL)
-	case "status_page_pack", "changelog_roadmap_json", "headless_cms_doc", "hubspot_hubdb_json":
+	case "status_page_pack", "changelog_roadmap_json", "hubspot_hubdb_json":
 		return formatWave2bStatusChangelogCMSJSONMode(mode, parsed, origURL)
 	default:
 		return nil, false

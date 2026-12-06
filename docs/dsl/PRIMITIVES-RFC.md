@@ -1567,6 +1567,75 @@ The full generator gave 2,297 twin and 346 HTML mismatches, in these classes:
 - **The `](` neutralizer:** on the HTML path, the second sanitizer pass can now swallow the rest of a table row that starts with `](`.
 - **`messageNumber: null`** (new class, 9): legacy rejected on key presence. The DSL reads a JSON `null` as absent, so it accepts. Real Typeform envelopes never send a null `messageNumber`.
 
+### Batch 19: multi-route jsonMode entry points (`formatDate` `output: isoPassThrough`)
+
+Batch 19 targets routes, not primitives: the jsonMode entry points with the most twin routes go first. Two blockers recur across them, `multi-shape-dispatch` and `date-format`.
+
+- **Multi-shape dispatch needs no new primitive.** `variants` (first match wins) with a `when.condition` built from P3 `fieldTypes`, plus P10 `defaults` for the shared vars and emit, already express a Go shape cascade. Each variant names its own one-row collections (`arrayPaths` + `asArray`) for the shape's fields and metadata objects, so the shared vars read fixed paths (`F.0.title`). P27 `fallbackUnlessVars` and P28 `eachVars` were checked and are not needed for a cascade.
+- **The date blocker is one Go helper, `normalizeISODateWave2a`**, used 45 times across `wave2c_law` and the CMS formatters. It does not reformat ISO values; it validates them and keeps them byte for byte. Only non-ISO inputs are parsed (RFC 3339 / 1123 / 822) and rendered as UTC RFC 3339.
+
+**Closest existing primitive: `formatDate` with `output: isoDateKeepTime` and `layouts`. It was extended with one output name, not replaced.** Neither existing form fits:
+
+- `isoDateKeepTime` re-renders the value. `2024-01-15T10:20:30+0530` and `2024-01-15 10:20` would come back normalized, not as the input bytes.
+- `layouts` picks input families but always formats the result through `output`. It has no rule that says "ISO in, same bytes out; anything else, RFC 3339 out", and no way to reject an ISO-prefixed value that fails every ISO layout instead of falling through to the RFC rows.
+
+A separate op would split one concept across two validators. So `isoPassThrough` is an `output` value inside the existing `DateFormatSpec`:
+
+- **Shape:** `- { op: formatDate, date: { output: isoPassThrough } }`, usually after `plainField 64`, which is exactly `normalizeISODateWave2a`.
+- **Behaviour (`dsl/date_passthrough.go`):**
+  - A value with an ISO calendar-date prefix is kept byte for byte when the date is a real calendar day and the whole value parses with one of eight ISO layouts (RFC 3339 / Nano, numeric zones with or without a colon, `T` or space times with or without seconds). Otherwise it is invalid; it never falls back to the RFC layouts.
+  - Any other value is parsed as RFC 3339 / 1123 / 1123Z / 822 / 822Z and rendered as UTC RFC 3339.
+  - `onInvalid: keep` keeps the trimmed raw value.
+- **Validation (Go `validateISOPassThrough` from `ValidateDateFormatSpec`; hub `validateDateFormatV2`; 7 new shared cases in `date_layouts_validation_cases.json`, 34 in all):** `isoPassThrough` cannot be combined with `layouts`, `inputLayouts`, `epochUnit`, `min` or `max`. Each would be silently ignored, so each is an error.
+- **Bounds:** at most `MaxDateInputBytes` of input, one anchored RE2 match, at most 8 + 6 `time.Parse` calls. `FuzzFormatDateISOPassThroughParity` compares `plainField 64` + `isoPassThrough` against the legacy helper on any input up to 512 bytes, and asserts valid UTF-8, at most 64 bytes, and no line breaks (3.2M execs locally, clean). `TestFormatDateISOPassThroughMatchesWave2a` pins every branch.
+
+#### Extension points
+
+- **Another pass-through ISO shape** (for example week dates) is a row in `isoPassThroughLayouts` plus the prefix regex. Keep the regex anchored and the list ≤ 8 so the parse bound holds.
+- **Another non-ISO input** is a row in `isoPassThroughRFCLayouts`. If a route needs a different fallback set, it should use `layouts` with an explicit `output` instead of growing this list.
+- **Bounds (`min` / `max`)** are rejected today because the legacy helper had none. If a route needs them, they would apply to the parsed instant and leave the kept bytes unchanged, under the batch 16 rules.
+
+**Migrated (batch 19): `headless_cms_doc`, 6 routes.** All six `developer/headless-cms-delivery` twin routes (Contentful, Storyblok, Builder.io, Sanity, Prismic, Strapi) carry the same pure-data `dsl: 2` spec, repeated per route because YAML anchors are not allowed. Goldens were captured first (`c9bae626`, eight fixtures with negatives). `TestDSLV2MigrationGolden` is byte-identical. The legacy mode name stays compiled in and dispatches to the spec; the platform twin's `json:headless_cms_doc` format mode uses it too. `formatHeadlessCMSDoc` and `buildSingleHeadlessCMSDoc` are deleted. Distinct Go entry points: 463 → 462. Pure-data share: 514 / 1,121 = 45.85% (ratchet 45.3 → 45.8).
+
+How the legacy logic maps onto existing primitives:
+
+- **Shape cascade:** six variants in legacy order.
+  - Contentful `sys` (Error / Array / `items` reject).
+  - Storyblok `story` (a `stories` list rejects).
+  - Prismic (exactly one result object with a marker).
+  - Sanity `result` (one object, or a one-object list).
+  - Builder.io (root `id` plus one of `modelId` / `published` / `lastUpdated` / `name`).
+  - Strapi (v4 and v5 in one variant).
+    - Legacy accepted v4 on `attributes && idVal` and v5 on `hasDocID || (idVal && hasV5Meta)`, where `idVal` is the sanitized id. Together that is `hasDocID || (idVal && (attributes || hasV5Meta))`.
+    - Variant predicates only see the payload. So the guard holds "documentId, `attributes` or v5 metadata", and `requireVars` holds "documentId or `plainField 64` id". Together they are exactly that rule.
+    - `F` prefers a non-empty `attributes` object over `data`.
+  - Variant guards use `requireWhen`, so the shared `rejectWhen` error envelope from `defaults` is inherited, not replaced.
+- **Signed-pack literal budget.** The 2,048-byte per-manifest template-literal cap (`MaxPackManifestLiteralBytes`) applies here in two ways:
+  - `defaults` are expanded into every variant, and each of the six routes carries its own copy, so the bullet labels count 36 times.
+  - The scanner also re-counts a pure-static template var (a `template` with no `paths`, such as `"{requestUrl}"`) on every repeated `{ref}`.
+
+  A seven-variant draft with `urlOk` as a template var used 441 bytes per route (2,646 in all) and failed the pack tests. The final spec uses 246 bytes per route (1,476 in all). To get there, the Strapi variants were merged, and `urlOk` reads `{requestUrl}` through `coalesceVars`, which the scanner does not treat as a template reference. A future multi-route migration with many variants should budget for this. A way for routes to share one spec would remove the multiplier.
+- **Fields vs metadata:** `F` = `arrayPaths: [<fields path>, <metadata path>]` with `asArray` reproduces "fields, else metadata". Title candidates are read from `F` and then `M`.
+- **Title:** six keys × four forms (string, `.current`, `.text`, `[0].text`), each a `plainField 260` var, coalesced in legacy order. Then the URL slug, then the lowercased host.
+  - `ExtractSlugTitleFromURL` is `regexSplit` on the decoded path with per-segment `eachVars`: trim, decode, strip the extension, blacklist, apply the length and letter checks, map `-` / `_` to spaces, and `plainField 160`. The segments are joined with newlines and the last one is kept.
+  - The slug and the host are used only when the path and fragment have no bad `%`-escape, because legacy returned no title when `url.Parse` failed.
+- **Body:** the first string field with non-blank text. If it contains `<`, it goes through `htmlToMd` with `collectLinks`; otherwise `plainField 8000`.
+- **Dates:** a trimmed first-non-empty coalesce, then `plainField 64` + `formatDate isoPassThrough`.
+- **Escaping:** bullet values are `markdownFormatted`, as legacy wrote them raw; the H1 is escaped.
+
+Throwaway differential (not committed), run against a copy of the deleted formatter. It used 30,000 synthetic payloads across the legacy shapes and random URLs on the generic Strapi route, so the slug and host title paths were covered. The URLs included ports, mixed-case hosts with a trailing dot, and bad `%`-escapes in the path, query and fragment. Legacy and DSL got the same URL. 12,105 payloads formatted under legacy. Mismatches:
+
+- **Accepted classes:**
+  - the `](` neutralizer in the H1 (431);
+  - kept `&gt;` / `&lt;` / `&amp;` in the title (413);
+  - stricter `javascript:` dropping: 196 documents whose only title was `javascript:…` reject, and 192 record ids are dropped;
+  - URLs with spaces dropped from `links` (51).
+- **New classes:**
+  - **A JSON `null` envelope key reads as absent** (19): `results_size: null` or `uid: null` no longer marks a Prismic document, so the payload rejects. Legacy tested key presence. Real Prismic search responses always carry a numeric `results_size`.
+  - **A fields container that is an array of objects, or an empty object** (42): `asArray` reads the array's first object, or skips `{}` and falls back to the metadata object. Legacy ignored arrays and used `{}`. Only the body differs. No CMS API in scope returns either shape.
+  - **Strapi `attributes` with a `documentId` and an id that sanitizes to empty** (50): for example `"id": "<div></div>"` or a missing id. Legacy's v4 test failed on the sanitized id, so it fell through to v5 and read `data`. The merged variant reads `attributes`, so the title and body come from `attributes`. A real Strapi v4 response always has a numeric `id`, and v5 has no `attributes`.
+  - **URL paths with more than 64 segments** (4): `regexSplit`'s limit stops before the last segments, so the slug title comes from a different segment.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

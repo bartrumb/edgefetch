@@ -19,16 +19,21 @@ Public and optionally keyed Discogs REST API adapter for releases, masters, arti
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `discogs#twin-0` | prefix: `/releases/` \| prefix: `/masters/` \| prefix: `/artists/` \| prefix: `/labels/` \| prefix: `/database/search` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1657-L1843)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields. |
-| `twin` | `discogs#twin-1` | hosts: `www.discogs.com, discogs.com`, `/release/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1657-L1843)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields. |
-| `twin` | `discogs#twin-2` | hosts: `www.discogs.com, discogs.com`, `/master/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1657-L1843)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields. |
-| `twin` | `discogs#twin-3` | hosts: `www.discogs.com, discogs.com`, `/artist/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1657-L1843)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields. |
-| `twin` | `discogs#twin-4` | hosts: `www.discogs.com, discogs.com`, `/label/{discogsId}` | `legacy/discogs_json` ([wave3MediaFormatDiscogsJSON](../../../wave3_media_lyrics.go#L1657-L1843)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields. |
-| `html` | `discogs` | hosts: `www.discogs.com, discogs.com` | `legacy/discogs_html` ([wave3MediaExtractDiscogsHTML](../../../wave3_media_lyrics.go#L1845-L1894)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-first Discogs adapter; live HTML pages return HTTP 403 Cloudflare WAF challenge. |
+| `twin` | `discogs#twin-0` | prefix: `/releases/` \| prefix: `/masters/` \| prefix: `/artists/` \| prefix: `/labels/` \| prefix: `/database/search` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `discogs#twin-1` | hosts: `www.discogs.com, discogs.com`, `/release/{discogsId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `discogs#twin-2` | hosts: `www.discogs.com, discogs.com`, `/master/{discogsId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `discogs#twin-3` | hosts: `www.discogs.com, discogs.com`, `/artist/{discogsId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `discogs#twin-4` | hosts: `www.discogs.com, discogs.com`, `/label/{discogsId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `discogs` | hosts: `www.discogs.com, discogs.com` | `legacy/discogs_html` ([wave3MediaExtractDiscogsHTML](../../../wave3_media_lyrics.go#L1670-L1719)) | Migrate me: `needs-primitive:negative-shell-guard` — Twin-first Discogs adapter; live HTML pages return HTTP 403 Cloudflare WAF challenge. |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-database-search.json`](./fixtures/api-database-search.json)
+- [`fixtures/api-label.json`](./fixtures/api-label.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/www-artist.json`](./fixtures/www-artist.json)
+- [`fixtures/www-label.json`](./fixtures/www-label.json)
+- [`fixtures/www-master.json`](./fixtures/www-master.json)
 
 ```bash
 npm --prefix hub run adapter:test -- discogs

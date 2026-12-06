@@ -20,15 +20,22 @@ Extracts NCAA and ESPN sports articles, scoreboards, standings, and public sport
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ncaa-espn#twin-0` | hosts: `sports.core.api.espn.com`, prefix: `/v2/sports/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1045-L1225)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings. |
-| `twin` | `ncaa-espn#twin-1` | hosts: `site.web.api.espn.com`, prefix: `/apis/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1045-L1225)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings. |
-| `twin` | `ncaa-espn#twin-2` | hosts: `site.api.espn.com`, prefix: `/apis/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1045-L1225)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings. |
-| `twin` | `ncaa-espn#twin-3` | hosts: `data.ncaa.com`, prefix: `/cas/` | `legacy/ncaa_espn_json` ([wave2UpgradedFormatNcaaEspnJSON](../../../wave2_upgraded_extractors.go#L1045-L1225)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings. |
-| `html` | `ncaa-espn` | hosts: `espn.com, www.espn.com, ncaa.com, www.ncaa.com` | `legacy/ncaa_espn_html` ([wave2UpgradedExtractNcaaEspnHTML](../../../wave2_upgraded_extractors.go#L849-L1043)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first NCAA/ESPN scoreboard and boxscore parser with multi-sport hydration state. |
+| `twin` | `ncaa-espn#twin-0` | hosts: `sports.core.api.espn.com`, prefix: `/v2/sports/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ncaa-espn#twin-1` | hosts: `site.web.api.espn.com`, prefix: `/apis/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ncaa-espn#twin-2` | hosts: `site.api.espn.com`, prefix: `/apis/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ncaa-espn#twin-3` | hosts: `data.ncaa.com`, prefix: `/cas/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `ncaa-espn` | hosts: `espn.com, www.espn.com, ncaa.com, www.ncaa.com` | `legacy/ncaa_espn_html` ([wave2UpgradedExtractNcaaEspnHTML](../../../wave2_upgraded_extractors.go#L847-L1041)) | Migrate me: `needs-primitive:hydration-balanced-json` — Twin-first NCAA/ESPN scoreboard and boxscore parser with multi-sport hydration state. |
 
 ## Fixtures & Testing
 
+- [`fixtures/core-league.json`](./fixtures/core-league.json)
+- [`fixtures/core-team.json`](./fixtures/core-team.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/ncaa-cas-entity.json`](./fixtures/ncaa-cas-entity.json)
+- [`fixtures/scoreboard-many.json`](./fixtures/scoreboard-many.json)
+- [`fixtures/scoreboard.json`](./fixtures/scoreboard.json)
+- [`fixtures/standings-no-teams.json`](./fixtures/standings-no-teams.json)
+- [`fixtures/standings.json`](./fixtures/standings.json)
 
 ```bash
 npm --prefix hub run adapter:test -- ncaa-espn

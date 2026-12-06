@@ -28,6 +28,8 @@ Universal RFC 9083 RDAP JSON extractor for domain, IP, autnum, and entity lookup
 
 ## Fixtures & Testing
 
+- [`fixtures/bootstrap-dns.json`](./fixtures/bootstrap-dns.json)
+- [`fixtures/bootstrap-ipv4.json`](./fixtures/bootstrap-ipv4.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

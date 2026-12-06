@@ -19,14 +19,24 @@ Official CourtListener REST API v4 adapter for opinions, clusters, RECAP dockets
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `courtlistener#twin-0` | prefix: `/api/rest/v4/` | `legacy/courtlistener_v4_json` ([wave2cLawFormatCourtListenerJSON](../../../wave2c_law.go#L1113-L1138)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires CourtListener API token across 3 v4 endpoints (opinions, dockets, search) and strips inline HTML opinion excerpts. |
-| `twin` | `courtlistener#twin-1` | `/opinion/{clusterId}` | `legacy/courtlistener_v4_json` ([wave2cLawFormatCourtListenerJSON](../../../wave2c_law.go#L1113-L1138)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires CourtListener API token across 3 v4 endpoints (opinions, dockets, search) and strips inline HTML opinion excerpts. |
-| `twin` | `courtlistener#twin-2` | `/docket/{docketId}` | `legacy/courtlistener_v4_json` ([wave2cLawFormatCourtListenerJSON](../../../wave2c_law.go#L1113-L1138)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires CourtListener API token across 3 v4 endpoints (opinions, dockets, search) and strips inline HTML opinion excerpts. |
-| `html` | `courtlistener` | `*` | `legacy/courtlistener_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L3166-L3238)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests CourtListener REST v4 twin); HTML opinion fallback lacks dedicated HTML fixture. |
+| `twin` | `courtlistener#twin-0` | prefix: `/api/rest/v4/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `courtlistener#twin-1` | `/opinion/{clusterId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `courtlistener#twin-2` | `/docket/{docketId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `courtlistener` | `*` | `legacy/courtlistener_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L1904-L1976)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests CourtListener REST v4 twin); HTML opinion fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-court-sparse.json`](./fixtures/api-court-sparse.json)
+- [`fixtures/api-court.json`](./fixtures/api-court.json)
+- [`fixtures/cluster-citations.json`](./fixtures/cluster-citations.json)
+- [`fixtures/courts-list.json`](./fixtures/courts-list.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/docket.json`](./fixtures/docket.json)
+- [`fixtures/opinion-html.json`](./fixtures/opinion-html.json)
+- [`fixtures/opinion-plain.json`](./fixtures/opinion-plain.json)
+- [`fixtures/person.json`](./fixtures/person.json)
+- [`fixtures/search-empty.json`](./fixtures/search-empty.json)
+- [`fixtures/search-list.json`](./fixtures/search-list.json)
 
 ```bash
 npm --prefix hub run adapter:test -- courtlistener

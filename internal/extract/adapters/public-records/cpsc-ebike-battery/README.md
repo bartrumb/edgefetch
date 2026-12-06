@@ -19,7 +19,7 @@ Extracts UL 2849 / UL 2271 e-bike electrical system and battery certification gu
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `cpsc-ebike-battery` | `*` | `legacy/cpsc_ebike_battery_html` ([runCpscEbikeBatteryHTML](../../../wave2b_cycling.go#L1590-L1733)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `cpsc-ebike-battery` | `*` | `legacy/cpsc_ebike_battery_html` ([runCpscEbikeBatteryHTML](../../../wave2b_cycling.go#L1336-L1479)) | Migrate me: `needs-primitive:html-select-all` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

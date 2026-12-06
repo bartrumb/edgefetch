@@ -19,9 +19,9 @@ Extracts NPR/PBS RSS XML feeds, text.npr.org stories, and NPR/PBS article HTML.
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `npr-pbs#twin-0` | hosts: `feeds.npr.org` | `legacy/npr_pbs_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L205-L230)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks route[1] PBS fixture. |
-| `twin` | `npr-pbs#twin-1` | hosts: `www.pbs.org, pbs.org`, prefix: `/newshour/feeds/rss/` | `legacy/npr_pbs_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L205-L230)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks route[1] PBS fixture. |
-| `html` | `npr-pbs` | `*` | `legacy/npr_pbs_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1474-L1606)) | Migrate me: `needs-primitive:html-select-all` — Combines NewsArticle JSON-LD metadata with Go Readability full-transcript body extraction. |
+| `twin` | `npr-pbs#twin-0` | hosts: `feeds.npr.org` | `legacy/npr_pbs_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L211-L236)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks route[1] PBS fixture. |
+| `twin` | `npr-pbs#twin-1` | hosts: `www.pbs.org, pbs.org`, prefix: `/newshour/feeds/rss/` | `legacy/npr_pbs_rss_xml` ([FormatWave2dMediaVideoTextDoc](../../../wave2d_media_video.go#L211-L236)) | Migrate me: `needs-primitive:xml-feed-namespaces` — Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks route[1] PBS fixture. |
+| `html` | `npr-pbs` | `*` | `legacy/npr_pbs_html` ([wave2dBuildArticleHTMLResultWithDoc](../../../wave2d_media_video.go#L1184-L1316)) | Migrate me: `needs-primitive:html-select-all` — Combines NewsArticle JSON-LD metadata with Go Readability full-transcript body extraction. |
 
 ## Fixtures & Testing
 

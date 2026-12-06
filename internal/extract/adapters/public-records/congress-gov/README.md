@@ -18,20 +18,42 @@ Official api.congress.gov v3 API adapter for federal bills, amendments, nominati
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `congress-gov#twin-0` | hosts: `api.congress.gov`, prefix: `/v3/` | `legacy/congress_gov_json` ([wave2cLawFormatCongressJSON](../../../wave2c_law.go#L264-L292)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures. |
-| `twin` | `congress-gov#twin-1` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/house-bill/{billNumber}` | `legacy/congress_gov_json` ([wave2cLawFormatCongressJSON](../../../wave2c_law.go#L264-L292)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures. |
-| `twin` | `congress-gov#twin-2` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-bill/{billNumber}` | `legacy/congress_gov_json` ([wave2cLawFormatCongressJSON](../../../wave2c_law.go#L264-L292)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures. |
-| `twin` | `congress-gov#twin-3` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/house-joint-resolution/{billNumber}` | `legacy/congress_gov_json` ([wave2cLawFormatCongressJSON](../../../wave2c_law.go#L264-L292)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures. |
-| `twin` | `congress-gov#twin-4` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-joint-resolution/{billNumber}` | `legacy/congress_gov_json` ([wave2cLawFormatCongressJSON](../../../wave2c_law.go#L264-L292)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures. |
-| `twin` | `congress-gov#twin-5` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/house-concurrent-resolution/{billNumber}` | `legacy/congress_gov_json` ([wave2cLawFormatCongressJSON](../../../wave2c_law.go#L264-L292)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures. |
-| `twin` | `congress-gov#twin-6` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-concurrent-resolution/{billNumber}` | `legacy/congress_gov_json` ([wave2cLawFormatCongressJSON](../../../wave2c_law.go#L264-L292)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures. |
-| `twin` | `congress-gov#twin-7` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/house-resolution/{billNumber}` | `legacy/congress_gov_json` ([wave2cLawFormatCongressJSON](../../../wave2c_law.go#L264-L292)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures. |
-| `twin` | `congress-gov#twin-8` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-resolution/{billNumber}` | `legacy/congress_gov_json` ([wave2cLawFormatCongressJSON](../../../wave2c_law.go#L264-L292)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Dispatches across 9 keyed api.congress.gov endpoints (bills, amendments, summaries, members, nominations, treaties); 8 routes lack fixtures. |
-| `html` | `congress-gov` | hosts: `congress.gov, www.congress.gov` | `legacy/congress_gov_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L3166-L3238)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Congress.gov API twin); HTML fallback lacks dedicated HTML fixture. |
+| `twin` | `congress-gov#twin-0` | hosts: `api.congress.gov`, prefix: `/v3/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `congress-gov#twin-1` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/house-bill/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `congress-gov#twin-2` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-bill/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `congress-gov#twin-3` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/house-joint-resolution/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `congress-gov#twin-4` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-joint-resolution/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `congress-gov#twin-5` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/house-concurrent-resolution/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `congress-gov#twin-6` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-concurrent-resolution/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `congress-gov#twin-7` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/house-resolution/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `congress-gov#twin-8` | hosts: `congress.gov, www.congress.gov`, `/bill/{congress}/senate-resolution/{billNumber}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `congress-gov` | hosts: `congress.gov, www.congress.gov` | `legacy/congress_gov_html` ([wave2cLawRunGenericLawPortalHTML](../../../wave2c_law.go#L1904-L1976)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Congress.gov API twin); HTML fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
+- [`fixtures/amendment-purpose-title.json`](./fixtures/amendment-purpose-title.json)
+- [`fixtures/amendment.json`](./fixtures/amendment.json)
+- [`fixtures/bill-dates-and-url.json`](./fixtures/bill-dates-and-url.json)
+- [`fixtures/bill-senate-fallbacks.json`](./fixtures/bill-senate-fallbacks.json)
+- [`fixtures/bills-empty.json`](./fixtures/bills-empty.json)
+- [`fixtures/bills-list.json`](./fixtures/bills-list.json)
+- [`fixtures/bills-short-list.json`](./fixtures/bills-short-list.json)
+- [`fixtures/committee-code-title.json`](./fixtures/committee-code-title.json)
+- [`fixtures/committee.json`](./fixtures/committee.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/member-bioguide-only.json`](./fixtures/member-bioguide-only.json)
+- [`fixtures/member.json`](./fixtures/member.json)
+- [`fixtures/nomination-number-title.json`](./fixtures/nomination-number-title.json)
+- [`fixtures/nomination.json`](./fixtures/nomination.json)
+- [`fixtures/summaries-empty.json`](./fixtures/summaries-empty.json)
+- [`fixtures/summaries-many.json`](./fixtures/summaries-many.json)
+- [`fixtures/summaries.json`](./fixtures/summaries.json)
+- [`fixtures/www-house-concurrent-resolution.json`](./fixtures/www-house-concurrent-resolution.json)
+- [`fixtures/www-house-joint-resolution.json`](./fixtures/www-house-joint-resolution.json)
+- [`fixtures/www-house-resolution.json`](./fixtures/www-house-resolution.json)
+- [`fixtures/www-senate-concurrent-resolution.json`](./fixtures/www-senate-concurrent-resolution.json)
+- [`fixtures/www-senate-joint-resolution.json`](./fixtures/www-senate-joint-resolution.json)
+- [`fixtures/www-senate-resolution.json`](./fixtures/www-senate-resolution.json)
 
 ```bash
 npm --prefix hub run adapter:test -- congress-gov

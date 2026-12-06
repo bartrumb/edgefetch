@@ -1708,6 +1708,66 @@ On the current bundle the largest drops are `headless-cms-delivery` (1,549 → 1
 - **Re-marshalled manifests:** `LazySpec.MarshalJSON` emits the merged spec (pinned by `lazy_test.go`). A pack built by re-marshalling decoded manifests would carry merged `defaults` and be counted that way. Packs are built from `compiled.json` bytes (`cmd/adapterpack`), so this does not arise today. Emitting `AuthoredJSON` instead is the fix if it ever does.
 - **Nested `defaults`:** counted after merging (over-counts). `DecodeAuthoredSpec` could recurse into branches if a spec ever needs it.
 
+### Batch 20: route-dense jsonMode entry points on P35
+
+> **Implemented** (batch 20). Five entry points, 22 twin routes; no primitive was added beyond P35. Distinct Go entry points 462 → 457; combined pure-data routes 514 → 536 of 1,121 (45.85% → 47.81%; CI `--min-pure-data-pct=47.8`).
+
+Every route of each manifest below now carries only `match` + `twin` and inherits one top-level `dslV2` (P35). The HTML routes keep their legacy modes. For each entry point, legacy goldens were committed first, then `TestDSLV2MigrationGolden` was made byte-identical. Each legacy mode name still dispatches to the spec through `formatAdapterDSLV2CompanionJSON` and has a row in `TestMigratedLegacyModeNamesStayCompiledIn`. Each legacy formatter is deleted. `TestAllPureDataRoutesV1ToV2ByteIdentical` (`twinRoutesLikeInventory`) now resolves inherited routes the way `cmd/adapterinv` and the registry do.
+
+- **`research_repo_pack_json`** (5 routes: Zenodo, api.figshare.com, figshare.com, Dryad, OSF).
+  - Six variants for five shapes, in legacy order. Zenodo and Dryad each have a `urlContains` form and a payload-key form.
+  - OSF matches `data.type` "nodes" after whitespace, `\p{Cf}` and tags.
+  - P10 `defaults` hold:
+    - the wave3 scholarly error guard;
+    - the DOI normaliser: a prefix strip, then a match on `^10\.\d{4,9}/\S+$`;
+    - the date normaliser: eight anchored month/day-range replaces plus a leading ISO capture, with no `formatDate`;
+    - a 260-character description `sliceMax`, bullets and record.
+  - `defaults` declares every per-variant var empty. Otherwise an undeclared var name falls back to the root payload key of the same name.
+- **`discogs_json`** (5 routes: api.discogs.com and the www release / master / artist / label pages).
+  - Two variants: a `results` array (search table; `failIfEmptyRows`; `keepEmptyRecordFields`), else the entity page.
+  - Artists, genres, styles and labels use P4 `each` with `dedupe`/`limit`. Labels use `joinNonEmpty`.
+  - Legacy `wave3MediaPlain` decoded entities once more before the plain-field pass, so the spec uses `stripTags` + `plainField`. `plainField` alone keeps `&lt;x&gt;`.
+- **`ncaa_espn_json`** (4 routes: ESPN core / site APIs, data.ncaa.com).
+  - An error-envelope variant with `guard: {never: true}`.
+  - A scoreboard variant: P20 `limitAfterRequire`, `failIfEmptyRows`, `pagination.totalPath`.
+  - A standings variant: P6 `unnest` with `parentFields`. It hands off to the entity fallback through P27 `guard.fallbackUnlessVars`.
+  - An entity fallback. `format: raw_scalar` keeps the JSON number spelling.
+- **`regulations_gov_json`** (4 routes: API v4 and the web document / docket / comment pages).
+  - Three variants on `data`: object, empty array, non-empty array.
+  - `defaults` hold the wave2c error guard, the `meta.totalElements` total and the pagination.
+  - The list uses `limit: 25` + `limitAfterRequire` + `requireItemVar`. Attachments use `each` for the markdown and a `[*]` fan-out for links.
+- **`small_search`** (4 routes: Searchanise, Doofinder v5/v6, Findify, Nosto).
+  - Six first-match variants pick only the hit collection, an engine tag and the totals. One row builder in `defaults` serves every engine through `when` steps gated on the tag.
+  - Prices use P34 `toInt mode: truncate`, P29 `plainField` and `math`. Slugs use P33 `regexSplit`.
+
+**Differentials** (throwaway, ≥ 20,000 payloads per entry point, never committed). Payloads per entry point: research 24,000; discogs 25,000; ncaa 25,000 + 25,000 realistic; regulations 25,000; small_search 30,000.
+
+Every mismatch fell into a class. The accepted classes were:
+
+- stricter `javascript:` dropping;
+- kept `&gt;` in the H1;
+- the `](` neutralizer;
+- URLs with spaces dropped;
+- int clamp / overflow omission;
+- JSON `null` read as absent;
+- host case canonicalization (batch 15);
+- paths over 64 segments (batch 19);
+- the Stage 3 record and cell sanitizers (escaped `<`, collapsed whitespace, invisible characters, the 180-rune cell cap).
+
+New classes, all from synthetic inputs and none from production traces:
+
+- **URLs with unsafe characters dropped** (research 80, discogs 580). This extends the spaces class to `( ) [ ] < >`, backtick, CR/LF and protocol-relative URLs (regulations 105). Legacy percent-encoded or upgraded these; `resolveUrl` drops them. Research then uses the repository URL template as the record link.
+- **Host / port canonicalization** (research 16, regulations 124, small_search 144). Legacy lowercased the host and stripped `:443`; `resolveUrl` keeps the URL as written.
+- **Backtick in a code-span id or DOI** (research 5). The DSL writes `'`; legacy broke the span.
+- **Empty-string object key in `genres` / `styles`** (discogs 545). Legacy read an object element's `""` key; the DSL reads string elements only. The real API returns string arrays.
+- **Array-valued `fileUrl`** (regulations 44). The `[*]` fan-out flattens it and gates each element through the https and `resolveUrl` checks. Legacy ignored it.
+- **Truncated flag at the 25-item cap.** Regulations: legacy set `truncated` at the cap even when the total was ≤ 25; the DSL sets it only when total > returned. Small_search: 1 case of null-only overflow rows.
+- **`small_search` prices.** "-0" is normalized to "0.00" (121). A numeral over the 64-byte `math` operand cap shows "-" in the cell, though the record price is kept (115). Duplicate item URLs are deduped in `links` (31).
+
+**Left in Go.**
+- `lemmy_json`: comment records keep raw multi-line Markdown, and every record string passes the single-line Stage 3 invariant. It joins `threads_api_json` and `beehiiv_api_json` in waiting for a reviewed multi-line record text type.
+- `congress_gov_json` (9 routes): not migrated in this batch.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

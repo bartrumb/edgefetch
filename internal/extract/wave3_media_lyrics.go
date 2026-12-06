@@ -214,7 +214,7 @@ func IsWave3MediaLyricsJSONMode(mode string) bool {
 		"coverart_archive_json", // runs the musicbrainz-coverart adapter's dslV2 route (PRIMITIVES-RFC P1)
 		"discogs_json",
 		"podcast_index_json",
-		"spotify_api_json",
+		"spotify_api_json", // runs the spotify-web-api adapter's api.spotify.com dslV2 route (DSL v2 batch 17)
 		"setlist_fm_json",
 		"lastfm_json",
 		"steam_store_json",
@@ -348,6 +348,11 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		// packs and manifests that still say `uses: legacy/coverart_archive_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("musicbrainz-coverart", trimmed, origURL)
 	}
+	if mode == "spotify_api_json" {
+		// Migrated to the spotify-web-api adapter's api.spotify.com dslV2 route (DSL v2 batch 17); its guard mirrors
+		// wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/spotify_api_json`.
+		return formatAdapterDSLV2HostRouteJSON("spotify-web-api", "api.spotify.com", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -374,8 +379,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave3MediaFormatDiscogsJSON(parsed, origURL)
 	case "podcast_index_json":
 		doc, handled = wave3MediaFormatPodcastIndexJSON(parsed, origURL)
-	case "spotify_api_json":
-		doc, handled = wave3MediaFormatSpotifyAPIJSON(parsed, origURL)
 	case "setlist_fm_json":
 		doc, handled = wave3MediaFormatSetlistFmJSON(parsed, origURL)
 	case "lastfm_json":
@@ -2028,113 +2031,6 @@ func wave3MediaFormatPodcastIndexJSON(parsed any, origURL string) (*DeclarativeF
 }
 
 // ── #381 Spotify (`spotify_api_json`, `spotify_html`) ───────────────────────────────────────────
-
-func wave3MediaFormatSpotifyAPIJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-	name := wave3MediaPlain(obj["name"], 240)
-	idStr := wave3MediaPlain(obj["id"], 64)
-	if name == "" || idStr == "" {
-		return nil, false
-	}
-
-	spType := wave3MediaPlain(obj["type"], 32)
-	publisher := wave3MediaPlain(obj["publisher"], 160)
-	relDate := wave3MediaPlain(obj["release_date"], 32)
-	durMs := ""
-	if f, okF := wave3MediaFloatVal(obj["duration_ms"]); okF && f > 0 {
-		sec := int(f / 1000)
-		durMs = fmt.Sprintf("%d:%02d", sec/60, sec%60)
-	}
-	totEps := wave3MediaPlain(obj["total_episodes"], 16)
-	totTracks := wave3MediaPlain(obj["total_tracks"], 16)
-	desc := wave3MediaPlain(obj["description"], 1800)
-
-	var artists []string
-	if aArr, okA := obj["artists"].([]any); okA {
-		artists = wave3MediaJoinNamesArray(aArr, "name", 8)
-	}
-	albumName := ""
-	if alb := wave3MediaNestedMap(obj, "album"); alb != nil {
-		albumName = wave3MediaPlain(alb["name"], 200)
-	}
-	showName := ""
-	if sh := wave3MediaNestedMap(obj, "show"); sh != nil {
-		showName = wave3MediaPlain(sh["name"], 200)
-	}
-	var links []string
-	seen := make(map[string]bool)
-	extURL := ""
-	if eu := wave3MediaNestedMap(obj, "external_urls"); eu != nil {
-		extURL = SanitizeSchemaHTTPSURL(wave3MediaStringVal(eu["spotify"]), origURL)
-		wave3MediaAddLink(&links, seen, extURL, origURL)
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **Spotify ID**: "+escapeDeclMarkdownBrackets(idStr))
-	if spType != "" {
-		bullets = append(bullets, "- **Type**: "+escapeDeclMarkdownBrackets(spType))
-	}
-	if len(artists) > 0 {
-		bullets = append(bullets, "- **Artists**: "+escapeDeclMarkdownBrackets(strings.Join(artists, ", ")))
-	}
-	if publisher != "" {
-		bullets = append(bullets, "- **Publisher**: "+escapeDeclMarkdownBrackets(publisher))
-	}
-	if albumName != "" {
-		bullets = append(bullets, "- **Album**: "+escapeDeclMarkdownBrackets(albumName))
-	}
-	if showName != "" {
-		bullets = append(bullets, "- **Show**: "+escapeDeclMarkdownBrackets(showName))
-	}
-	if relDate != "" {
-		bullets = append(bullets, "- **Release Date**: "+escapeDeclMarkdownBrackets(relDate))
-	}
-	if durMs != "" {
-		bullets = append(bullets, "- **Duration**: "+escapeDeclMarkdownBrackets(durMs))
-	}
-	if totEps != "" {
-		bullets = append(bullets, "- **Total Episodes**: "+escapeDeclMarkdownBrackets(totEps))
-	}
-	if totTracks != "" {
-		bullets = append(bullets, "- **Total Tracks**: "+escapeDeclMarkdownBrackets(totTracks))
-	}
-	if extURL != "" {
-		bullets = append(bullets, "- **Spotify URL**: "+extURL)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(name), strings.Join(bullets, "\n")}
-	if desc != "" {
-		blocks = append(blocks, "## Description\n\n"+escapeDeclPlainTextPreservingNewlines(desc))
-	}
-	rec := map[string]any{
-		"id":    idStr,
-		"title": name,
-	}
-	if spType != "" {
-		rec["type"] = spType
-	}
-	if len(artists) > 0 {
-		rec["artists"] = artists
-	}
-	if publisher != "" {
-		rec["publisher"] = publisher
-	}
-	if extURL != "" {
-		rec["url"] = extURL
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         name,
-		Author:        wave3MediaFirstNonEmpty(strings.Join(artists, ", "), publisher),
-		PublishedTime: relDate,
-		Description:   sliceRunesMax(desc, 260),
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
 
 func wave3MediaExtractSpotifyHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)

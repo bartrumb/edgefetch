@@ -142,7 +142,7 @@ func IsWave3GTINIdentityHTMLMode(mode string) bool {
 func IsWave3GTINIdentityJSONMode(mode string) bool {
 	switch mode {
 	case "gs1_us_json",
-		"open_icecat_json",
+		"open_icecat_json", // runs the open-icecat adapter's dslV2 route (DSL v2 batch 17)
 		"upcitemdb_json",
 		"barcodelookup_json",
 		"wikidata_gtin_sparql_json",
@@ -262,6 +262,11 @@ func FormatWave3GTINIdentityJSONDoc(mode string, raw []byte, params map[string]s
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	if mode == "open_icecat_json" {
+		// Migrated to the open-icecat adapter's dslV2 spec (DSL v2 batch 17); the route's `gtin` param feeds its GTIN
+		// list. The mode name stays for packs and manifests that still say `uses: legacy/open_icecat_json`.
+		return formatAdapterDSLV2CompanionJSONParams("open-icecat", trimmed, origURL, params)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -272,8 +277,6 @@ func FormatWave3GTINIdentityJSONDoc(mode string, raw []byte, params map[string]s
 	switch mode {
 	case "gs1_us_json":
 		doc, handled = wave3GTINFormatGS1USJSON(parsed, params, origURL)
-	case "open_icecat_json":
-		doc, handled = wave3GTINFormatOpenIcecatJSON(parsed, params, origURL)
 	case "upcitemdb_json":
 		doc, handled = wave3GTINFormatUPCItemDBJSON(parsed, params, origURL)
 	case "barcodelookup_json":
@@ -847,166 +850,6 @@ func wave3GTINExtractGS1USHTML(rawHTML, baseURL, extractorID string) *Declarativ
 }
 
 // ── #369 Open Icecat (`open_icecat_json` + `open_icecat_html`) ───────────────────────────────────
-
-func wave3GTINFormatOpenIcecatJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3GTINJSONErrorOpts) {
-		return nil, false
-	}
-	if sc, okSC := wave3GTINFloatVal(obj["StatusCode"]); okSC && sc != 0 {
-		return nil, false
-	}
-	if msg := strings.TrimSpace(wave3GTINStringVal(obj["msg"])); msg != "" && !strings.EqualFold(msg, "OK") {
-		return nil, false
-	}
-	data := wave3GTINNestedMap(obj, "data")
-	if data == nil {
-		return nil, false
-	}
-	gi := wave3GTINNestedMap(data, "GeneralInfo")
-	if gi == nil {
-		return nil, false
-	}
-
-	icecatID := wave3GTINPlain(gi["IcecatId"], 32)
-	titleInfo := wave3GTINNestedMap(gi, "TitleInfo")
-	title := wave3GTINFirstNonEmpty(
-		wave3GTINPlain(gi["Title"], 240),
-		wave3GTINPlain(titleInfo["GeneratedIntTitle"], 240),
-		wave3GTINPlain(gi["ProductName"], 240),
-	)
-	if title == "" {
-		return nil, false
-	}
-
-	brandInfo := wave3GTINNestedMap(gi, "BrandInfo")
-	brand := wave3GTINFirstNonEmpty(
-		wave3GTINPlain(gi["Brand"], 140),
-		wave3GTINPlain(brandInfo["BrandName"], 140),
-	)
-	mpn := wave3GTINPlain(gi["BrandPartCode"], 120)
-	catObj := wave3GTINNestedMap(gi, "Category", "Name")
-	category := wave3GTINPlain(catObj["Value"], 120)
-	releaseDate := wave3GTINPlain(gi["ReleaseDate"], 32)
-
-	gtins := wave3GTINCollectStrictGTINs(gi["GTIN"], params["gtin"], wave3GTINExtractQueryParam(origURL, "GTIN", "gtin"))
-	primaryGTIN := ""
-	if len(gtins) > 0 {
-		primaryGTIN = gtins[0]
-	}
-
-	sumDescObj := wave3GTINNestedMap(gi, "SummaryDescription")
-	descObj := wave3GTINNestedMap(gi, "Description")
-	shortDesc := wave3GTINFirstNonEmpty(
-		wave3GTINPlain(sumDescObj["ShortSummaryDescription"], 600),
-		wave3GTINPlain(descObj["ShortDesc"], 600),
-	)
-	longDesc := wave3GTINFirstNonEmpty(
-		wave3GTINPlain(sumDescObj["LongSummaryDescription"], 1600),
-		wave3GTINPlain(descObj["LongDesc"], 1600),
-		shortDesc,
-	)
-
-	var specRows [][]string
-	if fGroups, okFG := data["FeaturesGroups"].([]any); okFG {
-		for _, fgAny := range fGroups {
-			if len(specRows) >= 25 {
-				break
-			}
-			fg, okFGMap := fgAny.(map[string]any)
-			if !okFGMap {
-				continue
-			}
-			groupName := wave3GTINPlain(wave3GTINNestedMap(fg, "FeatureGroup", "Name")["Value"], 80)
-			feats, okFeats := fg["Features"].([]any)
-			if !okFeats {
-				continue
-			}
-			for _, fAny := range feats {
-				if len(specRows) >= 25 {
-					break
-				}
-				fMap, okF := fAny.(map[string]any)
-				if !okF {
-					continue
-				}
-				fname := wave3GTINPlain(wave3GTINNestedMap(fMap, "Feature", "Name")["Value"], 100)
-				fval := wave3GTINFirstNonEmpty(
-					wave3GTINPlain(fMap["PresentationValue"], 140),
-					wave3GTINPlain(fMap["Value"], 140),
-				)
-				if fname != "" && fval != "" {
-					specRows = append(specRows, []string{
-						escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(groupName, "-")),
-						escapeDeclMarkdownBrackets(fname),
-						escapeDeclMarkdownBrackets(fval),
-					})
-				}
-			}
-		}
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	if pic := wave3GTINNestedMap(gi, "ProductPicture"); pic != nil {
-		wave3GTINAddLink(&links, seenLinks, wave3GTINStringVal(pic["HighPic"]), origURL)
-	}
-	if descObj != nil {
-		wave3GTINAddLink(&links, seenLinks, wave3GTINStringVal(descObj["URL"]), origURL)
-		wave3GTINAddLink(&links, seenLinks, wave3GTINStringVal(descObj["PDFURL"]), origURL)
-	}
-
-	rec := map[string]any{"title": title}
-	var bullets []string
-	if icecatID != "" {
-		rec["icecatId"] = icecatID
-		bullets = append(bullets, "- **Icecat ID**: `"+sanitizeDeclInlineCodeVal(icecatID)+"`")
-	}
-	if primaryGTIN != "" {
-		rec["gtin"] = primaryGTIN
-		bullets = append(bullets, "- **GTIN**: `"+strings.Join(gtins, "`, `")+"`")
-	}
-	if brand != "" {
-		rec["brand"] = brand
-		bullets = append(bullets, "- **Brand**: "+escapeDeclMarkdownBrackets(brand))
-	}
-	if mpn != "" {
-		rec["mpn"] = mpn
-		bullets = append(bullets, "- **Part Code (MPN)**: `"+sanitizeDeclInlineCodeVal(mpn)+"`")
-	}
-	if category != "" {
-		rec["category"] = category
-		bullets = append(bullets, "- **Category**: "+escapeDeclMarkdownBrackets(category))
-	}
-	if releaseDate != "" {
-		rec["releaseDate"] = releaseDate
-		bullets = append(bullets, "- **Release Date**: "+escapeDeclMarkdownBrackets(releaseDate))
-	}
-	if shortDesc != "" {
-		rec["description"] = shortDesc
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if longDesc != "" {
-		blocks = append(blocks, "## Summary\n\n"+escapeDeclMarkdownBlock(longDesc))
-	}
-	if len(specRows) > 0 {
-		blocks = append(blocks, "## Specifications\n\n"+formatDeclarativeGFMTable([]string{"Group", "Feature", "Value"}, specRows))
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(shortDesc, 260),
-		Author:        brand,
-		PublishedTime: releaseDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
 
 func wave3GTINExtractOpenIcecatHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)

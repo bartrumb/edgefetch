@@ -1,0 +1,18 @@
+{
+  "adapterId": "orcid",
+  "mode": "twin",
+  "inputUrl": "https://pub.orcid.org/v3.0/0000-0009-7777-888X/record",
+  "expectedFetchUrl": "https://pub.orcid.org/v3.0/0000-0009-7777-888X/record",
+  "mockPayload": "{\"orcid-identifier\":{\"path\":null,\"uri\":\"HTTP://ORCID.ORG/0000-0009-7777-888x/\"},\"person\":{\"name\":null},\"activities-summary\":{\"works\":{\"group\":[{\"work-summary\":[{\"title\":{\"title\":{\"value\":\"Only Work\"}},\"publication-date\":{\"year\":{\"value\":\"1999\"}}}]}]}}}",
+  "expectTitleIncludes": "ORCID 0000-0009-7777-888X",
+  "expectMarkdownIncludes": [
+    "Only Work"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-400-bad-id",
+      "status": 400,
+      "payload": "{\"orcid-identifier\":{\"path\":\"not-an-orcid\"},\"person\":{}}"
+    }
+  ]
+}

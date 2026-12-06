@@ -1,0 +1,29 @@
+{
+  "adapterId": "spotify-web-api",
+  "mode": "twin",
+  "inputUrl": "https://api.spotify.com/v1/episodes/4242",
+  "expectedFetchUrl": "https://api.spotify.com/v1/episodes/4242",
+  "mockPayload": "{\"id\":4242,\"name\":\"Episode 7: Long Durations\",\"type\":\"episode\",\"duration_ms\":\"3,725,500\",\"release_date\":\"2020-01-02\",\"show\":{\"name\":\"The Synthetic Fixture Show\"},\"album\":\"not-an-object\",\"artists\":\"not-an-array\",\"total_tracks\":12,\"external_urls\":{\"spotify\":\"javascript:alert(1)\"},\"description\":\"Short description.\"}",
+  "expectTitleIncludes": "Episode 7",
+  "expectMarkdownIncludes": [
+    "62:05",
+    "Short description."
+  ],
+  "negativeCases": [
+    {
+      "name": "unauthorized-401",
+      "status": 401,
+      "payload": "{\"error\":{\"status\":401,\"message\":\"Invalid access token\"}}"
+    },
+    {
+      "name": "not-found-message",
+      "status": 404,
+      "payload": "{\"message\":\"Resource not found\"}"
+    },
+    {
+      "name": "rate-limited-429",
+      "status": 429,
+      "payload": "{\"error\":{\"status\":429,\"message\":\"API rate limit exceeded\"}}"
+    }
+  ]
+}

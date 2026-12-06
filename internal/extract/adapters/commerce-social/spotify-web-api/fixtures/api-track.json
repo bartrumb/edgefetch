@@ -1,0 +1,29 @@
+{
+  "adapterId": "spotify-web-api",
+  "mode": "twin",
+  "inputUrl": "https://api.spotify.com/v1/tracks/0SyntheticTrack0000001",
+  "expectedFetchUrl": "https://api.spotify.com/v1/tracks/0SyntheticTrack0000001",
+  "mockPayload": "{\"id\":\"0SyntheticTrack0000001\",\"name\":\"Synthetic [Remix] <i>Signal</i>\",\"type\":\"track\",\"duration_ms\":214987,\"artists\":[{\"name\":\"Example Ensemble\",\"id\":\"a1\"},{\"name\":\"Example Ensemble\",\"id\":\"a1-dup\"},\"Plain String Artist\",{\"name\":\"Fixture &amp; Friends\"},{\"id\":\"no-name\"},7,{\"name\":\"A2\"},{\"name\":\"A3\"},{\"name\":\"A4\"},{\"name\":\"A5\"},{\"name\":\"A6\"},{\"name\":\"A7-capped\"}],\"album\":{\"name\":\"Synthetic Album | Deluxe\",\"release_date\":\"ignored\"},\"release_date\":\"2021-03-04\",\"external_urls\":{\"spotify\":\"https://open.spotify.com/track/0SyntheticTrack0000001\"}}",
+  "expectTitleIncludes": "Synthetic",
+  "expectMarkdownIncludes": [
+    "Example Ensemble",
+    "3:34"
+  ],
+  "negativeCases": [
+    {
+      "name": "unauthorized-401",
+      "status": 401,
+      "payload": "{\"error\":{\"status\":401,\"message\":\"Invalid access token\"}}"
+    },
+    {
+      "name": "not-found-message",
+      "status": 404,
+      "payload": "{\"message\":\"Resource not found\"}"
+    },
+    {
+      "name": "rate-limited-429",
+      "status": 429,
+      "payload": "{\"error\":{\"status\":429,\"message\":\"API rate limit exceeded\"}}"
+    }
+  ]
+}

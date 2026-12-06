@@ -1,0 +1,165 @@
+[
+  {
+    "fixture": "api-episode.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Episode 7: Long Durations",
+      "description": "Short description.",
+      "publishedTime": "2020-01-02",
+      "markdown": "# Episode 7: Long Durations\n\n- **Spotify ID**: 4242\n- **Type**: episode\n- **Show**: The Synthetic Fixture Show\n- **Release Date**: 2020-01-02\n- **Duration**: 62:05\n- **Total Tracks**: 12\n\n## Description\n\nShort description.",
+      "records": [
+        {
+          "id": "4242",
+          "title": "Episode 7: Long Durations",
+          "type": "episode"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-episode.json",
+    "case": "negative:unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "api-episode.json",
+    "case": "negative:not-found-message",
+    "ok": false
+  },
+  {
+    "fixture": "api-episode.json",
+    "case": "negative:rate-limited-429",
+    "ok": false
+  },
+  {
+    "fixture": "api-show.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The Synthetic Fixture Show",
+      "description": "# Not a heading A weekly show about [test] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about [test] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about [test] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about",
+      "author": "Example Media Co.",
+      "markdown": "# The Synthetic Fixture Show\n\n- **Spotify ID**: 0SyntheticShow00000001\n- **Type**: show\n- **Publisher**: Example Media Co.\n- **Total Episodes**: 128\n- **Spotify URL**: https://open.spotify.com/\n\n## Description\n\n\\# Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases. # Not a heading A weekly show about \\[test\\] fixtures, parsers \u0026 edge cases.",
+      "links": [
+        "https://open.spotify.com/"
+      ],
+      "records": [
+        {
+          "id": "0SyntheticShow00000001",
+          "publisher": "Example Media Co.",
+          "title": "The Synthetic Fixture Show",
+          "type": "show",
+          "url": "https://open.spotify.com/"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-show.json",
+    "case": "negative:unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "api-show.json",
+    "case": "negative:not-found-message",
+    "ok": false
+  },
+  {
+    "fixture": "api-show.json",
+    "case": "negative:rate-limited-429",
+    "ok": false
+  },
+  {
+    "fixture": "api-track.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Synthetic [Remix] Signal",
+      "author": "Example Ensemble, Plain String Artist, Fixture \u0026 Friends, A2, A3, A4, A5, A6",
+      "publishedTime": "2021-03-04",
+      "markdown": "# Synthetic \\[Remix\\] Signal\n\n- **Spotify ID**: 0SyntheticTrack0000001\n- **Type**: track\n- **Artists**: Example Ensemble, Plain String Artist, Fixture \u0026 Friends, A2, A3, A4, A5, A6\n- **Album**: Synthetic Album | Deluxe\n- **Release Date**: 2021-03-04\n- **Duration**: 3:34\n- **Spotify URL**: https://open.spotify.com/track/0SyntheticTrack0000001",
+      "links": [
+        "https://open.spotify.com/track/0SyntheticTrack0000001"
+      ],
+      "records": [
+        {
+          "artists": [
+            "Example Ensemble",
+            "Plain String Artist",
+            "Fixture \u0026 Friends",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6"
+          ],
+          "id": "0SyntheticTrack0000001",
+          "title": "Synthetic [Remix] Signal",
+          "type": "track",
+          "url": "https://open.spotify.com/track/0SyntheticTrack0000001"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-track.json",
+    "case": "negative:unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "api-track.json",
+    "case": "negative:not-found-message",
+    "ok": false
+  },
+  {
+    "fixture": "api-track.json",
+    "case": "negative:rate-limited-429",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The Joe Rogan Experience",
+      "markdown": "# The Joe Rogan Experience\n\n- **Provider**: Spotify\n- **Type**: rich\n- **Embed URL**: https://open.spotify.com/embed/show/4rOoJ6Egrf8K2IrywzwOMk\n- **Thumbnail**: https://i.scdn.co/image/ab6765630000ba8a1234567890abcdef",
+      "links": [
+        "https://open.spotify.com/embed/show/4rOoJ6Egrf8K2IrywzwOMk",
+        "https://i.scdn.co/image/ab6765630000ba8a1234567890abcdef"
+      ],
+      "records": [
+        {
+          "embedUrl": "https://open.spotify.com/embed/show/4rOoJ6Egrf8K2IrywzwOMk",
+          "provider": "Spotify",
+          "title": "The Joe Rogan Experience"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unauthorized-401-api",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-encore-shell",
+    "ok": false
+  }
+]

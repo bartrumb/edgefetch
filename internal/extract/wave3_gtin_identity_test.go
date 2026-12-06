@@ -112,7 +112,8 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 	ice := byID["open-icecat"]
 	for _, validGTIN := range []string{"12345678", "012000161155", "8710103792772", "00012000161155"} {
 		u := "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=" + validGTIN
-		if tm, ok := wave3GTINResolveManifest(t, ice, u); !ok || tm.ExtractMode() != "open_icecat_json" || tm.route.Twin.AuthMode != "pub" {
+		// DSL v2 batch 17: the twin runs its dslV2 spec instead of legacy/open_icecat_json.
+		if tm, ok := wave3GTINResolveManifest(t, ice, u); !ok || tm.route.DSLV2 == nil || tm.route.Twin.AuthMode != "pub" {
 			t.Fatalf("open-icecat valid GTIN %q failed: ok=%v", validGTIN, ok)
 		}
 	}

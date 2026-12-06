@@ -169,6 +169,11 @@ var dslV2MigrationGoldenAdapters = []string{
 	// and open-product-wikidata-gtin (SPARQL) are listed above; their new twin fixtures land in the same goldens.
 	"developer/mcp-registry",
 	"developer/mcp-directories",
+	// Batch 17: the remaining batch-15 JSON targets (wave3 scholarly, media, GTIN identity, wave2d forms and the
+	// round-2 platform universalEngine twins).
+	"research-health/orcid",
+	"commerce-social/spotify-web-api",
+	"commerce-social/open-icecat",
 }
 
 type dslV2MigrationGoldenCase struct {

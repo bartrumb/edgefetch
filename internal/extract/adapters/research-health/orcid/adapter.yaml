@@ -22,8 +22,246 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/orcid_json
-    justification: "Held on Go: pub.orcid.org/robots.txt disallows /v3.0/ (robots_disallowed) so secondary public fixtures cannot be politely recorded."
+    # Credit name, else given + family, else "ORCID <id>"; the person is `person` (an object), else the root when it
+    # has a non-null `name`. Employment rows flatten affiliation-group[].summaries[]; works take each group's first
+    # work-summary. The rejectWhen list mirrors the wave3 scholarly JSON error profile (status fail words, short
+    # message envelopes, non-zero numeric error keys).
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard:
+        requireVars: [ fullName ]
+        rejectWhen:
+          - any:
+              - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - any:
+              - { field: developer-message, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - any:
+              - { field: error_code, op: gte, num: 400 }
+              - { field: statusCode, op: gte, num: 400 }
+              - { field: status_code, op: gte, num: 400 }
+              - { field: HTTP_status_code, op: gte, num: 400 }
+              - { field: status-code, op: gte, num: 400 }
+              - { field: status, op: gte, num: 400 }
+              - { field: code, op: gte, num: 400 }
+          - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+          - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+          - any:
+              - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+              - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+              - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+          - all:
+              - { field: ".", op: lenLte, num: 4 }
+              - any:
+                  - { field: message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+          - all:
+              - { field: ".", op: lenLte, num: 4 }
+              - any:
+                  - { field: detail, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+          - all:
+              - { field: ".", op: lenLte, num: 4 }
+              - any:
+                  - { field: Message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+      collections:
+        # affiliation-group[].summaries[] rows; each row keeps its group's `summaries` value so a non-array
+        # `summaries` (one object) is dropped as legacy did.
+        empRows:
+          arrayPath: activities-summary.employments.affiliation-group
+          unnest:
+            - { childPath: summaries, parentFields: { _sums: summaries } }
+          filter: { all: [ { field: _sums, op: lenGte, num: 0, fieldTypes: [ array ] } ] }
+      vars:
+        idPath: { paths: [ orcid-identifier.path ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+        idUri: { paths: [ orcid-identifier.uri ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+        # The first non-blank of path / uri is normalized; an invalid first value is not retried with the second.
+        orcid:
+          coalesceVars: [ idPath, idUri ]
+          steps:
+            - { op: regex, mode: replace, pattern: '^[hH][tT][tT][pP][sS]?://[oO][rR][cC][iI\x{130}][dD]\.[oO][rR][gG]/', to: "" }
+            - { op: trim }
+            - { op: regex, mode: replace, pattern: '^/+|/+$', to: "" }
+            - { op: case, case: upper }
+            - { op: when, when: { op: matches, value: '^0000-\d{4}-\d{4}-\d{3}[\dX]$' }, else: "" }
+        # `person` when it is an object (even empty), else the root when it has a non-null `name`.
+        pSel: { literal: "-", steps: [ { op: when, when: { field: person, op: lenGte, num: 0, fieldTypes: [ object ] }, then: "1", else: "" } ] }
+        rSel:
+          literal: "-"
+          steps:
+            - op: when
+              when:
+                all:
+                  - { field: person, op: lenGte, num: 0, fieldTypes: [ object ], not: true }
+                  - { field: name, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+              then: "1"
+              else: ""
+        pCredit: { paths: [ person.name.credit-name.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
+        rCredit: { paths: [ name.credit-name.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
+        pGiven: { paths: [ person.name.given-names.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+        rGiven: { paths: [ name.given-names.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+        pFamily: { paths: [ person.name.family-name.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+        rFamily: { paths: [ name.family-name.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+        pBio: { paths: [ person.biography.content ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 2000 } ] }
+        rBio: { paths: [ biography.content ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 2000 } ] }
+        credit: { literal: "-", steps: [ { op: when, when: { var: pSel, op: truthy }, then: "{pCredit}", else: "{rCredit}" } ] }
+        given: { literal: "-", steps: [ { op: when, when: { var: pSel, op: truthy }, then: "{pGiven}", else: "{rGiven}" } ] }
+        family: { literal: "-", steps: [ { op: when, when: { var: pSel, op: truthy }, then: "{pFamily}", else: "{rFamily}" } ] }
+        bio0: { literal: "-", steps: [ { op: when, when: { var: pSel, op: truthy }, then: "{pBio}", else: "{rBio}" } ] }
+        bio: { template: "{bio0}", whenAnyVars: [ pSel, rSel ] }
+        bioBlock: { coalesceVars: [ bio ], markdownFormatted: true }
+        gfName: { literal: "-", steps: [ { op: joinNonEmpty, values: [ "{given}", "{family}" ], sep: " " } ] }
+        one: { literal: "1" }
+        idName: { template: "ORCID {orcid}", whenVars: [ orcid ] }
+        fullName: { coalesceVars: [ credit, gfName, idName ] }
+        profileUrl: { template: "https://orcid.org/{orcid}", whenVars: [ orcid ] }
+        pUrls:
+          paths: [ "person.researcher-urls.researcher-url[*]" ]
+          pathTypes: [ array ]
+          each: { paths: [ url.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          join: "\n"
+        # Root researcher URLs count only when the root is the person (rSel); `person.*` misses unless it is an object.
+        rUrls:
+          paths: [ "researcher-urls.researcher-url[*]" ]
+          pathTypes: [ array ]
+          each: { template: "{u}", whenVars: [ rSel, u ] }
+          eachVars:
+            u: { paths: [ url.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          join: "\n"
+        # Description: the biography cut at 260 UTF-16 units, trimmed, with "..." when it was cut.
+        descCut: { coalesceVars: [ bio ], sliceMax: 260 }
+        descCutT: { coalesceVars: [ descCut ], steps: [ { op: trim } ] }
+        desc: { literal: "-", steps: [ { op: when, when: { var: descCut, op: equals, valueVar: bio }, then: "{bio}", else: "{descCutT}..." } ] }
+        empOrgs:
+          paths: [ empRows ]
+          pathTypes: [ array ]
+          each: { coalesceVars: [ eOrg ] }
+          eachVars:
+            eOrg: { paths: [ employment-summary.organization.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
+          limit: 10
+          join: "\n"
+        empCount: { coalesceVars: [ empOrgs ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
+        workTitles:
+          paths: [ activities-summary.works.group ]
+          pathTypes: [ array ]
+          each: { coalesceVars: [ wTitle ] }
+          eachVars:
+            wArr: { lenOf: work-summary, pathTypes: [ array ] }
+            wT: { paths: [ "work-summary[0].title.title.value" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
+            wTitle: { template: "{wT}", whenVars: [ wArr ] }
+          limit: 15
+          join: "\n"
+        workCount: { coalesceVars: [ workTitles ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
+      emit:
+        titleTemplate: "{fullName}"
+        descriptionVar: desc
+        authorVar: fullName
+        bullets:
+          - { label: ORCID, template: "`{orcid}`", whenVar: orcid }
+          - { label: Profile, template: "{profileUrl}", whenVar: profileUrl }
+          - { label: Employments, template: "{empCount}", whenVar: empOrgs }
+          - { label: Works Listed, template: "{workCount}", whenVar: workTitles }
+        sections:
+          - { heading: Biography, textVar: bioBlock, whenVar: bio }
+          - heading: Employments
+            arrayPath: empRows
+            limit: 10
+            limitAfterRequire: true
+            requireItemVar: org
+            itemVars:
+              org: { paths: [ employment-summary.organization.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
+              role: { paths: [ employment-summary.role-title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 } ] }
+              startY: { paths: [ employment-summary.start-date.year.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 8 } ] }
+              endY: { paths: [ employment-summary.end-date.year.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 8 } ] }
+              orgCell: { coalesceVars: [ org ], markdownFormatted: true }
+              roleCell: { coalesceVars: [ role ], markdownFormatted: true }
+              startCell: { coalesceVars: [ startY ], markdownFormatted: true }
+              endCell: { coalesceVars: [ endY ], markdownFormatted: true }
+            columns:
+              - { header: Organization, template: "{orgCell}" }
+              - { header: Role, template: "{roleCell}" }
+              - { header: Start, template: "{startCell}" }
+              - { header: End, template: "{endCell}" }
+          - heading: Works
+            arrayPath: activities-summary.works.group
+            limit: 15
+            limitAfterRequire: true
+            requireItemVar: title
+            itemVars:
+              wArr: { lenOf: work-summary, pathTypes: [ array ] }
+              wT: { paths: [ "work-summary[0].title.title.value" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
+              title: { template: "{wT}", whenVars: [ wArr ] }
+              wType: { paths: [ "work-summary[0].type" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 40 } ] }
+              wYear: { paths: [ "work-summary[0].publication-date.year.value" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 8 } ] }
+              titleCell: { coalesceVars: [ title ], markdownFormatted: true }
+              typeCell: { coalesceVars: [ wType ], markdownFormatted: true }
+              yearCell: { coalesceVars: [ wYear ], markdownFormatted: true }
+            columns:
+              - { header: Title, template: "{titleCell}" }
+              - { header: Type, template: "{typeCell}" }
+              - { header: Year, template: "{yearCell}" }
+        linksVars: [ profileUrl, pUrls, rUrls ]
+        recordFields:
+          source: orcid
+          name: "{fullName}"
+          orcid: "{orcid}"
+          url: "{profileUrl}"
+          biography: "{bio}"
+        pagination: { totalVar: one, returnedVar: one, omitFalseTruncated: true }
   - match:
       hosts:
         - orcid.org
@@ -40,8 +278,246 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/orcid_json
-    justification: "Held on Go: pub.orcid.org/robots.txt disallows /v3.0/ (robots_disallowed) so secondary public fixtures cannot be politely recorded."
+    # Credit name, else given + family, else "ORCID <id>"; the person is `person` (an object), else the root when it
+    # has a non-null `name`. Employment rows flatten affiliation-group[].summaries[]; works take each group's first
+    # work-summary. The rejectWhen list mirrors the wave3 scholarly JSON error profile (status fail words, short
+    # message envelopes, non-zero numeric error keys).
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard:
+        requireVars: [ fullName ]
+        rejectWhen:
+          - any:
+              - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - any:
+              - { field: developer-message, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - any:
+              - { field: error_code, op: gte, num: 400 }
+              - { field: statusCode, op: gte, num: 400 }
+              - { field: status_code, op: gte, num: 400 }
+              - { field: HTTP_status_code, op: gte, num: 400 }
+              - { field: status-code, op: gte, num: 400 }
+              - { field: status, op: gte, num: 400 }
+              - { field: code, op: gte, num: 400 }
+          - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+          - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+          - any:
+              - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+              - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+              - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+          - all:
+              - { field: ".", op: lenLte, num: 4 }
+              - any:
+                  - { field: message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+          - all:
+              - { field: ".", op: lenLte, num: 4 }
+              - any:
+                  - { field: detail, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+          - all:
+              - { field: ".", op: lenLte, num: 4 }
+              - any:
+                  - { field: Message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+      collections:
+        # affiliation-group[].summaries[] rows; each row keeps its group's `summaries` value so a non-array
+        # `summaries` (one object) is dropped as legacy did.
+        empRows:
+          arrayPath: activities-summary.employments.affiliation-group
+          unnest:
+            - { childPath: summaries, parentFields: { _sums: summaries } }
+          filter: { all: [ { field: _sums, op: lenGte, num: 0, fieldTypes: [ array ] } ] }
+      vars:
+        idPath: { paths: [ orcid-identifier.path ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+        idUri: { paths: [ orcid-identifier.uri ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+        # The first non-blank of path / uri is normalized; an invalid first value is not retried with the second.
+        orcid:
+          coalesceVars: [ idPath, idUri ]
+          steps:
+            - { op: regex, mode: replace, pattern: '^[hH][tT][tT][pP][sS]?://[oO][rR][cC][iI\x{130}][dD]\.[oO][rR][gG]/', to: "" }
+            - { op: trim }
+            - { op: regex, mode: replace, pattern: '^/+|/+$', to: "" }
+            - { op: case, case: upper }
+            - { op: when, when: { op: matches, value: '^0000-\d{4}-\d{4}-\d{3}[\dX]$' }, else: "" }
+        # `person` when it is an object (even empty), else the root when it has a non-null `name`.
+        pSel: { literal: "-", steps: [ { op: when, when: { field: person, op: lenGte, num: 0, fieldTypes: [ object ] }, then: "1", else: "" } ] }
+        rSel:
+          literal: "-"
+          steps:
+            - op: when
+              when:
+                all:
+                  - { field: person, op: lenGte, num: 0, fieldTypes: [ object ], not: true }
+                  - { field: name, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+              then: "1"
+              else: ""
+        pCredit: { paths: [ person.name.credit-name.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
+        rCredit: { paths: [ name.credit-name.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
+        pGiven: { paths: [ person.name.given-names.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+        rGiven: { paths: [ name.given-names.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+        pFamily: { paths: [ person.name.family-name.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+        rFamily: { paths: [ name.family-name.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+        pBio: { paths: [ person.biography.content ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 2000 } ] }
+        rBio: { paths: [ biography.content ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 2000 } ] }
+        credit: { literal: "-", steps: [ { op: when, when: { var: pSel, op: truthy }, then: "{pCredit}", else: "{rCredit}" } ] }
+        given: { literal: "-", steps: [ { op: when, when: { var: pSel, op: truthy }, then: "{pGiven}", else: "{rGiven}" } ] }
+        family: { literal: "-", steps: [ { op: when, when: { var: pSel, op: truthy }, then: "{pFamily}", else: "{rFamily}" } ] }
+        bio0: { literal: "-", steps: [ { op: when, when: { var: pSel, op: truthy }, then: "{pBio}", else: "{rBio}" } ] }
+        bio: { template: "{bio0}", whenAnyVars: [ pSel, rSel ] }
+        bioBlock: { coalesceVars: [ bio ], markdownFormatted: true }
+        gfName: { literal: "-", steps: [ { op: joinNonEmpty, values: [ "{given}", "{family}" ], sep: " " } ] }
+        one: { literal: "1" }
+        idName: { template: "ORCID {orcid}", whenVars: [ orcid ] }
+        fullName: { coalesceVars: [ credit, gfName, idName ] }
+        profileUrl: { template: "https://orcid.org/{orcid}", whenVars: [ orcid ] }
+        pUrls:
+          paths: [ "person.researcher-urls.researcher-url[*]" ]
+          pathTypes: [ array ]
+          each: { paths: [ url.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          join: "\n"
+        # Root researcher URLs count only when the root is the person (rSel); `person.*` misses unless it is an object.
+        rUrls:
+          paths: [ "researcher-urls.researcher-url[*]" ]
+          pathTypes: [ array ]
+          each: { template: "{u}", whenVars: [ rSel, u ] }
+          eachVars:
+            u: { paths: [ url.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          join: "\n"
+        # Description: the biography cut at 260 UTF-16 units, trimmed, with "..." when it was cut.
+        descCut: { coalesceVars: [ bio ], sliceMax: 260 }
+        descCutT: { coalesceVars: [ descCut ], steps: [ { op: trim } ] }
+        desc: { literal: "-", steps: [ { op: when, when: { var: descCut, op: equals, valueVar: bio }, then: "{bio}", else: "{descCutT}..." } ] }
+        empOrgs:
+          paths: [ empRows ]
+          pathTypes: [ array ]
+          each: { coalesceVars: [ eOrg ] }
+          eachVars:
+            eOrg: { paths: [ employment-summary.organization.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
+          limit: 10
+          join: "\n"
+        empCount: { coalesceVars: [ empOrgs ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
+        workTitles:
+          paths: [ activities-summary.works.group ]
+          pathTypes: [ array ]
+          each: { coalesceVars: [ wTitle ] }
+          eachVars:
+            wArr: { lenOf: work-summary, pathTypes: [ array ] }
+            wT: { paths: [ "work-summary[0].title.title.value" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
+            wTitle: { template: "{wT}", whenVars: [ wArr ] }
+          limit: 15
+          join: "\n"
+        workCount: { coalesceVars: [ workTitles ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
+      emit:
+        titleTemplate: "{fullName}"
+        descriptionVar: desc
+        authorVar: fullName
+        bullets:
+          - { label: ORCID, template: "`{orcid}`", whenVar: orcid }
+          - { label: Profile, template: "{profileUrl}", whenVar: profileUrl }
+          - { label: Employments, template: "{empCount}", whenVar: empOrgs }
+          - { label: Works Listed, template: "{workCount}", whenVar: workTitles }
+        sections:
+          - { heading: Biography, textVar: bioBlock, whenVar: bio }
+          - heading: Employments
+            arrayPath: empRows
+            limit: 10
+            limitAfterRequire: true
+            requireItemVar: org
+            itemVars:
+              org: { paths: [ employment-summary.organization.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
+              role: { paths: [ employment-summary.role-title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 } ] }
+              startY: { paths: [ employment-summary.start-date.year.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 8 } ] }
+              endY: { paths: [ employment-summary.end-date.year.value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 8 } ] }
+              orgCell: { coalesceVars: [ org ], markdownFormatted: true }
+              roleCell: { coalesceVars: [ role ], markdownFormatted: true }
+              startCell: { coalesceVars: [ startY ], markdownFormatted: true }
+              endCell: { coalesceVars: [ endY ], markdownFormatted: true }
+            columns:
+              - { header: Organization, template: "{orgCell}" }
+              - { header: Role, template: "{roleCell}" }
+              - { header: Start, template: "{startCell}" }
+              - { header: End, template: "{endCell}" }
+          - heading: Works
+            arrayPath: activities-summary.works.group
+            limit: 15
+            limitAfterRequire: true
+            requireItemVar: title
+            itemVars:
+              wArr: { lenOf: work-summary, pathTypes: [ array ] }
+              wT: { paths: [ "work-summary[0].title.title.value" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
+              title: { template: "{wT}", whenVars: [ wArr ] }
+              wType: { paths: [ "work-summary[0].type" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 40 } ] }
+              wYear: { paths: [ "work-summary[0].publication-date.year.value" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 8 } ] }
+              titleCell: { coalesceVars: [ title ], markdownFormatted: true }
+              typeCell: { coalesceVars: [ wType ], markdownFormatted: true }
+              yearCell: { coalesceVars: [ wYear ], markdownFormatted: true }
+            columns:
+              - { header: Title, template: "{titleCell}" }
+              - { header: Type, template: "{typeCell}" }
+              - { header: Year, template: "{yearCell}" }
+        linksVars: [ profileUrl, pUrls, rUrls ]
+        recordFields:
+          source: orcid
+          name: "{fullName}"
+          orcid: "{orcid}"
+          url: "{profileUrl}"
+          biography: "{bio}"
+        pagination: { totalVar: one, returnedVar: one, omitFalseTruncated: true }
 htmlRoutes:
   - id: orcid
     match:

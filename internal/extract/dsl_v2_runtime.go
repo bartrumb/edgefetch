@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
@@ -558,18 +559,15 @@ func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) 
 	if len(rt) > 64 {
 		return fmt.Errorf("%s: at most 64 typed record fields", scope)
 	}
-	for k, ts := range rt {
-		if !dsl.ValidRecordType(ts.Type) {
-			return fmt.Errorf("%s.%s.type %q must be one of string, int, number, bool, array", scope, k, ts.Type)
-		}
-		if len(ts.Path) > 256 {
-			return fmt.Errorf("%s.%s.path must be <= 256 chars", scope, k)
-		}
-		if len(ts.Sep) > 16 {
-			return fmt.Errorf("%s.%s.sep must be <= 16 chars", scope, k)
-		}
-		if ts.KeepEmpty && ts.OmitEmpty {
-			return fmt.Errorf("%s.%s: keepEmpty and omitEmpty are mutually exclusive", scope, k)
+	keys := make([]string, 0, len(rt))
+	for k := range rt {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		// The per-entry rules (types, bounds and the `type: objects` sub-field tree) live in dsl.ValidateRecordTypeSpec.
+		if msg := dsl.ValidateRecordTypeSpec(rt[k], 0); msg != "" {
+			return fmt.Errorf("%s.%s: %s", scope, k, msg)
 		}
 	}
 	return nil

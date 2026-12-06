@@ -220,7 +220,17 @@ export const DSL_V2_STEP_OPS = new Set([
   'checkDigit', 'sanitizeUntrusted', 'plainField', 'toInt',
 ]);
 
-export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array']);
+export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array', 'objects']);
+// PRIMITIVES-RFC P1 `type: objects` bounds; mirrored by dsl.ValidateRecordTypeSpec (MaxRecordObjectFields,
+// MaxRecordObjectDepth, MaxRecordArrayItems, MaxRecordObjectKeyBytes, MaxRecordObjectCells), pinned by
+// hub/test/adapter-dsl-record-objects.test.ts.
+export const DSL_V2_RECORD_OBJECT_LIMITS = {
+  maxFields: 32,
+  maxDepth: 2,
+  maxItems: 256,
+  maxKeyBytes: 64,
+  maxCells: 4096,
+};
 // PRIMITIVES-RFC P2 bounds; mirrored by dsl.ValidateScalarStep (pinned by TestDSLV2ScalarOpsSchemaAndCompilerAgree).
 export const DSL_V2_SCALAR_LIMITS = {
   regexPatternBytes: 512,
@@ -1157,7 +1167,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'pagination',
   ]),
   bullet: new Set(['label', 'template', 'whenVar', 'unlessVar', 'colonInsideBold']),
-  recordType: new Set(['type', 'path', 'sep', 'keepEmpty', 'omitEmpty']),
+  recordType: new Set(['type', 'path', 'sep', 'keepEmpty', 'omitEmpty', 'fields', 'maxItems']),
   kvTable: new Set([
     'heading', 'path', 'keyHeader', 'valueHeader', 'allowKeys', 'labels', 'includeRest', 'boldKeys', 'whenVar',
   ]),
@@ -2479,7 +2489,9 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   }
 }
 
-// PRIMITIVES-RFC P1: `recordTypes` maps a record key to a type string or `{ type, path, sep }`.
+// PRIMITIVES-RFC P1: `recordTypes` maps a record key to a type string or `{ type, path, sep, keepEmpty, omitEmpty }`,
+// or a `type: objects` spec `{ type, path, fields, maxItems, keepEmpty }` whose sub-fields are typed the same way.
+// Mirrors dsl.ValidateRecordTypeSpec; internal/extract/dsl/testdata/record_objects_validation_cases.json pins both.
 export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn) {
   if (rt === undefined) return;
   if (rt === null || typeof rt !== 'object' || Array.isArray(rt)) {
@@ -2487,32 +2499,68 @@ export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn) {
   }
   const keys = Object.keys(rt);
   if (keys.length > 64) throw new Error(`${ctxPath}: at most 64 typed record fields`);
-  for (const k of keys) {
-    const v = rt[k];
-    const spec = typeof v === 'string' ? { type: v } : v;
-    if (spec === null || typeof spec !== 'object' || Array.isArray(spec)) {
-      throw new Error(`${ctxPath}.${k}: must be a type string or { type, path, sep, keepEmpty, omitEmpty }`);
+  for (const k of [...keys].sort()) {
+    validateDslV2RecordTypeSpec(rt[k], `${ctxPath}.${k}`, 0, assertKeysFn);
+  }
+}
+
+const utf8ByteLength = (s) => new TextEncoder().encode(s).length;
+
+function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn) {
+  const lim = DSL_V2_RECORD_OBJECT_LIMITS;
+  const spec = typeof v === 'string' ? { type: v } : v;
+  if (spec === null || typeof spec !== 'object' || Array.isArray(spec)) {
+    throw new Error(`${p}: must be a type string or { type, path, sep, keepEmpty, omitEmpty, fields, maxItems }`);
+  }
+  assertKeysFn(spec, DSL_V2_SCHEMA_KEYS.recordType, p);
+  if (spec.type !== undefined && !DSL_V2_RECORD_TYPES.has(spec.type)) {
+    const hint = formatDidYouMean(spec.type, DSL_V2_RECORD_TYPES);
+    throw new Error(`${p}.type: must be one of [${[...DSL_V2_RECORD_TYPES].join(', ')}] (got "${String(spec.type)}")${hint}`);
+  }
+  if (spec.path !== undefined && (typeof spec.path !== 'string' || spec.path.length > 256)) {
+    throw new Error(`${p}.path: must be a string <= 256 chars`);
+  }
+  if (spec.sep !== undefined && (typeof spec.sep !== 'string' || spec.sep.length > 16)) {
+    throw new Error(`${p}.sep: must be a string <= 16 chars`);
+  }
+  if (spec.keepEmpty !== undefined && typeof spec.keepEmpty !== 'boolean') {
+    throw new Error(`${p}.keepEmpty: must be a boolean`);
+  }
+  if (spec.omitEmpty !== undefined && typeof spec.omitEmpty !== 'boolean') {
+    throw new Error(`${p}.omitEmpty: must be a boolean`);
+  }
+  if (spec.keepEmpty === true && spec.omitEmpty === true) {
+    throw new Error(`${p}: keepEmpty and omitEmpty are mutually exclusive`);
+  }
+  if (depth > 0) {
+    if (!spec.path) throw new Error(`${p}: objects sub-fields need a path (relative to the element)`);
+    if (spec.omitEmpty === true) {
+      throw new Error(`${p}: omitEmpty is not allowed on objects sub-fields (empty sub-fields are omitted unless keepEmpty)`);
     }
-    assertKeysFn(spec, DSL_V2_SCHEMA_KEYS.recordType, `${ctxPath}.${k}`);
-    if (spec.type !== undefined && !DSL_V2_RECORD_TYPES.has(spec.type)) {
-      const hint = formatDidYouMean(spec.type, DSL_V2_RECORD_TYPES);
-      throw new Error(`${ctxPath}.${k}.type: must be one of [${[...DSL_V2_RECORD_TYPES].join(', ')}] (got "${String(spec.type)}")${hint}`);
+  }
+  const hasFields = spec.fields !== undefined && spec.fields !== null
+    && (typeof spec.fields !== 'object' || Array.isArray(spec.fields) || Object.keys(spec.fields).length > 0);
+  if (spec.type !== 'objects') {
+    if (hasFields) throw new Error(`${p}: fields is only allowed with type objects`);
+    if (spec.maxItems !== undefined && spec.maxItems !== 0) throw new Error(`${p}: maxItems is only allowed with type objects`);
+    return;
+  }
+  if (depth >= lim.maxDepth) throw new Error(`${p}: type objects nests at most ${lim.maxDepth} levels`);
+  if (!spec.path) throw new Error(`${p}: type objects needs a path`);
+  if (spec.sep) throw new Error(`${p}: sep is not allowed with type objects`);
+  const fields = spec.fields;
+  if (fields === null || typeof fields !== 'object' || Array.isArray(fields)
+    || Object.keys(fields).length === 0 || Object.keys(fields).length > lim.maxFields) {
+    throw new Error(`${p}: type objects needs 1..${lim.maxFields} fields`);
+  }
+  if (spec.maxItems !== undefined && (!Number.isInteger(spec.maxItems) || spec.maxItems < 0 || spec.maxItems > lim.maxItems)) {
+    throw new Error(`${p}: maxItems must be 0..${lim.maxItems}`);
+  }
+  for (const fk of Object.keys(fields).sort()) {
+    if (fk === '' || utf8ByteLength(fk) > lim.maxKeyBytes) {
+      throw new Error(`${p}: fields keys must be 1..${lim.maxKeyBytes} bytes`);
     }
-    if (spec.path !== undefined && (typeof spec.path !== 'string' || spec.path.length > 256)) {
-      throw new Error(`${ctxPath}.${k}.path: must be a string <= 256 chars`);
-    }
-    if (spec.sep !== undefined && (typeof spec.sep !== 'string' || spec.sep.length > 16)) {
-      throw new Error(`${ctxPath}.${k}.sep: must be a string <= 16 chars`);
-    }
-    if (spec.keepEmpty !== undefined && typeof spec.keepEmpty !== 'boolean') {
-      throw new Error(`${ctxPath}.${k}.keepEmpty: must be a boolean`);
-    }
-    if (spec.omitEmpty !== undefined && typeof spec.omitEmpty !== 'boolean') {
-      throw new Error(`${ctxPath}.${k}.omitEmpty: must be a boolean`);
-    }
-    if (spec.keepEmpty === true && spec.omitEmpty === true) {
-      throw new Error(`${ctxPath}.${k}: keepEmpty and omitEmpty are mutually exclusive`);
-    }
+    validateDslV2RecordTypeSpec(fields[fk], `${p}.fields.${fk}`, depth + 1, assertKeysFn);
   }
 }
 
@@ -4015,7 +4063,7 @@ export function generateAdapterSchemaObject({
       })(),
       DslV2RecordType: {
         oneOf: [
-          { type: 'string', enum: [...DSL_V2_RECORD_TYPES] },
+          { type: 'string', enum: [...DSL_V2_RECORD_TYPES].filter((t) => t !== 'objects') },
           {
             type: 'object',
             additionalProperties: false,
@@ -4025,6 +4073,20 @@ export function generateAdapterSchemaObject({
               sep: { type: 'string', maxLength: 16 },
               keepEmpty: { type: 'boolean' },
               omitEmpty: { type: 'boolean' },
+              fields: {
+                type: 'object',
+                description: 'type objects only: sub-field name -> record type, each read at its path relative to the element (PRIMITIVES-RFC P1).',
+                minProperties: 1,
+                maxProperties: DSL_V2_RECORD_OBJECT_LIMITS.maxFields,
+                propertyNames: { minLength: 1, maxLength: DSL_V2_RECORD_OBJECT_LIMITS.maxKeyBytes },
+                additionalProperties: { $ref: '#/$defs/DslV2RecordType' },
+              },
+              maxItems: {
+                type: 'integer',
+                minimum: 0,
+                maximum: DSL_V2_RECORD_OBJECT_LIMITS.maxItems,
+                description: 'type objects only: keep at most this many objects (0 = 256).',
+              },
             },
           },
         ],

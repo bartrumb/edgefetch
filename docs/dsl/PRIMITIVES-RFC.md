@@ -84,7 +84,7 @@ recordTypes:
 - Record keys are the union of `recordFields` and `recordTypes`.
   - With `path`, the raw value is read from the row (section records) or the active object (`emit`).
   - Without `path`, the key's `recordFields` template result is coerced.
-- `type` is one of `string` (default), `int`, `number`, `bool` or `array`.
+- `type` is one of `string` (default), `int`, `number`, `bool`, `array` or `objects` (batch 14, see "P1 extension: `type: objects`" below).
   - `int` / `number` parse numeric strings and JSON numbers. `NaN`/`Inf` and out-of-range values count as invalid.
   - `bool` accepts JSON bools and the literal strings `true`/`false`.
   - `array` keeps scalar elements of a JSON array (objects, nested arrays and nulls dropped), or splits a string on `sep`, dropping empty parts.
@@ -105,7 +105,60 @@ recordTypes:
 - No object or raw passthrough, so no unbounded nested structures in records.
 - Every string, including array elements, goes through the existing record sanitizer (control, bidi and smuggling runes; executable URI schemes).
 
-**Deliberately does NOT:** emit nested objects or arbitrary passthrough. Commerce `CatalogRecord` (variants array of objects) needs a separate, bounded `type: objects` with an explicit sub-field spec. That is deferred until P4 lands, because it reuses P4's per-element scope.
+**Deliberately does NOT:** emit arbitrary passthrough. Nested objects come only from `type: objects`, which needs an explicit sub-field spec (below).
+
+#### P1 extension: `type: objects` (batch 14)
+
+> **Implemented.** One more row in the P1 type table, not a new primitive. Go: `dsl.RecordTypes`, `dsl.ValidateRecordTypeSpec` and `coerceRecordObjects` (`internal/extract/dsl/records_typed.go`). Hub mirror: `DSL_V2_RECORD_TYPES`, `DSL_V2_RECORD_OBJECT_LIMITS` and `validateDslV2RecordTypes` (`hub/scripts/adapter-schema-and-docs.mjs`). The shared case table `internal/extract/dsl/testdata/record_objects_validation_cases.json` drives `TestDSLV2RecordObjectsValidation` (Go) and `hub/test/adapter-dsl-record-objects.test.ts`.
+
+```yaml
+recordTypes:
+  variants:
+    type: objects
+    path: variants                 # an array of objects, or a lone object (one element)
+    maxItems: 50                   # optional, 1..256 (0 or omitted = 256)
+    fields:                        # 1..32 sub-fields, each read relative to the element
+      sku: { type: string, path: sku }
+      price: { type: number, path: price }
+      qty: { type: int, path: inventory_quantity }
+      available: { type: bool, path: available }
+      tags: { type: array, path: tags, sep: "," }
+      images:                      # one more level of objects
+        type: objects
+        path: images
+        maxItems: 4
+        fields: { src: { path: src, keepEmpty: true } }
+```
+
+**Semantics**
+- Each object element of the value at `path` becomes an object of `fields`. Each sub-field reads its own `path` relative to the element and is coerced exactly like a top-level typed field, so every scalar type and `array` work inside it. A P5 fan-out `path` keeps the whole list.
+- Non-object elements are skipped. An element none of whose sub-fields has a value is dropped. A sub-field with no valid value is omitted, or is `null` with `keepEmpty`. A `type: objects` value with no surviving element is omitted (or `null` under the entry's `keepEmpty`), like any other typed field.
+- Sub-fields are visited in sorted key order, so output and budget spending are deterministic.
+- The Stage 3 record backstop recurses into objects (`sanitizeRecordObject`). Strings are cleaned and emptied ones dropped, arrays are re-sanitized, and an object left with only `null`s is dropped.
+
+**Validation** (Go and the hub, the same messages)
+- `objects` needs `path` and 1–32 `fields`; `sep` is not allowed; `maxItems` is 0–256.
+- Sub-field keys are 1–64 bytes. Every sub-field needs a `path` (so the bare type-string shorthand is not a sub-field), and `omitEmpty` is not allowed on sub-fields.
+- `fields` and `maxItems` are rejected on every other type.
+- `objects` nests at most 2 levels (a top-level objects field may hold objects sub-fields; those may not).
+- The JSON Schema `DslV2RecordType` gains `fields` (`maxProperties: 32`, recursive `$ref`) and `maxItems` (0–256). The bare string enum leaves out `objects`, because it always needs a path.
+
+**Extension points**
+- *A new record type* is one entry in `dsl.RecordTypes` (and `DSL_V2_RECORD_TYPES`) plus one case in `coerceRecordValue`. It is then usable as an objects sub-field with no other change. `TestDSLV2RecordTypesSchemaAndCompilerAgree` and the hub bounds test pin the two lists together.
+- *A new sub-field option* goes on `RecordTypeSpec` and in `DSL_V2_SCHEMA_KEYS.recordType`. Per-depth rules belong in `ValidateRecordTypeSpec(ts, depth)` and its mirror `validateDslV2RecordTypeSpec`, with a row in the shared case table.
+- *Deeper nesting* is a change to `MaxRecordObjectDepth` (and `DSL_V2_RECORD_OBJECT_LIMITS.maxDepth`). The cell budget keeps total output bounded whatever the depth.
+
+**Security bounds (hard)**
+- At most 256 objects per value, 32 sub-fields per object, 2 levels, and 64-byte keys.
+- A per-record budget of 4096 cells (`MaxRecordObjectCells`) is shared by all `objects` fields of the record. Each sub-field visit spends one cell, and each `array` sub-field element spends one more. An array that would overspend is cut to the cells left, and the walk stops when the budget is spent. So a record's object output is bounded whatever the input size, and the work is one pass over the elements actually read.
+- `FuzzDSLRecordObjects` checks, for arbitrary bodies, paths and `maxItems`: no panic, deterministic output, all of the caps above, finite numbers, Stage 3-clean strings and an execution time bound. `FuzzDSLRecordTypes` still covers the scalar and `array` types.
+
+**Extend-first justification.** All of P1–P34 were checked before adding anything:
+- P4 `each` and P28 `eachVars` map elements to *strings* joined into one var.
+- P6 collections, P22 `findArray` and P24 `objectEntries` produce *rows* for sections or Markdown, not record values.
+- P30 `pathTypes` only filters scalar types.
+
+None can put a structured value into a record. P1 already owns typed record values and their sanitizer, so a sixth row in its type table, recursing into the same coercion, is the smallest change. It adds no new step, var source or emitter path.
 
 ---
 
@@ -1168,6 +1221,33 @@ What a byte-identical twin migration would still need beyond existing primitives
 
 The Shopify catalog-page `fetchURL` check (section 5) turns out to be static per route. Route 4 (`/collections/<handle>` → `products.json?limit=50`) always rejects an empty `products` list, and route 1 never does. A `guard.rejectWhen` with `lenEq: 0` on route 4 expresses it, and a legacy-mode dispatcher can keep the check as a thin Go preamble.
 
+### Batch 14: commerce twin parity fix, P1 `type: objects` (still not migrated)
+
+**Canonical output chosen: the `internal/catalog` formatters.** They are what production serves (the Worker), and they carry the records, SKUs, prices and pagination that clients rely on.
+
+- `formatCommerceTwinGo` is now only a dispatcher over the `RegisterExternalCommerceMode` registry. Its Go-only formatter (`escapeCommerceTextGo`, `formatCommerceSKUSpanGo`, `sanitizeCommerceDateGo`, `collectSafeCommerceImagesGo` and the rest) is deleted. `internal/catalog` registers the five Shopify/WooCommerce modes next to the wave modes it already registered.
+- `DeclarativeTwinMatch.Format` checks `CommerceMode` before the text/JSON split, so text-kind commerce twins (`bigcommerce_sitemap`) reach their formatter on the Go node too.
+- `DeclarativeFormattedDoc` gains `pagination`, so the catalog formatters' page state reaches the Go node.
+- The hub's resolved-twin `formatTwin` always calls the WASM op `manifest_format_twin`. `formatCommerceTwinDoc`, `sanitizeMetaWasm` and the per-mode WASM composition in `hub/src/extractors/declarative.ts` are deleted. The Worker now runs the same Go function as the Go node, through the same metadata sanitizer, Markdown sanitizer and twin link filter.
+- **The Go-node output changes on purpose** for every commerce twin (thin table → the catalog Markdown and typed `CatalogRecord` records). It now matches production.
+- Proof:
+  - `cmd/edgefetch-wasm/commerce_twin_parity_test.go` runs every `commerceMode` fixture of every adapter, curated edge cases, and a randomized generator (300 iterations × 6 modes) through the Go-node path (`ResolveDeclarativeTwin` + `Format`) and the Worker path (`manifest_format_twin` over the raw WASM RPC). The two must be byte-identical.
+  - The same test replays the old Worker composition, and the new output must match those catalog formatters (records and pagination exactly, Markdown after the shared sanitizer).
+  - `internal/catalog/commerce_twin_golden_test.go` pins the Shopify, WooCommerce and used-bikes-shopify fixtures, including the new synthetic `commerce-social/shopify` and `woocommerce` fixtures, as goldens.
+
+**Routes migrated: none.** With the formatter split gone, the blocker moves to expressiveness. A byte-identical `dsl: 2` copy of the catalog formatters would also need:
+
+- HTML-to-Markdown conversion of `body_html` / `description` inside an inline field, plus `SanitizeCommerceField` escaping;
+- min/max price aggregation across variants, and the "N/M in stock" count;
+- image-ID-to-variant maps, and the `.js` ajax merge (`EnrichShopifyProductFromJSON` with `IsAjaxJS`);
+- the money heuristics (cents vs units by source).
+
+P1 `type: objects` (above) closes the record half (`variants`, `options`, `images`). The Markdown half would still need new aggregation primitives. Per the fallback plan, batch 14 ships the parity fix and `type: objects`, so those primitives can be designed against one canonical formatter.
+
+**Finding: merchant description HTML renders as live Markdown.** The catalog formatters convert `body_html` to Markdown, so a heading or a link inside a merchant description survives as a real heading or link in the `## Product Details` part. The structured fields (title, vendor, SKU, tags, options, dates) are escaped. Production has always worked this way. The deleted Go formatter escaped descriptions to inert text, so the Go node used to be stricter. `internal/catalog/commerce_twin_security_test.go` pins both behaviours: no raw `<`, no script content, no forbidden image URLs in Markdown or records, inert structured fields, and live description Markdown. Tightening it is a product decision for a later batch.
+
+**Gap noted, not changed:** the Go hub's `PreFetchTwinDoc` path returns Markdown and metadata but not `records` / `pagination` for twins, so self-hosted-hub clients do not see the catalog records that the Go node and the Worker now emit.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)
@@ -1212,7 +1292,7 @@ Complexity is a 1–5 estimate of engine code plus validation, schema and fuzz s
 | `FormatWordPressRestPostJSON`: prompt-injection side channel only | Security plumbing outside extraction. |
 | `formatAEMModelJSON`, `wave3DevFormatWebCompatJSON` (BCD branch) | Recursive tree walks emitting document-order output. Revisit only if P12 `flattenTree` lands and proves sufficient. |
 | `wave3GTINExtractProp65WarningsHTML`, `wave3EduExtractFinalsiteHTML`, `wave3EduExtractEdlioThrillshareHTML` | Fuzzy header-substring mapping and best-heading heuristics. Exact parity needs the Go heuristics; P7 would change output. |
-| Shopify catalog-page `fetchURL` check | Depends on fetch metadata the DSL does not receive. It is static per adapter route, though (see the batch 13 survey in section 3); the real blocker for the commerce twins is the Go/hub formatter split described there. |
+| Shopify catalog-page `fetchURL` check | Depends on fetch metadata the DSL does not receive. It is static per adapter route, though (see the batch 13 survey in section 3). Batch 14 removed the Go/hub formatter split; the remaining blocker is the catalog formatters' Markdown aggregation (see the batch 14 section). |
 
 ### Rejected as site-specific primitives in disguise
 

@@ -1,0 +1,79 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cervelo P-Series Red AXS Time Trial Bike - 2022, 58cm",
+      "description": "Certified pre-owned Cervelo P-Series with SRAM Red eTap AXS 12-speed.",
+      "author": "Cervelo",
+      "markdown": "# Cervelo P-Series Red AXS Time Trial Bike - 2022, 58cm\n\n- **Brand / Vendor**: Cervelo\n- **Product Type**: Triathlon/Time Trial\n- **Tags**: brand-cervelo, condition-cpo, drivetraintype-electronic, framematerial-carbonfiber, framesize-l\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| 58cm | `TPC-10226226` | $5499.99 | - | Available |\n\n## Product Details\n\nCertified pre-owned Cervelo P-Series with SRAM Red eTap AXS 12-speed.",
+      "links": [
+        "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm"
+      ],
+      "records": [
+        {
+          "descriptionText": "Certified pre-owned Cervelo P-Series with SRAM Red eTap AXS 12-speed.",
+          "handle": "10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm",
+          "images": [],
+          "options": [],
+          "origin": "https://www.theproscloset.com",
+          "platform": "shopify",
+          "productId": "10226226168000",
+          "productType": "Triathlon/Time Trial",
+          "publishedAt": null,
+          "tags": [
+            "brand-cervelo",
+            "condition-cpo",
+            "drivetraintype-electronic",
+            "framematerial-carbonfiber",
+            "framesize-l"
+          ],
+          "title": "Cervelo P-Series Red AXS Time Trial Bike - 2022, 58cm",
+          "updatedAt": null,
+          "url": "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 5499.99,
+              "sku": "TPC-10226226",
+              "title": "58cm",
+              "variantId": "501"
+            }
+          ],
+          "vendor": "Cervelo"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:upway-js-404-homepage-fallback",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

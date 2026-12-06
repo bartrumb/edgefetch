@@ -11,15 +11,6 @@ import { memoizeOnManifestView } from '../manifest-view';
 import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawMetaPair } from '../wasm-bridge';
 import {
   buildDeclarativeCatalogSpec,
-  enrichShopifyProductFromJson,
-  formatBigCommerceXmlSitemap,
-  formatMagento2RenderInfoJson,
-  formatSfccProductVariationJson,
-  formatShopifyProductsFeedTwin,
-  formatSquarespaceCommerceJson,
-  formatWave2aCommerceMode,
-  formatWcStoreApiListTwin,
-  formatWcStoreApiProductTwin,
   VALID_CATALOG_PLATFORMS,
   type DeclarativeCatalogConfig,
 } from './commerce-engine';
@@ -1225,99 +1216,14 @@ export function isSafeDeclarativeTwinUrl(fetchUrl: string): boolean {
   return callCoreWasm<{ ok: boolean }>('is_safe_twin_url', { url: fetchUrl }).ok;
 }
 
-const defaultHtmlFragmentToMd: HtmlFragmentConverter = (frag: string, base?: string) => {
-  const res = callCoreWasm<{ markdown: string; links: string[] }>('extract_html', {
-    html: `<!doctype html><html><body>${String(frag ?? '')}</body></html>`,
-    baseUrl: String(base ?? ''),
-    onlyMainContent: false,
-    includeImages: true,
-  });
-  return { markdown: res.markdown ?? '', links: res.links ?? [] };
-};
-
-function sanitizeMetaWasm(text: string, maxLen: number): string {
-  return callCoreWasm<{ out: string }>('sanitize_meta', { text: String(text ?? ''), maxLen }).out;
-}
-
-function formatCommerceTwinDoc(
-  mode: DeclarativeCommerceMode,
-  rawBody: string,
-  origUrl: string,
-  htmlToMd: HtmlFragmentConverter = defaultHtmlFragmentToMd,
-  twinFetchUrl?: string,
-): TwinFormattedDoc | null {
-  let commDoc: TwinFormattedDoc | null = null;
-  switch (mode) {
-    case 'shopify_product':
-      commDoc = enrichShopifyProductFromJson({ rawJson: rawBody, productUrl: origUrl, htmlToMd, isAjaxJs: false });
-      break;
-    case 'shopify_product_js':
-      commDoc = enrichShopifyProductFromJson({ rawJson: rawBody, productUrl: origUrl, htmlToMd, isAjaxJs: true });
-      break;
-    case 'shopify_catalog_page':
-      commDoc = formatShopifyProductsFeedTwin(
-        rawBody,
-        origUrl,
-        twinFetchUrl ? { twinUrl: twinFetchUrl } : undefined,
-      );
-      break;
-    case 'woocommerce_catalog_page':
-      commDoc = formatWcStoreApiListTwin(
-        rawBody,
-        origUrl,
-        twinFetchUrl && twinFetchUrl !== origUrl ? twinFetchUrl : undefined,
-      );
-      break;
-    case 'woocommerce_product':
-      commDoc = formatWcStoreApiProductTwin(rawBody, origUrl, htmlToMd);
-      break;
-    case 'squarespace_json':
-      commDoc = formatSquarespaceCommerceJson(rawBody, origUrl);
-      break;
-    case 'bigcommerce_sitemap':
-      commDoc = formatBigCommerceXmlSitemap(rawBody, origUrl);
-      break;
-    case 'sfcc_variation':
-      commDoc = formatSfccProductVariationJson(rawBody, origUrl);
-      break;
-    case 'magento2_render_info':
-      commDoc = formatMagento2RenderInfoJson(rawBody, origUrl);
-      break;
-    case 'vtex_product':
-    case 'sap_occ_product':
-    case 'oracle_commerce_product':
-    case 'hcl_wcs_product':
-    case 'lightspeed_ecom_json':
-    case 'ecwid_v3_json':
-    case 'big_cartel_json':
-    case 'spree_solidus_json':
-    case 'medusa_product':
-    case 'saleor_graphql':
-    case 'prestashop_quickview':
-      commDoc = formatWave2aCommerceMode(mode, rawBody, origUrl);
-      break;
-  }
-  if (!commDoc) return null;
-  return {
-    ...commDoc,
-    title: sanitizeMetaWasm(commDoc.title, 400),
-    ...(commDoc.description ? { description: sanitizeMetaWasm(commDoc.description, 600) } : {}),
-    ...(commDoc.author ? { author: sanitizeMetaWasm(commDoc.author, 240) } : {}),
-    ...(commDoc.publishedTime ? { publishedTime: sanitizeMetaWasm(commDoc.publishedTime, 120) } : {}),
-    ...(commDoc.links ? { links: commDoc.links.filter((l) => isSafeDeclarativeTwinUrl(l.trim())) } : {}),
-  };
-}
-
 export function formatJsonWithExtractSpec(
   rawBody: string,
   ext: DeclarativeExtractSpec,
   params: Record<string, string>,
   origUrl: string,
-  htmlToMd?: HtmlFragmentConverter,
+  _htmlToMd?: HtmlFragmentConverter,
 ): TwinFormattedDoc | null {
-  if (ext?.commerceMode) {
-    return formatCommerceTwinDoc(ext.commerceMode, String(rawBody ?? ''), String(origUrl ?? ''), htmlToMd);
-  }
+  // commerceMode specs format in Go too (internal/catalog, registered with extract's commerce registry).
   const res = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
     'format_json_extract_spec',
     {
@@ -1438,16 +1344,9 @@ function buildTwinFromResolvedWasm(
     ...(resolved.strictRobots ? { strictRobots: true } : {}),
     ...(resolved.allowCrossOriginRedirects ? { allowCrossOriginRedirects: true } : {}),
     ...(resolved.allowTruncatedStream ? { allowTruncatedStream: true } : {}),
-    formatTwin: (rawBody: string, originalUrl: string, htmlToMd: HtmlFragmentConverter) => {
-      if (resolved.commerceMode) {
-        return formatCommerceTwinDoc(
-          resolved.commerceMode,
-          String(rawBody ?? ''),
-          String(originalUrl || reqUrl),
-          htmlToMd,
-          resolved.fetchUrl,
-        );
-      }
+    // Every twin, commerceMode included, formats in Go (DeclarativeTwinMatch.Format), so the Worker, the Go node and
+    // the self-hosted Go hub return byte-identical documents for one URL.
+    formatTwin: (rawBody: string, originalUrl: string) => {
       const fmt = callCoreWasmRaw<{ ok: boolean; doc?: TwinFormattedDoc }>(
         'manifest_format_twin',
         {

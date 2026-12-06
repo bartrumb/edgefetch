@@ -833,7 +833,7 @@ test('M3-14: Declarative twinFetchUrl forwarding & custom-domain WooCommerce red
 
   const noopHtmlToMd = (frag: string) => ({ markdown: frag, links: [] });
 
-  // 1. *.myshopify.com/collections/ebikes forwards resolved.fetchUrl (?limit=50) into formatCommerceTwinDoc
+  // 1. *.myshopify.com/collections/ebikes forwards resolved.fetchUrl (?limit=50) into the Go commerce twin formatter (manifest_format_twin)
   const shopColUrl = 'https://acme.myshopify.com/collections/ebikes';
   const twin = resolveSiteExtractorTwin(shopColUrl);
   assert.ok(twin);

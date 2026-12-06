@@ -1,0 +1,38 @@
+{
+  "adapterId": "shopify",
+  "mode": "twin",
+  "inputUrl": "https://shop.example.com/products/carbon-road-frame.js",
+  "expectedFetchUrl": "https://shop.example.com/products/carbon-road-frame.js",
+  "mockPayload": "{\"id\":9003,\"title\":\"Carbon Road Frame\",\"handle\":\"carbon-road-frame\",\"vendor\":\"Synthetic Frames\",\"type\":\"Frames\",\"price\":249900,\"available\":true,\"tags\":[\"carbon\",\"road\"],\"variants\":[{\"id\":90031,\"title\":\"56cm\",\"sku\":\"SYN-FRM-56\",\"price\":249900,\"compare_at_price\":279900,\"available\":true},{\"id\":90032,\"title\":\"58cm\",\"sku\":\"SYN-FRM-58\",\"price\":249900,\"available\":false}],\"description\":\"<p>Synthetic carbon frame.</p>\"}",
+  "expectTitleIncludes": "Carbon Road Frame",
+  "expectMarkdownIncludes": [
+    "SYN-FRM-56",
+    "$2499.00",
+    "$2799.00",
+    "Out of Stock"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Page not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://shop.example.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Store maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

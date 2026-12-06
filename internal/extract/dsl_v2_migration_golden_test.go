@@ -173,6 +173,7 @@ var dslV2MigrationGoldenAdapters = []string{
 	// round-2 platform universalEngine twins).
 	"research-health/orcid",
 	"commerce-social/spotify-web-api",
+	"commerce-social/open-icecat",
 }
 
 type dslV2MigrationGoldenCase struct {

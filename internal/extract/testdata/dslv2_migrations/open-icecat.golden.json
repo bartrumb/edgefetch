@@ -1,0 +1,164 @@
+[
+  {
+    "fixture": "api-gtin-rich.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example 15 Laptop [Synthetic] \u0026 Dock",
+      "description": "Example 15, Intel CPU, 16 GB \u0026 512 GB SSD",
+      "author": "ExampleBrand",
+      "publishedTime": "2023-05-01",
+      "markdown": "# Example 15 Laptop \\[Synthetic\\] \u0026 Dock\n\n- **Icecat ID**: `98765432`\n- **GTIN**: `8710103792772`, `4006381333931`, `12345678`\n- **Brand**: ExampleBrand\n- **Part Code (MPN)**: `EX-15'a\u0026#124;b'`\n- **Category**: Notebooks\n- **Release Date**: 2023-05-01\n\n## Summary\n\n\\# Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary. # Example 15 laptop with a \\[synthetic\\] spec sheet and a long summary.\n\n## Specifications\n\n| Group | Feature | Value |\n| --- | --- | --- |\n| Display \\[main\\] | Diagonal | 39.6 cm (15.6\") |\n| Display \\[main\\] | Resolution | 1920 x 1080 |\n| Display \\[main\\] | Panel \\| type | IPS wide |\n| - | No group name | yes |\n| Group 0 | Spec 0.0 | Value 0 |\n| Group 0 | Spec 0.1 | Value 1 |\n| Group 0 | Spec 0.2 | Value 2 |\n| Group 0 | Spec 0.3 | Value 3 |\n| Group 0 | Spec 0.4 | Value 4 |\n| Group 0 | Spec 0.5 | Value 5 |\n| Group 0 | Spec 0.6 | Value 6 |\n| Group 0 | Spec 0.7 | Value 7 |\n| Group 0 | Spec 0.8 | Value 8 |\n| Group 1 | Spec 1.0 | Value 0 |\n| Group 1 | Spec 1.1 | Value 1 |\n| Group 1 | Spec 1.2 | Value 2 |\n| Group 1 | Spec 1.3 | Value 3 |\n| Group 1 | Spec 1.4 | Value 4 |\n| Group 1 | Spec 1.5 | Value 5 |\n| Group 1 | Spec 1.6 | Value 6 |\n| Group 1 | Spec 1.7 | Value 7 |\n| Group 1 | Spec 1.8 | Value 8 |\n| Group 2 | Spec 2.0 | Value 0 |\n| Group 2 | Spec 2.1 | Value 1 |\n| Group 2 | Spec 2.2 | Value 2 |",
+      "links": [
+        "https://images.icecat.biz/img/norm/high/98765432.jpg",
+        "https://example.com/products/ex-15"
+      ],
+      "records": [
+        {
+          "brand": "ExampleBrand",
+          "category": "Notebooks",
+          "description": "Example 15, Intel CPU, 16 GB \u0026 512 GB SSD",
+          "gtin": "8710103792772",
+          "icecatId": "98765432",
+          "mpn": "EX-15`a|b`",
+          "releaseDate": "2023-05-01",
+          "title": "Example 15 Laptop [Synthetic] \u0026 Dock"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-gtin-rich.json",
+    "case": "negative:status-code-nonzero",
+    "ok": false
+  },
+  {
+    "fixture": "api-gtin-rich.json",
+    "case": "negative:access-denied",
+    "ok": false
+  },
+  {
+    "fixture": "api-gtin-rich.json",
+    "case": "negative:msg-not-ok",
+    "ok": false
+  },
+  {
+    "fixture": "api-icecat-id-minimal.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Minimal Synthetic Product",
+      "markdown": "# Minimal Synthetic Product\n\n- **GTIN**: `0012345678905`, `4006381333931`",
+      "records": [
+        {
+          "gtin": "0012345678905",
+          "title": "Minimal Synthetic Product"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-icecat-id-minimal.json",
+    "case": "negative:status-code-nonzero",
+    "ok": false
+  },
+  {
+    "fixture": "api-icecat-id-minimal.json",
+    "case": "negative:access-denied",
+    "ok": false
+  },
+  {
+    "fixture": "api-icecat-id-minimal.json",
+    "case": "negative:msg-not-ok",
+    "ok": false
+  },
+  {
+    "fixture": "api-titled-short-desc.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Titled Synthetic Monitor",
+      "description": "# Short description only, used as the summary too.",
+      "author": "Brand Direct",
+      "markdown": "# Titled Synthetic Monitor\n\n- **GTIN**: `4006381333931`, `40063813`\n- **Brand**: Brand Direct\n\n## Summary\n\n\\# Short description only, used as the summary too.",
+      "links": [
+        "https://example.com/monitor"
+      ],
+      "records": [
+        {
+          "brand": "Brand Direct",
+          "description": "# Short description only, used as the summary too.",
+          "gtin": "4006381333931",
+          "title": "Titled Synthetic Monitor"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-titled-short-desc.json",
+    "case": "negative:status-code-nonzero",
+    "ok": false
+  },
+  {
+    "fixture": "api-titled-short-desc.json",
+    "case": "negative:access-denied",
+    "ok": false
+  },
+  {
+    "fixture": "api-titled-short-desc.json",
+    "case": "negative:msg-not-ok",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Saeco CA6705/60 milk circuit cleaner",
+      "description": "Saeco CA6705/60 milk circuit cleaner protects milk circuits against clogging.",
+      "author": "Saeco",
+      "publishedTime": "2016-05-10",
+      "markdown": "# Saeco CA6705/60 milk circuit cleaner\n\n- **Icecat ID**: `32928991`\n- **GTIN**: `8710103792772`\n- **Brand**: Saeco\n- **Part Code (MPN)**: `CA6705/60`\n- **Category**: Coffee Maker Accessories\n- **Release Date**: 2016-05-10\n\n## Summary\n\nSaeco CA6705/60 milk circuit cleaner protects milk circuits against clogging.\n\n## Specifications\n\n| Group | Feature | Value |\n| --- | --- | --- |\n| Technical details | Quantity per pack | 6 pc(s) |",
+      "links": [
+        "https://images.icecat.biz/img/norm/high/32928991-4510.jpg"
+      ],
+      "records": [
+        {
+          "brand": "Saeco",
+          "category": "Coffee Maker Accessories",
+          "description": "Saeco CA6705/60 milk circuit cleaner protects milk circuits against clogging.",
+          "gtin": "8710103792772",
+          "icecatId": "32928991",
+          "mpn": "CA6705/60",
+          "releaseDate": "2016-05-10",
+          "title": "Saeco CA6705/60 milk circuit cleaner"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:brand-restricted-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:gtin-not-found-400",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:nextjs-error-html",
+    "ok": false
+  }
+]

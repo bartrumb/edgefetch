@@ -66,6 +66,34 @@ EdgeFetch uses a **two-tier tuning model** so upstream callers can tune crawls p
 | `robots_bypass_hosts` (`EDGEFETCH_ROBOTS_BYPASS_HOSTS`) | `[]` (strict RFC 9309 on all hosts) | Owner-attested external public FQDN allowlist (paired with `ROBOTS_BYPASS_HOSTS` and/or `/admin` **Settings → Owned-Host `robots.txt` Bypass** on the Hub) permitting `respectRobots: false` **only** on external public domains you operate or hold written authorization to crawl. Performs **no automated DNS TXT or `/.well-known` ownership verification** today (relies on Hub owner attestation), never bypasses SSRF, DNS-rebinding, redirect IP checks, private/LAN restrictions, or `strict_robots: true` site adapters, and records every bypassed fetch in both response `trace` (`robots_bypass`) and Hub audit logs / OTel traces (`robots_bypass_used`). |
 | `Concurrency` | Fixed `1` on agents | Edge nodes always serialize outbound jobs (`Concurrency = 1`) to protect residential upload bandwidth. |
 
+### Egress Through a SOCKS5 Proxy (`--proxy` / `EDGEFETCH_PROXY_URL`)
+
+A self-hosted node (`--mode=agent`, the standalone server/hub binary, `edgefetch scrape|map|crawl`, `edgefetch mcp`, `serve` and `desktop`) can send its crawl traffic through one SOCKS5 proxy:
+
+```bash
+EDGEFETCH_PROXY_URL='socks5://user:pass@proxy.lan:1080' edgefetch --mode=agent
+edgefetch scrape --proxy=socks5h://127.0.0.1:9050 https://example.com
+```
+
+`--proxy=<url>` takes precedence over `EDGEFETCH_PROXY_URL`. Prefer the env var when the URL holds credentials, because command-line flags are visible in process listings. The port defaults to `1080`. Credentials are never logged: startup logs, errors and config dumps show `socks5://***:***@proxy.lan:1080`.
+
+| Scheme | Who resolves DNS | SSRF guarantee |
+|---|---|---|
+| `socks5://` | EdgeFetch, locally | **Full.** EdgeFetch resolves the target, applies the same public-IP check as a direct dial (`RejectNonPublicPeer`), and sends the proxy the exact IP that passed. The proxy never resolves anything, so there is no DNS-rebinding window. |
+| `socks5h://` | The proxy | **Reduced.** Nothing is looked up locally (no DNS leak from the node). IP-literal targets are still checked, and local-only names (`localhost`, `*.local`, `*.internal`, `*.home.arpa`, single-label) are refused, on top of the usual URL policy. But EdgeFetch cannot see the address the proxy resolves, so a public name that points at a private IP is the proxy's responsibility. Use `socks5h` only with egress filtering on the proxy host, or use `socks5` when SSRF protection matters most. |
+
+What stays the same and what is covered:
+
+- **The proxy itself may be on the LAN or loopback.** Only the configured proxy address is exempt from the public-peer check, and EdgeFetch only ever sends it a SOCKS handshake. A target equal to the proxy's own address is refused.
+- **`robots.txt`, per-host pacing, `Retry-After`, `429`/`503` halts, the circuit breaker and `Content-Signal`** work above the transport, so they behave the same through the proxy. They stay keyed by the target host, not the proxy.
+- **`--allow-private`** keeps its meaning: the private-mode target policy (LAN allowed, coordination-hub authorities blocked) is applied before the proxy, and local-only `socks5h` names are then allowed.
+- **Headless Chromium** (`interact` and rendered fetches) is covered. Its loopback CONNECT tunnel dials upstream through the same SOCKS proxy, always with the strict public-only policy.
+- **Not proxied:** the Hub WebSocket control plane and `/agent/reply` uploads, OTLP export, update checks, MCP federation (`query_mcp`), and the hub's own operator and public-egress clients. These keep dialing directly.
+- **Cloudflare Worker hub:** not applicable. Workers cannot open SOCKS connections, so this setting only affects Go nodes. Configure it on the nodes that do the fetching.
+- **Home Assistant add-on:** there is no add-on option yet. Set the env var on Docker, Kubernetes or bare-metal nodes. The Kubernetes example `NetworkPolicy` blocks RFC 1918 egress, so allow the proxy's address there if it sits on a private network.
+
+Only SOCKS5 is supported (`socks5`, `socks5h`). HTTP `CONNECT` proxies and ambient `HTTP_PROXY`, `HTTPS_PROXY` and `ALL_PROXY` variables are still ignored on purpose.
+
 ### Tier B — Per-Call Request & Tuning Schema (`POST /fetch`)
 
 - `POST https://<your-hub>.workers.dev/fetch` — auto-selects sticky/LRU site

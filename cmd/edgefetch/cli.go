@@ -27,6 +27,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/priv"
+	"github.com/bartrumb/edgefetch/v2/internal/socks5"
 )
 
 type cliDeps struct {
@@ -38,6 +39,9 @@ type cliDeps struct {
 	stdinIsTTY      *bool
 	updateAPIBase   string
 	updateCachePath string
+	// proxy is the optional SOCKS5 egress proxy (--proxy= / EDGEFETCH_PROXY_URL); proxyResolved marks it parsed.
+	proxy         *socks5.Proxy
+	proxyResolved bool
 }
 
 func isOneShotCLI(args []string) bool {
@@ -78,8 +82,15 @@ func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer,
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
+	args, proxyFlag := splitProxyFlag(args)
+	if err := deps.resolveProxy(proxyFlag); err != nil {
+		_, _ = fmt.Fprintf(stderr, "edgefetch: %v\n", err)
+		return 2
+	}
 	if deps.transport == nil {
-		deps.transport = newCrawlTransport(30*time.Second, 2)
+		tr := newCrawlTransport(30*time.Second, 2)
+		applyEgressProxy(tr, deps.proxy, false, nil)
+		deps.transport = tr
 	}
 	if deps.allow == nil {
 		deps.allow = crawl.PublicHTTPS
@@ -201,6 +212,8 @@ Environment Variables (Agent & MCP Modes):
   EDGEFETCH_AGENT_TOKEN   Shared secret (>= 24 characters) matching AGENT_SHARED_SECRET on Hub
   EDGEFETCH_SITE_ID       Unique lowercase node identifier (e.g. site-mac-mini-1)
   EDGEFETCH_CHECK_UPDATES Opt-in (=1) 24h background update notice on stderr in 'edgefetch mcp' (default: off)
+  EDGEFETCH_PROXY_URL     Optional SOCKS5 egress proxy for crawl fetches: socks5://[user:pass@]host:port
+                          (local DNS, SSRF-checked) or socks5h://... (proxy resolves DNS). Also --proxy=<url>.
 `, agent.Version)
 }
 
@@ -463,6 +476,7 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
+	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-cli", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()
@@ -645,6 +659,7 @@ func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 	}
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
+	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-cli", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()
@@ -805,6 +820,7 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 	}
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
+	attachBrowserEgress(crawler, deps.proxy)
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-cli", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()
@@ -964,6 +980,7 @@ func runBugReportCLI(ctx context.Context, args []string, stdout, stderr io.Write
 		silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 		crawler := crawl.NewCrawler(deps.transport, deps.allow, crawl.DefaultUserAgent, silentLog)
 		defer func() { _ = crawler.Close() }()
+		attachBrowserEgress(crawler, deps.proxy)
 
 		kind := classify.KindScrape
 		renderMode := "auto"

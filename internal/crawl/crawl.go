@@ -574,6 +574,15 @@ func (c *Crawler) SetAllowNoSandboxBrowser(allow bool) {
 	c.renderer.SetAllowNoSandbox(allow)
 }
 
+// SetBrowserUpstreamDial routes headless-browser (`interact` / rendered fetch) tunnels through fn, for example a
+// SOCKS5 egress dialer. fn must enforce the public-peer policy itself; see browser.Renderer.SetUpstreamDial.
+func (c *Crawler) SetBrowserUpstreamDial(fn func(ctx context.Context, network, addr string) (net.Conn, error)) {
+	if c == nil || c.renderer == nil {
+		return
+	}
+	c.renderer.SetUpstreamDial(fn)
+}
+
 // SetOtelExporter attaches an optional non-blocking OpenTelemetry OTLP/HTTP span exporter.
 func (c *Crawler) SetOtelExporter(exp *otel.Exporter) {
 	c.otelExp = exp

@@ -18,14 +18,18 @@ Extracts U.S. Harmonized Tariff Schedule (HTS) tariff lines, duty rates, and Cha
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `usitc-hts#twin-0` | hosts: `hts.usitc.gov`, equals: `/reststop/search`, query: `keyword` | `legacy/usitc_hts_json` ([wave3TradeFormatUSITCHTSJSON](../../../wave3_trade.go#L618-L784)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures. |
-| `twin` | `usitc-hts#twin-1` | hosts: `hts.usitc.gov`, equals: `/reststop/exportList`, query: `from, to, format` | `legacy/usitc_hts_json` ([wave3TradeFormatUSITCHTSJSON](../../../wave3_trade.go#L618-L784)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures. |
-| `twin` | `usitc-hts#twin-2` | hosts: `hts.usitc.gov`, prefix: `/reststop/` | `legacy/usitc_hts_json` ([wave3TradeFormatUSITCHTSJSON](../../../wave3_trade.go#L618-L784)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed numeric indent levels and tariff duty columns across 3 USITC HTS REST/export routes; 2 routes lack fixtures. |
-| `html` | `usitc-hts` | hosts: `hts.usitc.gov` | `legacy/usitc_hts_html` ([wave3TradeExtractUSITCHTSHTML](../../../wave3_trade.go#L786-L823)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests USITC HTS REST JSON twin); HTML tariff table fallback lacks dedicated HTML fixture. |
+| `twin` | `usitc-hts#twin-0` | hosts: `hts.usitc.gov`, equals: `/reststop/search`, query: `keyword` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `usitc-hts#twin-1` | hosts: `hts.usitc.gov`, equals: `/reststop/exportList`, query: `from, to, format` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `usitc-hts#twin-2` | hosts: `hts.usitc.gov`, prefix: `/reststop/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `html` | `usitc-hts` | hosts: `hts.usitc.gov` | `legacy/usitc_hts_html` ([wave3TradeExtractUSITCHTSHTML](../../../wave3_trade.go#L621-L658)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests USITC HTS REST JSON twin); HTML tariff table fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 
+- [`fixtures/data-truncated.json`](./fixtures/data-truncated.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/export-heading.json`](./fixtures/export-heading.json)
+- [`fixtures/export-range.json`](./fixtures/export-range.json)
+- [`fixtures/hts-key.json`](./fixtures/hts-key.json)
 
 ```bash
 npm --prefix hub run adapter:test -- usitc-hts

@@ -19,7 +19,7 @@ Strictly rate-limited and robots-enforced HTML adapter for REI, Backcountry, and
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `outdoor-retail-specs` | `*` | `legacy/outdoor_retail_specs_html` ([runOutdoorRetailSpecsHTML](../../../wave2b_cycling.go#L851-L1063)) | Migrate me: `needs-primitive:html-table-kv` — Extracts REI, Backcountry, and Patagonia technical gear spec tables, weights, and materials. |
+| `html` | `outdoor-retail-specs` | `*` | `legacy/outdoor_retail_specs_html` ([runOutdoorRetailSpecsHTML](../../../wave2b_cycling.go#L597-L809)) | Migrate me: `needs-primitive:html-table-kv` — Extracts REI, Backcountry, and Patagonia technical gear spec tables, weights, and materials. |
 
 ## Fixtures & Testing
 

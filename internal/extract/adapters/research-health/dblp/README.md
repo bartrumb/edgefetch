@@ -20,7 +20,7 @@ Extracts DBLP publication/author search API JSON, direct /rec/*.xml records, and
 |---|---|---|---|---|
 | `twin` | `dblp#twin-0` | prefix: `/search/publ/api` \| prefix: `/search/author/api` \| prefix: `/search/venue/api` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `dblp#twin-1` | hosts: `dblp.org, www.dblp.org`, prefix: `/rec/` | Pure Data (`DSL v2`, `text` twin) | - |
-| `html` | `dblp` | hosts: `dblp.org, www.dblp.org` | `legacy/dblp_html` ([wave3ScholarlyExtractDBLPHTML](../../../wave3_scholarly.go#L2713-L2759)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json exercises DBLP search JSON twin); HTML fallback lacks dedicated HTML fixture. |
+| `html` | `dblp` | hosts: `dblp.org, www.dblp.org` | `legacy/dblp_html` ([wave3ScholarlyExtractDBLPHTML](../../../wave3_scholarly.go#L2517-L2563)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json exercises DBLP search JSON twin); HTML fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

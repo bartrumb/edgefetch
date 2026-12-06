@@ -215,7 +215,17 @@
           {
             "required": [
               "dslV2"
-            ]
+            ],
+            "not": {
+              "required": [
+                "routes"
+              ],
+              "properties": {
+                "routes": {
+                  "minItems": 1
+                }
+              }
+            }
           },
           {
             "required": [
@@ -307,6 +317,103 @@
               ]
             }
           }
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "dslV2",
+          "routes"
+        ],
+        "properties": {
+          "routes": {
+            "minItems": 1
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "match"
+              ]
+            },
+            {
+              "required": [
+                "twin"
+              ]
+            }
+          ]
+        }
+      },
+      "then": {
+        "required": [
+          "dsl"
+        ],
+        "properties": {
+          "dsl": {
+            "const": 2
+          },
+          "routes": {
+            "contains": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "extract"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "dslV2"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "uses"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "routes"
+        ],
+        "properties": {
+          "routes": {
+            "contains": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "extract"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "dslV2"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "uses"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "dslV2"
         ]
       }
     },
@@ -3865,6 +3972,27 @@
               }
             ]
           }
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "extract"
+                ]
+              },
+              {
+                "required": [
+                  "dslV2"
+                ]
+              },
+              {
+                "required": [
+                  "uses"
+                ]
+              }
+            ]
+          }
         }
       ],
       "allOf": [
@@ -5337,6 +5465,10 @@
                     }
                   },
                   "requireItemVar": {},
+                  "rowNumberVar": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+                  },
                   "singleObjectPath": {},
                   "sort": {
                     "$ref": "#/$defs/DslV2Sort"

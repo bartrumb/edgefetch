@@ -19,7 +19,7 @@ Extracts iTunes Lookup JSON for podcast metadata and Apple Podcasts HTML schema:
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `podcasts-apple-lookup` | hosts: `itunes.apple.com`, equals: `/lookup`, query: `id` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `podcasts-apple-lookup` | hosts: `podcasts.apple.com` | `legacy/podcasts_apple_html` ([wave2dRunApplePodcastsHTML](../../../wave2d_media_video.go#L1701-L1885)) | `needs-code:complex-graph-or-state-machine` — Twin-first Apple Podcasts lookup adapter with custom hydration parser and no HTML fixture. |
+| `html` | `podcasts-apple-lookup` | hosts: `podcasts.apple.com` | `legacy/podcasts_apple_html` ([wave2dRunApplePodcastsHTML](../../../wave2d_media_video.go#L1411-L1595)) | `needs-code:complex-graph-or-state-machine` — Twin-first Apple Podcasts lookup adapter with custom hydration parser and no HTML fixture. |
 
 ## Fixtures & Testing
 

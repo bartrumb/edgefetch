@@ -5,7 +5,7 @@ Opt-in page-key adapter pack for Searchanise, Doofinder, Findify, and Nosto sear
 
 - **ID:** `small-search`
 - **Category:** `commerce-social`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `page-key`
 - **Universal Engine:** `true`
 - **Domains:** `searchserverapi1.com`, `eu1-search.doofinder.com`, `api-v3.findify.io`, `api.nosto.com`
@@ -18,15 +18,22 @@ Opt-in page-key adapter pack for Searchanise, Doofinder, Findify, and Nosto sear
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `small-search#twin-0` | hosts: `searchserverapi1.com, www.searchserverapi1.com`, equals: `/getresults, /getwidgets` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L286-L621)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go multi-engine search formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..3] lack live fixtures). |
-| `twin` | `small-search#twin-1` | host: `*-search.doofinder.com`, equals: `/5/search` \| host: `*-search.doofinder.com`, `/6/{hashid}/_search` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L286-L621)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go multi-engine search formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..3] lack live fixtures). |
-| `twin` | `small-search#twin-2` | hosts: `api-v3.findify.io`, equals: `/v3/search, /v3/autocomplete` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L286-L621)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go multi-engine search formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..3] lack live fixtures). |
-| `twin` | `small-search#twin-3` | hosts: `api.nosto.com`, equals: `/v1/graphql` | `legacy/small_search` ([formatSmallSearchJSON](../../../wave2b_search_reviews_locators.go#L286-L621)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Shared Go multi-engine search formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..3] lack live fixtures). |
+| `twin` | `small-search#twin-0` | hosts: `searchserverapi1.com, www.searchserverapi1.com`, equals: `/getresults, /getwidgets` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `small-search#twin-1` | host: `*-search.doofinder.com`, equals: `/5/search` \| host: `*-search.doofinder.com`, `/6/{hashid}/_search` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `small-search#twin-2` | hosts: `api-v3.findify.io`, equals: `/v3/search, /v3/autocomplete` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `small-search#twin-3` | hosts: `api.nosto.com`, equals: `/v1/graphql` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `small-search` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/doofinder-search.json`](./fixtures/doofinder-search.json)
+- [`fixtures/doofinder-v6-many.json`](./fixtures/doofinder-v6-many.json)
+- [`fixtures/findify-search.json`](./fixtures/findify-search.json)
+- [`fixtures/nosto-data-products.json`](./fixtures/nosto-data-products.json)
+- [`fixtures/nosto-empty-query.json`](./fixtures/nosto-empty-query.json)
+- [`fixtures/nosto-search.json`](./fixtures/nosto-search.json)
+- [`fixtures/searchanise-no-query.json`](./fixtures/searchanise-no-query.json)
 
 ```bash
 npm --prefix hub run adapter:test -- small-search

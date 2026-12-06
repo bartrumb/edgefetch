@@ -1,0 +1,20 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "twin",
+  "inputUrl": "https://aur.archlinux.org/rpc/v5/info?arg[]=example-one&arg[]=example-two",
+  "expectedFetchUrl": "https://aur.archlinux.org/rpc/v5/info?arg[]=example-one&arg[]=example-two",
+  "mockPayload": "{\"resultcount\":3,\"results\":[{\"Name\":\"example-one\",\"Version\":\"1.0-1\",\"Description\":\"First synthetic package.\",\"URL\":\"https://one.example.com\",\"NumVotes\":12,\"Maintainer\":\"alice\",\"LastModified\":1700000000,\"License\":[\"GPL-3.0-or-later\",\"MIT\"],\"Depends\":[\"python\",\"python-requests\"]},{\"Name\":\"example-two\",\"Version\":\"\",\"Description\":\"Second synthetic package.\",\"Maintainer\":null,\"LastModified\":1600000000000,\"License\":[]},{\"Version\":\"9.9\"}],\"type\":\"multiinfo\",\"version\":5}",
+  "expectTitleIncludes": "example-one 1.0-1 (AUR)",
+  "expectMarkdownIncludes": [
+    "| Package | Version | Maintainer | Licenses |",
+    "example-two",
+    "GPL-3.0-or-later, MIT"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "adapterId": "mcp-directories",
+  "mode": "twin",
+  "inputUrl": "https://smithery.ai/server/example/calendar",
+  "expectedFetchUrl": "https://registry.smithery.ai/servers/example/calendar",
+  "mockPayload": "{\"qualifiedName\":\"example/calendar\",\"displayName\":\"Calendar MCP\",\"description\":\"Synthetic calendar server.\",\"homepage\":\"https://calendar.example.com\",\"remote\":true,\"connections\":[{\"type\":\"http\",\"deploymentUrl\":\"https://server.example.com/calendar/mcp\"}]}",
+  "expectTitleIncludes": "Calendar MCP",
+  "expectMarkdownIncludes": [
+    "example/calendar",
+    "community (untrusted)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

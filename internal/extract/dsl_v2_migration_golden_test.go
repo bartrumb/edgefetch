@@ -165,6 +165,10 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/census",
 	"public-records/college-scorecard",
 	"public-records/nces-ipeds",
+	// Batch 15: entry points the inventory classed "already-expressible" (no new primitive). os-package-pack (AUR)
+	// and open-product-wikidata-gtin (SPARQL) are listed above; their new twin fixtures land in the same goldens.
+	"developer/mcp-registry",
+	"developer/mcp-directories",
 }
 
 type dslV2MigrationGoldenCase struct {

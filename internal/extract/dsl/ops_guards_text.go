@@ -812,6 +812,10 @@ func evalConditionLeaf(cond ConditionSpec, currentVal any, obj any, varLookup fu
 			target = GetByDotPathFold(obj, cond.Field)
 		}
 	}
+	if len(cond.FieldTypes) > 0 && (cond.Field == "" || cond.Var != "" || !jsonTypeListed(target, cond.FieldTypes)) {
+		// PRIMITIVES-RFC P3 `fieldTypes`: a value of an unlisted JSON type fails the leaf.
+		return false
+	}
 
 	strVal := ScalarToString(target)
 	cmpStr := strVal

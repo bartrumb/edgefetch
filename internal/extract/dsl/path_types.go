@@ -48,20 +48,37 @@ func ValidatePathTypes(v VarSpec) string {
 	if len(v.Paths) == 0 && v.LenOf == "" {
 		return "pathTypes requires paths or lenOf"
 	}
-	if len(v.PathTypes) > MaxPathTypes {
-		return "pathTypes allows at most " + strconv.Itoa(MaxPathTypes) + " entries"
+	return validateJSONTypeList("pathTypes", v.PathTypes)
+}
+
+// validateJSONTypeList checks a P30 type-name list (`pathTypes`, P3 `fieldTypes`): at most MaxPathTypes
+// entries, each one of string, number, bool, array or object, without repeats.
+func validateJSONTypeList(name string, types []string) string {
+	if len(types) > MaxPathTypes {
+		return name + " allows at most " + strconv.Itoa(MaxPathTypes) + " entries"
 	}
-	seen := make(map[string]bool, len(v.PathTypes))
-	for _, t := range v.PathTypes {
+	seen := make(map[string]bool, len(types))
+	for _, t := range types {
 		switch t {
 		case "string", "number", "bool", "array", "object":
 		default:
-			return "pathTypes entry " + strconv.Quote(t) + " must be string, number, bool, array or object"
+			return name + " entry " + strconv.Quote(t) + " must be string, number, bool, array or object"
 		}
 		if seen[t] {
-			return "pathTypes repeats " + strconv.Quote(t)
+			return name + " repeats " + strconv.Quote(t)
 		}
 		seen[t] = true
 	}
 	return ""
+}
+
+// ValidateConditionFieldTypes checks the P3 `fieldTypes` option on a condition leaf ("" when valid or unused).
+func ValidateConditionFieldTypes(c ConditionSpec) string {
+	if len(c.FieldTypes) == 0 {
+		return ""
+	}
+	if c.Field == "" || c.Var != "" {
+		return "fieldTypes requires field (and no var)"
+	}
+	return validateJSONTypeList("fieldTypes", c.FieldTypes)
 }

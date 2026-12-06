@@ -141,8 +141,8 @@ func validateConditionNode(c ConditionSpec, allowVars bool, depth int, leaves *i
 		return fmt.Errorf("condition nesting exceeds depth %d", MaxConditionDepth)
 	}
 	if isConditionGroup(c) {
-		if c.Op != "" || c.Field != "" || c.Var != "" || c.Value != "" || c.ValueVar != "" || len(c.Values) > 0 || c.Num != nil || c.CaseInsensitive {
-			return fmt.Errorf("an all/any group cannot also set op/field/var/value/valueVar/values/num/caseInsensitive")
+		if c.Op != "" || c.Field != "" || c.Var != "" || c.Value != "" || c.ValueVar != "" || len(c.Values) > 0 || c.Num != nil || c.CaseInsensitive || len(c.FieldTypes) > 0 {
+			return fmt.Errorf("an all/any group cannot also set op/field/var/value/valueVar/values/num/caseInsensitive/fieldTypes")
 		}
 		for _, ch := range append(append([]ConditionSpec{}, c.All...), c.Any...) {
 			if err := validateConditionNode(ch, allowVars, depth+1, leaves); err != nil {
@@ -162,6 +162,9 @@ func validateConditionNode(c ConditionSpec, allowVars bool, depth int, leaves *i
 		return fmt.Errorf("var/valueVar are not available in guard or variant conditions")
 	}
 	if msg := ValidateConditionCaseInsensitive(c); msg != "" {
+		return fmt.Errorf("%s", msg)
+	}
+	if msg := ValidateConditionFieldTypes(c); msg != "" {
 		return fmt.Errorf("%s", msg)
 	}
 	if c.ValueVar != "" && (c.Value != "" || c.Num != nil) {

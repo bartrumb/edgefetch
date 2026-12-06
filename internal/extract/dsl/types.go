@@ -737,6 +737,10 @@ type ConditionSpec struct {
 	// CaseInsensitive (PRIMITIVES-RFC P19) retries a `field` lookup with case-insensitive object keys
 	// (GetByDotPathFold) when the exact path misses. It needs `field`.
 	CaseInsensitive bool `json:"caseInsensitive,omitempty"`
+	// FieldTypes (PRIMITIVES-RFC P3, reusing the P30 type names) makes a `field` leaf hold only when the raw
+	// JSON value at `field` is one of the listed types (string, number, bool, array, object); any other value,
+	// including a missing one, fails the leaf before `op` runs. `not` still negates the whole leaf. It needs `field`.
+	FieldTypes []string `json:"fieldTypes,omitempty"`
 
 	All []ConditionSpec `json:"all,omitempty"`
 	Any []ConditionSpec `json:"any,omitempty"`

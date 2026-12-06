@@ -1,5 +1,101 @@
 [
   {
+    "fixture": "aur-info-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "example-one 1.0-1 (AUR)",
+      "description": "First synthetic package.",
+      "author": "alice",
+      "publishedTime": "2023-11-14T22:13:20Z",
+      "markdown": "# example-one 1.0-1 (AUR)\n\n| Package | Version | Maintainer | Licenses |\n| --- | --- | --- | --- |\n| example-one | 1.0-1 | alice | GPL-3.0-or-later, MIT |\n| example-two | - | - | - |",
+      "links": [
+        "https://one.example.com/",
+        "https://aur.archlinux.org/packages/example-one",
+        "https://aur.archlinux.org/packages/example-two"
+      ],
+      "records": [
+        {
+          "depends": [
+            "python",
+            "python-requests"
+          ],
+          "ecosystem": "aur",
+          "licenses": [
+            "GPL-3.0-or-later",
+            "MIT"
+          ],
+          "maintainer": "alice",
+          "name": "example-one",
+          "publishedAt": "2023-11-14T22:13:20Z",
+          "source": "os-package-pack",
+          "url": "https://aur.archlinux.org/packages/example-one",
+          "version": "1.0-1",
+          "votes": 12
+        },
+        {
+          "ecosystem": "aur",
+          "name": "example-two",
+          "publishedAt": "2020-09-13T12:26:40Z",
+          "source": "os-package-pack",
+          "url": "https://aur.archlinux.org/packages/example-two",
+          "version": ""
+        }
+      ],
+      "total": 3,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "aur-info-multi.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "aur-info-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "example-helper-bin 3.2.1-1 (AUR)",
+      "description": "Synthetic AUR helper package for tests.",
+      "author": "examplemaint",
+      "publishedTime": "2024-10-27T03:33:20Z",
+      "markdown": "# example-helper-bin 3.2.1-1 (AUR)\n\n- **Ecosystem**: Arch Linux AUR\n- **Version**: `3.2.1-1`\n- **Maintainer**: examplemaint\n- **Last Modified**: 2024-10-27T03:33:20Z\n\nSynthetic AUR helper package for tests.",
+      "links": [
+        "https://github.com/example/helper",
+        "https://aur.archlinux.org/packages/example-helper-bin"
+      ],
+      "records": [
+        {
+          "depends": [
+            "glibc",
+            "git"
+          ],
+          "ecosystem": "aur",
+          "licenses": [
+            "MIT"
+          ],
+          "maintainer": "examplemaint",
+          "name": "example-helper-bin",
+          "publishedAt": "2024-10-27T03:33:20Z",
+          "source": "os-package-pack",
+          "url": "https://aur.archlinux.org/packages/example-helper-bin",
+          "version": "3.2.1-1",
+          "votes": 321
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "aur-info-single.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

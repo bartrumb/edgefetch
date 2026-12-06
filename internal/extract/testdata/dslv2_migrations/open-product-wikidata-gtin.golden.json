@@ -88,5 +88,68 @@
         }
       ]
     }
+  },
+  {
+    "fixture": "sparql-bindings.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Wikidata GTIN Query Results",
+      "markdown": "# Wikidata GTIN Query Results\n\n| Item | GTIN | Brand | Description |\n| --- | --- | --- | --- |\n| Synthetic Cola | 012000161155 | Example Beverages | carbonated soft drink \\| 330 ml |\n| Synthetic Fineliner | 4006381333931 | Example Pens | - |\n| https://www.wikidata.org/entity/Q100003 | - | - | label-less product |",
+      "links": [
+        "https://www.wikidata.org/entity/Q100001",
+        "https://www.wikidata.org/entity/Q100002",
+        "https://www.wikidata.org/entity/Q100003"
+      ],
+      "records": [
+        {
+          "brand": "Example Beverages",
+          "description": "carbonated soft drink | 330 ml",
+          "gtin": "012000161155",
+          "title": "Synthetic Cola",
+          "url": "https://www.wikidata.org/entity/Q100001"
+        },
+        {
+          "brand": "Example Pens",
+          "gtin": "4006381333931",
+          "title": "Synthetic Fineliner",
+          "url": "https://www.wikidata.org/entity/Q100002"
+        },
+        {
+          "description": "label-less product",
+          "url": "https://www.wikidata.org/entity/Q100003"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "sparql-bindings.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "sparql-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Synthetic Notebook — Wikidata GTIN",
+      "markdown": "# Synthetic Notebook — Wikidata GTIN\n\n| Item | GTIN | Brand | Description |\n| --- | --- | --- | --- |\n| Synthetic Notebook | 9780306406157 | Example Paper | - |",
+      "links": [
+        "https://www.wikidata.org/entity/Q100009"
+      ],
+      "records": [
+        {
+          "brand": "Example Paper",
+          "gtin": "9780306406157",
+          "title": "Synthetic Notebook",
+          "url": "https://www.wikidata.org/entity/Q100009"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "sparql-single.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

@@ -1,0 +1,20 @@
+{
+  "adapterId": "mcp-directories",
+  "mode": "twin",
+  "inputUrl": "https://registry.smithery.ai/servers?pageSize=2",
+  "expectedFetchUrl": "https://registry.smithery.ai/servers?pageSize=2",
+  "mockPayload": "{\"servers\":[{\"qualifiedName\":\"@example/weather\",\"displayName\":\"Weather MCP\",\"description\":\"Synthetic weather lookups.\",\"homepage\":\"https://smithery.ai/server/@example/weather\",\"connections\":[{\"type\":\"http\",\"deploymentUrl\":\"https://server.example.com/weather/mcp\"},{\"type\":\"stdio\"}]},{\"qualifiedName\":\"example-notes\",\"description\":\"Notes server without a display name.\",\"homepage\":\"http://insecure.example.com/notes\"}],\"pagination\":{\"currentPage\":1,\"pageSize\":2,\"totalPages\":4,\"totalCount\":8}}",
+  "expectTitleIncludes": "Community MCP Directory",
+  "expectMarkdownIncludes": [
+    "Weather MCP",
+    "example-notes",
+    "community (untrusted)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

@@ -290,6 +290,19 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 	}
 
+	// P5 (sections): a `collectLinkVars` item var that `join`s an `each` or a `[*]` fan-out contributes each
+	// joined item as its own link, the same rule `linksVars` applies to top-level vars.
+	pushSectionLinkVar := func(itemVars map[string]VarSpec, lv string, rowLookupFn func(string) string) {
+		got := rowLookupFn(lv)
+		if vs, has := itemVars[lv]; has && vs.Join != "" && (vs.Each != nil || varHasFanOutPath(vs)) {
+			for _, item := range strings.Split(got, vs.Join) {
+				pushLink(item)
+			}
+			return
+		}
+		pushLink(got)
+	}
+
 	expandInline := func(tmpl string) string {
 		if emit.TemplateMode == "dom_bullet" {
 			return expandDomBulletTemplate(tmpl, lookup)
@@ -628,7 +641,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					return isTopComposed(k)
 				}
 				for _, lv := range sec.CollectLinkVars {
-					pushLink(rowLookup(lv))
+					pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 				}
 				if (len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0) && (sec.RecordLimit <= 0 || secRecords < sec.RecordLimit) {
 					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj); rec != nil {
@@ -687,7 +700,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						continue
 					}
 					for _, lv := range sec.CollectLinkVars {
-						pushLink(rowLookup(lv))
+						pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 					}
 					if ac.Records != nil || len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
 						rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj)
@@ -788,7 +801,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 							continue
 						}
 						for _, lv := range sec.CollectLinkVars {
-							pushLink(rowLookup(lv))
+							pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 						}
 						if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
 							if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj); rec != nil {
@@ -941,7 +954,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					return isTopComposed(k)
 				}
 				for _, lv := range sec.CollectLinkVars {
-					pushLink(baseRowLookup(lv))
+					pushSectionLinkVar(sec.ItemVars, lv, baseRowLookup)
 				}
 				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
 					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj); rec != nil {
@@ -1024,7 +1037,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					continue
 				}
 				for _, lv := range sec.CollectLinkVars {
-					pushLink(baseRowLookup(lv))
+					pushSectionLinkVar(sec.ItemVars, lv, baseRowLookup)
 				}
 				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
 					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj); rec != nil {

@@ -1,0 +1,20 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "twin",
+  "inputUrl": "https://aur.archlinux.org/packages/example-helper-bin",
+  "expectedFetchUrl": "https://aur.archlinux.org/rpc/v5/info?arg[]=example-helper-bin",
+  "mockPayload": "{\"resultcount\":1,\"results\":[{\"ID\":101,\"Name\":\"example-helper-bin\",\"PackageBase\":\"example-helper-bin\",\"Version\":\"3.2.1-1\",\"Description\":\"Synthetic AUR helper package for tests.\",\"URL\":\"https://github.com/example/helper\",\"NumVotes\":321,\"Popularity\":4.25,\"OutOfDate\":null,\"Maintainer\":\"examplemaint\",\"FirstSubmitted\":1500000000,\"LastModified\":1730000000,\"License\":[\"MIT\"],\"Depends\":[\"glibc\",\"git\"],\"Keywords\":[\"helper\"]}],\"type\":\"multiinfo\",\"version\":5}",
+  "expectTitleIncludes": "example-helper-bin 3.2.1-1 (AUR)",
+  "expectMarkdownIncludes": [
+    "Arch Linux AUR",
+    "examplemaint",
+    "3.2.1-1"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

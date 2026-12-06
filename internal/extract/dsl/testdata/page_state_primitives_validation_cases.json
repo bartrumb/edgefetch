@@ -339,5 +339,39 @@
     "valid": false,
     "error": "pathTypes requires paths or lenOf",
     "spec": { "source": { "kind": "json" }, "vars": { "a": { "literal": "x", "pathTypes": ["string"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P3 fieldTypes on guard rejectWhen leaves",
+    "valid": true,
+    "spec": {
+      "guard": { "rejectWhen": [ { "any": [ { "field": "error", "op": "truthy", "fieldTypes": ["string", "array", "object", "bool"] }, { "field": "errorCode", "op": "truthy", "fieldTypes": ["number"], "not": false } ] } ] },
+      "source": { "kind": "json" },
+      "vars": { "a": { "paths": ["x"] } },
+      "emit": { "titleTemplate": "{a}" }
+    }
+  },
+  {
+    "name": "P3 fieldTypes on a var leaf",
+    "valid": false,
+    "error": "fieldTypes requires field",
+    "spec": { "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"], "steps": [ { "op": "when", "when": { "var": "a", "op": "truthy", "fieldTypes": ["string"] }, "then": "y", "else": "" } ] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P3 fieldTypes with an unknown type",
+    "valid": false,
+    "error": "fieldTypes entry \"integer\" must be string, number, bool, array or object",
+    "spec": { "guard": { "rejectWhen": [ { "field": "error", "op": "truthy", "fieldTypes": ["integer"] } ] }, "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P3 fieldTypes repeating a type",
+    "valid": false,
+    "error": "fieldTypes repeats \"string\"",
+    "spec": { "guard": { "rejectWhen": [ { "field": "error", "op": "truthy", "fieldTypes": ["string", "string"] } ] }, "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"] } }, "emit": { "titleTemplate": "{a}" } }
+  },
+  {
+    "name": "P3 fieldTypes on an all/any group",
+    "valid": false,
+    "error": "fieldTypes",
+    "spec": { "guard": { "rejectWhen": [ { "any": [ { "field": "error", "op": "truthy" } ], "fieldTypes": ["string"] } ] }, "source": { "kind": "json" }, "vars": { "a": { "paths": ["x"] } }, "emit": { "titleTemplate": "{a}" } }
   }
 ]

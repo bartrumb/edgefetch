@@ -1,0 +1,139 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Filesystem MCP Server",
+      "markdown": "# Filesystem MCP Server\n\n| Server | Version | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Filesystem MCP Server | 1.0.2 | official | https://modelcontextprotocol.io/docs |",
+      "links": [
+        "https://modelcontextprotocol.io/docs",
+        "https://mcp.example.com/fs"
+      ],
+      "records": [
+        {
+          "description": "Official MCP server for secure local file operations.",
+          "name": "io.github.modelcontextprotocol/filesystem",
+          "remotes": [
+            "https://mcp.example.com/fs"
+          ],
+          "source": "mcp-registry",
+          "title": "Filesystem MCP Server",
+          "trustTier": "official",
+          "untrusted": false,
+          "version": "1.0.2",
+          "websiteUrl": "https://modelcontextprotocol.io/docs"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-servers-list",
+    "ok": false
+  },
+  {
+    "fixture": "server-envelope.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Gamma [Preview] Server",
+      "markdown": "# Gamma \\[Preview\\] Server\n\n| Server | Version | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Gamma [Preview] Server | 2.0.0 | official | https://gamma.example.com |",
+      "links": [
+        "https://gamma.example.com/",
+        "https://mcp.gamma.example.com/mcp"
+      ],
+      "records": [
+        {
+          "description": "Gamma synthetic server.",
+          "name": "io.github.example/gamma",
+          "remotes": [
+            "https://mcp.gamma.example.com/mcp"
+          ],
+          "source": "mcp-registry",
+          "title": "Gamma [Preview] Server",
+          "trustTier": "official",
+          "untrusted": false,
+          "version": "2.0.0",
+          "websiteUrl": "https://gamma.example.com"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "server-envelope.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "servers-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Official MCP Registry",
+      "markdown": "# Official MCP Registry\n\n| Server | Version | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Alpha MCP Server | 1.4.0 | official | https://alpha.example.com/docs |\n| io.github.example/beta | 0.2.1 | official | https://github.com/example/beta |",
+      "links": [
+        "https://alpha.example.com/docs",
+        "https://github.com/example/alpha",
+        "https://mcp.alpha.example.com/mcp",
+        "https://github.com/example/beta"
+      ],
+      "records": [
+        {
+          "description": "Synthetic alpha server for tests.",
+          "name": "io.github.example/alpha",
+          "remotes": [
+            "https://mcp.alpha.example.com/mcp"
+          ],
+          "repositoryUrl": "https://github.com/example/alpha",
+          "source": "mcp-registry",
+          "title": "Alpha MCP Server",
+          "trustTier": "official",
+          "untrusted": false,
+          "version": "1.4.0",
+          "websiteUrl": "https://alpha.example.com/docs"
+        },
+        {
+          "description": "Beta server without a title.",
+          "name": "io.github.example/beta",
+          "repositoryUrl": "https://github.com/example/beta",
+          "source": "mcp-registry",
+          "title": "io.github.example/beta",
+          "trustTier": "official",
+          "untrusted": false,
+          "version": "0.2.1"
+        }
+      ],
+      "total": 42,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "servers-many.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

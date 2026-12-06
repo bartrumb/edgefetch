@@ -1,0 +1,166 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GitHub MCP",
+      "markdown": "# GitHub MCP\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| GitHub MCP | smithery-ai/github | community (untrusted) | https://smithery.ai/server/smithery-ai/github |",
+      "links": [
+        "https://smithery.ai/server/smithery-ai/github"
+      ],
+      "records": [
+        {
+          "description": "Community GitHub MCP server from Smithery directory.",
+          "directory": "smithery",
+          "homepage": "https://smithery.ai/server/smithery-ai/github",
+          "qualifiedName": "smithery-ai/github",
+          "source": "mcp-directories",
+          "title": "GitHub MCP",
+          "trustTier": "community",
+          "untrusted": true
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-500-smithery-q-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-410-api-sunset",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-servers-list",
+    "ok": false
+  },
+  {
+    "fixture": "server-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Calendar MCP",
+      "markdown": "# Calendar MCP\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Calendar MCP | example/calendar | community (untrusted) | https://calendar.example.com |",
+      "links": [
+        "https://calendar.example.com/",
+        "https://server.example.com/calendar/mcp"
+      ],
+      "records": [
+        {
+          "description": "Synthetic calendar server.",
+          "directory": "smithery",
+          "homepage": "https://calendar.example.com",
+          "qualifiedName": "example/calendar",
+          "remotes": [
+            "https://server.example.com/calendar/mcp"
+          ],
+          "source": "mcp-directories",
+          "title": "Calendar MCP",
+          "trustTier": "community",
+          "untrusted": true
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "server-detail.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "server-slug.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Notes MCP",
+      "markdown": "# Notes MCP\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Notes MCP | example-notes | community (untrusted) | https://notes.example.com |",
+      "links": [
+        "https://notes.example.com/",
+        "https://server.example.com/notes/mcp"
+      ],
+      "records": [
+        {
+          "description": "Synthetic notes server.",
+          "directory": "smithery",
+          "homepage": "https://notes.example.com",
+          "qualifiedName": "example-notes",
+          "remotes": [
+            "https://server.example.com/notes/mcp"
+          ],
+          "source": "mcp-directories",
+          "title": "Notes MCP",
+          "trustTier": "community",
+          "untrusted": true
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "server-slug.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "servers-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Community MCP Directory — Smithery",
+      "markdown": "# Community MCP Directory — Smithery\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Weather MCP | @example/weather | community (untrusted) | https://smithery.ai/server/@example/weather |\n| example-notes | example-notes | community (untrusted) | - |",
+      "links": [
+        "https://smithery.ai/server/@example/weather",
+        "https://server.example.com/weather/mcp"
+      ],
+      "records": [
+        {
+          "description": "Synthetic weather lookups.",
+          "directory": "smithery",
+          "homepage": "https://smithery.ai/server/@example/weather",
+          "qualifiedName": "@example/weather",
+          "remotes": [
+            "https://server.example.com/weather/mcp"
+          ],
+          "source": "mcp-directories",
+          "title": "Weather MCP",
+          "trustTier": "community",
+          "untrusted": true
+        },
+        {
+          "description": "Notes server without a display name.",
+          "directory": "smithery",
+          "qualifiedName": "example-notes",
+          "source": "mcp-directories",
+          "title": "example-notes",
+          "trustTier": "community",
+          "untrusted": true
+        }
+      ],
+      "total": 8,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "servers-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

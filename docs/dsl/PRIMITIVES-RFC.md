@@ -282,6 +282,31 @@ Needs a `len` source, added in the same PR: a var option `lenOf: <path>` returns
 
 **Deliberately does NOT:** add a boolean expression string syntax (`"a > b && c"`). Conditions stay structured YAML, so the schema can validate them.
 
+#### Extension: `fieldTypes` (DSL v2 batch 15)
+
+- **Shape:** `{ field: error, op: matches, value: '\S', fieldTypes: [ string ] }`. The list uses the P30 `pathTypes` type names (`string`, `number`, `bool`, `array`, `object`).
+- **Behaviour:** a `field` leaf holds only when the raw JSON value at `field` is one of the listed types. A value of any other type, `null`, or a missing field fails the leaf before `op` runs. `not` still negates the whole leaf.
+- **Why an option, not a new primitive:** the legacy wave JSON error checks (`waveCommonIsJSONError`) are type-aware. A non-blank string, a non-empty array or object, or `true` under `error`/`fault`/... rejects the page; a number does not, except a non-zero `errorCode`. `op` alone compares the stringified value, so `error: 42` looked truthy. The closest primitive is P30 `pathTypes`, which already filters var reads by JSON type. Reusing its type table on a condition leaf covers every wave error profile with existing ops (`matches`, `lenGte`, `equals`, `gt`/`lt`). A dedicated "wave error profile" guard would have hard-coded one Go helper's key list into the DSL.
+- **Validation (Go `dsl.ValidateConditionFieldTypes`, hub `validateConditionFieldTypesV2`, shared cases in `page_state_primitives_validation_cases.json`):**
+  - It needs `field`; it is rejected with `var`.
+  - At most 5 entries, each a known type name, with no repeats. The P30 list check is shared (`validateJSONTypeList`).
+  - It cannot be set on an `all`/`any` group.
+- **Bounds:** one type switch per leaf, so evaluation stays O(leaves × value size). Leaf and depth caps are unchanged. `FuzzDSLConditions` asserts that a typed leaf never holds for an unlisted type, and that the validator never accepts more than 5 types.
+
+**Migrated with `fieldTypes` (batch 15):** `mcp-registry` (`registry.modelcontextprotocol.io` `/v0/` and `/v0.1/`) and the three `mcp-directories` Smithery twin routes. Legacy goldens were captured first (`91926a1d`), and outputs are byte-identical on every fixture. The `mcp_registry_json` and `smithery_registry_json` mode names stay compiled in and dispatch to these routes. Both Go formatters are deleted.
+
+A throwaway differential ran 20,000 synthetic payloads per entry point: 239 mismatches for `mcp_registry_json` and 161 for `smithery_registry_json`. All fall into three deliberate classes:
+
+- **Escaped `>` in table cells.** A table cell keeps `>` escaped as `&gt;`. Legacy ran the full scraped-Markdown sanitizer over the table and decoded it. Both render identically.
+- **Dangerous-scheme values.** A title or record field that is a `javascript:` (or other dangerous-scheme) string is dropped by the Stage 3 record and meta invariants. Legacy kept it as text. When the only title is such a string, the page fails instead of rendering.
+- **Clamped totals.** `metadata.count` / `pagination.totalCount` above 2^31-1 clamps to 2147483647 (the pagination engine bound). Legacy passed the raw integer through.
+
+#### Extension points
+
+- `fieldTypes` is a leaf option, so any later leaf `op` composes with it unchanged.
+- Further type-aware needs (for example, "a number other than 0") should be expressed as `fieldTypes` plus an existing `op`. Add a new type name only if the P30 table itself grows; both lists share one validator.
+- Leaf options are added on `ConditionSpec` and mirrored in the hub `condition` key set, the group-exclusion list, the JSON Schema `DslV2Condition`, and the shared case table.
+
 ---
 
 ### P4. Per-element mapping: `each`
@@ -347,7 +372,7 @@ labels:
 >   - `success: "true"` (a string) is accepted.
 >   - A developer or genre name containing `", "` splits into two record array items.
 >
-> **Not migrated:** `smithery_registry_json` (`connections[*].deploymentUrl`). It emits the typed `untrusted` and `remotes[]` invariants that discover_mcps and the Vault guard rely on, which deserves its own reviewed PR.
+> **`smithery_registry_json`** (`connections[*].deploymentUrl`) was migrated in batch 15 (see the P3 `fieldTypes` extension). Its records keep the typed `untrusted: true` and `remotes[]` invariants that discover_mcps and the Vault guard rely on.
 
 - **`[-1]` / `.-1`:** negative indices count from the end.
 - **`[*]`:** fans out over every element and flattens one level, with at most 2,000 results. In `paths`, a fan-out yields the first non-empty result. In `join`, `linksVars` and P1 `type: array`, it yields the whole list.
@@ -358,6 +383,17 @@ labels:
 **Bounds:** at most one `[*]` per path segment chain, at most 2 fan-outs per path, results capped at 2,000.
 
 **Deliberately does NOT:** add JSONPath filters (`[?(@.x)]`). Filtering stays in collections and P3.
+
+#### Extension: section `collectLinkVars` fan-out (DSL v2 batch 15)
+
+- **Behaviour:** a section `collectLinkVars` item var that `join`s an `each` (P4) or a `[*]` fan-out contributes each joined item as its own link. This is the rule `linksVars` already applied to top-level vars. Every other item var is still pushed whole, through the same https / whitespace / dedupe / `MaxEmittedLinks` gate. A joined multi-URL value used to fail the whitespace check and drop every URL. Example: the MCP registry's per-server `remotes[].url`, or Smithery's `connections[].deploymentUrl`.
+- **Why an extension:** it applies an existing P5 consumer rule in one more place. There is no new field and no schema change. Existing routes are unaffected: no shipped section listed a joined fan-out var in `collectLinkVars`, and the full golden and equivalence suites are unchanged.
+- **Bounds:** at most the `each` / fan-out element cap (2,000) splits per var. Emitted links stay capped by `MaxEmittedLinks`. Covered by `TestSectionCollectLinkVarsSplitsJoinedFanOut`.
+
+#### Extension points
+
+- Any future link source that yields a list should declare `join` together with `each` or `[*]`. Both `linksVars` and section `collectLinkVars` then split it without a new option.
+- A per-var link canonicalizer (legacy `SanitizeSchemaHTTPSURL` adds a trailing `/` to a bare host) is not added. Routes use a P2 `regex` replace (`'^(https://[^/?#]+)$' -> '${1}/'`) on a link-only var, as `lang-registry-pack` already does.
 
 ---
 

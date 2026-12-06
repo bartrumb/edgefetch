@@ -143,6 +143,12 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 		return formatAdapterDSLV2HostRouteJSON("lang-registry-pack", "api.anaconda.org", payload, origURL)
 	case "winget_json":
 		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "api.winget.run", payload, origURL)
+	case "mcp_registry_json":
+		// DSL v2 batch 15: P3 `fieldTypes` mirrors the type-aware legacy error keys; P5 section link fan-out.
+		return formatAdapterDSLV2CompanionJSON("mcp-registry", payload, origURL)
+	case "smithery_registry_json":
+		// DSL v2 batch 15: the three Smithery routes share one spec; records keep untrusted=true and remotes[].
+		return formatAdapterDSLV2CompanionJSON("mcp-directories", payload, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
@@ -162,10 +168,6 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 		doc, handled = wave2dDevFormatAURJSON(parsed, origURL)
 	case "repology_json":
 		doc, handled = wave2dDevFormatRepologyJSON(parsed, origURL)
-	case "mcp_registry_json":
-		doc, handled = wave2dDevFormatMCPRegistryJSON(parsed, origURL)
-	case "smithery_registry_json":
-		doc, handled = wave2dDevFormatSmitheryRegistryJSON(parsed, origURL)
 	case "openapi_postman_json":
 		doc, handled = wave2dDevFormatOpenAPIPostmanJSON(parsed, origURL)
 	case "kaggle_json":
@@ -2037,238 +2039,7 @@ func wave2dDevRunRepologyHTML(rawHTML, baseURL, extractorID string) *Declarative
 	}
 }
 
-// ── #177 Official MCP Registry JSON ─────────────────────────────────────────────────────────────
-
-func wave2dDevFormatMCPRegistryJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
-		return nil, false
-	}
-
-	var serverWraps []any
-	if arr, okS := obj["servers"].([]any); okS {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		serverWraps = arr
-	} else if _, okOne := obj["server"].(map[string]any); okOne {
-		serverWraps = []any{obj}
-	} else if name := wave2dDevPlain(obj["name"], 160); name != "" {
-		serverWraps = []any{map[string]any{"server": obj}}
-	}
-	if len(serverWraps) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-
-	for _, el := range serverWraps {
-		if len(recs) >= wave2dDevMaxRecords {
-			break
-		}
-		wrap, okW := el.(map[string]any)
-		if !okW {
-			continue
-		}
-		srv, okSrv := wrap["server"].(map[string]any)
-		if !okSrv {
-			srv = wrap
-		}
-		name := wave2dDevPlain(srv["name"], 160)
-		title := wave2dDevFirstNonEmpty(wave2dDevPlain(srv["title"], 160), name)
-		if name == "" && title == "" {
-			continue
-		}
-		desc := wave2dDevPlain(srv["description"], 500)
-		ver := wave2dDevPlain(srv["version"], 64)
-		webURL := wave2dDevValidHTTPS(wave2dDevPlain(srv["websiteUrl"], 400))
-		repoURL := ""
-		if repo, okRepo := srv["repository"].(map[string]any); okRepo {
-			repoURL = wave2dDevValidHTTPS(wave2dDevPlain(repo["url"], 400))
-		}
-		var remoteURLs []string
-		if remotes, okRem := srv["remotes"].([]any); okRem {
-			for _, rel := range remotes {
-				if rm, okRM := rel.(map[string]any); okRM {
-					if ru := wave2dDevValidHTTPS(wave2dDevPlain(rm["url"], 400)); ru != "" {
-						remoteURLs = append(remoteURLs, ru)
-					}
-				}
-			}
-		}
-		if webURL != "" {
-			links = append(links, webURL)
-		}
-		if repoURL != "" {
-			links = append(links, repoURL)
-		}
-		links = append(links, remoteURLs...)
-
-		rec := map[string]any{
-			"source":    "mcp-registry",
-			"name":      wave2dDevFirstNonEmpty(name, title),
-			"title":     title,
-			"trustTier": "official",
-			"untrusted": false,
-		}
-		if ver != "" {
-			rec["version"] = ver
-		}
-		if desc != "" {
-			rec["description"] = desc
-		}
-		if webURL != "" {
-			rec["websiteUrl"] = webURL
-		}
-		if repoURL != "" {
-			rec["repositoryUrl"] = repoURL
-		}
-		if len(remoteURLs) > 0 {
-			rec["remotes"] = remoteURLs
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2dDevFirstNonEmpty(title, name),
-			wave2dDevFirstNonEmpty(ver, "-"),
-			"official",
-			wave2dDevFirstNonEmpty(webURL, repoURL, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	heading := "Official MCP Registry"
-	if len(recs) == 1 {
-		heading = wave2dDevFirstNonEmpty(wave2dDevPlain(recs[0]["title"], 160), heading)
-	}
-	total := len(serverWraps)
-	if meta, okM := obj["metadata"].(map[string]any); okM {
-		if cnt, okC := jsonValueToFloat(meta["count"]); okC && int(cnt) > total {
-			total = int(cnt)
-		}
-	}
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     heading,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(heading) + "\n\n" + formatDeclarativeGFMTable([]string{"Server", "Version", "Trust Tier", "URL"}, rows),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2dDevIntPtr(total),
-		Returned:  wave2dDevIntPtr(len(recs)),
-		Truncated: wave2dDevBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
 // ── #178 Community MCP Directories (Smithery JSON & Smithery/Glama/PulseMCP HTML) ───────────────
-
-func wave2dDevFormatSmitheryRegistryJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
-		return nil, false
-	}
-
-	var serverObjs []any
-	if arr, okS := obj["servers"].([]any); okS {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		serverObjs = arr
-	} else if qn := wave2dDevPlain(obj["qualifiedName"], 160); qn != "" {
-		serverObjs = []any{obj}
-	} else if dn := wave2dDevPlain(obj["displayName"], 160); dn != "" {
-		serverObjs = []any{obj}
-	}
-	if len(serverObjs) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-
-	for _, el := range serverObjs {
-		if len(recs) >= wave2dDevMaxRecords {
-			break
-		}
-		m, okM := el.(map[string]any)
-		if !okM {
-			continue
-		}
-		qname := wave2dDevPlain(m["qualifiedName"], 160)
-		title := wave2dDevFirstNonEmpty(wave2dDevPlain(m["displayName"], 160), qname)
-		if title == "" {
-			continue
-		}
-		desc := wave2dDevPlain(m["description"], 500)
-		homepage := wave2dDevValidHTTPS(wave2dDevPlain(m["homepage"], 400))
-		if homepage != "" {
-			links = append(links, homepage)
-		}
-		var connURLs []string
-		if conns, okC := m["connections"].([]any); okC {
-			for _, cel := range conns {
-				if cm, okCM := cel.(map[string]any); okCM {
-					if du := wave2dDevValidHTTPS(wave2dDevPlain(cm["deploymentUrl"], 400)); du != "" {
-						connURLs = append(connURLs, du)
-						links = append(links, du)
-					}
-				}
-			}
-		}
-
-		// #178 invariant: EVERY community directory record MUST carry trustTier="community", untrusted=true
-		rec := map[string]any{
-			"source":        "mcp-directories",
-			"directory":     "smithery",
-			"qualifiedName": qname,
-			"title":         title,
-			"trustTier":     "community",
-			"untrusted":     true,
-		}
-		if desc != "" {
-			rec["description"] = desc
-		}
-		if homepage != "" {
-			rec["homepage"] = homepage
-		}
-		if len(connURLs) > 0 {
-			rec["remotes"] = connURLs
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{title, wave2dDevFirstNonEmpty(qname, "-"), "community (untrusted)", wave2dDevFirstNonEmpty(homepage, "-")})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	heading := "Community MCP Directory — Smithery"
-	if len(recs) == 1 {
-		heading = wave2dDevFirstNonEmpty(wave2dDevPlain(recs[0]["title"], 160), heading)
-	}
-	total := len(serverObjs)
-	if pag, okP := obj["pagination"].(map[string]any); okP {
-		if tc, okTC := jsonValueToFloat(pag["totalCount"]); okTC && int(tc) > total {
-			total = int(tc)
-		}
-	}
-	truncated := total > len(recs)
-	return &DeclarativeFormattedDoc{
-		Title:     heading,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(heading) + "\n\n" + formatDeclarativeGFMTable([]string{"Server", "Slug", "Trust Tier", "URL"}, rows),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2dDevIntPtr(total),
-		Returned:  wave2dDevIntPtr(len(recs)),
-		Truncated: wave2dDevBoolPtr(truncated),
-	}, true
-}
 
 func wave2dDevRunMCPDirectoryHTML(rawHTML, baseURL, host, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)

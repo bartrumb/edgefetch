@@ -1108,7 +1108,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
-  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase', 'caseInsensitive', 'not', 'all', 'any']),
+  condition: new Set(['field', 'var', 'op', 'value', 'valueVar', 'values', 'num', 'ignoreCase', 'caseInsensitive', 'fieldTypes', 'not', 'all', 'any']),
   fieldPrefixFilter: new Set(['field', 'prefix']),
   fieldSuffixesFilter: new Set(['field', 'suffixes']),
   tagFilterParam: new Set(['param', 'skipIfEquals', 'tagsField']),
@@ -2108,7 +2108,7 @@ export function validateConditionV2(cond, ctxPath, assertKeysFn, meta, opts = {}
   }
   const isGroup = (Array.isArray(cond.all) && cond.all.length > 0) || (Array.isArray(cond.any) && cond.any.length > 0);
   if (isGroup) {
-    for (const k of ['op', 'field', 'var', 'value', 'valueVar', 'values', 'num', 'caseInsensitive']) {
+    for (const k of ['op', 'field', 'var', 'value', 'valueVar', 'values', 'num', 'caseInsensitive', 'fieldTypes']) {
       if (cond[k] !== undefined) throw new Error(`${ctxPath}.${k}: an all/any group cannot also set ${k}`);
     }
     for (const key of ['all', 'any']) {
@@ -2132,6 +2132,8 @@ export function validateConditionV2(cond, ctxPath, assertKeysFn, meta, opts = {}
   }
   const ciErr = validateConditionCaseInsensitiveV2(cond);
   if (ciErr) throw new Error(`${ctxPath}: ${ciErr}`);
+  const ftErr = validateConditionFieldTypesV2(cond);
+  if (ftErr) throw new Error(`${ctxPath}: ${ftErr}`);
   if (cond.valueVar !== undefined && (cond.value !== undefined || cond.num !== undefined)) {
     throw new Error(`${ctxPath}: valueVar cannot be combined with value or num`);
   }
@@ -2247,21 +2249,34 @@ export const DSL_V2_TO_INT_MODES = new Set(['strict', 'truncate']);
 // PRIMITIVES-RFC P30 JSON type names; equal to dsl.ValidatePathTypes.
 export const DSL_V2_PATH_TYPES = Object.freeze(['string', 'number', 'bool', 'array', 'object']);
 
+// Mirrors dsl.validateJSONTypeList: the shared P30 type-name list check (`pathTypes`, P3 `fieldTypes`).
+function validateJSONTypeListV2(name, pt) {
+  if (!Array.isArray(pt)) return `${name} must be a list`;
+  if (pt.length > DSL_V2_PATH_TYPES.length) return `${name} allows at most ${DSL_V2_PATH_TYPES.length} entries`;
+  const seen = new Set();
+  for (const t of pt) {
+    if (!DSL_V2_PATH_TYPES.includes(t)) return `${name} entry ${JSON.stringify(String(t))} must be string, number, bool, array or object`;
+    if (seen.has(t)) return `${name} repeats ${JSON.stringify(t)}`;
+    seen.add(t);
+  }
+  return '';
+}
+
 // Mirrors dsl.ValidatePathTypes: returns a reason string, or '' when valid.
 export function validatePathTypesV2(v) {
   const pt = v?.pathTypes;
   if (pt === undefined || pt === null || (Array.isArray(pt) && pt.length === 0)) return '';
   const hasPaths = Array.isArray(v.paths) && v.paths.length > 0;
   if (!hasPaths && (typeof v.lenOf !== 'string' || v.lenOf === '')) return 'pathTypes requires paths or lenOf';
-  if (!Array.isArray(pt)) return 'pathTypes must be a list';
-  if (pt.length > DSL_V2_PATH_TYPES.length) return `pathTypes allows at most ${DSL_V2_PATH_TYPES.length} entries`;
-  const seen = new Set();
-  for (const t of pt) {
-    if (!DSL_V2_PATH_TYPES.includes(t)) return `pathTypes entry ${JSON.stringify(String(t))} must be string, number, bool, array or object`;
-    if (seen.has(t)) return `pathTypes repeats ${JSON.stringify(t)}`;
-    seen.add(t);
-  }
-  return '';
+  return validateJSONTypeListV2('pathTypes', pt);
+}
+
+// Mirrors dsl.ValidateConditionFieldTypes (PRIMITIVES-RFC P3 `fieldTypes`): returns a reason string, or ''.
+export function validateConditionFieldTypesV2(c) {
+  const ft = c?.fieldTypes;
+  if (ft === undefined || ft === null || (Array.isArray(ft) && ft.length === 0)) return '';
+  if (typeof c.field !== 'string' || c.field === '' || c.var !== undefined) return 'fieldTypes requires field (and no var)';
+  return validateJSONTypeListV2('fieldTypes', ft);
 }
 
 // Mirrors dsl.ValidateFallbackUnlessVars (PRIMITIVES-RFC P27): returns a reason string, or '' when valid.
@@ -4096,6 +4111,7 @@ export function generateAdapterSchemaObject({
           op: { type: 'string', enum: [...DSL_V2_CONDITION_OPS].sort((a, b) => a.localeCompare(b)) },
           valueVar: { type: 'string' },
           caseInsensitive: { type: 'boolean' },
+          fieldTypes: { type: 'array', maxItems: DSL_V2_PATH_TYPES.length, uniqueItems: true, items: { type: 'string', enum: [...DSL_V2_PATH_TYPES] } },
           not: { type: 'boolean' },
           all: { type: 'array', maxItems: DSL_V2_CONDITION_MAX_LEAVES, items: { $ref: '#/$defs/DslV2Condition' } },
           any: { type: 'array', maxItems: DSL_V2_CONDITION_MAX_LEAVES, items: { $ref: '#/$defs/DslV2Condition' } },

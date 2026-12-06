@@ -66,10 +66,9 @@ import {
 } from '../src/framework-detect.ts';
 import { verifyStoredArtifact } from '../src/ingest.ts';
 import {
-  icimsAdapter,
+  getRegisteredAdapterById,
   isShopifyHtmlOrHeaders,
   resolveCustomDomainShopifyProductTwinUrl,
-  shopifyAdapter,
 } from '../src/extractors/registry.ts';
 import {
   buildBlockedInfo,
@@ -199,6 +198,9 @@ import {
   tryFetchWaybackSnapshot,
 } from '../src/waf.ts';
 import { assertFastAsync, assertFastSync, assertFastUnscaledSync } from './perf-budget.ts';
+
+const shopifyAdapter = getRegisteredAdapterById('shopify');
+const icimsAdapter = getRegisteredAdapterById('icims');
 
 function sendRawTcpRequest(port: number, rawHttp: string): Promise<string> {
   return new Promise((resolve, reject) => {

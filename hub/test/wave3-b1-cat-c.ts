@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { resolveAdapterFixturePath } from './helpers/adapter-layout';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { RequestTracer } from '../src/otel';
@@ -29,10 +29,10 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 export function registerWave3B1CatCTests(): void {
   test('Wave 3 B1 Category C: All 8 adapter IDs registered in manifests and telemetry allowlists, zero careers.<x>.com claims, and sap-rmk-jibe compatibility', () => {
-    const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
+    const registered = new Map(getDeclarativeSiteAdapters().map((a) => [a.id, a]));
     for (const id of WAVE3_B1_CAT_C_IDS) {
       assert.ok(registered.has(id), `Missing Wave 3 B1 Cat C manifest: ${id}`);
-      assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+      assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
       assert.equal(
         validateSingleErrorEvent({
           schemaVersion: 1,

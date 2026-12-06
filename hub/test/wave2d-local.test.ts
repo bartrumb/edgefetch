@@ -7,8 +7,8 @@ import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { clampMaxAgeMsByPolicy, resolveAdapterPolicyById, resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
@@ -122,10 +122,10 @@ function createMemoryVaultStore() {
 const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2D Category U: All 10 local & events adapter IDs registered with Rule 7 allowlists intact', () => {
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of WAVE2D_LOCAL_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Category U manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,
@@ -145,12 +145,12 @@ test('Wave 2D Category U: All 10 local & events adapter IDs registered with Rule
     );
   }
 
-  const yelpAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'yelp-fusion');
+  const yelpAdapter = getDeclarativeSiteAdapters().find((a) => a.id === 'yelp-fusion');
   assert.ok(yelpAdapter);
   assert.deepEqual(yelpAdapter.domains, ['api.yelp.com'], '#183 yelp-fusion must claim api.yelp.com ONLY');
   assert.equal(yelpAdapter.maxCacheTtlMs, 86_400_000, '#183 yelp-fusion must enforce 24h maxCacheTtlMs');
 
-  const diningAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'dining-reservations');
+  const diningAdapter = getDeclarativeSiteAdapters().find((a) => a.id === 'dining-reservations');
   assert.ok(diningAdapter);
   assert.equal(diningAdapter.detectOnly, undefined, '#190 dining-reservations must not define detect-only');
   assert.equal(diningAdapter.authMode, 'html', '#190 dining-reservations must use authMode=html');
@@ -160,13 +160,13 @@ test('Wave 2D Category U: All 10 local & events adapter IDs registered with Rule
   assert.equal(diningAdapter.domains.includes('order.toasttab.com'), false, 'order.toasttab.com must remain unclaimed for B2 #257');
   assert.equal(diningAdapter.domains.some((d) => d.includes('*')), false, 'dining-reservations must not claim wildcard domains');
 
-  const lumaAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'meetup-luma');
+  const lumaAdapter = getDeclarativeSiteAdapters().find((a) => a.id === 'meetup-luma');
   assert.ok(lumaAdapter);
   for (const dom of ['meetup.com', 'www.meetup.com', 'lu.ma', 'www.lu.ma', 'luma.com', 'www.luma.com']) {
     assert.ok(lumaAdapter.domains.includes(dom), `#188 meetup-luma missing domain ${dom}`);
   }
 
-  const assessorAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'county-assessor');
+  const assessorAdapter = getDeclarativeSiteAdapters().find((a) => a.id === 'county-assessor');
   assert.ok(assessorAdapter);
   assert.equal(assessorAdapter.universalEngine, true, '#191 county-assessor must set universalEngine: true');
   assert.equal(assessorAdapter.strictRobots, true, '#191 county-assessor must set strictRobots: true');

@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { executeScrapeCall, isTrustedTwinRedirectUrl, isTwinRedirectedToErrorPage } from '../src/scrape';
@@ -18,12 +18,12 @@ const WAVE2B_COMMUNITY_IDS = [
 ];
 
 test('Wave 2B M2B-2 Communities: All 3 adapter IDs registered in manifests and telemetry allowlists, and Rule 7 allowlists untouched', () => {
-  const registered = new Map(DECLARATIVE_SITE_ADAPTERS.map((a) => [a.id, a]));
+  const registered = new Map(getDeclarativeSiteAdapters().map((a) => [a.id, a]));
   for (const id of WAVE2B_COMMUNITY_IDS) {
     const adapter = registered.get(id);
     assert.ok(adapter, `Missing Wave 2B M2B-2 manifest: ${id}`);
     assert.equal(adapter.universalEngine, true, `Expected universalEngine: true on ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,

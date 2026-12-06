@@ -47,7 +47,7 @@ import {
   compileDeclarativeAdapter,
   type CompiledManifestBundle,
   compileValidatedManifestSet,
-  DECLARATIVE_SITE_ADAPTERS,
+  getDeclarativeSiteAdapters,
   type DeclarativeAdapterManifest,
   parseDeclarativeManifest,
   matchesApprovedWildcard as runtimeWildcardMatch,
@@ -1839,7 +1839,7 @@ test('R8-H7-1: matchesApprovedWildcard matches identically in compiler and runti
 });
 
 test('R8-H7-2: Compiler & runtime reject exact-subdomain hijack of *.wikipedia.org, careers.*.com, jobs.*.com, and gitlab.*', () => {
-  assert.ok(DECLARATIVE_SITE_ADAPTERS.length >= 68, `expected >= 68 declarative adapters, got ${DECLARATIVE_SITE_ADAPTERS.length}`);
+  assert.ok(getDeclarativeSiteAdapters().length >= 68, `expected >= 68 declarative adapters, got ${getDeclarativeSiteAdapters().length}`);
   assert.doesNotThrow(() =>
     validateManifestSet(COMPILED_BUNDLE.manifests.map((obj) => ({ obj, label: `${obj.id}.yaml` }))),
   );

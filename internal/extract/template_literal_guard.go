@@ -606,10 +606,18 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 			return err
 		}
 	}
+	var sharedChecked *dsl.LazySpec
 	for i, r := range m.Routes {
 		rScope := fmt.Sprintf("routes[%d]", i)
 		if err := validateDSL1ExtractLiteralsGo(m.ID, rScope+".extract", &r.Extract, 0); err != nil {
 			return err
+		}
+		if r.DSLV2 != nil && r.DSLV2 == m.DSLV2 {
+			// Routes that inherit the manifest's shared spec (P35) hold the same pointer: check it once.
+			if sharedChecked == r.DSLV2 {
+				continue
+			}
+			sharedChecked = r.DSLV2
 		}
 		if r.DSLV2 != nil {
 			if spec, err := r.DSLV2.Get(); err != nil {

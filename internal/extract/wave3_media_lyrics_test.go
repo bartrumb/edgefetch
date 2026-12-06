@@ -139,7 +139,8 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 
 	// #379 discogs: /release/{id}-slug -> api.discogs.com/releases/{id}
 	tmDisc, okDisc := wave3MediaResolveManifest(t, byID["discogs"], "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up")
-	if !okDisc || tmDisc.FetchURL != "https://api.discogs.com/releases/249504" || tmDisc.ExtractMode() != "discogs_json" {
+	// DSL v2 batch 20: every Discogs twin route inherits the manifest's shared dslV2 spec instead of legacy/discogs_json.
+	if !okDisc || tmDisc.FetchURL != "https://api.discogs.com/releases/249504" || tmDisc.route.DSLV2 == nil {
 		t.Fatalf("discogs release route failed: ok=%v tm=%+v", okDisc, tmDisc)
 	}
 

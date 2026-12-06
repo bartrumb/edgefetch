@@ -1,0 +1,65 @@
+{
+  "adapterId": "small-search",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://api.nosto.com/v1/graphql",
+  "expectedFetchUrl": "https://api.nosto.com/v1/graphql",
+  "mockPayload": "{\"data\":{\"search\":{\"query\":\"coffee\",\"products\":{\"total\":42,\"hits\":[{\"productId\":\"N-1\",\"name\":\"Pour Over Kettle\",\"brand\":\"Fellow\",\"price\":89.5,\"priceCurrencyCode\":\"usd\",\"url\":\"https://shop.example.com/products/pour-over-kettle\"},{\"id\":\"N-2\",\"title\":\"Burr Grinder [Pro]\",\"price\":\"129\",\"currency\":\"EUR\",\"url\":\"/products/burr-grinder\"},{\"productId\":\"N-3\",\"url\":\"https://shop.example.com/collections/all/products/ceramic-dripper.html\"},{\"productId\":\"N-4\",\"price\":\"$1,299.00\",\"priceCurrencyCode\":\"USD\"},\"junk\",{\"price\":5}]}}}}",
+  "expectTitleIncludes": "coffee",
+  "expectMarkdownIncludes": [
+    "Pour Over Kettle",
+    "USD 89.50",
+    "ceramic dripper"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Index not found.</p></body></html>"
+    },
+    {
+      "name": "maintenance-page",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Search service maintenance.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\":\"Invalid API key\",\"data\":{\"search\":{\"query\":\"x\",\"products\":{\"hits\":[{\"name\":\"A\"}]}}}}"
+    },
+    {
+      "name": "meta-response-code",
+      "payload": "{\"meta\":{\"responseCode\":500},\"results\":[{\"title\":\"A\"}]}"
+    },
+    {
+      "name": "unknown-shape",
+      "payload": "{\"foo\":\"bar\"}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[1,2]"
+    },
+    {
+      "name": "nosto-empty-no-query",
+      "payload": "{\"data\":{\"products\":{\"hits\":[]}}}"
+    },
+    {
+      "name": "nosto-all-invalid-no-query",
+      "payload": "{\"products\":{\"hits\":[\"x\",{\"price\":1},{\"name\":\"\"}]}}"
+    },
+    {
+      "name": "results-not-array",
+      "payload": "{\"results\":{\"a\":1}}"
+    },
+    {
+      "name": "doofinder-all-invalid-no-query",
+      "payload": "{\"results\":[{\"price\":1}]}"
+    },
+    {
+      "name": "findify-all-invalid-no-query",
+      "inputUrl": "https://api-v3.findify.io/v3/search",
+      "payload": "{\"meta\":{\"rid\":\"1\"},\"items\":[{\"price\":1},\"x\"]}"
+    }
+  ]
+}

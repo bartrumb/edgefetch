@@ -22,6 +22,128 @@ exampleUrls:
   - "https://www.espn.com/nfl/scoreboard"
   - "https://www.ncaa.com/news/football/article/2026-11-25/4-games-storylines-rivalry-week-could-impact-college-football-playoff-bracket"
   - "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"
+# Was legacy/ncaa_espn_json on all four twin routes (DSL v2 batch 20); they inherit this one spec (P35).
+# Legacy cascade: an error envelope rejects; an `events` array is a scoreboard (no rows rejects); otherwise
+# `children[].standings.entries[]` is a standings table; with no usable team row it is a league / team entity.
+# Strings are trimmed and numbers keep their JSON spelling (`raw_scalar`); table cells swap `|` for `/`.
+dsl: 2
+dslV2:
+  variants:
+    # Error envelopes: any `error` key, `status` / `code` >= 400 (a string counts its first number, commas
+    # dropped, like the legacy price parser), or a short `message` envelope (<= 3 keys, no `events` / `name`).
+    - when:
+        condition:
+          any:
+            - { field: error, op: lenGte, num: 0, fieldTypes: [string, number, bool, array, object] }
+            - { field: status, op: gte, num: 400, fieldTypes: [number] }
+            - { field: status, op: matches, value: '^[^0-9]*[0,]*(?:[4-9],*[0-9],*[0-9]|[1-9],*[0-9],*[0-9],*[0-9])', fieldTypes: [string] }
+            - { field: code, op: gte, num: 400, fieldTypes: [number] }
+            - { field: code, op: matches, value: '^[^0-9]*[0,]*(?:[4-9],*[0-9],*[0-9]|[1-9],*[0-9],*[0-9],*[0-9])', fieldTypes: [string] }
+            - all:
+                - { field: message, op: matches, value: '[^\t\n\v\f\r \x{85}\p{Z}]', fieldTypes: [string, number, bool] }
+                - { op: lenLte, num: 3 }
+                - { field: events, op: lenGte, num: 0, fieldTypes: [string, number, bool, array, object], not: true }
+                - { field: name, op: lenGte, num: 0, fieldTypes: [string, number, bool, array, object], not: true }
+      extract: { source: { kind: json }, guard: { never: true }, emit: { titleTemplate: "" } }
+    # Scoreboard: the first 25 events with a name; total is the length of `events`.
+    - when: { condition: { field: events, op: lenGte, num: 0, fieldTypes: [array] } }
+      extract:
+        source: { kind: json }
+        vars:
+          lgName: { paths: [leagues.0.name], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+          lgAbbr: { paths: [leagues.0.abbreviation], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+          title: { coalesceVars: [lgName, lgAbbr], default: ESPN Scoreboard }
+        emit:
+          titleTemplate: "{title}"
+          sections:
+            - arrayPath: events
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: game
+              failIfEmptyRows: true
+              tableSeparator: compact
+              itemVars:
+                sn: { paths: [shortName], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+                nm: { paths: [name], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+                eName: { coalesceVars: [sn, nm] }
+                eDate: { paths: [date], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+                eStatus: { paths: [status.type.description], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+                eId: { paths: [id], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+                game: { coalesceVars: [eName], steps: [ { op: replaceLiteral, from: "|", to: "/" } ], markdownFormatted: true }
+                dateC: { coalesceVars: [eDate], steps: [ { op: replaceLiteral, from: "|", to: "/" } ], markdownFormatted: true }
+                statusC: { coalesceVars: [eStatus], steps: [ { op: replaceLiteral, from: "|", to: "/" } ], markdownFormatted: true }
+              columns:
+                - { header: Game, template: "{game}", emptyValue: "" }
+                - { header: Date, template: "{dateC}", emptyValue: "" }
+                - { header: Status, template: "{statusC}", emptyValue: "" }
+              keepEmptyRecordFields: true
+              recordFields: { id: "{eId}", name: "{eName}", date: "{eDate}", status: "{eStatus}" }
+          pagination: { totalPath: events }
+  # Standings: conference x team rows (the first 25 of every entry with a team name); total counts them all.
+  # No usable row falls through to the entity summary.
+  fallback:
+    source: { kind: json }
+    collections:
+      teams:
+        arrayPath: children
+        unnest:
+          - { childPath: standings.entries, parentFields: { _cn: name, _ca: abbreviation, _ce: standings.entries } }
+        filter:
+          all:
+            - { field: _ce, op: lenGte, num: 0, fieldTypes: [array] }
+            - any:
+                - { field: team.displayName, op: matches, value: '[^\t\n\v\f\r \x{85}\p{Z}]', fieldTypes: [string, number, bool] }
+                - { field: team.name, op: matches, value: '[^\t\n\v\f\r \x{85}\p{Z}]', fieldTypes: [string, number, bool] }
+    vars:
+      hasRows: { lenOf: teams, steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+      stName: { paths: [name], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+      stAbbr: { paths: [abbreviation], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+      title: { coalesceVars: [stName, stAbbr], default: ESPN Standings }
+    guard: { fallbackUnlessVars: [hasRows] }
+    emit:
+      titleTemplate: "{title}"
+      sections:
+        - arrayPath: teams
+          limit: 25
+          tableSeparator: compact
+          itemVars:
+            cn: { paths: [_cn], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+            ca: { paths: [_ca], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+            tdn: { paths: [team.displayName], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+            tnm: { paths: [team.name], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+            conf: { coalesceVars: [cn, ca] }
+            team: { coalesceVars: [tdn, tnm] }
+            confC: { coalesceVars: [conf], steps: [ { op: replaceLiteral, from: "|", to: "/" } ], markdownFormatted: true }
+            teamC: { coalesceVars: [team], steps: [ { op: replaceLiteral, from: "|", to: "/" } ], markdownFormatted: true }
+          columns:
+            - { header: Conference, template: "{confC}", emptyValue: "" }
+            - { header: Team, template: "{teamC}", emptyValue: "" }
+          keepEmptyRecordFields: true
+          recordFields: { conference: "{conf}", team: "{team}" }
+      pagination: { totalFromCollection: true }
+    # Core API league / team / entity: displayName > name > shortName, plus abbreviation, id, slug and season.
+    fallback:
+      source: { kind: json }
+      vars:
+        dn: { paths: [displayName], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+        nm: { paths: [name], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+        sn: { paths: [shortName], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+        title: { coalesceVars: [dn, nm, sn] }
+        id: { paths: [id], pathTypes: [string, number, bool], format: raw_scalar, trim: true, markdownFormatted: true }
+        abbr: { paths: [abbreviation], pathTypes: [string, number, bool], format: raw_scalar, trim: true, markdownFormatted: true }
+        slug: { paths: [slug], pathTypes: [string, number, bool], format: raw_scalar, trim: true, markdownFormatted: true }
+        year: { paths: [season.year], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+        sName: { paths: [season.displayName], pathTypes: [string, number, bool], format: raw_scalar, trim: true }
+        season: { coalesceVars: [sName, year], markdownFormatted: true }
+      guard: { requireVars: [title] }
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - { label: Abbreviation, template: "{abbr}", whenVar: abbr }
+          - { label: ID, template: "{id}", whenVar: id }
+          - { label: Slug, template: "{slug}", whenVar: slug }
+          - { label: Season, template: "{season}", whenVar: season }
+        recordFields: { name: "{title}", url: "{requestUrl}", id: "{id}", abbreviation: "{abbr}", season: "{year}" }
 routes:
   - match:
       hosts:
@@ -32,8 +154,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ncaa_espn_json
-    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
   - match:
       hosts:
         - site.web.api.espn.com
@@ -43,8 +163,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ncaa_espn_json
-    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
   - match:
       hosts:
         - site.api.espn.com
@@ -54,8 +172,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ncaa_espn_json
-    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
   - match:
       hosts:
         - data.ncaa.com
@@ -65,8 +181,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ncaa_espn_json
-    justification: "Multi-endpoint ESPN/NCAA scoreboard formatter missing live fixtures across all 4 routes (including data.ncaa.com/cas/) and flattens nested conference standings."
 htmlRoutes:
   - id: ncaa-espn
     match:

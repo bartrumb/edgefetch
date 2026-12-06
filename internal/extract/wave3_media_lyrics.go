@@ -353,6 +353,12 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		// wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/spotify_api_json`.
 		return formatAdapterDSLV2HostRouteJSON("spotify-web-api", "api.spotify.com", trimmed, origURL)
 	}
+	if mode == "discogs_json" {
+		// Migrated to the discogs adapter's shared dslV2 spec (DSL v2 batch 20; all five twin routes inherit it).
+		// The guard mirrors wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say
+		// `uses: legacy/discogs_json`.
+		return formatAdapterDSLV2CompanionJSON("discogs", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -375,8 +381,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave3MediaFormatTVmazeJSON(parsed, origURL)
 	case "musicbrainz_json":
 		doc, handled = wave3MediaFormatMusicBrainzJSON(parsed, origURL)
-	case "discogs_json":
-		doc, handled = wave3MediaFormatDiscogsJSON(parsed, origURL)
 	case "podcast_index_json":
 		doc, handled = wave3MediaFormatPodcastIndexJSON(parsed, origURL)
 	case "setlist_fm_json":
@@ -1652,195 +1656,7 @@ func wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID string) *Dec
 	}
 }
 
-// ── #379 Discogs (`discogs_json`, `discogs_html`) ────────────────────────────────────────────────
-
-func wave3MediaFormatDiscogsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-
-	if results, hasRes := obj["results"].([]any); hasRes {
-		if len(results) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		for _, it := range results {
-			if len(recs) >= wave3MediaMaxRecords {
-				break
-			}
-			m, okM := it.(map[string]any)
-			if !okM {
-				continue
-			}
-			title := wave3MediaPlain(m["title"], 200)
-			if title == "" {
-				continue
-			}
-			idStr := wave3MediaPlain(m["id"], 32)
-			rType := wave3MediaPlain(m["type"], 32)
-			yr := wave3MediaPlain(m["year"], 16)
-			country := wave3MediaPlain(m["country"], 32)
-			rows = append(rows, []string{
-				escapeDeclMarkdownBrackets(title),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(idStr), "-"),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(rType), "-"),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(yr), "-"),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(country), "-"),
-			})
-			recs = append(recs, map[string]any{
-				"id":    idStr,
-				"title": title,
-				"type":  rType,
-				"year":  yr,
-			})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		md := "# Discogs Search Results\n\n" + formatDeclarativeGFMTable([]string{"Title", "ID", "Type", "Year", "Country"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:    "Discogs Search Results",
-			Markdown: md,
-			Records:  recs,
-		}, true
-	}
-
-	title := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["title"], 240), wave3MediaPlain(obj["name"], 240))
-	idStr := wave3MediaPlain(obj["id"], 32)
-	if title == "" || idStr == "" {
-		return nil, false
-	}
-
-	artist := wave3MediaPlain(obj["artists_sort"], 160)
-	if artist == "" {
-		if aArr, okA := obj["artists"].([]any); okA {
-			artist = strings.Join(wave3MediaJoinNamesArray(aArr, "name", 6), ", ")
-		}
-	}
-	year := wave3MediaPlain(obj["year"], 16)
-	country := wave3MediaPlain(obj["country"], 48)
-	released := wave3MediaPlain(obj["released"], 32)
-	notes := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["notes"], 1800), wave3MediaPlain(obj["profile"], 1800))
-	lowestPrice := wave3MediaPlain(obj["lowest_price"], 24)
-	numForSale := wave3MediaPlain(obj["num_for_sale"], 24)
-
-	var genres, styles, labels []string
-	if gArr, okG := obj["genres"].([]any); okG {
-		genres = wave3MediaJoinNamesArray(gArr, "", 8)
-	}
-	if sArr, okS := obj["styles"].([]any); okS {
-		styles = wave3MediaJoinNamesArray(sArr, "", 8)
-	}
-	if lArr, okL := obj["labels"].([]any); okL {
-		for _, rl := range lArr {
-			if lm, okLM := rl.(map[string]any); okLM {
-				ln := wave3MediaPlain(lm["name"], 80)
-				cat := wave3MediaPlain(lm["catno"], 40)
-				if ln != "" {
-					if cat != "" {
-						labels = append(labels, ln+" ("+cat+")")
-					} else {
-						labels = append(labels, ln)
-					}
-				}
-			}
-		}
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	uri := SanitizeSchemaHTTPSURL(wave3MediaStringVal(obj["uri"]), origURL)
-	wave3MediaAddLink(&links, seen, uri, origURL)
-
-	var bullets []string
-	bullets = append(bullets, "- **Discogs ID**: "+escapeDeclMarkdownBrackets(idStr))
-	if artist != "" {
-		bullets = append(bullets, "- **Artist**: "+escapeDeclMarkdownBrackets(artist))
-	}
-	if year != "" && year != "0" {
-		bullets = append(bullets, "- **Year**: "+escapeDeclMarkdownBrackets(year))
-	}
-	if released != "" {
-		bullets = append(bullets, "- **Released**: "+escapeDeclMarkdownBrackets(released))
-	}
-	if country != "" {
-		bullets = append(bullets, "- **Country**: "+escapeDeclMarkdownBrackets(country))
-	}
-	if len(genres) > 0 {
-		bullets = append(bullets, "- **Genres**: "+escapeDeclMarkdownBrackets(strings.Join(genres, ", ")))
-	}
-	if len(styles) > 0 {
-		bullets = append(bullets, "- **Styles**: "+escapeDeclMarkdownBrackets(strings.Join(styles, ", ")))
-	}
-	if len(labels) > 0 {
-		bullets = append(bullets, "- **Labels**: "+escapeDeclMarkdownBrackets(strings.Join(labels, ", ")))
-	}
-	if lowestPrice != "" {
-		bullets = append(bullets, "- **Lowest Price**: $"+escapeDeclMarkdownBrackets(lowestPrice))
-	}
-	if numForSale != "" {
-		bullets = append(bullets, "- **For Sale**: "+escapeDeclMarkdownBrackets(numForSale))
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if notes != "" {
-		blocks = append(blocks, "## Notes\n\n"+escapeDeclPlainTextPreservingNewlines(notes))
-	}
-
-	if tl, okTL := obj["tracklist"].([]any); okTL && len(tl) > 0 {
-		var rows [][]string
-		for _, rt := range tl {
-			if len(rows) >= wave3MediaMaxRecords {
-				break
-			}
-			tm, okTM := rt.(map[string]any)
-			if !okTM {
-				continue
-			}
-			tTitle := wave3MediaPlain(tm["title"], 180)
-			if tTitle == "" {
-				continue
-			}
-			rows = append(rows, []string{
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(wave3MediaPlain(tm["position"], 16)), "-"),
-				escapeDeclMarkdownBrackets(tTitle),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(wave3MediaPlain(tm["duration"], 24)), "-"),
-			})
-		}
-		if len(rows) > 0 {
-			blocks = append(blocks, "## Tracklist\n\n"+formatDeclarativeGFMTable([]string{"Pos", "Title", "Duration"}, rows))
-		}
-	}
-
-	rec := map[string]any{
-		"id":    idStr,
-		"title": title,
-	}
-	if artist != "" {
-		rec["artist"] = artist
-	}
-	if year != "" && year != "0" {
-		rec["year"] = year
-	}
-	if len(genres) > 0 {
-		rec["genres"] = genres
-	}
-	if uri != "" {
-		rec["url"] = uri
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Author:        artist,
-		PublishedTime: released,
-		Description:   sliceRunesMax(notes, 260),
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
+// ── #379 Discogs (`discogs_html`; `discogs_json` runs the adapter's dslV2 spec) ──────────────────
 
 func wave3MediaExtractDiscogsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)

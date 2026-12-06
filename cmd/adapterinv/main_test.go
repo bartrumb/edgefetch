@@ -104,8 +104,10 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// DSL v2 batch 18 moved the three typeform_json routes to one dslV2 spec, which typeform_html's rendererData path
 	// now calls too (464 -> 463).
 	// DSL v2 batch 19 (formatDate isoPassThrough) moved the six headless_cms_doc routes to one dslV2 spec (463 -> 462).
-	if rep1.Summary.DistinctEntryPoints.Total < 462 {
-		t.Fatalf("expected >= 462 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 20 (P35 shared route spec) moved research_repo_pack_json, discogs_json, ncaa_espn_json,
+	// regulations_gov_json and small_search (22 routes) to one shared dslV2 spec each (462 -> 457).
+	if rep1.Summary.DistinctEntryPoints.Total < 457 {
+		t.Fatalf("expected >= 457 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)
@@ -120,6 +122,15 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 		}
 		if ep.Expressibility == "" {
 			t.Fatalf("entry point %s missing expressibility classification", ep.ID)
+		}
+		// A mode must resolve past the root twin dispatchers to its own formatter. A family branch that also holds a
+		// nested special case for a migrated sibling mode once made every wave2c law mode resolve to
+		// formatJSONBytesTwin (so READMEs linked declarative.go and the classifier saw the whole dispatcher).
+		if ep.Function == "(DeclarativeTwinMatch).formatJSONBytesTwin" || ep.Function == "(DeclarativeTwinMatch).formatTextTwin" {
+			t.Fatalf("entry point %s resolved to the root dispatcher %s", ep.ID, ep.Function)
+		}
+		if ep.ID == "jsonMode:ecfr_api_json" && (ep.Function != "wave2cLawFormatECFRJSON" || ep.File != "internal/extract/wave2c_law.go") {
+			t.Fatalf("ecfr_api_json resolved to %s in %s, want wave2cLawFormatECFRJSON in internal/extract/wave2c_law.go", ep.Function, ep.File)
 		}
 	}
 

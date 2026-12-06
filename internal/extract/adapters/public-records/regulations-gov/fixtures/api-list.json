@@ -1,0 +1,27 @@
+{
+  "adapterId": "regulations-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.regulations.gov/v4/documents?filter%5BsearchTerm%5D=water",
+  "expectedFetchUrl": "https://api.regulations.gov/v4/documents?filter%5BsearchTerm%5D=water",
+  "mockPayload": "{\"data\": [{\"id\": \"FTC-2023-0007-0001\", \"type\": \"documents\", \"attributes\": {\"title\": \"Non-Compete Clause Rule\", \"agencyId\": \"FTC\", \"docketId\": \"FTC-2023-0007\", \"documentType\": \"Proposed Rule\", \"postedDate\": \"2023-01-19T05:00:00Z\", \"openForComment\": false}, \"links\": {\"self\": \"https://api.regulations.gov/v4/documents/FTC-2023-0007-0001\"}}, {\"id\": \"EPA-HQ-OW-2022-0114\", \"type\": \"dockets\", \"attributes\": {\"title\": \"Lead | Copper [Rule] Improvements\", \"agencyId\": \"EPA\", \"docketType\": \"Rulemaking\", \"modifyDate\": \"2023-11-30T12:00:00Z\"}}, {\"id\": \"FDA-2022-N-0001-0042\", \"type\": \"comments\", \"attributes\": {\"title\": \"Comment from Jane <em>Doe</em>\", \"agencyId\": \"FDA\", \"documentType\": \"Public Submission\", \"postedDate\": \"bad-date\"}}, \"not-an-object\", {}, {\"type\": \"documents\"}, {\"links\": {\"self\": \"https://api.regulations.gov/v4/documents/NO-ID-1\"}, \"attributes\": {\"title\": \"Self-linked only\"}}, {\"attributes\": {\"openForComment\": true}}, {\"foo\": \"bar\"}, {\"id\": \"SEC-2024-0001-0001\", \"type\": \"documents\", \"attributes\": {\"title\": \"\", \"agencyId\": \"SEC\"}}], \"meta\": {\"totalElements\": 1234, \"pageNumber\": 1}}",
+  "expectTitleIncludes": "Regulations.gov Search Results",
+  "expectMarkdownIncludes": [
+    "FTC-2023-0007-0001",
+    "EPA-HQ-OW-2022-0114",
+    "Returned"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "only-unusable-items",
+      "payload": "{\"data\": [{}, \"x\", {\"foo\": 1}, 7], \"meta\": {\"totalElements\": 4}}"
+    },
+    {
+      "name": "list-with-error-key",
+      "payload": "{\"data\": [{\"id\": \"FTC-2023-0007-0001\", \"type\": \"documents\", \"attributes\": {\"title\": \"Non-Compete Clause Rule\", \"agencyId\": \"FTC\", \"docketId\": \"FTC-2023-0007\", \"documentType\": \"Proposed Rule\", \"postedDate\": \"2023-01-19T05:00:00Z\", \"openForComment\": false}, \"links\": {\"self\": \"https://api.regulations.gov/v4/documents/FTC-2023-0007-0001\"}}, {\"id\": \"EPA-HQ-OW-2022-0114\", \"type\": \"dockets\", \"attributes\": {\"title\": \"Lead | Copper [Rule] Improvements\", \"agencyId\": \"EPA\", \"docketType\": \"Rulemaking\", \"modifyDate\": \"2023-11-30T12:00:00Z\"}}], \"error\": \"rate limited\"}"
+    },
+    {
+      "name": "list-status-500",
+      "payload": "{\"data\": [{\"id\": \"FTC-2023-0007-0001\", \"type\": \"documents\", \"attributes\": {\"title\": \"Non-Compete Clause Rule\", \"agencyId\": \"FTC\", \"docketId\": \"FTC-2023-0007\", \"documentType\": \"Proposed Rule\", \"postedDate\": \"2023-01-19T05:00:00Z\", \"openForComment\": false}, \"links\": {\"self\": \"https://api.regulations.gov/v4/documents/FTC-2023-0007-0001\"}}, {\"id\": \"EPA-HQ-OW-2022-0114\", \"type\": \"dockets\", \"attributes\": {\"title\": \"Lead | Copper [Rule] Improvements\", \"agencyId\": \"EPA\", \"docketType\": \"Rulemaking\", \"modifyDate\": \"2023-11-30T12:00:00Z\"}}], \"status\": 500}"
+    }
+  ]
+}

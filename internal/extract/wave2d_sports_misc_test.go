@@ -155,7 +155,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://www.espn.com/mlb/story/_/id/50328768/free-agency"); ok || m != nil {
 		t.Fatalf("www.espn.com HTML must NOT twin-rewrite to site.api.espn.com, got %+v", m)
 	}
-	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || m.ExtractMode() != "ncaa_espn_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("ncaa-espn sports.core.api.espn.com route mismatch: ok=%v m=%+v", ok, m)
 	}
 	if res := classify.ClassifyDetectOnly("https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard", ""); res.Matched {

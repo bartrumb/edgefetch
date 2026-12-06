@@ -1,0 +1,19 @@
+{
+  "adapterId": "discogs",
+  "mode": "twin",
+  "inputUrl": "https://www.discogs.com/label/895-RCA",
+  "expectedFetchUrl": "https://api.discogs.com/labels/895",
+  "mockPayload": "{\"id\":895,\"name\":\"RCA <i>Records</i>\",\"profile\":\"American record label.\\nFounded as Victor in 1901.\",\"contact_info\":\"ignored\",\"urls\":[\"https://www.rca.com\"],\"uri\":\"https://www.discogs.com/label/895-RCA\",\"num_for_sale\":\"12\",\"lowest_price\":null,\"country\":\"\",\"year\":\"0\",\"artists\":[],\"genres\":[],\"styles\":[\"  \"],\"labels\":[]}",
+  "expectTitleIncludes": "RCA",
+  "expectMarkdownIncludes": [
+    "895",
+    "Founded as Victor"
+  ],
+  "negativeCases": [
+    {
+      "name": "not-found-404",
+      "status": 404,
+      "payload": "{\"message\":\"Label not found.\"}"
+    }
+  ]
+}

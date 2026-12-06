@@ -113,6 +113,11 @@ func IsWave2UpgradedJSONMode(mode string) bool {
 
 // FormatWave2UpgradedJSONDoc formats a JSON twin payload for `finra_brokercheck_json` or `ncaa_espn_json`.
 func FormatWave2UpgradedJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if mode == "ncaa_espn_json" {
+		// DSL v2 batch 20: the four ncaa-espn twin routes share one pure-data dslV2 spec. The mode name stays for
+		// packs and manifests that still say `uses: legacy/ncaa_espn_json`.
+		return formatAdapterDSLV2CompanionJSON("ncaa-espn", raw, origURL)
+	}
 	if !IsWave2UpgradedJSONMode(mode) || len(raw) == 0 || len(raw) > wave2UpgradedMaxJSONBytes {
 		return nil, false
 	}
@@ -124,14 +129,7 @@ func FormatWave2UpgradedJSONDoc(mode string, raw []byte, params map[string]strin
 	if !ok || parsed == nil {
 		return nil, false
 	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "finra_brokercheck_json":
-		doc, handled = wave2UpgradedFormatFinraJSON(parsed, params, origURL)
-	case "ncaa_espn_json":
-		doc, handled = wave2UpgradedFormatNcaaEspnJSON(parsed, origURL)
-	}
+	doc, handled := wave2UpgradedFormatFinraJSON(parsed, params, origURL)
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
@@ -844,7 +842,7 @@ func wave2UpgradedExtractTargetHTML(rawHTML, baseURL, extractorID string) *Decla
 	}
 }
 
-// ── 4. NCAA & ESPN (`ncaa_espn_html` + `ncaa_espn_json`) ─────────────────────────────────────────
+// ── 4. NCAA & ESPN (`ncaa_espn_html`; `ncaa_espn_json` runs the adapter's dslV2 spec) ───────────────────────
 
 func wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	h1 := waveCommonExtractH1(rawHTML)
@@ -1040,188 +1038,6 @@ func wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID string) *Dec
 			"url":           baseURL,
 		}},
 	}
-}
-
-func wave2UpgradedFormatNcaaEspnJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || len(obj) == 0 {
-		return nil, false
-	}
-	// Reject error payloads
-	if _, hasErr := obj["error"]; hasErr {
-		return nil, false
-	}
-	if st, okS := wave2UpgradedFloatVal(obj["status"]); okS && st >= 400 {
-		return nil, false
-	}
-	if code, okC := wave2UpgradedFloatVal(obj["code"]); okC && code >= 400 {
-		return nil, false
-	}
-	if msg := wave2UpgradedStringVal(obj["message"]); msg != "" && len(obj) <= 3 && obj["events"] == nil && obj["name"] == nil {
-		return nil, false
-	}
-
-	// 1. ESPN Scoreboard (`events[]`)
-	if evts, okE := obj["events"].([]any); okE {
-		if len(evts) == 0 {
-			return nil, false
-		}
-		leagueName := wave2UpgradedFirstNonEmpty(
-			wave2UpgradedStringVal(getByDotPath(obj, "leagues.0.name")),
-			wave2UpgradedStringVal(getByDotPath(obj, "leagues.0.abbreviation")),
-			"ESPN Scoreboard",
-		)
-		var records []map[string]any
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(leagueName)
-		md.WriteString("\n\n| Game | Date | Status |\n|---|---|---|\n")
-		for _, re := range evts {
-			if len(records) >= wave2UpgradedMaxRecords {
-				break
-			}
-			em, okM := re.(map[string]any)
-			if !okM {
-				continue
-			}
-			name := wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(em["shortName"]), wave2UpgradedStringVal(em["name"]))
-			date := wave2UpgradedStringVal(em["date"])
-			status := wave2UpgradedStringVal(getByDotPath(em, "status.type.description"))
-			if name == "" {
-				continue
-			}
-			md.WriteString(fmt.Sprintf("| %s | %s | %s |\n",
-				strings.ReplaceAll(name, "|", "/"),
-				strings.ReplaceAll(date, "|", "/"),
-				strings.ReplaceAll(status, "|", "/")))
-			records = append(records, map[string]any{
-				"id":     wave2UpgradedStringVal(em["id"]),
-				"name":   name,
-				"date":   date,
-				"status": status,
-			})
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		total := len(evts)
-		return &DeclarativeFormattedDoc{
-			Title:     leagueName,
-			Markdown:  strings.TrimSpace(md.String()),
-			Records:   records,
-			Total:     wave2UpgradedIntPtr(total),
-			Returned:  wave2UpgradedIntPtr(len(records)),
-			Truncated: wave2UpgradedBoolPtr(total > len(records)),
-		}, true
-	}
-
-	// 2. ESPN Standings (`children[]` or `standings.entries[]`)
-	if children, okC := obj["children"].([]any); okC && len(children) > 0 {
-		title := wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(obj["name"]), wave2UpgradedStringVal(obj["abbreviation"]), "ESPN Standings")
-		var records []map[string]any
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(title)
-		md.WriteString("\n\n| Conference | Team |\n|---|---|\n")
-		total := 0
-		for _, ch := range children {
-			cm, okCM := ch.(map[string]any)
-			if !okCM {
-				continue
-			}
-			confName := wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(cm["name"]), wave2UpgradedStringVal(cm["abbreviation"]))
-			entries, _ := getByDotPath(cm, "standings.entries").([]any)
-			for _, ent := range entries {
-				em, okEM := ent.(map[string]any)
-				if !okEM {
-					continue
-				}
-				teamName := wave2UpgradedFirstNonEmpty(
-					wave2UpgradedStringVal(getByDotPath(em, "team.displayName")),
-					wave2UpgradedStringVal(getByDotPath(em, "team.name")),
-				)
-				if teamName == "" {
-					continue
-				}
-				total++
-				if len(records) < wave2UpgradedMaxRecords {
-					md.WriteString(fmt.Sprintf("| %s | %s |\n",
-						strings.ReplaceAll(confName, "|", "/"),
-						strings.ReplaceAll(teamName, "|", "/")))
-					records = append(records, map[string]any{
-						"conference": confName,
-						"team":       teamName,
-					})
-				}
-			}
-		}
-		if len(records) > 0 {
-			return &DeclarativeFormattedDoc{
-				Title:     title,
-				Markdown:  strings.TrimSpace(md.String()),
-				Records:   records,
-				Total:     wave2UpgradedIntPtr(total),
-				Returned:  wave2UpgradedIntPtr(len(records)),
-				Truncated: wave2UpgradedBoolPtr(total > len(records)),
-			}, true
-		}
-	}
-
-	// 3. ESPN Core API League/Team/Entity (`displayName` / `name` / `abbreviation`)
-	name := wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(obj["displayName"]), wave2UpgradedStringVal(obj["name"]), wave2UpgradedStringVal(obj["shortName"]))
-	if name == "" {
-		return nil, false
-	}
-	id := wave2UpgradedStringVal(obj["id"])
-	abbr := wave2UpgradedStringVal(obj["abbreviation"])
-	slug := wave2UpgradedStringVal(obj["slug"])
-	seasonYear := wave2UpgradedStringVal(getByDotPath(obj, "season.year"))
-	seasonName := wave2UpgradedStringVal(getByDotPath(obj, "season.displayName"))
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(name)
-	md.WriteString("\n\n")
-	if abbr != "" {
-		md.WriteString("- **Abbreviation**: ")
-		md.WriteString(abbr)
-		md.WriteByte('\n')
-	}
-	if id != "" {
-		md.WriteString("- **ID**: ")
-		md.WriteString(id)
-		md.WriteByte('\n')
-	}
-	if slug != "" {
-		md.WriteString("- **Slug**: ")
-		md.WriteString(slug)
-		md.WriteByte('\n')
-	}
-	if seasonYear != "" || seasonName != "" {
-		md.WriteString("- **Season**: ")
-		md.WriteString(wave2UpgradedFirstNonEmpty(seasonName, seasonYear))
-		md.WriteByte('\n')
-	}
-
-	rec := map[string]any{
-		"name": name,
-		"url":  origURL,
-	}
-	if id != "" {
-		rec["id"] = id
-	}
-	if abbr != "" {
-		rec["abbreviation"] = abbr
-	}
-	if seasonYear != "" {
-		rec["season"] = seasonYear
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:    name,
-		Markdown: strings.TrimSpace(md.String()),
-		Records:  []map[string]any{rec},
-	}, true
 }
 
 // ── 5. FINRA BrokerCheck (`finra_brokercheck_json`) ─────────────────────────────────────────────

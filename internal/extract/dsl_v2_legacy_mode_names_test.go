@@ -43,6 +43,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"orcid_json", "research-health/orcid", []string{"record-rich.json", "record-given-family.json", "person-root.json", "id-only.json"}, FormatWave3ScholarlyJSONDoc},
 		// DSL v2 batch 17: the api.spotify.com route (the oEmbed route was already dslV2).
 		{"spotify_api_json", "commerce-social/spotify-web-api", []string{"api-track.json", "api-show.json", "api-episode.json"}, FormatWave3MediaLyricsJSONDoc},
+		// DSL v2 batch 20: the five Discogs twin routes inherit one shared spec (P35).
+		{"discogs_json", "commerce-social/discogs", []string{"default.json", "api-database-search.json", "api-label.json", "www-artist.json", "www-label.json", "www-master.json"}, FormatWave3MediaLyricsJSONDoc},
 		{"open_icecat_json", "commerce-social/open-icecat", []string{"default.json", "api-gtin-rich.json", "api-icecat-id-minimal.json", "api-titled-short-desc.json"}, FormatWave3GTINIdentityJSONDoc},
 		// DSL v2 batch 18: the WebLink DocView route (the folder listing stays on Go). Its links read the vdir / repo
 		// route params, so the mode runs through the resolved twin.
@@ -55,6 +57,15 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		// DSL v2 batch 19: the six headless-cms-delivery twin routes share one spec; the platform twin's
 		// `json:headless_cms_doc` format mode runs through the same name.
 		{"headless_cms_doc", "developer/headless-cms-delivery", []string{"contentful-entry.json", "contentful-slug-title.json", "storyblok-story.json", "builder-entry.json", "prismic-doc.json", "sanity-array.json", "strapi-v4.json", "strapi-v5.json"}, formatWave2aJSONModeForTest},
+		// DSL v2 batch 20: the five research-repo-pack twin routes inherit one shared spec (P35); Zenodo and Dryad
+		// are detected by URL or payload keys, so the mode runs with the fixture's request URL.
+		{"research_repo_pack_json", "research-health/research-repo-pack", []string{"default.json", "zenodo-record.json", "zenodo-by-recid.json", "dryad-dataset.json", "dryad-by-keys.json", "osf-node.json", "osf-fallback-url.json", "figshare-fallbacks.json"}, FormatWave3ScholarlyJSONDoc},
+		// DSL v2 batch 20: the four ncaa-espn twin routes inherit one shared spec (P35).
+		{"ncaa_espn_json", "commerce-social/ncaa-espn", []string{"scoreboard.json", "scoreboard-many.json", "standings.json", "standings-no-teams.json", "core-league.json", "core-team.json", "ncaa-cas-entity.json"}, FormatWave2UpgradedJSONDoc},
+		// DSL v2 batch 20: the four regulations-gov twin routes share one spec (wave2c law jsonMode).
+		{"regulations_gov_json", "public-records/regulations-gov", []string{"default.json", "docket-single.json", "comment-single.json", "api-document-scalars.json", "api-list.json", "api-list-many.json", "api-list-empty.json"}, legacyJSONModeViaTwinForTest},
+		// DSL v2 batch 20: the four small-search twin routes (Nosto, Findify, Searchanise, Doofinder) share one spec.
+		{"small_search", "commerce-social/small-search", []string{"default.json", "nosto-search.json", "nosto-data-products.json", "nosto-empty-query.json", "findify-search.json", "searchanise-no-query.json", "doofinder-search.json", "doofinder-v6-many.json"}, formatWave2aJSONModeForTest},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

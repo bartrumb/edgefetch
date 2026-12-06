@@ -180,6 +180,16 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/public-forms",
 	// Batch 19: multi-route jsonMode entry points (formatDate isoPassThrough).
 	"developer/headless-cms-delivery",
+	// Batch 20: research_repo_pack_json (Zenodo, Figshare, Dryad, OSF twin routes; one shared spec).
+	"research-health/research-repo-pack",
+	// Batch 20: discogs_json (five Discogs API / www twin routes, one shared spec).
+	"commerce-social/discogs",
+	// Batch 20: ncaa_espn_json (ESPN scoreboard, standings and core API entity twins; four routes, one shared spec).
+	"commerce-social/ncaa-espn",
+	// Batch 20: regulations_gov_json (API v4 and web document / docket / comment twins; one shared spec).
+	"public-records/regulations-gov",
+	// Batch 20: small_search (Searchanise, Doofinder, Findify, Nosto shape cascade) on a P35 shared route spec.
+	"commerce-social/small-search",
 }
 
 type dslV2MigrationGoldenCase struct {

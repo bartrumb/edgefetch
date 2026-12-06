@@ -1,0 +1,362 @@
+[
+  {
+    "fixture": "api-database-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Discogs Search Results",
+      "markdown": "# Discogs Search Results\n\n| Title | ID | Type | Year | Country |\n| --- | --- | --- | --- | --- |\n| Rick Astley - Never Gonna Give You Up | 249504 | release | 1987 | UK |\n| Synthetic \\[Master\\] \\| Edition | 1000 | master | 1988 | - |\n| Example Records \u0026 Co | - | label | - | US |\n| Float Id Bold | 3.5 | - | 0 | true |\n| No Year Or Country | 99 | release | - | - |\n| Bulk Result 00 | 500000 | release | 2000 | DE |\n| Bulk Result 01 | 500001 | release | 2001 | DE |\n| Bulk Result 02 | 500002 | release | 2002 | DE |\n| Bulk Result 03 | 500003 | release | 2003 | DE |\n| Bulk Result 04 | 500004 | release | 2004 | DE |\n| Bulk Result 05 | 500005 | release | 2005 | DE |\n| Bulk Result 06 | 500006 | release | 2006 | DE |\n| Bulk Result 07 | 500007 | release | 2007 | DE |\n| Bulk Result 08 | 500008 | release | 2008 | DE |\n| Bulk Result 09 | 500009 | release | 2009 | DE |\n| Bulk Result 10 | 500010 | release | 2010 | DE |\n| Bulk Result 11 | 500011 | release | 2011 | DE |\n| Bulk Result 12 | 500012 | release | 2012 | DE |\n| Bulk Result 13 | 500013 | release | 2013 | DE |\n| Bulk Result 14 | 500014 | release | 2014 | DE |\n| Bulk Result 15 | 500015 | release | 2015 | DE |\n| Bulk Result 16 | 500016 | release | 2016 | DE |\n| Bulk Result 17 | 500017 | release | 2017 | DE |\n| Bulk Result 18 | 500018 | release | 2018 | DE |\n| Bulk Result 19 | 500019 | release | 2019 | DE |",
+      "records": [
+        {
+          "id": "249504",
+          "title": "Rick Astley - Never Gonna Give You Up",
+          "type": "release",
+          "year": "1987"
+        },
+        {
+          "id": "1000",
+          "title": "Synthetic [Master] | Edition",
+          "type": "master",
+          "year": "1988"
+        },
+        {
+          "id": "",
+          "title": "Example Records \u0026 Co",
+          "type": "label",
+          "year": ""
+        },
+        {
+          "id": "3.5",
+          "title": "Float Id Bold",
+          "type": "",
+          "year": "0"
+        },
+        {
+          "id": "99",
+          "title": "No Year Or Country",
+          "type": "release",
+          "year": ""
+        },
+        {
+          "id": "500000",
+          "title": "Bulk Result 00",
+          "type": "release",
+          "year": "2000"
+        },
+        {
+          "id": "500001",
+          "title": "Bulk Result 01",
+          "type": "release",
+          "year": "2001"
+        },
+        {
+          "id": "500002",
+          "title": "Bulk Result 02",
+          "type": "release",
+          "year": "2002"
+        },
+        {
+          "id": "500003",
+          "title": "Bulk Result 03",
+          "type": "release",
+          "year": "2003"
+        },
+        {
+          "id": "500004",
+          "title": "Bulk Result 04",
+          "type": "release",
+          "year": "2004"
+        },
+        {
+          "id": "500005",
+          "title": "Bulk Result 05",
+          "type": "release",
+          "year": "2005"
+        },
+        {
+          "id": "500006",
+          "title": "Bulk Result 06",
+          "type": "release",
+          "year": "2006"
+        },
+        {
+          "id": "500007",
+          "title": "Bulk Result 07",
+          "type": "release",
+          "year": "2007"
+        },
+        {
+          "id": "500008",
+          "title": "Bulk Result 08",
+          "type": "release",
+          "year": "2008"
+        },
+        {
+          "id": "500009",
+          "title": "Bulk Result 09",
+          "type": "release",
+          "year": "2009"
+        },
+        {
+          "id": "500010",
+          "title": "Bulk Result 10",
+          "type": "release",
+          "year": "2010"
+        },
+        {
+          "id": "500011",
+          "title": "Bulk Result 11",
+          "type": "release",
+          "year": "2011"
+        },
+        {
+          "id": "500012",
+          "title": "Bulk Result 12",
+          "type": "release",
+          "year": "2012"
+        },
+        {
+          "id": "500013",
+          "title": "Bulk Result 13",
+          "type": "release",
+          "year": "2013"
+        },
+        {
+          "id": "500014",
+          "title": "Bulk Result 14",
+          "type": "release",
+          "year": "2014"
+        },
+        {
+          "id": "500015",
+          "title": "Bulk Result 15",
+          "type": "release",
+          "year": "2015"
+        },
+        {
+          "id": "500016",
+          "title": "Bulk Result 16",
+          "type": "release",
+          "year": "2016"
+        },
+        {
+          "id": "500017",
+          "title": "Bulk Result 17",
+          "type": "release",
+          "year": "2017"
+        },
+        {
+          "id": "500018",
+          "title": "Bulk Result 18",
+          "type": "release",
+          "year": "2018"
+        },
+        {
+          "id": "500019",
+          "title": "Bulk Result 19",
+          "type": "release",
+          "year": "2019"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-database-search.json",
+    "case": "negative:unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "api-database-search.json",
+    "case": "negative:rate-limited-429",
+    "ok": false
+  },
+  {
+    "fixture": "api-database-search.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "api-database-search.json",
+    "case": "negative:untitled-results-only",
+    "ok": false
+  },
+  {
+    "fixture": "api-database-search.json",
+    "case": "negative:empty-results-beside-entity",
+    "ok": false
+  },
+  {
+    "fixture": "api-label.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RCA",
+      "description": "Record label profile.",
+      "author": "Various",
+      "publishedTime": "1987-07-27",
+      "markdown": "# RCA\n\n- **Discogs ID**: 895\n- **Artist**: Various\n- **Released**: 1987-07-27\n- **Country**: US\n- **Labels**: RCA (PB 41447), BMG, Sub \\[Label\\] (12)\n- **Lowest Price**: $1.5\n- **For Sale**: 1234\n\n## Notes\n\nRecord label profile.",
+      "links": [
+        "https://www.discogs.com/label/895-RCA"
+      ],
+      "records": [
+        {
+          "artist": "Various",
+          "id": "895",
+          "title": "RCA",
+          "url": "https://www.discogs.com/label/895-RCA"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-label.json",
+    "case": "negative:forbidden-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Never Gonna Give You Up",
+      "author": "Rick Astley",
+      "publishedTime": "1987-07-27",
+      "markdown": "# Never Gonna Give You Up\n\n- **Discogs ID**: 249504\n- **Artist**: Rick Astley\n- **Year**: 1987\n- **Released**: 1987-07-27\n- **Country**: UK\n- **Genres**: Electronic, Pop\n- **Styles**: Synth-pop\n- **Labels**: RCA (PB 41447)\n- **Lowest Price**: $1.99\n- **For Sale**: 42\n\n## Tracklist\n\n| Pos | Title | Duration |\n| --- | --- | --- |\n| A | Never Gonna Give You Up | 3:32 |\n| B | Never Gonna Give You Up (Instrumental) | 3:30 |",
+      "links": [
+        "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up"
+      ],
+      "records": [
+        {
+          "artist": "Rick Astley",
+          "genres": [
+            "Electronic",
+            "Pop"
+          ],
+          "id": "249504",
+          "title": "Never Gonna Give You Up",
+          "url": "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up",
+          "year": "1987"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "www-artist.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Rick Astley",
+      "description": "Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile.",
+      "markdown": "# Rick Astley\n\n- **Discogs ID**: 72872\n- **Year**: 1966\n\n## Notes\n\nSynthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Synthetic artist profile. Second line \\[b\\]bracket\\[/b\\] \u0026 entity .",
+      "links": [
+        "https://www.discogs.com/artist/72872-Rick-Astley"
+      ],
+      "records": [
+        {
+          "id": "72872",
+          "title": "Rick Astley",
+          "url": "https://www.discogs.com/artist/72872-Rick-Astley",
+          "year": "1966"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "www-artist.json",
+    "case": "negative:error-envelope-500",
+    "ok": false
+  },
+  {
+    "fixture": "www-label.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RCA Records",
+      "description": "American record label. Founded as Victor in 1901.",
+      "markdown": "# RCA Records\n\n- **Discogs ID**: 895\n- **For Sale**: 12\n\n## Notes\n\nAmerican record label. Founded as Victor in 1901.",
+      "links": [
+        "https://www.discogs.com/label/895-RCA"
+      ],
+      "records": [
+        {
+          "id": "895",
+          "title": "RCA Records",
+          "url": "https://www.discogs.com/label/895-RCA"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "www-label.json",
+    "case": "negative:not-found-404",
+    "ok": false
+  },
+  {
+    "fixture": "www-master.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Synthetic Master [Deluxe]",
+      "description": "Line one with **bold** and [a link](#). Line two | pipe tag .",
+      "author": "Example Ensemble, Plain String Artist, Fixture \u0026 Friends, A2, A3, A4",
+      "markdown": "# Synthetic Master \\[Deluxe\\]\n\n- **Discogs ID**: 1000\n- **Artist**: Example Ensemble, Plain String Artist, Fixture \u0026 Friends, A2, A3, A4\n- **Genres**: Electronic, Pop, Rock, Jazz, Funk / Soul, Hip Hop, Latin, Reggae\n- **Styles**: Synth-pop, Euro House\n- **Lowest Price**: $$12.50\n- **For Sale**: 0\n\n## Notes\n\nLine one with **bold** and \\[a link\\]\\(#). Line two | pipe tag .\n\n## Tracklist\n\n| Pos | Title | Duration |\n| --- | --- | --- |\n| A1 | Opening \\[Intro\\] | 1:02 |\n| - | No Position | - |\n| 4 | Numeric \\| Position | 245 |\n| B1 | Track 00 | 3:00 |\n| B2 | Track 01 | 3:01 |\n| B3 | Track 02 | 3:02 |\n| B4 | Track 03 | 3:03 |\n| B5 | Track 04 | 3:04 |\n| B6 | Track 05 | 3:05 |\n| B7 | Track 06 | 3:06 |\n| B8 | Track 07 | 3:07 |\n| B9 | Track 08 | 3:08 |\n| B10 | Track 09 | 3:09 |\n| B11 | Track 10 | 3:10 |\n| B12 | Track 11 | 3:11 |\n| B13 | Track 12 | 3:12 |\n| B14 | Track 13 | 3:13 |\n| B15 | Track 14 | 3:14 |\n| B16 | Track 15 | 3:15 |\n| B17 | Track 16 | 3:16 |\n| B18 | Track 17 | 3:17 |\n| B19 | Track 18 | 3:18 |\n| B20 | Track 19 | 3:19 |\n| B21 | Track 20 | 3:20 |\n| B22 | Track 21 | 3:21 |",
+      "records": [
+        {
+          "artist": "Example Ensemble, Plain String Artist, Fixture \u0026 Friends, A2, A3, A4",
+          "genres": [
+            "Electronic",
+            "Pop",
+            "Rock",
+            "Jazz",
+            "Funk / Soul",
+            "Hip Hop",
+            "Latin",
+            "Reggae"
+          ],
+          "id": "1000",
+          "title": "Synthetic Master [Deluxe]"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "www-master.json",
+    "case": "negative:not-found-404",
+    "ok": false
+  },
+  {
+    "fixture": "www-master.json",
+    "case": "negative:missing-id",
+    "ok": false
+  },
+  {
+    "fixture": "www-master.json",
+    "case": "negative:missing-title-and-name",
+    "ok": false
+  }
+]

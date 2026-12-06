@@ -1,0 +1,78 @@
+package extract
+
+// Shared route spec (PRIMITIVES-RFC P35).
+//
+// P10 `defaults` lets the branches of one spec share definitions. P35 lifts the same inheritance one level up:
+// the routes of one manifest share one spec. A manifest that declares `routes[]` and a top-level `dslV2`, with no
+// single-route `match` / `twin` / `extract` / `uses`, holds that spec once. Every route that sets none of
+// `extract`, `dslV2` or `uses` inherits it whole, the way a P10 branch inherits a key it does not set. A route
+// that sets its own `dslV2` (or `uses`, or `extract`) keeps it; nothing is merged field by field.
+//
+// Bounds: inheritance is one pointer per route, resolved once when the manifest is validated or registered. A
+// spec cannot refer to another spec or to a route, so there is nothing to recurse into, and the fan-out is the
+// route count. The signed-pack literal cap counts the spec once (ValidatePackTemplates, scanLazySpecOnce).
+
+// Validation messages shared with the hub compiler (`SHARED_ROUTE_DSLV2_ERRORS` in
+// hub/scripts/compile-manifests.mjs); `shared_route_spec_validation_cases.json` pins both sides.
+const (
+	SharedRouteDSLV2ErrNeedsDSL2 = "top-level dslV2 shared by routes requires dsl: 2"
+	SharedRouteDSLV2ErrUnused    = "top-level dslV2 is not inherited by any route (a route inherits it when it sets none of extract, dslV2 or uses)"
+)
+
+// manifestSharesRouteDSLV2 reports whether m's top-level dslV2 is the shared spec of its routes rather than the
+// single-route shorthand's spec.
+func manifestSharesRouteDSLV2(m *DeclarativeAdapterManifest) bool {
+	return m.DSLV2 != nil && len(m.Routes) > 0 && m.Match == nil && m.Twin == nil && m.Extract == nil &&
+		m.Uses == "" && len(m.Params) == 0 && m.Justification == ""
+}
+
+// routeInheritsSharedDSLV2 reports whether r sets none of extract, dslV2 or uses.
+func routeInheritsSharedDSLV2(r *DeclarativeRouteSpec) bool {
+	return r.DSLV2 == nil && r.Uses == "" && isZeroDeclarativeExtractSpec(r.Extract)
+}
+
+// resolveSharedRouteDSLV2 points every inheriting route of m at m's shared spec and returns how many routes use it.
+// It is idempotent. It never writes through to a caller's slice: m.Routes is copied before the first change.
+func resolveSharedRouteDSLV2(m *DeclarativeAdapterManifest) int {
+	if !manifestSharesRouteDSLV2(m) {
+		return 0
+	}
+	used := 0
+	var routes []DeclarativeRouteSpec
+	for i := range m.Routes {
+		if m.Routes[i].DSLV2 == m.DSLV2 {
+			used++
+			continue
+		}
+		if !routeInheritsSharedDSLV2(&m.Routes[i]) {
+			continue
+		}
+		if routes == nil {
+			routes = append([]DeclarativeRouteSpec(nil), m.Routes...)
+		}
+		routes[i].DSLV2 = m.DSLV2
+		used++
+	}
+	if routes != nil {
+		m.Routes = routes
+	}
+	return used
+}
+
+// SharedRouteDSLV2AsAuthored returns m with the routes that inherit its shared dslV2 (P35) set back to no spec, as
+// they were authored. Marshalling a resolved manifest would emit one full copy of the shared spec per inheriting
+// route (the WASM validate_manifest round trip feeds validate_manifest_set, which has a 4 MiB input budget).
+// Resolution is idempotent, so the result validates and resolves again. m and its routes slice are not modified.
+func SharedRouteDSLV2AsAuthored(m *DeclarativeAdapterManifest) *DeclarativeAdapterManifest {
+	if m == nil || !manifestSharesRouteDSLV2(m) {
+		return m
+	}
+	out := *m
+	out.Routes = append([]DeclarativeRouteSpec(nil), m.Routes...)
+	for i := range out.Routes {
+		if out.Routes[i].DSLV2 == m.DSLV2 {
+			out.Routes[i].DSLV2 = nil
+		}
+	}
+	return &out
+}

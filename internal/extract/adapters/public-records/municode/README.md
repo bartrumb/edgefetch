@@ -19,7 +19,7 @@ Municode API JSON and municipal code library HTML adapter for city and county or
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `municode` | hosts: `api.municode.com`, prefix: `/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `municode` | hosts: `library.municode.com` | `legacy/municode_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L3077-L3164)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests Municode API twin); shares wave2cLawExtractMunicipalCodeHTML fallback helper. |
+| `html` | `municode` | hosts: `library.municode.com` | `legacy/municode_html` ([wave2cLawExtractMunicipalCodeHTML](../../../wave2c_law.go#L1815-L1902)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests Municode API twin); shares wave2cLawExtractMunicipalCodeHTML fallback helper. |
 
 ## Fixtures & Testing
 

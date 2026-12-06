@@ -19,7 +19,7 @@ Extracts Bureau of Industry and Security (BIS) EAR Part 744 / Entity List guidan
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `bis-entity-list` | hosts: `www.bis.gov, bis.gov, media.bis.gov` | `legacy/bis_entity_list_html` ([wave3TradeExtractBISEntityListHTML](../../../wave3_trade.go#L1615-L1693)) | Migrate me: `needs-primitive:hydration-balanced-json` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
+| `html` | `bis-entity-list` | hosts: `www.bis.gov, bis.gov, media.bis.gov` | `legacy/bis_entity_list_html` ([wave3TradeExtractBISEntityListHTML](../../../wave3_trade.go#L1450-L1528)) | Migrate me: `needs-primitive:hydration-balanced-json` — Held on Go: bespoke HTML DOM/hydration/table extraction did not achieve 100% byte-identical parity under Part A gates. |
 
 ## Fixtures & Testing
 

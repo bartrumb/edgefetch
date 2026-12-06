@@ -21,7 +21,7 @@ Official keyed Spotify Web API v1 adapter (SPOTIFY_ACCESS_TOKEN) plus public ope
 |---|---|---|---|---|
 | `twin` | `spotify-web-api#twin-0` | hosts: `api.spotify.com`, prefix: `/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `spotify-web-api#twin-1` | hosts: `open.spotify.com`, equals: `/oembed` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `spotify-web-api` | hosts: `open.spotify.com` | `legacy/spotify_html` ([wave3MediaExtractSpotifyHTML](../../../wave3_media_lyrics.go#L2035-L2117)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Spotify adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `html` | `spotify-web-api` | hosts: `open.spotify.com` | `legacy/spotify_html` ([wave3MediaExtractSpotifyHTML](../../../wave3_media_lyrics.go#L1860-L1942)) | Migrate me: `needs-primitive:negative-shell-guard` — Key-gated Spotify adapter lacking a recorded HTML fixture for standalone HTML migration. |
 
 ## Fixtures & Testing
 

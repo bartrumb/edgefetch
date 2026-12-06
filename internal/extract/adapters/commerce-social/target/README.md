@@ -17,7 +17,7 @@ Extracts Target product pages from schema.org Product JSON-LD (including entity-
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `target` | hosts: `target.com, www.target.com` | `legacy/target_html` ([wave2UpgradedExtractTargetHTML](../../../wave2_upgraded_extractors.go#L707-L845)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Decodes escaped __TGT_DATA__ JSON strings with typed numeric pricing and TCIN/UPC check-digit validation. |
+| `html` | `target` | hosts: `target.com, www.target.com` | `legacy/target_html` ([wave2UpgradedExtractTargetHTML](../../../wave2_upgraded_extractors.go#L705-L843)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Decodes escaped __TGT_DATA__ JSON strings with typed numeric pricing and TCIN/UPC check-digit validation. |
 
 ## Fixtures & Testing
 

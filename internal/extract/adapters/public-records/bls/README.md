@@ -20,11 +20,12 @@ U.S. Bureau of Labor Statistics publicAPI v1 (pub) and v2 (key) time-series JSON
 |---|---|---|---|---|
 | `twin` | `bls#twin-0` | hosts: `api.bls.gov`, prefix: `/publicAPI/v1/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L284-L396)) | Migrate me: `needs-primitive:array-filter` — Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads. |
 | `twin` | `bls#twin-1` | hosts: `api.bls.gov`, prefix: `/publicAPI/v2/timeseries/data` | `legacy/bls_json` ([wave2cEconFormatBlsJSON](../../../wave2c_econ.go#L284-L396)) | Migrate me: `needs-primitive:array-filter` — Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads. |
-| `html` | `bls` | hosts: `bls.gov, www.bls.gov, data.bls.gov` | `legacy/bls_html` ([wave2cEconExtractGenericGovHTML](../../../wave2c_econ.go#L1221-L1282)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests BLS API twin); shares compact wave2cEconExtractSpaGuardedHTML fallback helper. |
+| `html` | `bls` | hosts: `bls.gov, www.bls.gov, data.bls.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bls

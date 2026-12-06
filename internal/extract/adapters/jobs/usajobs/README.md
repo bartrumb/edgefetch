@@ -5,7 +5,7 @@ Extracts federal job search listings and codelists from data.usajobs.gov (with A
 
 - **ID:** `usajobs`
 - **Category:** `jobs`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `data.usajobs.gov`, `www.usajobs.gov`, `usajobs.gov`
 
@@ -19,13 +19,16 @@ Extracts federal job search listings and codelists from data.usajobs.gov (with A
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `usajobs` | prefix: `/api/search` \| prefix: `/api/codelist/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `usajobs` | hosts: `www.usajobs.gov, usajobs.gov` | `legacy/usajobs_html` ([wave2dJobsExtractUSAJOBSHTML](../../../wave2d_jobs.go#L847-L932)) | Migrate me: `needs-primitive:html-select-all` — Normalizes federal JobPosting JSON-LD with multi-location/salary structures and falls back to .usajobs-search-result--core cards or #duties DOM views. |
+| `html` | `usajobs` | hosts: `www.usajobs.gov, usajobs.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-duties-view.json`](./fixtures/html-duties-view.json)
+- [`fixtures/html-jobposting-graph.json`](./fixtures/html-jobposting-graph.json)
+- [`fixtures/html-jobposting-itemlist.json`](./fixtures/html-jobposting-itemlist.json)
 - [`fixtures/html-jobposting-ld.json`](./fixtures/html-jobposting-ld.json)
+- [`fixtures/html-jsonld-generic-cards.json`](./fixtures/html-jsonld-generic-cards.json)
 - [`fixtures/html-search-cards.json`](./fixtures/html-search-cards.json)
 
 ```bash

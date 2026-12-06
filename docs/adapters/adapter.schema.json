@@ -5374,6 +5374,7 @@
           "additionalProperties": false,
           "properties": {
             "extraNotFoundSubstrings": {},
+            "fallbackUnlessVars": {},
             "genericTitles": {},
             "never": {},
             "pathExemptions": {},
@@ -5483,6 +5484,8 @@
                 "cleanPreset": {},
                 "dlKv": {},
                 "embeddedBalancedKey": {},
+                "jsObjects": {},
+                "jsonLd": {},
                 "jsonLdTypes": {},
                 "selectAll": {},
                 "tables": {}
@@ -6221,6 +6224,7 @@
         "cssAttr": {},
         "cssHtmlToMd": {},
         "cssHtmlToMdExclude": {},
+        "cssHtmlToMdNoImages": {},
         "cssText": {},
         "currencyVar": {},
         "dedupe": {
@@ -6239,6 +6243,7 @@
         "each": {
           "$ref": "#/$defs/DslV2Var"
         },
+        "eachVars": {},
         "embeddedPaths": {},
         "equalsVar": {},
         "excludeEquals": {},
@@ -6262,6 +6267,7 @@
         "minLen": {},
         "nestedSubValues": {},
         "paths": {},
+        "pathTypes": {},
         "preferWhere": {},
         "queryParams": {},
         "regexExtract": {},
@@ -6351,6 +6357,7 @@
                 ],
                 "description": "regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path."
               },
+              "noImages": {},
               "normalize": {
                 "type": "string",
                 "enum": [
@@ -6381,6 +6388,7 @@
                   "math",
                   "parseJson",
                   "path",
+                  "plainField",
                   "regex",
                   "replaceLiteral",
                   "resolveUrl",

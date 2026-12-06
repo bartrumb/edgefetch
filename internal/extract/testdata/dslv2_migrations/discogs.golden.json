@@ -292,6 +292,31 @@
     "ok": false
   },
   {
+    "fixture": "www-label.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RCA Records",
+      "description": "American record label. Founded as Victor in 1901.",
+      "markdown": "# RCA Records\n\n- **Discogs ID**: 895\n- **For Sale**: 12\n\n## Notes\n\nAmerican record label. Founded as Victor in 1901.",
+      "links": [
+        "https://www.discogs.com/label/895-RCA"
+      ],
+      "records": [
+        {
+          "id": "895",
+          "title": "RCA Records",
+          "url": "https://www.discogs.com/label/895-RCA"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "www-label.json",
+    "case": "negative:not-found-404",
+    "ok": false
+  },
+  {
     "fixture": "www-master.json",
     "case": "positive",
     "ok": true,

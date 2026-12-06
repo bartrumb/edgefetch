@@ -29,6 +29,7 @@ func IsRound2JSONMode(mode string) bool {
 		"opendatasoft_dataset_json",
 		"opendatasoft_records_json",
 		"shopify_storefront_graphql_json",
+		// Migrated to the laserfiche-weblink dslV2 DocView spec (DSL v2 batch 18); still dispatches by name.
 		"laserfiche_doc_json",
 		"laserfiche_folder_json":
 		return true
@@ -45,6 +46,12 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 	payload := []byte(strings.TrimSpace(strings.TrimPrefix(string(raw), round2BOM)))
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
+	}
+	if mode == "laserfiche_doc_json" {
+		// Migrated to the laserfiche-weblink adapter's dslV2 DocView spec (DSL v2 batch 18); the route's `vdir` and
+		// `repo` params feed its links. The mode name stays for packs and manifests that still say
+		// `uses: legacy/laserfiche_doc_json`.
+		return formatAdapterDSLV2CompanionJSONParams("laserfiche-weblink", payload, origURL, params)
 	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
@@ -63,8 +70,6 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 		doc = round2FormatODSRecords(parsed, payload, host, params)
 	case "shopify_storefront_graphql_json":
 		doc = round2FormatShopifyStorefront(parsed, host)
-	case "laserfiche_doc_json":
-		doc = round2FormatLaserficheDoc(parsed, host, params)
 	case "laserfiche_folder_json":
 		doc = round2FormatLaserficheFolder(parsed, host, params)
 	}

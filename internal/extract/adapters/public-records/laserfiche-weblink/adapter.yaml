@@ -45,8 +45,153 @@ routes:
       contentType: application/json
       requestBody: '{"repoName":"{repo}","entryId":{id}}'
       maxBytes: 2097152
-    uses: legacy/laserfiche_doc_json
-    justification: "Emits typed integer pageCount and string-slice fields[] metadata from POST GetBasicDocumentInfo; route lacks committed fixture."
+    # DSL v2 batch 18: pure data, byte-identical to the retired legacy/laserfiche_doc_json formatter (goldens in
+    # testdata/dslv2_migrations/laserfiche-weblink.golden.json). The adapter is a universalEngine, so the guard
+    # repeats the legacy prefilter: an object root whose `data.name` is non-blank and whose `data.metadata` is an
+    # object (WebLink answers an unknown entry or a wrong repository with an all-null shell).
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard:
+        requireVars: [ name ]
+        requireWhen:
+          - { field: data.metadata, op: lenGte, num: 0, fieldTypes: [ object ] }
+      vars:
+        name: { paths: [ data.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+        id: { paths: [ data.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 } ] }
+        idCode: { template: "`{id}`", markdownFormatted: true }
+        repoText: { template: "{repo}", steps: [ { op: trim } ] }
+        hostCode: { template: "`{host}`", markdownFormatted: true }
+        # int(pageCount) of a JSON number or a numeric string; anything else reads 0.
+        pagesInt: { paths: [ data.pageCount ], pathTypes: [ string, number ], steps: [ { op: toInt, mode: truncate } ] }
+        pages: { coalesceVars: [ pagesInt ], default: "0" }
+        # `\Clerk\Policies\` -> "Clerk / Policies".
+        path:
+          paths: [ data.metadata.path ]
+          pathTypes: [ string, number, bool ]
+          steps:
+            - { op: plainField, maxChars: 500 }
+            - { op: regex, mode: replace, pattern: '^[\\ ]+|[\\ ]+$', to: "" }
+            - { op: regex, mode: replace, pattern: '\\', to: " / " }
+        template: { paths: [ data.metadata.templateName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        created: { paths: [ data.metadata.created ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+        modified: { paths: [ data.metadata.modified ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+        # Bullet text escapes brackets not already escaped by an odd backslash run, and `](` as `]\(`, as legacy did.
+        templateMd:
+          coalesceVars: [ template ]
+          markdownFormatted: true
+          steps:
+            - { op: regex, mode: replace, pattern: '(^|[^\\])((?:\\\\)*)([\[\]])', to: '${1}${2}\${3}' }
+            - { op: regex, mode: replace, pattern: '(^|[^\\])((?:\\\\)*)([\[\]])', to: '${1}${2}\${3}' }
+            - { op: regex, mode: replace, pattern: '\]\(', to: ']\(' }
+        createdMd:
+          coalesceVars: [ created ]
+          markdownFormatted: true
+          steps:
+            - { op: regex, mode: replace, pattern: '(^|[^\\])((?:\\\\)*)([\[\]])', to: '${1}${2}\${3}' }
+            - { op: regex, mode: replace, pattern: '(^|[^\\])((?:\\\\)*)([\[\]])', to: '${1}${2}\${3}' }
+            - { op: regex, mode: replace, pattern: '\]\(', to: ']\(' }
+        modifiedMd:
+          coalesceVars: [ modified ]
+          markdownFormatted: true
+          steps:
+            - { op: regex, mode: replace, pattern: '(^|[^\\])((?:\\\\)*)([\[\]])', to: '${1}${2}\${3}' }
+            - { op: regex, mode: replace, pattern: '(^|[^\\])((?:\\\\)*)([\[\]])', to: '${1}${2}\${3}' }
+            - { op: regex, mode: replace, pattern: '\]\(', to: ']\(' }
+        extension: { paths: [ data.extension ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 } ] }
+        # Legacy built WebLink links only when the virtual directory is known (path-escaped), so a call without route
+        # params (the kept legacy mode name) renders no links.
+        vdirP: { template: "{vdir}", steps: [ { op: urlEncode, mode: path } ] }
+        repoQ: { template: "{repo}", steps: [ { op: urlEncode, mode: query } ] }
+        idQ: { coalesceVars: [ id ], steps: [ { op: urlEncode, mode: query } ] }
+        docUrl: { template: "https://{host}/{vdirP}/DocView.aspx?id={idQ}&repo={repoQ}", whenVars: [ id, vdirP ] }
+        pid:
+          paths: [ data.parentId ]
+          pathTypes: [ string, number, bool ]
+          steps:
+            - { op: plainField, maxChars: 20 }
+            - { op: when, when: { op: equals, value: "0", not: true }, else: "" }
+        pidQ: { coalesceVars: [ pid ], steps: [ { op: urlEncode, mode: query } ] }
+        parentUrl: { template: "https://{host}/{vdirP}/Browse.aspx?id={pidQ}&repo={repoQ}", whenVars: [ pid, vdirP ] }
+        # Metadata fields: `name: value` for the first 30 entries that have both. The value is `values` (a scalar,
+        # the first element of an array, or an object's name / @value / value / data / text), else `value`.
+        fieldLines:
+          paths: [ data.metadata.fInfo ]
+          pathTypes: [ array ]
+          each: { template: "{fName}: {fVal}", whenVars: [ fName, fVal ] }
+          eachVars:
+            fName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+            fS: { paths: [ values ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fA0: { paths: [ "values[0]" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fA0n: { paths: [ "values[0].name" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fA0a: { paths: [ "values[0].@value" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fA0v: { paths: [ "values[0].value" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fA0d: { paths: [ "values[0].data" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fA0t: { paths: [ "values[0].text" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fOn: { paths: [ values.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fOa: { paths: [ values.@value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fOv: { paths: [ values.value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fOd: { paths: [ values.data ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fOt: { paths: [ values.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fValue: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+            fVal: { coalesceVars: [ fS, fA0, fA0n, fA0a, fA0v, fA0d, fA0t, fOn, fOa, fOv, fOd, fOt, fValue ] }
+          limit: 30
+          join: "\n"
+        fieldList:
+          regexSplit: { template: "{fieldLines}", pattern: '\n', limit: 64 }
+          each: { coalesceVars: [ fItem ] }
+          eachVars:
+            # Legacy escaped brackets not already escaped by an odd backslash run, and `](` as `]\(`.
+            fItem:
+              paths: [ _value ]
+              steps:
+                - { op: regex, mode: replace, pattern: '(^|[^\\])((?:\\\\)*)([\[\]])', to: '${1}${2}\${3}' }
+                - { op: regex, mode: replace, pattern: '(^|[^\\])((?:\\\\)*)([\[\]])', to: '${1}${2}\${3}' }
+                - { op: regex, mode: replace, pattern: '\]\(', to: ']\(' }
+                - { op: regex, mode: replace, pattern: '^', to: "- " }
+          markdownFormatted: true
+          join: "\n"
+        one: { literal: "1" }
+      emit:
+        titleTemplate: "{name}"
+        publishedTimeVar: modified
+        bullets:
+          - { label: Repository, template: "{repoText} ({hostCode}, Laserfiche WebLink)" }
+          - { label: Entry ID, template: "{idCode}" }
+          - { label: Folder Path, template: "{path}", whenVar: path }
+          - { label: Template, template: "{templateMd}", whenVar: template }
+          - { label: Created, template: "{createdMd}", whenVar: created }
+          - { label: Modified, template: "{modifiedMd}", whenVar: modified }
+          - { label: Pages, template: "{pages}" }
+          - { label: Document, template: "[Open in WebLink]({docUrl})", whenVar: docUrl }
+          - { label: Parent Folder, template: "[Browse folder]({parentUrl})", whenVar: parentUrl }
+        sections:
+          - { heading: Metadata Fields, textVar: fieldList, whenVar: fieldLines }
+        linksVars: [ docUrl, parentUrl ]
+        keepEmptyRecordFields: true
+        recordFields:
+          name: "{name}"
+          entryId: "{id}"
+          pageCount: "{pages}"
+          path: "{path}"
+          template: "{template}"
+          created: "{created}"
+          modified: "{modified}"
+          extension: "{extension}"
+          parentFolderUrl: "{parentUrl}"
+          url: "{docUrl}"
+          fields: "{fieldLines}"
+        recordTypes:
+          pageCount: int
+          path: { type: string, omitEmpty: true }
+          template: { type: string, omitEmpty: true }
+          created: { type: string, omitEmpty: true }
+          modified: { type: string, omitEmpty: true }
+          extension: { type: string, omitEmpty: true }
+          parentFolderUrl: { type: string, omitEmpty: true }
+          url: { type: string, omitEmpty: true }
+          fields: { type: array, sep: "\n", omitEmpty: true }
+        pagination: { defaultTotal: 1, returnedVar: one, omitFalseTruncated: true }
 
   - match:
       exactSegments: true

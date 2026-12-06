@@ -1350,6 +1350,57 @@ Throwaway differential: 20,000 synthetic payloads across four request shapes (GT
 - `typeform_json` (`commerce-social/public-forms`, 3 routes, universalEngine). `wave2dSportsFormatTypeformJSON` is also called by the `typeform_html` extractor on the page's `rendererData.form`, so the Go formatter cannot be deleted until that HTML path dispatches to the DSL route as well. The output switches between a per-field table with typed records (`required` bool, `choices` array, `id` omitted when blank) and a single form record whose `id` is kept even when blank; that needs either two gated variants or a records-when-no-rows emit option. Total, returned, truncated and next-cursor follow the kept-field count. It also needs gating variants that reproduce the mode prefilter, so the universal engine cannot claim other JSON.
 - `laserfiche_doc_json` and `opendatasoft_records_json` (round-2 universalEngine twins). Not started. Opendatasoft's ordered object keys should become an option on `objectEntries` (P24) or P1 `objects`, not a new primitive, as planned.
 
+### Batch 18: the universalEngine twins batch 17 left on Go
+
+Batch 18 takes the three universalEngine JSON twins batch 17 deferred, one commit per route. The GTIN-identity routes (`wikidata_gtin_sparql_json`, `upcitemdb_json`, `barcodelookup_json`) stay out of scope, for the same reason as batch 17.
+
+**Migrated: `laserfiche_doc_json`.** The `public-records/laserfiche-weblink` DocView twin route (`DocumentService.aspx/GetBasicDocumentInfo`) is pure-data `dsl: 2`. No primitive was added or extended. Goldens were committed first, from three synthetic fixtures:
+
+- a rich document: 38 metadata fields mixing scalar, array and object `values`, plus null-shell, no-metadata and no-data negatives;
+- a minimal entry with a blank id and empty metadata;
+- string-typed ids with a fractional `pageCount` and a non-zero `parentId`.
+
+`TestDSLV2MigrationGolden` is byte-identical on all three. The legacy mode name dispatches to the route with the route params; `round2FormatLaserficheDoc` is deleted. The folder-listing route (`laserfiche_folder_json`) stays on Go. Distinct Go entry points: 466 → 465. Pure-data share is 44.96% (ratchet 44.8 → 44.9).
+
+How the legacy logic maps onto existing primitives:
+
+- **Mode prefilter and gate.** Legacy accepted at most 4 MiB, trimmed a BOM, required a `{` / `[` root and an object `data` with a non-blank `name` and an object `metadata`.
+  - The JSON source has the same 4 MiB bound and BOM handling.
+  - The guard does the rest: `requireVars: [name]` plus `requireWhen` on `data.metadata` with `fieldTypes: [object]`. An array root, a scalar root and WebLink's all-null shell all fail it.
+  - One output shape needs no `variants`.
+  - Stricter direction: payloads nested more than 32 levels (`dsl.MaxJSONDepth`) now reject, where legacy decoded them.
+- **Links.** Legacy built `DocView.aspx` / `Browse.aspx` links only when the virtual directory was known, and path-escaped it.
+  - A `vdirP` var (`urlEncode mode: path`) is in both links' `whenVars`. So the kept mode name, called without route params, renders no links, as before.
+  - `parentId` `0` is blanked with a `when … equals "0"` step.
+- **Metadata fields.** Each field renders as `name: value`, at most 30 of them.
+  - Legacy's `round2Text` picked the value from `values` (a scalar, the first array element, or an object's `name` / `@value` / `value` / `data` / `text`), else from `value`. The spec reproduces this as an `each` over `fInfo` with bracket-index `eachVars` (`"values[0]"`, `"values[0].@value"`, …) and a `coalesceVars` in that order. That stays within the 16-var `eachVars` cap.
+  - The joined lines are re-split with `regexSplit` so each item gets legacy's bullet escaping.
+- **Bracket escaping.** Bullet text and metadata items escape `[` / `]` unless an odd backslash run already escaped them, then turn `](` into `]\(` (legacy `escapeUnescapedMarkdownBracketsGo`). A marker-free regex does this:
+  - `(^|[^\\])((?:\\\\)*)([\[\]])` → `${1}${2}\${3}`, applied twice so adjacent brackets are both reached.
+  - The hub compiler rejects control runes in `to`, so the NUL-marker form is not an option.
+  - Values that need it are `markdownFormatted` vars, so the emitter does not escape them again.
+- **`pageCount`** is `toInt mode: truncate`. A string `"3.9"` gives 3, as legacy's float truncation did.
+
+Throwaway differential: 21,000 synthetic payloads over three WebLink hosts and virtual directories. The generator covers:
+
+- scalar, array and nested `values`;
+- missing, null, empty and array `metadata`;
+- string, number and boolean ids;
+- `parentId` spellings (`0`, `"0"`, `0.0`, `"00"`);
+- root arrays and BOM / whitespace prefixes.
+
+With the dangerous-scheme, entity and link inputs removed from the generator: 831 mismatches, in three classes.
+
+- **(a) `pageCount` ≥ 2^63:** the int-overflow class. The DSL prints 0; legacy's `int(float)` printed `-9223372036854775808`.
+- **(b) A document name that already contains backslash-escaped brackets** (new class, safety direction): the emitter always escapes the H1 heading, so `\[x\]` gains a second escape. A heading option would be the place to change it if a real portal ever needs it. WebLink names are folder and file names, so none has turned up.
+- **(c) `values` nested two or more levels deep** (new class): arrays of arrays, objects inside objects, an object whose value is an array. Legacy's recursive `round2Text` walked these; the spec reads one level. Real WebLink responses send `values` as a flat string array.
+
+With the full generator: 4,108 mismatches. Every extra one falls in an accepted class:
+
+- dangerous-scheme rejects, and the `fields` record dropped for `javascript:`;
+- kept `&gt;` (476 bullet lines: Created, Template, Modified, Folder Path);
+- the `](` / `]:` link neutralizer.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

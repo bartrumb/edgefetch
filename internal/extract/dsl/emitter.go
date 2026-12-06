@@ -219,6 +219,16 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				return nil, false
 			}
 		}
+		// PRIMITIVES-RFC P27: once requireVars hold, a blank `fallbackUnlessVars` var hands the page to the fallback.
+		// requireVars is therefore a precondition of the whole chain below this spec.
+		for _, fbVar := range spec.Guard.FallbackUnlessVars {
+			if strings.TrimSpace(lookup(fbVar)) == "" {
+				if spec.Fallback != nil {
+					return executeWithDepth(*spec.Fallback, input, opts, depth+1, vc)
+				}
+				return nil, false
+			}
+		}
 	}
 
 	// 6. Stage 3: Shared Document & Record Emitter.
@@ -917,6 +927,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				if sec.RequireItemVar != "" && strings.TrimSpace(baseRowLookup(sec.RequireItemVar)) == "" {
 					continue
 				}
+				if keepLimit > 0 {
+					// P20: `limit` caps the blocks that passed requireItemVar.
+					keptRows++
+					if keptRows > keepLimit {
+						continue
+					}
+				}
 				isRowComp := func(k string) bool {
 					if _, has := itemMap[k]; has {
 						return itemComposed[k]
@@ -960,6 +977,10 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					totalEmittedRows++
 					lastEmittedRow = itemObj
 				}
+			}
+			if keepLimit > 0 {
+				// P20: the section's pre-limit count is the blocks that passed requireItemVar.
+				totalPreLimitRows += keptRows - rawSourceLen
 			}
 			if len(itemBlocks) == 0 {
 				if sec.FailIfEmptyRows {

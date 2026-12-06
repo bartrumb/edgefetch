@@ -1,6 +1,7 @@
 package dsl
 
 import (
+	"strconv"
 	"strings"
 )
 
@@ -14,6 +15,8 @@ const (
 	MaxEachItems = 500
 	// EachScalarKey is the element-scope name a scalar (non-object) element is exposed under.
 	EachScalarKey = "_value"
+	// MaxEachVars caps the P28 element-local vars of one `each`.
+	MaxEachVars = 16
 )
 
 // eachElements normalizes the selected value into the element list `each` maps over:
@@ -58,6 +61,33 @@ func eachElementLookup(scope map[string]any, outer func(string) string) func(str
 	}
 }
 
+// eachVarsLookup resolves P28 element-local vars: a name declared in vars is evaluated against the element scope
+// (once per element, memoized), any other name falls through to base. A name met again while it is still being
+// evaluated (a reference cycle) resolves to "".
+func eachVarsLookup(scope map[string]any, vars map[string]VarSpec, base func(string) string, origURL string, opts ExecuteOptions) func(string) string {
+	memo := make(map[string]string, len(vars))
+	visiting := make(map[string]bool, len(vars))
+	var self func(string) string
+	self = func(name string) string {
+		ev, ok := vars[name]
+		if !ok {
+			return base(name)
+		}
+		if v, done := memo[name]; done {
+			return v
+		}
+		if visiting[name] {
+			return ""
+		}
+		visiting[name] = true
+		v, _, _ := evalStage2Var(name, ev, scope, false, nil, nil, self, nil, nil, origURL, opts)
+		delete(visiting, name)
+		memo[name] = v
+		return v
+	}
+	return self
+}
+
 // evalEachValue maps spec.Each over the elements of raw and joins the non-empty results.
 // Results are dropped when blank, then deduped (when spec.Dedupe is set), then counted
 // against spec.Limit, so the limit counts kept items. composed reports whether any kept
@@ -88,7 +118,11 @@ func evalEachValue(raw any, spec VarSpec, outer func(string) string, origURL str
 		}
 		*opts.eachLeft--
 		scope := eachElementScope(el)
-		v, comp, _ := evalStage2Var("", *spec.Each, scope, false, nil, nil, eachElementLookup(scope, outer), nil, nil, origURL, opts)
+		lk := eachElementLookup(scope, outer)
+		if len(spec.EachVars) > 0 {
+			lk = eachVarsLookup(scope, spec.EachVars, lk, origURL, opts)
+		}
+		v, comp, _ := evalStage2Var("", *spec.Each, scope, false, nil, nil, lk, nil, nil, origURL, opts)
 		if strings.TrimSpace(v) == "" {
 			continue
 		}
@@ -243,7 +277,28 @@ func ValidateEachSpec(v VarSpec, depth int) string {
 		if v.Dedupe != nil {
 			return "dedupe requires each"
 		}
+		if len(v.EachVars) > 0 {
+			return "eachVars requires each"
+		}
 		return ""
+	}
+	if len(v.EachVars) > MaxEachVars {
+		return "eachVars allows at most 16 entries"
+	}
+	for _, name := range sortedMapKeys(v.EachVars) {
+		ev := v.EachVars[name]
+		if name == "" || len(name) > 64 || strings.ContainsAny(name, "{}.[]* \t") || name == EachScalarKey {
+			return "eachVars: invalid name " + strconv.Quote(name)
+		}
+		if ev.Each != nil || len(ev.EachVars) > 0 || ev.Dedupe != nil {
+			return "eachVars." + name + ": an element var cannot use each, eachVars or dedupe"
+		}
+		if ev.CollectLinks {
+			return "eachVars." + name + ": collectLinks is top-level only"
+		}
+		if keys := eachPageScopedKeys(ev); len(keys) > 0 {
+			return "eachVars." + name + ": page-scoped selector " + keys[0] + " is not allowed inside an element scope"
+		}
 	}
 	if depth+1 > MaxEachDepth {
 		return "each: nesting exceeds MaxEachDepth (2)"

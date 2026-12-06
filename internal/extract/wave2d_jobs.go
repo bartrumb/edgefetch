@@ -145,6 +145,13 @@ func FormatWave2dJobsJSONMode(mode string, raw []byte, params map[string]string,
 	return string(encoded), true
 }
 
+// wave2dJobsDSLV2HTMLModes maps the HTML modes migrated to their adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch
+// 11). The names stay valid modes so packs and older manifests that still say `uses: legacy/<mode>` keep loading;
+// Wave2dJobsRunHTML keeps the structural preamble (a markup body that is not JSON) and then runs the route.
+var wave2dJobsDSLV2HTMLModes = map[string]string{
+	"usajobs_html": "usajobs",
+}
+
 // IsWave2dJobsHTMLMode reports whether mode is handled by Category S US Jobs HTML extractors (#163-#168).
 func IsWave2dJobsHTMLMode(mode string) bool {
 	switch mode {
@@ -169,6 +176,9 @@ func Wave2dJobsRunHTML(mode string, rawHTML string, baseURL string, extractorID 
 	if trimmedStart == "" || trimmedStart[0] == '{' || trimmedStart[0] == '[' {
 		return nil
 	}
+	if adapterID, ok := wave2dJobsDSLV2HTMLModes[mode]; ok {
+		return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
+	}
 	if len(rawHTML) > wave2dJobsMaxHTMLBytes*4 {
 		rawHTML = rawHTML[:wave2dJobsMaxHTMLBytes*4]
 	}
@@ -180,8 +190,6 @@ func Wave2dJobsRunHTML(mode string, rawHTML string, baseURL string, extractorID 
 	}
 	var res *DeclarativePostFetchResult
 	switch mode {
-	case "usajobs_html":
-		res = wave2dJobsExtractUSAJOBSHTML(rawHTML, baseURL, extractorID)
 	case "midmarket_career_html":
 		res = wave2dJobsExtractMidmarketHTML(rawHTML, baseURL, extractorID)
 	case "hourly_smb_ats_html":
@@ -840,95 +848,6 @@ func wave2dJobsBuildListingsResult(title, baseURL, extractorID string, recs []ma
 		res.NextCursor = strconv.Itoa(len(recs))
 	}
 	return res
-}
-
-// ── #163 USAJOBS HTML ───────────────────────────────────────────────────────────────────────────
-
-func wave2dJobsExtractUSAJOBSHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if postings := wave2dJobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
-		if jp, ok := wave2dJobsNormalizeJobPostingLD(postings[0], baseURL); ok {
-			return wave2dJobsBuildPostingResult(jp, baseURL, extractorID)
-		}
-	}
-	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)
-	if doc == nil || wave2dJobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
-	// Structured USAJOBS HTML job view (#job-title / .usajobs-joa-banner__title) or search cards.
-	var recs []map[string]any
-	var links []string
-	for _, card := range doc.Select(".usajobs-search-result--core", 30) {
-		if len(recs) >= wave2dJobsMaxRecords {
-			break
-		}
-		tNode := card.First("a.usajobs-search-result--core__title")
-		if tNode == nil {
-			tNode = card.First("a")
-		}
-		if tNode == nil {
-			continue
-		}
-		title := wave2dJobsCleanJobTitle(tNode.Text())
-		if title == "" {
-			continue
-		}
-		href := waveCommonSafeHTTPSURL(tNode.AttrOrEmpty("href"), baseURL)
-		agency := wave2dJobsPlain(card.Text(".usajobs-search-result--core__agency"), 120)
-		loc := wave2dJobsPlain(card.Text(".usajobs-search-result--core__location"), 120)
-		rec := map[string]any{"title": title}
-		if agency != "" {
-			rec["company"] = agency
-		}
-		if loc != "" {
-			rec["location"] = loc
-		}
-		if href != "" {
-			rec["url"] = href
-			links = append(links, href)
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) > 0 {
-		return wave2dJobsBuildListingsResult("USAJOBS Search Results", baseURL, extractorID, recs, len(recs), links)
-	}
-
-	title := ""
-	for _, sel := range []string{"h1#job-title", "h1.usajobs-joa-banner__title", "h1"} {
-		for _, h := range doc.Select(sel, 5) {
-			if cand := wave2dJobsCleanJobTitle(h.Text()); cand != "" {
-				title = cand
-				break
-			}
-		}
-		if title != "" {
-			break
-		}
-	}
-	if title == "" {
-		return nil
-	}
-	bodyNode := doc.First("#duties")
-	if bodyNode == nil {
-		bodyNode = doc.First("main")
-	}
-	if bodyNode == nil {
-		return nil
-	}
-	bodyMD := wave2dJobsRichText(bodyNode.HTML(), baseURL, 16000)
-	if len(bodyMD) < 40 {
-		return nil
-	}
-	agency := wave2dJobsPlain(doc.Text(".usajobs-joa-banner__agency"), 120)
-	if wave2dJobsIsGenericHeading(agency) {
-		agency = ""
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Author:      agency,
-		Markdown:    "# " + title + "\n\n" + bodyMD,
-		Links:       wave2dJobsDedupLinks([]string{waveCommonSafeHTTPSURL(baseURL, baseURL)}, 5),
-	}
 }
 
 // ── #164 Mid-Market Career Portals (Paycom, Paycor, ADP WFN) ────────────────────────────────────

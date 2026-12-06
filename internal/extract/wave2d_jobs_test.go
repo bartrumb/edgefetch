@@ -158,7 +158,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dJobsTestResolveManifest(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); ok || m != nil {
 		t.Fatalf("www.usajobs.gov should fall back to HTML, not key twin")
 	}
-	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); !ok || mode != "usajobs_html" {
+	if mode, ok := wave2dJobsTestMatchHTMLRoute(t, usa, "https://www.usajobs.gov/Search/Results?k=software"); !ok || mode != "dsl_v2" { // batch 11: usajobs_html migrated to a pure-data dslV2 route
 		t.Fatalf("www.usajobs.gov HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 

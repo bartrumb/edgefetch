@@ -353,11 +353,22 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			return err
 		}
 	}
+	for _, name := range sortedMapKeys(v.EachVars) {
+		if err := validateDSLV2VarBodyGo(scope+".eachVars."+name, v.EachVars[name]); err != nil {
+			return err
+		}
+	}
 	if reason := dsl.ValidateCaseInsensitiveVar(v); reason != "" {
 		return fmt.Errorf("%s.%s", scope, reason)
 	}
 	if reason := dsl.ValidateCSSHTMLToMdExclude(v); reason != "" {
 		return fmt.Errorf("%s.%s", scope, reason)
+	}
+	if reason := dsl.ValidatePathTypes(v); reason != "" {
+		return fmt.Errorf("%s.%s", scope, reason)
+	}
+	if v.CSSHTMLToMdNoImages && len(v.CSSHTMLToMd) == 0 {
+		return fmt.Errorf("%s.cssHtmlToMdNoImages requires cssHtmlToMd", scope)
 	}
 	if v.CollectLinks && !dslVarConvertsHTML(v) {
 		return fmt.Errorf("%s.collectLinks requires format html_to_md or an htmlToMd step", scope)
@@ -371,6 +382,11 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 		}
 		if _, err := regexp.Compile("(?i)" + v.RegexExtract.Pattern); err != nil {
 			return fmt.Errorf("%s.regexExtract.pattern invalid RE2: %w", scope, err)
+		}
+		switch v.RegexExtract.Source {
+		case "", "doc_text_and_img_alts", "probe", "raw":
+		default:
+			return fmt.Errorf("%s.regexExtract.source %q must be doc_text_and_img_alts, probe or raw", scope, v.RegexExtract.Source)
 		}
 	}
 	if v.LenOf != "" {
@@ -390,9 +406,12 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 			"count", "sum",
 			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode",
-			"checkDigit", "sanitizeUntrusted":
+			"checkDigit", "sanitizeUntrusted", "plainField":
 		default:
 			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
+		}
+		if reason := dsl.ValidateTextSanitizeStep(st); reason != "" {
+			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
 		}
 		if err := dsl.ValidateScalarStep(st); err != nil {
 			return fmt.Errorf("%s.steps[%d].%w", scope, si, err)
@@ -573,6 +592,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if msg := dsl.ValidateNeverGuard(spec); msg != "" {
 		return fmt.Errorf("%s.%s", scope, msg)
 	}
+	if msg := dsl.ValidateFallbackUnlessVars(spec); msg != "" {
+		return fmt.Errorf("%s.%s", scope, msg)
+	}
 	for i, vr := range spec.Variants {
 		if err := validateDSLV2SpecGo(fmt.Sprintf("%s.variants[%d].extract", scope, i), vr.Spec, depth+1); err != nil {
 			return err
@@ -608,6 +630,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		case "", "ietf_rfc", "jsr_io", "mediawiki":
 		default:
 			return fmt.Errorf("%s.source.html.cleanPreset %q is invalid", scope, hs.CleanPreset)
+		}
+		if msg := dsl.ValidateHTMLScriptState(hs, scope+".source.html"); msg != "" {
+			return fmt.Errorf("%s", msg)
 		}
 		for k, sa := range hs.SelectAll {
 			if strings.TrimSpace(sa.CSS) == "" {
@@ -798,14 +823,16 @@ func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[s
 		},
 		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
 		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
+		SanitizePlainField:        dslPlainFieldHookGo,
 	}
 	v2Doc, ok := dsl.Execute(spec, dsl.Input{
 		Body:   rawBody,
 		URL:    origURL,
 		Params: params,
 	}, dsl.ExecuteOptions{
-		HTMLToMarkdown: htmlToMD,
-		Sanitizer:      hooks,
+		HTMLToMarkdown:         htmlToMD,
+		HTMLToMarkdownNoImages: dslHTMLToMarkdownNoImagesGo,
+		Sanitizer:              hooks,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
 		return nil, false
@@ -858,6 +885,7 @@ func executeDSLV2HTMLRouteGo(
 		SanitizeMeta:              SanitizeScrapedMeta,
 		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
 		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
+		SanitizePlainField:        dslPlainFieldHookGo,
 	}
 	if sanitizeMarkdown {
 		hooks.SanitizeMarkdown = SanitizeScrapedMarkdown
@@ -869,8 +897,9 @@ func executeDSLV2HTMLRouteGo(
 		CurrentMarkdown:    ctx.currentMD,
 		GetCurrentMarkdown: ctx.getMD,
 	}, dsl.ExecuteOptions{
-		HTMLToMarkdown: htmlToMD,
-		Sanitizer:      hooks,
+		HTMLToMarkdown:         htmlToMD,
+		HTMLToMarkdownNoImages: dslHTMLToMarkdownNoImagesGo,
+		Sanitizer:              hooks,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
 		return nil
@@ -890,4 +919,23 @@ func executeDSLV2HTMLRouteGo(
 		Truncated:     v2Doc.Truncated,
 		NextCursor:    v2Doc.NextCursor,
 	}, false)
+}
+
+// dslPlainFieldHookGo backs the PRIMITIVES-RFC P29 `plainField` step with the Schema.org plain-field sanitizer
+// the legacy Go formatters use, so a migrated route keeps the same tag stripping, entity decoding, invisible-char
+// removal, whitespace collapse, Markdown-link neutralization and cap.
+func dslPlainFieldHookGo(s string, maxChars int) string {
+	return SanitizeSchemaPlainField(s, maxChars)
+}
+
+// dslHTMLToMarkdownNoImagesGo backs the P29 `htmlToMd` `noImages` option: an HTML fragment converted without
+// images and passed through the full scraped-Markdown sanitizer, as the legacy job formatters' rich text does.
+func dslHTMLToMarkdownNoImagesGo(frag, base string) (string, []string) {
+	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
+		BaseURL:         base,
+		OnlyMainContent: false,
+		IncludeImages:   false,
+		IsFragment:      true,
+	})
+	return strings.TrimSpace(SanitizeScrapedMarkdown(doc.Markdown)), doc.Links
 }

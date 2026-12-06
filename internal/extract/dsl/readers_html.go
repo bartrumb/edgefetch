@@ -233,6 +233,14 @@ func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *
 	if hctx.embeddedObj != nil {
 		rootObj["$embedded"] = hctx.embeddedObj
 	}
+	for _, name := range sortedMapKeys(hs.JSONLd) {
+		rootObj[name] = readJSONLdNamed(input.Body, hs.JSONLd[name])
+	}
+	for _, name := range sortedMapKeys(hs.JSObjects) {
+		if obj := readJSObject(input.Body, hs.JSObjects[name]); obj != nil {
+			rootObj[name] = obj
+		}
+	}
 
 	if len(hs.SelectAll) > 0 || len(hs.Tables) > 0 || len(hs.DLKv) > 0 {
 		doc := hctx.getDoc()
@@ -1190,6 +1198,13 @@ func extractAllMetaContentsLinear(rawHTML, key string) []string {
 }
 
 func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
+	return extractJSONLDObjectsOpts(rawHTML, maxEntities, false, "")
+}
+
+// extractJSONLDObjectsOpts is extractJSONLDObjects with the P25 options: expandItemLists also visits each
+// `itemListElement` entry (its `item` when present), and scriptContains (lowercase ASCII, may be "") skips scripts
+// whose text lacks it before they are decoded.
+func extractJSONLDObjectsOpts(rawHTML string, maxEntities int, expandItemLists bool, scriptContains string) []map[string]any {
 	if indexFoldASCII(rawHTML, "application/ld") < 0 {
 		return nil
 	}
@@ -1228,6 +1243,22 @@ func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 					pushItem(g, depth+1)
 				}
 			}
+			if expandItemLists {
+				if items, isArr := tv["itemListElement"].([]any); isArr {
+					for _, el := range items {
+						if len(results) >= capCount {
+							break
+						}
+						if elMap, ok := el.(map[string]any); ok {
+							if inner, hasInner := elMap["item"]; hasInner {
+								pushItem(inner, depth+1)
+								continue
+							}
+						}
+						pushItem(el, depth+1)
+					}
+				}
+			}
 		}
 	}
 
@@ -1251,6 +1282,9 @@ func extractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 		raw := strings.TrimSpace(src[open.openEnd:closeStart])
 		pos = closeEnd
 		if raw == "" || len(raw) > MaxHTMLBytes {
+			continue
+		}
+		if scriptContains != "" && indexFoldASCII(raw, scriptContains) < 0 {
 			continue
 		}
 		parsed, okP := decodeBoundedJSON([]byte(raw), MaxHTMLBytes, MaxJSONDepth, 0)

@@ -1,0 +1,33 @@
+{
+  "adapterId": "setlist-lastfm",
+  "mode": "twin",
+  "inputUrl": "https://api.setlist.fm/rest/1.0/setlist/63de4613",
+  "expectedFetchUrl": "https://api.setlist.fm/rest/1.0/setlist/63de4613",
+  "mockPayload": "{\"id\":\"63de4613\",\"name\":\"Fallback Artist Name\",\"sets\":{\"set\":[{\"name\":\"Main\",\"song\":[{\"name\":\"Song 1\"},{\"name\":\"Song 2\"},{\"name\":\"Song 3\"},{\"name\":\"Song 4\"},{\"name\":\"Song 5\"},{\"name\":\"Song 6\"},{\"name\":\" \"},{\"name\":\"Song 8\"},{\"name\":\"Song 9\"},{\"name\":\"Song 10\"},{\"name\":\"Song 11\"},{\"name\":\"Song 12\"},{\"name\":\"Song 13\"},{\"name\":\" \"},{\"name\":\"Song 15\"},{\"name\":\"Song 16\"},{\"name\":\"Song 17\"},{\"name\":\"Song 18\"}]},{\"song\":[{\"name\":\"Song 19\"},{\"name\":\"Song 20\"},{\"name\":\" \"},{\"name\":\"Song 22\"},{\"name\":\"Song 23\"},{\"name\":\"Song 24\"},{\"name\":\"Song 25\"},{\"name\":\"Song 26\"},{\"name\":\"Song 27\"},{\"name\":\" \"},{\"name\":\"Song 29\"},{\"name\":\"Song 30\"}]}]}}",
+  "expectTitleIncludes": "Fallback Artist Name",
+  "expectMarkdownIncludes": [
+    "| 25 |"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-id-no-artist",
+      "payload": "{\"venue\":{\"name\":\"V\"},\"sets\":{\"set\":[]}}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"code\":404,\"status\":\"Not Found\",\"message\":\"not found\"}"
+    },
+    {
+      "name": "empty-search",
+      "payload": "{\"type\":\"setlists\",\"setlist\":[],\"total\":0}"
+    },
+    {
+      "name": "search-no-artist-or-venue",
+      "payload": "{\"setlist\":[{\"id\":\"a\"},\"x\",{\"artist\":{},\"venue\":{\"name\":\"\"}}]}"
+    },
+    {
+      "name": "scalar-root",
+      "payload": "[1,2]"
+    }
+  ]
+}

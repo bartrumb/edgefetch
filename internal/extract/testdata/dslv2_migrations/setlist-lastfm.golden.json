@@ -114,5 +114,262 @@
         }
       ]
     }
+  },
+  {
+    "fixture": "setlist-many-songs.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Fallback Artist Name",
+      "author": "Fallback Artist Name",
+      "markdown": "# Fallback Artist Name\n\n- **Setlist ID**: 63de4613\n- **Artist**: Fallback Artist Name\n\n## Setlist\n\n| # | Set | Song |\n| --- | --- | --- |\n| 1 | Main | Song 1 |\n| 2 | Main | Song 2 |\n| 3 | Main | Song 3 |\n| 4 | Main | Song 4 |\n| 5 | Main | Song 5 |\n| 6 | Main | Song 6 |\n| 7 | Main | Song 8 |\n| 8 | Main | Song 9 |\n| 9 | Main | Song 10 |\n| 10 | Main | Song 11 |\n| 11 | Main | Song 12 |\n| 12 | Main | Song 13 |\n| 13 | Main | Song 15 |\n| 14 | Main | Song 16 |\n| 15 | Main | Song 17 |\n| 16 | Main | Song 18 |\n| 17 | Main Set | Song 19 |\n| 18 | Main Set | Song 20 |\n| 19 | Main Set | Song 22 |\n| 20 | Main Set | Song 23 |\n| 21 | Main Set | Song 24 |\n| 22 | Main Set | Song 25 |\n| 23 | Main Set | Song 26 |\n| 24 | Main Set | Song 27 |\n| 25 | Main Set | Song 29 |",
+      "records": [
+        {
+          "artist": "Fallback Artist Name",
+          "id": "63de4613",
+          "songs": [
+            "Song 1",
+            "Song 2",
+            "Song 3",
+            "Song 4",
+            "Song 5",
+            "Song 6",
+            "Song 8",
+            "Song 9",
+            "Song 10",
+            "Song 11",
+            "Song 12",
+            "Song 13",
+            "Song 15",
+            "Song 16",
+            "Song 17",
+            "Song 18",
+            "Song 19",
+            "Song 20",
+            "Song 22",
+            "Song 23",
+            "Song 24",
+            "Song 25",
+            "Song 26",
+            "Song 27",
+            "Song 29"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "setlist-many-songs.json",
+    "case": "negative:no-id-no-artist",
+    "ok": false
+  },
+  {
+    "fixture": "setlist-many-songs.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "setlist-many-songs.json",
+    "case": "negative:empty-search",
+    "ok": false
+  },
+  {
+    "fixture": "setlist-many-songs.json",
+    "case": "negative:search-no-artist-or-venue",
+    "ok": false
+  },
+  {
+    "fixture": "setlist-many-songs.json",
+    "case": "negative:scalar-root",
+    "ok": false
+  },
+  {
+    "fixture": "setlist-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Setlist.fm Search Results",
+      "markdown": "# Setlist.fm Search Results\n\n| Artist | Venue | Date | ID |\n| --- | --- | --- | --- |\n| Artist 0 \\[x\\] | Venue 0 | 01-01-2024 | id0 |\n| Artist 1 \\[x\\] | Venue 1 | 02-01-2024 | id1 |\n| Artist 3 \\[x\\] | Venue 3 | 04-01-2024 | id3 |\n| - | Venue 5 | 06-01-2024 | id5 |\n| Artist 6 \\[x\\] | - | 07-01-2024 | id6 |\n| Artist 7 \\[x\\] | Venue 7 | 08-01-2024 | id7 |\n| Artist 8 \\[x\\] | Venue 8 | 09-01-2024 | id8 |\n| Artist 9 \\[x\\] | Venue 9 | 01-01-2024 | id9 |\n| Artist 10 \\[x\\] | Venue 10 | 02-01-2024 | id10 |\n| Artist 11 \\[x\\] | Venue 11 | 03-01-2024 | id11 |\n| Artist 12 \\[x\\] | Venue 12 | 04-01-2024 | id12 |\n| Artist 13 \\[x\\] | Venue 13 | 05-01-2024 | id13 |\n| Artist 14 \\[x\\] | Venue 14 | 06-01-2024 | id14 |\n| Artist 15 \\[x\\] | Venue 15 | 07-01-2024 | id15 |\n| Artist 16 \\[x\\] | Venue 16 | 08-01-2024 | id16 |\n| Artist 17 \\[x\\] | Venue 17 | 09-01-2024 | id17 |\n| Artist 18 \\[x\\] | Venue 18 | 01-01-2024 | id18 |\n| Artist 19 \\[x\\] | Venue 19 | 02-01-2024 | id19 |\n| Artist 20 \\[x\\] | Venue 20 | 03-01-2024 | id20 |\n| Artist 21 \\[x\\] | Venue 21 | 04-01-2024 | id21 |\n| Artist 22 \\[x\\] | Venue 22 | 05-01-2024 | id22 |\n| Artist 23 \\[x\\] | Venue 23 | 06-01-2024 | id23 |\n| Artist 24 \\[x\\] | Venue 24 | 07-01-2024 | id24 |\n| Artist 25 \\[x\\] | Venue 25 | 08-01-2024 | id25 |\n| Artist 26 \\[x\\] | Venue 26 | 09-01-2024 | id26 |",
+      "records": [
+        {
+          "artist": "Artist 0 [x]",
+          "eventDate": "01-01-2024",
+          "id": "id0",
+          "venue": "Venue 0"
+        },
+        {
+          "artist": "Artist 1 [x]",
+          "eventDate": "02-01-2024",
+          "id": "id1",
+          "venue": "Venue 1"
+        },
+        {
+          "artist": "Artist 3 [x]",
+          "eventDate": "04-01-2024",
+          "id": "id3",
+          "venue": "Venue 3"
+        },
+        {
+          "artist": "",
+          "eventDate": "06-01-2024",
+          "id": "id5",
+          "venue": "Venue 5"
+        },
+        {
+          "artist": "Artist 6 [x]",
+          "eventDate": "07-01-2024",
+          "id": "id6",
+          "venue": ""
+        },
+        {
+          "artist": "Artist 7 [x]",
+          "eventDate": "08-01-2024",
+          "id": "id7",
+          "venue": "Venue 7"
+        },
+        {
+          "artist": "Artist 8 [x]",
+          "eventDate": "09-01-2024",
+          "id": "id8",
+          "venue": "Venue 8"
+        },
+        {
+          "artist": "Artist 9 [x]",
+          "eventDate": "01-01-2024",
+          "id": "id9",
+          "venue": "Venue 9"
+        },
+        {
+          "artist": "Artist 10 [x]",
+          "eventDate": "02-01-2024",
+          "id": "id10",
+          "venue": "Venue 10"
+        },
+        {
+          "artist": "Artist 11 [x]",
+          "eventDate": "03-01-2024",
+          "id": "id11",
+          "venue": "Venue 11"
+        },
+        {
+          "artist": "Artist 12 [x]",
+          "eventDate": "04-01-2024",
+          "id": "id12",
+          "venue": "Venue 12"
+        },
+        {
+          "artist": "Artist 13 [x]",
+          "eventDate": "05-01-2024",
+          "id": "id13",
+          "venue": "Venue 13"
+        },
+        {
+          "artist": "Artist 14 [x]",
+          "eventDate": "06-01-2024",
+          "id": "id14",
+          "venue": "Venue 14"
+        },
+        {
+          "artist": "Artist 15 [x]",
+          "eventDate": "07-01-2024",
+          "id": "id15",
+          "venue": "Venue 15"
+        },
+        {
+          "artist": "Artist 16 [x]",
+          "eventDate": "08-01-2024",
+          "id": "id16",
+          "venue": "Venue 16"
+        },
+        {
+          "artist": "Artist 17 [x]",
+          "eventDate": "09-01-2024",
+          "id": "id17",
+          "venue": "Venue 17"
+        },
+        {
+          "artist": "Artist 18 [x]",
+          "eventDate": "01-01-2024",
+          "id": "id18",
+          "venue": "Venue 18"
+        },
+        {
+          "artist": "Artist 19 [x]",
+          "eventDate": "02-01-2024",
+          "id": "id19",
+          "venue": "Venue 19"
+        },
+        {
+          "artist": "Artist 20 [x]",
+          "eventDate": "03-01-2024",
+          "id": "id20",
+          "venue": "Venue 20"
+        },
+        {
+          "artist": "Artist 21 [x]",
+          "eventDate": "04-01-2024",
+          "id": "id21",
+          "venue": "Venue 21"
+        },
+        {
+          "artist": "Artist 22 [x]",
+          "eventDate": "05-01-2024",
+          "id": "id22",
+          "venue": "Venue 22"
+        },
+        {
+          "artist": "Artist 23 [x]",
+          "eventDate": "06-01-2024",
+          "id": "id23",
+          "venue": "Venue 23"
+        },
+        {
+          "artist": "Artist 24 [x]",
+          "eventDate": "07-01-2024",
+          "id": "id24",
+          "venue": "Venue 24"
+        },
+        {
+          "artist": "Artist 25 [x]",
+          "eventDate": "08-01-2024",
+          "id": "id25",
+          "venue": "Venue 25"
+        },
+        {
+          "artist": "Artist 26 [x]",
+          "eventDate": "09-01-2024",
+          "id": "id26",
+          "venue": "Venue 26"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "setlist-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Motionless In White at Mobile Civic Center [Arena] (23-09-2023)",
+      "author": "Motionless In White",
+      "publishedTime": "23-09-2023",
+      "markdown": "# Motionless In White at Mobile Civic Center \\[Arena\\] (23-09-2023)\n\n- **Setlist ID**: 3ba45068\n- **Artist**: Motionless In White\n- **Venue**: Mobile Civic Center \\[Arena\\], Mobile\n- **Event Date**: 23-09-2023\n- **Tour**: Scoring the End of the World Tour\n\n## Setlist\n\n| # | Set | Song |\n| --- | --- | --- |\n| 1 | Main Set | Meltdown |\n| 2 | Main Set | Sign of Life |\n| 3 | Encore | Eternally Yours |\n| 4 | Encore | Ritual |",
+      "links": [
+        "https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html"
+      ],
+      "records": [
+        {
+          "artist": "Motionless In White",
+          "eventDate": "23-09-2023",
+          "id": "3ba45068",
+          "songs": [
+            "Meltdown",
+            "Sign of Life",
+            "Eternally Yours",
+            "Ritual"
+          ],
+          "venue": "Mobile Civic Center [Arena]"
+        }
+      ]
+    }
   }
 ]

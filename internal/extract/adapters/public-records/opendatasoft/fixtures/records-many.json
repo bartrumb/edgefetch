@@ -7,6 +7,6 @@
   "expectTitleIncludes": "building-permits",
   "expectMarkdownIncludes": [
     "1200 total (showing 50)",
-    "| permit_no | issued | status | valuation |"
+    "| valuation | status | issued | permit_no |"
   ]
 }

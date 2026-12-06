@@ -208,6 +208,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/bike-index",
 	// Batch 22: igdb_json (per-item wave3 media error check; one kept game is a detail page, more are a table).
 	"commerce-social/igdb",
+	// Batch 22: libraries_io_json (search array table, else one package; wave2d version pick and date normalization).
+	"developer/libraries-io",
 }
 
 type dslV2MigrationGoldenCase struct {

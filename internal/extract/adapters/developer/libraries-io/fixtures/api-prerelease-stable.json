@@ -1,0 +1,35 @@
+{
+  "adapterId": "libraries-io",
+  "mode": "twin",
+  "inputUrl": "https://libraries.io/pypi/requests",
+  "expectedFetchUrl": "https://libraries.io/api/pypi/requests",
+  "mockPayload": "{\"name\":\"requests\",\"platform\":\"Pypi\",\"description\":\"Python HTTP for Humans. [docs] | <b>fast</b>\",\"homepage\":\"http://requests.readthedocs.io\",\"repository_url\":\"https://github.com/psf/requests\",\"normalized_licenses\":\"Apache-2.0\",\"latest_stable_release_number\":\"3.0.0-rc.1\",\"latest_release_published_at\":\"Tue, 10 Sep 2024 14:20:00 GMT\",\"latest_release_number\":\"3.0.0-rc.2\",\"versions\":[{\"number\":\"2.31.0\"},{\"number\":\"2.32.3\"},{\"number\":\"3.0.0-rc.2\"},{\"number\":\"not a version\"},\"x\"],\"stars\":52000.9,\"dependent_repos_count\":\"-3\",\"dependents_count\":0}",
+  "expectTitleIncludes": "requests 2.32.3 (Pypi)",
+  "expectMarkdownIncludes": [
+    "2.32.3",
+    "Apache-2.0",
+    "https://github.com/psf/requests"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-name",
+      "payload": "{\"platform\":\"NPM\",\"latest_stable_release_number\":\"1.0.0\"}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "grpc-code",
+      "payload": "{\"code\":5,\"message\":\"Not found\"}"
+    },
+    {
+      "name": "data-status",
+      "payload": "{\"name\":\"x\",\"data\":{\"status\":404}}"
+    },
+    {
+      "name": "scalar-root",
+      "payload": "\"express\""
+    }
+  ]
+}

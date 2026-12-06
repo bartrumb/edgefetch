@@ -52,6 +52,9 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		// The three Typeform form-definition twin routes (one spec, no route params); typeform_html's rendererData
 		// path calls the same spec.
 		{"typeform_json", "commerce-social/public-forms", []string{"default.json", "twin-www-many-fields.json", "twin-api-titleless-fields.json", "twin-api-no-fields.json"}, FormatWave2dSportsMiscJSONDoc},
+		// DSL v2 batch 19: the six headless-cms-delivery twin routes share one spec; the platform twin's
+		// `json:headless_cms_doc` format mode runs through the same name.
+		{"headless_cms_doc", "developer/headless-cms-delivery", []string{"contentful-entry.json", "contentful-slug-title.json", "storyblok-story.json", "builder-entry.json", "prismic-doc.json", "sanity-array.json", "strapi-v4.json", "strapi-v5.json"}, formatWave2aJSONModeForTest},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

@@ -807,5 +807,209 @@
     "titleTemplate": "{d}"
    }
   }
+ },
+ {
+  "name": "isoPassThrough alone",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "output": "isoPassThrough"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "isoPassThrough with onInvalid keep",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "output": "isoPassThrough",
+        "onInvalid": "keep"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "isoPassThrough with layouts",
+  "valid": false,
+  "error": "date.output isoPassThrough cannot be combined with layouts, inputLayouts, epochUnit, min or max",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "output": "isoPassThrough",
+        "layouts": [
+         "isoDate"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "isoPassThrough with inputLayouts",
+  "valid": false,
+  "error": "date.output isoPassThrough cannot be combined with layouts, inputLayouts, epochUnit, min or max",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "output": "isoPassThrough",
+        "inputLayouts": [
+         "2006-01-02"
+        ]
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "isoPassThrough with epochUnit",
+  "valid": false,
+  "error": "date.output isoPassThrough cannot be combined with layouts, inputLayouts, epochUnit, min or max",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "output": "isoPassThrough",
+        "epochUnit": "s"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "isoPassThrough with min",
+  "valid": false,
+  "error": "date.output isoPassThrough cannot be combined with layouts, inputLayouts, epochUnit, min or max",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "output": "isoPassThrough",
+        "min": "2000-01-01"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
+ },
+ {
+  "name": "isoPassThrough with max",
+  "valid": false,
+  "error": "date.output isoPassThrough cannot be combined with layouts, inputLayouts, epochUnit, min or max",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "d": {
+     "paths": [
+      "t"
+     ],
+     "steps": [
+      {
+       "op": "formatDate",
+       "date": {
+        "output": "isoPassThrough",
+        "max": "2000-01-01"
+       }
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{d}"
+   }
+  }
  }
 ]

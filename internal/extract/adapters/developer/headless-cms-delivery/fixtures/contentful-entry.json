@@ -1,0 +1,36 @@
+{
+  "adapterId": "headless-cms-delivery",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://cdn.contentful.com/spaces/abc123/environments/master/entries/5KsDBWseXY6QegucYAoacS",
+  "expectedFetchUrl": "https://cdn.contentful.com/spaces/abc123/environments/master/entries/5KsDBWseXY6QegucYAoacS",
+  "mockPayload": "{\"sys\": {\"type\": \"Entry\", \"id\": \"5KsDBWseXY6QegucYAoacS\", \"updatedAt\": \"2024-03-05T10:20:30.123Z\", \"createdAt\": \"2023-01-01T00:00:00Z\"}, \"fields\": {\"title\": \"  Release [Notes] | Spring  \", \"slug\": \"release-notes\", \"body\": \"<h2>What's new</h2><p>Faster <a href=\\\"https://docs.example.com/api\\\">API</a> &amp; fixes.</p><ul><li>One</li><li>Two</li></ul>\"}}",
+  "expectTitleIncludes": "Release",
+  "expectMarkdownIncludes": [
+    "CMS Provider**: contentful",
+    "5KsDBWseXY6QegucYAoacS",
+    "2024-03-05T10:20:30.123Z"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "sys-error",
+      "payload": "{\"sys\": {\"type\": \"Error\", \"id\": \"NotFound\"}, \"message\": \"The resource could not be found.\"}"
+    },
+    {
+      "name": "sys-array",
+      "payload": "{\"sys\": {\"type\": \"Array\"}, \"total\": 1, \"items\": [{\"sys\": {\"type\": \"Entry\", \"id\": \"a\"}, \"fields\": {\"title\": \"A\"}}]}"
+    },
+    {
+      "name": "entry-with-items",
+      "payload": "{\"sys\": {\"type\": \"Entry\", \"id\": \"x\"}, \"fields\": {\"title\": \"T\"}, \"items\": []}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"sys\": {\"type\": \"Entry\", \"id\": \"x\"}, \"fields\": {\"title\": \"T\"}, \"error\": \"boom\"}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[{\"sys\": {\"type\": \"Entry\"}, \"fields\": {\"title\": \"T\"}}]"
+    }
+  ]
+}

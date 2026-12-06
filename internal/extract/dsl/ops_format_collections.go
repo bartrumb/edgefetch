@@ -247,6 +247,15 @@ func FormatDateValue(raw any, spec *DateFormatSpec) string {
 	if spec != nil {
 		ds = *spec
 	}
+	if ds.Output == DateOutputISOPassThrough {
+		if out, ok := isoPassThroughDate(strings.TrimSpace(ScalarToString(raw))); ok {
+			return capScalarOutput(out)
+		}
+		if ds.OnInvalid == "keep" {
+			return capScalarOutput(strings.TrimSpace(ScalarToString(raw)))
+		}
+		return ""
+	}
 	if ds.Output == "isoDateKeepTime" && len(ds.Layouts) == 0 {
 		s := strings.TrimSpace(ScalarToString(raw))
 		if len(s) > 10 && s[4] == '-' && s[7] == '-' {

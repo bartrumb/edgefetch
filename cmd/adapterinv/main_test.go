@@ -103,8 +103,9 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// opendatasoft_records_json to a dslV2 route (465 -> 464).
 	// DSL v2 batch 18 moved the three typeform_json routes to one dslV2 spec, which typeform_html's rendererData path
 	// now calls too (464 -> 463).
-	if rep1.Summary.DistinctEntryPoints.Total < 463 {
-		t.Fatalf("expected >= 463 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 19 (formatDate isoPassThrough) moved the six headless_cms_doc routes to one dslV2 spec (463 -> 462).
+	if rep1.Summary.DistinctEntryPoints.Total < 462 {
+		t.Fatalf("expected >= 462 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

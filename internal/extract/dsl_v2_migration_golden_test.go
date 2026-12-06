@@ -204,6 +204,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/setlist-lastfm",
 	// Batch 21: rdap_bootstrap_json (IANA `services` [[keys], [urls]] pairs; the RDAP object routes stay on Go).
 	"developer/rdap",
+	// Batch 22: bike_index_json (single `bike` record, else the `bikes` search table; one shared spec).
+	"public-records/bike-index",
 }
 
 type dslV2MigrationGoldenCase struct {

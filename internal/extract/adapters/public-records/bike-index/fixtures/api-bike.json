@@ -1,0 +1,13 @@
+{
+  "adapterId": "bike-index",
+  "mode": "twin",
+  "inputUrl": "https://bikeindex.org/api/v3/bikes/1234567",
+  "expectedFetchUrl": "https://bikeindex.org/api/v3/bikes/1234567",
+  "mockPayload": "{\"bike\":{\"id\":\"1234567\",\"title\":\"\",\"serial\":\"SN <b>99</b>\",\"manufacturer_name\":\"Surly &amp; Co\",\"frame_model\":\"Long Haul [Trucker]\",\"year\":1850,\"frame_size\":\"58cm\",\"frame_colors\":[\"Green\",\"\",\"Black\",7,\"Red\",\"Blue\",\"Gray\",\"White\",\"Pink\",\"Teal\"],\"stolen\":false,\"date_stolen\":\"2021-06-01T12:30:00Z\",\"location_found\":\"Duluth, MN\",\"status\":\"found\",\"stolen_record\":{\"latitude\":\"46.786672\",\"longitude\":\"-92.100485\"},\"description\":\"Recovered near the lake.\"}}",
+  "expectTitleIncludes": "Bike Index Record",
+  "expectMarkdownIncludes": [
+    "1234567",
+    "Surly",
+    "Duluth, MN"
+  ]
+}

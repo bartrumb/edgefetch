@@ -1,0 +1,11 @@
+{
+  "adapterId": "bike-index",
+  "mode": "twin",
+  "inputUrl": "https://bikeindex.org/api/v3/search",
+  "expectedFetchUrl": "https://bikeindex.org/api/v3/search",
+  "mockPayload": "{\"bikes\":[]}",
+  "expectTitleIncludes": "Bike Index Registry Results",
+  "expectMarkdownIncludes": [
+    "No matching bikes found."
+  ]
+}

@@ -60,6 +60,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		// DSL v2 batch 20: the five research-repo-pack twin routes inherit one shared spec (P35); Zenodo and Dryad
 		// are detected by URL or payload keys, so the mode runs with the fixture's request URL.
 		{"research_repo_pack_json", "research-health/research-repo-pack", []string{"default.json", "zenodo-record.json", "zenodo-by-recid.json", "dryad-dataset.json", "dryad-by-keys.json", "osf-node.json", "osf-fallback-url.json", "figshare-fallbacks.json"}, FormatWave3ScholarlyJSONDoc},
+		// DSL v2 batch 20: the four ncaa-espn twin routes inherit one shared spec (P35).
+		{"ncaa_espn_json", "commerce-social/ncaa-espn", []string{"scoreboard.json", "scoreboard-many.json", "standings.json", "standings-no-teams.json", "core-league.json", "core-team.json", "ncaa-cas-entity.json"}, FormatWave2UpgradedJSONDoc},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

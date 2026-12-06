@@ -88,7 +88,7 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 	if tm, ok := wave2UpgradedResolveManifest(t, espn, "https://www.espn.com/mlb/story/_/id/50328768/free-agency"); ok || tm != nil {
 		t.Fatalf("ncaa-espn must NOT rewrite www.espn.com HTML to site.api.espn.com, got %+v", tm)
 	}
-	if tm, ok := wave2UpgradedResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || tm.ExtractMode() != "ncaa_espn_json" {
+	if tm, ok := wave2UpgradedResolveManifest(t, espn, "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("ncaa-espn sports.core.api.espn.com twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 

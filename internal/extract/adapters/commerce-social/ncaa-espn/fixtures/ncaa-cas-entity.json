@@ -1,0 +1,11 @@
+{
+  "adapterId": "ncaa-espn",
+  "mode": "twin",
+  "inputUrl": "https://data.ncaa.com/cas/sports/football/fbs/2026/summary.json",
+  "expectedFetchUrl": "https://data.ncaa.com/cas/sports/football/fbs/2026/summary.json",
+  "mockPayload": "{\"shortName\":\"NCAA FBS Football\",\"season\":{\"year\":\"2026\"},\"message\":\"\",\"events\":{\"count\":0}}",
+  "expectTitleIncludes": "NCAA FBS Football",
+  "expectMarkdownIncludes": [
+    "**Season**: 2026"
+  ]
+}

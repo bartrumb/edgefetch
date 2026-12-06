@@ -1,0 +1,12 @@
+{
+  "adapterId": "ncaa-espn",
+  "mode": "twin",
+  "inputUrl": "https://site.web.api.espn.com/apis/v2/sports/basketball/mens-college-basketball/standings?group=50",
+  "expectedFetchUrl": "https://site.web.api.espn.com/apis/v2/sports/basketball/mens-college-basketball/standings?group=50",
+  "mockPayload": "{\"id\":\"50\",\"name\":\"NCAA Division I\",\"displayName\":\"NCAA Division I Men's Basketball\",\"abbreviation\":\"D1\",\"slug\":\"mens-college-basketball\",\"children\":[{\"name\":\"ACC\",\"standings\":{\"entries\":[]}},{\"name\":\"Big Ten\",\"standings\":{\"entries\":{\"team\":{\"displayName\":\"Object Not Array\"}}}},{\"name\":\"SEC\",\"standings\":{\"entries\":[{\"team\":{\"displayName\":\" \",\"name\":\"\"}}]}}]}",
+  "expectTitleIncludes": "NCAA Division I",
+  "expectMarkdownIncludes": [
+    "**Abbreviation**: D1",
+    "**Slug**: mens-college-basketball"
+  ]
+}

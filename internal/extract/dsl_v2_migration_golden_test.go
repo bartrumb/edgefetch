@@ -184,6 +184,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"research-health/research-repo-pack",
 	// Batch 20: discogs_json (five Discogs API / www twin routes, one shared spec).
 	"commerce-social/discogs",
+	// Batch 20: ncaa_espn_json (ESPN scoreboard, standings and core API entity twins; four routes, one shared spec).
+	"commerce-social/ncaa-espn",
 }
 
 type dslV2MigrationGoldenCase struct {

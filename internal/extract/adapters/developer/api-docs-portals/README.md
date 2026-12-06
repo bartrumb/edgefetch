@@ -19,8 +19,8 @@ Universal extractor for OpenAPI 2/3 JSON specs, Postman Collection JSON, and Red
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `api-docs-portals` | equals: `/openapi.json, /swagger.json, /api-docs, /v2/api-docs, /v3/api-docs` \| `*` \| `*` \| `*` | `legacy/openapi_postman_json` ([wave2dDevFormatOpenAPIPostmanJSON](../../../wave2d_dev.go#L2385-L2584)) | `needs-code:complex-graph-or-state-machine` — Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6. |
-| `html` | `api-docs-portals` | `*` | `legacy/api_docs_portal_html` ([wave2dDevRunAPIDocsPortalHTML](../../../wave2d_dev.go#L2586-L2669)) | Migrate me: `needs-primitive:negative-shell-guard` — Universal-host Redocly/Postman/Stoplight portal detection with relative OpenAPI spec URL resolution. |
+| `twin` | `api-docs-portals` | equals: `/openapi.json, /swagger.json, /api-docs, /v2/api-docs, /v3/api-docs` \| `*` \| `*` \| `*` | `legacy/openapi_postman_json` ([wave2dDevFormatOpenAPIPostmanJSON](../../../wave2d_dev.go#L2156-L2355)) | `needs-code:complex-graph-or-state-machine` — Walks arbitrary OpenAPI path/method maps and recursive Postman folder hierarchies up to depth 6. |
+| `html` | `api-docs-portals` | `*` | `legacy/api_docs_portal_html` ([wave2dDevRunAPIDocsPortalHTML](../../../wave2d_dev.go#L2357-L2440)) | Migrate me: `needs-primitive:negative-shell-guard` — Universal-host Redocly/Postman/Stoplight portal detection with relative OpenAPI spec URL resolution. |
 
 ## Fixtures & Testing
 

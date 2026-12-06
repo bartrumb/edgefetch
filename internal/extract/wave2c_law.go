@@ -79,6 +79,17 @@ func FormatWave2cLawJSONMode(mode string, raw []byte, params map[string]string, 
 	if !IsWave2cLawJSONMode(mode) || len(raw) == 0 || len(raw) > wave2cLawMaxJSONBytes {
 		return "", false
 	}
+	if mode == "regulations_gov_json" {
+		doc, docOK := wave2cLawFormatRegulationsDSL(raw, origURL)
+		if !docOK {
+			return "", false
+		}
+		encoded, err := json.Marshal(doc)
+		if err != nil {
+			return "", false
+		}
+		return string(encoded), true
+	}
 	parsed, ok := decodeJSONWithNumbers(raw)
 	if !ok || parsed == nil {
 		return "", false
@@ -165,8 +176,6 @@ func wave2cLawFormatJSONDoc(mode string, parsed any, params map[string]string, o
 	switch mode {
 	case "congress_gov_json":
 		return wave2cLawFormatCongressJSON(parsed, params, origURL)
-	case "regulations_gov_json":
-		return wave2cLawFormatRegulationsJSON(parsed, origURL)
 	case "courtlistener_v4_json":
 		return wave2cLawFormatCourtListenerJSON(parsed, origURL)
 	case "ecfr_api_json":
@@ -837,275 +846,14 @@ func wave2cLawFormatCongressSummaries(root map[string]any, summaries []any, orig
 
 // ── #62 regulations-gov JSON ────────────────────────────────────────────────────────────────────
 
-func wave2cLawFormatRegulationsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cLawJSONErrorOpts) {
+// wave2cLawFormatRegulationsDSL keeps the legacy regulations_gov_json mode name working: it runs the
+// regulations-gov adapter's shared dslV2 route spec (DSL v2 batch 20) instead of a Go formatter.
+func wave2cLawFormatRegulationsDSL(raw []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	doc, ok := formatAdapterDSLV2CompanionJSON("regulations-gov", raw, origURL)
+	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
 	}
-	if single, okS := obj["data"].(map[string]any); okS && len(single) > 0 {
-		return wave2cLawFormatRegulationsSingle(single, origURL)
-	}
-	if coll, okC := obj["data"].([]any); okC {
-		return wave2cLawFormatRegulationsList(obj, coll, origURL)
-	}
-	return nil, false
-}
-
-func wave2cLawBuildRegulationsItemRecord(item map[string]any, origURL string) (map[string]any, []string) {
-	id := wave2cLawPlain(item["id"], 80)
-	typ := wave2cLawPlain(item["type"], 32)
-	attrs, _ := item["attributes"].(map[string]any)
-	title := firstNonEmptyWave2a(
-		wave2cLawPlain(attrs["title"], 360),
-		id,
-	)
-	agency := wave2cLawPlain(attrs["agencyId"], 40)
-	docketID := wave2cLawPlain(attrs["docketId"], 80)
-	docType := firstNonEmptyWave2a(wave2cLawPlain(attrs["documentType"], 80), wave2cLawPlain(attrs["docketType"], 80))
-	posted := normalizeISODateWave2a(jsonScalarToString(attrs["postedDate"]))
-	if posted == "" {
-		posted = normalizeISODateWave2a(jsonScalarToString(attrs["modifyDate"]))
-	}
-	commentEnd := normalizeISODateWave2a(jsonScalarToString(attrs["commentEndDate"]))
-	frDoc := wave2cLawPlain(attrs["frDocNum"], 64)
-	cfrPart := wave2cLawPlain(attrs["cfrPart"], 120)
-	rin := wave2cLawPlain(attrs["rin"], 32)
-	abstract := firstNonEmptyWave2a(
-		wave2cLawPlain(attrs["docAbstract"], 1000),
-		wave2cLawPlain(attrs["dkAbstract"], 1000),
-		wave2cLawPlain(attrs["comment"], 1000),
-	)
-
-	var webURL string
-	if id != "" {
-		switch strings.ToLower(typ) {
-		case "dockets":
-			webURL = "https://www.regulations.gov/docket/" + url.PathEscape(id)
-		case "comments":
-			webURL = "https://www.regulations.gov/comment/" + url.PathEscape(id)
-		default:
-			webURL = "https://www.regulations.gov/document/" + url.PathEscape(id)
-		}
-	}
-	var selfLink string
-	if linksObj, okL := item["links"].(map[string]any); okL {
-		selfLink = wave2cLawAbsHTTPSURL(linksObj["self"], origURL)
-	}
-
-	rec := map[string]any{
-		"source": "regulations-gov",
-	}
-	if id != "" {
-		rec["id"] = id
-	}
-	if typ != "" {
-		rec["type"] = typ
-	}
-	if title != "" {
-		rec["title"] = title
-	}
-	if agency != "" {
-		rec["agencyId"] = agency
-	}
-	if docketID != "" {
-		rec["docketId"] = docketID
-	}
-	if docType != "" {
-		rec["documentType"] = docType
-	}
-	if posted != "" {
-		rec["postedDate"] = posted
-	}
-	if commentEnd != "" {
-		rec["commentEndDate"] = commentEnd
-	}
-	if frDoc != "" {
-		rec["frDocNum"] = frDoc
-	}
-	if cfrPart != "" {
-		rec["cfrPart"] = cfrPart
-	}
-	if rin != "" {
-		rec["rin"] = rin
-	}
-	if openForComment, okO := attrs["openForComment"].(bool); okO {
-		rec["openForComment"] = openForComment
-	}
-	if abstract != "" {
-		rec["abstract"] = abstract
-	}
-	if webURL != "" {
-		rec["url"] = webURL
-	} else if selfLink != "" {
-		rec["url"] = selfLink
-	}
-	row := []string{
-		wave2cLawSafeCell(id),
-		wave2cLawSafeCell(firstNonEmptyWave2a(docType, typ)),
-		wave2cLawSafeCell(agency),
-		wave2cLawSafeCell(title),
-		wave2cLawSafeCell(posted),
-	}
-	return rec, row
-}
-
-func wave2cLawFormatRegulationsSingle(item map[string]any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	rec, _ := wave2cLawBuildRegulationsItemRecord(item, origURL)
-	title := wave2cLawPlain(rec["title"], 360)
-	if title == "" {
-		return nil, false
-	}
-	attrs, _ := item["attributes"].(map[string]any)
-	var bullets []string
-	if id := wave2cLawPlain(rec["id"], 80); id != "" {
-		bullets = append(bullets, "- **ID**: `"+id+"`")
-	}
-	if typ := wave2cLawPlain(rec["type"], 32); typ != "" {
-		bullets = append(bullets, "- **Resource Type**: "+typ)
-	}
-	if dt := wave2cLawPlain(rec["documentType"], 80); dt != "" {
-		bullets = append(bullets, "- **Document Type**: "+dt)
-	}
-	if ag := wave2cLawPlain(rec["agencyId"], 40); ag != "" {
-		bullets = append(bullets, "- **Agency**: "+ag)
-	}
-	if dk := wave2cLawPlain(rec["docketId"], 80); dk != "" {
-		bullets = append(bullets, "- **Docket ID**: `"+dk+"`")
-	}
-	if posted := wave2cLawPlain(rec["postedDate"], 64); posted != "" {
-		bullets = append(bullets, "- **Posted**: "+posted)
-	}
-	if cEnd := wave2cLawPlain(rec["commentEndDate"], 64); cEnd != "" {
-		bullets = append(bullets, "- **Comment End Date**: "+cEnd)
-	}
-	if ofc, okO := rec["openForComment"].(bool); okO {
-		bullets = append(bullets, fmt.Sprintf("- **Open For Comment**: %v", ofc))
-	}
-	if fr := wave2cLawPlain(rec["frDocNum"], 64); fr != "" {
-		bullets = append(bullets, "- **FR Document Number**: `"+fr+"`")
-	}
-	if cfr := wave2cLawPlain(rec["cfrPart"], 120); cfr != "" {
-		bullets = append(bullets, "- **CFR Part**: "+cfr)
-	}
-	if rin := wave2cLawPlain(rec["rin"], 32); rin != "" {
-		bullets = append(bullets, "- **RIN**: `"+rin+"`")
-	}
-
-	var links []string
-	seenLink := make(map[string]bool)
-	addLink := func(u string) {
-		if u != "" && !seenLink[u] {
-			seenLink[u] = true
-			links = append(links, u)
-		}
-	}
-	addLink(wave2cLawPlain(rec["url"], 500))
-	if linksObj, okL := item["links"].(map[string]any); okL {
-		addLink(wave2cLawAbsHTTPSURL(linksObj["self"], origURL))
-	}
-
-	var fileLines []string
-	if ffArr, okFF := attrs["fileFormats"].([]any); okFF {
-		for _, rf := range ffArr {
-			fm, okF := rf.(map[string]any)
-			if !okF {
-				continue
-			}
-			fURL := wave2cLawAbsHTTPSURL(fm["fileUrl"], origURL)
-			fFmt := wave2cLawPlain(fm["format"], 32)
-			if fURL == "" {
-				continue
-			}
-			addLink(fURL)
-			label := firstNonEmptyWave2a(strings.ToUpper(fFmt), "File")
-			fileLines = append(fileLines, "- ["+escapeDeclMarkdownBrackets(label)+"]("+fURL+")")
-		}
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if abs := wave2cLawPlain(rec["abstract"], 1000); abs != "" {
-		blocks = append(blocks, "## Summary\n\n"+abs)
-	}
-	if len(fileLines) > 0 {
-		blocks = append(blocks, "## Attachments\n\n"+strings.Join(fileLines, "\n"))
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   wave2cLawPlain(rec["abstract"], 280),
-		Author:        wave2cLawPlain(rec["agencyId"], 64),
-		PublishedTime: wave2cLawPlain(rec["postedDate"], 64),
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave2aIntPtr(1),
-		Returned:      wave2aIntPtr(1),
-		Truncated:     wave2aBoolPtr(false),
-	}, true
-}
-
-func wave2cLawFormatRegulationsList(root map[string]any, coll []any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	total := len(coll)
-	if meta, okM := root["meta"].(map[string]any); okM {
-		if te, okT := wave2cLawNonNegInt(meta["totalElements"]); okT {
-			total = te
-		}
-	}
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	truncated := false
-	for _, rawItem := range coll {
-		im, okI := rawItem.(map[string]any)
-		if !okI || len(im) == 0 {
-			continue
-		}
-		if len(recs) >= wave2cLawMaxRecords {
-			truncated = true
-			break
-		}
-		rec, row := wave2cLawBuildRegulationsItemRecord(im, origURL)
-		if len(rec) <= 1 {
-			continue
-		}
-		recs = append(recs, rec)
-		rows = append(rows, row)
-		if u := wave2cLawPlain(rec["url"], 500); u != "" {
-			links = append(links, u)
-		}
-	}
-	if len(recs) == 0 && len(coll) > 0 {
-		return nil, false
-	}
-	if total > len(recs) {
-		truncated = true
-	}
-	title := "Regulations.gov Search Results"
-	blocks := []string{
-		"# " + title,
-		fmt.Sprintf("- **Returned**: %d of %d", len(recs), total),
-	}
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Items\n\n"+formatDeclarativeGFMTable([]string{"ID", "Type", "Agency", "Title", "Posted"}, rows))
-	} else {
-		blocks = append(blocks, "No rulemaking records matched.")
-	}
-	out := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2aIntPtr(total),
-		Returned:  wave2aIntPtr(len(recs)),
-		Truncated: wave2aBoolPtr(truncated),
-	}
-	if truncated {
-		out.NextCursor = strconv.Itoa(len(recs))
-	}
-	return out, true
+	return doc, true
 }
 
 // ── #63 courtlistener JSON ──────────────────────────────────────────────────────────────────────

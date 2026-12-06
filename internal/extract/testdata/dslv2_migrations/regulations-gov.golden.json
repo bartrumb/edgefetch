@@ -1,0 +1,602 @@
+[
+  {
+    "fixture": "api-document-scalars.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Corporate Average Fuel Economy `CAFE` Standards",
+      "description": "NHTSA proposes fuel economy standards for model years 2027-2032.",
+      "author": "NHTSA",
+      "publishedTime": "2023-08-15T04:00:00Z",
+      "markdown": "# Corporate Average Fuel Economy `CAFE` Standards\n\n- **ID**: `NHTSA-2023-0022-0001`\n- **Resource Type**: Documents\n- **Document Type**: Nonrulemaking\n- **Agency**: NHTSA\n- **Docket ID**: `NHTSA-2023-0022`\n- **Posted**: 2023-08-15T04:00:00Z\n- **Comment End Date**: 2023-10-16T23:59:59-0400\n- **Open For Comment**: false\n- **FR Document Number**: `202317318`\n- **CFR Part**: 49 CFR Parts 531, 533, 535, 536, and 537\n- **RIN**: `2127-AM55`\n\n## Summary\n\nNHTSA proposes fuel economy standards for model years 2027-2032.",
+      "links": [
+        "https://www.regulations.gov/document/NHTSA-2023-0022-0001"
+      ],
+      "records": [
+        {
+          "abstract": "NHTSA proposes fuel economy standards for model years 2027-2032.",
+          "agencyId": "NHTSA",
+          "cfrPart": "49 CFR Parts 531, 533, 535, 536, and 537",
+          "commentEndDate": "2023-10-16T23:59:59-0400",
+          "docketId": "NHTSA-2023-0022",
+          "documentType": "Nonrulemaking",
+          "frDocNum": "202317318",
+          "id": "NHTSA-2023-0022-0001",
+          "openForComment": false,
+          "postedDate": "2023-08-15T04:00:00Z",
+          "rin": "2127-AM55",
+          "source": "regulations-gov",
+          "title": "Corporate Average Fuel Economy `CAFE` Standards",
+          "type": "Documents",
+          "url": "https://www.regulations.gov/document/NHTSA-2023-0022-0001"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-list-empty.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Regulations.gov Search Results",
+      "markdown": "# Regulations.gov Search Results\n\n- **Returned**: 0 of 0\n\nNo rulemaking records matched.",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-list-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Regulations.gov Search Results",
+      "markdown": "# Regulations.gov Search Results\n\n- **Returned**: 25 of 30\n\n## Items\n\n| ID | Type | Agency | Title | Posted |\n| --- | --- | --- | --- | --- |\n| DOT-OST-2024-0000 | documents | DOT | Item 0 title | 2024-01-01T00:00:00Z |\n| DOT-OST-2024-0001 | Notice | DOT | Item 1 title | 2024-01-02T00:00:00Z |\n| DOT-OST-2024-0002 | comments | DOT | Item 2 title | 2024-01-03T00:00:00Z |\n| DOT-OST-2024-0003 | Notice | DOT | Item 3 title | 2024-01-04T00:00:00Z |\n| DOT-OST-2024-0004 | dockets | DOT | Item 4 title | 2024-01-05T00:00:00Z |\n| DOT-OST-2024-0005 | Notice | DOT | Item 5 title | 2024-01-06T00:00:00Z |\n| DOT-OST-2024-0006 | documents | DOT | Item 6 title | 2024-01-07T00:00:00Z |\n| DOT-OST-2024-0007 | Notice | DOT | Item 7 title | 2024-01-08T00:00:00Z |\n| DOT-OST-2024-0008 | comments | DOT | Item 8 title | 2024-01-09T00:00:00Z |\n| DOT-OST-2024-0009 | Notice | DOT | Item 9 title | 2024-01-10T00:00:00Z |\n| DOT-OST-2024-0010 | dockets | DOT | Item 10 title | 2024-01-11T00:00:00Z |\n| DOT-OST-2024-0011 | Notice | DOT | Item 11 title | 2024-01-12T00:00:00Z |\n| DOT-OST-2024-0012 | documents | DOT | Item 12 title | 2024-01-13T00:00:00Z |\n| DOT-OST-2024-0013 | Notice | DOT | Item 13 title | 2024-01-14T00:00:00Z |\n| DOT-OST-2024-0014 | comments | DOT | Item 14 title | 2024-01-15T00:00:00Z |\n| DOT-OST-2024-0015 | Notice | DOT | Item 15 title | 2024-01-16T00:00:00Z |\n| DOT-OST-2024-0016 | dockets | DOT | Item 16 title | 2024-01-17T00:00:00Z |\n| DOT-OST-2024-0017 | Notice | DOT | Item 17 title | 2024-01-18T00:00:00Z |\n| DOT-OST-2024-0018 | documents | DOT | Item 18 title | 2024-01-19T00:00:00Z |\n| DOT-OST-2024-0019 | Notice | DOT | Item 19 title | 2024-01-20T00:00:00Z |\n| DOT-OST-2024-0020 | comments | DOT | Item 20 title | 2024-01-21T00:00:00Z |\n| DOT-OST-2024-0021 | Notice | DOT | Item 21 title | 2024-01-22T00:00:00Z |\n| DOT-OST-2024-0022 | dockets | DOT | Item 22 title | 2024-01-23T00:00:00Z |\n| DOT-OST-2024-0023 | Notice | DOT | Item 23 title | 2024-01-24T00:00:00Z |\n| DOT-OST-2024-0024 | documents | DOT | Item 24 title | 2024-01-25T00:00:00Z |",
+      "links": [
+        "https://www.regulations.gov/document/DOT-OST-2024-0000",
+        "https://www.regulations.gov/docket/DOT-OST-2024-0001",
+        "https://www.regulations.gov/comment/DOT-OST-2024-0002",
+        "https://www.regulations.gov/document/DOT-OST-2024-0003",
+        "https://www.regulations.gov/docket/DOT-OST-2024-0004",
+        "https://www.regulations.gov/comment/DOT-OST-2024-0005",
+        "https://www.regulations.gov/document/DOT-OST-2024-0006",
+        "https://www.regulations.gov/docket/DOT-OST-2024-0007",
+        "https://www.regulations.gov/comment/DOT-OST-2024-0008",
+        "https://www.regulations.gov/document/DOT-OST-2024-0009",
+        "https://www.regulations.gov/docket/DOT-OST-2024-0010",
+        "https://www.regulations.gov/comment/DOT-OST-2024-0011",
+        "https://www.regulations.gov/document/DOT-OST-2024-0012",
+        "https://www.regulations.gov/docket/DOT-OST-2024-0013",
+        "https://www.regulations.gov/comment/DOT-OST-2024-0014",
+        "https://www.regulations.gov/document/DOT-OST-2024-0015",
+        "https://www.regulations.gov/docket/DOT-OST-2024-0016",
+        "https://www.regulations.gov/comment/DOT-OST-2024-0017",
+        "https://www.regulations.gov/document/DOT-OST-2024-0018",
+        "https://www.regulations.gov/docket/DOT-OST-2024-0019",
+        "https://www.regulations.gov/comment/DOT-OST-2024-0020",
+        "https://www.regulations.gov/document/DOT-OST-2024-0021",
+        "https://www.regulations.gov/docket/DOT-OST-2024-0022",
+        "https://www.regulations.gov/comment/DOT-OST-2024-0023",
+        "https://www.regulations.gov/document/DOT-OST-2024-0024"
+      ],
+      "records": [
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0000",
+          "postedDate": "2024-01-01T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 0 title",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/DOT-OST-2024-0000"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0001",
+          "postedDate": "2024-01-02T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 1 title",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/DOT-OST-2024-0001"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0002",
+          "postedDate": "2024-01-03T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 2 title",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/DOT-OST-2024-0002"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0003",
+          "postedDate": "2024-01-04T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 3 title",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/DOT-OST-2024-0003"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0004",
+          "postedDate": "2024-01-05T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 4 title",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/DOT-OST-2024-0004"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0005",
+          "postedDate": "2024-01-06T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 5 title",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/DOT-OST-2024-0005"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0006",
+          "postedDate": "2024-01-07T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 6 title",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/DOT-OST-2024-0006"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0007",
+          "postedDate": "2024-01-08T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 7 title",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/DOT-OST-2024-0007"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0008",
+          "postedDate": "2024-01-09T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 8 title",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/DOT-OST-2024-0008"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0009",
+          "postedDate": "2024-01-10T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 9 title",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/DOT-OST-2024-0009"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0010",
+          "postedDate": "2024-01-11T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 10 title",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/DOT-OST-2024-0010"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0011",
+          "postedDate": "2024-01-12T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 11 title",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/DOT-OST-2024-0011"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0012",
+          "postedDate": "2024-01-13T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 12 title",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/DOT-OST-2024-0012"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0013",
+          "postedDate": "2024-01-14T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 13 title",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/DOT-OST-2024-0013"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0014",
+          "postedDate": "2024-01-15T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 14 title",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/DOT-OST-2024-0014"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0015",
+          "postedDate": "2024-01-16T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 15 title",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/DOT-OST-2024-0015"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0016",
+          "postedDate": "2024-01-17T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 16 title",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/DOT-OST-2024-0016"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0017",
+          "postedDate": "2024-01-18T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 17 title",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/DOT-OST-2024-0017"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0018",
+          "postedDate": "2024-01-19T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 18 title",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/DOT-OST-2024-0018"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0019",
+          "postedDate": "2024-01-20T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 19 title",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/DOT-OST-2024-0019"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0020",
+          "postedDate": "2024-01-21T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 20 title",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/DOT-OST-2024-0020"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0021",
+          "postedDate": "2024-01-22T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 21 title",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/DOT-OST-2024-0021"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0022",
+          "postedDate": "2024-01-23T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 22 title",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/DOT-OST-2024-0022"
+        },
+        {
+          "agencyId": "DOT",
+          "documentType": "Notice",
+          "id": "DOT-OST-2024-0023",
+          "postedDate": "2024-01-24T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 23 title",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/DOT-OST-2024-0023"
+        },
+        {
+          "agencyId": "DOT",
+          "id": "DOT-OST-2024-0024",
+          "postedDate": "2024-01-25T00:00:00Z",
+          "source": "regulations-gov",
+          "title": "Item 24 title",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/DOT-OST-2024-0024"
+        }
+      ],
+      "total": 30,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "api-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Regulations.gov Search Results",
+      "markdown": "# Regulations.gov Search Results\n\n- **Returned**: 7 of 1234\n\n## Items\n\n| ID | Type | Agency | Title | Posted |\n| --- | --- | --- | --- | --- |\n| FTC-2023-0007-0001 | Proposed Rule | FTC | Non-Compete Clause Rule | 2023-01-19T05:00:00Z |\n| EPA-HQ-OW-2022-0114 | Rulemaking | EPA | Lead \u0026#124; Copper \\[Rule\\] Improvements | 2023-11-30T12:00:00Z |\n| FDA-2022-N-0001-0042 | Public Submission | FDA | Comment from Jane Doe | - |\n| - | documents | - | - | - |\n| - | - | - | Self-linked only | - |\n| - | - | - | - | - |\n| SEC-2024-0001-0001 | documents | SEC | SEC-2024-0001-0001 | - |",
+      "links": [
+        "https://www.regulations.gov/document/FTC-2023-0007-0001",
+        "https://www.regulations.gov/docket/EPA-HQ-OW-2022-0114",
+        "https://www.regulations.gov/comment/FDA-2022-N-0001-0042",
+        "https://api.regulations.gov/v4/documents/NO-ID-1",
+        "https://www.regulations.gov/document/SEC-2024-0001-0001"
+      ],
+      "records": [
+        {
+          "agencyId": "FTC",
+          "docketId": "FTC-2023-0007",
+          "documentType": "Proposed Rule",
+          "id": "FTC-2023-0007-0001",
+          "openForComment": false,
+          "postedDate": "2023-01-19T05:00:00Z",
+          "source": "regulations-gov",
+          "title": "Non-Compete Clause Rule",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/FTC-2023-0007-0001"
+        },
+        {
+          "agencyId": "EPA",
+          "documentType": "Rulemaking",
+          "id": "EPA-HQ-OW-2022-0114",
+          "postedDate": "2023-11-30T12:00:00Z",
+          "source": "regulations-gov",
+          "title": "Lead | Copper [Rule] Improvements",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/EPA-HQ-OW-2022-0114"
+        },
+        {
+          "agencyId": "FDA",
+          "documentType": "Public Submission",
+          "id": "FDA-2022-N-0001-0042",
+          "source": "regulations-gov",
+          "title": "Comment from Jane Doe",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/FDA-2022-N-0001-0042"
+        },
+        {
+          "source": "regulations-gov",
+          "type": "documents"
+        },
+        {
+          "source": "regulations-gov",
+          "title": "Self-linked only",
+          "url": "https://api.regulations.gov/v4/documents/NO-ID-1"
+        },
+        {
+          "openForComment": true,
+          "source": "regulations-gov"
+        },
+        {
+          "agencyId": "SEC",
+          "id": "SEC-2024-0001-0001",
+          "source": "regulations-gov",
+          "title": "SEC-2024-0001-0001",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/SEC-2024-0001-0001"
+        }
+      ],
+      "total": 1234,
+      "returned": 7,
+      "truncated": true,
+      "nextCursor": "7"
+    }
+  },
+  {
+    "fixture": "api-list.json",
+    "case": "negative:only-unusable-items",
+    "ok": false
+  },
+  {
+    "fixture": "api-list.json",
+    "case": "negative:list-with-error-key",
+    "ok": false
+  },
+  {
+    "fixture": "api-list.json",
+    "case": "negative:list-status-500",
+    "ok": false
+  },
+  {
+    "fixture": "comment-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FDA-2022-N-0001-0042",
+      "description": "I support this rule. See [attached](#) and https://example.org/notes.",
+      "author": "FDA",
+      "publishedTime": "2022-03-04",
+      "markdown": "# FDA-2022-N-0001-0042\n\n- **ID**: `FDA-2022-N-0001-0042`\n- **Resource Type**: comments\n- **Document Type**: Public Submission\n- **Agency**: FDA\n- **Docket ID**: `FDA-2022-N-0001`\n- **Posted**: 2022-03-04\n\n## Summary\n\nI support this rule. See [attached](#) and https://example.org/notes.\n\n## Attachments\n\n- [PDF](https://downloads.regulations.gov/FDA-2022-N-0001-0042/attachment_1.pdf)\n- [PDF](https://downloads.regulations.gov/FDA-2022-N-0001-0042/attachment_1.pdf)\n- [File](https://www.regulations.gov/FDA-2022-N-0001-0042/attachment_2.docx)\n- [H\\[T\\]M](https://downloads.regulations.gov/FDA-2022-N-0001-0042/%5Bx%5D.htm)",
+      "links": [
+        "https://www.regulations.gov/comment/FDA-2022-N-0001-0042",
+        "https://www.regulations.gov/v4/comments/FDA-2022-N-0001-0042",
+        "https://downloads.regulations.gov/FDA-2022-N-0001-0042/attachment_1.pdf",
+        "https://www.regulations.gov/FDA-2022-N-0001-0042/attachment_2.docx",
+        "https://downloads.regulations.gov/FDA-2022-N-0001-0042/%5Bx%5D.htm"
+      ],
+      "records": [
+        {
+          "abstract": "I support this rule. See [attached](#) and https://example.org/notes.",
+          "agencyId": "FDA",
+          "docketId": "FDA-2022-N-0001",
+          "documentType": "Public Submission",
+          "id": "FDA-2022-N-0001-0042",
+          "postedDate": "2022-03-04",
+          "source": "regulations-gov",
+          "title": "FDA-2022-N-0001-0042",
+          "type": "comments",
+          "url": "https://www.regulations.gov/comment/FDA-2022-N-0001-0042"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Non-Compete Clause Rule",
+      "description": "Notice of proposed rulemaking regarding non-compete clauses.",
+      "author": "FTC",
+      "publishedTime": "2023-01-19T05:00:00Z",
+      "markdown": "# Non-Compete Clause Rule\n\n- **ID**: `FTC-2023-0007-0001`\n- **Resource Type**: documents\n- **Document Type**: Proposed Rule\n- **Agency**: FTC\n- **Docket ID**: `FTC-2023-0007`\n- **Posted**: 2023-01-19T05:00:00Z\n- **Comment End Date**: 2023-04-19T23:59:59Z\n- **Open For Comment**: false\n- **FR Document Number**: `2023-00414`\n- **CFR Part**: 16 CFR Part 910\n\n## Summary\n\nNotice of proposed rulemaking regarding non-compete clauses.\n\n## Attachments\n\n- [PDF](https://downloads.regulations.gov/FTC-2023-0007-0001/content.pdf)",
+      "links": [
+        "https://www.regulations.gov/document/FTC-2023-0007-0001",
+        "https://api.regulations.gov/v4/documents/FTC-2023-0007-0001",
+        "https://downloads.regulations.gov/FTC-2023-0007-0001/content.pdf"
+      ],
+      "records": [
+        {
+          "abstract": "Notice of proposed rulemaking regarding non-compete clauses.",
+          "agencyId": "FTC",
+          "cfrPart": "16 CFR Part 910",
+          "commentEndDate": "2023-04-19T23:59:59Z",
+          "docketId": "FTC-2023-0007",
+          "documentType": "Proposed Rule",
+          "frDocNum": "2023-00414",
+          "id": "FTC-2023-0007-0001",
+          "openForComment": false,
+          "postedDate": "2023-01-19T05:00:00Z",
+          "source": "regulations-gov",
+          "title": "Non-Compete Clause Rule",
+          "type": "documents",
+          "url": "https://www.regulations.gov/document/FTC-2023-0007-0001"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudfront-waf-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-key-missing-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-angular-shell",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Standards of Performance [Oil \u0026 Gas] | Methane",
+      "description": "The EPA is finalizing standards \u0026 guidelines for methane.",
+      "author": "EPA",
+      "publishedTime": "2023-12-02T15:04:05Z",
+      "markdown": "# Standards of Performance \\[Oil \u0026 Gas\\] | Methane\n\n- **ID**: `EPA-HQ-OAR-2021-0317`\n- **Resource Type**: dockets\n- **Document Type**: Rulemaking\n- **Agency**: EPA\n- **Posted**: 2023-12-02T15:04:05Z\n- **Open For Comment**: true\n- **RIN**: `2060-AV16`\n\n## Summary\n\nThe EPA is finalizing standards \u0026 guidelines for methane.",
+      "links": [
+        "https://www.regulations.gov/docket/EPA-HQ-OAR-2021-0317",
+        "https://api.regulations.gov/v4/dockets/EPA-HQ-OAR-2021-0317"
+      ],
+      "records": [
+        {
+          "abstract": "The EPA is finalizing standards \u0026 guidelines for methane.",
+          "agencyId": "EPA",
+          "documentType": "Rulemaking",
+          "id": "EPA-HQ-OAR-2021-0317",
+          "openForComment": true,
+          "postedDate": "2023-12-02T15:04:05Z",
+          "rin": "2060-AV16",
+          "source": "regulations-gov",
+          "title": "Standards of Performance [Oil \u0026 Gas] | Methane",
+          "type": "dockets",
+          "url": "https://www.regulations.gov/docket/EPA-HQ-OAR-2021-0317"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:data-empty-object",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:no-data",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:status-fail-word",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:code-unauthorized",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:detail-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:alert-key",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:errors-array",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:status-code-404",
+    "ok": false
+  },
+  {
+    "fixture": "docket-single.json",
+    "case": "negative:untitled-without-id",
+    "ok": false
+  }
+]

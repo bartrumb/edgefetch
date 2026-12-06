@@ -5757,6 +5757,9 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		if len(rawBytes) == 0 || len(rawBytes) > wave2cLawMaxJSONBytes {
 			return nil, false
 		}
+		if ext.JSONMode == "regulations_gov_json" {
+			return wave2cLawFormatRegulationsDSL(rawBytes, m.origURL)
+		}
 		parsedLaw, okLaw := decodeJSONWithNumbers(rawBytes)
 		if !okLaw || parsedLaw == nil {
 			return nil, false

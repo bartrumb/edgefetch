@@ -62,6 +62,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"research_repo_pack_json", "research-health/research-repo-pack", []string{"default.json", "zenodo-record.json", "zenodo-by-recid.json", "dryad-dataset.json", "dryad-by-keys.json", "osf-node.json", "osf-fallback-url.json", "figshare-fallbacks.json"}, FormatWave3ScholarlyJSONDoc},
 		// DSL v2 batch 20: the four ncaa-espn twin routes inherit one shared spec (P35).
 		{"ncaa_espn_json", "commerce-social/ncaa-espn", []string{"scoreboard.json", "scoreboard-many.json", "standings.json", "standings-no-teams.json", "core-league.json", "core-team.json", "ncaa-cas-entity.json"}, FormatWave2UpgradedJSONDoc},
+		// DSL v2 batch 20: the four regulations-gov twin routes share one spec (wave2c law jsonMode).
+		{"regulations_gov_json", "public-records/regulations-gov", []string{"default.json", "docket-single.json", "comment-single.json", "api-document-scalars.json", "api-list.json", "api-list-many.json", "api-list-empty.json"}, legacyJSONModeViaTwinForTest},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

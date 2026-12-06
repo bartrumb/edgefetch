@@ -113,7 +113,7 @@ func IsWave2dDevJSONMode(mode string) bool {
 		"libraries_io_json",
 		"anaconda_json", // runs the lang-registry-pack api.anaconda.org dslV2 route (PRIMITIVES-RFC P9)
 		"snapcraft_json",
-		"aur_json",
+		"aur_json",    // runs the os-package-pack aur.archlinux.org dslV2 route (DSL v2 batch 16)
 		"winget_json", // runs the os-package-pack api.winget.run dslV2 route (PRIMITIVES-RFC P9)
 		"repology_json",
 		"mcp_registry_json",
@@ -149,6 +149,9 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 	case "smithery_registry_json":
 		// DSL v2 batch 15: the three Smithery routes share one spec; records keep untrusted=true and remotes[].
 		return formatAdapterDSLV2CompanionJSON("mcp-directories", payload, origURL)
+	case "aur_json":
+		// DSL v2 batch 16: `formatDate` layout table (epoch s/ms auto-detect, 2000..2100 window) and `urlEncode` path.
+		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "aur.archlinux.org", payload, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
@@ -164,8 +167,6 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 		doc, handled = wave2dDevFormatLibrariesIOJSON(parsed, origURL)
 	case "snapcraft_json":
 		doc, handled = wave2dDevFormatSnapcraftJSON(parsed, origURL)
-	case "aur_json":
-		doc, handled = wave2dDevFormatAURJSON(parsed, origURL)
 	case "repology_json":
 		doc, handled = wave2dDevFormatRepologyJSON(parsed, origURL)
 	case "openapi_postman_json":
@@ -373,21 +374,6 @@ func wave2dDevNormalizeDate(raw string) string {
 		}
 	}
 	return ""
-}
-
-func wave2dDevUnixToISO(v any) string {
-	f, ok := jsonValueToFloat(v)
-	if !ok || f <= 0 {
-		return ""
-	}
-	sec := int64(f)
-	if sec > 10_000_000_000 {
-		sec = sec / 1000
-	}
-	if sec < 946684800 || sec > 4102444800 {
-		return ""
-	}
-	return time.Unix(sec, 0).UTC().Format(time.RFC3339)
 }
 
 func wave2dDevLooksLikeVersion(v string) bool {
@@ -1360,128 +1346,6 @@ func wave2dDevFormatSnapcraftJSON(parsed any, origURL string) (*DeclarativeForma
 		Author:        publisher,
 		PublishedTime: pubDate,
 		Markdown:      strings.Join(blocks, "\n\n"),
-		Records:       recs,
-		Total:         wave2dDevIntPtr(total),
-		Returned:      wave2dDevIntPtr(len(recs)),
-		Truncated:     wave2dDevBoolPtr(truncated),
-	}, true
-}
-
-func wave2dDevFormatAURJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
-		return nil, false
-	}
-	if strings.EqualFold(wave2dDevPlain(obj["type"], 32), "error") {
-		return nil, false
-	}
-	results, okR := obj["results"].([]any)
-	if !okR || len(results) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	var primaryTitle, primaryDesc, primaryAuthor, primaryPub string
-
-	for _, el := range results {
-		if len(recs) >= wave2dDevMaxRecords {
-			break
-		}
-		m, okM := el.(map[string]any)
-		if !okM {
-			continue
-		}
-		name := wave2dDevPlain(m["Name"], 160)
-		ver := wave2dDevPlain(m["Version"], 64)
-		if name == "" {
-			continue
-		}
-		desc := wave2dDevPlain(m["Description"], 600)
-		pkgURL := wave2dDevValidHTTPS(wave2dDevPlain(m["URL"], 400))
-		aurURL := "https://aur.archlinux.org/packages/" + url.PathEscape(name)
-		maintainer := wave2dDevPlain(m["Maintainer"], 120)
-		licenses := wave2dDevStringSlice(m["License"], 6)
-		deps := wave2dDevStringSlice(m["Depends"], 12)
-		lastMod := wave2dDevUnixToISO(m["LastModified"])
-
-		if primaryTitle == "" {
-			primaryTitle = name
-			if ver != "" {
-				primaryTitle += " " + ver
-			}
-			primaryTitle += " (AUR)"
-			primaryDesc = desc
-			primaryAuthor = maintainer
-			primaryPub = lastMod
-		}
-		if pkgURL != "" {
-			links = append(links, pkgURL)
-		}
-		links = append(links, aurURL)
-
-		rec := map[string]any{
-			"source":    "os-package-pack",
-			"ecosystem": "aur",
-			"name":      name,
-			"version":   ver,
-			"url":       aurURL,
-		}
-		if maintainer != "" {
-			rec["maintainer"] = maintainer
-		}
-		if len(licenses) > 0 {
-			rec["licenses"] = licenses
-		}
-		if len(deps) > 0 {
-			rec["depends"] = deps
-		}
-		if votes, okV := jsonValueToFloat(m["NumVotes"]); okV && votes >= 0 {
-			rec["votes"] = int(votes)
-		}
-		if lastMod != "" {
-			rec["publishedAt"] = lastMod
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{name, wave2dDevFirstNonEmpty(ver, "-"), wave2dDevFirstNonEmpty(maintainer, "-"), wave2dDevFirstNonEmpty(strings.Join(licenses, ", "), "-")})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(primaryTitle))
-	if len(recs) == 1 {
-		r0 := recs[0]
-		var bullets []string
-		bullets = append(bullets, "- **Ecosystem**: Arch Linux AUR")
-		if v := wave2dDevPlain(r0["version"], 64); v != "" {
-			bullets = append(bullets, "- **Version**: `"+v+"`")
-		}
-		if primaryAuthor != "" {
-			bullets = append(bullets, "- **Maintainer**: "+escapeDeclMarkdownBrackets(primaryAuthor))
-		}
-		if primaryPub != "" {
-			bullets = append(bullets, "- **Last Modified**: "+primaryPub)
-		}
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-		if primaryDesc != "" {
-			blocks = append(blocks, primaryDesc)
-		}
-	} else {
-		blocks = append(blocks, formatDeclarativeGFMTable([]string{"Package", "Version", "Maintainer", "Licenses"}, rows))
-	}
-
-	total := len(results)
-	truncated := total > len(recs)
-	return &DeclarativeFormattedDoc{
-		Title:         primaryTitle,
-		Description:   sliceRunesMax(primaryDesc, 300),
-		Author:        primaryAuthor,
-		PublishedTime: primaryPub,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
 		Records:       recs,
 		Total:         wave2dDevIntPtr(total),
 		Returned:      wave2dDevIntPtr(len(recs)),

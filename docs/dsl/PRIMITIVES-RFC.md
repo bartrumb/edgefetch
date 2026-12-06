@@ -1322,6 +1322,19 @@ Throwaway differential (not committed): 20,000 synthetic payloads across the thr
 - **(c) Employment cap granularity** (not hit by the generator; pinned by a hand case): legacy checks its 10-row cap per affiliation group, so a group with several summaries crossing the cap can emit up to 9 + group-size rows. The DSL emits exactly 10. Real ORCID groups almost always hold one summary.
 - Residual link canonicalization (`SanitizeSchemaHTTPSURL` lower-cases hosts and percent-encodes) and UTF-16 vs rune truncation of astral characters in cells are the batch 15 classes; the generator did not produce a case.
 
+**Migrated: `spotify_api_json`.** The `commerce-social/spotify-web-api` `api.spotify.com/v1/` twin route is pure-data `dsl: 2` (the `/oembed` route already was). No primitive was added or extended. Goldens come from three synthetic fixtures (track with deduped and capped artists, show with a long Markdown-looking description, episode with a `"3,725,500"` string duration and a `javascript:` URL); `TestDSLV2MigrationGolden` is byte-identical. The legacy mode name dispatches to the route by host; `wave3MediaFormatSpotifyAPIJSON` is deleted. Distinct Go entry points: 468 → 467; pure-data share 44.78% (ratchet 44.6 → 44.7).
+
+- **Error guard:** `guard.rejectWhen` mirrors `wave3MediaJSONErrOpts`: the shared error keys (numbers count when non-zero), status codes ≥ 400, `success` false or numerically 0, `status` false or `"false"` (EqualFold, so `ſ` folds to `s`), TMDB `status_code` 6 / 7 / 34 after `int()` truncation (`[6, 8)` or `[34, 35)`), and `rest_` codes. The "short envelope whose message says *not found*" check reads `message` / `status_message` / `detail` / `description` through `plainField` (240), as legacy did. Guards cannot read vars, so two `when` vars hold the result (`lenLte 5` on the root plus 14 `contains` leaves each) and `requireVars` rejects when either is blank.
+- **Artists** are a P4 `each` over string elements or objects' `name` (`dedupe`, `limit: 8`). The joined value feeds a `recordTypes` `array` (`sep: "\n"`) and, re-joined with `", "`, the bullet and the author fallback.
+- **Duration** reproduces `fmt.Sprintf("%d:%02d", sec/60, sec%60)` of `int(ms / 1000)` with existing steps: legacy's number parsing (`$` and `,` stripped) is two `regex` replaces; `math div`, a regex truncation to whole seconds, and `math div` / `mul` / `sub` give minutes and the remainder; a regex zero-pads it. No `formatDuration` change was needed: its `clock` style rounds and splits hours, which legacy does not.
+
+Throwaway differential: 20,000 synthetic payloads (all three paths, scalar / array / object field shapes, string and float durations, guard keys with numbers, `"false"`, `falſe`, entity-encoded messages). 862 mismatches (4.3%) on the full generator, all in these classes:
+
+- **(a) Dangerous-scheme values**: as above (title, author, publisher, artists, description).
+- **(b) Entity in the H1**: as above.
+- **(c) URLs with interior spaces** (196 when the generator includes them): legacy percent-encodes `https://open.spotify.com/a b` to `a%20b`; `resolveUrl` drops the URL. Stricter direction; the Spotify API never returns such URLs. Upper-case hosts likewise stay upper-case in the DSL where legacy lower-cased them (no generator case after the fixture was made lower-case).
+- **(d) Durations of 10^15 seconds or more** (45 with the dangerous inputs removed, the only class left): the DSL omits the bullet where legacy's `int()` overflowed into a negative `M:SS`. This is the int-overflow omission class.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

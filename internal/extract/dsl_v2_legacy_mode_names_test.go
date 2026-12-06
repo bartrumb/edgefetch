@@ -41,6 +41,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"aur_json", "developer/os-package-pack", []string{"aur-info-multi.json", "aur-info-single.json"}, FormatWave2dDevJSONDoc},
 		// DSL v2 batch 17: both ORCID twin routes (pub.orcid.org record/person and orcid.org) share one spec.
 		{"orcid_json", "research-health/orcid", []string{"record-rich.json", "record-given-family.json", "person-root.json", "id-only.json"}, FormatWave3ScholarlyJSONDoc},
+		// DSL v2 batch 17: the api.spotify.com route (the oEmbed route was already dslV2).
+		{"spotify_api_json", "commerce-social/spotify-web-api", []string{"api-track.json", "api-show.json", "api-episode.json"}, FormatWave3MediaLyricsJSONDoc},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

@@ -96,8 +96,9 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// smithery_registry_json to dslV2 twin routes (472 -> 470).
 	// DSL v2 batch 16 (formatDate layout table and range bounds) moved aur_json to dslV2 routes (470 -> 469).
 	// DSL v2 batch 17 moved orcid_json (both ORCID twin routes) to dslV2 routes (469 -> 468).
-	if rep1.Summary.DistinctEntryPoints.Total < 468 {
-		t.Fatalf("expected >= 468 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 17 moved spotify_api_json (the api.spotify.com route) to a dslV2 route (468 -> 467).
+	if rep1.Summary.DistinctEntryPoints.Total < 467 {
+		t.Fatalf("expected >= 467 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

@@ -1,0 +1,11 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/nomination/118/12?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/nomination/118/12?format=json",
+  "mockPayload": "{\"nomination\": {\"number\": \"12\", \"receivedDate\": \"nope\"}}",
+  "expectTitleIncludes": "Nomination 12",
+  "expectMarkdownIncludes": [
+    "# Nomination 12"
+  ]
+}

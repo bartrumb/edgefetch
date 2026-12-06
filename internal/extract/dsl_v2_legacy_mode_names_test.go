@@ -20,8 +20,12 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		format           formatFn
 	}{
 		{"apple_podcast_lookup_json", "commerce-social/podcasts-apple-lookup", []string{"default.json", "multi.json"}, FormatWave2dMediaVideoJSONDoc},
+		{"rumble_odysee_json", "commerce-social/rumble-odysee", []string{"default.json", "oembed-full.json", "oembed-sparse.json", "claim-search.json", "claim-value.json", "claim-fallthrough.json", "claim-to-oembed.json"}, FormatWave2dMediaVideoJSONDoc}, // DSL v2 batch 21
+		{"twitch_kick_json", "commerce-social/twitch-kick", []string{"default.json", "kick-sparse.json", "kick-bio.json", "helix-user.json", "helix-streams.json", "helix-title-only.json", "kick-public.json"}, FormatWave2dMediaVideoJSONDoc},               // DSL v2 batch 21
+		{"usitc_hts_json", "public-records/usitc-hts", []string{"default.json", "export-range.json", "export-heading.json", "data-truncated.json", "hts-key.json"}, FormatWave3TradeJSONDoc},                                                                  // DSL v2 batch 21
 		{"bgp_asn_ripe_json", "developer/bgp-asn", []string{"default.json", "prefixes.json"}, FormatWave3SecurityIntelJSONDoc},
 		{"coverart_archive_json", "commerce-social/musicbrainz-coverart", []string{"default.json", "multi.json"}, FormatWave3MediaLyricsJSONDoc},
+		{"lastfm_json", "commerce-social/setlist-lastfm", []string{"lastfm-artist.json", "lastfm-track.json", "lastfm-album.json"}, FormatWave3MediaLyricsJSONDoc}, // DSL v2 batch 21
 		{"nsf_awards_json", "research-health/nsf-awards", []string{"default.json", "awards-list.json", "award-single-parts.json"}, FormatWave3ScholarlyJSONDoc},
 		{"confluence_public", "developer/confluence-public", []string{"api-v2-page.json", "rest-storage-body.json"}, formatWave2aJSONModeForTest},
 		{"puppet_forge_json", "developer/ansible-puppet-forge", []string{"forgeapi-module.json", "forgeapi-sparse.json"}, FormatWave3DevInfraJSONDoc},
@@ -31,7 +35,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		// P5: only the NWIS IV branch moved to dslV2; the OGC API shapes stay on the Go mode (covered in wave2c_science_test.go).
 		{"usgs_water_json", "research-health/usgs-water", []string{"default.json", "nwis-site-multi.json", "nwis-truncated.json"}, FormatWave2cScienceJSONDoc},
 		// P5: only appdetails moved to dslV2; appreviews and ISteamNews stay on the Go mode.
-		{"steam_store_json", "commerce-social/steam-store", []string{"default.json", "appdetails-api-free.json", "appdetails-computed-price.json"}, FormatWave3MediaLyricsJSONDoc},
+		{"steam_store_json", "commerce-social/steam-store", []string{"default.json", "appdetails-api-free.json", "appdetails-computed-price.json", "appreviews.json", "appreviews-summary-only.json", "news.json"}, FormatWave3MediaLyricsJSONDoc}, // + DSL v2 batch 21
 		// P9 version ordering / pagination.totalOnly: each mode dispatches to the adapter's dslV2 route for its API host.
 		{"anaconda_json", "developer/lang-registry-pack", []string{"anaconda-api.json", "anaconda-page.json", "anaconda-prerelease-only.json", "anaconda-no-versions.json"}, FormatWave2dDevJSONDoc},
 		{"winget_json", "developer/os-package-pack", []string{"winget-api.json", "winget-run-prerelease-only.json", "winget-version-field.json"}, FormatWave2dDevJSONDoc},
@@ -64,6 +68,10 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"ncaa_espn_json", "commerce-social/ncaa-espn", []string{"scoreboard.json", "scoreboard-many.json", "standings.json", "standings-no-teams.json", "core-league.json", "core-team.json", "ncaa-cas-entity.json"}, FormatWave2UpgradedJSONDoc},
 		// DSL v2 batch 20: the four regulations-gov twin routes share one spec (wave2c law jsonMode).
 		{"regulations_gov_json", "public-records/regulations-gov", []string{"default.json", "docket-single.json", "comment-single.json", "api-document-scalars.json", "api-list.json", "api-list-many.json", "api-list-empty.json"}, legacyJSONModeViaTwinForTest},
+		// DSL v2 batch 21: the nine congress-gov twin routes inherit one shared spec (P35, wave2c law jsonMode).
+		{"congress_gov_json", "public-records/congress-gov", []string{"default.json", "bill-senate-fallbacks.json", "bills-list.json", "bills-empty.json", "amendment.json", "member.json", "nomination.json", "committee.json", "summaries.json"}, legacyJSONModeViaTwinForTest},
+		// DSL v2 batch 21: the three courtlistener twin routes (REST v4, opinion and docket pages) share one spec.
+		{"courtlistener_v4_json", "public-records/courtlistener", []string{"default.json", "api-court.json", "cluster-citations.json", "docket.json", "opinion-html.json", "opinion-plain.json", "person.json", "search-list.json", "search-empty.json"}, legacyJSONModeViaTwinForTest},
 		// DSL v2 batch 20: the four small-search twin routes (Nosto, Findify, Searchanise, Doofinder) share one spec.
 		{"small_search", "commerce-social/small-search", []string{"default.json", "nosto-search.json", "nosto-data-products.json", "nosto-empty-query.json", "findify-search.json", "searchanise-no-query.json", "doofinder-search.json", "doofinder-v6-many.json"}, formatWave2aJSONModeForTest},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},

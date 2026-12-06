@@ -1,0 +1,12 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.congress.gov/bill/118th-congress/house-resolution/1",
+  "expectedFetchUrl": "https://api.congress.gov/v3/bill/118/hres/1?format=json",
+  "mockPayload": "{\"bill\": {\"congress\": 118, \"type\": \"HRES\", \"number\": \"1\", \"title\": \"Electing officers of the House of Representatives\", \"originChamber\": \"House\", \"introducedDate\": \"2023-03-05\", \"updateDate\": \"2024-01-10T12:00:00Z\", \"legislationUrl\": \"https://www.congress.gov/bill/118th-congress/house-resolution/1\", \"sponsors\": [{\"fullName\": \"Rep. Example HRES [D-NY-1]\"}], \"latestAction\": {\"actionDate\": \"2023-04-01\", \"text\": \"Referred to the Committee on Rules.\"}, \"cosponsors\": {\"count\": 2}, \"actions\": {\"count\": 3}}}",
+  "expectTitleIncludes": "Electing officers of the House of Representatives",
+  "expectMarkdownIncludes": [
+    "HRES 1",
+    "Referred to the Committee on Rules."
+  ]
+}

@@ -300,6 +300,11 @@ func FormatWave3TradeJSONDoc(mode string, raw []byte, params map[string]string, 
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	if mode == "usitc_hts_json" {
+		// Migrated to the usitc-hts adapter's shared dslV2 spec (DSL v2 batch 21). The mode name stays so packs and
+		// manifests that still say `uses: legacy/usitc_hts_json` keep validating.
+		return formatAdapterDSLV2CompanionJSON("usitc-hts", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -308,8 +313,6 @@ func FormatWave3TradeJSONDoc(mode string, raw []byte, params map[string]string, 
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "usitc_hts_json":
-		doc, handled = wave3TradeFormatUSITCHTSJSON(parsed, origURL)
 	case "cbp_cross_json":
 		doc, handled = wave3TradeFormatCBPCrossJSON(parsed, origURL)
 	case "trade_gov_csl_json":
@@ -613,175 +616,7 @@ func wave3TradeExtractLinksFromHTML(rawHTML, baseURL string, maxLinks int) []str
 	return out
 }
 
-// ── #271 USITC HTS JSON & HTML ──────────────────────────────────────────────────────────────────
-
-func wave3TradeFormatUSITCHTSJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var items []any
-	switch pv := parsed.(type) {
-	case []any:
-		items = pv
-	case map[string]any:
-		if waveCommonIsJSONError(pv, &wave3TradeJSONErrOpts) {
-			return nil, false
-		}
-		for _, k := range []string{"results", "items", "hts", "data"} {
-			if arr, ok := pv[k].([]any); ok && len(arr) > 0 {
-				items = arr
-				break
-			}
-		}
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	for _, it := range items {
-		if len(recs) >= wave3TradeMaxRecords {
-			break
-		}
-		m, ok := it.(map[string]any)
-		if !ok {
-			continue
-		}
-		htsno := wave3TradePlain(m["htsno"], 32)
-		desc := wave3TradePlain(m["description"], 240)
-		if htsno == "" && desc == "" {
-			continue
-		}
-		indent := wave3TradePlain(m["indent"], 8)
-		general := wave3TradePlain(m["general"], 80)
-		special := wave3TradePlain(m["special"], 140)
-		other := wave3TradePlain(m["other"], 80)
-		addDuties := wave3TradeFirstNonEmpty(
-			wave3TradePlain(m["additionalDuties"], 120),
-			wave3TradePlain(m["addiitionalDuties"], 120),
-		)
-
-		var units []string
-		if uArr, okU := m["units"].([]any); okU {
-			for _, uv := range uArr {
-				if us := wave3TradePlain(uv, 24); us != "" {
-					units = append(units, us)
-				}
-			}
-		}
-
-		var footnoteStrs []string
-		if fnArr, okF := m["footnotes"].([]any); okF {
-			for _, fv := range fnArr {
-				fm, okFM := fv.(map[string]any)
-				if !okFM {
-					continue
-				}
-				val := wave3TradePlain(fm["value"], 160)
-				if val == "" {
-					continue
-				}
-				var cols []string
-				if cArr, okC := fm["columns"].([]any); okC {
-					for _, cv := range cArr {
-						if cs := wave3TradePlain(cv, 24); cs != "" {
-							cols = append(cols, cs)
-						}
-					}
-				}
-				if len(cols) > 0 {
-					footnoteStrs = append(footnoteStrs, strings.Join(cols, "/")+": "+val)
-				} else {
-					footnoteStrs = append(footnoteStrs, val)
-				}
-				if len(footnoteStrs) >= 4 {
-					break
-				}
-			}
-		}
-		footnotesJoined := strings.Join(footnoteStrs, "; ")
-		if addDuties != "" {
-			if footnotesJoined != "" {
-				footnotesJoined += "; Additional: " + addDuties
-			} else {
-				footnotesJoined = "Additional: " + addDuties
-			}
-		}
-
-		rec := map[string]any{
-			"source":      "usitc-hts",
-			"htsno":       htsno,
-			"description": desc,
-		}
-		if indent != "" {
-			rec["indent"] = indent
-		}
-		if len(units) > 0 {
-			rec["units"] = units
-		}
-		if general != "" {
-			rec["general"] = general
-		}
-		if special != "" {
-			rec["special"] = special
-		}
-		if other != "" {
-			rec["other"] = other
-		}
-		if footnotesJoined != "" {
-			rec["footnotes"] = footnotesJoined
-		}
-		if addDuties != "" {
-			rec["additionalDuties"] = addDuties
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave3TradeFirstNonEmpty(htsno, "-"),
-			wave3TradeFirstNonEmpty(desc, "-"),
-			wave3TradeFirstNonEmpty(general, "-"),
-			wave3TradeFirstNonEmpty(special, "-"),
-			wave3TradeFirstNonEmpty(other, "-"),
-			wave3TradeFirstNonEmpty(footnotesJoined, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "USITC Harmonized Tariff Schedule"
-	if u, err := url.Parse(origURL); err == nil {
-		if kw := SanitizeSchemaPlainField(u.Query().Get("keyword"), 80); kw != "" {
-			title = fmt.Sprintf("USITC HTS Search: %s", kw)
-		} else if from := SanitizeSchemaPlainField(u.Query().Get("from"), 32); from != "" {
-			to := SanitizeSchemaPlainField(u.Query().Get("to"), 32)
-			if to != "" && to != from {
-				title = fmt.Sprintf("USITC HTS Range: %s to %s", from, to)
-			} else {
-				title = fmt.Sprintf("USITC HTS Heading: %s", from)
-			}
-		}
-	}
-
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d tariff lines", len(recs), len(items)),
-		"## Tariff Lines\n\n" + formatDeclarativeGFMTable(
-			[]string{"HTS No.", "Description", "General", "Special", "Other", "Footnotes / Sec. 301"},
-			rows,
-		),
-	}
-	truncated := len(items) > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Records:   recs,
-		Total:     wave3TradeIntPtr(len(items)),
-		Returned:  wave3TradeIntPtr(len(recs)),
-		Truncated: wave3TradeBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
+// ── #271 USITC HTS HTML (JSON: usitc-hts dslV2) ───────────────────────────────────────────────────────────
 
 func wave3TradeExtractUSITCHTSHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3TradeMaxHTMLBytes)

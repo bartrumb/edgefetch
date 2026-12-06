@@ -1,0 +1,14 @@
+{
+  "adapterId": "courtlistener",
+  "mode": "twin",
+  "inputUrl": "https://www.courtlistener.com/api/rest/v4/clusters/2812209/",
+  "expectedFetchUrl": "https://www.courtlistener.com/api/rest/v4/clusters/2812209/",
+  "mockPayload": "{\"id\": 2812209, \"case_name\": \"\", \"case_name_full\": \"Obergefell v. Hodges | et al. [2015]\", \"date_filed\": \"2015-06-26T00:00:00Z\", \"citations\": [\"135 S. Ct. 2584\", {\"volume\": 576, \"reporter\": \"U.S.\", \"page\": \"644\"}, {\"volume\": \"\", \"reporter\": \"\", \"page\": \"\"}, {\"volume\": 192, \"reporter\": \"L. Ed. 2d\", \"page\": 609}, 7, \"2015 U.S. LEXIS 4250\", \"x1\", \"x2\", \"x3\"], \"citation_count\": 312.9, \"judges\": \"\", \"assigned_to_str\": \"Kennedy\", \"syllabus\": \"<p>The <i>Fourteenth Amendment</i> requires a State to license a marriage.</p><p>See <a href=\\\"/opinion/1/x/\\\">prior</a>.</p>\", \"absolute_url\": \"/opinion/2812209/obergefell-v-hodges/\"}",
+  "expectTitleIncludes": "Obergefell v. Hodges",
+  "expectMarkdownIncludes": [
+    "**Citations**: 135 S. Ct. 2584; 576 U.S. 644",
+    "**Citation Count**: 312",
+    "## Syllabus",
+    "**Assigned To**: Kennedy"
+  ]
+}

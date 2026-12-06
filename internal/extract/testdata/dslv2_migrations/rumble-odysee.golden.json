@@ -1,0 +1,379 @@
+[
+  {
+    "fixture": "claim-fallthrough.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "From value",
+      "markdown": "# From value",
+      "records": [
+        {
+          "source": "rumble-odysee",
+          "title": "From value"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "claim-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Odysee Claims",
+      "markdown": "# Odysee Claims\n\n| Title | Released | URL |\n| --- | --- | --- |\n| fallback-name | - | https://odysee.com/@x/y |\n| Millis | 2023-11-14T22:13:20Z | - |\n| Old | - | - |\n| Episode 0 \\| part [b] | 2023-11-14T22:13:20Z | https://odysee.com/@chan#1/claim-0#0 |\n| Episode 1 \\| part [b] | 2023-11-15T22:13:20Z | https://odysee.com/@chan#1/claim-1#1 |\n| Episode 2 \\| part [b] | 2023-11-16T22:13:20Z | https://odysee.com/@chan#1/claim-2#2 |\n| Episode 3 \\| part [b] | 2023-11-17T22:13:20Z | https://odysee.com/@chan#1/claim-3#3 |\n| Episode 4 \\| part [b] | 2023-11-18T22:13:20Z | https://odysee.com/@chan#1/claim-4#4 |\n| Episode 5 \\| part [b] | 2023-11-19T22:13:20Z | https://odysee.com/@chan#1/claim-5#5 |\n| Episode 6 \\| part [b] | 2023-11-20T22:13:20Z | https://odysee.com/@chan#1/claim-6#6 |\n| Episode 7 \\| part [b] | 2023-11-21T22:13:20Z | https://odysee.com/@chan#1/claim-7#7 |\n| Episode 8 \\| part [b] | 2023-11-22T22:13:20Z | https://odysee.com/@chan#1/claim-8#8 |\n| Episode 9 \\| part [b] | 2023-11-23T22:13:20Z | https://odysee.com/@chan#1/claim-9#9 |\n| Episode 10 \\| part [b] | 2023-11-24T22:13:20Z | https://odysee.com/@chan#1/claim-10#10 |\n| Episode 11 \\| part [b] | 2023-11-25T22:13:20Z | https://odysee.com/@chan#1/claim-11#11 |\n| Episode 12 \\| part [b] | 2023-11-26T22:13:20Z | https://odysee.com/@chan#1/claim-12#12 |\n| Episode 13 \\| part [b] | 2023-11-27T22:13:20Z | https://odysee.com/@chan#1/claim-13#13 |\n| Episode 14 \\| part [b] | 2023-11-28T22:13:20Z | https://odysee.com/@chan#1/claim-14#14 |\n| Episode 15 \\| part [b] | 2023-11-29T22:13:20Z | https://odysee.com/@chan#1/claim-15#15 |\n| Episode 16 \\| part [b] | 2023-11-30T22:13:20Z | https://odysee.com/@chan#1/claim-16#16 |\n| Episode 17 \\| part [b] | 2023-12-01T22:13:20Z | https://odysee.com/@chan#1/claim-17#17 |\n| Episode 18 \\| part [b] | 2023-12-02T22:13:20Z | https://odysee.com/@chan#1/claim-18#18 |\n| Episode 19 \\| part [b] | 2023-12-03T22:13:20Z | https://odysee.com/@chan#1/claim-19#19 |\n| Episode 20 \\| part [b] | 2023-12-04T22:13:20Z | https://odysee.com/@chan#1/claim-20#20 |\n| Episode 21 \\| part [b] | 2023-12-05T22:13:20Z | https://odysee.com/@chan#1/claim-21#21 |",
+      "links": [
+        "https://odysee.com/@x/y",
+        "https://odysee.com/@chan#1/claim-0%230",
+        "https://odysee.com/@chan#1/claim-1%231",
+        "https://odysee.com/@chan#1/claim-2%232",
+        "https://odysee.com/@chan#1/claim-3%233",
+        "https://odysee.com/@chan#1/claim-4%234",
+        "https://odysee.com/@chan#1/claim-5%235",
+        "https://odysee.com/@chan#1/claim-6%236",
+        "https://odysee.com/@chan#1/claim-7%237",
+        "https://odysee.com/@chan#1/claim-8%238",
+        "https://odysee.com/@chan#1/claim-9%239",
+        "https://odysee.com/@chan#1/claim-10%2310",
+        "https://odysee.com/@chan#1/claim-11%2311",
+        "https://odysee.com/@chan#1/claim-12%2312",
+        "https://odysee.com/@chan#1/claim-13%2313",
+        "https://odysee.com/@chan#1/claim-14%2314",
+        "https://odysee.com/@chan#1/claim-15%2315",
+        "https://odysee.com/@chan#1/claim-16%2316",
+        "https://odysee.com/@chan#1/claim-17%2317",
+        "https://odysee.com/@chan#1/claim-18%2318",
+        "https://odysee.com/@chan#1/claim-19%2319",
+        "https://odysee.com/@chan#1/claim-20%2320",
+        "https://odysee.com/@chan#1/claim-21%2321"
+      ],
+      "records": [
+        {
+          "source": "rumble-odysee",
+          "title": "fallback-name",
+          "url": "https://odysee.com/@x/y"
+        },
+        {
+          "publishedAt": "2023-11-14T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Millis"
+        },
+        {
+          "source": "rumble-odysee",
+          "title": "Old"
+        },
+        {
+          "claimId": "abc000",
+          "publishedAt": "2023-11-14T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 0 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-0#0"
+        },
+        {
+          "claimId": "abc001",
+          "publishedAt": "2023-11-15T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 1 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-1#1"
+        },
+        {
+          "claimId": "abc002",
+          "publishedAt": "2023-11-16T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 2 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-2#2"
+        },
+        {
+          "claimId": "abc003",
+          "publishedAt": "2023-11-17T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 3 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-3#3"
+        },
+        {
+          "claimId": "abc004",
+          "publishedAt": "2023-11-18T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 4 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-4#4"
+        },
+        {
+          "claimId": "abc005",
+          "publishedAt": "2023-11-19T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 5 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-5#5"
+        },
+        {
+          "claimId": "abc006",
+          "publishedAt": "2023-11-20T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 6 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-6#6"
+        },
+        {
+          "claimId": "abc007",
+          "publishedAt": "2023-11-21T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 7 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-7#7"
+        },
+        {
+          "claimId": "abc008",
+          "publishedAt": "2023-11-22T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 8 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-8#8"
+        },
+        {
+          "claimId": "abc009",
+          "publishedAt": "2023-11-23T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 9 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-9#9"
+        },
+        {
+          "claimId": "abc010",
+          "publishedAt": "2023-11-24T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 10 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-10#10"
+        },
+        {
+          "claimId": "abc011",
+          "publishedAt": "2023-11-25T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 11 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-11#11"
+        },
+        {
+          "claimId": "abc012",
+          "publishedAt": "2023-11-26T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 12 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-12#12"
+        },
+        {
+          "claimId": "abc013",
+          "publishedAt": "2023-11-27T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 13 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-13#13"
+        },
+        {
+          "claimId": "abc014",
+          "publishedAt": "2023-11-28T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 14 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-14#14"
+        },
+        {
+          "claimId": "abc015",
+          "publishedAt": "2023-11-29T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 15 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-15#15"
+        },
+        {
+          "claimId": "abc016",
+          "publishedAt": "2023-11-30T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 16 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-16#16"
+        },
+        {
+          "claimId": "abc017",
+          "publishedAt": "2023-12-01T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 17 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-17#17"
+        },
+        {
+          "claimId": "abc018",
+          "publishedAt": "2023-12-02T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 18 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-18#18"
+        },
+        {
+          "claimId": "abc019",
+          "publishedAt": "2023-12-03T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 19 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-19#19"
+        },
+        {
+          "claimId": "abc020",
+          "publishedAt": "2023-12-04T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 20 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-20#20"
+        },
+        {
+          "claimId": "abc021",
+          "publishedAt": "2023-12-05T22:13:20Z",
+          "source": "rumble-odysee",
+          "title": "Episode 21 | part [b]",
+          "url": "https://odysee.com/@chan#1/claim-21#21"
+        }
+      ],
+      "total": 32,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "claim-search.json",
+    "case": "negative:items-unusable-no-fallback",
+    "ok": false
+  },
+  {
+    "fixture": "claim-to-oembed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Root oEmbed title",
+      "author": "Root",
+      "markdown": "# Root oEmbed title\n\n- **Channel**: Root",
+      "records": [
+        {
+          "author": "Root",
+          "source": "rumble-odysee",
+          "title": "Root oEmbed title"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "claim-value.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "A stream title",
+      "description": "Line one Line two long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long lo",
+      "publishedTime": "2023-11-14T22:13:20Z",
+      "markdown": "# A stream title\n\n- **Published**: 2023-11-14T22:13:20Z\n\nLine one Line two long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long",
+      "records": [
+        {
+          "source": "rumble-odysee",
+          "title": "A stream title"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "claim-value.json",
+    "case": "negative:value-no-title",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Channel Roundup May 2026",
+      "author": "Odysee",
+      "markdown": "# Channel Roundup May 2026\n\n- **Provider**: Odysee\n- **Channel**: Odysee\n- **Channel URL**: https://odysee.com/@Odysee:8",
+      "links": [
+        "https://odysee.com/@Odysee:8"
+      ],
+      "records": [
+        {
+          "author": "Odysee",
+          "authorUrl": "https://odysee.com/@Odysee:8",
+          "source": "rumble-odysee",
+          "title": "Channel Roundup May 2026"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-oembed-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-403-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "oembed-full.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Weekly [News] | Recap",
+      "author": "Chan Name [HD]",
+      "markdown": "# Weekly \\[News\\] | Recap\n\n- **Provider**: Odysee | Video\n- **Channel**: Chan Name \\[HD\\]\n- **Channel URL**: https://odysee.com/@chan:1",
+      "links": [
+        "https://odysee.com/@chan:1",
+        "https://thumbs.odycdn.com/abc.webp"
+      ],
+      "records": [
+        {
+          "author": "Chan Name [HD]",
+          "authorUrl": "https://odysee.com/@chan:1",
+          "source": "rumble-odysee",
+          "title": "Weekly [News] | Recap"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "oembed-full.json",
+    "case": "negative:no-title",
+    "ok": false
+  },
+  {
+    "fixture": "oembed-full.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "oembed-full.json",
+    "case": "negative:data-status-error",
+    "ok": false
+  },
+  {
+    "fixture": "oembed-sparse.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "12345",
+      "markdown": "# 12345",
+      "records": [
+        {
+          "source": "rumble-odysee",
+          "title": "12345"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

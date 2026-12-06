@@ -1,0 +1,12 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/bill/118/hjres/7?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/bill/118/hjres/7?format=json",
+  "mockPayload": "{\"bill\": {\"congress\": 118, \"type\": \"HJRES\", \"number\": \"7\", \"title\": \"Relating to a national emergency [declared] by the President\", \"introducedDate\": \"\", \"updateDate\": \"2024-03-05T14:15:16Z\", \"legislationUrl\": \"http://www.congress.gov/bill/118th-congress/house-joint-resolution/7\", \"latestAction\": {\"actionDate\": \"2024-02-29\", \"text\": \"Vetoed by President.\"}, \"cosponsors\": {\"count\": \"12\"}, \"actions\": {\"count\": 0}}}",
+  "expectTitleIncludes": "national emergency",
+  "expectMarkdownIncludes": [
+    "**Latest Action**: 2024-02-29 — Vetoed by President.",
+    "**Actions**: 0"
+  ]
+}

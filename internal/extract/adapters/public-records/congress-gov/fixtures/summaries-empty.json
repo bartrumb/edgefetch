@@ -1,0 +1,11 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/summaries?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/summaries?format=json",
+  "mockPayload": "{\"summaries\": []}",
+  "expectTitleIncludes": "Legislative Summaries",
+  "expectMarkdownIncludes": [
+    "# Congress.gov Legislative Summaries"
+  ]
+}

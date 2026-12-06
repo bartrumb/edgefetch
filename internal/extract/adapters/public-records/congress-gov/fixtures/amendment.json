@@ -1,0 +1,18 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/amendment/117/samdt/2137?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/amendment/117/samdt/2137?format=json",
+  "mockPayload": "{\"amendment\": {\"congress\": 117, \"type\": \"samdt\", \"number\": \"2137\", \"purpose\": \"In the nature of a substitute.\", \"description\": \"A longer <i>description</i> of the amendment.\", \"submittedDate\": \"2021-08-01T04:00:00Z\", \"updateDate\": \"2022-02-01\", \"latestAction\": {\"text\": \"Amendment SA 2137 agreed to.\"}, \"legislationUrl\": \"https://www.congress.gov/amendment/117th-congress/senate-amendment/2137\"}}",
+  "expectTitleIncludes": "SAMDT 2137",
+  "expectMarkdownIncludes": [
+    "**Purpose**: In the nature of a substitute.",
+    "A longer description"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "amendment-no-title",
+      "payload": "{\"amendment\": {\"congress\": 117, \"description\": \"only a description\"}}"
+    }
+  ]
+}

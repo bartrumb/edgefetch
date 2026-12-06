@@ -1,0 +1,27 @@
+{
+  "adapterId": "usitc-hts",
+  "mode": "twin",
+  "inputUrl": "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8714.99&format=JSON&styles=false",
+  "expectedFetchUrl": "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8714.99&format=JSON&styles=false",
+  "mockPayload": "{\"results\": [{\"htsno\": \"8712.00.15.00\", \"indent\": 1, \"description\": \"Bicycles [racing] | road\", \"general\": \"11%\", \"special\": \"Free (A+,AU)\", \"other\": \"30%\", \"units\": [\"No.\", \"\", 5, null, {\"x\": 1}], \"footnotes\": [{\"columns\": [\"general\", \"\", \"other\"], \"value\": \"See 9903.88.15.\"}, \"skip\", {\"value\": \"  \"}, {\"columns\": [], \"value\": \"No columns\"}, {\"columns\": \"bad\", \"value\": \"Bad columns\"}, {\"value\": \"Fourth\"}, {\"value\": \"Fifth dropped\"}], \"additionalDuties\": \"See 9903.88.03\"}, {\"htsno\": \"\", \"description\": \"Description only\", \"addiitionalDuties\": \"Typo key duty\"}, {\"htsno\": 8714.1, \"description\": null}, {\"indent\": \"0\"}, 7]}",
+  "expectTitleIncludes": "USITC HTS Range: 8712.00 to 8714.99",
+  "expectMarkdownIncludes": [
+    "## Tariff Lines",
+    "| HTS No. | Description |",
+    "Additional: See 9903.88.03"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "all-unusable",
+      "payload": "{\"results\": [{\"indent\": 1}, 3]}"
+    },
+    {
+      "name": "message-error",
+      "payload": "{\"message\": \"Subscription key missing\", \"code\": 1}"
+    },
+    {
+      "name": "status-word",
+      "payload": "{\"status\": \" Failed \", \"results\": [{\"htsno\": \"1\"}]}"
+    }
+  ]
+}

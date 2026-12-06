@@ -1,0 +1,118 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Motionless in White at Mobile Civic Center, Mobile, AL, USA",
+      "markdown": "# Motionless in White at Mobile Civic Center, Mobile, AL, USA\n\n- **Date**: Sep 23 2023\n\n## Setlist\n\n| # | Song |\n| --- | --- |\n| 1 | Meltdown |\n| 2 | Meltdown |\n| 3 | Sign of Life |\n| 4 | Sign of Life |\n| 5 | Eternally Yours |\n| 6 | Eternally Yours |",
+      "records": [
+        {
+          "songs": [
+            "Meltdown",
+            "Meltdown",
+            "Sign of Life",
+            "Sign of Life",
+            "Eternally Yours",
+            "Eternally Yours"
+          ],
+          "title": "Motionless in White at Mobile Civic Center, Mobile, AL, USA"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:fastly-challenge-lastfm",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "lastfm-album.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Believe [Deluxe]",
+      "author": "Cher",
+      "markdown": "# Believe \\[Deluxe\\]\n\n- **Artist**: Cher",
+      "records": [
+        {
+          "artist": "Cher",
+          "title": "Believe [Deluxe]"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "lastfm-album.json",
+    "case": "negative:no-shapes",
+    "ok": false
+  },
+  {
+    "fixture": "lastfm-album.json",
+    "case": "negative:unnamed-album",
+    "ok": false
+  },
+  {
+    "fixture": "lastfm-artist.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cher [Official]",
+      "description": "Cher is an American singer \u0026 actress. Second line Read more on Last.fm",
+      "markdown": "# Cher \\[Official\\]\n\n- **MBID**: bfcc6d75-a6a5-4bc6-8282-47aec8531818\n- **Listeners**: 1,234,567\n- **Playcount**: 9876543\n- **Tags**: pop, dance, disco, 80s, female vocalists, rock, diva, ninth\n\n## Biography\n\nCher is an American singer \u0026 actress. Second line Read more on Last.fm",
+      "records": [
+        {
+          "listeners": "1,234,567",
+          "name": "Cher [Official]",
+          "playcount": "9876543"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "lastfm-artist.json",
+    "case": "negative:artist-without-name",
+    "ok": false
+  },
+  {
+    "fixture": "lastfm-artist.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "lastfm-track.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Believe",
+      "author": "Cher",
+      "markdown": "# Believe\n\n- **Artist**: Cher\n- **Listeners**: 1503443\n- **Playcount**: 11,000,000",
+      "records": [
+        {
+          "artist": "Cher",
+          "title": "Believe"
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,146 @@
+[
+  {
+    "fixture": "bootstrap-dns.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RDAP bootstrap file for Domain Name System registrations [DNS]",
+      "publishedTime": "2024-05-14",
+      "markdown": "# RDAP bootstrap file for Domain Name System registrations \\[DNS\\]\n\n- **Bootstrap Version**: `1.0`\n- **Publication**: 2024-05-14\n- **Total Service Entries**: 7\n\n| Keys / Prefixes | RDAP Base URLs |\n| --- | --- |\n| com, net | https://rdap.verisign.com/com/v1/ |\n| org | https://rdap.publicinterestregistry.org/rdap/ |\n| io, 5 | https://rdap.nic.io/ |\n| dup | https://rdap.verisign.com/com/v1/ |",
+      "links": [
+        "https://rdap.verisign.com/com/v1/",
+        "https://rdap.publicinterestregistry.org/rdap/",
+        "https://example.com/empty-keys/",
+        "https://rdap.nic.io/"
+      ],
+      "records": [
+        {
+          "prefixes": [
+            "com",
+            "net"
+          ],
+          "rdapUrls": [
+            "https://rdap.verisign.com/com/v1/"
+          ]
+        },
+        {
+          "prefixes": [
+            "org"
+          ],
+          "rdapUrls": [
+            "https://rdap.publicinterestregistry.org/rdap/"
+          ]
+        },
+        {
+          "prefixes": [
+            "io",
+            "5"
+          ],
+          "rdapUrls": [
+            "https://rdap.nic.io/"
+          ]
+        },
+        {
+          "prefixes": [
+            "dup"
+          ],
+          "rdapUrls": [
+            "https://rdap.verisign.com/com/v1/"
+          ]
+        }
+      ],
+      "total": 7,
+      "returned": 4,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "bootstrap-dns.json",
+    "case": "negative:type-error",
+    "ok": false
+  },
+  {
+    "fixture": "bootstrap-dns.json",
+    "case": "negative:empty-services",
+    "ok": false
+  },
+  {
+    "fixture": "bootstrap-dns.json",
+    "case": "negative:no-usable-pairs",
+    "ok": false
+  },
+  {
+    "fixture": "bootstrap-ipv4.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "IANA RDAP Bootstrap Registry",
+      "publishedTime": "2024-01-02",
+      "markdown": "# IANA RDAP Bootstrap Registry\n\n- **Publication**: 2024-01-02\n- **Total Service Entries**: 1\n\n| Keys / Prefixes | RDAP Base URLs |\n| --- | --- |\n| 1.0.0.0/8, 27.0.0.0/8 | https://rdap.apnic.net/ |",
+      "links": [
+        "https://rdap.apnic.net/"
+      ],
+      "records": [
+        {
+          "prefixes": [
+            "1.0.0.0/8",
+            "27.0.0.0/8"
+          ],
+          "rdapUrls": [
+            "https://rdap.apnic.net/"
+          ]
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RDAP (domain) — EXAMPLE.COM",
+      "markdown": "# RDAP (domain) — EXAMPLE.COM\n\n- **Handle**: `2336799_DOMAIN_COM-VRSN`\n- **Object Class**: `domain`\n- **Status**: `client delete prohibited`, `client transfer prohibited`, `client update prohibited`\n- **Nameservers**: `A.IANA-SERVERS.NET`, `B.IANA-SERVERS.NET`\n\n## Events\n\n| Event | Date |\n| --- | --- |\n| registration | 1995-08-14 |\n| expiration | 2027-08-13 |\n## Entities\n\n| Handle | Roles | Organization | Email |\n| --- | --- | --- | --- |\n| 376 | registrar | RESERVED-Internet Assigned Numbers Authority | - |",
+      "records": [
+        {
+          "handle": "2336799_DOMAIN_COM-VRSN",
+          "nameservers": [
+            "A.IANA-SERVERS.NET",
+            "B.IANA-SERVERS.NET"
+          ],
+          "objectClassName": "domain",
+          "status": [
+            "client delete prohibited",
+            "client transfer prohibited",
+            "client update prohibited"
+          ],
+          "subject": "EXAMPLE.COM"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:rdap-error-400",
+    "ok": false
+  }
+]

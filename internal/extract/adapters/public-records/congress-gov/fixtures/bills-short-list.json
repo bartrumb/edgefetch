@@ -1,0 +1,17 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/bill?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/bill?format=json",
+  "mockPayload": "{\"bills\": [{\"congress\": 118, \"type\": \"SRES\", \"number\": \"1\", \"title\": \"A resolution\", \"updateDate\": \"bad\"}, {\"type\": \"HR\", \"number\": \"2\", \"title\": \"Second\", \"latestAction\": {\"text\": \"\"}}], \"pagination\": {\"count\": -3}}",
+  "expectTitleIncludes": "Congress.gov Bills",
+  "expectMarkdownIncludes": [
+    "**Returned**: 2 of 2"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "all-bills-unusable",
+      "payload": "{\"bills\": [1, {\"title\": \"\"}]}"
+    }
+  ]
+}

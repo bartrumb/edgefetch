@@ -1,0 +1,12 @@
+{
+  "adapterId": "courtlistener",
+  "mode": "twin",
+  "inputUrl": "https://www.courtlistener.com/api/rest/v4/people/1213/",
+  "expectedFetchUrl": "https://www.courtlistener.com/api/rest/v4/people/1213/",
+  "mockPayload": "{\"id\": 1213, \"name_first\": \"Sonia\", \"name_last\": \"Sotomayor\", \"name_full\": \"\", \"date_dob\": \"1954-06-25\", \"resource_uri\": \"/api/rest/v4/people/1213/\"}",
+  "expectTitleIncludes": "Sonia Sotomayor",
+  "expectMarkdownIncludes": [
+    "**Person ID**: `1213`",
+    "**Born**: 1954-06-25"
+  ]
+}

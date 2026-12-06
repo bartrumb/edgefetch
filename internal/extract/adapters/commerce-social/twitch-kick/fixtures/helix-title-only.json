@@ -1,0 +1,11 @@
+{
+  "adapterId": "twitch-kick",
+  "mode": "twin",
+  "inputUrl": "https://api.twitch.tv/helix/videos?id=1",
+  "expectedFetchUrl": "https://api.twitch.tv/helix/videos?id=1",
+  "mockPayload": "{\"data\": [{\"title\": \"A lone video\", \"id\": 7, \"viewer_count\": 2.9}]}",
+  "expectTitleIncludes": "Twitch / Kick Channels",
+  "expectMarkdownIncludes": [
+    "A lone video"
+  ]
+}

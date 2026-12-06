@@ -1,0 +1,11 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/bill/200?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/bill/200?format=json",
+  "mockPayload": "{\"bills\": [], \"pagination\": {\"count\": 0}}",
+  "expectTitleIncludes": "Congress.gov Bills",
+  "expectMarkdownIncludes": [
+    "No bills found."
+  ]
+}

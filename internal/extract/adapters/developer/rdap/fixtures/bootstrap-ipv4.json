@@ -1,0 +1,12 @@
+{
+  "adapterId": "rdap",
+  "mode": "twin",
+  "inputUrl": "https://data.iana.org/rdap/ipv4.json",
+  "expectedFetchUrl": "https://data.iana.org/rdap/ipv4.json",
+  "mockPayload": "{\"publication\": \"Published 2024-01-02 by IANA\", \"services\": [[[\"1.0.0.0/8\", \"27.0.0.0/8\"], [\"https://rdap.apnic.net/\"]]]}",
+  "expectTitleIncludes": "IANA RDAP Bootstrap Registry",
+  "expectMarkdownIncludes": [
+    "- **Publication**: 2024-01-02",
+    "1.0.0.0/8, 27.0.0.0/8"
+  ]
+}

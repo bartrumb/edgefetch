@@ -1,0 +1,12 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.congress.gov/bill/118th-congress/senate-joint-resolution/9",
+  "expectedFetchUrl": "https://api.congress.gov/v3/bill/118/sjres/9?format=json",
+  "mockPayload": "{\"bill\": {\"congress\": 118, \"type\": \"SJRES\", \"number\": \"9\", \"title\": \"Providing for congressional disapproval of a rule\", \"originChamber\": \"Senate\", \"introducedDate\": \"2023-03-06\", \"updateDate\": \"2024-01-10T12:00:00Z\", \"legislationUrl\": \"https://www.congress.gov/bill/118th-congress/senate-joint-resolution/9\", \"sponsors\": [{\"fullName\": \"Rep. Example SJRES [D-NY-1]\"}], \"latestAction\": {\"actionDate\": \"2023-04-01\", \"text\": \"Referred to the Committee on Rules.\"}, \"cosponsors\": {\"count\": 2}, \"actions\": {\"count\": 3}}}",
+  "expectTitleIncludes": "Providing for congressional disapproval of a rule",
+  "expectMarkdownIncludes": [
+    "SJRES 9",
+    "Referred to the Committee on Rules."
+  ]
+}

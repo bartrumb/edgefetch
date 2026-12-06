@@ -190,6 +190,20 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/regulations-gov",
 	// Batch 20: small_search (Searchanise, Doofinder, Findify, Nosto shape cascade) on a P35 shared route spec.
 	"commerce-social/small-search",
+	// Batch 21: congress_gov_json (API v3 and eight www bill twins; seven response shapes, one shared spec).
+	"public-records/congress-gov",
+	// Batch 21: courtlistener_v4_json (REST v4 list, court, cluster/docket, opinion and person shapes; one shared spec).
+	"public-records/courtlistener",
+	// Batch 21: rumble_odysee_json (Odysee oEmbed and JSON-RPC claim list / claim value; one shared spec).
+	"commerce-social/rumble-odysee",
+	// Batch 21: twitch_kick_json (Kick v2 channel, Twitch Helix / Kick public v1 `data[]`; one shared spec).
+	"commerce-social/twitch-kick",
+	// Batch 21: usitc_hts_json (root array or results / items / hts / data rows; query-derived titles; one shared spec).
+	"public-records/usitc-hts",
+	// Batch 21: lastfm_json (Audioscrobbler artist, else track or album; the Setlist.fm routes stay on Go).
+	"commerce-social/setlist-lastfm",
+	// Batch 21: rdap_bootstrap_json (IANA `services` [[keys], [urls]] pairs; the RDAP object routes stay on Go).
+	"developer/rdap",
 }
 
 type dslV2MigrationGoldenCase struct {

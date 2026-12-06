@@ -1768,6 +1768,62 @@ New classes, all from synthetic inputs and none from production traces:
 - `lemmy_json`: comment records keep raw multi-line Markdown, and every record string passes the single-line Stage 3 invariant. It joins `threads_api_json` and `beehiiv_api_json` in waiting for a reviewed multi-line record text type.
 - `congress_gov_json` (9 routes): not migrated in this batch.
 
+### Batch 21: P35 shared specs and host-route companions, no new primitive
+
+> **Implemented** (batch 21). Seven entry points, 24 twin routes; no primitive was added. Distinct Go entry points 457 → 450; combined pure-data routes 536 → 560 of 1,121 (47.81% → 49.96%; CI `--min-pure-data-pct=49.9`). The batch stops one route short of 50%: see "Not migrated" below.
+
+The order differs from the planned list (3-route entries first, then 2-route commerce entries). Congress (9 routes) and the 3-route media / law / trade entries were taken first because they could be expressed with existing primitives. Several planned 3-route entries were not: farcaster's epoch offset and state legislatures' layout count would each need more than one batch's review.
+
+Per entry point:
+- legacy goldens were committed first;
+- `TestDSLV2MigrationGolden` was made byte-identical;
+- the legacy mode name still dispatches to the spec;
+- a row was added to `TestMigratedLegacyModeNamesStayCompiledIn`;
+- the legacy formatter was deleted.
+
+- **`congress_gov_json`** (9 routes, P35 top-level spec, the wave2c law error guard in `defaults`).
+- **`courtlistener_v4_json`** (3 routes, P35).
+- **`rumble_odysee_json`** (3 routes, P35: the Odysee oEmbed, claim page and `claim_search` proxy).
+- **`twitch_kick_json`** (3 routes, P35). Channel links are built from the login or slug when the payload has no URL.
+- **`usitc_hts_json`** (3 routes, P35: search, `exportList` and chapter list). `wave3_trade_test.go` now asserts that these routes carry no `dslV2` of their own.
+- **`steam_store_json`** (2 of the 4 steam-store routes, P35). This entry uses the discogs pattern: the wave3 media error check in `defaults.guard.rejectWhen`, and every variant guard adds `requireVars`. There are three variants:
+  - `appnews`;
+  - `query_summary`, with a summary-only fallback;
+  - `appdetails`.
+
+  The routes dispatch through `formatAdapterDSLV2HostRouteJSON("steam-store", "api.steampowered.com", …)`.
+- **`lastfm_json`** (1 route, route-level `dslV2` on ws.audioscrobbler.com). Artist, track and album variants. The route dispatches through `formatAdapterDSLV2HostRouteJSON("setlist-lastfm", …)`.
+
+**Spec-writing findings** (no runtime change):
+- **Fallbacks do not inherit `defaults`.** A `fallback` spec does not inherit `defaults.source`, `defaults.guard` or `defaults.vars`; variants do. A failed post-parse guard runs `fallback`, so a fallback that must still reject error payloads carries the guard itself.
+- **Scalar elements are wrapped.** In `each` and section rows, a scalar element is wrapped as `{_value: x}`. `object_keys` on such an element therefore yields `_value`, which steam's "all reviews empty" check has to strip.
+- **Sections skip nested arrays.** Section rows (`rowsFromArrayWithScalars`) keep only object and scalar elements, so arrays of tuples cannot become rows. Examples are the RDAP bootstrap `services` (`[[keys], [urls]]`) pairs. `parallelArrays` zips columns under one object, not tuple elements. A future "tuple rows" collection source would cover them.
+- **Inventory resolver fix (961878f6).** `cmd/adapterinv` now attributes family-branch modes to their own formatter instead of `formatJSONBytesTwin`.
+
+**Differentials** (throwaway, ≥ 20,000 payloads per entry point, never committed). Payloads: congress 25,000; courtlistener, rumble, twitch, usitc, steam and lastfm 21,000 each (7,000 per sample URL). None left an unclassified mismatch. Besides the batch 18–20 classes, mismatches fell into the accepted classes: stricter `javascript:` dropping, kept entities in the H1, the `](` neutralizer and int clamp. The batch 20 classes that recurred were unsafe-character URLs dropped, host/port canonicalization, backtick in a code span, and links dedupe / 25-row truncation.
+
+New classes, all from synthetic inputs and none from production traces:
+
+- **Courtlistener.**
+  - Fragment-only and relative query/colon refs (185) are dropped by `resolveUrl`; legacy kept them.
+  - `http://` hrefs (18) were upgraded to https by legacy; `resolveUrl` drops them.
+  - A relative href inside HTML with a `<base>` (34) is resolved differently.
+- **Twitch / Kick.**
+  - Channel links built from the login or slug differ in encoding (2,331).
+  - `user: null` as the only Kick marker (9) is no longer read as a Kick channel.
+- **USITC.** Footnote column labels are joined before plain-sanitizing (2,184); legacy sanitized each label before joining.
+- **Steam.**
+  - A blank `appid` leaves a double space in the heading, or an empty summary block (about 380–400 per URL, plus multi-class cases).
+  - `reviews` holding only empty objects falls back to the summary record (8). Legacy rendered a `- | - | -` row.
+- **Last.fm.** An empty bullets block (65 / 45 / 66 per URL). Legacy emitted four newlines; the DSL omits the block.
+- **Congress.** No new class. Of 25,000 payloads, 19,810 were identical; the rest were unsafe-URL drop, host/port canonicalization, int clamp, kept entities and stricter `javascript:` dropping.
+
+**Not migrated (why 560, not 561).** One more route was needed for 50%. The candidates checked after lastfm were:
+- **`rdap_bootstrap_json`** (1 route) needs tuple rows (see above). Its legacy goldens stay committed for a later batch.
+- **`setlist_fm_json`** (1 route) numbers songs across `sets.set[].song[]`, counting only songs that are kept. The DSL has no row-ordinal var, and P6 `unnest` flattens the rows without numbering them.
+- **`usgs_water_json`** (OGC route) is classified `already-expressible`. It has four layouts: features, collections, single collection, and NWIS-on-OGC-host. Its generic error check also differs from `rejectJsonError`: no `< 600` bound, `errorCode` instead of `fault`/`exception`/`ok`, and any `status ≥ 400`. It needs an exact `rejectWhen` rewrite and was out of scope for the remaining time.
+- **`bike_index_json`** (3 routes) and **`igdb_json`** (per-item guard plus single-vs-multi layout) are next in line.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

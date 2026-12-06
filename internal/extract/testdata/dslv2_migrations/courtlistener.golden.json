@@ -1,0 +1,555 @@
+[
+  {
+    "fixture": "api-court-sparse.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Court of Appeals for the Ninth Circuit [CA9]",
+      "markdown": "# Court of Appeals for the Ninth Circuit \\[CA9\\]\n\n- **Court ID**: `9`\n- **Court Website**: https://www.courtlistener.com/courts/ca9/",
+      "links": [
+        "https://www.courtlistener.com/courts/ca9/"
+      ],
+      "records": [
+        {
+          "fullName": "Court of Appeals for the Ninth Circuit [CA9]",
+          "id": "9",
+          "source": "courtlistener",
+          "url": "https://www.courtlistener.com/courts/ca9/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-court.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Supreme Court of the United States",
+      "markdown": "# Supreme Court of the United States\n\n- **Court ID**: `scotus`\n- **Short Name**: SCOTUS\n- **Citation**: `SCOTUS`\n- **Jurisdiction**: F\n- **Start Date**: 1789-09-24\n- **Court Website**: https://www.supremecourt.gov/",
+      "links": [
+        "https://www.supremecourt.gov/"
+      ],
+      "records": [
+        {
+          "citationString": "SCOTUS",
+          "fullName": "Supreme Court of the United States",
+          "id": "scotus",
+          "jurisdiction": "F",
+          "shortName": "SCOTUS",
+          "source": "courtlistener",
+          "startDate": "1789-09-24",
+          "url": "https://www.supremecourt.gov/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-court.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "api-court.json",
+    "case": "negative:unknown-shape",
+    "ok": false
+  },
+  {
+    "fixture": "cluster-citations.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Obergefell v. Hodges | et al. [2015]",
+      "description": "The *Fourteenth Amendment* requires a State to license a marriage. See [prior](https://www.courtlistener.com/opinion/1/x/).",
+      "author": "Kennedy",
+      "publishedTime": "2015-06-26T00:00:00Z",
+      "markdown": "# Obergefell v. Hodges | et al. \\[2015\\]\n\n- **ID**: `2812209`\n- **Date Filed**: 2015-06-26T00:00:00Z\n- **Citations**: 135 S. Ct. 2584; 576 U.S. 644; 192 L. Ed. 2d 609; 7; 2015 U.S. LEXIS 4250; x1\n- **Citation Count**: 312\n- **Assigned To**: Kennedy\n- **CourtListener URL**: [Obergefell v. Hodges | et al. \\[2015\\]](https://www.courtlistener.com/opinion/2812209/obergefell-v-hodges/)\n\n## Syllabus\n\nThe *Fourteenth Amendment* requires a State to license a marriage.\n\nSee [prior](https://www.courtlistener.com/opinion/1/x/).",
+      "links": [
+        "https://www.courtlistener.com/opinion/2812209/obergefell-v-hodges/"
+      ],
+      "records": [
+        {
+          "assignedTo": "Kennedy",
+          "caseName": "Obergefell v. Hodges | et al. [2015]",
+          "citations": [
+            "135 S. Ct. 2584",
+            "576 U.S. 644",
+            "192 L. Ed. 2d 609",
+            "7",
+            "2015 U.S. LEXIS 4250",
+            "x1"
+          ],
+          "dateFiled": "2015-06-26T00:00:00Z",
+          "id": "2812209",
+          "source": "courtlistener",
+          "url": "https://www.courtlistener.com/opinion/2812209/obergefell-v-hodges/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "courts-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CourtListener Results",
+      "markdown": "# CourtListener Results\n\n- **Returned**: 3 of 3\n\n## Records\n\n| Name / Case | Court / Docket | Date | ID |\n| --- | --- | --- | --- |\n| Supreme Court | SCOTUS | 1789-09-24 | scotus |\n| First Cir. | - | - | ca1 |\n| Judge Person | - | - | 3 |",
+      "links": [
+        "https://www.courtlistener.com/courts/scotus/",
+        "https://www.courtlistener.com/person/3/"
+      ],
+      "records": [
+        {
+          "date": "1789-09-24",
+          "docketOrCourt": "SCOTUS",
+          "id": "scotus",
+          "source": "courtlistener",
+          "title": "Supreme Court",
+          "url": "https://www.courtlistener.com/courts/scotus/"
+        },
+        {
+          "id": "ca1",
+          "source": "courtlistener",
+          "title": "First Cir."
+        },
+        {
+          "id": "3",
+          "source": "courtlistener",
+          "title": "Judge Person",
+          "url": "https://www.courtlistener.com/person/3/"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Marbury v. Madison",
+      "author": "Marshall",
+      "publishedTime": "1803-02-24",
+      "markdown": "# Marbury v. Madison\n\n- **ID**: `108713`\n- **Date Filed**: 1803-02-24\n- **Citations**: 5 U.S. 137\n- **Citation Count**: 4210\n- **Judges**: Marshall\n- **CourtListener URL**: [Marbury v. Madison](https://www.courtlistener.com/opinion/108713/marbury-v-madison/)",
+      "links": [
+        "https://www.courtlistener.com/opinion/108713/marbury-v-madison/"
+      ],
+      "records": [
+        {
+          "caseName": "Marbury v. Madison",
+          "citations": [
+            "5 U.S. 137"
+          ],
+          "dateFiled": "1803-02-24",
+          "id": "108713",
+          "judges": "Marshall",
+          "source": "courtlistener",
+          "url": "https://www.courtlistener.com/opinion/108713/marbury-v-madison/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:aws-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-auth-required",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "docket.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "National Veterans Legal Services Program v. United States",
+      "author": "Paul L. Friedman",
+      "publishedTime": "2016-04-21",
+      "markdown": "# National Veterans Legal Services Program v. United States\n\n- **ID**: `4214664`\n- **Docket Number**: `1:16-cv-00745`\n- **Date Filed**: 2016-04-21\n- **Assigned To**: Paul L. Friedman\n- **Cause**: 28:1346 Tort Claim\n- **Nature of Suit**: Other Statutory Actions\n- **CourtListener URL**: [National Veterans Legal Services Program v. United States](https://www.courtlistener.com/api/rest/v4/dockets/4214664/)",
+      "links": [
+        "https://www.courtlistener.com/api/rest/v4/dockets/4214664/"
+      ],
+      "records": [
+        {
+          "assignedTo": "Paul L. Friedman",
+          "caseName": "National Veterans Legal Services Program v. United States",
+          "dateFiled": "2016-04-21",
+          "docketNumber": "1:16-cv-00745",
+          "id": "4214664",
+          "source": "courtlistener",
+          "url": "https://www.courtlistener.com/api/rest/v4/dockets/4214664/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "opinion-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CourtListener Opinion #9417431 (Roberts)",
+      "author": "Roberts",
+      "publishedTime": "2023-06-30T10:11:12-07:00",
+      "markdown": "# CourtListener Opinion #9417431 (Roberts)\n\n- **Opinion ID**: `9417431`\n- **Author**: Roberts\n- **Type**: 020lead\n- **Date**: 2023-06-30T10:11:12-07:00\n\n## Opinion Text\n\nIt is so ordered. See [Marbury](https://www.courtlistener.com/opinion/108713/marbury-v-madison/) and [external](https://example.org/x).\n\n\u003e Quoted text",
+      "links": [
+        "https://www.courtlistener.com/opinion/9417431/students-for-fair-admissions/",
+        "https://www.courtlistener.com/opinion/108713/marbury-v-madison/",
+        "https://example.org/x"
+      ],
+      "records": [
+        {
+          "author": "Roberts",
+          "dateCreated": "2023-06-30T10:11:12-07:00",
+          "id": "9417431",
+          "source": "courtlistener",
+          "title": "CourtListener Opinion #9417431 (Roberts)",
+          "type": "020lead",
+          "url": "https://www.courtlistener.com/opinion/9417431/students-for-fair-admissions/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "opinion-plain.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CourtListener Opinion #77",
+      "markdown": "# CourtListener Opinion #77\n\n- **Opinion ID**: `77`\n\n## Opinion Text\n\nPlain opinion text with lines.",
+      "records": [
+        {
+          "id": "77",
+          "source": "courtlistener",
+          "title": "CourtListener Opinion #77"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "opinion-plain.json",
+    "case": "negative:opinion-empty",
+    "ok": false
+  },
+  {
+    "fixture": "person.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sonia Sotomayor",
+      "markdown": "# Sonia Sotomayor\n\n- **Person ID**: `1213`\n- **Born**: 1954-06-25\n- **Profile**: https://www.courtlistener.com/api/rest/v4/people/1213/",
+      "links": [
+        "https://www.courtlistener.com/api/rest/v4/people/1213/"
+      ],
+      "records": [
+        {
+          "dateOfBirth": "1954-06-25",
+          "id": "1213",
+          "name": "Sonia Sotomayor",
+          "source": "courtlistener",
+          "url": "https://www.courtlistener.com/api/rest/v4/people/1213/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "search-empty.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CourtListener Results",
+      "markdown": "# CourtListener Results\n\n- **Returned**: 0 of 0\n\nNo records found.",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "search-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CourtListener Results",
+      "markdown": "# CourtListener Results\n\n- **Returned**: 25 of 5402\n\n## Records\n\n| Name / Case | Court / Docket | Date | ID |\n| --- | --- | --- | --- |\n| Case 0 v. State \u0026#124; \\[appeal\\] | No. 0 | 2020-01-01 | 100 |\n| Case 1 v. State \u0026#124; \\[appeal\\] | No. 1 | 2020-01-02 | 101 |\n| Case 2 v. State \u0026#124; \\[appeal\\] | No. 2 | 2020-01-03 | 102 |\n| Case 3 v. State \u0026#124; \\[appeal\\] | No. 3 | 2020-01-04 | 103 |\n| Case 4 v. State \u0026#124; \\[appeal\\] | No. 4 | 2020-01-05 | 104 |\n| Case 5 v. State \u0026#124; \\[appeal\\] | No. 5 | 2020-01-06 | 105 |\n| Case 6 v. State \u0026#124; \\[appeal\\] | No. 6 | 2020-01-07 | 106 |\n| Case 7 v. State \u0026#124; \\[appeal\\] | No. 7 | 2020-01-08 | 107 |\n| Case 8 v. State \u0026#124; \\[appeal\\] | No. 8 | 2020-01-09 | 108 |\n| Case 9 v. State \u0026#124; \\[appeal\\] | No. 9 | 2020-01-10 | 109 |\n| Case 10 v. State \u0026#124; \\[appeal\\] | No. 10 | 2020-01-11 | 110 |\n| Case 11 v. State \u0026#124; \\[appeal\\] | No. 11 | 2020-01-12 | 111 |\n| Case 12 v. State \u0026#124; \\[appeal\\] | No. 12 | 2020-01-13 | 112 |\n| Case 13 v. State \u0026#124; \\[appeal\\] | No. 13 | 2020-01-14 | 113 |\n| Case 14 v. State \u0026#124; \\[appeal\\] | No. 14 | 2020-01-15 | 114 |\n| Case 15 v. State \u0026#124; \\[appeal\\] | No. 15 | 2020-01-16 | 115 |\n| Case 16 v. State \u0026#124; \\[appeal\\] | No. 16 | 2020-01-17 | 116 |\n| Case 17 v. State \u0026#124; \\[appeal\\] | No. 17 | 2020-01-18 | 117 |\n| Case 18 v. State \u0026#124; \\[appeal\\] | No. 18 | 2020-01-19 | 118 |\n| Case 19 v. State \u0026#124; \\[appeal\\] | No. 19 | 2020-01-20 | 119 |\n| Case 20 v. State \u0026#124; \\[appeal\\] | No. 20 | 2020-01-21 | 120 |\n| Case 21 v. State \u0026#124; \\[appeal\\] | No. 21 | 2020-01-22 | 121 |\n| Case 22 v. State \u0026#124; \\[appeal\\] | No. 22 | 2020-01-23 | 122 |\n| Case 23 v. State \u0026#124; \\[appeal\\] | No. 23 | 2020-01-24 | 123 |\n| Case 24 v. State \u0026#124; \\[appeal\\] | No. 24 | 2020-01-25 | 124 |",
+      "links": [
+        "https://www.courtlistener.com/opinion/100/case-0/",
+        "https://www.courtlistener.com/opinion/101/case-1/",
+        "https://www.courtlistener.com/opinion/102/case-2/",
+        "https://www.courtlistener.com/opinion/103/case-3/",
+        "https://www.courtlistener.com/opinion/104/case-4/",
+        "https://www.courtlistener.com/opinion/105/case-5/",
+        "https://www.courtlistener.com/opinion/106/case-6/",
+        "https://www.courtlistener.com/opinion/107/case-7/",
+        "https://www.courtlistener.com/opinion/108/case-8/",
+        "https://www.courtlistener.com/opinion/109/case-9/",
+        "https://www.courtlistener.com/opinion/110/case-10/",
+        "https://www.courtlistener.com/opinion/111/case-11/",
+        "https://www.courtlistener.com/opinion/112/case-12/",
+        "https://www.courtlistener.com/opinion/113/case-13/",
+        "https://www.courtlistener.com/opinion/114/case-14/",
+        "https://www.courtlistener.com/opinion/115/case-15/",
+        "https://www.courtlistener.com/opinion/116/case-16/",
+        "https://www.courtlistener.com/opinion/117/case-17/",
+        "https://www.courtlistener.com/opinion/118/case-18/",
+        "https://www.courtlistener.com/opinion/119/case-19/",
+        "https://www.courtlistener.com/opinion/120/case-20/",
+        "https://www.courtlistener.com/opinion/121/case-21/",
+        "https://www.courtlistener.com/opinion/122/case-22/",
+        "https://www.courtlistener.com/opinion/123/case-23/",
+        "https://www.courtlistener.com/opinion/124/case-24/"
+      ],
+      "records": [
+        {
+          "date": "2020-01-01",
+          "docketOrCourt": "No. 0",
+          "id": "100",
+          "source": "courtlistener",
+          "title": "Case 0 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/100/case-0/"
+        },
+        {
+          "date": "2020-01-02",
+          "docketOrCourt": "No. 1",
+          "id": "101",
+          "source": "courtlistener",
+          "title": "Case 1 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/101/case-1/"
+        },
+        {
+          "date": "2020-01-03",
+          "docketOrCourt": "No. 2",
+          "id": "102",
+          "source": "courtlistener",
+          "title": "Case 2 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/102/case-2/"
+        },
+        {
+          "date": "2020-01-04",
+          "docketOrCourt": "No. 3",
+          "id": "103",
+          "source": "courtlistener",
+          "title": "Case 3 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/103/case-3/"
+        },
+        {
+          "date": "2020-01-05",
+          "docketOrCourt": "No. 4",
+          "id": "104",
+          "source": "courtlistener",
+          "title": "Case 4 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/104/case-4/"
+        },
+        {
+          "date": "2020-01-06",
+          "docketOrCourt": "No. 5",
+          "id": "105",
+          "source": "courtlistener",
+          "title": "Case 5 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/105/case-5/"
+        },
+        {
+          "date": "2020-01-07",
+          "docketOrCourt": "No. 6",
+          "id": "106",
+          "source": "courtlistener",
+          "title": "Case 6 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/106/case-6/"
+        },
+        {
+          "date": "2020-01-08",
+          "docketOrCourt": "No. 7",
+          "id": "107",
+          "source": "courtlistener",
+          "title": "Case 7 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/107/case-7/"
+        },
+        {
+          "date": "2020-01-09",
+          "docketOrCourt": "No. 8",
+          "id": "108",
+          "source": "courtlistener",
+          "title": "Case 8 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/108/case-8/"
+        },
+        {
+          "date": "2020-01-10",
+          "docketOrCourt": "No. 9",
+          "id": "109",
+          "source": "courtlistener",
+          "title": "Case 9 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/109/case-9/"
+        },
+        {
+          "date": "2020-01-11",
+          "docketOrCourt": "No. 10",
+          "id": "110",
+          "source": "courtlistener",
+          "title": "Case 10 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/110/case-10/"
+        },
+        {
+          "date": "2020-01-12",
+          "docketOrCourt": "No. 11",
+          "id": "111",
+          "source": "courtlistener",
+          "title": "Case 11 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/111/case-11/"
+        },
+        {
+          "date": "2020-01-13",
+          "docketOrCourt": "No. 12",
+          "id": "112",
+          "source": "courtlistener",
+          "title": "Case 12 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/112/case-12/"
+        },
+        {
+          "date": "2020-01-14",
+          "docketOrCourt": "No. 13",
+          "id": "113",
+          "source": "courtlistener",
+          "title": "Case 13 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/113/case-13/"
+        },
+        {
+          "date": "2020-01-15",
+          "docketOrCourt": "No. 14",
+          "id": "114",
+          "source": "courtlistener",
+          "title": "Case 14 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/114/case-14/"
+        },
+        {
+          "date": "2020-01-16",
+          "docketOrCourt": "No. 15",
+          "id": "115",
+          "source": "courtlistener",
+          "title": "Case 15 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/115/case-15/"
+        },
+        {
+          "date": "2020-01-17",
+          "docketOrCourt": "No. 16",
+          "id": "116",
+          "source": "courtlistener",
+          "title": "Case 16 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/116/case-16/"
+        },
+        {
+          "date": "2020-01-18",
+          "docketOrCourt": "No. 17",
+          "id": "117",
+          "source": "courtlistener",
+          "title": "Case 17 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/117/case-17/"
+        },
+        {
+          "date": "2020-01-19",
+          "docketOrCourt": "No. 18",
+          "id": "118",
+          "source": "courtlistener",
+          "title": "Case 18 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/118/case-18/"
+        },
+        {
+          "date": "2020-01-20",
+          "docketOrCourt": "No. 19",
+          "id": "119",
+          "source": "courtlistener",
+          "title": "Case 19 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/119/case-19/"
+        },
+        {
+          "date": "2020-01-21",
+          "docketOrCourt": "No. 20",
+          "id": "120",
+          "source": "courtlistener",
+          "title": "Case 20 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/120/case-20/"
+        },
+        {
+          "date": "2020-01-22",
+          "docketOrCourt": "No. 21",
+          "id": "121",
+          "source": "courtlistener",
+          "title": "Case 21 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/121/case-21/"
+        },
+        {
+          "date": "2020-01-23",
+          "docketOrCourt": "No. 22",
+          "id": "122",
+          "source": "courtlistener",
+          "title": "Case 22 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/122/case-22/"
+        },
+        {
+          "date": "2020-01-24",
+          "docketOrCourt": "No. 23",
+          "id": "123",
+          "source": "courtlistener",
+          "title": "Case 23 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/123/case-23/"
+        },
+        {
+          "date": "2020-01-25",
+          "docketOrCourt": "No. 24",
+          "id": "124",
+          "source": "courtlistener",
+          "title": "Case 24 v. State | [appeal]",
+          "url": "https://www.courtlistener.com/opinion/124/case-24/"
+        }
+      ],
+      "total": 5402,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "search-list.json",
+    "case": "negative:all-results-unusable",
+    "ok": false
+  }
+]

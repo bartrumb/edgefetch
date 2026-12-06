@@ -1,0 +1,11 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/amendment/118/hamdt/1?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/amendment/118/hamdt/1?format=json",
+  "mockPayload": "{\"amendment\": {\"purpose\": \"Same text\", \"description\": \"Same text\", \"updateDate\": \"2023-05-06\", \"legislationUrl\": \"javascript:alert(1)\"}}",
+  "expectTitleIncludes": "Same text",
+  "expectMarkdownIncludes": [
+    "**Purpose**: Same text"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "adapterId": "rumble-odysee",
+  "mode": "twin",
+  "inputUrl": "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40chan%2Fvideo&format=json",
+  "expectedFetchUrl": "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40chan%2Fvideo&format=json",
+  "mockPayload": "{\"type\": \"video\", \"title\": \"Weekly [News] | Recap\", \"author_name\": \"Chan <b>Name</b> [HD]\", \"author_url\": \"https://odysee.com/@chan:1\", \"thumbnail_url\": \"https://thumbs.odycdn.com/abc.webp\", \"provider_name\": \"Odysee | Video\"}",
+  "expectTitleIncludes": "Weekly",
+  "expectMarkdownIncludes": [
+    "**Provider**:",
+    "**Channel**:",
+    "**Channel URL**: https://odysee.com/@chan:1"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-title",
+      "payload": "{\"type\": \"video\", \"title\": \"  \", \"author_name\": \"x\"}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\": \"not found\", \"title\": \"x\"}"
+    },
+    {
+      "name": "data-status-error",
+      "payload": "{\"data\": {\"status\": 404}, \"title\": \"x\"}"
+    }
+  ]
+}

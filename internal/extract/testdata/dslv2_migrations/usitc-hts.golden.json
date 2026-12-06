@@ -1,0 +1,332 @@
+[
+  {
+    "fixture": "data-truncated.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USITC Harmonized Tariff Schedule",
+      "markdown": "# USITC Harmonized Tariff Schedule\n\n- **Returned**: 25 of 28 tariff lines\n\n## Tariff Lines\n\n| HTS No. | Description | General | Special | Other | Footnotes / Sec. 301 |\n| --- | --- | --- | --- | --- | --- |\n| 9903.88.00 | Line 0 | 0% | - | - | - |\n| 9903.88.01 | Line 1 | 1% | - | - | - |\n| 9903.88.02 | Line 2 | 2% | - | - | - |\n| 9903.88.03 | Line 3 | 3% | - | - | - |\n| 9903.88.04 | Line 4 | 4% | - | - | - |\n| 9903.88.05 | Line 5 | 5% | - | - | - |\n| 9903.88.06 | Line 6 | 6% | - | - | - |\n| 9903.88.07 | Line 7 | 7% | - | - | - |\n| 9903.88.08 | Line 8 | 8% | - | - | - |\n| 9903.88.09 | Line 9 | 9% | - | - | - |\n| 9903.88.10 | Line 10 | 10% | - | - | - |\n| 9903.88.11 | Line 11 | 11% | - | - | - |\n| 9903.88.12 | Line 12 | 12% | - | - | - |\n| 9903.88.13 | Line 13 | 13% | - | - | - |\n| 9903.88.14 | Line 14 | 14% | - | - | - |\n| 9903.88.15 | Line 15 | 15% | - | - | - |\n| 9903.88.16 | Line 16 | 16% | - | - | - |\n| 9903.88.17 | Line 17 | 17% | - | - | - |\n| 9903.88.18 | Line 18 | 18% | - | - | - |\n| 9903.88.19 | Line 19 | 19% | - | - | - |\n| 9903.88.20 | Line 20 | 20% | - | - | - |\n| 9903.88.21 | Line 21 | 21% | - | - | - |\n| 9903.88.22 | Line 22 | 22% | - | - | - |\n| 9903.88.23 | Line 23 | 23% | - | - | - |\n| 9903.88.24 | Line 24 | 24% | - | - | - |",
+      "records": [
+        {
+          "description": "Line 0",
+          "general": "0%",
+          "htsno": "9903.88.00",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 1",
+          "general": "1%",
+          "htsno": "9903.88.01",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 2",
+          "general": "2%",
+          "htsno": "9903.88.02",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 3",
+          "general": "3%",
+          "htsno": "9903.88.03",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 4",
+          "general": "4%",
+          "htsno": "9903.88.04",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 5",
+          "general": "5%",
+          "htsno": "9903.88.05",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 6",
+          "general": "6%",
+          "htsno": "9903.88.06",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 7",
+          "general": "7%",
+          "htsno": "9903.88.07",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 8",
+          "general": "8%",
+          "htsno": "9903.88.08",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 9",
+          "general": "9%",
+          "htsno": "9903.88.09",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 10",
+          "general": "10%",
+          "htsno": "9903.88.10",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 11",
+          "general": "11%",
+          "htsno": "9903.88.11",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 12",
+          "general": "12%",
+          "htsno": "9903.88.12",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 13",
+          "general": "13%",
+          "htsno": "9903.88.13",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 14",
+          "general": "14%",
+          "htsno": "9903.88.14",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 15",
+          "general": "15%",
+          "htsno": "9903.88.15",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 16",
+          "general": "16%",
+          "htsno": "9903.88.16",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 17",
+          "general": "17%",
+          "htsno": "9903.88.17",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 18",
+          "general": "18%",
+          "htsno": "9903.88.18",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 19",
+          "general": "19%",
+          "htsno": "9903.88.19",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 20",
+          "general": "20%",
+          "htsno": "9903.88.20",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 21",
+          "general": "21%",
+          "htsno": "9903.88.21",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 22",
+          "general": "22%",
+          "htsno": "9903.88.22",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 23",
+          "general": "23%",
+          "htsno": "9903.88.23",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "Line 24",
+          "general": "24%",
+          "htsno": "9903.88.24",
+          "source": "usitc-hts"
+        }
+      ],
+      "total": 28,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USITC HTS Search: bicycle",
+      "markdown": "# USITC HTS Search: bicycle\n\n- **Returned**: 2 of 2 tariff lines\n\n## Tariff Lines\n\n| HTS No. | Description | General | Special | Other | Footnotes / Sec. 301 |\n| --- | --- | --- | --- | --- | --- |\n| 3926.90.96.00 | Casing for bicycle derailleur cables; and casing for cable or inner wire for caliper and cantilever brakes, whether or not cut to length | Free | - | 25% | other: See 9903.90.08. |\n| 8712.00.15.00 | Bicycles having both wheels not exceeding 63.5 cm in diameter | 11% | Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG) | 30% | general: See 9903.88.15.; Additional: See 9903.88.15 |",
+      "records": [
+        {
+          "description": "Casing for bicycle derailleur cables; and casing for cable or inner wire for caliper and cantilever brakes, whether or not cut to length",
+          "footnotes": "other: See 9903.90.08.",
+          "general": "Free",
+          "htsno": "3926.90.96.00",
+          "indent": "2",
+          "other": "25%",
+          "source": "usitc-hts",
+          "units": [
+            "kg"
+          ]
+        },
+        {
+          "additionalDuties": "See 9903.88.15",
+          "description": "Bicycles having both wheels not exceeding 63.5 cm in diameter",
+          "footnotes": "general: See 9903.88.15.; Additional: See 9903.88.15",
+          "general": "11%",
+          "htsno": "8712.00.15.00",
+          "indent": "1",
+          "other": "30%",
+          "source": "usitc-hts",
+          "special": "Free (A+,AU,BH,CL,CO,D,E,IL,JO,KR,MA,OM,P,PA,PE,S,SG)",
+          "units": [
+            "No."
+          ]
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-angular-hts-root",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json-array",
+    "ok": false
+  },
+  {
+    "fixture": "export-heading.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USITC HTS Heading: 0101.21",
+      "markdown": "# USITC HTS Heading: 0101.21\n\n- **Returned**: 1 of 1 tariff lines\n\n## Tariff Lines\n\n| HTS No. | Description | General | Special | Other | Footnotes / Sec. 301 |\n| --- | --- | --- | --- | --- | --- |\n| 0101.21.00 | Purebred breeding animals | Free | - | - | - |",
+      "records": [
+        {
+          "description": "Purebred breeding animals",
+          "general": "Free",
+          "htsno": "0101.21.00",
+          "source": "usitc-hts"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "export-range.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USITC HTS Range: 8712.00 to 8714.99",
+      "markdown": "# USITC HTS Range: 8712.00 to 8714.99\n\n- **Returned**: 3 of 5 tariff lines\n\n## Tariff Lines\n\n| HTS No. | Description | General | Special | Other | Footnotes / Sec. 301 |\n| --- | --- | --- | --- | --- | --- |\n| 8712.00.15.00 | Bicycles [racing] \\| road | 11% | Free (A+,AU) | 30% | general/other: See 9903.88.15.; No columns; Bad columns; Fourth; Additional: See 9903.88.03 |\n| - | Description only | - | - | - | Additional: Typo key duty |\n| 8714.1 | - | - | - | - | - |",
+      "records": [
+        {
+          "additionalDuties": "See 9903.88.03",
+          "description": "Bicycles [racing] | road",
+          "footnotes": "general/other: See 9903.88.15.; No columns; Bad columns; Fourth; Additional: See 9903.88.03",
+          "general": "11%",
+          "htsno": "8712.00.15.00",
+          "indent": "1",
+          "other": "30%",
+          "source": "usitc-hts",
+          "special": "Free (A+,AU)",
+          "units": [
+            "No.",
+            "5"
+          ]
+        },
+        {
+          "additionalDuties": "Typo key duty",
+          "description": "Description only",
+          "footnotes": "Additional: Typo key duty",
+          "htsno": "",
+          "source": "usitc-hts"
+        },
+        {
+          "description": "",
+          "htsno": "8714.1",
+          "source": "usitc-hts"
+        }
+      ],
+      "total": 5,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "export-range.json",
+    "case": "negative:all-unusable",
+    "ok": false
+  },
+  {
+    "fixture": "export-range.json",
+    "case": "negative:message-error",
+    "ok": false
+  },
+  {
+    "fixture": "export-range.json",
+    "case": "negative:status-word",
+    "ok": false
+  },
+  {
+    "fixture": "hts-key.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USITC HTS Search: wool [fine] yarn",
+      "markdown": "# USITC HTS Search: wool \\[fine\\] yarn\n\n- **Returned**: 1 of 1 tariff lines\n\n## Tariff Lines\n\n| HTS No. | Description | General | Special | Other | Footnotes / Sec. 301 |\n| --- | --- | --- | --- | --- | --- |\n| 5107.10.00 | Wool yarn | - | - | - | other: Note |",
+      "records": [
+        {
+          "description": "Wool yarn",
+          "footnotes": "other: Note",
+          "htsno": "5107.10.00",
+          "source": "usitc-hts",
+          "units": [
+            "kg"
+          ]
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

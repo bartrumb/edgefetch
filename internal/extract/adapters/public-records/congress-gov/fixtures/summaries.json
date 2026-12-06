@@ -1,0 +1,18 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/summaries/118/hr?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/summaries/118/hr?format=json",
+  "mockPayload": "{\"summaries\": [{\"versionCode\": \"00\", \"actionDesc\": \"Introduced in House\", \"actionDate\": \"2023-02-02\", \"text\": \"<p><strong>Emergency Appropriations</strong></p><p>This bill provides <a href=\\\"https://www.congress.gov/x\\\">funds</a>.</p><ul><li>one</li><li>two</li></ul>\"}, \"skip\", {\"versionCode\": \"49\", \"actionDesc\": \"\", \"actionDate\": \"2024-04-24T00:00:00Z\", \"text\": \"Plain text summary without markup.\"}, {\"versionCode\": \"53\", \"actionDesc\": \"\", \"text\": \"\"}, {\"versionCode\": \"\", \"actionDesc\": \"Passed Senate [amended]\", \"text\": \"   \"}], \"pagination\": {\"count\": 4}}",
+  "expectTitleIncludes": "Legislative Summaries",
+  "expectMarkdownIncludes": [
+    "## Introduced in House (2023-02-02)",
+    "Summary 49"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "all-summaries-unusable",
+      "payload": "{\"summaries\": [{\"versionCode\": \"1\"}, 2]}"
+    }
+  ]
+}

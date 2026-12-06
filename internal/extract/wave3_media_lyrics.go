@@ -359,6 +359,17 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		// `uses: legacy/discogs_json`.
 		return formatAdapterDSLV2CompanionJSON("discogs", trimmed, origURL)
 	}
+	if mode == "steam_store_json" {
+		// Migrated to the steam-store adapter's shared dslV2 spec (DSL v2 batch 21): the appreviews and ISteamNews
+		// routes inherit it, and its appdetails variant reuses the appdetails route's spec. The guard mirrors
+		// wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/steam_store_json`.
+		return formatAdapterDSLV2HostRouteJSON("steam-store", "api.steampowered.com", trimmed, origURL)
+	}
+	if mode == "lastfm_json" {
+		// Migrated to the setlist-lastfm adapter's ws.audioscrobbler.com dslV2 route (DSL v2 batch 21); its guard
+		// mirrors wave3MediaJSONErrOpts. The mode name stays for packs and manifests that still say `uses: legacy/lastfm_json`.
+		return formatAdapterDSLV2HostRouteJSON("setlist-lastfm", "ws.audioscrobbler.com", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -366,12 +377,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 	if obj, isObj := parsed.(map[string]any); isObj && waveCommonIsJSONError(obj, &wave3MediaJSONErrOpts) {
 		return nil, false
 	}
-	if mode == "steam_store_json" && wave3MediaSteamIsAppDetails(parsed) {
-		// PRIMITIVES-RFC P5 / P10: appdetails (`{"620": {"success": true, "data": {...}}}`) runs the adapter's
-		// dslV2 route; the mode name stays compiled in for the appreviews and ISteamNews routes.
-		return formatAdapterDSLV2CompanionJSON("steam-store", trimmed, origURL)
-	}
-
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
@@ -385,10 +390,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave3MediaFormatPodcastIndexJSON(parsed, origURL)
 	case "setlist_fm_json":
 		doc, handled = wave3MediaFormatSetlistFmJSON(parsed, origURL)
-	case "lastfm_json":
-		doc, handled = wave3MediaFormatLastfmJSON(parsed, origURL)
-	case "steam_store_json":
-		doc, handled = wave3MediaFormatSteamStoreJSON(parsed, origURL)
 	case "igdb_json":
 		doc, handled = wave3MediaFormatIGDBJSON(parsed, origURL)
 	}
@@ -2084,89 +2085,6 @@ func wave3MediaFormatSetlistFmJSON(parsed any, origURL string) (*DeclarativeForm
 	}, true
 }
 
-func wave3MediaFormatLastfmJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-
-	if art := wave3MediaNestedMap(obj, "artist"); art != nil {
-		name := wave3MediaPlain(art["name"], 200)
-		if name == "" {
-			return nil, false
-		}
-		mbid := wave3MediaPlain(art["mbid"], 64)
-		stats := wave3MediaNestedMap(art, "stats")
-		listeners := wave3MediaPlain(stats["listeners"], 32)
-		playcount := wave3MediaPlain(stats["playcount"], 32)
-		bio := wave3MediaPlain(wave3MediaNestedMap(art, "bio")["summary"], 1600)
-		var tags []string
-		if tArr, okT := wave3MediaNestedMap(art, "tags")["tag"].([]any); okT {
-			tags = wave3MediaJoinNamesArray(tArr, "name", 8)
-		}
-		var bullets []string
-		if mbid != "" {
-			bullets = append(bullets, "- **MBID**: "+escapeDeclMarkdownBrackets(mbid))
-		}
-		if listeners != "" {
-			bullets = append(bullets, "- **Listeners**: "+escapeDeclMarkdownBrackets(listeners))
-		}
-		if playcount != "" {
-			bullets = append(bullets, "- **Playcount**: "+escapeDeclMarkdownBrackets(playcount))
-		}
-		if len(tags) > 0 {
-			bullets = append(bullets, "- **Tags**: "+escapeDeclMarkdownBrackets(strings.Join(tags, ", ")))
-		}
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(name), strings.Join(bullets, "\n")}
-		if bio != "" {
-			blocks = append(blocks, "## Biography\n\n"+escapeDeclPlainTextPreservingNewlines(bio))
-		}
-		rec := map[string]any{"name": name}
-		if listeners != "" {
-			rec["listeners"] = listeners
-		}
-		if playcount != "" {
-			rec["playcount"] = playcount
-		}
-		return &DeclarativeFormattedDoc{
-			Title:       name,
-			Description: sliceRunesMax(bio, 260),
-			Markdown:    strings.Join(blocks, "\n\n"),
-			Records:     []map[string]any{rec},
-		}, true
-	}
-
-	for _, k := range []string{"track", "album"} {
-		if sub := wave3MediaNestedMap(obj, k); sub != nil {
-			name := wave3MediaPlain(sub["name"], 200)
-			if name == "" {
-				continue
-			}
-			artist := wave3MediaFirstNonEmpty(wave3MediaPlain(sub["artist"], 160), wave3MediaPlain(wave3MediaNestedMap(sub, "artist")["name"], 160))
-			listeners := wave3MediaPlain(sub["listeners"], 32)
-			playcount := wave3MediaPlain(sub["playcount"], 32)
-			var bullets []string
-			if artist != "" {
-				bullets = append(bullets, "- **Artist**: "+escapeDeclMarkdownBrackets(artist))
-			}
-			if listeners != "" {
-				bullets = append(bullets, "- **Listeners**: "+escapeDeclMarkdownBrackets(listeners))
-			}
-			if playcount != "" {
-				bullets = append(bullets, "- **Playcount**: "+escapeDeclMarkdownBrackets(playcount))
-			}
-			return &DeclarativeFormattedDoc{
-				Title:    name,
-				Author:   artist,
-				Markdown: "# " + escapeDeclMarkdownBrackets(name) + "\n\n" + strings.Join(bullets, "\n"),
-				Records:  []map[string]any{{"title": name, "artist": artist}},
-			}, true
-		}
-	}
-
-	return nil, false
-}
-
 func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
 	if doc == nil {
@@ -2250,137 +2168,6 @@ func wave3MediaExtractSetlistLastfmHTML(rawHTML, baseURL, urlLower, extractorID 
 		Markdown:    strings.Join(blocks, "\n\n"),
 		Records:     []map[string]any{{"title": title}},
 	}
-}
-
-// ── #383 Steam Store (`steam_store_json`) ────────────────────────────────────────────────────────
-
-// wave3MediaSteamIsAppDetails reports whether parsed is a Steam appdetails response rather than ISteamNews
-// (`appnews`) or appreviews (`query_summary`), which wave3MediaFormatSteamStoreJSON keeps on Go.
-func wave3MediaSteamIsAppDetails(parsed any) bool {
-	obj, ok := parsed.(map[string]any)
-	if !ok || len(obj) == 0 {
-		return false
-	}
-	return wave3MediaNestedMap(obj, "appnews") == nil && wave3MediaNestedMap(obj, "query_summary") == nil
-}
-
-func wave3MediaFormatSteamStoreJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-
-	// 1. ISteamNews GetNewsForApp/v2 (`appnews.newsitems[]`)
-	if appNews := wave3MediaNestedMap(obj, "appnews"); appNews != nil {
-		appid := wave3MediaPlain(appNews["appid"], 24)
-		items, _ := appNews["newsitems"].([]any)
-		if len(items) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seen := make(map[string]bool)
-		for _, it := range items {
-			if len(recs) >= wave3MediaMaxRecords {
-				break
-			}
-			m, okM := it.(map[string]any)
-			if !okM {
-				continue
-			}
-			t := wave3MediaPlain(m["title"], 200)
-			if t == "" {
-				continue
-			}
-			author := wave3MediaPlain(m["author"], 100)
-			feedLabel := wave3MediaPlain(m["feedlabel"], 64)
-			itemURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(m["url"]), origURL)
-			wave3MediaAddLink(&links, seen, itemURL, origURL)
-			rows = append(rows, []string{
-				escapeDeclMarkdownBrackets(t),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(author), "-"),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(feedLabel), "-"),
-			})
-			rec := map[string]any{"title": t, "appid": appid}
-			if itemURL != "" {
-				rec["url"] = itemURL
-			}
-			recs = append(recs, rec)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		title := fmt.Sprintf("Steam App %s News", appid)
-		md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Headline", "Author", "Feed"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Links:    links,
-			Records:  recs,
-		}, true
-	}
-
-	// 2. Steam appreviews (`query_summary` + `reviews[]`)
-	if qs := wave3MediaNestedMap(obj, "query_summary"); qs != nil {
-		scoreDesc := wave3MediaPlain(qs["review_score_desc"], 80)
-		totPos := wave3MediaPlain(qs["total_positive"], 24)
-		totNeg := wave3MediaPlain(qs["total_negative"], 24)
-		totRev := wave3MediaPlain(qs["total_reviews"], 24)
-		var recs []map[string]any
-		var rows [][]string
-		if revs, okR := obj["reviews"].([]any); okR {
-			for _, rr := range revs {
-				if len(recs) >= wave3MediaMaxRecords {
-					break
-				}
-				rm, okRM := rr.(map[string]any)
-				if !okRM {
-					continue
-				}
-				rid := wave3MediaPlain(rm["recommendationid"], 32)
-				votedUp := wave3MediaPlain(rm["voted_up"], 12)
-				text := wave3MediaPlain(rm["review"], 220)
-				rows = append(rows, []string{
-					wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(rid), "-"),
-					wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(votedUp), "-"),
-					escapeDeclMarkdownBrackets(wave3MediaFirstNonEmpty(text, "-")),
-				})
-				recs = append(recs, map[string]any{
-					"recommendationId": rid,
-					"votedUp":          votedUp == "true",
-					"review":           text,
-				})
-			}
-		}
-		if len(recs) == 0 && scoreDesc == "" {
-			return nil, false
-		}
-		if len(recs) == 0 {
-			recs = []map[string]any{{"reviewScoreDesc": scoreDesc, "totalReviews": totRev}}
-		}
-		title := "Steam App Reviews"
-		var bullets []string
-		if scoreDesc != "" {
-			bullets = append(bullets, "- **Summary**: "+escapeDeclMarkdownBrackets(scoreDesc))
-		}
-		if totPos != "" || totNeg != "" {
-			bullets = append(bullets, fmt.Sprintf("- **Positive / Negative**: %s / %s (Total: %s)", escapeDeclMarkdownBrackets(wave3MediaFirstNonEmpty(totPos, "0")), escapeDeclMarkdownBrackets(wave3MediaFirstNonEmpty(totNeg, "0")), escapeDeclMarkdownBrackets(wave3MediaFirstNonEmpty(totRev, "0"))))
-		}
-		blocks := []string{"# " + title, strings.Join(bullets, "\n")}
-		if len(rows) > 0 {
-			blocks = append(blocks, formatDeclarativeGFMTable([]string{"Review ID", "Recommended", "Excerpt"}, rows))
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: strings.Join(blocks, "\n\n"),
-			Records:  recs,
-		}, true
-	}
-
-	// 3. Steam appdetails is served by the adapter's dslV2 route (PRIMITIVES-RFC P5); FormatWave3MediaLyricsJSONDoc
-	// dispatches it before reaching this formatter.
-	return nil, false
 }
 
 // ── #384 IGDB (`igdb_json`, `igdb_html`) ─────────────────────────────────────────────────────────

@@ -16,6 +16,528 @@ exampleUrls:
   - "https://odysee.com/$/oembed?url=https%3A%2F%2Fodysee.com%2F%40Odysee%3A8%2Fchannel-roundup-may-2026%3Ae&format=json"
   - "https://www.rumble.com/c/Rumble"
 
+# Was legacy/rumble_odysee_json (DSL v2 batch 21). One spec shared by the three twin routes (P35). The guard mirrors
+# waveCommonIsJSONError with the wave2d media options (`data.status >= 400`); first-match variants reproduce the legacy
+# cascade: LBRY `result.items[]` claims, then `result.value`, then the oEmbed object, each falling through on no data.
+dsl: 2
+dslV2:
+  defaults:
+    source: {kind: json}
+    guard:
+      rejectWhen:
+      - any:
+        - {field: error, op: truthy, fieldTypes: [string, bool]}
+        - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errors, op: truthy, fieldTypes: [string, bool]}
+        - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+        - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+        - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+        - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+        - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+        - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+        - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+      - any:
+        - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+        - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: fault, op: truthy, fieldTypes: [string, bool]}
+        - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: exception, op: truthy, fieldTypes: [string, bool]}
+        - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+      - any:
+        - {field: error_code, op: gte, num: 400}
+        - {field: statusCode, op: gte, num: 400}
+        - {field: status_code, op: gte, num: 400}
+        - {field: HTTP_status_code, op: gte, num: 400}
+        - {field: status-code, op: gte, num: 400}
+        - {field: status, op: gte, num: 400}
+        - {field: code, op: gte, num: 400}
+        - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+        - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+        - {field: data.status, op: gte, num: 400}
+  variants:
+  - when:
+      condition: {field: result.items, op: lenGte, num: 1, fieldTypes: [array]}
+    extract:
+      guard:
+        rejectWhen:
+        - any:
+          - {field: error, op: truthy, fieldTypes: [string, bool]}
+          - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errors, op: truthy, fieldTypes: [string, bool]}
+          - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+          - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: fault, op: truthy, fieldTypes: [string, bool]}
+          - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: exception, op: truthy, fieldTypes: [string, bool]}
+          - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: error_code, op: gte, num: 400}
+          - {field: statusCode, op: gte, num: 400}
+          - {field: status_code, op: gte, num: 400}
+          - {field: HTTP_status_code, op: gte, num: 400}
+          - {field: status-code, op: gte, num: 400}
+          - {field: status, op: gte, num: 400}
+          - {field: code, op: gte, num: 400}
+          - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+          - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+          - {field: data.status, op: gte, num: 400}
+        fallbackUnlessVars: [anyItem]
+      vars:
+        anyItem:
+          paths: [result.items]
+          each: {coalesceVars: [iT, iN]}
+          eachVars:
+            iT: {paths: [value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+            iN: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+          limit: 1
+        nItems: {lenOf: result.items}
+      emit:
+        titleTemplate: Odysee Claims
+        sections:
+        - arrayPath: result.items
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: title
+          failIfEmptyRows: true
+          itemVars:
+            t1: {paths: [value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+            t2: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            title: {coalesceVars: [t1, t2]}
+            pub:
+              paths: [value.release_time]
+              pathTypes: [string, number]
+              steps:
+              - {op: formatDate, date: {layouts: [epoch], output: isoDateTime, min: '2000-01-01', max: '2100-01-01'}}
+            url:
+              paths: [canonical_url]
+              pathTypes: [string, number, bool]
+              steps:
+              - {op: plainField, maxChars: 300}
+              - {op: regex, mode: replace, pattern: '^(.*?)lbry://', to: '${1}https://odysee.com/'}
+              - {op: regex, pattern: '^https://'}
+              - {op: resolveUrl}
+            urlLink: {coalesceVars: [url], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+            cid: {paths: [claim_id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 64}]}
+            cT: {coalesceVars: [title], markdownFormatted: true}
+            cP: {coalesceVars: [pub], default: '-', markdownFormatted: true}
+            cU: {coalesceVars: [url], default: '-', markdownFormatted: true}
+          columns:
+          - {header: Title, template: '{cT}'}
+          - {header: Released, template: '{cP}'}
+          - {header: URL, template: '{cU}'}
+          collectLinkVars: [urlLink]
+          recordFields:
+            source: rumble-odysee
+            title: '{title}'
+            claimId: '{cid}'
+            publishedAt: '{pub}'
+            url: '{url}'
+        pagination: {totalVar: nItems}
+      fallback:
+        # Variants-only (no `source`), so an unmatched shape still reaches this spec's oEmbed `fallback`.
+        variants:
+        - when:
+            condition: {field: result.value, op: lenGte, num: 0, fieldTypes: [object]}
+          extract:
+            guard:
+              rejectWhen:
+              - any:
+                - {field: error, op: truthy, fieldTypes: [string, bool]}
+                - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: errors, op: truthy, fieldTypes: [string, bool]}
+                - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+                - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+                - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+                - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+                - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+                - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+                - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - any:
+                - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+                - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: fault, op: truthy, fieldTypes: [string, bool]}
+                - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: exception, op: truthy, fieldTypes: [string, bool]}
+                - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - any:
+                - {field: error_code, op: gte, num: 400}
+                - {field: statusCode, op: gte, num: 400}
+                - {field: status_code, op: gte, num: 400}
+                - {field: HTTP_status_code, op: gte, num: 400}
+                - {field: status-code, op: gte, num: 400}
+                - {field: status, op: gte, num: 400}
+                - {field: code, op: gte, num: 400}
+                - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+                - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+                - {field: data.status, op: gte, num: 400}
+              fallbackUnlessVars: [vTitle]
+            source: {kind: json}
+            vars:
+              vTitle: {paths: [result.value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
+              vDesc: {paths: [result.value.description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 2000}], markdownFormatted: true}
+              vShort: {coalesceVars: [vDesc], sliceMax: 300}
+              vPub:
+                paths: [result.value.release_time]
+                pathTypes: [string, number]
+                steps:
+                - {op: formatDate, date: {layouts: [epoch], output: isoDateTime, min: '2000-01-01', max: '2100-01-01'}}
+                markdownFormatted: true
+            emit:
+              titleTemplate: '{vTitle}'
+              descriptionVar: vShort
+              publishedTimeVar: vPub
+              bullets:
+              - {label: Published, template: '{vPub}', whenVar: vPub}
+              sections:
+              - {textVar: vDesc}
+              recordFields:
+                source: rumble-odysee
+                title: '{vTitle}'
+              pagination: {defaultTotal: 1}
+            fallback:
+              source: {kind: json}
+              guard:
+                rejectWhen:
+                - any:
+                  - {field: error, op: truthy, fieldTypes: [string, bool]}
+                  - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: errors, op: truthy, fieldTypes: [string, bool]}
+                  - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+                  - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+                  - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+                  - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+                  - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+                  - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+                  - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - any:
+                  - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+                  - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: fault, op: truthy, fieldTypes: [string, bool]}
+                  - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: exception, op: truthy, fieldTypes: [string, bool]}
+                  - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - any:
+                  - {field: error_code, op: gte, num: 400}
+                  - {field: statusCode, op: gte, num: 400}
+                  - {field: status_code, op: gte, num: 400}
+                  - {field: HTTP_status_code, op: gte, num: 400}
+                  - {field: status-code, op: gte, num: 400}
+                  - {field: status, op: gte, num: 400}
+                  - {field: code, op: gte, num: 400}
+                  - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+                  - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+                  - {field: data.status, op: gte, num: 400}
+                requireVars: [oTitle]
+              vars:
+                oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
+                oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+                oAuthorUrl: {paths: [author_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}], markdownFormatted: true}
+                oThumb: {paths: [thumbnail_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
+                oAuthorLink: {coalesceVars: [oAuthorUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+                oThumbLink: {coalesceVars: [oThumb], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+                oProvider: {paths: [provider_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
+              emit:
+                titleTemplate: '{oTitle}'
+                authorVar: oAuthor
+                bullets:
+                - {label: Provider, template: '{oProvider}', whenVar: oProvider}
+                - {label: Channel, template: '{oAuthor}', whenVar: oAuthor}
+                - {label: Channel URL, template: '{oAuthorUrl}', whenVar: oAuthorUrl}
+                linksVars: [oAuthorLink, oThumbLink]
+                recordFields:
+                  source: rumble-odysee
+                  title: '{oTitle}'
+                  author: '{oAuthor}'
+                  authorUrl: '{oAuthorUrl}'
+                pagination: {defaultTotal: 1}
+
+        fallback:
+          source: {kind: json}
+          guard:
+            rejectWhen:
+            - any:
+              - {field: error, op: truthy, fieldTypes: [string, bool]}
+              - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: errors, op: truthy, fieldTypes: [string, bool]}
+              - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+              - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+              - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+              - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+              - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+              - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+              - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - any:
+              - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+              - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: fault, op: truthy, fieldTypes: [string, bool]}
+              - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: exception, op: truthy, fieldTypes: [string, bool]}
+              - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - any:
+              - {field: error_code, op: gte, num: 400}
+              - {field: statusCode, op: gte, num: 400}
+              - {field: status_code, op: gte, num: 400}
+              - {field: HTTP_status_code, op: gte, num: 400}
+              - {field: status-code, op: gte, num: 400}
+              - {field: status, op: gte, num: 400}
+              - {field: code, op: gte, num: 400}
+              - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+              - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+              - {field: data.status, op: gte, num: 400}
+            requireVars: [oTitle]
+          vars:
+            oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
+            oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            oAuthorUrl: {paths: [author_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}], markdownFormatted: true}
+            oThumb: {paths: [thumbnail_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
+            oAuthorLink: {coalesceVars: [oAuthorUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+            oThumbLink: {coalesceVars: [oThumb], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+            oProvider: {paths: [provider_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
+          emit:
+            titleTemplate: '{oTitle}'
+            authorVar: oAuthor
+            bullets:
+            - {label: Provider, template: '{oProvider}', whenVar: oProvider}
+            - {label: Channel, template: '{oAuthor}', whenVar: oAuthor}
+            - {label: Channel URL, template: '{oAuthorUrl}', whenVar: oAuthorUrl}
+            linksVars: [oAuthorLink, oThumbLink]
+            recordFields:
+              source: rumble-odysee
+              title: '{oTitle}'
+              author: '{oAuthor}'
+              authorUrl: '{oAuthorUrl}'
+            pagination: {defaultTotal: 1}
+
+  - when:
+      condition: {field: result.value, op: lenGte, num: 0, fieldTypes: [object]}
+    extract:
+      guard:
+        rejectWhen:
+        - any:
+          - {field: error, op: truthy, fieldTypes: [string, bool]}
+          - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errors, op: truthy, fieldTypes: [string, bool]}
+          - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+          - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: fault, op: truthy, fieldTypes: [string, bool]}
+          - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: exception, op: truthy, fieldTypes: [string, bool]}
+          - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: error_code, op: gte, num: 400}
+          - {field: statusCode, op: gte, num: 400}
+          - {field: status_code, op: gte, num: 400}
+          - {field: HTTP_status_code, op: gte, num: 400}
+          - {field: status-code, op: gte, num: 400}
+          - {field: status, op: gte, num: 400}
+          - {field: code, op: gte, num: 400}
+          - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+          - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+          - {field: data.status, op: gte, num: 400}
+        fallbackUnlessVars: [vTitle]
+      source: {kind: json}
+      vars:
+        vTitle: {paths: [result.value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
+        vDesc: {paths: [result.value.description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 2000}], markdownFormatted: true}
+        vShort: {coalesceVars: [vDesc], sliceMax: 300}
+        vPub:
+          paths: [result.value.release_time]
+          pathTypes: [string, number]
+          steps:
+          - {op: formatDate, date: {layouts: [epoch], output: isoDateTime, min: '2000-01-01', max: '2100-01-01'}}
+          markdownFormatted: true
+      emit:
+        titleTemplate: '{vTitle}'
+        descriptionVar: vShort
+        publishedTimeVar: vPub
+        bullets:
+        - {label: Published, template: '{vPub}', whenVar: vPub}
+        sections:
+        - {textVar: vDesc}
+        recordFields:
+          source: rumble-odysee
+          title: '{vTitle}'
+        pagination: {defaultTotal: 1}
+      fallback:
+        source: {kind: json}
+        guard:
+          rejectWhen:
+          - any:
+            - {field: error, op: truthy, fieldTypes: [string, bool]}
+            - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errors, op: truthy, fieldTypes: [string, bool]}
+            - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+            - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+            - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+            - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+            - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+            - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+            - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - any:
+            - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+            - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: fault, op: truthy, fieldTypes: [string, bool]}
+            - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: exception, op: truthy, fieldTypes: [string, bool]}
+            - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - any:
+            - {field: error_code, op: gte, num: 400}
+            - {field: statusCode, op: gte, num: 400}
+            - {field: status_code, op: gte, num: 400}
+            - {field: HTTP_status_code, op: gte, num: 400}
+            - {field: status-code, op: gte, num: 400}
+            - {field: status, op: gte, num: 400}
+            - {field: code, op: gte, num: 400}
+            - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+            - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+            - {field: data.status, op: gte, num: 400}
+          requireVars: [oTitle]
+        vars:
+          oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
+          oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+          oAuthorUrl: {paths: [author_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}], markdownFormatted: true}
+          oThumb: {paths: [thumbnail_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
+          oAuthorLink: {coalesceVars: [oAuthorUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+          oThumbLink: {coalesceVars: [oThumb], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+          oProvider: {paths: [provider_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
+        emit:
+          titleTemplate: '{oTitle}'
+          authorVar: oAuthor
+          bullets:
+          - {label: Provider, template: '{oProvider}', whenVar: oProvider}
+          - {label: Channel, template: '{oAuthor}', whenVar: oAuthor}
+          - {label: Channel URL, template: '{oAuthorUrl}', whenVar: oAuthorUrl}
+          linksVars: [oAuthorLink, oThumbLink]
+          recordFields:
+            source: rumble-odysee
+            title: '{oTitle}'
+            author: '{oAuthor}'
+            authorUrl: '{oAuthorUrl}'
+          pagination: {defaultTotal: 1}
+
+  - when:
+      condition: {field: title, op: lenGte, num: 0, fieldTypes: [string, number, bool]}
+    extract:
+      source: {kind: json}
+      guard:
+        rejectWhen:
+        - any:
+          - {field: error, op: truthy, fieldTypes: [string, bool]}
+          - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errors, op: truthy, fieldTypes: [string, bool]}
+          - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+          - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: fault, op: truthy, fieldTypes: [string, bool]}
+          - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: exception, op: truthy, fieldTypes: [string, bool]}
+          - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: error_code, op: gte, num: 400}
+          - {field: statusCode, op: gte, num: 400}
+          - {field: status_code, op: gte, num: 400}
+          - {field: HTTP_status_code, op: gte, num: 400}
+          - {field: status-code, op: gte, num: 400}
+          - {field: status, op: gte, num: 400}
+          - {field: code, op: gte, num: 400}
+          - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+          - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+          - {field: data.status, op: gte, num: 400}
+        requireVars: [oTitle]
+      vars:
+        oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
+        oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+        oAuthorUrl: {paths: [author_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}], markdownFormatted: true}
+        oThumb: {paths: [thumbnail_url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
+        oAuthorLink: {coalesceVars: [oAuthorUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+        oThumbLink: {coalesceVars: [oThumb], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+        oProvider: {paths: [provider_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 80}]}
+      emit:
+        titleTemplate: '{oTitle}'
+        authorVar: oAuthor
+        bullets:
+        - {label: Provider, template: '{oProvider}', whenVar: oProvider}
+        - {label: Channel, template: '{oAuthor}', whenVar: oAuthor}
+        - {label: Channel URL, template: '{oAuthorUrl}', whenVar: oAuthorUrl}
+        linksVars: [oAuthorLink, oThumbLink]
+        recordFields:
+          source: rumble-odysee
+          title: '{oTitle}'
+          author: '{oAuthor}'
+          authorUrl: '{oAuthorUrl}'
+        pagination: {defaultTotal: 1}
+
 routes:
   - match:
       hosts:
@@ -27,8 +549,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/rumble_odysee_json
-    justification: "Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]."
 
   - match:
       hosts:
@@ -48,8 +568,6 @@ routes:
       fetchUrl: "https://{host}/$/oembed?url=https%3A%2F%2F{host}%2F{chan}%2F{claimSlug}&format=json"
       kind: json
       accept: application/json
-    uses: legacy/rumble_odysee_json
-    justification: "Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]."
 
   - match:
       hosts:
@@ -60,8 +578,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/rumble_odysee_json
-    justification: "Multi-platform Rumble oEmbed + Odysee JSON-RPC proxy formatter missing live fixtures on routes[0,2]."
 
 htmlRoutes:
   - id: rumble-odysee

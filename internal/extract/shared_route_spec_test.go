@@ -118,6 +118,45 @@ func TestSharedRouteSpecRunsOnEveryInheritingRoute(t *testing.T) {
 	}
 }
 
+// TestSharedRouteDSLV2AsAuthoredRoundTrips pins the WASM validate_manifest hand-back: a validated shared-spec
+// manifest marshals with one copy of the spec (not one per route), and the result parses, validates and
+// resolves to the same inheriting routes again. The validated manifest itself is left resolved.
+func TestSharedRouteDSLV2AsAuthoredRoundTrips(t *testing.T) {
+	m, err := ParseDeclarativeManifest(sharedSpecCapManifest(9, 4, "Label", "Branch", true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := SharedRouteDSLV2AsAuthored(m)
+	authored, err := json.Marshal(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(authored)*3 > len(resolved) {
+		t.Fatalf("authored hand-back is %d bytes, resolved %d: inheriting routes still carry the spec", len(authored), len(resolved))
+	}
+	for i, r := range m.Routes {
+		if r.DSLV2 != m.DSLV2 {
+			t.Fatalf("route %d of the validated manifest lost its resolved spec", i)
+		}
+	}
+	again, err := ParseDeclarativeManifest(authored)
+	if err != nil {
+		t.Fatalf("hand-back does not validate: %v", err)
+	}
+	for i, r := range again.Routes {
+		if r.DSLV2 != again.DSLV2 {
+			t.Fatalf("route %d does not inherit after the round trip", i)
+		}
+	}
+	if single, _ := ParseDeclarativeManifest(sharedSpecCapManifest(1, 1, "L", "B", false)); SharedRouteDSLV2AsAuthored(single) != single {
+		t.Fatal("a manifest without a shared spec must be returned as is")
+	}
+}
+
 // sharedSpecCapManifest builds a manifest whose shared spec has a `defaults` bullet label and nVariants variants,
 // each with its own title literal. Its real (authored) literal bytes are len(label) + nVariants*len(branch);
 // merged into every variant and repeated on every route, the old count was nRoutes*nVariants*(label+branch).

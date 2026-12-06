@@ -58,3 +58,21 @@ func resolveSharedRouteDSLV2(m *DeclarativeAdapterManifest) int {
 	}
 	return used
 }
+
+// SharedRouteDSLV2AsAuthored returns m with the routes that inherit its shared dslV2 (P35) set back to no spec, as
+// they were authored. Marshalling a resolved manifest would emit one full copy of the shared spec per inheriting
+// route (the WASM validate_manifest round trip feeds validate_manifest_set, which has a 4 MiB input budget).
+// Resolution is idempotent, so the result validates and resolves again. m and its routes slice are not modified.
+func SharedRouteDSLV2AsAuthored(m *DeclarativeAdapterManifest) *DeclarativeAdapterManifest {
+	if m == nil || !manifestSharesRouteDSLV2(m) {
+		return m
+	}
+	out := *m
+	out.Routes = append([]DeclarativeRouteSpec(nil), m.Routes...)
+	for i := range out.Routes {
+		if out.Routes[i].DSLV2 == m.DSLV2 {
+			out.Routes[i].DSLV2 = nil
+		}
+	}
+	return &out
+}

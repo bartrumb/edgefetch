@@ -9,6 +9,7 @@ import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { discoverManifestFiles, PURE_DATA_HTML_MODES } from '../scripts/adapter-schema-and-docs.mjs';
+import { manifestSharesRouteDslV2, routeInheritsSharedDslV2 } from '../scripts/compile-manifests.mjs';
 
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const repoRoot = resolve(hubRoot, '..');
@@ -21,6 +22,8 @@ function sha256Hex(buf: Buffer | string): string {
 function isPureDataTwinManifestRoute(m: Record<string, any>, r: Record<string, any>): boolean {
   if (r.uses) return false;
   if (r.dslV2) return true;
+  // PRIMITIVES-RFC P35: a route without extract / dslV2 / uses inherits the manifest's shared top-level dslV2.
+  if (manifestSharesRouteDslV2(m) && routeInheritsSharedDslV2(r)) return true;
   const ext = r.extract;
   if (!ext) return false;
   if (ext.commerceMode || ext.jsonMode || ext.textMode || ext.icimsPortal) return false;

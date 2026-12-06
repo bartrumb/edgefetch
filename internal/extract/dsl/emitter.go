@@ -667,7 +667,13 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			if ac.From == AutoColumnsFromHeaderRow {
 				tbl = resolveAutoColumnsHeaderRow(ac, headerRowObj)
 			} else {
-				tbl = resolveAutoColumns(ac, rawArr, rootObj)
+				var docKeys func(map[string]any) []string
+				if ac.usesDocumentOrder() {
+					docKeys = func(row map[string]any) []string {
+						return autoColumnsSourceKeyOrder(sec, rootObj, row, orderedKeysFor)
+					}
+				}
+				tbl = resolveAutoColumns(ac, rawArr, rootObj, docKeys)
 			}
 			// P23 `skipEmptyRows`: blank rows do not use a `limit` slot, so walk every row and stop at the limit.
 			rowSrc := sliced
@@ -675,6 +681,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				rowSrc = rawArr
 			}
 			var rows [][]string
+			acRecords := 0 // P11 `recordLimit` (DSL v2 batch 18: also on autoColumns tables)
 			if len(tbl.keys) > 0 {
 				for i, itemObj := range rowSrc {
 					if ac.SkipEmptyRows && len(rows) >= lim {
@@ -702,7 +709,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					for _, lv := range sec.CollectLinkVars {
 						pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 					}
-					if ac.Records != nil || len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
+					if (ac.Records != nil || len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0) && (sec.RecordLimit <= 0 || acRecords < sec.RecordLimit) {
 						rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj)
 						if ac.Records != nil {
 							if rec == nil {
@@ -710,8 +717,12 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 							}
 							tbl.addRecordFields(ac, itemObj, rec)
 						}
-						if len(rec) > 0 {
+						if len(rec) > 0 || (ac.Records != nil && ac.Records.KeepEmpty) {
+							if rec == nil {
+								rec = map[string]any{}
+							}
 							collectedRecords = append(collectedRecords, rec)
+							acRecords++
 						}
 					}
 					rows = append(rows, cells)

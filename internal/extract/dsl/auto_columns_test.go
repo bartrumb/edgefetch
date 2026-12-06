@@ -192,7 +192,7 @@ func TestAutoColumnsBoundedOnWideRows(t *testing.T) {
 	for k := 0; k < 2000; k++ {
 		rows[0][fmt.Sprintf("k%04d", k)] = 1
 	}
-	if got := len(resolveAutoColumnKeys(AutoColumnsKeySource{From: AutoColumnsFromFirstRowKeys}, rows, nil)); got != MaxAutoColumnsRowKeys {
+	if got := len(resolveAutoColumnKeys(AutoColumnsKeySource{From: AutoColumnsFromFirstRowKeys}, rows, nil, nil)); got != MaxAutoColumnsRowKeys {
 		t.Fatalf("firstRowKeys kept %d keys, want %d", got, MaxAutoColumnsRowKeys)
 	}
 }

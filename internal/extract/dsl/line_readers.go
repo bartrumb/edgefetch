@@ -706,8 +706,11 @@ func ValidateSectionRecordLimit(sec SectionSpec) string {
 	if sec.RecordLimit < 0 || sec.RecordLimit > MaxSectionRecordLimit {
 		return fmt.Sprintf("recordLimit (%d) out of range 0..%d", sec.RecordLimit, MaxSectionRecordLimit)
 	}
-	if len(sec.Columns) == 0 || (len(sec.RecordFields) == 0 && len(sec.RecordTypes) == 0) {
-		return "recordLimit requires columns and recordFields or recordTypes"
+	columnsRecords := len(sec.Columns) > 0 && (len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0)
+	// DSL v2 batch 18: a P7 autoColumns table that emits `records` takes the same cap.
+	autoColumnsRecords := sec.AutoColumns != nil && sec.AutoColumns.Records != nil
+	if !columnsRecords && !autoColumnsRecords {
+		return "recordLimit requires columns with recordFields or recordTypes, or autoColumns with records"
 	}
 	return ""
 }

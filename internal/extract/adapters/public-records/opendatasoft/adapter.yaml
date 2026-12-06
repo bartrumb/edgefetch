@@ -37,8 +37,65 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/opendatasoft_records_json
-    justification: "Dynamically discovers arbitrary dataset record field keys from results[]/records[] in round2FormatODSRecords; lacks fixture."
+    # DSL v2 batch 18: pure-data records table; the legacy opendatasoft_records_json mode name dispatches here. The
+    # columns are the first row's fields in source order (P7 autoColumns `order: document`) without `_*`, `geo_*`
+    # and `geometry`, at most 8; a first row with only those keys falls back to its sorted keys.
+    dslV2:
+      defaults:
+        source: { kind: json }
+        # The round-2 mode prefilter: an object with a `results` array that is not an error envelope (an `errors`
+        # key, a non-null `error_code`, or a non-empty string `message` in an object of at most 3 keys).
+        guard:
+          requireWhen:
+            - { field: results, op: lenGte, num: 0, fieldTypes: [ array ] }
+          rejectWhen:
+            - { field: errors, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+            - { field: error_code, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+            - all:
+                - { field: message, op: lenGte, num: 1, fieldTypes: [ string ] }
+                - { op: lenLte, num: 3 }
+        vars:
+          dsId: { template: "{datasetId}" }
+          dsTitle: { template: "{datasetId} — Opendatasoft records", whenVars: [ dsId ] }
+          pageTitle: { coalesceVars: [ dsTitle ], default: "Opendatasoft records" }
+          hostCode: { template: "`{host}`", markdownFormatted: true }
+          totalCount: { paths: [ total_count ], steps: [ { op: toInt, mode: truncate } ] }
+          rowCount: { lenOf: results }
+          total: { steps: [ { op: math, fn: max, args: [ "{totalCount}", "{rowCount}" ] } ] }
+          shown: { steps: [ { op: math, fn: min, args: [ "{rowCount}", "50" ] } ] }
+        emit:
+          titleTemplate: "{pageTitle}"
+          bullets:
+            - { label: Portal, template: "{hostCode}" }
+            - { label: Rows, template: "{total} total (showing {shown})" }
+      variants:
+        - when: { nonEmptyArray: results }
+          extract:
+            emit:
+              sections:
+                - arrayPath: results
+                  limit: 50
+                  # Legacy finalize kept the first 25 records of the (at most 50) rendered rows.
+                  recordLimit: 25
+                  autoColumns:
+                    from: firstRowKeys
+                    order: document
+                    exclude: { prefixes: [ _, geo_ ], keys: [ geometry ] }
+                    fallback: { from: firstRowKeys }
+                    maxCols: 8
+                    cellMaxChars: 200
+                    # Every rendered row emits a record, `{}` when it has no value, as legacy did.
+                    records: { keys: columns, maxChars: 200, keepEmpty: true }
+              pagination: { totalVar: total }
+        # An empty result set: a note instead of the table, and no truncation flag.
+        - when: { isArray: results }
+          extract:
+            vars:
+              noRows: { literal: "No rows matched this query." }
+            emit:
+              sections:
+                - { textVar: noRows }
+              pagination: { totalVar: total, omitTruncated: true }
 
   - match:
       pathEquals:

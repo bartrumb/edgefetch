@@ -461,7 +461,7 @@ Deliberate differences, which only show up off the fixtures:
 > **Implemented**, narrower than the sketch below. Reference: [DSL-V2-RFC §3.3.3](../adapters/DSL-V2-RFC.md). Code: `internal/extract/dsl/auto_columns.go`; compiler `validateSectionAutoColumnsV2` in `hub/scripts/adapter-schema-and-docs.mjs`.
 >
 > - **Key sources:** `firstRowKeys`, `unionKeysFirstN` (`firstN` ≤ 50, default 5) and `labels`, which takes the keys of the `labelsPath` map that the first row has. A one-level `fallback` key source runs when the primary yields no keys. `labelsPath` also names headers for every source.
-> - **Order:** sorted, not source order. JSON objects decode to Go maps, so source key order does not survive decoding; sorting keeps output deterministic. `unionKeysFirstN` is first-seen order, with each row's keys visited sorted. `pinFirst` then moves keys to the front.
+> - **Order:** sorted, not source order. JSON objects decode to Go maps, so source key order does not survive decoding; sorting keeps output deterministic. `unionKeysFirstN` is first-seen order, with each row's keys visited sorted. `pinFirst` then moves keys to the front. Batch 18 added `order: document` for `firstRowKeys`, which reads source order from the raw body (see "P7 extension: `autoColumns.order: document`").
 > - **`exclude`:** `prefixes` and `keys` (≤ 16 each).
 > - **Caps:** `maxCols` ≤ 32 (default 8), `headerMaxChars` / `cellMaxChars` ≤ 1000 (defaults 64 / 160), `emptyValue` (default `-`). At most 512 keys are read per row.
 > - **`records`:** an object, not `true`. `keys: columns` keys each record by the column keys. `keys: row` uses every row key after `exclude`, sorted, up to `maxFields` (≤ 32) non-empty values. `maxChars` truncates values.
@@ -1400,6 +1400,102 @@ With the full generator: 4,108 mismatches. Every extra one falls in an accepted 
 - dangerous-scheme rejects, and the `fields` record dropped for `javascript:`;
 - kept `&gt;` (476 bullet lines: Created, Template, Modified, Folder Path);
 - the `](` / `]:` link neutralizer.
+
+**Migrated: `opendatasoft_records_json`.** The `public-records/opendatasoft` records route (Explore API v2.1 `/records`) is pure-data `dsl: 2`. Goldens came first, from four synthetic fixtures:
+
+- `records-ordered.json`: rows whose keys are deliberately out of alphabetical order, with `_`-prefixed, `geo_` and `geometry` keys;
+- `records-many.json`: more than 50 rows and more than 8 columns, so the row cap, the record cap of 25 and the column cap all bite;
+- `records-empty.json`: `results: []`;
+- `records-geo-only.json`: a first row with only excluded keys.
+
+`TestDSLV2MigrationGolden` is byte-identical on all four. The legacy mode name dispatches to the route with the route params; `round2FormatODSRecords` is deleted (`round2RowsDoc` stays, for DKAN). Distinct Go entry points: 465 → 464. Pure-data share is 505 / 1,121 = 45.05% (ratchet 44.9 → 45.0).
+
+The spec:
+
+- **Gate:**
+  - The guard requires an array `results`.
+  - It rejects an `errors` or `error_code` key of any type.
+  - It also rejects an object with a non-empty string `message` and at most 3 keys, which is legacy's error-envelope test.
+- **Header:** title `{datasetId} — Opendatasoft records`, falling back to `Opendatasoft records`; `Portal` and `Rows: {total} total (showing {shown})` bullets.
+  - `total` is `max(total_count, len(results))`, with `toInt mode: truncate`.
+  - `shown` is `min(len(results), 50)`.
+- **Two variants:**
+  - Non-empty `results`: an `autoColumns` table (`firstRowKeys`, `order: document`, excluding `_*`, `geo_*` and `geometry`, with a sorted `firstRowKeys` fallback, 8 columns, 200-char cells) and `records: { keys: columns, maxChars: 200, keepEmpty: true }` under `recordLimit: 25`.
+  - Empty `results`: the "No rows matched this query." line, with `pagination.omitTruncated`.
+
+The route needed three extensions to existing primitives. No new primitive was added.
+
+#### P7 extension: `autoColumns.order: document` (batch 18)
+
+Legacy Opendatasoft took its columns from the first row's keys **in source order**. P7 always sorted them, because JSON objects decode to Go maps. That is the one thing the route could not express.
+
+- **Shape:** `order: document` on the `autoColumns` spec or on its `fallback` key source. It is valid only with `from: firstRowKeys`. Any other value, or `order` with another `from`, is a validation error.
+- **Behavior:**
+  - The emitter traces the first rendered row back to its source array element. It uses map identity, so a row that `filter` or `sort` moved still traces.
+  - It then reads that element's keys in source order from the raw body. The reader is the same bounded token walk `kvTable` uses for key order: at most 500 keys, a duplicate key keeps its first position.
+  - `exclude` and `pinFirst` then apply as before.
+  - When the trace fails (no raw body, a decode mismatch), the keys fall back to sorted order, so output never depends on map iteration.
+- **Paths:** `order: document` requires a plain `arrayPath` or `singleObjectPath`. A `[*]` fan-out or `[n]` index is rejected at validation, because its element index does not name one source object.
+- **Bounds:**
+  - 500 raw keys per traced object; at most `MaxAutoColumnsRowKeys` (512) keys returned, deduplicated;
+  - the row trace scans at most `MaxCollectionItems` elements;
+  - `maxCols` ≤ 32 is unchanged.
+  - The fuzz invariant (`FuzzDSLAutoColumns`): document keys are always a duplicate-free subset of the row's own keys, within the cap.
+
+**Why P7 and not P24 or P1.** Batch 17 planned this as an option on `objectEntries` (P24) or P1 `type: objects`. Both build the *rows*. Here the rows are already right and only the *column order* is wrong, and column choice belongs to `autoColumns`. Putting it on P24 would have meant re-expressing the table as key/value entries and losing `exclude`, `pinFirst`, the caps and `records`. The raw key-order reader is not new either: it is the `orderedKeysFor` walk `kvTable` already uses.
+
+#### P7 extension: `autoColumns.records.keepEmpty` (batch 18)
+
+`records` skipped a row whose column values were all empty. Legacy Opendatasoft emitted `{}` for it, keeping records aligned one-to-one with table rows; 58% of differential payloads had at least one such row.
+
+- **Shape:** `records.keepEmpty: true` (boolean). It works with `keys: columns` and `keys: row`.
+- **Behavior:** a rendered row with no non-empty value emits `{}`, and it counts toward `recordLimit`.
+- **Bounds:** none new. A kept record is empty, and the record count is still bounded by the section `limit` and `recordLimit`.
+
+#### P11 extension: `recordLimit` on `autoColumns` sections (batch 18)
+
+`recordLimit` caps records below the rendered row count. It used to need `columns` with `recordFields` / `recordTypes`. Legacy Opendatasoft rendered 50 rows but emitted 25 records.
+
+- **Shape:** `recordLimit` is also valid on a section whose `autoColumns` has `records`.
+  - Validation message, shared by Go and the hub: `recordLimit requires columns with recordFields or recordTypes, or autoColumns with records`.
+- **Behavior:** only the first `recordLimit` rendered rows emit records. Every row up to `limit` still renders.
+- **Bounds:** same as before (`recordLimit` ≤ `limit`).
+
+#### Extension points
+
+- **`order`** is an enum with one value, so later orders slot in without a new key. `order: document` on `unionKeysFirstN` (first-seen order across rows) is the obvious next one. It is rejected today because no route needs it.
+- The row trace is generic over any `arrayPath` / `singleObjectPath`. Fan-out paths could be traced later by carrying the source path through `[*]`.
+- **`keepEmpty`** sits on `records`, so a future per-row record option belongs beside it.
+- **P11 `recordLimit`** now keys off "the section emits records". Any new record-emitting table mode only has to join that check.
+
+**Agreement and tests.** All three changes run through the shared validation tables, which Go and the hub compiler both load, down to the message:
+
+- `auto_columns_validation_cases.json`: 9 new cases, 44 in total;
+- `line_readers_validation_cases.json`: 2 new cases and 2 updated messages, 52 in total.
+
+The hub mirror is in `validateSectionAutoColumnsV2`, `validateAutoColumnsKeySourceV2` and `validateSectionRecordLimitV2`, plus the schema `order` enum and `keepEmpty`. Go unit tests are in `auto_columns_order_test.go`. `FuzzDSLAutoColumns` gained 6 seeds and the document-keys invariant (9.5M executions, clean).
+
+**Differential.** 21,000 synthetic payloads covering:
+
+- shuffled and duplicate keys;
+- `_` / `geo_` / `geometry` keys;
+- non-object and empty-object rows;
+- empty, null, nested and long values;
+- error envelopes, `total_count` spellings, and BOM / whitespace prefixes.
+
+The full generator produced 12,093 mismatches. With duplicate keys removed: 9,969. With every class below removed: 54, all `errors: null`.
+
+New classes:
+
+- **Duplicate keys in the first row:**
+  - Legacy repeated the column; the DSL keeps the first position with the decoded (last) value.
+  - This can also change which keys fill the 8-column cap.
+- **First element not an object, or `{}`:** legacy rendered a zero-column `|  |` table. The DSL takes keys from the first object row, or, when no row has a key, omits the table. This is the same direction as P7's Treasury / CMS note above.
+- **Cells over 180 characters:** the DSL table cap gives 179 characters plus `…` (legacy cut at 200). Records still keep 200.
+- **Values with already-backslash-escaped brackets** gain a second escape. This is the same as laserfiche class (b).
+- **`errors: null` / `error_code: null`:** legacy rejected on key presence; the DSL accepts, since a null error field is not an error.
+
+Accepted classes: entities (including `&gt;` vs `>` in records), `javascript:` drops, the `](` / `]:` neutralizer.
 
 ---
 

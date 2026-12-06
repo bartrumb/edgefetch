@@ -47,6 +47,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		// DSL v2 batch 18: the WebLink DocView route (the folder listing stays on Go). Its links read the vdir / repo
 		// route params, so the mode runs through the resolved twin.
 		{"laserfiche_doc_json", "public-records/laserfiche-weblink", []string{"doc-rich.json", "doc-minimal.json", "doc-string-ids.json"}, legacyJSONModeViaTwinForTest},
+		// The Opendatasoft records route; its title reads the datasetId route param.
+		{"opendatasoft_records_json", "public-records/opendatasoft", []string{"records-ordered.json", "records-many.json", "records-empty.json", "records-geo-only.json"}, legacyJSONModeViaTwinForTest},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

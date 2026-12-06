@@ -1203,7 +1203,7 @@
   {
     "name": "section recordLimit without columns",
     "valid": false,
-    "error": "recordLimit requires columns and recordFields or recordTypes",
+    "error": "recordLimit requires columns with recordFields or recordTypes, or autoColumns with records",
     "spec": {
       "source": {
         "kind": "delimited"
@@ -1226,7 +1226,7 @@
   {
     "name": "section recordLimit without records",
     "valid": false,
-    "error": "recordLimit requires columns and recordFields or recordTypes",
+    "error": "recordLimit requires columns with recordFields or recordTypes, or autoColumns with records",
     "spec": {
       "source": {
         "kind": "delimited"
@@ -1275,6 +1275,54 @@
           "totalVar": "rowCount",
           "truncatedVar": "cut"
         }
+      }
+    }
+  },
+  {
+    "name": "section recordLimit on autoColumns records",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "rows",
+            "limit": 50,
+            "recordLimit": 25,
+            "autoColumns": {
+              "from": "firstRowKeys",
+              "records": {
+                "keys": "columns"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "section recordLimit on autoColumns without records",
+    "valid": false,
+    "error": "recordLimit requires columns with recordFields or recordTypes, or autoColumns with records",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "rows",
+            "limit": 50,
+            "recordLimit": 25,
+            "autoColumns": {
+              "from": "firstRowKeys"
+            }
+          }
+        ]
       }
     }
   }

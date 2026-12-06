@@ -1664,6 +1664,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "checkDigit":
 			cur = evalCheckDigitStep(ScalarToString(cur), st)
 
+		case "toInt":
+			cur = evalToIntStep(ScalarToString(cur), st)
+
 		case "coalesce":
 			if strings.TrimSpace(ScalarToString(cur)) == "" {
 				for _, cand := range st.Values {
@@ -2024,7 +2027,16 @@ func evalStage2Var(
 		}
 	}
 
-	if spec.LenOf != "" {
+	if spec.RegexSplit != nil {
+		// P33: the split parts are the `each` element list (validation requires `each`).
+		if spec.Each != nil {
+			got, comp := evalEachValue(evalRegexSplit(*spec.RegexSplit, varLookup), spec, varLookup, origURL, opts)
+			if comp && got != "" {
+				composed = true
+			}
+			val = got
+		}
+	} else if spec.LenOf != "" {
 		lv := GetByDotPath(activeObj, spec.LenOf)
 		if lv == nil && spec.CaseInsensitive {
 			lv = GetByDotPathFold(activeObj, spec.LenOf)
@@ -2608,7 +2620,7 @@ func evalStage2Var(
 	}
 
 	// If Steps were supplied ON TOP of a template/literal/fallback branch, run them here when not already run above.
-	if len(spec.Steps) > 0 && (spec.LenOf != "" || spec.Literal != "" || spec.Template != "" || len(spec.CoalesceVars) > 0) {
+	if len(spec.Steps) > 0 && (spec.LenOf != "" || spec.Literal != "" || spec.Template != "" || len(spec.CoalesceVars) > 0 || spec.RegexSplit != nil) {
 		val = ScalarToString(runStepPipeline(val, spec.Steps, activeObj, varLookup, origURL, opts))
 	}
 

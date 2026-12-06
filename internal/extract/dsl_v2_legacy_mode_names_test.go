@@ -236,6 +236,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"nces_ipeds_html", "public-records/nces-ipeds", []string{"html-page.json"}},
 		// DSL v2 batch 11 (PRIMITIVES-RFC P25-P30): dispatched by Wave2dJobsRunHTML after its structural preamble.
 		{"usajobs_html", "jobs/usajobs", []string{"html-duties-view.json", "html-jobposting-graph.json", "html-jobposting-itemlist.json", "html-jobposting-ld.json", "html-jsonld-generic-cards.json", "html-search-cards.json"}},
+		// DSL v2 batch 12 (PRIMITIVES-RFC P31-P34): dispatched by Wave2dJobsRunHTML after its structural preamble.
+		{"enterprise_ats_full_html", "jobs/enterprise-ats-full", []string{"html-avature-board-brand.json", "html-avature-board.json", "html-avature-detail-body.json", "html-avature-detail-candidates.json", "html-avature-jobdetail.json", "html-cornerstone-article.json", "html-cornerstone-generic.json", "html-cornerstone-jsonld-pascal.json", "html-jsonld-posting.json", "html-phenom-ddo-board-many.json", "html-phenom-ddo-board.json", "html-phenom-ddo-detail.json", "html-phenom-ddo-key.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

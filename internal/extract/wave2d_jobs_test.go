@@ -230,7 +230,7 @@ func TestWave2dJobsManifestsParseAndRoutingGuards(t *testing.T) {
 		"https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer/46354",
 		"https://acme.csod.com/ux/ats/careersite/1/home/requisition/42",
 	} {
-		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, ent, u); !ok || mode != "enterprise_ats_full_html" {
+		if mode, ok := wave2dJobsTestMatchHTMLRoute(t, ent, u); !ok || mode != "dsl_v2" { // batch 12: enterprise_ats_full_html migrated to a pure-data dslV2 route
 			t.Fatalf("enterprise-ats-full failed to match %s: ok=%v mode=%q", u, ok, mode)
 		}
 	}

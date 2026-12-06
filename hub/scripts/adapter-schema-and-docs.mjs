@@ -217,7 +217,7 @@ export const DSL_V2_STEP_OPS = new Set([
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum',
   'regex', 'math', 'joinNonEmpty', 'urlEncode', 'urlDecode',
-  'checkDigit', 'sanitizeUntrusted', 'plainField',
+  'checkDigit', 'sanitizeUntrusted', 'plainField', 'toInt',
 ]);
 
 export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array']);
@@ -1017,8 +1017,8 @@ export function validateEachSpecV2(v, depth = 0) {
     if (k) return `eachVars.${name}: page-scoped selector ${k} is not allowed inside an element scope`;
   }
   if (depth + 1 > DSL_V2_EACH_MAX_DEPTH) return `each: nesting exceeds MaxEachDepth (${DSL_V2_EACH_MAX_DEPTH})`;
-  if (!['paths', 'embeddedPaths', 'jsonLdPaths'].some((k) => hasEachKeyValue(v, k))) {
-    return 'each requires paths, embeddedPaths or jsonLdPaths';
+  if (!['paths', 'embeddedPaths', 'jsonLdPaths', 'regexSplit'].some((k) => hasEachKeyValue(v, k))) {
+    return 'each requires paths, embeddedPaths, jsonLdPaths or regexSplit';
   }
   const conflict = DSL_V2_EACH_CONFLICT_KEYS.find((k) => hasEachKeyValue(v, k));
   if (conflict) return `each cannot be combined with ${conflict}`;
@@ -1052,8 +1052,10 @@ export const DSL_V2_SCHEMA_KEYS = {
   htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes']),
   htmlJsObject: new Set(['locate', 'maxDepth']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes']),
-  htmlSelectAll: new Set(['css', 'maxItems', 'fields']),
-  htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssHtmlToMd', 'stripTags']),
+  htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty']),
+  htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssHtmlToMd', 'stripTags', 'cssRichText']),
+  cssRichText: new Set(['selector', 'maxChars']),
+  regexSplit: new Set(['template', 'pattern', 'limit']),
   cssAttr: new Set(['selector', 'attr']),
   cssAllText: new Set(['selector', 'limit', 'dedupe', 'join']),
   htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'normalizeKeys']),
@@ -1119,6 +1121,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'stripIgnoreCase', 'replaceFrom', 'replaceTo', 'hasReplace', 'trim', 'upper', 'lower',
     'requireHttps', 'requireHttpPrefix', 'minLen', 'sliceMax',
     'steps', 'markdownFormatted', 'collectLinks', 'each', 'dedupe', 'eachVars', 'cssHtmlToMdNoImages', 'pathTypes',
+    'regexSplit',
   ]),
   eachDedupe: new Set(['ignoreCase']),
   dynamicKeyPath: new Set(['base', 'keyVar', 'subPath']),
@@ -1351,12 +1354,16 @@ function isAsciiPrintableStr(s) {
   return true;
 }
 
+// Deepest `fallback` / `variants` nesting of a dslV2 spec (the top-level spec is depth 0).
+export const DSL_V2_MAX_NESTING_DEPTH = 4;
+
 /**
  * Validates a `dsl: 2` (`dslV2`) Spec object against exact `internal/extract/dsl/types.go` keys and bounds.
  */
 export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta = null, inherited = null) {
-  if (depth > 2) {
-    throw new Error(`${ctxPath}: dslV2 fallback/variant nesting exceeds max depth 2`);
+  // Mirrors validateDSLV2SpecGo and the Go executor (dsl.executeWithDepth), which both allow depth 4.
+  if (depth > DSL_V2_MAX_NESTING_DEPTH) {
+    throw new Error(`${ctxPath}: dslV2 fallback/variant nesting exceeds max depth ${DSL_V2_MAX_NESTING_DEPTH}`);
   }
   assertKeysFn(spec, DSL_V2_SCHEMA_KEYS.spec, ctxPath);
   if (spec.dsl !== undefined && spec.dsl !== 2) {
@@ -1607,7 +1614,10 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
                 assertKeysFn(fv, DSL_V2_SCHEMA_KEYS.htmlFieldRead, `${fctx}.selectAll.${sk}.fields.${fk}`);
                 if (fv?.cssAttr !== undefined) assertKeysFn(fv.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${fctx}.selectAll.${sk}.fields.${fk}.cssAttr`);
                 if (fv?.cssAllText !== undefined) assertKeysFn(fv.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${fctx}.selectAll.${sk}.fields.${fk}.cssAllText`);
+                if (fv?.cssRichText !== undefined) assertKeysFn(fv.cssRichText, DSL_V2_SCHEMA_KEYS.cssRichText, `${fctx}.selectAll.${sk}.fields.${fk}.cssRichText`);
               }
+              const richErr = validateSelectAllRichTextV2(sv);
+              if (richErr) throw new Error(`${fctx}.selectAll.${sk}.${richErr}`);
             }
             for (const [tk, tv] of Object.entries(fr?.tables ?? {})) {
               assertKeysFn(tv, DSL_V2_SCHEMA_KEYS.htmlTable, `${fctx}.tables.${tk}`);
@@ -1644,7 +1654,13 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
             assertKeysFn(fv, DSL_V2_SCHEMA_KEYS.htmlFieldRead, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}`);
             if (fv.cssAttr !== undefined) assertKeysFn(fv.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.cssAttr`);
             if (fv.cssAllText !== undefined) assertKeysFn(fv.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.cssAllText`);
+            if (fv.cssRichText !== undefined) assertKeysFn(fv.cssRichText, DSL_V2_SCHEMA_KEYS.cssRichText, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.cssRichText`);
           }
+          if (sv.keepEmpty !== undefined && typeof sv.keepEmpty !== 'boolean') {
+            throw new Error(`${ctxPath}.source.html.selectAll.${sk}.keepEmpty: must be a boolean`);
+          }
+          const richErr = validateSelectAllRichTextV2(sv);
+          if (richErr) throw new Error(`${ctxPath}.source.html.selectAll.${sk}.${richErr}`);
         }
       }
       if (spec.source.html.tables !== undefined) {
@@ -2149,6 +2165,75 @@ export function validateTextSanitizeStepV2(st) {
   return '';
 }
 
+// PRIMITIVES-RFC P31 / P32 bounds; equal to dsl.MaxRichTextChars and dsl.MaxRichTextItems.
+export const DSL_V2_MAX_RICH_TEXT_CHARS = 32000;
+export const DSL_V2_MAX_RICH_TEXT_ITEMS = 8;
+
+// Mirrors dsl.ValidateSelectAllRichText: returns a reason string, or '' when valid.
+export function validateSelectAllRichTextV2(sa) {
+  if (!sa || typeof sa !== 'object') return '';
+  let hasRich = false;
+  const fields = sa.fields && typeof sa.fields === 'object' ? sa.fields : {};
+  for (const name of Object.keys(fields).sort()) {
+    const fs = fields[name];
+    if (!fs || typeof fs !== 'object' || fs.cssRichText === undefined || fs.cssRichText === null) continue;
+    hasRich = true;
+    const at = `fields.${name}.cssRichText`;
+    const rt = fs.cssRichText;
+    if (!Number.isInteger(rt.maxChars) || rt.maxChars < 1 || rt.maxChars > DSL_V2_MAX_RICH_TEXT_CHARS) {
+      return `${at}.maxChars must be 1..${DSL_V2_MAX_RICH_TEXT_CHARS}`;
+    }
+    const sel = rt.selector ?? '';
+    if (typeof sel !== 'string') return `${at}.selector must be a string`;
+    if (sel !== '' && sel.trim() !== sel) return `${at}.selector must not start or end with whitespace`;
+    if (sel.length > 256) return `${at}.selector must be <= 256 chars`;
+    const hasList = (x) => Array.isArray(x) && x.length > 0;
+    if (hasList(fs.cssText) || (fs.cssAttr !== undefined && fs.cssAttr !== null) || (fs.cssAllText !== undefined && fs.cssAllText !== null) || hasList(fs.cssHtmlToMd) || fs.stripTags === true) {
+      return `${at} cannot be combined with another reader on the same field`;
+    }
+  }
+  if (hasRich && (!Number.isInteger(sa.maxItems) || sa.maxItems < 1 || sa.maxItems > DSL_V2_MAX_RICH_TEXT_ITEMS)) {
+    return `maxItems must be 1..${DSL_V2_MAX_RICH_TEXT_ITEMS} when a field uses cssRichText`;
+  }
+  return '';
+}
+
+// PRIMITIVES-RFC P33 bounds; equal to dsl.MaxRegexSplitParts, dsl.MaxRegexSplitTemplateBytes and
+// dsl.MaxRegexPatternBytes.
+export const DSL_V2_REGEX_SPLIT_LIMITS = Object.freeze({ maxParts: 64, maxTemplateBytes: 512, maxPatternBytes: 512 });
+
+// Mirrors dsl.ValidateRegexSplit: returns a reason string, or '' when valid. RE2 syntax itself is checked by the Go
+// compiler (as for the regex step); JS rejects lookaround / backreferences and patterns that match "".
+export function validateRegexSplitV2(v) {
+  const rs = v?.regexSplit;
+  if (rs === undefined || rs === null) return '';
+  const L = DSL_V2_REGEX_SPLIT_LIMITS;
+  if (typeof rs !== 'object' || Array.isArray(rs)) return 'regexSplit must be an object';
+  if (typeof rs.template !== 'string' || rs.template.trim() === '') return 'regexSplit.template is required';
+  if (Buffer.byteLength(rs.template, 'utf8') > L.maxTemplateBytes) return `regexSplit.template must be <= ${L.maxTemplateBytes} bytes`;
+  if (typeof rs.pattern !== 'string' || rs.pattern.length === 0 || Buffer.byteLength(rs.pattern, 'utf8') > L.maxPatternBytes) {
+    return `regexSplit.pattern: regex pattern must be 1..${L.maxPatternBytes} bytes`;
+  }
+  if (/\(\?[=!<]|\\[1-9]/.test(rs.pattern)) return 'regexSplit.pattern: RE2 has no lookaround or backreferences';
+  let matchesEmpty = false;
+  try {
+    matchesEmpty = new RegExp(rs.pattern.replace(/\(\?P</g, '(?<'), 'u').test('');
+  } catch {
+    matchesEmpty = false; // left to the Go compiler
+  }
+  if (matchesEmpty) return 'regexSplit.pattern must not match the empty string';
+  if (!Number.isInteger(rs.limit) || rs.limit < 1 || rs.limit > L.maxParts) return `regexSplit.limit must be 1..${L.maxParts}`;
+  if (v.each === undefined || v.each === null) return 'regexSplit requires each';
+  const has = (k) => hasEachKeyValue(v, k);
+  if (has('paths') || has('embeddedPaths') || has('jsonLdPaths') || has('template') || has('literal') || has('lenOf') || has('coalesceVars')) {
+    return 'regexSplit cannot be combined with paths, embeddedPaths, jsonLdPaths, template, literal, lenOf or coalesceVars';
+  }
+  return '';
+}
+
+// PRIMITIVES-RFC P34 modes; equal to dsl.ValidateToIntStep.
+export const DSL_V2_TO_INT_MODES = new Set(['strict', 'truncate']);
+
 // PRIMITIVES-RFC P30 JSON type names; equal to dsl.ValidatePathTypes.
 export const DSL_V2_PATH_TYPES = Object.freeze(['string', 'number', 'bool', 'array', 'object']);
 
@@ -2298,6 +2383,11 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   }
   const pathTypesErr = validatePathTypesV2(v);
   if (pathTypesErr) throw new Error(`${ctxPath}.${pathTypesErr}`);
+  if (v.regexSplit !== undefined && v.regexSplit !== null && typeof v.regexSplit === 'object') {
+    assertKeysFn(v.regexSplit, DSL_V2_SCHEMA_KEYS.regexSplit, `${ctxPath}.regexSplit`);
+  }
+  const regexSplitErr = validateRegexSplitV2(v);
+  if (regexSplitErr) throw new Error(`${ctxPath}.${regexSplitErr}`);
   if (v.cssHtmlToMdNoImages !== undefined) {
     if (typeof v.cssHtmlToMdNoImages !== 'boolean') throw new Error(`${ctxPath}.cssHtmlToMdNoImages: must be a boolean`);
     if (v.cssHtmlToMdNoImages && (!Array.isArray(v.cssHtmlToMd) || v.cssHtmlToMd.length === 0)) {
@@ -2590,6 +2680,11 @@ function validateDslV2ScalarStep(st, sPath) {
       }
       break;
     }
+    case 'toInt':
+      if (st.mode !== undefined && st.mode !== '' && !DSL_V2_TO_INT_MODES.has(st.mode)) {
+        throw new Error(`${sPath}.toInt.mode must be "strict" or "truncate"`);
+      }
+      break;
     case 'urlEncode':
     case 'urlDecode':
       if (st.mode !== undefined && !DSL_V2_URL_ESCAPE_MODES.has(st.mode)) {
@@ -3957,6 +4052,17 @@ export function generateAdapterSchemaObject({
         additionalProperties: false,
         properties: propsFromSet(DSL_V2_SCHEMA_KEYS.varSpec, {
           each: { $ref: '#/$defs/DslV2Var' },
+          regexSplit: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['template', 'pattern', 'limit'],
+            description: 'PRIMITIVES-RFC P33: split an expanded template on an RE2 separator into the element list of `each`.',
+            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.regexSplit, {
+              template: { type: 'string', minLength: 1, maxLength: DSL_V2_REGEX_SPLIT_LIMITS.maxTemplateBytes },
+              pattern: { type: 'string', minLength: 1, maxLength: DSL_V2_REGEX_SPLIT_LIMITS.maxPatternBytes },
+              limit: { type: 'integer', minimum: 1, maximum: DSL_V2_REGEX_SPLIT_LIMITS.maxParts },
+            }),
+          },
           dedupe: {
             type: 'object',
             additionalProperties: false,
@@ -3973,7 +4079,7 @@ export function generateAdapterSchemaObject({
                 op: { type: 'string', enum: [...DSL_V2_STEP_OPS].sort((a, b) => a.localeCompare(b)) },
                 when: { $ref: '#/$defs/DslV2Condition' },
                 pattern: { type: 'string', minLength: 1, maxLength: DSL_V2_SCALAR_LIMITS.regexPatternBytes, description: 'regex: RE2 pattern (no lookaround or backreferences).' },
-                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES], description: 'regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path.' },
+                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES, ...DSL_V2_TO_INT_MODES], description: 'regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path. toInt: strict|truncate.' },
                 group: { type: 'integer', minimum: 0, maximum: 9 },
                 dedupe: { type: 'boolean', description: 'regex findAll: drop repeated matches (after case).' },
                 maxMatches: { type: 'integer', minimum: 0, maximum: DSL_V2_REGEX_FIND_ALL_MAX, description: 'regex findAll: raw matches scanned (default 4096).' },

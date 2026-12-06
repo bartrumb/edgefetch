@@ -25,20 +25,23 @@ const (
 )
 
 type htmlReadContext struct {
-	rawHTML        string
-	baseURL        string
-	host           string
-	doc            *htmlDoc
-	cleanHTML      string
-	hasCleanHTML   bool
-	ldObj          map[string]any
-	embeddedObj    map[string]any
-	htmlToMD       HTMLToMarkdownFunc
-	currentMD      string
-	getCurrentMD   func() string
-	currentMDReady bool
-	bodyLinksByVar map[string][]string
-	orderedObjKeys map[string][]string
+	rawHTML      string
+	baseURL      string
+	host         string
+	doc          *htmlDoc
+	cleanHTML    string
+	hasCleanHTML bool
+	ldObj        map[string]any
+	embeddedObj  map[string]any
+	htmlToMD     HTMLToMarkdownFunc
+	// htmlToMDNoImages and sanitizer back the P31 cssRichText field reader.
+	htmlToMDNoImages HTMLToMarkdownFunc
+	sanitizer        *SanitizerHooks
+	currentMD        string
+	getCurrentMD     func() string
+	currentMDReady   bool
+	bodyLinksByVar   map[string][]string
+	orderedObjKeys   map[string][]string
 }
 
 func (c *htmlReadContext) getDoc() *htmlDoc {
@@ -173,16 +176,18 @@ func readHTMLSource(input Input, spec *HTMLSourceSpec, opts ExecuteOptions, vc *
 		cachedDoc = vc.doc
 	}
 	hctx := &htmlReadContext{
-		rawHTML:        input.Body,
-		baseURL:        input.URL,
-		host:           host,
-		doc:            cachedDoc,
-		htmlToMD:       opts.HTMLToMarkdown,
-		currentMD:      input.CurrentMarkdown,
-		getCurrentMD:   input.GetCurrentMarkdown,
-		currentMDReady: input.CurrentMarkdown != "" || input.GetCurrentMarkdown == nil,
-		bodyLinksByVar: make(map[string][]string),
-		orderedObjKeys: make(map[string][]string),
+		rawHTML:          input.Body,
+		baseURL:          input.URL,
+		host:             host,
+		doc:              cachedDoc,
+		htmlToMD:         opts.HTMLToMarkdown,
+		htmlToMDNoImages: opts.HTMLToMarkdownNoImages,
+		sanitizer:        opts.Sanitizer,
+		currentMD:        input.CurrentMarkdown,
+		getCurrentMD:     input.GetCurrentMarkdown,
+		currentMDReady:   input.CurrentMarkdown != "" || input.GetCurrentMarkdown == nil,
+		bodyLinksByVar:   make(map[string][]string),
+		orderedObjKeys:   make(map[string][]string),
 	}
 
 	if hs.CleanPreset != "" {
@@ -294,7 +299,9 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 			}
 			item[fn] = val
 		}
-		if hasAny || len(fieldNames) == 0 {
+		// P32 keepEmpty: keep every matched element (in document order), even when all its fields read "", so a
+		// later step can tell "the element exists" from "nothing matched".
+		if hasAny || len(fieldNames) == 0 || spec.KeepEmpty {
 			out = append(out, item)
 		}
 	}
@@ -302,6 +309,11 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 }
 
 func readNodeField(nd *htmlNode, fs HTMLFieldReadSpec, hctx *htmlReadContext) string {
+	if fs.CSSRichText != nil {
+		// P31: validation keeps cssRichText the only reader of its field; the result is returned uncut by a
+		// further TrimSpace so it stays byte-identical to the legacy rich-text helpers.
+		return readRichTextField(nd, *fs.CSSRichText, hctx)
+	}
 	val := ""
 	for _, sel := range fs.CSSText {
 		var txt string

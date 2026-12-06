@@ -293,6 +293,10 @@ type HTMLSelectAllSpec struct {
 	CSS      string                       `json:"css"`
 	MaxItems int                          `json:"maxItems,omitempty"`
 	Fields   map[string]HTMLFieldReadSpec `json:"fields"`
+	// KeepEmpty (PRIMITIVES-RFC P32) keeps a matched element whose fields all read empty (as an object of empty
+	// strings) instead of dropping it, so `lenOf` counts every match and an element's existence can be tested
+	// apart from its content.
+	KeepEmpty bool `json:"keepEmpty,omitempty"`
 }
 
 // HTMLFieldReadSpec reads a child field from a matched DOM node (or document root).
@@ -302,6 +306,18 @@ type HTMLFieldReadSpec struct {
 	CSSAllText  *CSSAllTextSpec `json:"cssAllText,omitempty"`
 	CSSHTMLToMd []string        `json:"cssHtmlToMd,omitempty"`
 	StripTags   bool            `json:"stripTags,omitempty"`
+	// CSSRichText (PRIMITIVES-RFC P31) reads one element's inner HTML as rich text: Markdown without images
+	// (ExecuteOptions.HTMLToMarkdownNoImages) when it holds a tag, else (or when that Markdown is empty) the
+	// plain-field text. See rich_text.go.
+	CSSRichText *CSSRichTextSpec `json:"cssRichText,omitempty"`
+}
+
+// CSSRichTextSpec (P31) selects the element whose inner HTML is read (Selector "" or ":scope" is the matched
+// element itself, else its first matching descendant) and caps the Markdown at MaxChars UTF-16 code units, or the
+// plain-field fallback at MaxChars runes (1..MaxRichTextChars).
+type CSSRichTextSpec struct {
+	Selector string `json:"selector,omitempty"`
+	MaxChars int    `json:"maxChars"`
 }
 
 // CSSAttrSpec extracts an attribute from the first matching selector.
@@ -615,6 +631,10 @@ type VarSpec struct {
 	// keys and the outer vars. At most MaxEachVars entries; an entry cannot itself use `each`, `eachVars` or
 	// `collectLinks`. A reference cycle resolves to "" (ValidateEachSpec rejects cycles at compile time).
 	EachVars map[string]VarSpec `json:"eachVars,omitempty"`
+	// RegexSplit (PRIMITIVES-RFC P33) splits an expanded template on an RE2 separator into at most `limit` parts
+	// (the last part keeps the rest, as Go's regexp.Split does). The parts are the element list of `each`, which
+	// it requires. See regex_split.go.
+	RegexSplit *RegexSplitSpec `json:"regexSplit,omitempty"`
 
 	// Marks variable output as pre-composed Markdown (e.g. html_to_md, cssHtmlToMd, inline code wrap).
 	MarkdownFormatted bool `json:"markdownFormatted,omitempty"`
@@ -637,7 +657,8 @@ type StepSpec struct {
 	//   "count", "sum",
 	//   "regex", "math", "joinNonEmpty", "urlEncode", "urlDecode" (PRIMITIVES-RFC P2, ops_scalar.go),
 	//   "checkDigit" (PRIMITIVES-RFC P8, ops_scalar.go),
-	//   "sanitizeUntrusted" (PRIMITIVES-RFC P17, ops_scalar.go)
+	//   "sanitizeUntrusted" (PRIMITIVES-RFC P17, ops_scalar.go),
+	//   "toInt" (PRIMITIVES-RFC P34, int_coerce.go)
 	Op string `json:"op"`
 
 	// Path / parseJson options:
@@ -670,7 +691,7 @@ type StepSpec struct {
 
 	// PRIMITIVES-RFC P2 scalar ops (regex, math, joinNonEmpty, urlEncode/urlDecode); see ops_scalar.go.
 	Pattern string `json:"pattern,omitempty"` // regex: RE2, <= MaxRegexPatternBytes
-	Mode    string `json:"mode,omitempty"`    // regex: match|capture|replace; urlEncode/urlDecode: query|path
+	Mode    string `json:"mode,omitempty"`    // regex: match|capture|replace; urlEncode/urlDecode: query|path; toInt: strict|truncate
 	Group   int    `json:"group,omitempty"`   // regex capture group (0 = whole match)
 	// PRIMITIVES-RFC P14 regex `mode: findAll`: Dedupe drops repeated matches (after `case`), MaxMatches caps
 	// the raw matches scanned (default and max MaxRegexReplacements); `limit` caps the matches kept.

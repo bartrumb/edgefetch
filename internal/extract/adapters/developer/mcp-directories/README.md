@@ -22,9 +22,9 @@ Extracts community MCP directory listings from Smithery Registry API and public 
 | `twin` | `mcp-directories#twin-0` | hosts: `registry.smithery.ai`, prefix: `/servers` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `mcp-directories#twin-1` | hosts: `smithery.ai`, `/server/{ns}/{slug}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `mcp-directories#twin-2` | hosts: `smithery.ai`, `/server/{slug}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `mcp-directories` | hosts: `glama.ai`, prefix: `/mcp/servers` | `legacy/mcp_directory_html` ([wave2dDevRunMCPDirectoryHTML](../../../wave2d_dev.go#L2044-L2152)) | Migrate me: `needs-primitive:html-select-all` — Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps. |
-| `html` | `mcp-directories` | hosts: `pulsemcp.com, www.pulsemcp.com`, prefix: `/servers` | `legacy/mcp_directory_html` ([wave2dDevRunMCPDirectoryHTML](../../../wave2d_dev.go#L2044-L2152)) | Migrate me: `needs-primitive:html-select-all` — Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps. |
-| `html` | `mcp-directories` | hosts: `smithery.ai` | `legacy/mcp_directory_html` ([wave2dDevRunMCPDirectoryHTML](../../../wave2d_dev.go#L2044-L2152)) | Migrate me: `needs-primitive:html-select-all` — Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps. |
+| `html` | `mcp-directories` | hosts: `glama.ai`, prefix: `/mcp/servers` | `legacy/mcp_directory_html` ([wave2dDevRunMCPDirectoryHTML](../../../wave2d_dev.go#L1908-L2016)) | Migrate me: `needs-primitive:html-select-all` — Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps. |
+| `html` | `mcp-directories` | hosts: `pulsemcp.com, www.pulsemcp.com`, prefix: `/servers` | `legacy/mcp_directory_html` ([wave2dDevRunMCPDirectoryHTML](../../../wave2d_dev.go#L1908-L2016)) | Migrate me: `needs-primitive:html-select-all` — Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps. |
+| `html` | `mcp-directories` | hosts: `smithery.ai` | `legacy/mcp_directory_html` ([wave2dDevRunMCPDirectoryHTML](../../../wave2d_dev.go#L1908-L2016)) | Migrate me: `needs-primitive:html-select-all` — Tags extracted directory records with typed boolean untrusted=true security invariant required by discover_mcps. |
 
 ## Fixtures & Testing
 

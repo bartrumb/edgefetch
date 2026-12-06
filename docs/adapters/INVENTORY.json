@@ -5,10 +5,10 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 696,
-      "pureData": 349,
-      "pureDataPct": 50.14,
-      "goBacked": 347,
-      "goBackedPct": 49.86
+      "pureData": 366,
+      "pureDataPct": 52.59,
+      "goBacked": 330,
+      "goBackedPct": 47.41
     },
     "htmlRoutes": {
       "total": 425,
@@ -19,49 +19,49 @@
     },
     "combinedRoutes": {
       "total": 1121,
-      "pureData": 497,
-      "pureDataPct": 44.34,
-      "goBacked": 624,
-      "goBackedPct": 55.66
+      "pureData": 514,
+      "pureDataPct": 45.85,
+      "goBacked": 607,
+      "goBackedPct": 54.15
     },
-    "adaptersPureDataOnly": 159,
-    "adaptersPureDataOnlyPct": 32.38,
-    "adaptersWithGoCode": 332,
-    "adaptersWithGoCodePct": 67.62,
+    "adaptersPureDataOnly": 160,
+    "adaptersPureDataOnlyPct": 32.59,
+    "adaptersWithGoCode": 331,
+    "adaptersWithGoCodePct": 67.41,
     "distinctEntryPoints": {
-      "total": 470,
+      "total": 462,
       "htmlMode": 272,
-      "jsonMode": 136,
+      "jsonMode": 128,
       "textMode": 24,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 412,
+    "uniqueGoExtractorFunctions": 404,
     "waveGuardHelperTotalCopies": 16,
     "duplicateClusterCounts": {
-      "behavioral-family": 41,
+      "behavioral-family": 40,
       "duplicate-helper-island": 3,
       "shared-entrypoint": 5
     },
-    "totalDuplicateClusters": 49,
+    "totalDuplicateClusters": 48,
     "totalRemovableFunctions": 8,
     "helperIslandRemovableFunctions": 8,
     "formatterRemovableFunctions": 0,
     "expressibility": {
-      "alreadyExpressibleEntryPoints": 13,
-      "alreadyExpressibleRoutes": 19,
-      "needsPrimitiveEntryPoints": 413,
-      "needsPrimitiveRoutes": 567,
+      "alreadyExpressibleEntryPoints": 3,
+      "alreadyExpressibleRoutes": 4,
+      "needsPrimitiveEntryPoints": 415,
+      "needsPrimitiveRoutes": 565,
       "needsCodeEntryPoints": 44,
       "needsCodeRoutes": 38,
       "byClassEntryPoints": {
-        "already-expressible": 13,
+        "already-expressible": 3,
         "needs-code:binary-or-pdf": 1,
         "needs-code:complex-graph-or-state-machine": 28,
         "needs-code:cryptographic-or-checksum": 1,
         "needs-code:custom-markup-parser": 9,
         "needs-code:streaming-partial-json": 5,
-        "needs-primitive:array-dedupe-merge": 6,
+        "needs-primitive:array-dedupe-merge": 7,
         "needs-primitive:array-filter": 3,
         "needs-primitive:array-sort": 2,
         "needs-primitive:csv-tsv-table": 8,
@@ -70,8 +70,8 @@
         "needs-primitive:html-select-all": 60,
         "needs-primitive:html-table-kv": 80,
         "needs-primitive:hydration-balanced-json": 48,
-        "needs-primitive:kv-object-table": 3,
-        "needs-primitive:multi-shape-dispatch": 110,
+        "needs-primitive:kv-object-table": 5,
+        "needs-primitive:multi-shape-dispatch": 109,
         "needs-primitive:negative-shell-guard": 21,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 8,
@@ -80,13 +80,13 @@
         "needs-primitive:xml-feed-namespaces": 11
       },
       "byClassRoutes": {
-        "already-expressible": 19,
+        "already-expressible": 4,
         "needs-code:binary-or-pdf": 0,
         "needs-code:complex-graph-or-state-machine": 29,
         "needs-code:cryptographic-or-checksum": 1,
         "needs-code:custom-markup-parser": 1,
         "needs-code:streaming-partial-json": 7,
-        "needs-primitive:array-dedupe-merge": 8,
+        "needs-primitive:array-dedupe-merge": 9,
         "needs-primitive:array-filter": 4,
         "needs-primitive:array-sort": 4,
         "needs-primitive:csv-tsv-table": 9,
@@ -95,8 +95,8 @@
         "needs-primitive:html-select-all": 62,
         "needs-primitive:html-table-kv": 81,
         "needs-primitive:hydration-balanced-json": 48,
-        "needs-primitive:kv-object-table": 5,
-        "needs-primitive:multi-shape-dispatch": 220,
+        "needs-primitive:kv-object-table": 8,
+        "needs-primitive:multi-shape-dispatch": 214,
         "needs-primitive:negative-shell-guard": 21,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 18,
@@ -104,26 +104,26 @@
         "needs-primitive:unit-bytes-duration": 0,
         "needs-primitive:xml-feed-namespaces": 23
       },
-      "needsMigrationEntryPoints": 295,
-      "needsMigrationRoutes": 361,
-      "needsNewPrimitiveEntryPoints": 131,
-      "needsNewPrimitiveRoutes": 225
+      "needsMigrationEntryPoints": 291,
+      "needsMigrationRoutes": 351,
+      "needsNewPrimitiveEntryPoints": 127,
+      "needsNewPrimitiveRoutes": 218
     },
-    "fixturesTotalFiles": 894,
-    "fixturesVerifiedCases": 900
+    "fixturesTotalFiles": 925,
+    "fixturesVerifiedCases": 931
   },
   "topMissingPrimitives": [
     {
       "rank": 1,
       "primitive": "multi-shape-dispatch",
       "description": "Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack)",
-      "formattersRequiring": 174,
-      "routesRequiring": 299,
-      "soloUnlockFormatters": 24,
-      "soloUnlockRoutes": 45,
+      "formattersRequiring": 173,
+      "routesRequiring": 293,
+      "soloUnlockFormatters": 22,
+      "soloUnlockRoutes": 43,
       "cumulativeStep": 1,
-      "cumulativeUnlockedFormatters": 37,
-      "cumulativeUnlockedFormatterPct": 7.87,
+      "cumulativeUnlockedFormatters": 25,
+      "cumulativeUnlockedFormatterPct": 5.41,
       "cumulativeUnlockedRoutes": 561,
       "cumulativeUnlockedRoutePct": 50.04,
       "exampleEntryPoints": [
@@ -137,13 +137,13 @@
       "rank": 2,
       "primitive": "date-format",
       "description": "Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch)",
-      "formattersRequiring": 155,
-      "routesRequiring": 254,
+      "formattersRequiring": 154,
+      "routesRequiring": 248,
       "soloUnlockFormatters": 8,
       "soloUnlockRoutes": 16,
       "cumulativeStep": 2,
-      "cumulativeUnlockedFormatters": 64,
-      "cumulativeUnlockedFormatterPct": 13.62,
+      "cumulativeUnlockedFormatters": 52,
+      "cumulativeUnlockedFormatterPct": 11.26,
       "cumulativeUnlockedRoutes": 630,
       "cumulativeUnlockedRoutePct": 56.2,
       "exampleEntryPoints": [
@@ -162,8 +162,8 @@
       "soloUnlockFormatters": 21,
       "soloUnlockRoutes": 21,
       "cumulativeStep": 3,
-      "cumulativeUnlockedFormatters": 100,
-      "cumulativeUnlockedFormatterPct": 21.28,
+      "cumulativeUnlockedFormatters": 88,
+      "cumulativeUnlockedFormatterPct": 19.05,
       "cumulativeUnlockedRoutes": 666,
       "cumulativeUnlockedRoutePct": 59.41,
       "exampleEntryPoints": [
@@ -177,13 +177,13 @@
       "rank": 4,
       "primitive": "html-select-all",
       "description": "Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records",
-      "formattersRequiring": 141,
-      "routesRequiring": 148,
+      "formattersRequiring": 142,
+      "routesRequiring": 149,
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
-      "cumulativeUnlockedFormatters": 121,
-      "cumulativeUnlockedFormatterPct": 25.74,
+      "cumulativeUnlockedFormatters": 109,
+      "cumulativeUnlockedFormatterPct": 23.59,
       "cumulativeUnlockedRoutes": 687,
       "cumulativeUnlockedRoutePct": 61.28,
       "exampleEntryPoints": [
@@ -195,42 +195,42 @@
     },
     {
       "rank": 5,
+      "primitive": "array-dedupe-merge",
+      "description": "Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys",
+      "formattersRequiring": 91,
+      "routesRequiring": 107,
+      "soloUnlockFormatters": 2,
+      "soloUnlockRoutes": 2,
+      "cumulativeStep": 5,
+      "cumulativeUnlockedFormatters": 124,
+      "cumulativeUnlockedFormatterPct": 26.84,
+      "cumulativeUnlockedRoutes": 706,
+      "cumulativeUnlockedRoutePct": 62.98,
+      "exampleEntryPoints": [
+        "commerceMode:shopify_catalog_page",
+        "commerceMode:woocommerce_catalog_page",
+        "commerceMode:woocommerce_product",
+        "htmlMode:aftership_tracking_html"
+      ]
+    },
+    {
+      "rank": 6,
       "primitive": "currency-format",
       "description": "Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting",
       "formattersRequiring": 73,
       "routesRequiring": 103,
       "soloUnlockFormatters": 7,
       "soloUnlockRoutes": 8,
-      "cumulativeStep": 5,
-      "cumulativeUnlockedFormatters": 152,
-      "cumulativeUnlockedFormatterPct": 32.34,
-      "cumulativeUnlockedRoutes": 733,
-      "cumulativeUnlockedRoutePct": 65.39,
+      "cumulativeStep": 6,
+      "cumulativeUnlockedFormatters": 155,
+      "cumulativeUnlockedFormatterPct": 33.55,
+      "cumulativeUnlockedRoutes": 752,
+      "cumulativeUnlockedRoutePct": 67.08,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:ecwid_v3_json",
         "commerceMode:hcl_wcs_product",
         "commerceMode:lightspeed_ecom_json"
-      ]
-    },
-    {
-      "rank": 6,
-      "primitive": "array-dedupe-merge",
-      "description": "Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys",
-      "formattersRequiring": 85,
-      "routesRequiring": 100,
-      "soloUnlockFormatters": 1,
-      "soloUnlockRoutes": 1,
-      "cumulativeStep": 6,
-      "cumulativeUnlockedFormatters": 165,
-      "cumulativeUnlockedFormatterPct": 35.11,
-      "cumulativeUnlockedRoutes": 750,
-      "cumulativeUnlockedRoutePct": 66.9,
-      "exampleEntryPoints": [
-        "commerceMode:shopify_catalog_page",
-        "commerceMode:woocommerce_catalog_page",
-        "commerceMode:woocommerce_product",
-        "htmlMode:aftership_tracking_html"
       ]
     },
     {
@@ -242,10 +242,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 7,
-      "cumulativeUnlockedFormatters": 209,
-      "cumulativeUnlockedFormatterPct": 44.47,
-      "cumulativeUnlockedRoutes": 795,
-      "cumulativeUnlockedRoutePct": 70.92,
+      "cumulativeUnlockedFormatters": 199,
+      "cumulativeUnlockedFormatterPct": 43.07,
+      "cumulativeUnlockedRoutes": 797,
+      "cumulativeUnlockedRoutePct": 71.1,
       "exampleEntryPoints": [
         "htmlMode:association_ams_html",
         "htmlMode:auto_parts_fitment_html",
@@ -262,10 +262,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 233,
-      "cumulativeUnlockedFormatterPct": 49.57,
-      "cumulativeUnlockedRoutes": 822,
-      "cumulativeUnlockedRoutePct": 73.33,
+      "cumulativeUnlockedFormatters": 222,
+      "cumulativeUnlockedFormatterPct": 48.05,
+      "cumulativeUnlockedRoutes": 823,
+      "cumulativeUnlockedRoutePct": 73.42,
       "exampleEntryPoints": [
         "commerceMode:shopify_catalog_page",
         "commerceMode:shopify_product",
@@ -282,10 +282,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 263,
-      "cumulativeUnlockedFormatterPct": 55.96,
-      "cumulativeUnlockedRoutes": 865,
-      "cumulativeUnlockedRoutePct": 77.16,
+      "cumulativeUnlockedFormatters": 252,
+      "cumulativeUnlockedFormatterPct": 54.55,
+      "cumulativeUnlockedRoutes": 866,
+      "cumulativeUnlockedRoutePct": 77.25,
       "exampleEntryPoints": [
         "commerceMode:medusa_product",
         "commerceMode:shopify_product",
@@ -302,10 +302,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 280,
-      "cumulativeUnlockedFormatterPct": 59.57,
-      "cumulativeUnlockedRoutes": 889,
-      "cumulativeUnlockedRoutePct": 79.3,
+      "cumulativeUnlockedFormatters": 269,
+      "cumulativeUnlockedFormatterPct": 58.23,
+      "cumulativeUnlockedRoutes": 890,
+      "cumulativeUnlockedRoutePct": 79.39,
       "exampleEntryPoints": [
         "htmlMode:association_ams_html",
         "htmlMode:auto_parts_fitment_html",
@@ -317,15 +317,15 @@
       "rank": 11,
       "primitive": "slug-case-format",
       "description": "URL path slug humanization, title-casing, and fallback title derivation from request URL/host",
-      "formattersRequiring": 43,
-      "routesRequiring": 72,
+      "formattersRequiring": 42,
+      "routesRequiring": 66,
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 302,
-      "cumulativeUnlockedFormatterPct": 64.26,
-      "cumulativeUnlockedRoutes": 924,
-      "cumulativeUnlockedRoutePct": 82.43,
+      "cumulativeUnlockedFormatters": 290,
+      "cumulativeUnlockedFormatterPct": 62.77,
+      "cumulativeUnlockedRoutes": 919,
+      "cumulativeUnlockedRoutePct": 81.98,
       "exampleEntryPoints": [
         "htmlMode:brightcove_html",
         "htmlMode:brightspot_html",
@@ -342,10 +342,10 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 339,
-      "cumulativeUnlockedFormatterPct": 72.13,
-      "cumulativeUnlockedRoutes": 961,
-      "cumulativeUnlockedRoutePct": 85.73,
+      "cumulativeUnlockedFormatters": 327,
+      "cumulativeUnlockedFormatterPct": 70.78,
+      "cumulativeUnlockedRoutes": 956,
+      "cumulativeUnlockedRoutePct": 85.28,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
         "htmlMode:arc_xp_html",
@@ -362,10 +362,10 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 362,
-      "cumulativeUnlockedFormatterPct": 77.02,
-      "cumulativeUnlockedRoutes": 993,
-      "cumulativeUnlockedRoutePct": 88.58,
+      "cumulativeUnlockedFormatters": 350,
+      "cumulativeUnlockedFormatterPct": 75.76,
+      "cumulativeUnlockedRoutes": 988,
+      "cumulativeUnlockedRoutePct": 88.14,
       "exampleEntryPoints": [
         "htmlMode:auto_parts_fitment_html",
         "htmlMode:bicycle_tire_specs_html",
@@ -377,13 +377,13 @@
       "rank": 14,
       "primitive": "kv-object-table",
       "description": "Iterating dynamic keys of a JSON map/object into sorted key-value GFM rows or sections",
-      "formattersRequiring": 30,
-      "routesRequiring": 35,
+      "formattersRequiring": 34,
+      "routesRequiring": 40,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 383,
-      "cumulativeUnlockedFormatterPct": 81.49,
+      "cumulativeUnlockedFormatters": 375,
+      "cumulativeUnlockedFormatterPct": 81.17,
       "cumulativeUnlockedRoutes": 1017,
       "cumulativeUnlockedRoutePct": 90.72,
       "exampleEntryPoints": [
@@ -402,8 +402,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 393,
-      "cumulativeUnlockedFormatterPct": 83.62,
+      "cumulativeUnlockedFormatters": 385,
+      "cumulativeUnlockedFormatterPct": 83.33,
       "cumulativeUnlockedRoutes": 1039,
       "cumulativeUnlockedRoutePct": 92.69,
       "exampleEntryPoints": [
@@ -422,8 +422,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 401,
-      "cumulativeUnlockedFormatterPct": 85.32,
+      "cumulativeUnlockedFormatters": 393,
+      "cumulativeUnlockedFormatterPct": 85.06,
       "cumulativeUnlockedRoutes": 1057,
       "cumulativeUnlockedRoutePct": 94.29,
       "exampleEntryPoints": [
@@ -442,8 +442,8 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 409,
-      "cumulativeUnlockedFormatterPct": 87.02,
+      "cumulativeUnlockedFormatters": 401,
+      "cumulativeUnlockedFormatterPct": 86.8,
       "cumulativeUnlockedRoutes": 1066,
       "cumulativeUnlockedRoutePct": 95.09,
       "exampleEntryPoints": [
@@ -462,8 +462,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 414,
-      "cumulativeUnlockedFormatterPct": 88.09,
+      "cumulativeUnlockedFormatters": 406,
+      "cumulativeUnlockedFormatterPct": 87.88,
       "cumulativeUnlockedRoutes": 1075,
       "cumulativeUnlockedRoutePct": 95.9,
       "exampleEntryPoints": [
@@ -482,8 +482,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 419,
-      "cumulativeUnlockedFormatterPct": 89.15,
+      "cumulativeUnlockedFormatters": 411,
+      "cumulativeUnlockedFormatterPct": 88.96,
       "cumulativeUnlockedRoutes": 1080,
       "cumulativeUnlockedRoutePct": 96.34,
       "exampleEntryPoints": [
@@ -502,8 +502,8 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 425,
-      "cumulativeUnlockedFormatterPct": 90.43,
+      "cumulativeUnlockedFormatters": 417,
+      "cumulativeUnlockedFormatterPct": 90.26,
       "cumulativeUnlockedRoutes": 1082,
       "cumulativeUnlockedRoutePct": 96.52,
       "exampleEntryPoints": [
@@ -523,8 +523,8 @@
         "blocker": "typed-record-fields",
         "kind": "new-primitive",
         "description": "Structured Records with number, bool, array, or object values; DSL v2 `recordFields` are string templates only (RFC P1)",
-        "entryPoints": 122,
-        "routes": 210,
+        "entryPoints": 118,
+        "routes": 203,
         "exampleEntryPoints": [
           "htmlMode:auto_dealer_html",
           "htmlMode:auto_parts_fitment_html",
@@ -628,22 +628,6 @@
     "topMigrationTargets": [
       {
         "rank": 1,
-        "entryPointId": "jsonMode:headless_cms_doc",
-        "function": "formatHeadlessCMSDoc",
-        "kind": "jsonMode",
-        "routes": 6,
-        "adapters": 1,
-        "expressibility": "needs-primitive:multi-shape-dispatch",
-        "dslV2Features": [
-          "fallback",
-          "op:case",
-          "op:formatDate",
-          "op:slugToTitle",
-          "variants[].when"
-        ]
-      },
-      {
-        "rank": 2,
         "entryPointId": "textMode:edge_cloud_changelog_xml",
         "function": "wave2dDevFormatChangelogFeedXML",
         "kind": "textMode",
@@ -661,7 +645,7 @@
         ]
       },
       {
-        "rank": 3,
+        "rank": 2,
         "entryPointId": "jsonMode:lemmy_json",
         "function": "wave3CommFormatLemmyJSON",
         "kind": "jsonMode",
@@ -675,7 +659,7 @@
         ]
       },
       {
-        "rank": 4,
+        "rank": 3,
         "entryPointId": "textMode:newsletter_rss_xml",
         "function": "FormatWave2dMediaVideoTextDoc",
         "kind": "textMode",
@@ -695,7 +679,7 @@
         ]
       },
       {
-        "rank": 5,
+        "rank": 4,
         "entryPointId": "jsonMode:ncaa_espn_json",
         "function": "wave2UpgradedFormatNcaaEspnJSON",
         "kind": "jsonMode",
@@ -709,7 +693,7 @@
         ]
       },
       {
-        "rank": 6,
+        "rank": 5,
         "entryPointId": "commerceMode:oracle_commerce_product",
         "function": "catalog.FormatOracleCommerceProductJSON",
         "kind": "commerceMode",
@@ -723,7 +707,7 @@
         ]
       },
       {
-        "rank": 7,
+        "rank": 6,
         "entryPointId": "commerceMode:sap_occ_product",
         "function": "catalog.FormatSAPOCCProductJSON",
         "kind": "commerceMode",
@@ -737,7 +721,7 @@
         ]
       },
       {
-        "rank": 8,
+        "rank": 7,
         "entryPointId": "commerceMode:vtex_product",
         "function": "catalog.FormatVTEXProductJSON",
         "kind": "commerceMode",
@@ -751,7 +735,7 @@
         ]
       },
       {
-        "rank": 9,
+        "rank": 8,
         "entryPointId": "jsonMode:census_json",
         "function": "wave2cEconFormatCensusJSON",
         "kind": "jsonMode",
@@ -769,7 +753,7 @@
         ]
       },
       {
-        "rank": 10,
+        "rank": 9,
         "entryPointId": "jsonMode:farcaster_hub_json",
         "function": "wave3SocialFormatFarcasterJSON",
         "kind": "jsonMode",
@@ -779,6 +763,19 @@
         "dslV2Features": [
           "fallback",
           "variants[].when"
+        ]
+      },
+      {
+        "rank": 10,
+        "entryPointId": "jsonMode:fcc_uls_json",
+        "function": "wave3K1FormatFCCULSJSON",
+        "kind": "jsonMode",
+        "routes": 3,
+        "adapters": 1,
+        "expressibility": "needs-primitive:date-format",
+        "dslV2Features": [
+          "op:formatDate",
+          "op:formatNumber"
         ]
       }
     ]
@@ -1523,10 +1520,8 @@
         "jsonMode:nih_reporter_json",
         "jsonMode:nostr_relay_json",
         "jsonMode:nppes_npi_json",
-        "jsonMode:open_icecat_json",
         "jsonMode:openapi_postman_json",
         "jsonMode:opendatasoft_dataset_json",
-        "jsonMode:orcid_json",
         "jsonMode:podcast_index_json",
         "jsonMode:product_hunt_json",
         "jsonMode:regulations_gov_json",
@@ -1550,10 +1545,10 @@
         "jsonMode:web_compat_json",
         "jsonMode:youtube_data_api_json"
       ],
-      "adapterCount": 50,
-      "routeCount": 107,
-      "removableFunctions": 50,
-      "differencesSummary": "50 entry points (107 routes) share behavioral signature \"jsonMode:json->title+meta+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 48,
+      "routeCount": 104,
+      "removableFunctions": 48,
+      "differencesSummary": "48 entry points (104 routes) share behavioral signature \"jsonMode:json->title+meta+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_table_sections_links_records",
         "params": [
@@ -1767,14 +1762,15 @@
         "htmlMode:prestashop_html",
         "htmlMode:sfcc_html",
         "htmlMode:shopware_magento_html",
+        "htmlMode:typeform_html",
         "htmlMode:ul_product_iq_html",
         "htmlMode:uscode_house_html",
         "htmlMode:weather_gov_html"
       ],
-      "adapterCount": 18,
-      "routeCount": 19,
-      "removableFunctions": 18,
-      "differencesSummary": "18 entry points (19 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 19,
+      "routeCount": 20,
+      "removableFunctions": 19,
+      "differencesSummary": "19 entry points (20 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_htmlMode_html_dom_to_title_meta_bullets_table_sections_links_records",
         "params": [
@@ -1830,7 +1826,6 @@
       "clusterId": "behavioral-family-08",
       "clusterKind": "behavioral-family",
       "members": [
-        "jsonMode:aur_json",
         "jsonMode:beehiiv_api_json",
         "jsonMode:bestbuy_json",
         "jsonMode:ebay_json",
@@ -1848,10 +1843,10 @@
         "jsonMode:twitch_kick_json",
         "jsonMode:walmart_json"
       ],
-      "adapterCount": 17,
-      "routeCount": 34,
-      "removableFunctions": 17,
-      "differencesSummary": "17 entry points (34 routes) share behavioral signature \"jsonMode:json->title+meta+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 16,
+      "routeCount": 32,
+      "removableFunctions": 16,
+      "differencesSummary": "16 entry points (32 routes) share behavioral signature \"jsonMode:json->title+meta+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_table_links_records",
         "params": [
@@ -1880,13 +1875,12 @@
         "jsonMode:ridb_json",
         "jsonMode:runsignup_json",
         "jsonMode:small_search",
-        "jsonMode:trade_gov_csl_json",
-        "jsonMode:typeform_json"
+        "jsonMode:trade_gov_csl_json"
       ],
-      "adapterCount": 13,
-      "routeCount": 27,
-      "removableFunctions": 13,
-      "differencesSummary": "13 entry points (27 routes) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 12,
+      "routeCount": 24,
+      "removableFunctions": 12,
+      "differencesSummary": "12 entry points (24 routes) share behavioral signature \"jsonMode:json->title+bullets+table+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_bullets_table_sections_links_records",
         "params": [
@@ -2037,13 +2031,12 @@
         "htmlMode:nih_reporter_html",
         "htmlMode:nsf_awards_html",
         "htmlMode:ror_html",
-        "htmlMode:typeform_html",
         "htmlMode:unpaywall_html"
       ],
-      "adapterCount": 8,
-      "routeCount": 8,
-      "removableFunctions": 8,
-      "differencesSummary": "8 entry points (8 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 7,
+      "routeCount": 7,
+      "removableFunctions": 7,
+      "differencesSummary": "7 entry points (7 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_htmlMode_html_dom_to_title_meta_links_records",
         "params": [
@@ -2056,33 +2049,6 @@
     },
     {
       "clusterId": "behavioral-family-15",
-      "clusterKind": "behavioral-family",
-      "members": [
-        "jsonMode:arc_xp_ans",
-        "jsonMode:fediverse_pack_json",
-        "jsonMode:ifixit_json",
-        "jsonMode:laserfiche_doc_json",
-        "jsonMode:lemmy_json",
-        "jsonMode:research_repo_pack_json",
-        "jsonMode:spotify_api_json"
-      ],
-      "adapterCount": 7,
-      "routeCount": 18,
-      "removableFunctions": 7,
-      "differencesSummary": "7 entry points (18 routes) share behavioral signature \"jsonMode:json->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_sections_links_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "bullets",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-16",
       "clusterKind": "behavioral-family",
       "members": [
         "jsonMode:deps_dev_json",
@@ -2111,7 +2077,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-17",
+      "clusterId": "behavioral-family-16",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:county_assessor_html",
@@ -2137,7 +2103,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-18",
+      "clusterId": "behavioral-family-17",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:amlegal_html",
@@ -2164,7 +2130,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-19",
+      "clusterId": "behavioral-family-18",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:musicbrainz_html",
@@ -2191,7 +2157,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-20",
+      "clusterId": "behavioral-family-19",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:chrome_web_store_html",
@@ -2211,6 +2177,31 @@
           "jsonLdTypes",
           "selectors",
           "negativeShellGuard",
+          "bullets",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-20",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "jsonMode:arc_xp_ans",
+        "jsonMode:fediverse_pack_json",
+        "jsonMode:ifixit_json",
+        "jsonMode:lemmy_json",
+        "jsonMode:research_repo_pack_json"
+      ],
+      "adapterCount": 5,
+      "routeCount": 16,
+      "removableFunctions": 5,
+      "differencesSummary": "5 entry points (16 routes) share behavioral signature \"jsonMode:json->title+meta+bullets+sections+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_sections_links_records",
+        "params": [
+          "titleTemplate",
+          "rootPath",
+          "fieldPaths",
           "bullets",
           "recordFields"
         ]
@@ -2707,28 +2698,6 @@
           "recordFields"
         ]
       }
-    },
-    {
-      "clusterId": "behavioral-family-41",
-      "clusterKind": "behavioral-family",
-      "members": [
-        "jsonMode:changelog_roadmap_json",
-        "jsonMode:hubspot_hubdb_json",
-        "jsonMode:opendatasoft_records_json"
-      ],
-      "adapterCount": 3,
-      "routeCount": 4,
-      "removableFunctions": 3,
-      "differencesSummary": "3 entry points (4 routes) share behavioral signature \"jsonMode:json->title+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_jsonMode_json_to_title_records",
-        "params": [
-          "titleTemplate",
-          "rootPath",
-          "fieldPaths",
-          "recordFields"
-        ]
-      }
     }
   ],
   "classifierManualAudit": {
@@ -2775,6 +2744,7 @@
         "emittedLabel": "needs-primitive:html-table-kv",
         "missingPrimitives": [
           "html-table-kv",
+          "kv-object-table",
           "negative-shell-guard",
           "string-split-join"
         ],
@@ -2883,18 +2853,6 @@
       },
       {
         "index": 10,
-        "entryId": "jsonMode:typeform_json",
-        "function": "wave2dSportsFormatTypeformJSON",
-        "kind": "jsonMode",
-        "file": "internal/extract/wave2d_sports_misc.go",
-        "emittedLabel": "already-expressible",
-        "missingPrimitives": [],
-        "manualVerdict": "already-expressible",
-        "matches": true,
-        "auditNotes": "Verified wave2dSportsFormatTypeformJSON (L2385-2512): reads top-level form scalars + flat fields[] table with bool_map on validations.required and subField 'label' join on properties.choices—100% supported by DSL v1."
-      },
-      {
-        "index": 11,
         "entryId": "jsonMode:transitland_json",
         "function": "wave2cHTFormatTransitlandJSON",
         "kind": "jsonMode",
@@ -2908,7 +2866,7 @@
         "auditNotes": "Verified wave2cHTFormatTransitlandJSON (L2228-2326): loops over 6 GTFS endpoint envelope keys (feeds/operators/routes/stops/agencies/feed_versions) with dynamic title and single-vs-list rendering."
       },
       {
-        "index": 12,
+        "index": 11,
         "entryId": "jsonMode:yelp_fusion_json",
         "function": "wave2dLocalFormatYelpFusionJSON",
         "kind": "jsonMode",
@@ -2924,7 +2882,7 @@
         "auditNotes": "Verified wave2dLocalFormatYelpFusionJSON (L618-805): dispatches across 3 distinct Yelp Fusion JSON shapes (businesses[] search table, reviews[] table with wave2dLocalNormalizeDate and 1-decimal rating format, and single-business profile bullets)."
       },
       {
-        "index": 13,
+        "index": 12,
         "entryId": "jsonMode:foursquare_places_json",
         "function": "wave2dLocalFormatFoursquarePlacesJSON",
         "kind": "jsonMode",
@@ -2940,7 +2898,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 14,
+        "index": 13,
         "entryId": "jsonMode:fmcsa_safer_json",
         "function": "wave2cHTFormatFMCSASaferJSON",
         "kind": "jsonMode",
@@ -2954,7 +2912,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 15,
+        "index": 14,
         "entryId": "jsonMode:state_legislatures_json",
         "function": "wave2cLawFormatStateLegislaturesJSON",
         "kind": "jsonMode",
@@ -2970,7 +2928,7 @@
         "auditNotes": "Pending manual inspection"
       },
       {
-        "index": 16,
+        "index": 15,
         "entryId": "jsonMode:small_search",
         "function": "formatSmallSearchJSON",
         "kind": "jsonMode",
@@ -2982,6 +2940,20 @@
           "slug-case-format"
         ],
         "manualVerdict": "needs-primitive:multi-shape-dispatch",
+        "matches": true,
+        "auditNotes": "Pending manual inspection"
+      },
+      {
+        "index": 16,
+        "entryId": "jsonMode:dkan_datastore_json",
+        "function": "round2FormatDKANDatastore",
+        "kind": "jsonMode",
+        "file": "internal/extract/round2_platforms_json.go",
+        "emittedLabel": "needs-primitive:kv-object-table",
+        "missingPrimitives": [
+          "kv-object-table"
+        ],
+        "manualVerdict": "needs-primitive:kv-object-table",
         "matches": true,
         "auditNotes": "Pending manual inspection"
       },
@@ -21029,6 +21001,7 @@
       "expressibility": "needs-primitive:html-table-kv",
       "missingPrimitives": [
         "html-table-kv",
+        "kv-object-table",
         "negative-shell-guard",
         "string-split-join"
       ],
@@ -36893,6 +36866,7 @@
       "behavioralSignature": "htmlMode:html[jsonld+dom]->title+meta+bullets+table+sections+records",
       "expressibility": "needs-primitive:html-table-kv",
       "missingPrimitives": [
+        "array-dedupe-merge",
         "html-table-kv",
         "negative-shell-guard"
       ],
@@ -52747,7 +52721,6 @@
         "appendChildLinearDOM",
         "autoCloseImplicitOpenTagsDOM",
         "buildBoundedDocumentDOM",
-        "caseInsensitiveFieldM4",
         "collapseAndTrimWhitespaceDOM",
         "collapseWhitespaceSchemaGo",
         "computeRawNodeTextCachedDOM",
@@ -52757,9 +52730,10 @@
         "decodeURIEntitiesLinearGo",
         "escapeBareProtocolRelativeUrlsLinearGo",
         "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
         "extractCleanNodeTextDOM",
-        "formatDeclarativeGFMTable",
+        "formatAdapterDSLV2CompanionJSON",
+        "formatAdapterDSLV2CompanionJSONParams",
+        "formatDSLV2TwinRouteGo",
         "hasUnsafeFeedURLCharsGo",
         "internLowerTagNameFullDocGo",
         "isASCIIAlphaDOM",
@@ -52770,9 +52744,8 @@
         "isSafePublicHostnameGo",
         "isSimpleLeafTextElementDOM",
         "isTagNameBoundaryDOM",
-        "jsonScalarToString",
-        "jsonValueToFloat",
         "leafTextContentDOM",
+        "loadRegistry",
         "matchesChainAtStepDOM",
         "neutralizeAllUnsafeMarkdownLinksLinearGo",
         "parseOpenTagAttribsDOM",
@@ -52793,22 +52766,18 @@
         "wave2dSportsBoolPtr",
         "wave2dSportsExtractBalancedJSObj",
         "wave2dSportsFirstNonEmpty",
-        "wave2dSportsFormatTypeformJSON",
         "wave2dSportsIntPtr",
         "wave2dSportsIsGenericTitle",
         "wave2dSportsMap",
-        "wave2dSportsPlain",
-        "wave2dSportsSlice",
         "wave2dSportsValidHTTPS",
         "waveCommonCollapseSpace",
         "waveCommonExtractDocMetaTriple",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle"
+        "waveCommonIsGenericTitle"
       ],
       "inputsRead": {
         "jsonPathsOrKeys": [
           "form",
+          "public-forms",
           "rendererData"
         ],
         "cssSelectorsOrTags": [
@@ -52819,20 +52788,46 @@
       },
       "outputShape": {
         "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
+        "hasBullets": true,
+        "hasTable": true,
+        "hasSections": true,
         "hasLinks": true,
         "hasStructuredRecords": true,
         "hasMetadataFields": true,
-        "fixtureVerified": false,
+        "fixtureVerified": true,
         "inputKind": "html"
       },
-      "fixtures": [],
-      "astNormalizedHash": "dd47ee571c56e7140ff1c0561738e1ea28e8ff114a04875f417bd38b8b4113a7",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
+      "fixtures": [
+        {
+          "file": "internal/extract/adapters/commerce-social/public-forms/fixtures/html-meta-fallback.json",
+          "adapterId": "public-forms",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "html",
+          "url": "https://garden.typeform.com/to/Gg99Kk00"
+        },
+        {
+          "file": "internal/extract/adapters/commerce-social/public-forms/fixtures/html-renderer-data.json",
+          "adapterId": "public-forms",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "html",
+          "url": "https://acme.typeform.com/to/Hh77Jj88"
+        },
+        {
+          "file": "internal/extract/adapters/commerce-social/public-forms/fixtures/html-renderer-no-fields.json",
+          "adapterId": "public-forms",
+          "caseIndex": 0,
+          "caseName": "primary",
+          "mode": "html",
+          "url": "https://www.typeform.com/to/Pp55Rr66"
+        }
+      ],
+      "astNormalizedHash": "3ff460a66ff6f6a745c27406a5c44a3465ec537c6dd98e446196528714d807e4",
+      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+table+sections+links+records",
       "expressibility": "needs-primitive:hydration-balanced-json",
       "missingPrimitives": [
+        "html-select-all",
         "hydration-balanced-json",
         "lookup-switch",
         "multi-shape-dispatch",
@@ -57168,138 +57163,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "jsonMode:aur_json",
-      "mode": "aur_json",
-      "function": "wave2dDevFormatAURJSON",
-      "name": "aur_json (wave2dDevFormatAURJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave2dDevJSONDoc"
-      ],
-      "file": "internal/extract/wave2d_dev.go",
-      "modeHelpers": [
-        "wave2dDevUnixToISO"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "os-package-pack",
-          "category": "developer",
-          "routeIds": [
-            "os-package-pack#twin-4",
-            "os-package-pack#twin-5"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeURIEntitiesLinearGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasUnsafeFeedURLCharsGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHTTPSFeedURL",
-        "isSafePublicHostnameGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2dDevBoolPtr",
-        "wave2dDevFirstNonEmpty",
-        "wave2dDevIntPtr",
-        "wave2dDevPlain",
-        "wave2dDevStringSlice",
-        "wave2dDevUnixToISO",
-        "wave2dDevValidHTTPS",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "Depends",
-          "Description",
-          "LastModified",
-          "License",
-          "Maintainer",
-          "Name",
-          "NumVotes",
-          "URL",
-          "Version",
-          "depends",
-          "licenses",
-          "maintainer",
-          "publishedAt",
-          "results",
-          "type",
-          "version",
-          "votes"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/developer/os-package-pack/fixtures/aur-info-multi.json",
-          "adapterId": "os-package-pack",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://aur.archlinux.org/rpc/v5/info?arg[]=example-one&arg[]=example-two"
-        },
-        {
-          "file": "internal/extract/adapters/developer/os-package-pack/fixtures/aur-info-single.json",
-          "adapterId": "os-package-pack",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://aur.archlinux.org/packages/example-helper-bin"
-        }
-      ],
-      "astNormalizedHash": "9342523102c9d8b76d45aa48e7141809d33c6059443e110cb180d0b741b4a3b2",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
-      "migrationStatus": "needs-new-primitive",
-      "uncoveredPrimitives": [
-        "typed-record-fields"
-      ]
-    },
-    {
       "id": "jsonMode:barcodelookup_json",
       "mode": "barcodelookup_json",
       "function": "wave3GTINFormatBarcodeLookupJSON",
@@ -57418,8 +57281,11 @@
       "fixtures": [],
       "astNormalizedHash": "64e70823050f2f0ba7f669f62e2af62dcb2e6739311dda1af2f0233d8ecbc32b",
       "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
+      "expressibility": "needs-primitive:kv-object-table",
+      "missingPrimitives": [
+        "array-dedupe-merge",
+        "kv-object-table"
+      ],
       "migrationStatus": "needs-migration",
       "uncoveredPrimitives": []
     },
@@ -61775,6 +61641,7 @@
       "behavioralSignature": "jsonMode:json->title+table+links+records",
       "expressibility": "needs-primitive:multi-shape-dispatch",
       "missingPrimitives": [
+        "array-dedupe-merge",
         "multi-shape-dispatch"
       ],
       "migrationStatus": "needs-migration",
@@ -63102,6 +62969,9 @@
         "FormatWave3GTINIdentityJSONDoc"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
+      "modeHelpers": [
+        "wave3GTINNestedMap"
+      ],
       "docComment": "",
       "hasDocComment": false,
       "adapterCount": 1,
@@ -63222,6 +63092,8 @@
       "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+records",
       "expressibility": "needs-primitive:multi-shape-dispatch",
       "missingPrimitives": [
+        "array-dedupe-merge",
+        "kv-object-table",
         "multi-shape-dispatch"
       ],
       "migrationStatus": "needs-migration",
@@ -63368,147 +63240,6 @@
       "uncoveredPrimitives": [
         "typed-record-fields"
       ]
-    },
-    {
-      "id": "jsonMode:headless_cms_doc",
-      "mode": "headless_cms_doc",
-      "function": "formatHeadlessCMSDoc",
-      "name": "headless_cms_doc (formatHeadlessCMSDoc)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "formatWave2aJSONMode",
-        "formatWave2bJSONMode",
-        "formatWave2bStatusChangelogCMSJSONMode"
-      ],
-      "file": "internal/extract/wave2b_status_changelog_cms.go",
-      "modeHelpers": [
-        "buildSingleHeadlessCMSDoc"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 6,
-      "adapters": [
-        {
-          "adapterId": "headless-cms-delivery",
-          "category": "developer",
-          "routeIds": [
-            "headless-cms-delivery#twin-0",
-            "headless-cms-delivery#twin-1",
-            "headless-cms-delivery#twin-2",
-            "headless-cms-delivery#twin-3",
-            "headless-cms-delivery#twin-4",
-            "headless-cms-delivery#twin-5"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "ExtractHTMLDocumentFull",
-        "ExtractSlugTitleFromURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "buildSingleHeadlessCMSDoc",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeMarkdownBracketsOnlyGo",
-        "firstNonEmptyWave2a",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeISODateWave2a",
-        "scalarStringOrNumberSchemaGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2aHTMLToMD",
-        "wave2aPlain",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchISODatePrefix",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "_createdAt",
-          "_id",
-          "_updatedAt",
-          "attributes",
-          "content",
-          "createdAt",
-          "createdDate",
-          "created_at",
-          "current",
-          "data",
-          "documentId",
-          "errors",
-          "fields",
-          "first_publication_date",
-          "id",
-          "items",
-          "lastUpdated",
-          "last_publication_date",
-          "locale",
-          "modelId",
-          "name",
-          "published",
-          "publishedAt",
-          "published_at",
-          "result",
-          "results",
-          "results_size",
-          "stories",
-          "story",
-          "sys",
-          "text",
-          "type",
-          "uid",
-          "updatedAt",
-          "uuid"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/developer/headless-cms-delivery/fixtures/default.json",
-          "adapterId": "headless-cms-delivery",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://3do82whm.apicdn.sanity.io/v2021-10-21/data/query/next?query=*%5Bslug.current%20%3D%3D%20%22content-lake%22%5D%5B0%5D%7B_id%2C_type%2Ctitle%2Cslug%7D"
-        }
-      ],
-      "astNormalizedHash": "5c281a6c6a8bb025004237d68e3ebd8bde36245e6eee95f1523b7010462e2009",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "date-format",
-        "multi-shape-dispatch",
-        "slug-case-format"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
     },
     {
       "id": "jsonMode:hubspot_hubdb_json",
@@ -64677,109 +64408,6 @@
       ],
       "migrationStatus": "needs-migration",
       "uncoveredPrimitives": []
-    },
-    {
-      "id": "jsonMode:laserfiche_doc_json",
-      "mode": "laserfiche_doc_json",
-      "function": "round2FormatLaserficheDoc",
-      "name": "laserfiche_doc_json (round2FormatLaserficheDoc)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatRound2JSONDoc"
-      ],
-      "file": "internal/extract/round2_laserfiche.go",
-      "modeHelpers": [
-        "round2WebLinkPath",
-        "round2WebLinkURL"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "laserfiche-weblink",
-          "category": "public-records",
-          "routeIds": [
-            "laserfiche-weblink#twin-0"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeUnescapedMarkdownBracketsGo",
-        "isBackslashEscapedAt",
-        "isSafePublicHTTPSFeedURL",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "round2Bullet",
-        "round2Cell",
-        "round2Countf",
-        "round2Inline",
-        "round2Link",
-        "round2Plain",
-        "round2Text",
-        "round2Total",
-        "round2WebLinkPath",
-        "round2WebLinkURL",
-        "scalarStringOrNumberSchemaGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2dDevIntPtr",
-        "wave2dDevValidHTTPS"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "created",
-          "data",
-          "extension",
-          "fInfo",
-          "fields",
-          "id",
-          "metadata",
-          "modified",
-          "name",
-          "pageCount",
-          "parentId",
-          "path",
-          "repo",
-          "templateName",
-          "value",
-          "values",
-          "vdir"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "json"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "410ff3a3daca5a85d153855eeb0662c236ce6a395ceb3288cf2895ceb7cf2de5",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+sections+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
-      "migrationStatus": "needs-new-primitive",
-      "uncoveredPrimitives": [
-        "typed-record-fields"
-      ]
     },
     {
       "id": "jsonMode:laserfiche_folder_json",
@@ -67607,159 +67235,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "jsonMode:open_icecat_json",
-      "mode": "open_icecat_json",
-      "function": "wave3GTINFormatOpenIcecatJSON",
-      "name": "open_icecat_json (wave3GTINFormatOpenIcecatJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3GTINIdentityJSONDoc"
-      ],
-      "file": "internal/extract/wave3_gtin_identity.go",
-      "modeHelpers": [
-        "wave3GTINFloatVal"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "open-icecat",
-          "category": "commerce-social",
-          "routeIds": [
-            "open-icecat#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "NormalizeStrictGTIN",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBlock",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "sanitizeDeclInlineCodeVal",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3GTINAddLink",
-        "wave3GTINCollectStrictGTINs",
-        "wave3GTINExtractQueryParam",
-        "wave3GTINFirstNonEmpty",
-        "wave3GTINFloatVal",
-        "wave3GTINNestedMap",
-        "wave3GTINPlain",
-        "wave3GTINStringVal",
-        "wave3GTINValidStrictFormatted",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle",
-        "waveCommonStripHTMLTags"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "Brand",
-          "BrandInfo",
-          "BrandName",
-          "BrandPartCode",
-          "Category",
-          "Description",
-          "Feature",
-          "FeatureGroup",
-          "Features",
-          "FeaturesGroups",
-          "GTIN",
-          "GeneralInfo",
-          "GeneratedIntTitle",
-          "HighPic",
-          "IcecatId",
-          "LongDesc",
-          "LongSummaryDescription",
-          "Name",
-          "PDFURL",
-          "PresentationValue",
-          "ProductName",
-          "ProductPicture",
-          "ReleaseDate",
-          "ShortDesc",
-          "ShortSummaryDescription",
-          "StatusCode",
-          "SummaryDescription",
-          "Title",
-          "TitleInfo",
-          "URL",
-          "Value",
-          "brand",
-          "category",
-          "data",
-          "description",
-          "gtin",
-          "icecatId",
-          "mpn",
-          "msg",
-          "releaseDate"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/commerce-social/open-icecat/fixtures/default.json",
-          "adapterId": "open-icecat",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://live.icecat.biz/api?shopname=openicecat-live&lang=en&GTIN=8710103792772"
-        }
-      ],
-      "astNormalizedHash": "221bed9bca24d230a8113e22ee286361fab79a178755135c7050a4f5ec024c65",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "jsonMode:openapi_postman_json",
       "mode": "openapi_postman_json",
       "function": "wave2dDevFormatOpenAPIPostmanJSON",
@@ -68008,85 +67483,6 @@
       ]
     },
     {
-      "id": "jsonMode:opendatasoft_records_json",
-      "mode": "opendatasoft_records_json",
-      "function": "round2FormatODSRecords",
-      "name": "opendatasoft_records_json (round2FormatODSRecords)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatRound2JSONDoc"
-      ],
-      "file": "internal/extract/round2_platforms_json.go",
-      "modeHelpers": [
-        "round2RowsDoc"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "opendatasoft",
-          "category": "public-records",
-          "routeIds": [
-            "opendatasoft#twin-0"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "SanitizeSchemaPlainField",
-        "escapeUnescapedMarkdownBracketsGo",
-        "extractOrderedObjectKeys",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "round2Bullet",
-        "round2Cell",
-        "round2Countf",
-        "round2Inline",
-        "round2IsGenericError",
-        "round2Plain",
-        "round2RowsDoc",
-        "round2TableHeader",
-        "round2TableRow",
-        "round2Total",
-        "skipJSONCompositeRest",
-        "skipJSONValue",
-        "walkOrderedJSONKeys",
-        "wave2dDevBoolPtr",
-        "wave2dDevIntPtr"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "datasetId",
-          "results",
-          "total_count"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": false,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": false,
-        "inputKind": "json"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "2f509b039a5e6f0cb20f111045b56b1149932f7178cfa4e73ec8e72d1acb97a9",
-      "behavioralSignature": "jsonMode:json->title+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "jsonMode:openstreetmap_json",
       "mode": "openstreetmap_json",
       "function": "wave2cScienceFormatOpenStreetMapJSON",
@@ -68203,127 +67599,6 @@
       "uncoveredPrimitives": [
         "typed-record-fields"
       ]
-    },
-    {
-      "id": "jsonMode:orcid_json",
-      "mode": "orcid_json",
-      "function": "wave3ScholarlyFormatORCIDJSON",
-      "name": "orcid_json (wave3ScholarlyFormatORCIDJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3ScholarlyJSONDoc"
-      ],
-      "file": "internal/extract/wave3_scholarly.go",
-      "modeHelpers": [
-        "wave3ScholarlyNormalizeORCID"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 2,
-      "adapters": [
-        {
-          "adapterId": "orcid",
-          "category": "research-health",
-          "routeIds": [
-            "orcid#twin-0",
-            "orcid#twin-1"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3ScholarlyAddLink",
-        "wave3ScholarlyFirstNonEmpty",
-        "wave3ScholarlyIntPtr",
-        "wave3ScholarlyMapAt",
-        "wave3ScholarlyNormalizeORCID",
-        "wave3ScholarlyPlain",
-        "wave3ScholarlyStringVal",
-        "wave3ScholarlyTruncateDesc",
-        "wave3ScholarlyValAt",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "biography",
-          "name",
-          "orcid",
-          "role-title",
-          "summaries",
-          "type",
-          "url",
-          "work-summary"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [
-          "Organization",
-          "Person"
-        ],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/research-health/orcid/fixtures/default.json",
-          "adapterId": "orcid",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record"
-        }
-      ],
-      "astNormalizedHash": "a68a0c39c59270b9dabc66210c69487f186d70183e97170fb7efc2a3053516ed",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
     },
     {
       "id": "jsonMode:podcast_index_json",
@@ -70818,109 +70093,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "jsonMode:spotify_api_json",
-      "mode": "spotify_api_json",
-      "function": "wave3MediaFormatSpotifyAPIJSON",
-      "name": "spotify_api_json (wave3MediaFormatSpotifyAPIJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave3MediaLyricsJSONDoc"
-      ],
-      "file": "internal/extract/wave3_media_lyrics.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "spotify-web-api",
-          "category": "commerce-social",
-          "routeIds": [
-            "spotify-web-api#twin-0"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "PercentEncodeUnsafeRecordURLChars",
-        "SanitizeSchemaHTTPSURL",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclPlainTextPreservingNewlines",
-        "hasBackslashInAuthoritySchemaGo",
-        "hasDisallowedURLSchemePrefixSchemaGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHostnameWithSelfSchemaGo",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "normalizeAndValidatePublicHTTPSURLSchemaGo",
-        "preEncodeWhitespaceForURLParseSchemaGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave3MediaAddLink",
-        "wave3MediaFirstNonEmpty",
-        "wave3MediaFloatVal",
-        "wave3MediaJoinNamesArray",
-        "wave3MediaNestedMap",
-        "wave3MediaPlain",
-        "wave3MediaStringVal",
-        "waveCommonCleanText",
-        "waveCommonCollapseSpace",
-        "waveCommonStripHTMLTags"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "album",
-          "artists",
-          "description",
-          "duration_ms",
-          "external_urls",
-          "id",
-          "name",
-          "publisher",
-          "release_date",
-          "show",
-          "spotify",
-          "total_episodes",
-          "total_tracks",
-          "type",
-          "url"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "json"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "85a6855443b8b6e6e50907052394cd816870b76aab9156530968207ae7528049",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+sections+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
-      "migrationStatus": "needs-new-primitive",
-      "uncoveredPrimitives": [
-        "typed-record-fields"
-      ]
-    },
-    {
       "id": "jsonMode:stamped_loox_junip_reviews",
       "mode": "stamped_loox_junip_reviews",
       "function": "formatStampedLooxJunipJSON",
@@ -73138,126 +72310,6 @@
       ]
     },
     {
-      "id": "jsonMode:typeform_json",
-      "mode": "typeform_json",
-      "function": "wave2dSportsFormatTypeformJSON",
-      "name": "typeform_json (wave2dSportsFormatTypeformJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave2dSportsMiscJSONDoc"
-      ],
-      "file": "internal/extract/wave2d_sports_misc.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 3,
-      "adapters": [
-        {
-          "adapterId": "public-forms",
-          "category": "commerce-social",
-          "routeIds": [
-            "public-forms#twin-0",
-            "public-forms#twin-1",
-            "public-forms#twin-2"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).MatchString",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeURIEntitiesLinearGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasUnsafeFeedURLCharsGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHTTPSFeedURL",
-        "isSafePublicHostnameGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripTagsInlineImplGo",
-        "stripTagsInlineLinear",
-        "utf16UnitsLenSchemaGo",
-        "wave2dSportsBoolPtr",
-        "wave2dSportsFirstNonEmpty",
-        "wave2dSportsIntPtr",
-        "wave2dSportsIsGenericTitle",
-        "wave2dSportsMap",
-        "wave2dSportsPlain",
-        "wave2dSportsSlice",
-        "wave2dSportsValidHTTPS",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "choices",
-          "code",
-          "fields",
-          "id",
-          "label",
-          "language",
-          "properties",
-          "required",
-          "settings",
-          "title",
-          "type",
-          "validations"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": true,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": false,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/commerce-social/public-forms/fixtures/default.json",
-          "adapterId": "public-forms",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://tfsales.typeform.com/to/PxcVKQGb"
-        }
-      ],
-      "astNormalizedHash": "751bea7d841d7037bba32de3b6ff502b0d118a0c5d8a63e1c9390b89e8803a58",
-      "behavioralSignature": "jsonMode:json->title+bullets+table+sections+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
-      "migrationStatus": "needs-new-primitive",
-      "uncoveredPrimitives": [
-        "typed-record-fields"
-      ]
-    },
-    {
       "id": "jsonMode:unpaywall_json",
       "mode": "unpaywall_json",
       "function": "wave3ScholarlyFormatUnpaywallJSON",
@@ -73529,8 +72581,11 @@
       ],
       "astNormalizedHash": "9473c4f2cf5d9b5e8dba773988af0adcaaadd7e4e6ce3883c654c9a668b4a5e8",
       "behavioralSignature": "jsonMode:json->title+meta+bullets+table+sections+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
+      "expressibility": "needs-primitive:kv-object-table",
+      "missingPrimitives": [
+        "array-dedupe-merge",
+        "kv-object-table"
+      ],
       "migrationStatus": "needs-migration",
       "uncoveredPrimitives": []
     },
@@ -74831,6 +73886,9 @@
         "FormatWave3GTINIdentityJSONDoc"
       ],
       "file": "internal/extract/wave3_gtin_identity.go",
+      "modeHelpers": [
+        "wave3GTINNestedMap"
+      ],
       "docComment": "",
       "hasDocComment": false,
       "adapterCount": 1,
@@ -74938,8 +73996,10 @@
       ],
       "astNormalizedHash": "e078260de3f74e0abc448dcad7821762b1ddd149190ead8fd5b8c8158f70b2d6",
       "behavioralSignature": "jsonMode:json->title+table+links+records",
-      "expressibility": "already-expressible",
-      "missingPrimitives": [],
+      "expressibility": "needs-primitive:array-dedupe-merge",
+      "missingPrimitives": [
+        "array-dedupe-merge"
+      ],
       "migrationStatus": "needs-migration",
       "uncoveredPrimitives": []
     },
@@ -81633,6 +80693,16 @@
         "json_dsl"
       ],
       "universalEngine": false
+    },
+    {
+      "adapterId": "headless-cms-delivery",
+      "category": "developer",
+      "twinRoutes": 6,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": true
     },
     {
       "adapterId": "healthcare-gov-marketplace",

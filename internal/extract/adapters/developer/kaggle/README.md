@@ -18,9 +18,9 @@ Extracts Kaggle dataset, model, and competition metadata via Kaggle REST API v1 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `kaggle#twin-0` | hosts: `www.kaggle.com, kaggle.com`, prefix: `/api/v1/` | `legacy/kaggle_json` ([wave2dDevFormatKaggleJSON](../../../wave2d_dev.go#L2444-L2588)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Kaggle API v1 requires credentials on live requests preventing secondary route fixture recording; emits typed integer totalBytes/voteCount. |
-| `twin` | `kaggle#twin-1` | hosts: `www.kaggle.com, kaggle.com`, `/datasets/{owner}/{slug}` | `legacy/kaggle_json` ([wave2dDevFormatKaggleJSON](../../../wave2d_dev.go#L2444-L2588)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Kaggle API v1 requires credentials on live requests preventing secondary route fixture recording; emits typed integer totalBytes/voteCount. |
-| `html` | `kaggle` | hosts: `www.kaggle.com, kaggle.com` | `legacy/kaggle_html` ([wave2dDevRunKaggleHTML](../../../wave2d_dev.go#L2590-L2652)) | Migrate me: `needs-primitive:date-format` — Unfixtured Kaggle Dataset JSON-LD/HTML fallback; kept on Go legacy handler per fixture gate. |
+| `twin` | `kaggle#twin-0` | hosts: `www.kaggle.com, kaggle.com`, prefix: `/api/v1/` | `legacy/kaggle_json` ([wave2dDevFormatKaggleJSON](../../../wave2d_dev.go#L2308-L2452)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Kaggle API v1 requires credentials on live requests preventing secondary route fixture recording; emits typed integer totalBytes/voteCount. |
+| `twin` | `kaggle#twin-1` | hosts: `www.kaggle.com, kaggle.com`, `/datasets/{owner}/{slug}` | `legacy/kaggle_json` ([wave2dDevFormatKaggleJSON](../../../wave2d_dev.go#L2308-L2452)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Kaggle API v1 requires credentials on live requests preventing secondary route fixture recording; emits typed integer totalBytes/voteCount. |
+| `html` | `kaggle` | hosts: `www.kaggle.com, kaggle.com` | `legacy/kaggle_html` ([wave2dDevRunKaggleHTML](../../../wave2d_dev.go#L2454-L2516)) | Migrate me: `needs-primitive:date-format` — Unfixtured Kaggle Dataset JSON-LD/HTML fallback; kept on Go legacy handler per fixture gate. |
 
 ## Fixtures & Testing
 

@@ -19,9 +19,9 @@ Official keyed TMDB v3 API adapter (TMDB_API_KEY) for movies, TV series, people,
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `tmdb#twin-0` | hosts: `api.themoviedb.org`, prefix: `/3/` | `legacy/tmdb_json` ([wave3MediaFormatTMDBJSON](../../../wave3_media_lyrics.go#L708-L904)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed TMDB v3 API (TMDB_API_KEY) missing live fixture on route[0]. |
-| `twin` | `tmdb#twin-1` | hosts: `www.themoviedb.org, themoviedb.org`, `/{entityType}/{tmdbId}` | `legacy/tmdb_json` ([wave3MediaFormatTMDBJSON](../../../wave3_media_lyrics.go#L708-L904)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed TMDB v3 API (TMDB_API_KEY) missing live fixture on route[0]. |
-| `html` | `tmdb` | hosts: `www.themoviedb.org, themoviedb.org` | `legacy/tmdb_html` ([wave3MediaExtractTMDBHTML](../../../wave3_media_lyrics.go#L906-L1013)) | Migrate me: `needs-primitive:html-select-all` — Key-gated TMDB adapter lacking a recorded HTML fixture for standalone HTML migration. |
+| `twin` | `tmdb#twin-0` | hosts: `api.themoviedb.org`, prefix: `/3/` | `legacy/tmdb_json` ([wave3MediaFormatTMDBJSON](../../../wave3_media_lyrics.go#L711-L907)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed TMDB v3 API (TMDB_API_KEY) missing live fixture on route[0]. |
+| `twin` | `tmdb#twin-1` | hosts: `www.themoviedb.org, themoviedb.org`, `/{entityType}/{tmdbId}` | `legacy/tmdb_json` ([wave3MediaFormatTMDBJSON](../../../wave3_media_lyrics.go#L711-L907)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Keyed TMDB v3 API (TMDB_API_KEY) missing live fixture on route[0]. |
+| `html` | `tmdb` | hosts: `www.themoviedb.org, themoviedb.org` | `legacy/tmdb_html` ([wave3MediaExtractTMDBHTML](../../../wave3_media_lyrics.go#L909-L1016)) | Migrate me: `needs-primitive:html-select-all` — Key-gated TMDB adapter lacking a recorded HTML fixture for standalone HTML migration. |
 
 ## Fixtures & Testing
 

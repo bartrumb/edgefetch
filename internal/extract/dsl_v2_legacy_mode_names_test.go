@@ -55,6 +55,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		// DSL v2 batch 19: the six headless-cms-delivery twin routes share one spec; the platform twin's
 		// `json:headless_cms_doc` format mode runs through the same name.
 		{"headless_cms_doc", "developer/headless-cms-delivery", []string{"contentful-entry.json", "contentful-slug-title.json", "storyblok-story.json", "builder-entry.json", "prismic-doc.json", "sanity-array.json", "strapi-v4.json", "strapi-v5.json"}, formatWave2aJSONModeForTest},
+		// DSL v2 batch 20: the four regulations-gov twin routes share one spec (wave2c law jsonMode).
+		{"regulations_gov_json", "public-records/regulations-gov", []string{"default.json", "docket-single.json", "comment-single.json", "api-document-scalars.json", "api-list.json", "api-list-many.json", "api-list-empty.json"}, legacyJSONModeViaTwinForTest},
 		{"apis_guru_json", "developer/apis-guru", []string{"metrics.json", "provider.json", "provider-many.json"}, FormatWave3DevInfraJSONDoc},
 		// P7 autoColumns: both modes dispatch every shape to the adapter's dslV2 spec.
 		{"treasury_fiscal_json", "finance/treasury-fiscal-data", []string{"default.json", "api-labels-truncated.json", "api-no-labels.json", "api-debt-to-penny.json", "canonical-summary.json"}, FormatWave2cMoneyJSONDoc},

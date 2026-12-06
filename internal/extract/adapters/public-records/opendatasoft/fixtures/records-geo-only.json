@@ -1,0 +1,11 @@
+{
+  "adapterId": "opendatasoft",
+  "mode": "twin",
+  "inputUrl": "https://parks.opendatasoft.com/api/explore/v2.1/catalog/datasets/park-points/records?select=geometry",
+  "expectedFetchUrl": "https://parks.opendatasoft.com/api/explore/v2.1/catalog/datasets/park-points/records?select=geometry",
+  "mockPayload": "{\"results\":[{\"geometry\":{\"type\":\"Point\",\"coordinates\":[1,2]},\"_id\":\"a1\",\"geo_shape\":{\"type\":\"Point\"}},{\"geometry\":null,\"_id\":\"a2\",\"geo_shape\":null,\"label\":\"second\"}]}",
+  "expectTitleIncludes": "park-points",
+  "expectMarkdownIncludes": [
+    "| _id | geo_shape | geometry |"
+  ]
+}

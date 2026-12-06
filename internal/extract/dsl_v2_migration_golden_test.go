@@ -176,6 +176,7 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/open-icecat",
 	// Batch 18: the round-2 platform and wave2d forms universalEngine twins batch 17 left on Go.
 	"public-records/laserfiche-weblink",
+	"public-records/opendatasoft",
 }
 
 type dslV2MigrationGoldenCase struct {

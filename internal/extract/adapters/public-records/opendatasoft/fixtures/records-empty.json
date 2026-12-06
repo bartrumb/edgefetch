@@ -1,0 +1,11 @@
+{
+  "adapterId": "opendatasoft",
+  "mode": "twin",
+  "inputUrl": "https://data.jerseycitynj.gov/api/explore/v2.1/catalog/datasets/parking-tickets/records?where=year%3D1900",
+  "expectedFetchUrl": "https://data.jerseycitynj.gov/api/explore/v2.1/catalog/datasets/parking-tickets/records?where=year%3D1900",
+  "mockPayload": "{\"total_count\":0,\"results\":[]}",
+  "expectTitleIncludes": "parking-tickets",
+  "expectMarkdownIncludes": [
+    "No rows matched this query."
+  ]
+}

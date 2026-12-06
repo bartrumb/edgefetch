@@ -1,0 +1,204 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Policies",
+      "markdown": "# Policies\n\n- **Repository**: Clerk (`cc-publicdocs.santa-ana.org`, Laserfiche WebLink)\n- **Folder Path**: Policies\n- **Entries**: 16 (showing 4)\n\n| Name | Type | Pages | Created | Modified | Template |\n| --- | --- | --- | --- | --- | --- |\n| [Budget and Financial Policies_rev June 2017](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=95570\u0026repo=Clerk) | Document | 5 | 8/3/2017 12:32:54 AM | 5/10/2018 4:21:13 PM | City Clerk |\n| [BUDGET AND FISCAL POLICY - 6-2012](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82480\u0026repo=Clerk) | Document | 4 | 6/2/2015 10:55:49 PM | 10/1/2012 7:56:50 PM | City Clerk |\n| [BUDGET AND FISCAL POLICY (REVISED) - 4-2017](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=93846\u0026repo=Clerk) | Document | 14 | 4/18/2017 9:31:37 PM | 4/17/2017 6:19:03 PM | City Clerk |\n| [E-MAIL POLICY - 2000](https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82503\u0026repo=Clerk) | Document | 4 | 6/3/2015 3:30:50 AM | 6/3/2015 3:30:51 AM | City Clerk |",
+      "links": [
+        "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=95570\u0026repo=Clerk",
+        "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82480\u0026repo=Clerk",
+        "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=93846\u0026repo=Clerk",
+        "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82503\u0026repo=Clerk"
+      ],
+      "records": [
+        {
+          "created": "8/3/2017 12:32:54 AM",
+          "entryId": "95570",
+          "modified": "5/10/2018 4:21:13 PM",
+          "name": "Budget and Financial Policies_rev June 2017",
+          "pageCount": "5",
+          "template": "City Clerk",
+          "type": "Document",
+          "url": "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=95570\u0026repo=Clerk"
+        },
+        {
+          "created": "6/2/2015 10:55:49 PM",
+          "entryId": "82480",
+          "modified": "10/1/2012 7:56:50 PM",
+          "name": "BUDGET AND FISCAL POLICY - 6-2012",
+          "pageCount": "4",
+          "template": "City Clerk",
+          "type": "Document",
+          "url": "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82480\u0026repo=Clerk"
+        },
+        {
+          "created": "4/18/2017 9:31:37 PM",
+          "entryId": "93846",
+          "modified": "4/17/2017 6:19:03 PM",
+          "name": "BUDGET AND FISCAL POLICY (REVISED) - 4-2017",
+          "pageCount": "14",
+          "template": "City Clerk",
+          "type": "Document",
+          "url": "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=93846\u0026repo=Clerk"
+        },
+        {
+          "created": "6/3/2015 3:30:50 AM",
+          "entryId": "82503",
+          "modified": "6/3/2015 3:30:51 AM",
+          "name": "E-MAIL POLICY - 2000",
+          "pageCount": "4",
+          "template": "City Clerk",
+          "type": "Document",
+          "url": "https://cc-publicdocs.santa-ana.org/WebLink/DocView.aspx?id=82503\u0026repo=Clerk"
+        }
+      ],
+      "total": 16,
+      "returned": 4,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:null-weblink-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "doc-minimal.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Minutes 2023-11-14",
+      "markdown": "# Minutes 2023-11-14\n\n- **Repository**: Clerk (`cc-publicdocs.santa-ana.org`, Laserfiche WebLink)\n- **Entry ID**: ``\n- **Pages**: 0",
+      "records": [
+        {
+          "entryId": "",
+          "name": "Minutes 2023-11-14",
+          "pageCount": 0
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "doc-rich.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ordinance [2024-07] | Budget Amendment",
+      "publishedTime": "2/6/2024 10:30:00 AM",
+      "markdown": "# Ordinance \\[2024-07\\] | Budget Amendment\n\n- **Repository**: CityClerk (`records.example-city.gov`, Laserfiche WebLink)\n- **Entry ID**: `5001`\n- **Folder Path**: Clerk / Ordinances / 2024\n- **Template**: City Clerk Records\n- **Created**: 1/5/2024 9:00:00 AM\n- **Modified**: 2/6/2024 10:30:00 AM\n- **Pages**: 12\n- **Document**: [Open in WebLink](https://records.example-city.gov/WebLink/DocView.aspx?id=5001\u0026repo=CityClerk)\n- **Parent Folder**: [Browse folder](https://records.example-city.gov/WebLink/Browse.aspx?id=4900\u0026repo=CityClerk)\n\n## Metadata Fields\n\n- Ordinance Number: 2024-07\n- Council \\[District\\]: District 3 | North\n- Adopted: Object Name Value\n- Blank Values: Fallback Value\n- Numeric: 42\n- Entity \u0026 Tags: Bold \u0026 plain\n- Extra Field 00: Value 00\n- Extra Field 01: Value 01\n- Extra Field 02: Value 02\n- Extra Field 03: Value 03\n- Extra Field 04: Value 04\n- Extra Field 05: Value 05\n- Extra Field 06: Value 06\n- Extra Field 07: Value 07\n- Extra Field 08: Value 08\n- Extra Field 09: Value 09\n- Extra Field 10: Value 10\n- Extra Field 11: Value 11\n- Extra Field 12: Value 12\n- Extra Field 13: Value 13\n- Extra Field 14: Value 14\n- Extra Field 15: Value 15\n- Extra Field 16: Value 16\n- Extra Field 17: Value 17\n- Extra Field 18: Value 18\n- Extra Field 19: Value 19\n- Extra Field 20: Value 20\n- Extra Field 21: Value 21\n- Extra Field 22: Value 22\n- Extra Field 23: Value 23",
+      "links": [
+        "https://records.example-city.gov/WebLink/DocView.aspx?id=5001\u0026repo=CityClerk",
+        "https://records.example-city.gov/WebLink/Browse.aspx?id=4900\u0026repo=CityClerk"
+      ],
+      "records": [
+        {
+          "created": "1/5/2024 9:00:00 AM",
+          "entryId": "5001",
+          "extension": "pdf",
+          "fields": [
+            "Ordinance Number: 2024-07",
+            "Council [District]: District 3 | North",
+            "Adopted: Object Name Value",
+            "Blank Values: Fallback Value",
+            "Numeric: 42",
+            "Entity \u0026 Tags: Bold \u0026 plain",
+            "Extra Field 00: Value 00",
+            "Extra Field 01: Value 01",
+            "Extra Field 02: Value 02",
+            "Extra Field 03: Value 03",
+            "Extra Field 04: Value 04",
+            "Extra Field 05: Value 05",
+            "Extra Field 06: Value 06",
+            "Extra Field 07: Value 07",
+            "Extra Field 08: Value 08",
+            "Extra Field 09: Value 09",
+            "Extra Field 10: Value 10",
+            "Extra Field 11: Value 11",
+            "Extra Field 12: Value 12",
+            "Extra Field 13: Value 13",
+            "Extra Field 14: Value 14",
+            "Extra Field 15: Value 15",
+            "Extra Field 16: Value 16",
+            "Extra Field 17: Value 17",
+            "Extra Field 18: Value 18",
+            "Extra Field 19: Value 19",
+            "Extra Field 20: Value 20",
+            "Extra Field 21: Value 21",
+            "Extra Field 22: Value 22",
+            "Extra Field 23: Value 23"
+          ],
+          "modified": "2/6/2024 10:30:00 AM",
+          "name": "Ordinance [2024-07] | Budget Amendment",
+          "pageCount": 12,
+          "parentFolderUrl": "https://records.example-city.gov/WebLink/Browse.aspx?id=4900\u0026repo=CityClerk",
+          "path": "Clerk / Ordinances / 2024",
+          "template": "City Clerk Records",
+          "url": "https://records.example-city.gov/WebLink/DocView.aspx?id=5001\u0026repo=CityClerk"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "doc-rich.json",
+    "case": "negative:null-weblink-shell",
+    "ok": false
+  },
+  {
+    "fixture": "doc-rich.json",
+    "case": "negative:no-metadata",
+    "ok": false
+  },
+  {
+    "fixture": "doc-rich.json",
+    "case": "negative:no-data",
+    "ok": false
+  },
+  {
+    "fixture": "doc-string-ids.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Resolution 99",
+      "markdown": "# Resolution 99\n\n- **Repository**: County-Records (`docs.example-county.gov`, Laserfiche WebLink)\n- **Entry ID**: `777`\n- **Pages**: 3\n- **Document**: [Open in WebLink](https://docs.example-county.gov/PublicDocs/DocView.aspx?id=777\u0026repo=County-Records)\n- **Parent Folder**: [Browse folder](https://docs.example-county.gov/PublicDocs/Browse.aspx?id=88\u0026repo=County-Records)\n\n## Metadata Fields\n\n- Type: Resolution",
+      "links": [
+        "https://docs.example-county.gov/PublicDocs/DocView.aspx?id=777\u0026repo=County-Records",
+        "https://docs.example-county.gov/PublicDocs/Browse.aspx?id=88\u0026repo=County-Records"
+      ],
+      "records": [
+        {
+          "entryId": "777",
+          "fields": [
+            "Type: Resolution"
+          ],
+          "name": "Resolution 99",
+          "pageCount": 3,
+          "parentFolderUrl": "https://docs.example-county.gov/PublicDocs/Browse.aspx?id=88\u0026repo=County-Records",
+          "url": "https://docs.example-county.gov/PublicDocs/DocView.aspx?id=777\u0026repo=County-Records"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  }
+]

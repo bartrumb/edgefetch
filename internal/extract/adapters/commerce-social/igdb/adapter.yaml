@@ -14,6 +14,275 @@ exampleUrls:
   - "https://www.igdb.com/games/portal-2"
   - "https://api.igdb.com/v4/games"
 
+# DSL v2 batch 22 (P35): was legacy/igdb_json on both routes. A root array (or a lone root object) becomes
+# the `allRows` collection; `games` keeps the named, non-error objects (the wave3 media JSON error check, read
+# per element) up to 25. Exactly one kept game renders the detail layout, two or more the "IGDB Games" table.
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    collections:
+      games:
+        arrayPath: allRows
+        limit: 25
+        filter:
+          all:
+            - not: true
+              any:
+                - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - not: true
+              any:
+                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_code, op: gte, num: 400 }
+                - { field: statusCode, op: gte, num: 400 }
+                - { field: status_code, op: gte, num: 400 }
+                - { field: HTTP_status_code, op: gte, num: 400 }
+                - { field: status-code, op: gte, num: 400 }
+                - { field: status, op: gte, num: 400 }
+                - { field: code, op: gte, num: 400 }
+            - not: true
+              any:
+                - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+                - all:
+                    - { field: success, op: gte, num: 0 }
+                    - { field: success, op: lte, num: 0 }
+                - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
+                - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+                - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 8 } ]
+                - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
+                - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            # Short error envelopes (<= 5 keys) whose message / status_message / detail / description mention an auth or
+            # lookup failure. A lone root object also carries the `allRows` collection key, so it may have six.
+            - not: true
+              all:
+                - any:
+                    - { field: ".", op: lenLte, num: 5 }
+                    - all: [ { field: ".", op: lenLte, num: 6 }, { field: allRows, op: lenGte, num: 1, fieldTypes: [ array ] } ]
+                - any:
+                    - { field: message, op: matches, value: 'not[\s\p{Z}]+found', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: matches, value: 'invalid[\s\p{Z}]+api[\s\p{Z}]+key', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: matches, value: 'authorization[\s\p{Z}]+header', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: matches, value: 'must[\s\p{Z}]+authenticate', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: matches, value: 'does[\s\p{Z}]+not[\s\p{Z}]+exist', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+            - not: true
+              all:
+                - any:
+                    - { field: ".", op: lenLte, num: 5 }
+                    - all: [ { field: ".", op: lenLte, num: 6 }, { field: allRows, op: lenGte, num: 1, fieldTypes: [ array ] } ]
+                - any:
+                    - { field: status_message, op: matches, value: 'not[\s\p{Z}]+found', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: status_message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: status_message, op: matches, value: 'invalid[\s\p{Z}]+api[\s\p{Z}]+key', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: status_message, op: matches, value: 'authorization[\s\p{Z}]+header', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: status_message, op: matches, value: 'must[\s\p{Z}]+authenticate', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: status_message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: status_message, op: matches, value: 'does[\s\p{Z}]+not[\s\p{Z}]+exist', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+            - not: true
+              all:
+                - any:
+                    - { field: ".", op: lenLte, num: 5 }
+                    - all: [ { field: ".", op: lenLte, num: 6 }, { field: allRows, op: lenGte, num: 1, fieldTypes: [ array ] } ]
+                - any:
+                    - { field: detail, op: matches, value: 'not[\s\p{Z}]+found', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: matches, value: 'invalid[\s\p{Z}]+api[\s\p{Z}]+key', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: matches, value: 'authorization[\s\p{Z}]+header', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: matches, value: 'must[\s\p{Z}]+authenticate', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: matches, value: 'does[\s\p{Z}]+not[\s\p{Z}]+exist', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+            - not: true
+              all:
+                - any:
+                    - { field: ".", op: lenLte, num: 5 }
+                    - all: [ { field: ".", op: lenLte, num: 6 }, { field: allRows, op: lenGte, num: 1, fieldTypes: [ array ] } ]
+                - any:
+                    - { field: description, op: matches, value: 'not[\s\p{Z}]+found', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: description, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: description, op: matches, value: 'invalid[\s\p{Z}]+api[\s\p{Z}]+key', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: description, op: matches, value: 'authorization[\s\p{Z}]+header', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: description, op: matches, value: 'must[\s\p{Z}]+authenticate', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: description, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: description, op: matches, value: 'does[\s\p{Z}]+not[\s\p{Z}]+exist', ignoreCase: true, fieldTypes: [ string, number, bool ] }
+            # A name that is a number, a bool, or a string with visible text.
+            - any:
+                - { field: name, op: exists, fieldTypes: [ number, bool ] }
+                - all:
+                    - { field: name, op: matches, value: '(?:^|>)[^<]*?[^\s\p{Z}\p{Cc}\p{Cf}<]', fieldTypes: [ string ] }
+                    - { field: name, op: matches, value: '^(?:[\s\p{Z}]|&nbsp;|&#160;|&#x0*a0;)*$', ignoreCase: true, not: true }
+    guard: { requireVars: [ hasGame ] }
+    vars:
+      n: { paths: [ games ], pathTypes: [ array ], steps: [ { op: count } ] }
+      hasGame: { template: "1", steps: [ { op: when, when: { var: n, op: gte, num: 1 } } ] }
+      isSingle: { template: "1", steps: [ { op: when, when: { var: n, op: equals, value: "1" } } ] }
+      # The lone kept game (detail layout only).
+      name1: { paths: [ "games[0].name" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 240 } ] }
+      id1: { paths: [ "games[0].id" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+      slug1: { paths: [ "games[0].slug" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
+      sum1: { paths: [ "games[0].summary" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 1800 } ] }
+      rat1:
+        paths: [ "games[0].rating" ]
+        pathTypes: [ string, number ]
+        format: raw_scalar
+        steps:
+          - { op: trim }
+          - { op: regex, mode: replace, pattern: '^\$', to: "" }
+          - { op: regex, mode: replace, pattern: ",", to: "" }
+          - { op: trim }
+          - { op: when, when: { op: gt, num: 0 } }
+          - { op: formatNumber, number: { decimals: 1, thousandsSep: "" } }
+      gen1:
+        paths: [ "games[0].genres" ]
+        pathTypes: [ array ]
+        each: { coalesceVars: [ tS, tO ] }
+        eachVars:
+          tS: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+          tO: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+        dedupe: {}
+        limit: 8
+        join: "\n"
+      plat1:
+        paths: [ "games[0].platforms" ]
+        pathTypes: [ array ]
+        each: { coalesceVars: [ tS, tO ] }
+        eachVars:
+          tS: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+          tO: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+        dedupe: {}
+        limit: 10
+        join: "\n"
+      url1: { paths: [ "games[0].url" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl } ] }
+      tSingle: { template: "{name1}", whenVars: [ isSingle, name1 ] }
+      title: { coalesceVars: [ tSingle ], default: "IGDB Games" }
+      bId: { template: "{id1}", whenVars: [ isSingle, id1 ] }
+      bSlug: { template: "{slug1}", whenVars: [ isSingle, slug1 ] }
+      bRat: { template: "{rat1}", whenVars: [ isSingle, rat1 ] }
+      bGen: { template: "{gen1}", whenVars: [ isSingle, gen1 ], steps: [ { op: regex, mode: replace, pattern: "\n", to: ", " } ] }
+      bPlat: { template: "{plat1}", whenVars: [ isSingle, plat1 ], steps: [ { op: regex, mode: replace, pattern: "\n", to: ", " } ] }
+      bSum: { template: "{sum1}", whenVars: [ isSingle, sum1 ] }
+      bDesc: { template: "{sum1}", whenVars: [ isSingle, sum1 ], sliceMax: 260 }
+      bUrl: { template: "{url1}", whenVars: [ isSingle, url1 ] }
+    emit:
+      titleTemplate: "{title}"
+      descriptionVar: bDesc
+      bullets:
+        - { label: IGDB ID, template: "{bId}", whenVar: bId }
+        - { label: Slug, template: "{bSlug}", whenVar: bSlug }
+        - { label: Rating, template: "{bRat}", whenVar: bRat }
+        - { label: Genres, template: "{bGen}", whenVar: bGen }
+        - { label: Platforms, template: "{bPlat}", whenVar: bPlat }
+      linksVars: [ bUrl ]
+      sections:
+        - { heading: Summary, textVar: bSum, whenVar: bSum }
+        # Two or more kept games: one table row and record each.
+        - arrayPath: games
+          unlessVar: isSingle
+          limit: 25
+          itemVars:
+            name: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 240 } ] }
+            id: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+            slug: { paths: [ slug ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
+            rating:
+              paths: [ rating ]
+              pathTypes: [ string, number ]
+              format: raw_scalar
+              steps:
+                - { op: trim }
+                - { op: regex, mode: replace, pattern: '^\$', to: "" }
+                - { op: regex, mode: replace, pattern: ",", to: "" }
+                - { op: trim }
+                - { op: when, when: { op: gt, num: 0 } }
+                - { op: formatNumber, number: { decimals: 1, thousandsSep: "" } }
+            genres:
+              paths: [ genres ]
+              pathTypes: [ array ]
+              each: { coalesceVars: [ tS, tO ] }
+              eachVars:
+                tS: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+                tO: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+              dedupe: {}
+              limit: 8
+              join: "\n"
+            platforms:
+              paths: [ platforms ]
+              pathTypes: [ array ]
+              each: { coalesceVars: [ tS, tO ] }
+              eachVars:
+                tS: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+                tO: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+              dedupe: {}
+              limit: 10
+              join: "\n"
+            url: { paths: [ url ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: resolveUrl } ] }
+            gD: { coalesceVars: [ genres ], steps: [ { op: regex, mode: replace, pattern: "\n", to: ", " } ] }
+            pD: { coalesceVars: [ platforms ], steps: [ { op: regex, mode: replace, pattern: "\n", to: ", " } ] }
+            cId: { coalesceVars: [ id ], default: "-" }
+            cRat: { coalesceVars: [ rating ], default: "-" }
+            cGen: { coalesceVars: [ gD ], default: "-" }
+            cPlat: { coalesceVars: [ pD ], default: "-" }
+          columns:
+            - { header: Game, template: "{name}" }
+            - { header: ID, template: "{cId}" }
+            - { header: Rating, template: "{cRat}" }
+            - { header: Genres, template: "{cGen}" }
+            - { header: Platforms, template: "{cPlat}" }
+          collectLinkVars: [ url ]
+          recordFields:
+            title: "{name}"
+            id: "{id}"
+            slug: "{slug}"
+            rating: "{rating}"
+            genres: "{genres}"
+            platforms: "{platforms}"
+            url: "{url}"
+          recordTypes:
+            genres: { type: array, sep: "\n" }
+            platforms: { type: array, sep: "\n" }
+      # The detail layout's record (only used when the table emitted none).
+      recordFields:
+        title: "{name1}"
+        id: "{id1}"
+        slug: "{slug1}"
+        rating: "{rat1}"
+        genres: "{gen1}"
+        platforms: "{plat1}"
+        url: "{url1}"
+      recordTypes:
+        genres: { type: array, sep: "\n" }
+        platforms: { type: array, sep: "\n" }
+  variants:
+    - when: { checkRootArray: true }
+      extract:
+        source: { json: { wrapRootArrayAs: items } }
+        collections:
+          allRows: { arrayPath: items }
+    - when:
+        condition: { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }
+      extract:
+        collections:
+          allRows: { arrayPath: ".", asArray: true }
+
 routes:
   - match:
       hosts:
@@ -28,8 +297,6 @@ routes:
       contentType: text/plain
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/igdb_json
-    justification: "Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records."
 
   - match:
       hosts:
@@ -51,8 +318,6 @@ routes:
       requestBody: "fields name,slug,summary,rating,rating_count,first_release_date,genres.name,platforms.name,involved_companies.company.name,url; where slug = \"{slug}\"; limit 1;"
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/igdb_json
-    justification: "Keyed Twitch/IGDB POST API missing live fixture on route[0] and emits typed numeric rating fields in records."
 
 htmlRoutes:
   - id: igdb

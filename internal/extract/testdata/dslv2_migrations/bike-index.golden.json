@@ -1,0 +1,653 @@
+[
+  {
+    "fixture": "api-bike.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bike Index Record",
+      "description": "Recovered near the lake.",
+      "publishedTime": "2021-06-01T12:30:00Z",
+      "markdown": "# Bike Index Record\n\n- **Bike Index ID**: `1234567`\n- **Manufacturer**: Surly \u0026 Co\n- **Model**: Long Haul [Trucker]\n- **Serial**: `SN 99`\n- **Frame Size**: 58cm\n- **Status**: found\n- **Location**: Duluth, MN\n- **Date Stolen**: 2021-06-01T12:30:00Z\n- **URL**: [Bike Index Record](https://bikeindex.org/bikes/1234567)\n\nRecovered near the lake.",
+      "links": [
+        "https://bikeindex.org/bikes/1234567"
+      ],
+      "records": [
+        {
+          "colors": [
+            "Green",
+            "Black",
+            "7",
+            "Red",
+            "Blue",
+            "Gray",
+            "White",
+            "Pink"
+          ],
+          "dateStolen": "2021-06-01T12:30:00Z",
+          "description": "Recovered near the lake.",
+          "frameModel": "Long Haul [Trucker]",
+          "frameSize": "58cm",
+          "id": "1234567",
+          "latitude": 46.786672,
+          "longitude": -92.100485,
+          "manufacturer": "Surly \u0026 Co",
+          "serial": "SN 99",
+          "source": "bike-index",
+          "status": "found",
+          "stolen": false,
+          "stolenLocation": "Duluth, MN",
+          "url": "https://bikeindex.org/bikes/1234567"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "2023 Specialized Tarmac SL7",
+      "description": "Stolen near downtown Boulder trailhead.",
+      "publishedTime": "2024-03-15T00:00:00Z",
+      "markdown": "# 2023 Specialized Tarmac SL7\n\n- **Bike Index ID**: `3550041`\n- **Manufacturer**: Specialized\n- **Model**: Tarmac SL7\n- **Year**: 2023\n- **Serial**: `WSBC604123456T`\n- **Frame Size**: 56cm\n- **Status**: Stolen\n- **Location**: Boulder, CO 80302\n- **Date Stolen**: 2024-03-15T00:00:00Z\n- **URL**: [2023 Specialized Tarmac SL7](https://bikeindex.org/bikes/3550041)\n\nStolen near downtown Boulder trailhead.",
+      "links": [
+        "https://bikeindex.org/bikes/3550041"
+      ],
+      "records": [
+        {
+          "colors": [
+            "Black",
+            "White"
+          ],
+          "dateStolen": "2024-03-15T00:00:00Z",
+          "description": "Stolen near downtown Boulder trailhead.",
+          "frameModel": "Tarmac SL7",
+          "frameSize": "56cm",
+          "id": "3550041",
+          "latitude": 40.015,
+          "longitude": -105.2705,
+          "manufacturer": "Specialized",
+          "serial": "WSBC604123456T",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Boulder, CO 80302",
+          "title": "2023 Specialized Tarmac SL7",
+          "url": "https://bikeindex.org/bikes/3550041",
+          "year": "2023"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search-empty.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bike Index Registry Results",
+      "markdown": "# Bike Index Registry Results\n\n- **Returned**: 0 of 0\n\nNo matching bikes found.",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "search-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bike Index Search: trek",
+      "markdown": "# Bike Index Search: trek\n\n- **Returned**: 25 of 28\n\n## Bikes\n\n| Title | Manufacturer | Serial | Status | Location |\n| --- | --- | --- | --- | --- |\n| 2015 Trek Domane AL 0 | Trek | WTU100000X | stolen | Portland, OR 97201 |\n| 2016 Trek Domane AL 1 | Trek | WTU100001X | with owner | - |\n| 2017 Trek Domane AL 2 | Trek | WTU100002X | stolen | Portland, OR 97201 |\n| 2018 Trek Domane AL 3 | Trek | WTU100003X | with owner | - |\n| 2019 Trek Domane AL 4 | Trek | WTU100004X | stolen | Portland, OR 97201 |\n| 2020 Trek Domane AL 5 | Trek | WTU100005X | with owner | - |\n| 2021 Trek Domane AL 6 | Trek | WTU100006X | stolen | Portland, OR 97201 |\n| 2022 Trek Domane AL 7 | Trek | WTU100007X | with owner | - |\n| 2015 Trek Domane AL 8 | Trek | WTU100008X | stolen | Portland, OR 97201 |\n| 2016 Trek Domane AL 9 | Trek | WTU100009X | with owner | - |\n| 2017 Trek Domane AL 10 | Trek | WTU100010X | stolen | Portland, OR 97201 |\n| 2018 Trek Domane AL 11 | Trek | WTU100011X | with owner | - |\n| 2019 Trek Domane AL 12 | Trek | WTU100012X | stolen | Portland, OR 97201 |\n| 2020 Trek Domane AL 13 | Trek | WTU100013X | with owner | - |\n| 2021 Trek Domane AL 14 | Trek | WTU100014X | stolen | Portland, OR 97201 |\n| 2022 Trek Domane AL 15 | Trek | WTU100015X | with owner | - |\n| 2015 Trek Domane AL 16 | Trek | WTU100016X | stolen | Portland, OR 97201 |\n| 2016 Trek Domane AL 17 | Trek | WTU100017X | with owner | - |\n| 2017 Trek Domane AL 18 | Trek | WTU100018X | stolen | Portland, OR 97201 |\n| 2018 Trek Domane AL 19 | Trek | WTU100019X | with owner | - |\n| 2019 Trek Domane AL 20 | Trek | WTU100020X | stolen | Portland, OR 97201 |\n| 2020 Trek Domane AL 21 | Trek | WTU100021X | with owner | - |\n| 2021 Trek Domane AL 22 | Trek | WTU100022X | stolen | Portland, OR 97201 |\n| 2022 Trek Domane AL 23 | Trek | WTU100023X | with owner | - |\n| 2015 Trek Domane AL 24 | Trek | WTU100024X | stolen | Portland, OR 97201 |",
+      "links": [
+        "https://bikeindex.org/bikes/4100000",
+        "https://bikeindex.org/bikes/4100001",
+        "https://bikeindex.org/bikes/4100002",
+        "https://bikeindex.org/bikes/4100003",
+        "https://bikeindex.org/bikes/4100004",
+        "https://bikeindex.org/bikes/4100005",
+        "https://bikeindex.org/bikes/4100006",
+        "https://bikeindex.org/bikes/4100007",
+        "https://bikeindex.org/bikes/4100008",
+        "https://bikeindex.org/bikes/4100009",
+        "https://bikeindex.org/bikes/4100010",
+        "https://bikeindex.org/bikes/4100011",
+        "https://bikeindex.org/bikes/4100012",
+        "https://bikeindex.org/bikes/4100013",
+        "https://bikeindex.org/bikes/4100014",
+        "https://bikeindex.org/bikes/4100015",
+        "https://bikeindex.org/bikes/4100016",
+        "https://bikeindex.org/bikes/4100017",
+        "https://bikeindex.org/bikes/4100018",
+        "https://bikeindex.org/bikes/4100019",
+        "https://bikeindex.org/bikes/4100020",
+        "https://bikeindex.org/bikes/4100021",
+        "https://bikeindex.org/bikes/4100022",
+        "https://bikeindex.org/bikes/4100023",
+        "https://bikeindex.org/bikes/4100024"
+      ],
+      "records": [
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-14T22:13:20Z",
+          "frameModel": "Domane AL 0",
+          "id": "4100000",
+          "manufacturer": "Trek",
+          "serial": "WTU100000X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2015 Trek Domane AL 0",
+          "url": "https://bikeindex.org/bikes/4100000",
+          "year": "2015"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 1",
+          "id": "4100001",
+          "manufacturer": "Trek",
+          "serial": "WTU100001X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2016 Trek Domane AL 1",
+          "url": "https://bikeindex.org/bikes/4100001",
+          "year": "2016"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-16T22:13:20Z",
+          "frameModel": "Domane AL 2",
+          "id": "4100002",
+          "manufacturer": "Trek",
+          "serial": "WTU100002X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2017 Trek Domane AL 2",
+          "url": "https://bikeindex.org/bikes/4100002",
+          "year": "2017"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 3",
+          "id": "4100003",
+          "manufacturer": "Trek",
+          "serial": "WTU100003X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2018 Trek Domane AL 3",
+          "url": "https://bikeindex.org/bikes/4100003",
+          "year": "2018"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-18T22:13:20Z",
+          "frameModel": "Domane AL 4",
+          "id": "4100004",
+          "manufacturer": "Trek",
+          "serial": "WTU100004X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2019 Trek Domane AL 4",
+          "url": "https://bikeindex.org/bikes/4100004",
+          "year": "2019"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 5",
+          "id": "4100005",
+          "manufacturer": "Trek",
+          "serial": "WTU100005X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2020 Trek Domane AL 5",
+          "url": "https://bikeindex.org/bikes/4100005",
+          "year": "2020"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-20T22:13:20Z",
+          "frameModel": "Domane AL 6",
+          "id": "4100006",
+          "manufacturer": "Trek",
+          "serial": "WTU100006X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2021 Trek Domane AL 6",
+          "url": "https://bikeindex.org/bikes/4100006",
+          "year": "2021"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 7",
+          "id": "4100007",
+          "manufacturer": "Trek",
+          "serial": "WTU100007X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2022 Trek Domane AL 7",
+          "url": "https://bikeindex.org/bikes/4100007",
+          "year": "2022"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-22T22:13:20Z",
+          "frameModel": "Domane AL 8",
+          "id": "4100008",
+          "manufacturer": "Trek",
+          "serial": "WTU100008X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2015 Trek Domane AL 8",
+          "url": "https://bikeindex.org/bikes/4100008",
+          "year": "2015"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 9",
+          "id": "4100009",
+          "manufacturer": "Trek",
+          "serial": "WTU100009X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2016 Trek Domane AL 9",
+          "url": "https://bikeindex.org/bikes/4100009",
+          "year": "2016"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-24T22:13:20Z",
+          "frameModel": "Domane AL 10",
+          "id": "4100010",
+          "manufacturer": "Trek",
+          "serial": "WTU100010X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2017 Trek Domane AL 10",
+          "url": "https://bikeindex.org/bikes/4100010",
+          "year": "2017"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 11",
+          "id": "4100011",
+          "manufacturer": "Trek",
+          "serial": "WTU100011X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2018 Trek Domane AL 11",
+          "url": "https://bikeindex.org/bikes/4100011",
+          "year": "2018"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-26T22:13:20Z",
+          "frameModel": "Domane AL 12",
+          "id": "4100012",
+          "manufacturer": "Trek",
+          "serial": "WTU100012X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2019 Trek Domane AL 12",
+          "url": "https://bikeindex.org/bikes/4100012",
+          "year": "2019"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 13",
+          "id": "4100013",
+          "manufacturer": "Trek",
+          "serial": "WTU100013X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2020 Trek Domane AL 13",
+          "url": "https://bikeindex.org/bikes/4100013",
+          "year": "2020"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-28T22:13:20Z",
+          "frameModel": "Domane AL 14",
+          "id": "4100014",
+          "manufacturer": "Trek",
+          "serial": "WTU100014X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2021 Trek Domane AL 14",
+          "url": "https://bikeindex.org/bikes/4100014",
+          "year": "2021"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 15",
+          "id": "4100015",
+          "manufacturer": "Trek",
+          "serial": "WTU100015X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2022 Trek Domane AL 15",
+          "url": "https://bikeindex.org/bikes/4100015",
+          "year": "2022"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-30T22:13:20Z",
+          "frameModel": "Domane AL 16",
+          "id": "4100016",
+          "manufacturer": "Trek",
+          "serial": "WTU100016X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2015 Trek Domane AL 16",
+          "url": "https://bikeindex.org/bikes/4100016",
+          "year": "2015"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 17",
+          "id": "4100017",
+          "manufacturer": "Trek",
+          "serial": "WTU100017X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2016 Trek Domane AL 17",
+          "url": "https://bikeindex.org/bikes/4100017",
+          "year": "2016"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-12-02T22:13:20Z",
+          "frameModel": "Domane AL 18",
+          "id": "4100018",
+          "manufacturer": "Trek",
+          "serial": "WTU100018X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2017 Trek Domane AL 18",
+          "url": "https://bikeindex.org/bikes/4100018",
+          "year": "2017"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 19",
+          "id": "4100019",
+          "manufacturer": "Trek",
+          "serial": "WTU100019X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2018 Trek Domane AL 19",
+          "url": "https://bikeindex.org/bikes/4100019",
+          "year": "2018"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-12-04T22:13:20Z",
+          "frameModel": "Domane AL 20",
+          "id": "4100020",
+          "manufacturer": "Trek",
+          "serial": "WTU100020X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2019 Trek Domane AL 20",
+          "url": "https://bikeindex.org/bikes/4100020",
+          "year": "2019"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 21",
+          "id": "4100021",
+          "manufacturer": "Trek",
+          "serial": "WTU100021X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2020 Trek Domane AL 21",
+          "url": "https://bikeindex.org/bikes/4100021",
+          "year": "2020"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-12-06T22:13:20Z",
+          "frameModel": "Domane AL 22",
+          "id": "4100022",
+          "manufacturer": "Trek",
+          "serial": "WTU100022X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2021 Trek Domane AL 22",
+          "url": "https://bikeindex.org/bikes/4100022",
+          "year": "2021"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 23",
+          "id": "4100023",
+          "manufacturer": "Trek",
+          "serial": "WTU100023X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2022 Trek Domane AL 23",
+          "url": "https://bikeindex.org/bikes/4100023",
+          "year": "2022"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-12-08T22:13:20Z",
+          "frameModel": "Domane AL 24",
+          "id": "4100024",
+          "manufacturer": "Trek",
+          "serial": "WTU100024X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2015 Trek Domane AL 24",
+          "url": "https://bikeindex.org/bikes/4100024",
+          "year": "2015"
+        }
+      ],
+      "total": 28,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "search-many.json",
+    "case": "negative:only-non-object-bikes",
+    "ok": false
+  },
+  {
+    "fixture": "search-many.json",
+    "case": "negative:meta-response-code",
+    "ok": false
+  },
+  {
+    "fixture": "search-many.json",
+    "case": "negative:root-array",
+    "ok": false
+  },
+  {
+    "fixture": "search-many.json",
+    "case": "negative:no-shape",
+    "ok": false
+  },
+  {
+    "fixture": "search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bike Index Search: domane",
+      "markdown": "# Bike Index Search: domane\n\n- **Returned**: 4 of 6\n\n## Bikes\n\n| Title | Manufacturer | Serial | Status | Location |\n| --- | --- | --- | --- | --- |\n| 2016 Trek Domane AL 1 | Trek | WTU100001X | with owner | - |\n| 2019 Cannondale Synapse | Cannondale | - | Stolen | Seattle, WA |\n| Bike #4200005 | - | - | Registered | - |\n| 2021 Trek Domane AL 6 | Trek | WTU100006X | stolen | Portland, OR 97201 |",
+      "links": [
+        "https://bikeindex.org/bikes/4100001",
+        "https://bikeindex.org/bikes/4200002",
+        "https://bikeindex.org/bikes/4200005",
+        "https://bikeindex.org/bikes/4100006"
+      ],
+      "records": [
+        {
+          "colors": [
+            "Blue"
+          ],
+          "frameModel": "Domane AL 1",
+          "id": "4100001",
+          "manufacturer": "Trek",
+          "serial": "WTU100001X",
+          "source": "bike-index",
+          "status": "with owner",
+          "stolen": false,
+          "title": "2016 Trek Domane AL 1",
+          "url": "https://bikeindex.org/bikes/4100001",
+          "year": "2016"
+        },
+        {
+          "dateStolen": "2024-04-05T19:34:38Z",
+          "frameModel": "Synapse",
+          "id": "4200002",
+          "manufacturer": "Cannondale",
+          "source": "bike-index",
+          "stolen": true,
+          "stolenLocation": "Seattle, WA",
+          "url": "https://bikeindex.org/bikes/4200002",
+          "year": "2019"
+        },
+        {
+          "id": "4200005",
+          "source": "bike-index",
+          "stolen": false,
+          "url": "https://bikeindex.org/bikes/4200005"
+        },
+        {
+          "colors": [
+            "Blue"
+          ],
+          "dateStolen": "2023-11-20T22:13:20Z",
+          "frameModel": "Domane AL 6",
+          "id": "4100006",
+          "manufacturer": "Trek",
+          "serial": "WTU100006X",
+          "source": "bike-index",
+          "status": "stolen",
+          "stolen": true,
+          "stolenLocation": "Portland, OR 97201",
+          "title": "2021 Trek Domane AL 6",
+          "url": "https://bikeindex.org/bikes/4100006",
+          "year": "2021"
+        }
+      ],
+      "total": 6,
+      "returned": 4,
+      "truncated": true,
+      "nextCursor": "4"
+    }
+  }
+]

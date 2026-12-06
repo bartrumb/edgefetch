@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   DSL_V2_FIND_ARRAY_LIMITS,
   DSL_V2_LISTING_PRIMITIVE_ERRORS,
+  DSL_V2_ROW_NUMBER_VAR_MAX_LEN,
   DSL_V2_SCHEMA_KEYS,
   validateDslV2Spec,
 } from '../scripts/adapter-schema-and-docs.mjs';
@@ -35,6 +36,7 @@ test('listing-primitives case table and schema keys are present', () => {
   assert.ok(cases.length >= 15, `expected the shared case table, got ${cases.length}`);
   assert.ok(DSL_V2_SCHEMA_KEYS.condition.has('caseInsensitive'));
   assert.ok(DSL_V2_SCHEMA_KEYS.section.has('limitAfterRequire'));
+  assert.ok(DSL_V2_SCHEMA_KEYS.section.has('rowNumberVar'));
   assert.ok(DSL_V2_SCHEMA_KEYS.pagination.has('pageSize'));
   assert.ok(DSL_V2_SCHEMA_KEYS.collection.has('findArray'));
   assert.deepEqual([...DSL_V2_SCHEMA_KEYS.findArray].sort(), ['descend', 'itemKeys', 'keys', 'maxDepth']);
@@ -59,10 +61,13 @@ test('listing-primitives messages and bounds match the Go constants', () => {
       findArrayKey: goConst('FindArrayErrKey'),
       findArrayDepth: goConst('FindArrayErrDepth'),
       findArraySource: goConst('FindArrayErrSource'),
+      rowNumberVarName: goConst('RowNumberVarErrName'),
+      rowNumberVarRender: goConst('RowNumberVarErrRender'),
     },
   );
   assert.match(src, new RegExp(`MaxFindArrayDepth\\s*=\\s*${DSL_V2_FIND_ARRAY_LIMITS.maxDepth}\\b`));
   assert.match(src, new RegExp(`MaxFindArrayKeys\\s*=\\s*${DSL_V2_FIND_ARRAY_LIMITS.maxKeys}\\b`));
+  assert.match(src, new RegExp(`MaxRowNumberVarLen\\s*=\\s*${DSL_V2_ROW_NUMBER_VAR_MAX_LEN}\\b`));
 });
 
 for (const tc of cases) {

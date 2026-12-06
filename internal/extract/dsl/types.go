@@ -1072,6 +1072,11 @@ type SectionSpec struct {
 	// MaxCollectionItems), and `pagination.totalFromCollection` counts the kept rows rather than the source rows.
 	// It needs `requireItemVar` and `columns` (ValidateLimitAfterRequire).
 	LimitAfterRequire bool `json:"limitAfterRequire,omitempty"`
+	// RowNumberVar (P20 extension, DSL v2 batch 22) names a row var holding the 1-based ordinal of the rows the
+	// section keeps: those that passed `requireItemVar` and the `limit`, counted across groups. Columns, item
+	// templates and recordFields read it; itemVars do not (they are evaluated first). `index1` is the source
+	// position instead. ValidateRowNumberVar holds the rules.
+	RowNumberVar string `json:"rowNumberVar,omitempty"`
 
 	// Row variables & output formats:
 	ItemVars              map[string]VarSpec        `json:"itemVars,omitempty"`

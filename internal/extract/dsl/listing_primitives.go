@@ -3,7 +3,7 @@ package dsl
 // PRIMITIVES-RFC P19-P22 listing primitives: shared validation messages and rules.
 //
 //   - P19 `caseInsensitive` on a condition leaf's `field` (ops_guards_text.go evalConditionLeaf)
-//   - P20 section `limitAfterRequire` (emitter.go)
+//   - P20 section `limitAfterRequire` (emitter.go), and its batch 22 extension `rowNumberVar` (kept-row ordinal)
 //   - P21 `pagination.pageSize` (emitter.go applyPaginationMeta)
 //   - P22 `findArray` collection source (find_array.go)
 //
@@ -27,6 +27,10 @@ const (
 	FindArrayErrKey = "entries must be non-empty keys without dots"
 	// FindArrayErrDepth rejects a `findArray.maxDepth` outside 0..MaxFindArrayDepth.
 	FindArrayErrDepth = "must be 0..8"
+	// RowNumberVarErrName rejects a `rowNumberVar` that is not a plain name or that shadows another row name.
+	RowNumberVarErrName = "must be a name of 1..64 letters, digits or underscores, not starting with a digit, and not index1, requireItemVar or an itemVars key"
+	// RowNumberVarErrRender rejects `rowNumberVar` on a section that renders no per-row output.
+	RowNumberVarErrRender = "requires columns, itemTemplate or itemBlockTemplate, and cannot be combined with autoColumns"
 	// FindArrayErrSource rejects `findArray` next to another collection source.
 	FindArrayErrSource = "cannot be combined with arrayPath, arrayPaths, asArray, scalarRows, objectEntries or parallelArrays"
 )
@@ -46,6 +50,29 @@ func ValidateLimitAfterRequire(sec SectionSpec) string {
 	}
 	if sec.RequireItemVar == "" || (len(sec.Columns) == 0 && sec.ItemBlockTemplate == "") || sec.GroupBy != nil || sec.AutoColumns != nil || sec.RecordLimit > 0 {
 		return "limitAfterRequire " + LimitAfterRequireErr
+	}
+	return ""
+}
+
+// MaxRowNumberVarLen bounds the length of a section `rowNumberVar` name.
+const MaxRowNumberVarLen = 64
+
+// ValidateRowNumberVar reports the batch 22 `rowNumberVar` rule for a section ("" when valid or unused).
+func ValidateRowNumberVar(sec SectionSpec) string {
+	name := sec.RowNumberVar
+	if name == "" {
+		return ""
+	}
+	okName := len(name) <= MaxRowNumberVarLen && !(name[0] >= '0' && name[0] <= '9')
+	for i := 0; okName && i < len(name); i++ {
+		c := name[i]
+		okName = c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+	}
+	if _, shadows := sec.ItemVars[name]; !okName || shadows || name == "index1" || name == sec.RequireItemVar {
+		return "rowNumberVar " + RowNumberVarErrName
+	}
+	if (len(sec.Columns) == 0 && sec.ItemTemplate == "" && sec.ItemBlockTemplate == "") || sec.AutoColumns != nil {
+		return "rowNumberVar " + RowNumberVarErrRender
 	}
 	return ""
 }

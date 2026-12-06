@@ -800,6 +800,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		if msg := dsl.ValidateLimitAfterRequire(sec); msg != "" {
 			return fmt.Errorf("%s.emit.sections[%d].%s", scope, i, msg)
 		}
+		if msg := dsl.ValidateRowNumberVar(sec); msg != "" {
+			return fmt.Errorf("%s.emit.sections[%d].%s", scope, i, msg)
+		}
 		if msg := dsl.ValidateSortKeys(sec.Sort); msg != "" {
 			return fmt.Errorf("%s.emit.sections[%d].%s", scope, i, msg)
 		}

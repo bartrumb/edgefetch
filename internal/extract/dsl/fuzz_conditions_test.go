@@ -19,6 +19,8 @@ func FuzzDSLConditions(f *testing.F) {
 		{`{"not":true,"any":[{"field":"a","op":"exists"},{"all":[{"field":"b","op":"truthy"}]}]}`, `{"b":true}`},
 		{`{"all":[{"all":[{"all":[{"all":[{"field":"a","op":"exists"}]}]}]}]}`, `{"a":1}`},
 		{`{"field":"0.x","op":"gt","valueVar":"v"}`, `[{"x":5}]`},
+		{`{"field":"error","op":"truthy","fieldTypes":["string","array","object","bool"]}`, `{"error":42}`},
+		{`{"field":"e","op":"truthy","fieldTypes":["number"],"not":true}`, `{"e":"x"}`},
 	}
 	for _, s := range seeds {
 		f.Add(s.cond, s.body, "3")
@@ -39,6 +41,15 @@ func FuzzDSLConditions(f *testing.F) {
 			d, leaves := conditionShape(c, 0)
 			if d > MaxConditionDepth || leaves > MaxConditionLeaves {
 				t.Fatalf("validator accepted depth=%d leaves=%d", d, leaves)
+			}
+			if !isConditionGroup(c) && len(c.FieldTypes) > MaxPathTypes {
+				t.Fatalf("validator accepted %d fieldTypes (max %d)", len(c.FieldTypes), MaxPathTypes)
+			}
+		}
+		// P3 `fieldTypes`: a leaf whose field value has an unlisted JSON type never holds (before `not`).
+		if !isConditionGroup(c) && len(c.FieldTypes) > 0 && c.Var == "" && c.Field != "" {
+			if !jsonTypeListed(GetByDotPath(root, c.Field), c.FieldTypes) && !c.CaseInsensitive && evalConditionLeaf(c, root, root, lookup) {
+				t.Fatalf("fieldTypes leaf held for an unlisted type: %s on %s", condJSON, body)
 			}
 		}
 		_ = evalConditionAny(c, root, root, lookup, 0)

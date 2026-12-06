@@ -172,6 +172,7 @@ var dslV2MigrationGoldenAdapters = []string{
 	// Batch 17: the remaining batch-15 JSON targets (wave3 scholarly, media, GTIN identity, wave2d forms and the
 	// round-2 platform universalEngine twins).
 	"research-health/orcid",
+	"commerce-social/spotify-web-api",
 }
 
 type dslV2MigrationGoldenCase struct {

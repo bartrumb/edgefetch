@@ -182,6 +182,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/headless-cms-delivery",
 	// Batch 20: research_repo_pack_json (Zenodo, Figshare, Dryad, OSF twin routes; one shared spec).
 	"research-health/research-repo-pack",
+	// Batch 20: discogs_json (five Discogs API / www twin routes, one shared spec).
+	"commerce-social/discogs",
 }
 
 type dslV2MigrationGoldenCase struct {

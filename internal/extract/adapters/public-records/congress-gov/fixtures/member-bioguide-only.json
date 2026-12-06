@@ -1,0 +1,11 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/member/X000001?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/member/X000001?format=json",
+  "mockPayload": "{\"member\": {\"bioguideId\": \"X000001\", \"officialWebsiteUrl\": \"/members/x\"}}",
+  "expectTitleIncludes": "X000001",
+  "expectMarkdownIncludes": [
+    "**Bioguide ID**"
+  ]
+}

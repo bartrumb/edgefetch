@@ -190,6 +190,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/regulations-gov",
 	// Batch 20: small_search (Searchanise, Doofinder, Findify, Nosto shape cascade) on a P35 shared route spec.
 	"commerce-social/small-search",
+	// Batch 21: congress_gov_json (API v3 and eight www bill twins; seven response shapes, one shared spec).
+	"public-records/congress-gov",
 }
 
 type dslV2MigrationGoldenCase struct {

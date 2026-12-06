@@ -1,0 +1,27 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://www.congress.gov/bill/117th-congress/senate-bill/5",
+  "expectedFetchUrl": "https://api.congress.gov/v3/bill/117/s/5?format=json",
+  "mockPayload": "{\"bill\": {\"congress\": \"117\", \"type\": \"s\", \"number\": 5, \"title\": \"\", \"originChamber\": \"Senate\", \"introducedDate\": \"Mon, 02 Jan 2006 15:04:05 MST\", \"updateDate\": \"2022-13-01\", \"legislationUrl\": \"/bill/117th-congress/senate-bill/5\", \"policyArea\": \"Health\", \"sponsors\": [7, {\"lastName\": \"Smith\"}, {\"fullName\": \"Sen. <b>Jones</b>, Ann [D-CA]\", \"lastName\": \"Jones\"}, {\"fullName\": \"\", \"lastName\": \"\"}, {\"fullName\": \"Sen. Member 0 [R-TX]\"}, {\"fullName\": \"Sen. Member 1 [R-TX]\"}, {\"fullName\": \"Sen. Member 2 [R-TX]\"}, {\"fullName\": \"Sen. Member 3 [R-TX]\"}, {\"fullName\": \"Sen. Member 4 [R-TX]\"}, {\"fullName\": \"Sen. Member 5 [R-TX]\"}, {\"fullName\": \"Sen. Member 6 [R-TX]\"}, {\"fullName\": \"Sen. Member 7 [R-TX]\"}], \"laws\": [{\"type\": \"Public Law\"}, {\"number\": \"117-1\"}, {\"type\": \"Private Law\", \"number\": \"117-2\"}, \"x\"], \"cosponsors\": {\"count\": 3.7}, \"actions\": {\"count\": -1}, \"latestAction\": {\"text\": \"Passed [Senate](https://evil.example/) | with amendment\"}}}",
+  "expectTitleIncludes": "S 5",
+  "expectMarkdownIncludes": [
+    "**Bill**: `S 5`",
+    "**Sponsors**",
+    "**Cosponsors**: 3"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-bill-shape",
+      "payload": "{\"bill\": {\"congress\": 117, \"title\": \"  \"}}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\": {\"code\": \"API_KEY_INVALID\"}, \"bill\": {\"title\": \"x\"}}"
+    },
+    {
+      "name": "unknown-shape",
+      "payload": "{\"request\": {\"format\": \"json\"}}"
+    }
+  ]
+}

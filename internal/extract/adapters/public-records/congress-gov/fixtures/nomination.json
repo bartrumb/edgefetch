@@ -1,0 +1,12 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/nomination/117/2467?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/nomination/117/2467?format=json",
+  "mockPayload": "{\"nomination\": {\"congress\": 117, \"number\": 2467, \"citation\": \"PN2467\", \"description\": \"Jane Doe, of Virginia, to be an Assistant Secretary of State.\", \"receivedDate\": \"2022-08-01\", \"latestAction\": {\"text\": \"Confirmed by the Senate.\"}}}",
+  "expectTitleIncludes": "PN2467",
+  "expectMarkdownIncludes": [
+    "**Received**: 2022-08-01",
+    "Jane Doe"
+  ]
+}

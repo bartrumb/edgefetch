@@ -1,0 +1,11 @@
+{
+  "adapterId": "congress-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.congress.gov/v3/committee/senate/ssju00?format=json",
+  "expectedFetchUrl": "https://api.congress.gov/v3/committee/senate/ssju00?format=json",
+  "mockPayload": "{\"committee\": {\"systemCode\": \"ssju00\", \"isCurrent\": true}}",
+  "expectTitleIncludes": "ssju00",
+  "expectMarkdownIncludes": [
+    "# ssju00"
+  ]
+}

@@ -1,0 +1,828 @@
+[
+  {
+    "fixture": "amendment-purpose-title.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Same text",
+      "description": "Same text",
+      "publishedTime": "2023-05-06",
+      "markdown": "# Same text\n\n- **Purpose**: Same text",
+      "records": [
+        {
+          "purpose": "Same text",
+          "source": "congress-gov",
+          "title": "Same text"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "amendment.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SAMDT 2137",
+      "description": "In the nature of a substitute.",
+      "publishedTime": "2021-08-01T04:00:00Z",
+      "markdown": "# SAMDT 2137\n\n- **Congress**: 117\n- **Submitted**: 2021-08-01T04:00:00Z\n- **Purpose**: In the nature of a substitute.\n- **Latest Action**: Amendment SA 2137 agreed to.\n\nA longer description of the amendment.",
+      "links": [
+        "https://www.congress.gov/amendment/117th-congress/senate-amendment/2137"
+      ],
+      "records": [
+        {
+          "congress": "117",
+          "purpose": "In the nature of a substitute.",
+          "source": "congress-gov",
+          "submittedDate": "2021-08-01T04:00:00Z",
+          "title": "SAMDT 2137"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "amendment.json",
+    "case": "negative:amendment-no-title",
+    "ok": false
+  },
+  {
+    "fixture": "bill-dates-and-url.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Relating to a national emergency [declared] by the President",
+      "description": "Vetoed by President.",
+      "publishedTime": "2024-03-05T14:15:16Z",
+      "markdown": "# Relating to a national emergency \\[declared\\] by the President\n\n- **Bill**: `HJRES 7`\n- **Congress**: 118\n- **Latest Action**: 2024-02-29 — Vetoed by President.\n- **Cosponsors**: 12\n- **Actions**: 0",
+      "records": [
+        {
+          "bill": "HJRES 7",
+          "congress": "118",
+          "latestAction": "Vetoed by President.",
+          "latestActionDate": "2024-02-29",
+          "source": "congress-gov",
+          "title": "Relating to a national emergency [declared] by the President",
+          "updateDate": "2024-03-05T14:15:16Z"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "bill-senate-fallbacks.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "S 5",
+      "description": "Passed [Senate](https://evil.example/) | with amendment",
+      "publishedTime": "2006-01-02T15:04:05Z",
+      "markdown": "# S 5\n\n- **Bill**: `S 5`\n- **Congress**: 117\n- **Origin Chamber**: Senate\n- **Introduced**: 2006-01-02T15:04:05Z\n- **Sponsors**: Smith; Sen. Jones , Ann [D-CA]; Sen. Member 0 [R-TX]; Sen. Member 1 [R-TX]; Sen. Member 2 [R-TX]; Sen. Member 3 [R-TX]; Sen. Member 4 [R-TX]; Sen. Member 5 [R-TX]\n- **Laws**: 117-1, Private Law 117-2\n- **Latest Action**: Passed [Senate](https://evil.example/) | with amendment\n- **Cosponsors**: 3\n- **Legislation URL**: [S 5](https://www.congress.gov/bill/117th-congress/senate-bill/5)",
+      "links": [
+        "https://www.congress.gov/bill/117th-congress/senate-bill/5"
+      ],
+      "records": [
+        {
+          "bill": "S 5",
+          "congress": "117",
+          "introducedDate": "2006-01-02T15:04:05Z",
+          "latestAction": "Passed [Senate](https://evil.example/) | with amendment",
+          "laws": [
+            "117-1",
+            "Private Law 117-2"
+          ],
+          "originChamber": "Senate",
+          "source": "congress-gov",
+          "sponsors": [
+            "Smith",
+            "Sen. Jones , Ann [D-CA]",
+            "Sen. Member 0 [R-TX]",
+            "Sen. Member 1 [R-TX]",
+            "Sen. Member 2 [R-TX]",
+            "Sen. Member 3 [R-TX]",
+            "Sen. Member 4 [R-TX]",
+            "Sen. Member 5 [R-TX]"
+          ],
+          "title": "S 5",
+          "url": "https://www.congress.gov/bill/117th-congress/senate-bill/5"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "bill-senate-fallbacks.json",
+    "case": "negative:empty-bill-shape",
+    "ok": false
+  },
+  {
+    "fixture": "bill-senate-fallbacks.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "bill-senate-fallbacks.json",
+    "case": "negative:unknown-shape",
+    "ok": false
+  },
+  {
+    "fixture": "bills-empty.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Congress.gov Bills",
+      "markdown": "# Congress.gov Bills\n\n- **Returned**: 0 of 0\n\nNo bills found.",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "bills-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Congress.gov Bills",
+      "markdown": "# Congress.gov Bills\n\n- **Returned**: 25 of 13456\n\n## Bills\n\n| Bill | Congress | Title | Latest Action | Updated |\n| --- | --- | --- | --- | --- |\n| HR 1000 | 118 | Bill number 0 \u0026#124; pipes \\[x\\] | Referred to committee 0 | 2024-01-01T00:00:00Z |\n| S 9 | - | S 9 | - | - |\n| HR 1001 | 118 | Bill number 1 \u0026#124; pipes \\[x\\] | Referred to committee 1 | 2024-01-02T00:00:00Z |\n| HR 1002 | 118 | Bill number 2 \u0026#124; pipes \\[x\\] | Referred to committee 2 | 2024-01-03T00:00:00Z |\n| HR 1003 | 118 | Bill number 3 \u0026#124; pipes \\[x\\] | Referred to committee 3 | 2024-01-04T00:00:00Z |\n| HR 1004 | 118 | Bill number 4 \u0026#124; pipes \\[x\\] | Referred to committee 4 | 2024-01-05T00:00:00Z |\n| HR 1005 | 118 | Bill number 5 \u0026#124; pipes \\[x\\] | Referred to committee 5 | 2024-01-06T00:00:00Z |\n| HR 1006 | 118 | Bill number 6 \u0026#124; pipes \\[x\\] | Referred to committee 6 | 2024-01-07T00:00:00Z |\n| HR 1007 | 118 | Bill number 7 \u0026#124; pipes \\[x\\] | Referred to committee 7 | 2024-01-08T00:00:00Z |\n| HR 1008 | 118 | Bill number 8 \u0026#124; pipes \\[x\\] | Referred to committee 8 | 2024-01-09T00:00:00Z |\n| HR 1009 | 118 | Bill number 9 \u0026#124; pipes \\[x\\] | Referred to committee 9 | 2024-01-10T00:00:00Z |\n| HR 1010 | 118 | Bill number 10 \u0026#124; pipes \\[x\\] | Referred to committee 10 | 2024-01-11T00:00:00Z |\n| HR 1011 | 118 | Bill number 11 \u0026#124; pipes \\[x\\] | Referred to committee 11 | 2024-01-12T00:00:00Z |\n| HR 1012 | 118 | Bill number 12 \u0026#124; pipes \\[x\\] | Referred to committee 12 | 2024-01-13T00:00:00Z |\n| HR 1013 | 118 | Bill number 13 \u0026#124; pipes \\[x\\] | Referred to committee 13 | 2024-01-14T00:00:00Z |\n| HR 1014 | 118 | Bill number 14 \u0026#124; pipes \\[x\\] | Referred to committee 14 | 2024-01-15T00:00:00Z |\n| HR 1015 | 118 | Bill number 15 \u0026#124; pipes \\[x\\] | Referred to committee 15 | 2024-01-16T00:00:00Z |\n| HR 1016 | 118 | Bill number 16 \u0026#124; pipes \\[x\\] | Referred to committee 16 | 2024-01-17T00:00:00Z |\n| HR 1017 | 118 | Bill number 17 \u0026#124; pipes \\[x\\] | Referred to committee 17 | 2024-01-18T00:00:00Z |\n| HR 1018 | 118 | Bill number 18 \u0026#124; pipes \\[x\\] | Referred to committee 18 | 2024-01-19T00:00:00Z |\n| HR 1019 | 118 | Bill number 19 \u0026#124; pipes \\[x\\] | Referred to committee 19 | 2024-01-20T00:00:00Z |\n| HR 1020 | 118 | Bill number 20 \u0026#124; pipes \\[x\\] | Referred to committee 20 | 2024-01-21T00:00:00Z |\n| HR 1021 | 118 | Bill number 21 \u0026#124; pipes \\[x\\] | Referred to committee 21 | 2024-01-22T00:00:00Z |\n| HR 1022 | 118 | Bill number 22 \u0026#124; pipes \\[x\\] | Referred to committee 22 | 2024-01-23T00:00:00Z |\n| HR 1023 | 118 | Bill number 23 \u0026#124; pipes \\[x\\] | Referred to committee 23 | 2024-01-24T00:00:00Z |",
+      "links": [
+        "https://api.congress.gov/v3/bill/118/hr/1000?format=json",
+        "https://api.congress.gov/v3/bill/118/s/9",
+        "https://api.congress.gov/v3/bill/118/hr/1001?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1002?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1003?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1004?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1005?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1006?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1007?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1008?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1009?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1010?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1011?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1012?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1013?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1014?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1015?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1016?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1017?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1018?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1019?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1020?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1021?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1022?format=json",
+        "https://api.congress.gov/v3/bill/118/hr/1023?format=json"
+      ],
+      "records": [
+        {
+          "bill": "HR 1000",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 0 | pipes [x]",
+          "updateDate": "2024-01-01T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1000?format=json"
+        },
+        {
+          "bill": "S 9",
+          "source": "congress-gov",
+          "title": "S 9",
+          "url": "https://api.congress.gov/v3/bill/118/s/9"
+        },
+        {
+          "bill": "HR 1001",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 1 | pipes [x]",
+          "updateDate": "2024-01-02T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1001?format=json"
+        },
+        {
+          "bill": "HR 1002",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 2 | pipes [x]",
+          "updateDate": "2024-01-03T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1002?format=json"
+        },
+        {
+          "bill": "HR 1003",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 3 | pipes [x]",
+          "updateDate": "2024-01-04T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1003?format=json"
+        },
+        {
+          "bill": "HR 1004",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 4 | pipes [x]",
+          "updateDate": "2024-01-05T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1004?format=json"
+        },
+        {
+          "bill": "HR 1005",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 5 | pipes [x]",
+          "updateDate": "2024-01-06T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1005?format=json"
+        },
+        {
+          "bill": "HR 1006",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 6 | pipes [x]",
+          "updateDate": "2024-01-07T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1006?format=json"
+        },
+        {
+          "bill": "HR 1007",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 7 | pipes [x]",
+          "updateDate": "2024-01-08T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1007?format=json"
+        },
+        {
+          "bill": "HR 1008",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 8 | pipes [x]",
+          "updateDate": "2024-01-09T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1008?format=json"
+        },
+        {
+          "bill": "HR 1009",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 9 | pipes [x]",
+          "updateDate": "2024-01-10T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1009?format=json"
+        },
+        {
+          "bill": "HR 1010",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 10 | pipes [x]",
+          "updateDate": "2024-01-11T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1010?format=json"
+        },
+        {
+          "bill": "HR 1011",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 11 | pipes [x]",
+          "updateDate": "2024-01-12T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1011?format=json"
+        },
+        {
+          "bill": "HR 1012",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 12 | pipes [x]",
+          "updateDate": "2024-01-13T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1012?format=json"
+        },
+        {
+          "bill": "HR 1013",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 13 | pipes [x]",
+          "updateDate": "2024-01-14T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1013?format=json"
+        },
+        {
+          "bill": "HR 1014",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 14 | pipes [x]",
+          "updateDate": "2024-01-15T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1014?format=json"
+        },
+        {
+          "bill": "HR 1015",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 15 | pipes [x]",
+          "updateDate": "2024-01-16T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1015?format=json"
+        },
+        {
+          "bill": "HR 1016",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 16 | pipes [x]",
+          "updateDate": "2024-01-17T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1016?format=json"
+        },
+        {
+          "bill": "HR 1017",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 17 | pipes [x]",
+          "updateDate": "2024-01-18T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1017?format=json"
+        },
+        {
+          "bill": "HR 1018",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 18 | pipes [x]",
+          "updateDate": "2024-01-19T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1018?format=json"
+        },
+        {
+          "bill": "HR 1019",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 19 | pipes [x]",
+          "updateDate": "2024-01-20T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1019?format=json"
+        },
+        {
+          "bill": "HR 1020",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 20 | pipes [x]",
+          "updateDate": "2024-01-21T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1020?format=json"
+        },
+        {
+          "bill": "HR 1021",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 21 | pipes [x]",
+          "updateDate": "2024-01-22T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1021?format=json"
+        },
+        {
+          "bill": "HR 1022",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 22 | pipes [x]",
+          "updateDate": "2024-01-23T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1022?format=json"
+        },
+        {
+          "bill": "HR 1023",
+          "congress": "118",
+          "originChamber": "House",
+          "source": "congress-gov",
+          "title": "Bill number 23 | pipes [x]",
+          "updateDate": "2024-01-24T00:00:00Z",
+          "url": "https://api.congress.gov/v3/bill/118/hr/1023?format=json"
+        }
+      ],
+      "total": 13456,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "bills-short-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Congress.gov Bills",
+      "markdown": "# Congress.gov Bills\n\n- **Returned**: 2 of 2\n\n## Bills\n\n| Bill | Congress | Title | Latest Action | Updated |\n| --- | --- | --- | --- | --- |\n| SRES 1 | 118 | A resolution | - | - |\n| HR 2 | - | Second | - | - |",
+      "records": [
+        {
+          "bill": "SRES 1",
+          "congress": "118",
+          "source": "congress-gov",
+          "title": "A resolution"
+        },
+        {
+          "bill": "HR 2",
+          "source": "congress-gov",
+          "title": "Second"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "bills-short-list.json",
+    "case": "negative:all-bills-unusable",
+    "ok": false
+  },
+  {
+    "fixture": "committee-code-title.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ssju00",
+      "markdown": "# ssju00\n\n- **System Code**: `ssju00`",
+      "records": [
+        {
+          "name": "ssju00",
+          "source": "congress-gov",
+          "systemCode": "ssju00"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "committee.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Agriculture Committee",
+      "markdown": "# Agriculture Committee\n\n- **System Code**: `hsag00`\n- **Chamber**: House\n- **Type**: Standing",
+      "records": [
+        {
+          "chamber": "House",
+          "name": "Agriculture Committee",
+          "source": "congress-gov",
+          "systemCode": "hsag00"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "committee.json",
+    "case": "negative:committee-no-name",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Making emergency supplemental appropriations for the fiscal year ending September 30, 2024, and for other purposes.",
+      "description": "Became Public Law No: 118-50.",
+      "publishedTime": "2023-02-02",
+      "markdown": "# Making emergency supplemental appropriations for the fiscal year ending September 30, 2024, and for other purposes.\n\n- **Bill**: `HR 815`\n- **Congress**: 118\n- **Origin Chamber**: House\n- **Introduced**: 2023-02-02\n- **Policy Area**: International Affairs\n- **Sponsors**: Rep. Rogers, Harold [R-KY-5]\n- **Laws**: Public Law 118-50\n- **Latest Action**: 2024-04-24 — Became Public Law No: 118-50.\n- **Cosponsors**: 0\n- **Actions**: 42\n- **Legislation URL**: [HR 815](https://www.congress.gov/bill/118th-congress/house-bill/815)",
+      "links": [
+        "https://www.congress.gov/bill/118th-congress/house-bill/815"
+      ],
+      "records": [
+        {
+          "bill": "HR 815",
+          "congress": "118",
+          "introducedDate": "2023-02-02",
+          "latestAction": "Became Public Law No: 118-50.",
+          "latestActionDate": "2024-04-24",
+          "laws": [
+            "Public Law 118-50"
+          ],
+          "originChamber": "House",
+          "policyArea": "International Affairs",
+          "source": "congress-gov",
+          "sponsors": [
+            "Rep. Rogers, Harold [R-KY-5]"
+          ],
+          "title": "Making emergency supplemental appropriations for the fiscal year ending September 30, 2024, and for other purposes.",
+          "updateDate": "2024-04-24",
+          "url": "https://www.congress.gov/bill/118th-congress/house-bill/815"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-key-missing-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "member-bioguide-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "X000001",
+      "markdown": "# X000001\n\n- **Bioguide ID**: `X000001`\n- **Official Website**: https://api.congress.gov/members/x",
+      "links": [
+        "https://api.congress.gov/members/x"
+      ],
+      "records": [
+        {
+          "bioguideId": "X000001",
+          "name": "X000001",
+          "source": "congress-gov"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "member.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Leahy, Patrick J.",
+      "markdown": "# Leahy, Patrick J.\n\n- **Bioguide ID**: `L000174`\n- **State**: Vermont\n- **Party**: Democratic\n- **Official Website**: https://www.leahy.senate.gov/",
+      "links": [
+        "https://www.leahy.senate.gov/"
+      ],
+      "records": [
+        {
+          "bioguideId": "L000174",
+          "name": "Leahy, Patrick J.",
+          "party": "Democratic",
+          "source": "congress-gov",
+          "state": "Vermont"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "member.json",
+    "case": "negative:member-no-name",
+    "ok": false
+  },
+  {
+    "fixture": "nomination-number-title.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Nomination 12",
+      "markdown": "# Nomination 12",
+      "records": [
+        {
+          "number": "12",
+          "source": "congress-gov",
+          "title": "Nomination 12"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "nomination.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PN2467",
+      "description": "Jane Doe, of Virginia, to be an Assistant Secretary of State.",
+      "publishedTime": "2022-08-01",
+      "markdown": "# PN2467\n\n- **Congress**: 117\n- **Received**: 2022-08-01\n- **Latest Action**: Confirmed by the Senate.\n\nJane Doe, of Virginia, to be an Assistant Secretary of State.",
+      "records": [
+        {
+          "congress": "117",
+          "number": "2467",
+          "receivedDate": "2022-08-01",
+          "source": "congress-gov",
+          "title": "PN2467"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "summaries-empty.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Congress.gov Legislative Summaries",
+      "markdown": "# Congress.gov Legislative Summaries",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "summaries-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Congress.gov Legislative Summaries",
+      "markdown": "# Congress.gov Legislative Summaries\n\n## Action 0\n\nText 0\n\n## Action 1\n\nText 1\n\n## Action 2\n\nText 2\n\n## Action 3\n\nText 3\n\n## Action 4\n\nText 4\n\n## Action 5\n\nText 5\n\n## Action 6\n\nText 6\n\n## Action 7\n\nText 7\n\n## Action 8\n\nText 8\n\n## Action 9\n\nText 9\n\n## Action 10\n\nText 10\n\n## Action 11\n\nText 11\n\n## Action 12\n\nText 12\n\n## Action 13\n\nText 13\n\n## Action 14\n\nText 14\n\n## Action 15\n\nText 15\n\n## Action 16\n\nText 16\n\n## Action 17\n\nText 17\n\n## Action 18\n\nText 18\n\n## Action 19\n\nText 19\n\n## Action 20\n\nText 20\n\n## Action 21\n\nText 21\n\n## Action 22\n\nText 22\n\n## Action 23\n\nText 23\n\n## Action 24\n\nText 24",
+      "records": [
+        {
+          "actionDesc": "Action 0",
+          "source": "congress-gov",
+          "versionCode": "00"
+        },
+        {
+          "actionDesc": "Action 1",
+          "source": "congress-gov",
+          "versionCode": "01"
+        },
+        {
+          "actionDesc": "Action 2",
+          "source": "congress-gov",
+          "versionCode": "02"
+        },
+        {
+          "actionDesc": "Action 3",
+          "source": "congress-gov",
+          "versionCode": "03"
+        },
+        {
+          "actionDesc": "Action 4",
+          "source": "congress-gov",
+          "versionCode": "04"
+        },
+        {
+          "actionDesc": "Action 5",
+          "source": "congress-gov",
+          "versionCode": "05"
+        },
+        {
+          "actionDesc": "Action 6",
+          "source": "congress-gov",
+          "versionCode": "06"
+        },
+        {
+          "actionDesc": "Action 7",
+          "source": "congress-gov",
+          "versionCode": "07"
+        },
+        {
+          "actionDesc": "Action 8",
+          "source": "congress-gov",
+          "versionCode": "08"
+        },
+        {
+          "actionDesc": "Action 9",
+          "source": "congress-gov",
+          "versionCode": "09"
+        },
+        {
+          "actionDesc": "Action 10",
+          "source": "congress-gov",
+          "versionCode": "10"
+        },
+        {
+          "actionDesc": "Action 11",
+          "source": "congress-gov",
+          "versionCode": "11"
+        },
+        {
+          "actionDesc": "Action 12",
+          "source": "congress-gov",
+          "versionCode": "12"
+        },
+        {
+          "actionDesc": "Action 13",
+          "source": "congress-gov",
+          "versionCode": "13"
+        },
+        {
+          "actionDesc": "Action 14",
+          "source": "congress-gov",
+          "versionCode": "14"
+        },
+        {
+          "actionDesc": "Action 15",
+          "source": "congress-gov",
+          "versionCode": "15"
+        },
+        {
+          "actionDesc": "Action 16",
+          "source": "congress-gov",
+          "versionCode": "16"
+        },
+        {
+          "actionDesc": "Action 17",
+          "source": "congress-gov",
+          "versionCode": "17"
+        },
+        {
+          "actionDesc": "Action 18",
+          "source": "congress-gov",
+          "versionCode": "18"
+        },
+        {
+          "actionDesc": "Action 19",
+          "source": "congress-gov",
+          "versionCode": "19"
+        },
+        {
+          "actionDesc": "Action 20",
+          "source": "congress-gov",
+          "versionCode": "20"
+        },
+        {
+          "actionDesc": "Action 21",
+          "source": "congress-gov",
+          "versionCode": "21"
+        },
+        {
+          "actionDesc": "Action 22",
+          "source": "congress-gov",
+          "versionCode": "22"
+        },
+        {
+          "actionDesc": "Action 23",
+          "source": "congress-gov",
+          "versionCode": "23"
+        },
+        {
+          "actionDesc": "Action 24",
+          "source": "congress-gov",
+          "versionCode": "24"
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "summaries.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Congress.gov Legislative Summaries",
+      "markdown": "# Congress.gov Legislative Summaries\n\n## Introduced in House (2023-02-02)\n\n**Emergency Appropriations**\n\nThis bill provides [funds](https://www.congress.gov/x).\n\n- one\n- two\n\n## Summary 49 (2024-04-24T00:00:00Z)\n\nPlain text summary without markup.\n\n## Passed Senate \\[amended\\]",
+      "records": [
+        {
+          "actionDate": "2023-02-02",
+          "actionDesc": "Introduced in House",
+          "source": "congress-gov",
+          "versionCode": "00"
+        },
+        {
+          "actionDate": "2024-04-24T00:00:00Z",
+          "source": "congress-gov",
+          "versionCode": "49"
+        },
+        {
+          "actionDesc": "Passed Senate [amended]",
+          "source": "congress-gov"
+        }
+      ],
+      "total": 4,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "summaries.json",
+    "case": "negative:all-summaries-unusable",
+    "ok": false
+  }
+]

@@ -247,7 +247,7 @@ func FormatDateValue(raw any, spec *DateFormatSpec) string {
 	if spec != nil {
 		ds = *spec
 	}
-	if ds.Output == "isoDateKeepTime" {
+	if ds.Output == "isoDateKeepTime" && len(ds.Layouts) == 0 {
 		s := strings.TrimSpace(ScalarToString(raw))
 		if len(s) > 10 && s[4] == '-' && s[7] == '-' {
 			for _, layout := range []string{
@@ -258,13 +258,23 @@ func FormatDateValue(raw any, spec *DateFormatSpec) string {
 				"2006-01-02T15:04:05",
 				"2006-01-02 15:04:05",
 			} {
-				if _, err := time.Parse(layout, s); err == nil {
+				if kt, err := time.Parse(layout, s); err == nil && dateWithinBounds(kt, &ds) {
 					return capScalarOutput(s)
 				}
 			}
 		}
 	}
-	t, ok := ParseNormalizedDate(raw, ds.InputLayouts, ds.EpochUnit)
+	var t time.Time
+	var ok bool
+	if len(ds.Layouts) > 0 {
+		// DSL v2 batch 16: only the named DateLayoutTable rows, in order (date_layouts.go).
+		t, ok = parseDateLayouts(raw, ds.Layouts)
+	} else {
+		t, ok = ParseNormalizedDate(raw, ds.InputLayouts, ds.EpochUnit)
+	}
+	if ok && (ds.Min != "" || ds.Max != "") && !dateWithinBounds(t, &ds) {
+		ok = false
+	}
 	if !ok {
 		if ds.OnInvalid == "keep" {
 			return capScalarOutput(strings.TrimSpace(ScalarToString(raw)))

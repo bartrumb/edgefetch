@@ -752,6 +752,13 @@ type DateFormatSpec struct {
 	Output       string   `json:"output,omitempty"`       // "isoDate" (default: 2006-01-02) | "isoDateTime" | "humanDate" (Jan 2, 2006) | "monthYear" (Jan 2006) | custom Go layout
 	EpochUnit    string   `json:"epochUnit,omitempty"`    // "" (auto) | "s" | "ms"
 	OnInvalid    string   `json:"onInvalid,omitempty"`    // "keep" | "empty" (default "empty")
+	// Layouts (DSL v2 batch 16, date_layouts.go) is an ordered list of DateLayoutTable names. With it, only these
+	// layouts are tried, in order; it excludes InputLayouts and EpochUnit. At most MaxDateLayouts entries.
+	Layouts []string `json:"layouts,omitempty"`
+	// Min / Max (DSL v2 batch 16) are inclusive UTC bounds (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ), compared in whole seconds.
+	// A date outside them is invalid (OnInvalid applies).
+	Min string `json:"min,omitempty"`
+	Max string `json:"max,omitempty"`
 }
 
 // CurrencyFormatSpec configures deterministic currency formatting (`#5`).

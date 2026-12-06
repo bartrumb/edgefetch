@@ -226,6 +226,14 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"cfpb_complaints_html", "finance/cfpb-complaints", []string{"html-page.json"}},
 		{"ncua_html", "finance/ncua-credit-unions", []string{"default.json"}},
 		{"propublica_nonprofit_html", "public-records/propublica-nonprofits", []string{"html-page.json"}},
+		// DSL v2 batch 10: the wave2c econ generic gov HTML fallback (wave2cEconRunHTMLResult dispatches them).
+		{"bls_html", "public-records/bls", []string{"html-page.json"}},
+		{"bea_html", "finance/bea", []string{"html-page.json"}},
+		{"eia_html", "public-records/eia", []string{"html-page.json"}},
+		{"census_html", "public-records/census", []string{"html-page.json", "html-jsonld.json"}},
+		{"usda_fdc_html", "research-health/usda-nass-fdc", []string{"html-page.json"}},
+		{"college_scorecard_html", "public-records/college-scorecard", []string{"html-page.json"}},
+		{"nces_ipeds_html", "public-records/nces-ipeds", []string{"html-page.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -263,7 +271,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 	}
 }
 
-// wave2cGenericHTMLModeRunner runs a DSL v2 batch 9 wave2c HTML mode through its family runner (the path a
+// wave2cGenericHTMLModeRunner runs a DSL v2 batch 9 or 10 wave2c HTML mode through its family runner (the path a
 // `uses: legacy/<mode>` htmlRoute takes in declarative_html.go), or returns nil for other modes.
 func wave2cGenericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getCurrentMD func() string, extractorID string) *DeclarativePostFetchResult {
 	switch {
@@ -279,6 +287,10 @@ func wave2cGenericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getC
 		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			res, _ := RunWave2cMoneyHTMLResult(mode, rawHTML, baseURL, "", nil, extractorID)
 			return res
+		}
+	case wave2cEconDSLV2HTMLModes[mode] != "":
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			return wave2cEconRunHTMLResult(mode, rawHTML, baseURL, extractorID)
 		}
 	}
 	return nil

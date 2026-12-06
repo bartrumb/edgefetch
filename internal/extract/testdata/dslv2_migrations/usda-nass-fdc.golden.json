@@ -57,6 +57,44 @@
     "ok": false
   },
   {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cheese, cheddar",
+      "description": "Nutrient profile for a sample cheddar cheese entry.",
+      "markdown": "# Cheese, cheddar\n\nNutrient profile for a sample cheddar cheese entry.\n\n| Nutrient | Amount | Unit |\n| --- | --- | --- |\n| Protein | 23.3 | g |\n| Total lipid (fat) | 34.0 | g |\n\nFoundation food entry with analytically derived nutrient values per 100 grams.",
+      "links": [
+        "https://fdc.nal.usda.gov/food-details/2345678/nutrients"
+      ],
+      "records": [
+        {
+          "source": "usda-fdc",
+          "title": "Cheese, cheddar",
+          "url": "https://fdc.nal.usda.gov/food-details/2345678/nutrients"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "nass-no-commodity.json",
     "case": "positive",
     "ok": true,

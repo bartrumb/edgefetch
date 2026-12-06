@@ -1,0 +1,95 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Harvard University — College Scorecard",
+      "markdown": "# Harvard University — College Scorecard\n\n- **Returned**: 1 of 1 institutions\n\n## Institutions\n\n| Institution | Location | Size | Admission | In-State | Out-of-State | 10yr Earnings |\n| --- | --- | --- | --- | --- | --- | --- |\n| Harvard University | Cambridge, MA | 7,601 | 3.6% | $64,796 | $64,796 | $121,957 |",
+      "links": [
+        "https://www.harvard.edu/"
+      ],
+      "records": [
+        {
+          "admissionRate": "3.6%",
+          "city": "Cambridge",
+          "id": "166027",
+          "medianEarnings10Yr": "$121,957",
+          "name": "Harvard University",
+          "source": "college-scorecard",
+          "state": "MA",
+          "studentSize": "7,601",
+          "tuitionInState": "$64,796",
+          "tuitionOutOfState": "$64,796",
+          "url": "https://www.harvard.edu/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-api-key-missing",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example State University",
+      "description": "Costs, graduation rates and earnings for Example State University.",
+      "markdown": "# Example State University\n\nCosts, graduation rates and earnings for Example State University.\n\nAverage annual cost after aid is $14,200 for students who receive federal financial aid.\n\nThe graduation rate is 72 percent and median earnings ten years after entry are $61,000.",
+      "links": [
+        "https://collegescorecard.ed.gov/school/?999999-Example-State-University"
+      ],
+      "records": [
+        {
+          "source": "college-scorecard",
+          "title": "Example State University",
+          "url": "https://collegescorecard.ed.gov/school/?999999-Example-State-University"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  }
+]

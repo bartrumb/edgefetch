@@ -248,6 +248,42 @@
     "ok": false
   },
   {
+    "fixture": "html-avature-board-brand.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Acme Data Careers",
+      "markdown": "# Acme Data Careers\n\nShowing 3 of 3 open roles.\n\n| Title | Organization | Location | Posted |\n| --- | --- | --- | --- |\n| [Data Engineer](https://acme.avature.net/careers/JobDetail/Data-Engineer/7001) | - | - | - |\n| [Analytics \u0026 Insights Lead](https://acme.avature.net/careers/JobDetail/Analytics/7002) | - | - | - |\n| [Machine Learning Engineer](https://acme.avature.net/careers/JOBDETAIL/ML/7004) | - | - | - |",
+      "links": [
+        "https://acme.avature.net/careers/JobDetail/Data-Engineer/7001",
+        "https://acme.avature.net/careers/JobDetail/Analytics/7002",
+        "https://acme.avature.net/careers/JOBDETAIL/ML/7004"
+      ],
+      "records": [
+        {
+          "title": "Data Engineer",
+          "url": "https://acme.avature.net/careers/JobDetail/Data-Engineer/7001"
+        },
+        {
+          "title": "Analytics \u0026 Insights Lead",
+          "url": "https://acme.avature.net/careers/JobDetail/Analytics/7002"
+        },
+        {
+          "title": "Machine Learning Engineer",
+          "url": "https://acme.avature.net/careers/JOBDETAIL/ML/7004"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-avature-board-brand.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "html-avature-board.json",
     "case": "positive",
     "ok": true,
@@ -306,6 +342,23 @@
     "ok": false
   },
   {
+    "fixture": "html-avature-detail-candidates.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Quality Engineer",
+      "markdown": "# Quality Engineer\n\n- **Department**: Manufacturing\n\n## What you will do\n\nOwn incoming inspection plans and supplier corrective actions for the Tulsa assembly line.",
+      "links": [
+        "https://acme.avature.net/careers/JobDetail/Quality-Engineer/4630"
+      ]
+    }
+  },
+  {
+    "fixture": "html-avature-detail-candidates.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "html-avature-jobdetail.json",
     "case": "positive",
     "ok": true,
@@ -320,6 +373,28 @@
   {
     "fixture": "html-avature-jobdetail.json",
     "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-cornerstone-article.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Payroll Specialist",
+      "markdown": "# Payroll Specialist\n\n# Payroll Specialist\n\nProcess biweekly payroll for 2,400 employees and reconcile benefit deductions each cycle.",
+      "links": [
+        "https://acme.csod.com/ux/ats/careersite/7/home/requisition/2290?c=acme"
+      ]
+    }
+  },
+  {
+    "fixture": "html-cornerstone-article.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-cornerstone-article.json",
+    "case": "negative:spa-shell",
     "ok": false
   },
   {
@@ -422,6 +497,200 @@
   },
   {
     "fixture": "html-jsonld-posting.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-phenom-ddo-board-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "",
+      "markdown": "# Open Positions\n\nShowing 25 of 120 open roles.\n\n| Title | Organization | Location | Posted |\n| --- | --- | --- | --- |\n| [Field Robotics Technician 1](https://careers.phenom.com/us/en/job/FRT-1/field-robotics-technician) | - | Austin, TX | 2026-10-01 |\n| Field Robotics Technician 2 | - | Boise, ID | - |\n| [Field Robotics Technician 3](https://careers.phenom.com/us/en/job/FRT-3/field-robotics-technician) | - | Raleigh, NC | - |\n| [Field Robotics Technician 4](https://careers.phenom.com/us/en/job/FRT-4/field-robotics-technician) | - | Austin, TX | 2026-11-04 |\n| Field Robotics Technician 5 | - | Columbus, OH | 2026-10-05 |\n| [Field Robotics Technician 6](https://careers.phenom.com/us/en/job/FRT-6/field-robotics-technician) | - | Raleigh, NC | - |\n| [Field Robotics Technician 7](https://careers.phenom.com/us/en/job/FRT-7/field-robotics-technician) | - | Denver, CO | - |\n| Field Robotics Technician 8 | - | Columbus, OH | 2026-11-08 |\n| [Field Robotics Technician 9](https://careers.phenom.com/us/en/job/FRT-9/field-robotics-technician) | - | Boise, ID | 2026-10-09 |\n| [Field Robotics Technician 10](https://careers.phenom.com/us/en/job/FRT-10/field-robotics-technician) | - | Denver, CO | - |\n| Field Robotics Technician 11 | - | Austin, TX | - |\n| [Field Robotics Technician 12](https://careers.phenom.com/us/en/job/FRT-12/field-robotics-technician) | - | Boise, ID | 2026-11-12 |\n| [Field Robotics Technician 13](https://careers.phenom.com/us/en/job/FRT-13/field-robotics-technician) | - | Raleigh, NC | 2026-10-13 |\n| Field Robotics Technician 14 | - | Austin, TX | - |\n| [Field Robotics Technician 15](https://careers.phenom.com/us/en/job/FRT-15/field-robotics-technician) | - | Columbus, OH | - |\n| [Field Robotics Technician 16](https://careers.phenom.com/us/en/job/FRT-16/field-robotics-technician) | - | Raleigh, NC | 2026-11-16 |\n| Field Robotics Technician 17 | - | Denver, CO | 2026-10-17 |\n| [Field Robotics Technician 18](https://careers.phenom.com/us/en/job/FRT-18/field-robotics-technician) | - | Columbus, OH | - |\n| [Field Robotics Technician 19](https://careers.phenom.com/us/en/job/FRT-19/field-robotics-technician) | - | Boise, ID | - |\n| Field Robotics Technician 20 | - | Denver, CO | 2026-11-20 |\n| [Field Robotics Technician 21](https://careers.phenom.com/us/en/job/FRT-21/field-robotics-technician) | - | Austin, TX | 2026-10-21 |\n| [Field Robotics Technician 22](https://careers.phenom.com/us/en/job/FRT-22/field-robotics-technician) | - | Boise, ID | - |\n| Field Robotics Technician 23 | - | Raleigh, NC | - |\n| [Field Robotics Technician 24](https://careers.phenom.com/us/en/job/FRT-24/field-robotics-technician) | - | Austin, TX | 2026-11-24 |\n| [Field Robotics Technician 25](https://careers.phenom.com/us/en/job/FRT-25/field-robotics-technician) | - | Columbus, OH | 2026-10-25 |",
+      "links": [
+        "https://careers.phenom.com/us/en/job/FRT-1/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-3/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-4/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-6/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-7/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-9/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-10/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-12/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-13/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-15/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-16/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-18/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-19/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-21/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-22/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-24/field-robotics-technician",
+        "https://careers.phenom.com/us/en/job/FRT-25/field-robotics-technician"
+      ],
+      "records": [
+        {
+          "datePosted": "2026-10-01",
+          "department": "Operations",
+          "location": "Austin, TX",
+          "title": "Field Robotics Technician 1",
+          "url": "https://careers.phenom.com/us/en/job/FRT-1/field-robotics-technician"
+        },
+        {
+          "department": "Finance",
+          "location": "Boise, ID",
+          "title": "Field Robotics Technician 2"
+        },
+        {
+          "department": "Engineering",
+          "location": "Raleigh, NC",
+          "title": "Field Robotics Technician 3",
+          "url": "https://careers.phenom.com/us/en/job/FRT-3/field-robotics-technician"
+        },
+        {
+          "datePosted": "2026-11-04",
+          "department": "Operations",
+          "location": "Austin, TX",
+          "title": "Field Robotics Technician 4",
+          "url": "https://careers.phenom.com/us/en/job/FRT-4/field-robotics-technician"
+        },
+        {
+          "datePosted": "2026-10-05",
+          "department": "Finance",
+          "location": "Columbus, OH",
+          "title": "Field Robotics Technician 5"
+        },
+        {
+          "department": "Engineering",
+          "location": "Raleigh, NC",
+          "title": "Field Robotics Technician 6",
+          "url": "https://careers.phenom.com/us/en/job/FRT-6/field-robotics-technician"
+        },
+        {
+          "department": "Operations",
+          "location": "Denver, CO",
+          "title": "Field Robotics Technician 7",
+          "url": "https://careers.phenom.com/us/en/job/FRT-7/field-robotics-technician"
+        },
+        {
+          "datePosted": "2026-11-08",
+          "department": "Finance",
+          "location": "Columbus, OH",
+          "title": "Field Robotics Technician 8"
+        },
+        {
+          "datePosted": "2026-10-09",
+          "department": "Engineering",
+          "location": "Boise, ID",
+          "title": "Field Robotics Technician 9",
+          "url": "https://careers.phenom.com/us/en/job/FRT-9/field-robotics-technician"
+        },
+        {
+          "department": "Operations",
+          "location": "Denver, CO",
+          "title": "Field Robotics Technician 10",
+          "url": "https://careers.phenom.com/us/en/job/FRT-10/field-robotics-technician"
+        },
+        {
+          "department": "Finance",
+          "location": "Austin, TX",
+          "title": "Field Robotics Technician 11"
+        },
+        {
+          "datePosted": "2026-11-12",
+          "department": "Engineering",
+          "location": "Boise, ID",
+          "title": "Field Robotics Technician 12",
+          "url": "https://careers.phenom.com/us/en/job/FRT-12/field-robotics-technician"
+        },
+        {
+          "datePosted": "2026-10-13",
+          "department": "Operations",
+          "location": "Raleigh, NC",
+          "title": "Field Robotics Technician 13",
+          "url": "https://careers.phenom.com/us/en/job/FRT-13/field-robotics-technician"
+        },
+        {
+          "department": "Finance",
+          "location": "Austin, TX",
+          "title": "Field Robotics Technician 14"
+        },
+        {
+          "department": "Engineering",
+          "location": "Columbus, OH",
+          "title": "Field Robotics Technician 15",
+          "url": "https://careers.phenom.com/us/en/job/FRT-15/field-robotics-technician"
+        },
+        {
+          "datePosted": "2026-11-16",
+          "department": "Operations",
+          "location": "Raleigh, NC",
+          "title": "Field Robotics Technician 16",
+          "url": "https://careers.phenom.com/us/en/job/FRT-16/field-robotics-technician"
+        },
+        {
+          "datePosted": "2026-10-17",
+          "department": "Finance",
+          "location": "Denver, CO",
+          "title": "Field Robotics Technician 17"
+        },
+        {
+          "department": "Engineering",
+          "location": "Columbus, OH",
+          "title": "Field Robotics Technician 18",
+          "url": "https://careers.phenom.com/us/en/job/FRT-18/field-robotics-technician"
+        },
+        {
+          "department": "Operations",
+          "location": "Boise, ID",
+          "title": "Field Robotics Technician 19",
+          "url": "https://careers.phenom.com/us/en/job/FRT-19/field-robotics-technician"
+        },
+        {
+          "datePosted": "2026-11-20",
+          "department": "Finance",
+          "location": "Denver, CO",
+          "title": "Field Robotics Technician 20"
+        },
+        {
+          "datePosted": "2026-10-21",
+          "department": "Engineering",
+          "location": "Austin, TX",
+          "title": "Field Robotics Technician 21",
+          "url": "https://careers.phenom.com/us/en/job/FRT-21/field-robotics-technician"
+        },
+        {
+          "department": "Operations",
+          "location": "Boise, ID",
+          "title": "Field Robotics Technician 22",
+          "url": "https://careers.phenom.com/us/en/job/FRT-22/field-robotics-technician"
+        },
+        {
+          "department": "Finance",
+          "location": "Raleigh, NC",
+          "title": "Field Robotics Technician 23"
+        },
+        {
+          "datePosted": "2026-11-24",
+          "department": "Engineering",
+          "location": "Austin, TX",
+          "title": "Field Robotics Technician 24",
+          "url": "https://careers.phenom.com/us/en/job/FRT-24/field-robotics-technician"
+        },
+        {
+          "datePosted": "2026-10-25",
+          "department": "Operations",
+          "location": "Columbus, OH",
+          "title": "Field Robotics Technician 25",
+          "url": "https://careers.phenom.com/us/en/job/FRT-25/field-robotics-technician"
+        }
+      ],
+      "total": 120,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "html-phenom-ddo-board-many.json",
     "case": "negative:spa-shell",
     "ok": false
   },

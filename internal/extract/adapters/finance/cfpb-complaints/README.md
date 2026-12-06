@@ -5,7 +5,7 @@ Upgrades consumerfinance.gov complaint detail URLs to keyless CFPB Consumer Comp
 
 - **ID:** `cfpb-complaints`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `www.consumerfinance.gov`, `consumerfinance.gov`
 
@@ -20,12 +20,13 @@ Upgrades consumerfinance.gov complaint detail URLs to keyless CFPB Consumer Comp
 |---|---|---|---|---|
 | `twin` | `cfpb-complaints#twin-0` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, `/data-research/consumer-complaints/search/detail/{complaintId}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `cfpb-complaints#twin-1` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/search/api/v1/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `cfpb-complaints` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/` | `legacy/cfpb_complaints_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Treasury, and FDIC. |
+| `html` | `cfpb-complaints` | hosts: `www.consumerfinance.gov, consumerfinance.gov`, prefix: `/data-research/consumer-complaints/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/api-direct.json`](./fixtures/api-direct.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cfpb-complaints

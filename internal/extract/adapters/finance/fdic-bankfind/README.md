@@ -5,7 +5,7 @@ Extracts insured institution profiles and failed bank lists directly from api.fd
 
 - **ID:** `fdic-bankfind`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `banks.data.fdic.gov`, `api.fdic.gov`, `www.fdic.gov`, `fdic.gov`
 
@@ -22,11 +22,12 @@ Extracts insured institution profiles and failed bank lists directly from api.fd
 | `twin` | `fdic-bankfind#twin-0` | hosts: `api.fdic.gov`, prefix: `/banks/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `fdic-bankfind#twin-1` | hosts: `banks.data.fdic.gov`, `/api/{endpoint}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `fdic-bankfind#twin-2` | hosts: `www.fdic.gov, fdic.gov`, prefix: `/resources/resolutions/bank-failures` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `fdic-bankfind` | hosts: `banks.data.fdic.gov, www.fdic.gov, fdic.gov` | `legacy/fdic_bankfind_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Treasury, and CFPB. |
+| `html` | `fdic-bankfind` | hosts: `banks.data.fdic.gov, www.fdic.gov, fdic.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 - [`fixtures/institution-website.json`](./fixtures/institution-website.json)
 
 ```bash

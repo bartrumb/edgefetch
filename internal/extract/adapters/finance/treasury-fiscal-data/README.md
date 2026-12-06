@@ -5,7 +5,7 @@ Upgrades fiscaldata.treasury.gov dataset pages to keyless api.fiscaldata.treasur
 
 - **ID:** `treasury-fiscal-data`
 - **Category:** `finance`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Domains:** `fiscaldata.treasury.gov`, `api.fiscaldata.treasury.gov`
 
@@ -20,7 +20,7 @@ Upgrades fiscaldata.treasury.gov dataset pages to keyless api.fiscaldata.treasur
 |---|---|---|---|---|
 | `twin` | `treasury-fiscal-data#twin-0` | hosts: `api.fiscaldata.treasury.gov`, prefix: `/services/api/fiscal_service/` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `treasury-fiscal-data#twin-1` | hosts: `fiscaldata.treasury.gov`, prefix: `/datasets/debt-to-the-penny` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `treasury-fiscal-data` | hosts: `fiscaldata.treasury.gov` | `legacy/treasury_fiscal_html` ([wave2cMoneyRunGenericGovHTML](../../../wave2c_money.go#L762-L830)) | Migrate me: `needs-primitive:html-table-kv` — Shares multi-agency federal finance HTML fallback extractor (wave2cMoneyRunGenericGovHTML) with FEC, SAM.gov, Grants.gov, and IRS TEOS. |
+| `html` | `treasury-fiscal-data` | hosts: `fiscaldata.treasury.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
@@ -29,6 +29,7 @@ Upgrades fiscaldata.treasury.gov dataset pages to keyless api.fiscaldata.treasur
 - [`fixtures/api-no-labels.json`](./fixtures/api-no-labels.json)
 - [`fixtures/canonical-summary.json`](./fixtures/canonical-summary.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- treasury-fiscal-data

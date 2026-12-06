@@ -19,13 +19,14 @@ Bureau of Transportation Statistics (data.bts.gov Socrata views/resource/catalog
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `bts-transtats#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1212-L1382)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Discovers arbitrary Socrata dataset columns dynamically with numeric coercion; secondary /d/{viewId} route lacks a committed fixture. |
-| `twin` | `bts-transtats#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1212-L1382)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Discovers arbitrary Socrata dataset columns dynamically with numeric coercion; secondary /d/{viewId} route lacks a committed fixture. |
-| `html` | `bts-transtats` | hosts: `transtats.bts.gov, www.transtats.bts.gov` | `legacy/bts_transtats_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Socrata JSON twin); shares wave2cHTExtractBTSTranstatsHTML fallback helper. |
+| `twin` | `bts-transtats#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1215-L1385)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Discovers arbitrary Socrata dataset columns dynamically with numeric coercion; secondary /d/{viewId} route lacks a committed fixture. |
+| `twin` | `bts-transtats#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/bts_transtats_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1215-L1385)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Discovers arbitrary Socrata dataset columns dynamically with numeric coercion; secondary /d/{viewId} route lacks a committed fixture. |
+| `html` | `bts-transtats` | hosts: `transtats.bts.gov, www.transtats.bts.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- bts-transtats

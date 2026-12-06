@@ -18,13 +18,14 @@ Transitland v2 REST API (apikey header on apex transit.land) for GTFS feeds/oper
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `transitland-gtfs#twin-0` | hosts: `transit.land`, prefix: `/api/v2/rest/` | `legacy/transitland_json` ([wave2cHTFormatTransitlandJSON](../../../wave2c_health_transport.go#L1559-L1657)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires Transitland v2 API key across feeds/routes/stops endpoints; secondary route lacks a committed twin fixture. |
+| `twin` | `transitland-gtfs#twin-0` | hosts: `transit.land`, prefix: `/api/v2/rest/` | `legacy/transitland_json` ([wave2cHTFormatTransitlandJSON](../../../wave2c_health_transport.go#L1562-L1660)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Requires Transitland v2 API key across feeds/routes/stops endpoints; secondary route lacks a committed twin fixture. |
 | `twin` | `transitland-gtfs#twin-1` | hosts: `www.transit.land, transit.land`, `/data/feeds/{feedId}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `transitland-gtfs` | hosts: `www.transit.land, transit.land` | `legacy/transitland_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests Transitland v2 REST twin); HTML feed fallback lacks dedicated HTML fixture. |
+| `html` | `transitland-gtfs` | hosts: `www.transit.land, transit.land` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 - [`fixtures/multi-feed.json`](./fixtures/multi-feed.json)
 
 ```bash

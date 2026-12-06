@@ -20,13 +20,14 @@ HealthData.gov and data.cdc.gov Socrata views/resource/catalog JSON adapter (coe
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `cdc-wonder-healthdata#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1212-L1382)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-route Socrata/CDC healthdata formatter with unfixtured secondary/HTML routes. |
-| `twin` | `cdc-wonder-healthdata#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1212-L1382)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-route Socrata/CDC healthdata formatter with unfixtured secondary/HTML routes. |
-| `html` | `cdc-wonder-healthdata` | hosts: `wonder.cdc.gov, healthdata.gov, www.healthdata.gov` | `legacy/cdc_wonder_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: multi-route Socrata/CDC healthdata formatter with unfixtured secondary/HTML routes. |
+| `twin` | `cdc-wonder-healthdata#twin-0` | prefix: `/api/views/` \| prefix: `/resource/` \| equals: `/api/catalog/v1` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1215-L1385)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-route Socrata/CDC healthdata formatter with unfixtured secondary/HTML routes. |
+| `twin` | `cdc-wonder-healthdata#twin-1` | `/d/{viewId}` \| scan: `{viewId}` | `legacy/cdc_healthdata_json` ([wave2cHTFormatSocrataHealthTransportJSON](../../../wave2c_health_transport.go#L1215-L1385)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-route Socrata/CDC healthdata formatter with unfixtured secondary/HTML routes. |
+| `html` | `cdc-wonder-healthdata` | hosts: `wonder.cdc.gov, healthdata.gov, www.healthdata.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cdc-wonder-healthdata

@@ -12,31 +12,31 @@
     },
     "htmlRoutes": {
       "total": 425,
-      "pureData": 116,
-      "pureDataPct": 27.29,
-      "goBacked": 309,
-      "goBackedPct": 72.71
+      "pureData": 139,
+      "pureDataPct": 32.71,
+      "goBacked": 286,
+      "goBackedPct": 67.29
     },
     "combinedRoutes": {
       "total": 1121,
-      "pureData": 461,
-      "pureDataPct": 41.12,
-      "goBacked": 660,
-      "goBackedPct": 58.88
+      "pureData": 484,
+      "pureDataPct": 43.18,
+      "goBacked": 637,
+      "goBackedPct": 56.82
     },
-    "adaptersPureDataOnly": 139,
-    "adaptersPureDataOnlyPct": 28.31,
-    "adaptersWithGoCode": 352,
-    "adaptersWithGoCodePct": 71.69,
+    "adaptersPureDataOnly": 153,
+    "adaptersPureDataOnlyPct": 31.16,
+    "adaptersWithGoCode": 338,
+    "adaptersWithGoCodePct": 68.84,
     "distinctEntryPoints": {
-      "total": 504,
-      "htmlMode": 304,
+      "total": 481,
+      "htmlMode": 281,
       "jsonMode": 138,
       "textMode": 24,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 422,
+    "uniqueGoExtractorFunctions": 418,
     "waveGuardHelperTotalCopies": 16,
     "duplicateClusterCounts": {
       "behavioral-family": 41,
@@ -50,8 +50,8 @@
     "expressibility": {
       "alreadyExpressibleEntryPoints": 15,
       "alreadyExpressibleRoutes": 23,
-      "needsPrimitiveEntryPoints": 445,
-      "needsPrimitiveRoutes": 599,
+      "needsPrimitiveEntryPoints": 422,
+      "needsPrimitiveRoutes": 576,
       "needsCodeEntryPoints": 44,
       "needsCodeRoutes": 38,
       "byClassEntryPoints": {
@@ -65,10 +65,10 @@
         "needs-primitive:array-filter": 3,
         "needs-primitive:array-sort": 2,
         "needs-primitive:csv-tsv-table": 8,
-        "needs-primitive:currency-format": 16,
+        "needs-primitive:currency-format": 14,
         "needs-primitive:date-format": 33,
         "needs-primitive:html-select-all": 60,
-        "needs-primitive:html-table-kv": 108,
+        "needs-primitive:html-table-kv": 87,
         "needs-primitive:hydration-balanced-json": 49,
         "needs-primitive:kv-object-table": 3,
         "needs-primitive:lookup-switch": 1,
@@ -91,10 +91,10 @@
         "needs-primitive:array-filter": 4,
         "needs-primitive:array-sort": 4,
         "needs-primitive:csv-tsv-table": 9,
-        "needs-primitive:currency-format": 17,
+        "needs-primitive:currency-format": 15,
         "needs-primitive:date-format": 47,
         "needs-primitive:html-select-all": 62,
-        "needs-primitive:html-table-kv": 109,
+        "needs-primitive:html-table-kv": 88,
         "needs-primitive:hydration-balanced-json": 49,
         "needs-primitive:kv-object-table": 5,
         "needs-primitive:lookup-switch": 1,
@@ -106,13 +106,13 @@
         "needs-primitive:unit-bytes-duration": 0,
         "needs-primitive:xml-feed-namespaces": 23
       },
-      "needsMigrationEntryPoints": 330,
-      "needsMigrationRoutes": 398,
+      "needsMigrationEntryPoints": 307,
+      "needsMigrationRoutes": 375,
       "needsNewPrimitiveEntryPoints": 130,
       "needsNewPrimitiveRoutes": 224
     },
-    "fixturesTotalFiles": 839,
-    "fixturesVerifiedCases": 845
+    "fixturesTotalFiles": 861,
+    "fixturesVerifiedCases": 867
   },
   "topMissingPrimitives": [
     {
@@ -125,9 +125,9 @@
       "soloUnlockRoutes": 45,
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 39,
-      "cumulativeUnlockedFormatterPct": 7.74,
-      "cumulativeUnlockedRoutes": 529,
-      "cumulativeUnlockedRoutePct": 47.19,
+      "cumulativeUnlockedFormatterPct": 8.11,
+      "cumulativeUnlockedRoutes": 552,
+      "cumulativeUnlockedRoutePct": 49.24,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -137,37 +137,17 @@
     },
     {
       "rank": 2,
-      "primitive": "negative-shell-guard",
-      "description": "Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules",
-      "formattersRequiring": 260,
-      "routesRequiring": 266,
-      "soloUnlockFormatters": 21,
-      "soloUnlockRoutes": 21,
-      "cumulativeStep": 2,
-      "cumulativeUnlockedFormatters": 63,
-      "cumulativeUnlockedFormatterPct": 12.5,
-      "cumulativeUnlockedRoutes": 553,
-      "cumulativeUnlockedRoutePct": 49.33,
-      "exampleEntryPoints": [
-        "htmlMode:acalog_html",
-        "htmlMode:aftership_tracking_html",
-        "htmlMode:airnow_html",
-        "htmlMode:amlegal_html"
-      ]
-    },
-    {
-      "rank": 3,
       "primitive": "date-format",
       "description": "Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch)",
       "formattersRequiring": 153,
       "routesRequiring": 254,
       "soloUnlockFormatters": 9,
       "soloUnlockRoutes": 19,
-      "cumulativeStep": 3,
-      "cumulativeUnlockedFormatters": 104,
-      "cumulativeUnlockedFormatterPct": 20.63,
-      "cumulativeUnlockedRoutes": 638,
-      "cumulativeUnlockedRoutePct": 56.91,
+      "cumulativeStep": 2,
+      "cumulativeUnlockedFormatters": 67,
+      "cumulativeUnlockedFormatterPct": 13.93,
+      "cumulativeUnlockedRoutes": 624,
+      "cumulativeUnlockedRoutePct": 55.66,
       "exampleEntryPoints": [
         "commerceMode:bigcommerce_sitemap",
         "commerceMode:shopify_catalog_page",
@@ -176,58 +156,78 @@
       ]
     },
     {
+      "rank": 3,
+      "primitive": "negative-shell-guard",
+      "description": "Declarative soft-404, maintenance, auth-wall, generic-title, and error-redirect shell rejection rules",
+      "formattersRequiring": 237,
+      "routesRequiring": 243,
+      "soloUnlockFormatters": 21,
+      "soloUnlockRoutes": 21,
+      "cumulativeStep": 3,
+      "cumulativeUnlockedFormatters": 104,
+      "cumulativeUnlockedFormatterPct": 21.62,
+      "cumulativeUnlockedRoutes": 661,
+      "cumulativeUnlockedRoutePct": 58.97,
+      "exampleEntryPoints": [
+        "htmlMode:acalog_html",
+        "htmlMode:aftership_tracking_html",
+        "htmlMode:amlegal_html",
+        "htmlMode:api_docs_portal_html"
+      ]
+    },
+    {
       "rank": 4,
       "primitive": "html-select-all",
       "description": "Repeating CSS/tag element iteration in htmlRoutes emitting GFM table rows, lists, and structured Records",
-      "formattersRequiring": 170,
-      "routesRequiring": 177,
+      "formattersRequiring": 149,
+      "routesRequiring": 156,
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
       "cumulativeUnlockedFormatters": 126,
-      "cumulativeUnlockedFormatterPct": 25,
-      "cumulativeUnlockedRoutes": 660,
-      "cumulativeUnlockedRoutePct": 58.88,
+      "cumulativeUnlockedFormatterPct": 26.2,
+      "cumulativeUnlockedRoutes": 683,
+      "cumulativeUnlockedRoutePct": 60.93,
       "exampleEntryPoints": [
         "htmlMode:aftership_tracking_html",
-        "htmlMode:airnow_html",
         "htmlMode:amlegal_html",
-        "htmlMode:auto_dealer_html"
+        "htmlMode:auto_dealer_html",
+        "htmlMode:bandcamp_html"
       ]
     },
     {
       "rank": 5,
       "primitive": "html-table-kv",
       "description": "HTML <table> (<tr>/<th>/<td>) and <dl> (<dt>/<dd>) key-value specification and data-grid extraction",
-      "formattersRequiring": 123,
-      "routesRequiring": 125,
+      "formattersRequiring": 102,
+      "routesRequiring": 104,
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 5,
       "cumulativeUnlockedFormatters": 154,
-      "cumulativeUnlockedFormatterPct": 30.56,
-      "cumulativeUnlockedRoutes": 689,
-      "cumulativeUnlockedRoutePct": 61.46,
+      "cumulativeUnlockedFormatterPct": 32.02,
+      "cumulativeUnlockedRoutes": 712,
+      "cumulativeUnlockedRoutePct": 63.51,
       "exampleEntryPoints": [
-        "htmlMode:airnow_html",
         "htmlMode:association_ams_html",
         "htmlMode:auto_parts_fitment_html",
-        "htmlMode:bea_html"
+        "htmlMode:bea_html",
+        "htmlMode:bgp_he_html"
       ]
     },
     {
       "rank": 6,
       "primitive": "array-dedupe-merge",
       "description": "Deduplicating and merging items across multiple candidate arrays or normalized ID/URL keys",
-      "formattersRequiring": 100,
-      "routesRequiring": 115,
+      "formattersRequiring": 88,
+      "routesRequiring": 103,
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 6,
-      "cumulativeUnlockedFormatters": 199,
-      "cumulativeUnlockedFormatterPct": 39.48,
-      "cumulativeUnlockedRoutes": 738,
-      "cumulativeUnlockedRoutePct": 65.83,
+      "cumulativeUnlockedFormatters": 187,
+      "cumulativeUnlockedFormatterPct": 38.88,
+      "cumulativeUnlockedRoutes": 749,
+      "cumulativeUnlockedRoutePct": 66.82,
       "exampleEntryPoints": [
         "commerceMode:shopify_product",
         "commerceMode:shopify_product_js",
@@ -239,13 +239,13 @@
       "rank": 7,
       "primitive": "currency-format",
       "description": "Multi-currency symbol/ISO-4217 parsing, minor-unit/cents scaling, and price-range formatting",
-      "formattersRequiring": 81,
-      "routesRequiring": 109,
+      "formattersRequiring": 70,
+      "routesRequiring": 98,
       "soloUnlockFormatters": 7,
       "soloUnlockRoutes": 8,
       "cumulativeStep": 7,
-      "cumulativeUnlockedFormatters": 244,
-      "cumulativeUnlockedFormatterPct": 48.41,
+      "cumulativeUnlockedFormatters": 221,
+      "cumulativeUnlockedFormatterPct": 45.95,
       "cumulativeUnlockedRoutes": 798,
       "cumulativeUnlockedRoutePct": 71.19,
       "exampleEntryPoints": [
@@ -264,8 +264,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 252,
-      "cumulativeUnlockedFormatterPct": 50,
+      "cumulativeUnlockedFormatters": 229,
+      "cumulativeUnlockedFormatterPct": 47.61,
       "cumulativeUnlockedRoutes": 809,
       "cumulativeUnlockedRoutePct": 72.17,
       "exampleEntryPoints": [
@@ -284,8 +284,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 283,
-      "cumulativeUnlockedFormatterPct": 56.15,
+      "cumulativeUnlockedFormatters": 260,
+      "cumulativeUnlockedFormatterPct": 54.05,
       "cumulativeUnlockedRoutes": 843,
       "cumulativeUnlockedRoutePct": 75.2,
       "exampleEntryPoints": [
@@ -304,8 +304,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 303,
-      "cumulativeUnlockedFormatterPct": 60.12,
+      "cumulativeUnlockedFormatters": 280,
+      "cumulativeUnlockedFormatterPct": 58.21,
       "cumulativeUnlockedRoutes": 874,
       "cumulativeUnlockedRoutePct": 77.97,
       "exampleEntryPoints": [
@@ -324,8 +324,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 337,
-      "cumulativeUnlockedFormatterPct": 66.87,
+      "cumulativeUnlockedFormatters": 314,
+      "cumulativeUnlockedFormatterPct": 65.28,
       "cumulativeUnlockedRoutes": 927,
       "cumulativeUnlockedRoutePct": 82.69,
       "exampleEntryPoints": [
@@ -344,8 +344,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 375,
-      "cumulativeUnlockedFormatterPct": 74.4,
+      "cumulativeUnlockedFormatters": 352,
+      "cumulativeUnlockedFormatterPct": 73.18,
       "cumulativeUnlockedRoutes": 965,
       "cumulativeUnlockedRoutePct": 86.08,
       "exampleEntryPoints": [
@@ -364,8 +364,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 398,
-      "cumulativeUnlockedFormatterPct": 78.97,
+      "cumulativeUnlockedFormatters": 375,
+      "cumulativeUnlockedFormatterPct": 77.96,
       "cumulativeUnlockedRoutes": 997,
       "cumulativeUnlockedRoutePct": 88.94,
       "exampleEntryPoints": [
@@ -384,8 +384,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 419,
-      "cumulativeUnlockedFormatterPct": 83.13,
+      "cumulativeUnlockedFormatters": 396,
+      "cumulativeUnlockedFormatterPct": 82.33,
       "cumulativeUnlockedRoutes": 1021,
       "cumulativeUnlockedRoutePct": 91.08,
       "exampleEntryPoints": [
@@ -404,8 +404,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 429,
-      "cumulativeUnlockedFormatterPct": 85.12,
+      "cumulativeUnlockedFormatters": 406,
+      "cumulativeUnlockedFormatterPct": 84.41,
       "cumulativeUnlockedRoutes": 1043,
       "cumulativeUnlockedRoutePct": 93.04,
       "exampleEntryPoints": [
@@ -424,8 +424,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 435,
-      "cumulativeUnlockedFormatterPct": 86.31,
+      "cumulativeUnlockedFormatters": 412,
+      "cumulativeUnlockedFormatterPct": 85.65,
       "cumulativeUnlockedRoutes": 1057,
       "cumulativeUnlockedRoutePct": 94.29,
       "exampleEntryPoints": [
@@ -444,8 +444,8 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 443,
-      "cumulativeUnlockedFormatterPct": 87.9,
+      "cumulativeUnlockedFormatters": 420,
+      "cumulativeUnlockedFormatterPct": 87.32,
       "cumulativeUnlockedRoutes": 1066,
       "cumulativeUnlockedRoutePct": 95.09,
       "exampleEntryPoints": [
@@ -464,8 +464,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 448,
-      "cumulativeUnlockedFormatterPct": 88.89,
+      "cumulativeUnlockedFormatters": 425,
+      "cumulativeUnlockedFormatterPct": 88.36,
       "cumulativeUnlockedRoutes": 1075,
       "cumulativeUnlockedRoutePct": 95.9,
       "exampleEntryPoints": [
@@ -484,8 +484,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 453,
-      "cumulativeUnlockedFormatterPct": 89.88,
+      "cumulativeUnlockedFormatters": 430,
+      "cumulativeUnlockedFormatterPct": 89.4,
       "cumulativeUnlockedRoutes": 1080,
       "cumulativeUnlockedRoutePct": 96.34,
       "exampleEntryPoints": [
@@ -504,8 +504,8 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 459,
-      "cumulativeUnlockedFormatterPct": 91.07,
+      "cumulativeUnlockedFormatters": 436,
+      "cumulativeUnlockedFormatterPct": 90.64,
       "cumulativeUnlockedRoutes": 1082,
       "cumulativeUnlockedRoutePct": 96.52,
       "exampleEntryPoints": [
@@ -1624,103 +1624,6 @@
       "clusterId": "behavioral-family-03",
       "clusterKind": "behavioral-family",
       "members": [
-        "htmlMode:bike_index_html",
-        "htmlMode:cfpb_complaints_html",
-        "htmlMode:chocolatey_html",
-        "htmlMode:chronicling_america_html",
-        "htmlMode:cisa_advisories_html",
-        "htmlMode:cocoapods_html",
-        "htmlMode:copyright_office_html",
-        "htmlMode:cran_html",
-        "htmlMode:dol_enforcement_html",
-        "htmlMode:dpla_html",
-        "htmlMode:fcc_ecfs_html",
-        "htmlMode:fcc_uls_html",
-        "htmlMode:fdic_bankfind_html",
-        "htmlMode:fec_html",
-        "htmlMode:financial_regulators_html",
-        "htmlMode:fpds_sam_awards_html",
-        "htmlMode:ftc_cases_html",
-        "htmlMode:grants_gov_html",
-        "htmlMode:home_depot_lowes_html",
-        "htmlMode:irs_teos_html",
-        "htmlMode:loc_gov_html",
-        "htmlMode:national_archives_html",
-        "htmlMode:replicate_html",
-        "htmlMode:sam_gov_html",
-        "htmlMode:senate_lda_html",
-        "htmlMode:smithsonian_open_access_html",
-        "htmlMode:treasury_fiscal_html",
-        "htmlMode:uspto_patentsview_html",
-        "htmlMode:uspto_ppubs_html",
-        "htmlMode:uspto_tsdr_html"
-      ],
-      "adapterCount": 30,
-      "routeCount": 30,
-      "removableFunctions": 30,
-      "differencesSummary": "30 entry points (30 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+bullets+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_htmlMode_html_dom_to_title_meta_bullets_links_records",
-        "params": [
-          "titleTemplate",
-          "selectors",
-          "negativeShellGuard",
-          "bullets",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-04",
-      "clusterKind": "behavioral-family",
-      "members": [
-        "htmlMode:airnow_html",
-        "htmlMode:bea_html",
-        "htmlMode:bls_html",
-        "htmlMode:bts_transtats_html",
-        "htmlMode:cbp_cross_html",
-        "htmlMode:cdc_wonder_html",
-        "htmlMode:census_html",
-        "htmlMode:cms_data_html",
-        "htmlMode:college_scorecard_html",
-        "htmlMode:eia_html",
-        "htmlMode:epa_echo_html",
-        "htmlMode:farcaster_html",
-        "htmlMode:hrsa_samhsa_html",
-        "htmlMode:medlineplus_html",
-        "htmlMode:nces_ipeds_html",
-        "htmlMode:ncua_html",
-        "htmlMode:nih_reporter_html",
-        "htmlMode:noaa_ncei_html",
-        "htmlMode:noaa_tides_html",
-        "htmlMode:nppes_npi_html",
-        "htmlMode:nps_html",
-        "htmlMode:nsf_awards_html",
-        "htmlMode:openstreetmap_html",
-        "htmlMode:ror_html",
-        "htmlMode:transitland_html",
-        "htmlMode:typeform_html",
-        "htmlMode:unpaywall_html",
-        "htmlMode:usda_fdc_html"
-      ],
-      "adapterCount": 28,
-      "routeCount": 28,
-      "removableFunctions": 28,
-      "differencesSummary": "28 entry points (28 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
-      "proposedSharedFormatter": {
-        "name": "dsl_v2_htmlMode_html_dom_to_title_meta_links_records",
-        "params": [
-          "titleTemplate",
-          "selectors",
-          "negativeShellGuard",
-          "recordFields"
-        ]
-      }
-    },
-    {
-      "clusterId": "behavioral-family-05",
-      "clusterKind": "behavioral-family",
-      "members": [
         "htmlMode:bicycle_brake_docs_html",
         "htmlMode:bicycle_tire_specs_html",
         "htmlMode:ebike_drive_systems_html",
@@ -1763,7 +1666,48 @@
       }
     },
     {
-      "clusterId": "behavioral-family-06",
+      "clusterId": "behavioral-family-04",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "htmlMode:bike_index_html",
+        "htmlMode:chocolatey_html",
+        "htmlMode:chronicling_america_html",
+        "htmlMode:cisa_advisories_html",
+        "htmlMode:cocoapods_html",
+        "htmlMode:copyright_office_html",
+        "htmlMode:cran_html",
+        "htmlMode:dol_enforcement_html",
+        "htmlMode:dpla_html",
+        "htmlMode:fcc_ecfs_html",
+        "htmlMode:fcc_uls_html",
+        "htmlMode:financial_regulators_html",
+        "htmlMode:ftc_cases_html",
+        "htmlMode:home_depot_lowes_html",
+        "htmlMode:loc_gov_html",
+        "htmlMode:national_archives_html",
+        "htmlMode:replicate_html",
+        "htmlMode:smithsonian_open_access_html",
+        "htmlMode:uspto_patentsview_html",
+        "htmlMode:uspto_ppubs_html",
+        "htmlMode:uspto_tsdr_html"
+      ],
+      "adapterCount": 21,
+      "routeCount": 21,
+      "removableFunctions": 21,
+      "differencesSummary": "21 entry points (21 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+bullets+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_htmlMode_html_dom_to_title_meta_bullets_links_records",
+        "params": [
+          "titleTemplate",
+          "selectors",
+          "negativeShellGuard",
+          "bullets",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-05",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:api_docs_portal_html",
@@ -1805,7 +1749,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-07",
+      "clusterId": "behavioral-family-06",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:auto_parts_fitment_html",
@@ -1846,7 +1790,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-08",
+      "clusterId": "behavioral-family-07",
       "clusterKind": "behavioral-family",
       "members": [
         "htmlMode:association_ams_html",
@@ -1885,7 +1829,7 @@
       }
     },
     {
-      "clusterId": "behavioral-family-09",
+      "clusterId": "behavioral-family-08",
       "clusterKind": "behavioral-family",
       "members": [
         "jsonMode:aur_json",
@@ -1919,6 +1863,40 @@
           "bullets",
           "arrayOrRowSelector",
           "columns",
+          "recordFields"
+        ]
+      }
+    },
+    {
+      "clusterId": "behavioral-family-09",
+      "clusterKind": "behavioral-family",
+      "members": [
+        "htmlMode:bea_html",
+        "htmlMode:bls_html",
+        "htmlMode:cbp_cross_html",
+        "htmlMode:census_html",
+        "htmlMode:college_scorecard_html",
+        "htmlMode:eia_html",
+        "htmlMode:farcaster_html",
+        "htmlMode:medlineplus_html",
+        "htmlMode:nces_ipeds_html",
+        "htmlMode:nih_reporter_html",
+        "htmlMode:nsf_awards_html",
+        "htmlMode:ror_html",
+        "htmlMode:typeform_html",
+        "htmlMode:unpaywall_html",
+        "htmlMode:usda_fdc_html"
+      ],
+      "adapterCount": 15,
+      "routeCount": 15,
+      "removableFunctions": 15,
+      "differencesSummary": "15 entry points (15 routes) share behavioral signature \"htmlMode:html[dom]->title+meta+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "proposedSharedFormatter": {
+        "name": "dsl_v2_htmlMode_html_dom_to_title_meta_links_records",
+        "params": [
+          "titleTemplate",
+          "selectors",
+          "negativeShellGuard",
           "recordFields"
         ]
       }
@@ -6226,132 +6204,6 @@
         "date-format",
         "html-select-all",
         "hydration-balanced-json",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:airnow_html",
-      "mode": "airnow_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "airnow_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cScienceRunHTMLResult"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "airnow",
-          "category": "research-health",
-          "routeIds": [
-            "airnow"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "d064cb59366aed5dcdb5d9a311212b0675fbb5ada56b40a815ec057fc23e8040",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
         "negative-shell-guard"
       ],
       "migrationStatus": "needs-migration",
@@ -10790,133 +10642,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "htmlMode:bts_transtats_html",
-      "mode": "bts_transtats_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "bts_transtats_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cHealthTransportRunHTMLResult",
-        "wave2cHTExtractBTSTranstatsHTML"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "bts-transtats",
-          "category": "public-records",
-          "routeIds": [
-            "bts-transtats"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "htmlMode:bugzilla_html",
       "mode": "bugzilla_html",
       "function": "wave3DevExtractBugzillaHTML",
@@ -11542,134 +11267,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "htmlMode:cdc_wonder_html",
-      "mode": "cdc_wonder_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "cdc_wonder_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cHealthTransportRunHTMLResult",
-        "wave2cHTExtractCDCWonderHTML",
-        "wave2cHTExtractSPAGuardedHTML"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "cdc-wonder-healthdata",
-          "category": "research-health",
-          "routeIds": [
-            "cdc-wonder-healthdata"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "htmlMode:census_foreign_trade_html",
       "mode": "census_foreign_trade_html",
       "function": "wave3TradeExtractCensusForeignTradeHTML",
@@ -12040,136 +11637,6 @@
       "behavioralSignature": "htmlMode:html[dom]->title",
       "expressibility": "needs-primitive:html-table-kv",
       "missingPrimitives": [
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:cfpb_complaints_html",
-      "mode": "cfpb_complaints_html",
-      "function": "wave2cMoneyRunGenericGovHTML",
-      "name": "cfpb_complaints_html (wave2cMoneyRunGenericGovHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "cfpb-complaints",
-          "category": "finance",
-          "routeIds": [
-            "cfpb-complaints"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIOrUnicodeWhitespaceRuneDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dl"
-        ],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "60075ff669d5b920ff3ba7f83f5d727318133718deeb39a7c657267ac9e0d736",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "currency-format",
-        "html-select-all",
         "html-table-kv",
         "negative-shell-guard"
       ],
@@ -14141,133 +13608,6 @@
       "uncoveredPrimitives": [
         "typed-record-fields"
       ]
-    },
-    {
-      "id": "htmlMode:cms_data_html",
-      "mode": "cms_data_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "cms_data_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cHealthTransportRunHTMLResult",
-        "wave2cHTExtractSPAGuardedHTML"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "cms-data",
-          "category": "research-health",
-          "routeIds": [
-            "cms-data"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
     },
     {
       "id": "htmlMode:cocoapods_html",
@@ -21228,132 +20568,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "htmlMode:epa_echo_html",
-      "mode": "epa_echo_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "epa_echo_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cScienceRunHTMLResult"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "epa-envirofacts-echo",
-          "category": "research-health",
-          "routeIds": [
-            "epa-envirofacts-echo"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "htmlMode:exploit_db_html",
       "mode": "exploit_db_html",
       "function": "wave3SecExtractExploitDBHTML",
@@ -22533,266 +21747,6 @@
       "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
       "expressibility": "needs-primitive:html-table-kv",
       "missingPrimitives": [
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:fdic_bankfind_html",
-      "mode": "fdic_bankfind_html",
-      "function": "wave2cMoneyRunGenericGovHTML",
-      "name": "fdic_bankfind_html (wave2cMoneyRunGenericGovHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "fdic-bankfind",
-          "category": "finance",
-          "routeIds": [
-            "fdic-bankfind"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIOrUnicodeWhitespaceRuneDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dl"
-        ],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "c08655fd94a0a685ff3270fa3a570cf77ffb160698d47ca6d0e914363ef7b796",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "currency-format",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:fec_html",
-      "mode": "fec_html",
-      "function": "wave2cMoneyRunGenericGovHTML",
-      "name": "fec_html (wave2cMoneyRunGenericGovHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "fec",
-          "category": "public-records",
-          "routeIds": [
-            "fec"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIOrUnicodeWhitespaceRuneDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dl"
-        ],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "c08655fd94a0a685ff3270fa3a570cf77ffb160698d47ca6d0e914363ef7b796",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "currency-format",
-        "html-select-all",
         "html-table-kv",
         "negative-shell-guard"
       ],
@@ -24308,136 +23262,6 @@
       "uncoveredPrimitives": [
         "typed-record-fields"
       ]
-    },
-    {
-      "id": "htmlMode:fpds_sam_awards_html",
-      "mode": "fpds_sam_awards_html",
-      "function": "wave2cMoneyRunGenericGovHTML",
-      "name": "fpds_sam_awards_html (wave2cMoneyRunGenericGovHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "fpds-sam-contract-awards",
-          "category": "public-records",
-          "routeIds": [
-            "fpds-sam-contract-awards"
-          ],
-          "universalEngine": true
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIOrUnicodeWhitespaceRuneDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dl"
-        ],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "c08655fd94a0a685ff3270fa3a570cf77ffb160698d47ca6d0e914363ef7b796",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "currency-format",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
     },
     {
       "id": "htmlMode:fred_html",
@@ -26421,136 +25245,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "htmlMode:grants_gov_html",
-      "mode": "grants_gov_html",
-      "function": "wave2cMoneyRunGenericGovHTML",
-      "name": "grants_gov_html (wave2cMoneyRunGenericGovHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "grants-gov",
-          "category": "public-records",
-          "routeIds": [
-            "grants-gov"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIOrUnicodeWhitespaceRuneDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dl"
-        ],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "c08655fd94a0a685ff3270fa3a570cf77ffb160698d47ca6d0e914363ef7b796",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "currency-format",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "htmlMode:gs1_us_html",
       "mode": "gs1_us_html",
       "function": "wave3GTINExtractGS1USHTML",
@@ -28462,132 +27156,6 @@
         "html-select-all",
         "hydration-balanced-json",
         "multi-shape-dispatch",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:hrsa_samhsa_html",
-      "mode": "hrsa_samhsa_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "hrsa_samhsa_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cHealthTransportRunHTMLResult"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "hrsa-samhsa-locator",
-          "category": "research-health",
-          "routeIds": [
-            "hrsa-samhsa-locator"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
         "negative-shell-guard"
       ],
       "migrationStatus": "needs-migration",
@@ -30616,136 +29184,6 @@
       "expressibility": "needs-primitive:html-select-all",
       "missingPrimitives": [
         "html-select-all",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:irs_teos_html",
-      "mode": "irs_teos_html",
-      "function": "wave2cMoneyRunGenericGovHTML",
-      "name": "irs_teos_html (wave2cMoneyRunGenericGovHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "irs-teos",
-          "category": "public-records",
-          "routeIds": [
-            "irs-teos"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIOrUnicodeWhitespaceRuneDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dl"
-        ],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "c08655fd94a0a685ff3270fa3a570cf77ffb160698d47ca6d0e914363ef7b796",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "currency-format",
-        "html-select-all",
-        "html-table-kv",
         "negative-shell-guard"
       ],
       "migrationStatus": "needs-migration",
@@ -36947,107 +35385,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "htmlMode:ncua_html",
-      "mode": "ncua_html",
-      "function": "wave2cMoneyRunNCUAHTML",
-      "name": "ncua_html (wave2cMoneyRunNCUAHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "ncua-credit-unions",
-          "category": "finance",
-          "routeIds": [
-            "ncua-credit-unions"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "buildBoundedDocumentDOM",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "indexFoldASCIIExtract",
-        "matchesChainAtStepDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseSelectorDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneyRunGenericGovHTML",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "html"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/finance/ncua-credit-unions/fixtures/default.json",
-          "adapterId": "ncua-credit-unions",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "html",
-          "url": "https://ncua.gov/analysis/credit-union-corporate-call-report-data"
-        }
-      ],
-      "astNormalizedHash": "4b33bbc21914a99d618003d88165fcc7f6a38d851b8a1833038b7df5c2fb8957",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:currency-format",
-      "missingPrimitives": [
-        "currency-format",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "htmlMode:neogov_html",
       "mode": "neogov_html",
       "function": "wave3JobsExtractNeoGovHTML",
@@ -38280,258 +36617,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "htmlMode:noaa_ncei_html",
-      "mode": "noaa_ncei_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "noaa_ncei_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cScienceRunHTMLResult"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "noaa-ncei-cdo",
-          "category": "research-health",
-          "routeIds": [
-            "noaa-ncei-cdo"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:noaa_tides_html",
-      "mode": "noaa_tides_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "noaa_tides_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cScienceRunHTMLResult"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "noaa-tides-currents",
-          "category": "research-health",
-          "routeIds": [
-            "noaa-tides-currents"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "htmlMode:notion_public_site_html",
       "mode": "notion_public_site_html",
       "function": "runNotionPublicSiteHTML",
@@ -38774,133 +36859,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "htmlMode:nppes_npi_html",
-      "mode": "nppes_npi_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "nppes_npi_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cHealthTransportRunHTMLResult",
-        "wave2cHTExtractSPAGuardedHTML"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "nppes-npi",
-          "category": "research-health",
-          "routeIds": [
-            "nppes-npi"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "htmlMode:npr_pbs_html",
       "mode": "npr_pbs_html",
       "function": "wave2dBuildArticleHTMLResultWithDoc",
@@ -39041,132 +36999,6 @@
         "html-select-all",
         "negative-shell-guard",
         "slug-case-format"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:nps_html",
-      "mode": "nps_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "nps_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cScienceRunHTMLResult"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "nps",
-          "category": "public-records",
-          "routeIds": [
-            "nps"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
       ],
       "migrationStatus": "needs-migration",
       "uncoveredPrimitives": []
@@ -39822,7 +37654,8 @@
       ],
       "file": "internal/extract/wave2c_money.go",
       "modeHelpers": [
-        "wave2cMoneyNormalizeDate"
+        "wave2cMoneyNormalizeDate",
+        "wave2cMoneySortedStringKeys"
       ],
       "docComment": "",
       "hasDocComment": false,
@@ -40188,132 +38021,6 @@
         "lookup-switch",
         "negative-shell-guard",
         "number-format"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:openstreetmap_html",
-      "mode": "openstreetmap_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "openstreetmap_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cScienceRunHTMLResult"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "openstreetmap",
-          "category": "public-records",
-          "routeIds": [
-            "openstreetmap"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
       ],
       "migrationStatus": "needs-migration",
       "uncoveredPrimitives": []
@@ -43094,98 +40801,6 @@
         "html-table-kv",
         "negative-shell-guard",
         "string-split-join"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:propublica_nonprofit_html",
-      "mode": "propublica_nonprofit_html",
-      "function": "wave2cMoneyRunProPublicaHTML",
-      "name": "propublica_nonprofit_html (wave2cMoneyRunProPublicaHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "propublica-nonprofits",
-          "category": "public-records",
-          "routeIds": [
-            "propublica-nonprofits"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "buildBoundedDocumentDOM",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "indexFoldASCIIExtract",
-        "matchesChainAtStepDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseSelectorDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneyRunGenericGovHTML",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": false,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": false,
-        "hasStructuredRecords": false,
-        "hasMetadataFields": false,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "4b33bbc21914a99d618003d88165fcc7f6a38d851b8a1833038b7df5c2fb8957",
-      "behavioralSignature": "htmlMode:html[dom]->prose",
-      "expressibility": "needs-primitive:currency-format",
-      "missingPrimitives": [
-        "currency-format",
-        "negative-shell-guard"
       ],
       "migrationStatus": "needs-migration",
       "uncoveredPrimitives": []
@@ -46124,136 +43739,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "htmlMode:sam_gov_html",
-      "mode": "sam_gov_html",
-      "function": "wave2cMoneyRunGenericGovHTML",
-      "name": "sam_gov_html (wave2cMoneyRunGenericGovHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "sam-gov",
-          "category": "public-records",
-          "routeIds": [
-            "sam-gov"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIOrUnicodeWhitespaceRuneDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dl"
-        ],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "c08655fd94a0a685ff3270fa3a570cf77ffb160698d47ca6d0e914363ef7b796",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "currency-format",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "htmlMode:sap_occ_html",
       "mode": "sap_occ_html",
       "function": "catalog.extractGenericCommerceProductHTML",
@@ -48298,136 +45783,6 @@
       "uncoveredPrimitives": [
         "typed-record-fields"
       ]
-    },
-    {
-      "id": "htmlMode:senate_lda_html",
-      "mode": "senate_lda_html",
-      "function": "wave2cMoneyRunGenericGovHTML",
-      "name": "senate_lda_html (wave2cMoneyRunGenericGovHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "senate-lda",
-          "category": "public-records",
-          "routeIds": [
-            "senate-lda"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIOrUnicodeWhitespaceRuneDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dl"
-        ],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "c08655fd94a0a685ff3270fa3a570cf77ffb160698d47ca6d0e914363ef7b796",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "currency-format",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
     },
     {
       "id": "htmlMode:servicenow_kb_html",
@@ -53405,6 +50760,9 @@
         "wave2cMoneyRunHTML"
       ],
       "file": "internal/extract/wave2c_money.go",
+      "modeHelpers": [
+        "wave2cMoneySortedStringKeys"
+      ],
       "docComment": "",
       "hasDocComment": false,
       "adapterCount": 1,
@@ -55808,264 +53166,6 @@
       "uncoveredPrimitives": [
         "typed-record-fields"
       ]
-    },
-    {
-      "id": "htmlMode:transitland_html",
-      "mode": "transitland_html",
-      "function": "waveCommonExtractGenericPortalHTML",
-      "name": "transitland_html (waveCommonExtractGenericPortalHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cHealthTransportRunHTMLResult",
-        "wave2cHTExtractTransitlandHTML",
-        "wave2cHTExtractSPAGuardedHTML"
-      ],
-      "file": "internal/extract/wave_common_guards.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "transitland-gtfs",
-          "category": "public-records",
-          "routeIds": [
-            "transitland-gtfs"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).TableRows",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "formatDeclarativeGFMTable",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonExtractTableBlock",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": false,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "b90e960d29be3aa382eb100e1b5a2de70c02ec8ec06847eecb8dfdaf4f71b962",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "array-dedupe-merge",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
-      "id": "htmlMode:treasury_fiscal_html",
-      "mode": "treasury_fiscal_html",
-      "function": "wave2cMoneyRunGenericGovHTML",
-      "name": "treasury_fiscal_html (wave2cMoneyRunGenericGovHTML)",
-      "kind": "htmlMode",
-      "dispatcherChain": [
-        "executeDeclarativeHTMLRouteDeclHTMLWithOpts",
-        "wave2cMoneyRunHTML"
-      ],
-      "file": "internal/extract/wave2c_money.go",
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 1,
-      "adapters": [
-        {
-          "adapterId": "treasury-fiscal-data",
-          "category": "finance",
-          "routeIds": [
-            "treasury-fiscal-data"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(HTMLNode).DLMap",
-        "(HTMLNode).First",
-        "(HTMLNode).Select",
-        "(HTMLNode).Text",
-        "(lazyRegexp).MatchString",
-        "(lazyRegexp).get",
-        "ParseHTMLDoc",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "appendChildLinearDOM",
-        "asciiLowerExtractByte",
-        "asciiLowerExtractString",
-        "autoCloseImplicitOpenTagsDOM",
-        "buildBoundedDocumentDOM",
-        "collapseAndTrimWhitespaceDOM",
-        "collapseWhitespaceSchemaGo",
-        "computeRawNodeTextCachedDOM",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeHTMLEntitiesSafeDOM",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "extractCleanNodeTextDOM",
-        "extractMetaContentDeclHTML",
-        "hasMatchingAncestorDOM",
-        "indexFoldASCIIExtract",
-        "internLowerTagNameFullDocGo",
-        "isASCIIAlphaDOM",
-        "isASCIIOrUnicodeWhitespaceRuneDOM",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isInForeignContextDOM",
-        "isSimpleLeafTextElementDOM",
-        "isTagNameBoundaryDOM",
-        "leafTextContentDOM",
-        "matchesChainAtStepDOM",
-        "matchesCompoundDOM",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "parseHTMLTagAttrsGo",
-        "parseOpenTagAttribsDOM",
-        "parseSelectorDOM",
-        "parseSingleSelectorChainDOM",
-        "prevElementSiblingDOM",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "scanNextHTMLTagQuoteAwareGo",
-        "scanRawElementCloseDOM",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "sliceUTF8CleanBytesSchemaGo",
-        "splitSelectorGroupsDOM",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "stripNULAndZeroEntitiesDOM",
-        "stripTrailingColonsAndWhitespaceDOM",
-        "tryFindHTMLTagEndSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "walkSubtreeElementsDOM",
-        "wave2cMoneyBoolPtr",
-        "wave2cMoneyIntPtr",
-        "wave2cMoneySortedStringKeys",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dl"
-        ],
-        "cssSelectorsOrTags": [
-          "description",
-          "h1",
-          "og:description",
-          "og:title",
-          "title"
-        ],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": false,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": false,
-        "inputKind": "html"
-      },
-      "fixtures": [],
-      "astNormalizedHash": "c08655fd94a0a685ff3270fa3a570cf77ffb160698d47ca6d0e914363ef7b796",
-      "behavioralSignature": "htmlMode:html[dom]->title+meta+bullets+links+records",
-      "expressibility": "needs-primitive:html-table-kv",
-      "missingPrimitives": [
-        "currency-format",
-        "html-select-all",
-        "html-table-kv",
-        "negative-shell-guard"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
     },
     {
       "id": "htmlMode:twitch_kick_html",
@@ -85097,6 +82197,16 @@
       "universalEngine": false
     },
     {
+      "adapterId": "airnow",
+      "category": "research-health",
+      "twinRoutes": 1,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
       "adapterId": "algolia",
       "category": "developer",
       "twinRoutes": 1,
@@ -85318,6 +82428,16 @@
       "universalEngine": false
     },
     {
+      "adapterId": "cfpb-complaints",
+      "category": "finance",
+      "twinRoutes": 2,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
       "adapterId": "chairish-1stdibs",
       "category": "commerce-social",
       "twinRoutes": 0,
@@ -85354,6 +82474,16 @@
       "htmlRoutes": 1,
       "modes": [
         "dom"
+      ],
+      "universalEngine": false
+    },
+    {
+      "adapterId": "cms-data",
+      "category": "research-health",
+      "twinRoutes": 2,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
       ],
       "universalEngine": false
     },
@@ -85520,6 +82650,26 @@
       "universalEngine": false
     },
     {
+      "adapterId": "fdic-bankfind",
+      "category": "finance",
+      "twinRoutes": 3,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
+      "adapterId": "fec",
+      "category": "public-records",
+      "twinRoutes": 3,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
       "adapterId": "federal-register",
       "category": "public-records",
       "twinRoutes": 1,
@@ -85621,6 +82771,16 @@
       "universalEngine": false
     },
     {
+      "adapterId": "grants-gov",
+      "category": "public-records",
+      "twinRoutes": 2,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
       "adapterId": "greenhouse-lever-boards",
       "category": "jobs",
       "twinRoutes": 4,
@@ -85681,6 +82841,16 @@
       "universalEngine": false
     },
     {
+      "adapterId": "hrsa-samhsa-locator",
+      "category": "research-health",
+      "twinRoutes": 1,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
       "adapterId": "huggingface",
       "category": "genai",
       "twinRoutes": 4,
@@ -85697,6 +82867,16 @@
       "htmlRoutes": 0,
       "modes": [
         "json_dsl"
+      ],
+      "universalEngine": false
+    },
+    {
+      "adapterId": "irs-teos",
+      "category": "public-records",
+      "twinRoutes": 2,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
       ],
       "universalEngine": false
     },
@@ -85861,6 +83041,16 @@
       "universalEngine": false
     },
     {
+      "adapterId": "ncua-credit-unions",
+      "category": "finance",
+      "twinRoutes": 2,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
       "adapterId": "nhtsa-vpic-recalls",
       "category": "public-records",
       "twinRoutes": 3,
@@ -85877,6 +83067,16 @@
       "htmlRoutes": 0,
       "modes": [
         "json_dsl"
+      ],
+      "universalEngine": false
+    },
+    {
+      "adapterId": "noaa-ncei-cdo",
+      "category": "research-health",
+      "twinRoutes": 1,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
       ],
       "universalEngine": false
     },
@@ -86071,6 +83271,16 @@
       "universalEngine": true
     },
     {
+      "adapterId": "propublica-nonprofits",
+      "category": "public-records",
+      "twinRoutes": 2,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
       "adapterId": "pubchem",
       "category": "research-health",
       "twinRoutes": 1,
@@ -86186,6 +83396,16 @@
       "universalEngine": false
     },
     {
+      "adapterId": "sam-gov",
+      "category": "public-records",
+      "twinRoutes": 5,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
+    },
+    {
       "adapterId": "sap-rmk-jibe",
       "category": "jobs",
       "twinRoutes": 2,
@@ -86226,6 +83446,16 @@
         "dsl_v2"
       ],
       "universalEngine": true
+    },
+    {
+      "adapterId": "senate-lda",
+      "category": "public-records",
+      "twinRoutes": 2,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
+      ],
+      "universalEngine": false
     },
     {
       "adapterId": "shopify-filter-apps",
@@ -86334,6 +83564,16 @@
       "htmlRoutes": 1,
       "modes": [
         "dom"
+      ],
+      "universalEngine": false
+    },
+    {
+      "adapterId": "treasury-fiscal-data",
+      "category": "finance",
+      "twinRoutes": 2,
+      "htmlRoutes": 1,
+      "modes": [
+        "dsl_v2"
       ],
       "universalEngine": false
     },

@@ -19,14 +19,15 @@ NOAA Center for Operational Oceanographic Products and Services (CO-OPS) DataGet
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `noaa-tides-currents#twin-0` | hosts: `api.tidesandcurrents.noaa.gov`, equals: `/api/prod/datagetter` | `legacy/noaa_tides_json` ([wave2cScienceFormatNoaaTidesJSON](../../../wave2c_science.go#L730-L943)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
-| `twin` | `noaa-tides-currents#twin-1` | hosts: `api.tidesandcurrents.noaa.gov`, prefix: `/mdapi/prod/webapi/` | `legacy/noaa_tides_json` ([wave2cScienceFormatNoaaTidesJSON](../../../wave2c_science.go#L730-L943)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
-| `twin` | `noaa-tides-currents#twin-2` | hosts: `tidesandcurrents.noaa.gov`, equals: `/stationhome.html`, query: `id` | `legacy/noaa_tides_json` ([wave2cScienceFormatNoaaTidesJSON](../../../wave2c_science.go#L730-L943)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
-| `html` | `noaa-tides-currents` | hosts: `tidesandcurrents.noaa.gov` | `legacy/noaa_tides_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
+| `twin` | `noaa-tides-currents#twin-0` | hosts: `api.tidesandcurrents.noaa.gov`, equals: `/api/prod/datagetter` | `legacy/noaa_tides_json` ([wave2cScienceFormatNoaaTidesJSON](../../../wave2c_science.go#L733-L946)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
+| `twin` | `noaa-tides-currents#twin-1` | hosts: `api.tidesandcurrents.noaa.gov`, prefix: `/mdapi/prod/webapi/` | `legacy/noaa_tides_json` ([wave2cScienceFormatNoaaTidesJSON](../../../wave2c_science.go#L733-L946)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
+| `twin` | `noaa-tides-currents#twin-2` | hosts: `tidesandcurrents.noaa.gov`, equals: `/stationhome.html`, query: `id` | `legacy/noaa_tides_json` ([wave2cScienceFormatNoaaTidesJSON](../../../wave2c_science.go#L733-L946)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes. |
+| `html` | `noaa-tides-currents` | hosts: `tidesandcurrents.noaa.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- noaa-tides-currents

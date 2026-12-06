@@ -5,7 +5,7 @@ NOAA National Centers for Environmental Information CDO API v2 (token header) on
 
 - **ID:** `noaa-ncei-cdo`
 - **Category:** `research-health`
-- **Tier:** **Go-Backed**
+- **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `key`
 - **Domains:** `www.ncei.noaa.gov`, `ncei.noaa.gov`, `www.ncdc.noaa.gov`
 
@@ -19,13 +19,14 @@ NOAA National Centers for Environmental Information CDO API v2 (token header) on
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov`, prefix: `/cdo-web/api/v2/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `html` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov, www.ncdc.noaa.gov` | `legacy/noaa_ncei_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Held on Go: keyed NOAA NCEI CDO token API (NOAA_CDO_TOKEN) and unfixtured HTML fallback. |
+| `html` | `noaa-ncei-cdo` | hosts: `www.ncei.noaa.gov, ncei.noaa.gov, www.ncdc.noaa.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/data-observations.json`](./fixtures/data-observations.json)
 - [`fixtures/dataset-single.json`](./fixtures/dataset-single.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- noaa-ncei-cdo

@@ -18,9 +18,9 @@ Recreation Information Database (RIDB) v1 API (apikey header) with Recreation.go
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `recreation-gov-ridb#twin-0` | hosts: `ridb.recreation.gov`, prefix: `/api/v1/` | `legacy/ridb_json` ([wave2cScienceFormatRidbJSON](../../../wave2c_science.go#L2250-L2387)) | Migrate me: `needs-primitive:date-format` — Requires Recreation.gov RIDB API key and emits typed float64 coordinates across facilities/recareas; 1 route lacks fixture. |
-| `twin` | `recreation-gov-ridb#twin-1` | hosts: `www.recreation.gov, recreation.gov`, `/camping/campgrounds/{facilityId}` | `legacy/ridb_json` ([wave2cScienceFormatRidbJSON](../../../wave2c_science.go#L2250-L2387)) | Migrate me: `needs-primitive:date-format` — Requires Recreation.gov RIDB API key and emits typed float64 coordinates across facilities/recareas; 1 route lacks fixture. |
-| `html` | `recreation-gov-ridb` | hosts: `www.recreation.gov, recreation.gov` | `legacy/recreation_gov_html` ([wave2cScienceExtractRecreationGovHTML](../../../wave2c_science.go#L2955-L3063)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests RIDB v1 API twin); HTML facility fallback lacks dedicated HTML fixture. |
+| `twin` | `recreation-gov-ridb#twin-0` | hosts: `ridb.recreation.gov`, prefix: `/api/v1/` | `legacy/ridb_json` ([wave2cScienceFormatRidbJSON](../../../wave2c_science.go#L2253-L2390)) | Migrate me: `needs-primitive:date-format` — Requires Recreation.gov RIDB API key and emits typed float64 coordinates across facilities/recareas; 1 route lacks fixture. |
+| `twin` | `recreation-gov-ridb#twin-1` | hosts: `www.recreation.gov, recreation.gov`, `/camping/campgrounds/{facilityId}` | `legacy/ridb_json` ([wave2cScienceFormatRidbJSON](../../../wave2c_science.go#L2253-L2390)) | Migrate me: `needs-primitive:date-format` — Requires Recreation.gov RIDB API key and emits typed float64 coordinates across facilities/recareas; 1 route lacks fixture. |
+| `html` | `recreation-gov-ridb` | hosts: `www.recreation.gov, recreation.gov` | `legacy/recreation_gov_html` ([wave2cScienceExtractRecreationGovHTML](../../../wave2c_science.go#L2958-L3066)) | Migrate me: `needs-primitive:html-select-all` — Twin-primary adapter (default.json tests RIDB v1 API twin); HTML facility fallback lacks dedicated HTML fixture. |
 
 ## Fixtures & Testing
 

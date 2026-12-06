@@ -18,13 +18,14 @@ OpenStreetMap Nominatim geocoding and Overpass API JSON adapter enforcing strict
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `openstreetmap#twin-0` | prefix: `/search` \| prefix: `/reverse` \| prefix: `/lookup` | `legacy/openstreetmap_json` ([wave2cScienceFormatOpenStreetMapJSON](../../../wave2c_science.go#L2637-L2805)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed float64 lat/lon coordinates and OSM element tags across v0.6 element JSON and Nominatim; 1 route lacks fixture. |
-| `twin` | `openstreetmap#twin-1` | hosts: `overpass-api.de`, prefix: `/api/interpreter` | `legacy/openstreetmap_json` ([wave2cScienceFormatOpenStreetMapJSON](../../../wave2c_science.go#L2637-L2805)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed float64 lat/lon coordinates and OSM element tags across v0.6 element JSON and Nominatim; 1 route lacks fixture. |
-| `html` | `openstreetmap` | hosts: `www.openstreetmap.org, openstreetmap.org` | `legacy/openstreetmap_html` ([waveCommonExtractGenericPortalHTML](../../../wave_common_guards.go#L1945-L2005)) | Migrate me: `needs-primitive:html-table-kv` — Twin-primary adapter (default.json tests OSM v0.6 API twin); HTML element fallback lacks dedicated HTML fixture. |
+| `twin` | `openstreetmap#twin-0` | prefix: `/search` \| prefix: `/reverse` \| prefix: `/lookup` | `legacy/openstreetmap_json` ([wave2cScienceFormatOpenStreetMapJSON](../../../wave2c_science.go#L2640-L2808)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed float64 lat/lon coordinates and OSM element tags across v0.6 element JSON and Nominatim; 1 route lacks fixture. |
+| `twin` | `openstreetmap#twin-1` | hosts: `overpass-api.de`, prefix: `/api/interpreter` | `legacy/openstreetmap_json` ([wave2cScienceFormatOpenStreetMapJSON](../../../wave2c_science.go#L2640-L2808)) | Migrate me: `needs-primitive:multi-shape-dispatch` — Emits typed float64 lat/lon coordinates and OSM element tags across v0.6 element JSON and Nominatim; 1 route lacks fixture. |
+| `html` | `openstreetmap` | hosts: `www.openstreetmap.org, openstreetmap.org` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-page.json`](./fixtures/html-page.json)
 
 ```bash
 npm --prefix hub run adapter:test -- openstreetmap

@@ -83,6 +83,42 @@
     "ok": false
   },
   {
+    "fixture": "server-slug.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Notes MCP",
+      "markdown": "# Notes MCP\n\n| Server | Slug | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Notes MCP | example-notes | community (untrusted) | https://notes.example.com |",
+      "links": [
+        "https://notes.example.com/",
+        "https://server.example.com/notes/mcp"
+      ],
+      "records": [
+        {
+          "description": "Synthetic notes server.",
+          "directory": "smithery",
+          "homepage": "https://notes.example.com",
+          "qualifiedName": "example-notes",
+          "remotes": [
+            "https://server.example.com/notes/mcp"
+          ],
+          "source": "mcp-directories",
+          "title": "Notes MCP",
+          "trustTier": "community",
+          "untrusted": true
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "server-slug.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "servers-list.json",
     "case": "positive",
     "ok": true,

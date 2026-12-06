@@ -1,0 +1,19 @@
+{
+  "adapterId": "mcp-directories",
+  "mode": "twin",
+  "inputUrl": "https://smithery.ai/server/example-notes",
+  "expectedFetchUrl": "https://registry.smithery.ai/servers/example-notes",
+  "mockPayload": "{\"qualifiedName\":\"example-notes\",\"displayName\":\"Notes MCP\",\"description\":\"Synthetic notes server.\",\"homepage\":\"https://notes.example.com\",\"remote\":true,\"connections\":[{\"type\":\"http\",\"deploymentUrl\":\"https://server.example.com/notes/mcp\"},{\"type\":\"stdio\"}]}",
+  "expectTitleIncludes": "Notes MCP",
+  "expectMarkdownIncludes": [
+    "example-notes",
+    "community (untrusted)"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"not found\"}"
+    }
+  ]
+}

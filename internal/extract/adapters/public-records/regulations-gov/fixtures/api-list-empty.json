@@ -1,0 +1,11 @@
+{
+  "adapterId": "regulations-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.regulations.gov/v4/comments?filter%5BcommentOnId%5D=09000064856107a5",
+  "expectedFetchUrl": "https://api.regulations.gov/v4/comments?filter%5BcommentOnId%5D=09000064856107a5",
+  "mockPayload": "{\"data\": [], \"meta\": {\"totalElements\": -5}}",
+  "expectTitleIncludes": "Regulations.gov Search Results",
+  "expectMarkdownIncludes": [
+    "No rulemaking records matched."
+  ]
+}

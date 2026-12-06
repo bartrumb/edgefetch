@@ -191,7 +191,7 @@ func IsWave3ScholarlyJSONMode(mode string) bool {
 	case "semantic_scholar_json",
 		"unpaywall_json",
 		"core_ac_json",
-		"orcid_json",
+		"orcid_json", // runs the orcid adapter's dslV2 route (DSL v2 batch 17)
 		"ror_json",
 		"nasa_ads_json",
 		"nih_reporter_json",
@@ -336,6 +336,11 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 		// manifests that still say `uses: legacy/nsf_awards_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("nsf-awards", trimmed, origURL)
 	}
+	if mode == "orcid_json" {
+		// Migrated to the orcid adapter's dslV2 spec (DSL v2 batch 17); the mode name stays for packs and manifests
+		// that still say `uses: legacy/orcid_json`.
+		return formatAdapterDSLV2CompanionJSON("orcid", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -350,8 +355,6 @@ func FormatWave3ScholarlyJSONDoc(mode string, raw []byte, params map[string]stri
 		doc, handled = wave3ScholarlyFormatUnpaywallJSON(parsed, origURL)
 	case "core_ac_json":
 		doc, handled = wave3ScholarlyFormatCoreACJSON(parsed, origURL)
-	case "orcid_json":
-		doc, handled = wave3ScholarlyFormatORCIDJSON(parsed, origURL)
 	case "ror_json":
 		doc, handled = wave3ScholarlyFormatRORJSON(parsed, origURL)
 	case "nasa_ads_json":
@@ -1460,172 +1463,6 @@ func wave3ScholarlyFormatCoreACJSON(parsed any, origURL string) (*DeclarativeFor
 		Records:       []map[string]any{rec},
 		Total:         wave3ScholarlyIntPtr(1),
 		Returned:      wave3ScholarlyIntPtr(1),
-	}, true
-}
-
-// ── #304 ORCID JSON ─────────────────────────────────────────────────────────────────────────────
-
-func wave3ScholarlyFormatORCIDJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(m, &wave3ScholarlyJSONErrOpts) {
-		return nil, false
-	}
-
-	orcidID := wave3ScholarlyNormalizeORCID(wave3ScholarlyFirstNonEmpty(
-		wave3ScholarlyStringVal(wave3ScholarlyValAt(m, "orcid-identifier", "path")),
-		wave3ScholarlyStringVal(wave3ScholarlyValAt(m, "orcid-identifier", "uri")),
-	))
-	person := wave3ScholarlyMapAt(m, "person")
-	if person == nil && m["name"] != nil {
-		person = m
-	}
-	if orcidID == "" && person == nil {
-		return nil, false
-	}
-
-	creditName := wave3ScholarlyPlain(wave3ScholarlyValAt(person, "name", "credit-name", "value"), 140)
-	given := wave3ScholarlyPlain(wave3ScholarlyValAt(person, "name", "given-names", "value"), 100)
-	family := wave3ScholarlyPlain(wave3ScholarlyValAt(person, "name", "family-name", "value"), 100)
-	fullName := creditName
-	if fullName == "" {
-		fullName = strings.TrimSpace(given + " " + family)
-	}
-	if fullName == "" && orcidID == "" {
-		return nil, false
-	}
-	if fullName == "" {
-		fullName = "ORCID " + orcidID
-	}
-
-	bio := wave3ScholarlyPlain(wave3ScholarlyValAt(person, "biography", "content"), 2000)
-
-	var links []string
-	seen := make(map[string]bool)
-	profileURL := ""
-	if orcidID != "" {
-		profileURL = "https://orcid.org/" + orcidID
-		wave3ScholarlyAddLink(&links, seen, profileURL, origURL)
-	}
-	if ruArr, okRU := wave3ScholarlyValAt(person, "researcher-urls", "researcher-url").([]any); okRU {
-		for _, rv := range ruArr {
-			if rm, okRM := rv.(map[string]any); okRM {
-				wave3ScholarlyAddLink(&links, seen, wave3ScholarlyStringVal(wave3ScholarlyValAt(rm, "url", "value")), origURL)
-			}
-		}
-	}
-
-	var empRows [][]string
-	if affGroups, okEG := wave3ScholarlyValAt(m, "activities-summary", "employments", "affiliation-group").([]any); okEG {
-		for _, ag := range affGroups {
-			if len(empRows) >= 10 {
-				break
-			}
-			agMap, okAG := ag.(map[string]any)
-			if !okAG {
-				continue
-			}
-			sums, _ := agMap["summaries"].([]any)
-			for _, sv := range sums {
-				sm, okSM := sv.(map[string]any)
-				if !okSM {
-					continue
-				}
-				es := wave3ScholarlyMapAt(sm, "employment-summary")
-				if es == nil {
-					continue
-				}
-				org := wave3ScholarlyPlain(wave3ScholarlyValAt(es, "organization", "name"), 140)
-				role := wave3ScholarlyPlain(es["role-title"], 120)
-				startY := wave3ScholarlyPlain(wave3ScholarlyValAt(es, "start-date", "year", "value"), 8)
-				endY := wave3ScholarlyPlain(wave3ScholarlyValAt(es, "end-date", "year", "value"), 8)
-				if org != "" {
-					empRows = append(empRows, []string{org, role, startY, endY})
-				}
-			}
-		}
-	}
-
-	var workRows [][]string
-	if wGroups, okWG := wave3ScholarlyValAt(m, "activities-summary", "works", "group").([]any); okWG {
-		for _, wg := range wGroups {
-			if len(workRows) >= 15 {
-				break
-			}
-			wgMap, okWGM := wg.(map[string]any)
-			if !okWGM {
-				continue
-			}
-			wSums, _ := wgMap["work-summary"].([]any)
-			if len(wSums) == 0 {
-				continue
-			}
-			ws, okWS := wSums[0].(map[string]any)
-			if !okWS {
-				continue
-			}
-			wt := wave3ScholarlyPlain(wave3ScholarlyValAt(ws, "title", "title", "value"), 200)
-			if wt == "" {
-				continue
-			}
-			wType := wave3ScholarlyPlain(ws["type"], 40)
-			wYear := wave3ScholarlyPlain(wave3ScholarlyValAt(ws, "publication-date", "year", "value"), 8)
-			workRows = append(workRows, []string{wt, wType, wYear})
-		}
-	}
-
-	var bullets []string
-	if orcidID != "" {
-		bullets = append(bullets, "- **ORCID**: `"+orcidID+"`")
-	}
-	if profileURL != "" {
-		bullets = append(bullets, "- **Profile**: "+profileURL)
-	}
-	if len(empRows) > 0 {
-		bullets = append(bullets, "- **Employments**: "+strconv.Itoa(len(empRows)))
-	}
-	if len(workRows) > 0 {
-		bullets = append(bullets, "- **Works Listed**: "+strconv.Itoa(len(workRows)))
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(fullName)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if bio != "" {
-		blocks = append(blocks, "## Biography\n\n"+bio)
-	}
-	if len(empRows) > 0 {
-		blocks = append(blocks, "## Employments\n\n"+formatDeclarativeGFMTable([]string{"Organization", "Role", "Start", "End"}, empRows))
-	}
-	if len(workRows) > 0 {
-		blocks = append(blocks, "## Works\n\n"+formatDeclarativeGFMTable([]string{"Title", "Type", "Year"}, workRows))
-	}
-
-	rec := map[string]any{
-		"source": "orcid",
-		"name":   fullName,
-	}
-	if orcidID != "" {
-		rec["orcid"] = orcidID
-	}
-	if profileURL != "" {
-		rec["url"] = profileURL
-	}
-	if bio != "" {
-		rec["biography"] = bio
-	}
-
-	desc := bio
-	desc = wave3ScholarlyTruncateDesc(desc)
-	return &DeclarativeFormattedDoc{
-		Title:       fullName,
-		Description: desc,
-		Author:      fullName,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     []map[string]any{rec},
-		Total:       wave3ScholarlyIntPtr(1),
-		Returned:    wave3ScholarlyIntPtr(1),
 	}, true
 }
 

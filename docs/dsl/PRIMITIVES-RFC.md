@@ -1300,6 +1300,28 @@ Throwaway differential (not committed), 20,000 synthetic payloads per entry poin
 - **(b) Vote counts ≥ 2^63** (1,344): the record field is omitted. Legacy converted the float with `int(...)`, which is implementation-defined in Go and printed `-9223372036854775808`.
 - **(c) A table cell containing `](` followed by a later `&` in the same row** (≈0.1%, 4–27 per run): the Stage 3 link neutralizer rewrites the rest of the row to `](#)`. Legacy left the text raw. Cell-level escaping to avoid it raised mismatches elsewhere, so it is accepted as a safety-direction difference.
 
+### Batch 17: remaining batch-15 JSON targets
+
+Batch 17 works through the JSON twins batch 15 left on Go, one route family per commit. The GTIN-identity routes that call `NormalizeStrictGTIN` (`wikidata_gtin_sparql_json`, `upcitemdb_json`, `barcodelookup_json`) are out of scope: GTIN validators stay shape-only, so they are not rewritten onto `checkDigit`.
+
+**Migrated: `orcid_json`.** Both `research-health/orcid` twin routes (`pub.orcid.org/v3.0/{id}/record|person` and `orcid.org/{id}`) run one pure-data `dsl: 2` spec, duplicated per route. No primitive was added or extended. Legacy goldens were committed first (four synthetic fixtures: rich record, given/family name with more than 10 employments and 15 works, a root-level `/person` payload, an identifier-only record); `TestDSLV2MigrationGolden` is byte-identical on all four. The legacy mode name stays compiled in and dispatches to the route; `wave3ScholarlyFormatORCIDJSON` is deleted. Distinct Go entry points: 469 → 468; pure-data share 44.69% of 1,121 routes (ratchet 44.5 → 44.6).
+
+How the legacy logic maps onto existing primitives:
+
+- **ORCID normalization** (`https://orcid.org/` prefix, slashes, upper case, `0000-dddd-dddd-dddX` shape) is a `regex` replace chain plus a `when … matches … else ""` step. The host prefix is written with explicit case classes (`[iI\x{130}]`) so it folds exactly like Go `strings.ToLower`.
+- **"`person` if it is an object, else the root if it has a `name`"** is two selector vars (`P3` `fieldTypes: [object]` with `not`), and every name/biography var reads both paths and picks with `when var … then … else`.
+- **Employment rows** are a collection that unnests `affiliation-group[].summaries[]` and keeps the parent `summaries` value, so a group whose `summaries` is not an array is dropped as legacy did.
+- **Counts** (`Employments`, `Works Listed`) come from capped `each` vars (`limit: 10` / `15`) split and counted, so they agree with the table rows.
+- **Description** is the biography cut at 260 UTF-16 units (`sliceMax`) with `...` appended only when it was cut.
+- **Researcher URLs** are `[*]` fan-out vars so `linksVars` splits them; numbers and booleans are stringified (`raw_scalar`) because legacy did.
+
+Throwaway differential (not committed): 20,000 synthetic payloads across the three entry points (record, `orcid.org`, `/person`), with dangerous schemes, entities, brackets, pipes, astral and confusable characters, non-object `person` / `summaries`, scalar URL values and over-long fields. 614 mismatches (3.1%), all in these classes:
+
+- **(a) Dangerous-scheme values** (≈260): a `javascript:` name or biography is dropped by the Stage 3 invariants (the whole document when it is the title). Batch 15 class.
+- **(b) Entity in the H1** (350): legacy wrote `# ` + the plain-field name, which keeps `>` escaped as `&gt;`; the DSL heading is the sanitized title, which decodes it. Both render as `>`. This is the "escaped `>`" class noted earlier for table cells, applied to the heading.
+- **(c) Employment cap granularity** (not hit by the generator; pinned by a hand case): legacy checks its 10-row cap per affiliation group, so a group with several summaries crossing the cap can emit up to 9 + group-size rows. The DSL emits exactly 10. Real ORCID groups almost always hold one summary.
+- Residual link canonicalization (`SanitizeSchemaHTTPSURL` lower-cases hosts and percent-encodes) and UTF-16 vs rune truncation of astral characters in cells are the batch 15 classes; the generator did not produce a case.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

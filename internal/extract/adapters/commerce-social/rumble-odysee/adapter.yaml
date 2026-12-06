@@ -64,7 +64,44 @@ dslV2:
   - when:
       condition: {field: result.items, op: lenGte, num: 1, fieldTypes: [array]}
     extract:
-      guard: {fallbackUnlessVars: [anyItem]}
+      guard:
+        rejectWhen:
+        - any:
+          - {field: error, op: truthy, fieldTypes: [string, bool]}
+          - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errors, op: truthy, fieldTypes: [string, bool]}
+          - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+          - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: fault, op: truthy, fieldTypes: [string, bool]}
+          - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: exception, op: truthy, fieldTypes: [string, bool]}
+          - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: error_code, op: gte, num: 400}
+          - {field: statusCode, op: gte, num: 400}
+          - {field: status_code, op: gte, num: 400}
+          - {field: HTTP_status_code, op: gte, num: 400}
+          - {field: status-code, op: gte, num: 400}
+          - {field: status, op: gte, num: 400}
+          - {field: code, op: gte, num: 400}
+          - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+          - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+          - {field: data.status, op: gte, num: 400}
+        fallbackUnlessVars: [anyItem]
       vars:
         anyItem:
           paths: [result.items]
@@ -117,12 +154,49 @@ dslV2:
             url: '{url}'
         pagination: {totalVar: nItems}
       fallback:
-        source: {kind: json}
+        # Variants-only (no `source`), so an unmatched shape still reaches this spec's oEmbed `fallback`.
         variants:
         - when:
             condition: {field: result.value, op: lenGte, num: 0, fieldTypes: [object]}
           extract:
-            guard: {fallbackUnlessVars: [vTitle]}
+            guard:
+              rejectWhen:
+              - any:
+                - {field: error, op: truthy, fieldTypes: [string, bool]}
+                - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: errors, op: truthy, fieldTypes: [string, bool]}
+                - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+                - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+                - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+                - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+                - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+                - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+                - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - any:
+                - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+                - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: fault, op: truthy, fieldTypes: [string, bool]}
+                - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - {field: exception, op: truthy, fieldTypes: [string, bool]}
+                - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - any:
+                - {field: error_code, op: gte, num: 400}
+                - {field: statusCode, op: gte, num: 400}
+                - {field: status_code, op: gte, num: 400}
+                - {field: HTTP_status_code, op: gte, num: 400}
+                - {field: status-code, op: gte, num: 400}
+                - {field: status, op: gte, num: 400}
+                - {field: code, op: gte, num: 400}
+                - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+                - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+                - {field: data.status, op: gte, num: 400}
+              fallbackUnlessVars: [vTitle]
             source: {kind: json}
             vars:
               vTitle: {paths: [result.value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
@@ -148,7 +222,44 @@ dslV2:
               pagination: {defaultTotal: 1}
             fallback:
               source: {kind: json}
-              guard: {requireVars: [oTitle]}
+              guard:
+                rejectWhen:
+                - any:
+                  - {field: error, op: truthy, fieldTypes: [string, bool]}
+                  - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: errors, op: truthy, fieldTypes: [string, bool]}
+                  - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+                  - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+                  - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+                  - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+                  - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+                  - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+                  - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - any:
+                  - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+                  - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: fault, op: truthy, fieldTypes: [string, bool]}
+                  - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+                  - {field: exception, op: truthy, fieldTypes: [string, bool]}
+                  - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+                - any:
+                  - {field: error_code, op: gte, num: 400}
+                  - {field: statusCode, op: gte, num: 400}
+                  - {field: status_code, op: gte, num: 400}
+                  - {field: HTTP_status_code, op: gte, num: 400}
+                  - {field: status-code, op: gte, num: 400}
+                  - {field: status, op: gte, num: 400}
+                  - {field: code, op: gte, num: 400}
+                  - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+                  - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+                  - {field: data.status, op: gte, num: 400}
+                requireVars: [oTitle]
               vars:
                 oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
                 oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
@@ -174,7 +285,44 @@ dslV2:
 
         fallback:
           source: {kind: json}
-          guard: {requireVars: [oTitle]}
+          guard:
+            rejectWhen:
+            - any:
+              - {field: error, op: truthy, fieldTypes: [string, bool]}
+              - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: errors, op: truthy, fieldTypes: [string, bool]}
+              - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+              - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+              - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+              - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+              - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+              - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+              - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - any:
+              - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+              - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: fault, op: truthy, fieldTypes: [string, bool]}
+              - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+              - {field: exception, op: truthy, fieldTypes: [string, bool]}
+              - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - any:
+              - {field: error_code, op: gte, num: 400}
+              - {field: statusCode, op: gte, num: 400}
+              - {field: status_code, op: gte, num: 400}
+              - {field: HTTP_status_code, op: gte, num: 400}
+              - {field: status-code, op: gte, num: 400}
+              - {field: status, op: gte, num: 400}
+              - {field: code, op: gte, num: 400}
+              - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+              - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+              - {field: data.status, op: gte, num: 400}
+            requireVars: [oTitle]
           vars:
             oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
             oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
@@ -201,7 +349,44 @@ dslV2:
   - when:
       condition: {field: result.value, op: lenGte, num: 0, fieldTypes: [object]}
     extract:
-      guard: {fallbackUnlessVars: [vTitle]}
+      guard:
+        rejectWhen:
+        - any:
+          - {field: error, op: truthy, fieldTypes: [string, bool]}
+          - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errors, op: truthy, fieldTypes: [string, bool]}
+          - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+          - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: fault, op: truthy, fieldTypes: [string, bool]}
+          - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: exception, op: truthy, fieldTypes: [string, bool]}
+          - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: error_code, op: gte, num: 400}
+          - {field: statusCode, op: gte, num: 400}
+          - {field: status_code, op: gte, num: 400}
+          - {field: HTTP_status_code, op: gte, num: 400}
+          - {field: status-code, op: gte, num: 400}
+          - {field: status, op: gte, num: 400}
+          - {field: code, op: gte, num: 400}
+          - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+          - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+          - {field: data.status, op: gte, num: 400}
+        fallbackUnlessVars: [vTitle]
       source: {kind: json}
       vars:
         vTitle: {paths: [result.value.title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
@@ -227,7 +412,44 @@ dslV2:
         pagination: {defaultTotal: 1}
       fallback:
         source: {kind: json}
-        guard: {requireVars: [oTitle]}
+        guard:
+          rejectWhen:
+          - any:
+            - {field: error, op: truthy, fieldTypes: [string, bool]}
+            - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errors, op: truthy, fieldTypes: [string, bool]}
+            - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+            - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+            - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+            - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+            - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+            - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+            - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - any:
+            - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+            - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: fault, op: truthy, fieldTypes: [string, bool]}
+            - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: exception, op: truthy, fieldTypes: [string, bool]}
+            - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - any:
+            - {field: error_code, op: gte, num: 400}
+            - {field: statusCode, op: gte, num: 400}
+            - {field: status_code, op: gte, num: 400}
+            - {field: HTTP_status_code, op: gte, num: 400}
+            - {field: status-code, op: gte, num: 400}
+            - {field: status, op: gte, num: 400}
+            - {field: code, op: gte, num: 400}
+            - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+            - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+            - {field: data.status, op: gte, num: 400}
+          requireVars: [oTitle]
         vars:
           oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
           oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
@@ -255,7 +477,44 @@ dslV2:
       condition: {field: title, op: lenGte, num: 0, fieldTypes: [string, number, bool]}
     extract:
       source: {kind: json}
-      guard: {requireVars: [oTitle]}
+      guard:
+        rejectWhen:
+        - any:
+          - {field: error, op: truthy, fieldTypes: [string, bool]}
+          - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errors, op: truthy, fieldTypes: [string, bool]}
+          - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+          - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: fault, op: truthy, fieldTypes: [string, bool]}
+          - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: exception, op: truthy, fieldTypes: [string, bool]}
+          - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: error_code, op: gte, num: 400}
+          - {field: statusCode, op: gte, num: 400}
+          - {field: status_code, op: gte, num: 400}
+          - {field: HTTP_status_code, op: gte, num: 400}
+          - {field: status-code, op: gte, num: 400}
+          - {field: status, op: gte, num: 400}
+          - {field: code, op: gte, num: 400}
+          - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+          - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+          - {field: data.status, op: gte, num: 400}
+        requireVars: [oTitle]
       vars:
         oTitle: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 280}]}
         oAuthor: {paths: [author_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}

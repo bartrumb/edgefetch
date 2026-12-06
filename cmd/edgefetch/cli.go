@@ -26,8 +26,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
-	"github.com/bartrumb/edgefetch/v2/internal/socks5"
 	"github.com/bartrumb/edgefetch/v2/internal/priv"
+	"github.com/bartrumb/edgefetch/v2/internal/socks5"
 )
 
 type cliDeps struct {

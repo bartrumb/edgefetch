@@ -517,7 +517,7 @@ func TestCLIAdapterWhere(t *testing.T) {
 	errBuf.Reset()
 	codeJSON := runOneShotCLI(
 		context.Background(),
-		[]string{"adapter-where", "--json", "--repo-root=" + repoRoot, "congress_gov_json"},
+		[]string{"adapter-where", "--json", "--repo-root=" + repoRoot, "ecfr_api_json"},
 		&out,
 		&errBuf,
 		cliDeps{},

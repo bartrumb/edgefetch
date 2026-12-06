@@ -855,7 +855,7 @@ collections:
 - **Validation:** `keys` and `itemKeys` are required, and `findArray` cannot be combined with another collection source.
 - **Why:** staffing and SMB ATS APIs nest the same row array under different envelopes.
 
-**Migrated with P19–P22:** `neogov_json`, `bullhorn_joborder_json`, `staffing_ats_json`, `manatal_jobs_json` (2 routes) and `smb_ats_json`. The wave2d jobs JSON routes (`paycom_json` ×2, `adp_wfn_json`, `eightfold_job_json` ×2, `eightfold_board_json` ×3) moved in the same batch with existing primitives. `usajobs_html` and `enterprise_ats_full_html` needed JobPosting JSON-LD normalization (including `baseSalary` formatting), SPA-shell checks and a balanced JavaScript-object reader for Phenom's `phApp.ddo`. `usajobs_html` moved with P25–P30. `enterprise_ats_full_html` still runs in Go (see P25–P30).
+**Migrated with P19–P22:** `neogov_json`, `bullhorn_joborder_json`, `staffing_ats_json`, `manatal_jobs_json` (2 routes) and `smb_ats_json`. The wave2d jobs JSON routes (`paycom_json` ×2, `adp_wfn_json`, `eightfold_job_json` ×2, `eightfold_board_json` ×3) moved in the same batch with existing primitives. `usajobs_html` and `enterprise_ats_full_html` needed JobPosting JSON-LD normalization (including `baseSalary` formatting), SPA-shell checks and a balanced JavaScript-object reader for Phenom's `phApp.ddo`. `usajobs_html` moved with P25–P30, and `enterprise_ats_full_html` with P31–P34.
 
 ### P23–P24. Generic government and portal HTML: `autoColumns.from: headerRow`, `objectEntries.valueField`
 
@@ -1010,14 +1010,95 @@ Remaining differences (the DSL is stricter, or the case is negligible):
 - The description tag probe looks only at the first 60,000 characters.
 - The `JobPosting` token check folds case with RE2 `(?i)`, so it also matches `ſ` (U+017F).
 
-**Not migrated: `enterprise_ats_full_html`.** Its `phApp.ddo` levels can use P26. Its Avature and generic levels still need more:
-- per-candidate rich text over a document-ordered selector group, with legacy's plain-text fallback;
-- the page-title splitter (`\s*\|\s*|\s+[-–—]\s+`, 6 parts, with brand exclusions);
-- integer coercion of `totalHits`;
-- generic-title blanking of the result.
+### P31–P34. Rich text, page-title splitting and integer coercion: `cssRichText`, `keepEmpty`, `regexSplit`, `toInt`
 
-It stays in Go until those land.
+These close the last gaps of `enterprise_ats_full_html`. Go (`TestDSLV2RichTextSplitPrimitivesValidation`) and the hub (`adapter-dsl-rich-text-split-primitives.test.ts`) run the same case table, `internal/extract/dsl/testdata/rich_text_split_primitives_validation_cases.json`. Runtime and adversarial tests are in `rich_text_split_primitives_test.go`; fuzz targets in `fuzz_rich_text_split_test.go`.
 
+#### P31. `cssRichText` field reader
+
+```yaml
+selectAll:
+  arts: { css: "article.article--details, main, article", maxItems: 4, fields: { b: { cssRichText: { maxChars: 16000 } } } }
+```
+
+- **Behaviour:** reads one element's inner HTML, trimmed. With `selector` `""` or `:scope` that is the matched element; otherwise it is the first matching descendant. When the HTML holds a tag (`<` followed by an ASCII letter, `!` or `/`), the result is the no-images HTML-to-Markdown conversion: the P29 converter with the scraped-Markdown sanitizer, cut at `maxChars` UTF-16 code units. When there is no tag, or the Markdown is blank, the result is the `plainField` text capped at `maxChars` runes. This is legacy `wave2dJobsRichText` applied per candidate element. A selector group in document order can therefore pick "the first candidate whose rich text is at least N bytes" with an ordinary `each` over the list.
+- **Bounds:**
+  - `maxChars` is 1–32000.
+  - A `selectAll` entry with a `cssRichText` field needs `maxItems` 1–8, so one selector group costs at most 8 conversions.
+  - The inner HTML is cut at 512 KiB (on a UTF-8 boundary) before conversion.
+  - `selector` is at most 256 characters, with no surrounding whitespace.
+  - The field cannot also use `cssText`, `cssAttr`, `cssAllText`, `cssHtmlToMd` or `stripTags`.
+- **Fuzz:** `FuzzDSLRichText` checks for no panic, deterministic output, every value within `maxChars`, converter input within 512 KiB, at most `maxItems` conversions, and a 10 s hard bound per read. `TestCSSRichTextInputCapAndLinearTime` feeds two 1.4 MB articles.
+
+#### P32. `selectAll.keepEmpty`
+
+- **Behaviour:** a matched element whose fields all read empty is kept, as an object of empty strings, instead of dropped. `lenOf` then counts every match. Legacy `doc.First("main")` picks the first `<main>` even when it is empty, and then fails; without `keepEmpty`, the DSL would skip to the next non-empty one.
+- **Validation:** a boolean. It never adds elements beyond `maxItems` (fuzzed together with P31).
+
+#### P33. `regexSplit`
+
+```yaml
+ptSplit:
+  regexSplit: { template: "{ptOk}", pattern: '\s*\|\s*|\s+[-\x{2013}\x{2014}]\s+', limit: 6 }
+  each: { coalesceVars: [ pOk ] }
+  eachVars: { p: { paths: [ _value ], steps: [ { op: trim } ] } }
+```
+
+- **Behaviour:** expands `template` and splits it on the RE2 separator `pattern`, exactly as Go's `regexp.Split(s, limit)` does: the last part keeps the unsplit rest. The parts become the element list of `each`, with each part as `_value`. With no `join`, `each` returns the first non-empty element. That reproduces legacy `wave2dJobsCleanPageTitle`: the first of at most 6 separator-split parts that is not blank, generic or a job-board brand.
+- **Bounds:**
+  - `template` is non-blank and at most 512 bytes.
+  - The expanded input is at most 64 KiB; a longer one splits into nothing.
+  - `pattern` is 1–512 bytes, compiles as RE2 and must not match the empty string.
+  - `limit` is 1–64.
+  - It requires `each`, and cannot be combined with `paths`, `embeddedPaths`, `jsonLdPaths`, `template`, `literal`, `lenOf` or `coalesceVars`.
+  - RE2 is linear, so one split is O(input).
+- **Fuzz:** `FuzzDSLRegexSplit` checks that rejected patterns never run, that there are at most `min(limit, 64)` parts, that every part is a substring of the input and the first is a prefix, and a 5 s hard bound.
+
+#### P34. `toInt` step
+
+- **Behaviour:**
+  - `mode: strict` (the default) is `strconv.ParseInt(trimmed, 10, 64)`: an optional sign and ASCII digits.
+  - `mode: truncate` also accepts a finite float inside the int64 range and truncates it toward zero.
+  - Anything else reads `""`.
+  - Legacy `wave2dJobsIntFromAny` reads a JSON number through `Int64` then `Float64` (truncate), and a string through `Atoi` (strict). The route therefore reads `totalHits` with `pathTypes: [number]` + `truncate` and with `pathTypes: [string]` + `strict`.
+- **Bounds:** inputs over 4096 bytes read `""`. `ParseFloat` also reads Go numeric-literal forms (`1_000`, `0x1p4`), which a JSON number never holds.
+- **Fuzz:** `FuzzDSLToInt` checks that the output is `""` or canonical base-10, that a strict result equals the truncate result, and that a truncate result stays within 1 of the parsed float.
+
+#### Generic-title blanking (no new primitive)
+
+When the page title is unusable, legacy builds a listing titled "Open Positions", and `Wave2dJobsRunHTML` then blanks any generic result title. The route expresses both with existing pieces:
+- The Markdown heading uses `ltH: { coalesceVars: [lt, ltDef] }`, where `ltDef` is the literal.
+- `emit.titleTemplate: "{lt}"` with `allowEmptyTitle: true` leaves the result title empty.
+- The generic check is the usual P2/P3 `when` pair: `matches` for the loading-style titles and `in` over the generic list.
+
+#### Hub nesting cap
+
+The hub manifest compiler allowed `fallback` / `variants` nesting only to depth 2, while the Go validator (`validateDSLV2SpecGo`) and executor allow depth 4. The hub now also allows 4 (`DSL_V2_MAX_NESTING_DEPTH`), and the shared test checks that value against the Go error message.
+
+**Migrated with P31–P34:** `enterprise_ats_full_html`. Its four-level chain is:
+1. JobPosting JSON-LD (the `usajobs` level-1 rules), else the Phenom `phApp.ddo` jobDetail. Both build the same posting, so they share one level. Every rendered field is a `coalesceVars` of two values: a JSON-LD value gated on a usable JSON-LD title, and a ddo value gated on its absence.
+2. The `phApp.ddo` eagerLoadRefineSearch board, with `toInt` totals and offset pagination (`pageSize: 25`).
+3. On a non-SPA page, the Avature JobDetail: title plus fields, or a `cssRichText` body of at least 50 bytes. Failing that, the Cornerstone / generic first usable heading over the first `<main>` (else `<article>`).
+4. The Avature board anchors.
+
+The legacy mode name stays compiled in. `Wave2dJobsRunHTML` keeps its structural preamble and dispatches to the route. Two engine limits shaped the YAML:
+- The Go YAML parser's nesting cap: the SPA condition is split into helper vars.
+- The pack scanner's 2048-byte literal budget per manifest, shared with the Eightfold API routes: single-placeholder alias vars are written as `coalesceVars: [x]` rather than `template: "{x}"`. At runtime the two behave the same.
+
+Parity was checked two ways:
+- **Golden fixtures:** byte-identical on all 19 (13 HTML).
+- **Differential test:** 60,000 synthetic pages covering JSON-LD, ddo detail and board shapes, typed and string totals, dates, Avature fields, anchors, SPA shells, error titles, brands and non-ASCII text. A second run used 20,000 pages that always carry both JSON-LD and a ddo jobDetail. Each run had one mismatch, and both are the first remaining difference below.
+
+Remaining differences (in each case the DSL is stricter, or the effect is negligible):
+- **Interior Unicode spaces in error titles:** legacy collapses only ASCII whitespace before its error-title regexes, and RE2 `\s` is ASCII-only. So `Error – Engineer` is not an error title there. The DSL's DOM text reader collapses Unicode spaces first, so the route rejects such a page. The `usajobs` route behaves the same way.
+- **Document size:** legacy parses at most 512 KiB of the document and cuts the raw body at 2 MiB; the route reads up to `MaxHTMLBytes`.
+- **Large totals:** pagination caps totals at 2³¹−1. `toInt` reads `""` for a float outside the int64 range, where legacy's `int(f)` is implementation-defined; both then fall back to the jobs count.
+- **`jsObjects` caps:** the depth and array caps reject objects legacy would decode (P26).
+- **Case folding:** RE2 `(?i)` also folds `ſ` (U+017F) and `K` (U+212A) in the brand and generic checks.
+- **Entities:** hrefs with double-encoded entities (`&amp;amp;`) can decode differently.
+- **Conversion count:** level 3 may run up to 6 rich-text conversions where legacy runs 1–5. This affects cost only; the output is the same.
+
+Follow-up: the `usajobs` level-1 JSON-LD vars lack scalar `pathTypes`, so the DSL reads an array-valued `title` or `name` where legacy reads `""`. This route adds `pathTypes: [string, number, bool]` to its copy; the `usajobs` route is unchanged here.
 
 ---
 

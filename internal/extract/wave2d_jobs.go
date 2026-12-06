@@ -145,11 +145,12 @@ func FormatWave2dJobsJSONMode(mode string, raw []byte, params map[string]string,
 	return string(encoded), true
 }
 
-// wave2dJobsDSLV2HTMLModes maps the HTML modes migrated to their adapter's `mode: dsl_v2` htmlRoute (DSL v2 batch
-// 11). The names stay valid modes so packs and older manifests that still say `uses: legacy/<mode>` keep loading;
+// wave2dJobsDSLV2HTMLModes maps the HTML modes migrated to their adapter's `mode: dsl_v2` htmlRoute (DSL v2
+// batches 11-12). The names stay valid modes so packs and older manifests that still say `uses: legacy/<mode>` keep loading;
 // Wave2dJobsRunHTML keeps the structural preamble (a markup body that is not JSON) and then runs the route.
 var wave2dJobsDSLV2HTMLModes = map[string]string{
-	"usajobs_html": "usajobs",
+	"usajobs_html":             "usajobs",
+	"enterprise_ats_full_html": "enterprise-ats-full",
 }
 
 // IsWave2dJobsHTMLMode reports whether mode is handled by Category S US Jobs HTML extractors (#163-#168).
@@ -194,8 +195,6 @@ func Wave2dJobsRunHTML(mode string, rawHTML string, baseURL string, extractorID 
 		res = wave2dJobsExtractMidmarketHTML(rawHTML, baseURL, extractorID)
 	case "hourly_smb_ats_html":
 		res = wave2dJobsExtractHourlySMBHTML(rawHTML, baseURL, extractorID)
-	case "enterprise_ats_full_html":
-		res = wave2dJobsExtractEnterpriseATSHTML(rawHTML, baseURL, extractorID)
 	case "tech_job_boards_jsonld_html":
 		res = wave2dJobsExtractTechBoardsJSONLDHTML(rawHTML, baseURL, extractorID)
 	case "state_workforce_boards_html":
@@ -407,27 +406,6 @@ func wave2dJobsSlice(v any) []any {
 		return a
 	}
 	return nil
-}
-
-func wave2dJobsIntFromAny(v any) (int, bool) {
-	switch tv := v.(type) {
-	case json.Number:
-		if i, err := tv.Int64(); err == nil {
-			return int(i), true
-		}
-		if f, err := tv.Float64(); err == nil {
-			return int(f), true
-		}
-	case float64:
-		return int(tv), true
-	case int:
-		return tv, true
-	case string:
-		if i, err := strconv.Atoi(strings.TrimSpace(tv)); err == nil {
-			return i, true
-		}
-	}
-	return 0, false
 }
 
 func wave2dJobsNormalizeDate(raw string) string {
@@ -1142,206 +1120,6 @@ func wave2dJobsExtractHourlySMBHTML(rawHTML, baseURL, extractorID string) *Decla
 		Title:       title,
 		Author:      company,
 		Markdown:    md,
-		Links:       wave2dJobsDedupLinks([]string{waveCommonSafeHTTPSURL(baseURL, baseURL)}, 5),
-	}
-}
-
-// ── #166 Enterprise ATS Full (Eightfold, Phenom, Avature, Cornerstone) ──────────────────────────
-
-func wave2dJobsExtractEnterpriseATSHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2dJobsMaxHTMLBytes)
-	if doc == nil {
-		return nil
-	}
-	// 1. JobPosting JSON-LD (Phenom job detail, Cornerstone, Eightfold HTML fallback).
-	if postings := wave2dJobsExtractJobPostingLDs(rawHTML); len(postings) > 0 {
-		if jp, ok := wave2dJobsNormalizeJobPostingLD(postings[0], baseURL); ok {
-			return wave2dJobsBuildPostingResult(jp, baseURL, extractorID)
-		}
-	}
-
-	// 2. Phenom `phApp.ddo` embedded state (both single `jobDetail` and board `eagerLoadRefineSearch.data.jobs`).
-	if ddo := wave2dJobsFirstMap(
-		wave2dJobsExtractBalancedJSObjectAfterMarker(rawHTML, "phApp.ddo"),
-		extractBalancedJSONAfterKeyLinearDeclHTML(rawHTML, "ddo"),
-	); ddo != nil {
-		if jd := wave2dJobsMap(ddo["jobDetail"]); jd != nil {
-			if data := wave2dJobsMap(jd["data"]); data != nil {
-				if job := wave2dJobsMap(data["job"]); job != nil {
-					if title := wave2dJobsCleanJobTitle(wave2dJobsPlain(job["title"], 220)); title != "" {
-						jp := wave2dJobPostingNorm{
-							Title:          title,
-							Company:        wave2dJobsPlain(job["companyName"], 120),
-							EmploymentType: wave2dJobsPlain(job["type"], 80),
-							DatePosted:     wave2dJobsNormalizeDate(wave2dJobsPlain(job["postedDate"], 40)),
-							Description:    wave2dJobsRichText(jsonScalarToString(job["description"]), baseURL, 16000),
-						}
-						if loc := wave2dJobsFirstNonEmpty(wave2dJobsPlain(job["location"], 120), wave2dJobsPlain(job["cityStateCountry"], 120)); loc != "" {
-							jp.Locations = []string{loc}
-						}
-						return wave2dJobsBuildPostingResult(jp, baseURL, extractorID)
-					}
-				}
-			}
-		}
-		if elrs := wave2dJobsMap(ddo["eagerLoadRefineSearch"]); elrs != nil {
-			if data := wave2dJobsMap(elrs["data"]); data != nil {
-				if jobs := wave2dJobsSlice(data["jobs"]); len(jobs) > 0 {
-					total, okT := wave2dJobsIntFromAny(elrs["totalHits"])
-					if !okT || total < len(jobs) {
-						total = len(jobs)
-					}
-					var recs []map[string]any
-					var links []string
-					for i := 0; i < len(jobs) && len(recs) < wave2dJobsMaxRecords; i++ {
-						jm := wave2dJobsMap(jobs[i])
-						if jm == nil {
-							continue
-						}
-						t := wave2dJobsCleanJobTitle(wave2dJobsPlain(jm["title"], 180))
-						if t == "" {
-							continue
-						}
-						loc := wave2dJobsFirstNonEmpty(wave2dJobsPlain(jm["location"], 120), wave2dJobsPlain(jm["cityState"], 120))
-						posted := wave2dJobsNormalizeDate(wave2dJobsPlain(jm["postedDate"], 40))
-						u := waveCommonSafeHTTPSURL(wave2dJobsFirstNonEmpty(wave2dJobsPlain(jm["applyUrl"], 400), wave2dJobsPlain(jm["url"], 400)), baseURL)
-						rec := map[string]any{"title": t}
-						if cat := wave2dJobsPlain(jm["category"], 80); cat != "" {
-							rec["department"] = cat
-						}
-						if loc != "" {
-							rec["location"] = loc
-						}
-						if posted != "" {
-							rec["datePosted"] = posted
-						}
-						if u != "" {
-							rec["url"] = u
-							links = append(links, u)
-						}
-						recs = append(recs, rec)
-					}
-					if len(recs) > 0 {
-						return wave2dJobsBuildListingsResult(wave2dJobsCleanPageTitle(doc.Text("title")), baseURL, extractorID, recs, total, links)
-					}
-				}
-			}
-		}
-	}
-
-	if wave2dJobsIsEmptySPAShell(rawHTML, doc) {
-		return nil
-	}
-
-	// 3. Avature (`*.avature.net`) `<article>` JobDetail or board listings, and Cornerstone / Eightfold HTML fallback.
-	uLow := strings.ToLower(baseURL)
-	if strings.Contains(uLow, ".avature.net") || strings.Contains(uLow, "avature") {
-		if strings.Contains(uLow, "/jobdetail/") {
-			title := ""
-			for _, sel := range []string{"h1", "h2.banner__text__title", ".article__header__text__title"} {
-				for _, h := range doc.Select(sel, 5) {
-					if cand := wave2dJobsCleanJobTitle(h.Text()); cand != "" {
-						title = cand
-						break
-					}
-				}
-				if title != "" {
-					break
-				}
-			}
-			if title != "" {
-				var fields []string
-				for _, fNode := range doc.Select(".article__content__view__field", 30) {
-					lbl := wave2dJobsPlain(fNode.Text(".article__content__view__field__label"), 80)
-					val := wave2dJobsPlain(fNode.Text(".article__content__view__field__value"), 400)
-					if lbl != "" && val != "" {
-						fields = append(fields, fmt.Sprintf("- **%s**: %s", strings.TrimSuffix(lbl, ":"), val))
-					}
-				}
-				var bodyMD string
-				for _, art := range doc.Select("article.article--details, main, article", 4) {
-					cand := wave2dJobsRichText(art.HTML(), baseURL, 16000)
-					if len(cand) >= 50 {
-						bodyMD = cand
-						break
-					}
-				}
-				if len(fields) > 0 || bodyMD != "" {
-					var parts []string
-					parts = append(parts, "# "+title)
-					if len(fields) > 0 {
-						parts = append(parts, strings.Join(fields, "\n"))
-					}
-					if bodyMD != "" {
-						parts = append(parts, bodyMD)
-					}
-					return &DeclarativePostFetchResult{
-						ExtractorID: extractorID,
-						Title:       title,
-						Markdown:    strings.Join(parts, "\n\n"),
-						Links:       wave2dJobsDedupLinks([]string{waveCommonSafeHTTPSURL(baseURL, baseURL)}, 5),
-					}
-				}
-			}
-		}
-		var recs []map[string]any
-		var links []string
-		for _, a := range doc.Select("a[href]", 120) {
-			if len(recs) >= wave2dJobsMaxRecords {
-				break
-			}
-			href := a.AttrOrEmpty("href")
-			if !strings.Contains(strings.ToLower(href), "jobdetail") {
-				continue
-			}
-			t := wave2dJobsCleanJobTitle(a.Text())
-			if t == "" {
-				continue
-			}
-			absURL := waveCommonSafeHTTPSURL(href, baseURL)
-			rec := map[string]any{"title": t}
-			if absURL != "" {
-				rec["url"] = absURL
-				links = append(links, absURL)
-			}
-			recs = append(recs, rec)
-		}
-		if len(recs) > 0 {
-			return wave2dJobsBuildListingsResult(wave2dJobsCleanPageTitle(doc.Text("title")), baseURL, extractorID, recs, len(recs), links)
-		}
-	}
-
-	// Cornerstone / generic HTML fallback.
-	title := ""
-	for _, sel := range []string{"h1[data-automation-id]", "h1.job-title", "h1", "h2.job-title"} {
-		for _, h := range doc.Select(sel, 5) {
-			if cand := wave2dJobsCleanJobTitle(h.Text()); cand != "" {
-				title = cand
-				break
-			}
-		}
-		if title != "" {
-			break
-		}
-	}
-	if title == "" {
-		return nil
-	}
-	bodyNode := doc.First("main")
-	if bodyNode == nil {
-		bodyNode = doc.First("article")
-	}
-	if bodyNode == nil {
-		return nil
-	}
-	bodyMD := wave2dJobsRichText(bodyNode.HTML(), baseURL, 16000)
-	if len(bodyMD) < 50 {
-		return nil
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Markdown:    "# " + title + "\n\n" + bodyMD,
 		Links:       wave2dJobsDedupLinks([]string{waveCommonSafeHTTPSURL(baseURL, baseURL)}, 5),
 	}
 }

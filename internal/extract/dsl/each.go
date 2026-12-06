@@ -303,8 +303,8 @@ func ValidateEachSpec(v VarSpec, depth int) string {
 	if depth+1 > MaxEachDepth {
 		return "each: nesting exceeds MaxEachDepth (2)"
 	}
-	if len(v.Paths) == 0 && len(v.EmbeddedPaths) == 0 && len(v.JSONLdPaths) == 0 {
-		return "each requires paths, embeddedPaths or jsonLdPaths"
+	if len(v.Paths) == 0 && len(v.EmbeddedPaths) == 0 && len(v.JSONLdPaths) == 0 && v.RegexSplit == nil {
+		return "each requires paths, embeddedPaths, jsonLdPaths or regexSplit"
 	}
 	if keys := eachConflictingKeys(v); len(keys) > 0 {
 		return "each cannot be combined with " + keys[0]

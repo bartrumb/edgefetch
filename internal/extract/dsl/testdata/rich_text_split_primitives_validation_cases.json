@@ -1,0 +1,1526 @@
+[
+ {
+  "name": "P31 cssRichText on the matched element",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 16000
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText with a descendant selector",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "selector": "div.body",
+          "maxChars": 400
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText :scope selector",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "selector": ":scope",
+          "maxChars": 1
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText at the maxChars and maxItems caps",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 8,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 32000
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText next to a plain cssText field",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 2,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 100
+         }
+        },
+        "t": {
+         "cssText": [
+          "h1"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText maxChars 0",
+  "valid": false,
+  "error": "maxChars must be 1..32000",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 0
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText maxChars missing",
+  "valid": false,
+  "error": "maxChars must be 1..32000",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {}
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText maxChars over the cap",
+  "valid": false,
+  "error": "maxChars must be 1..32000",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 32001
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText without maxItems",
+  "valid": false,
+  "error": "maxItems must be 1..8",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 10
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText maxItems over 8",
+  "valid": false,
+  "error": "maxItems must be 1..8",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 9,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 10
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText combined with cssText",
+  "valid": false,
+  "error": "cannot be combined with another reader",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 10
+         },
+         "cssText": [
+          "p"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText combined with cssAttr",
+  "valid": false,
+  "error": "cannot be combined with another reader",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 10
+         },
+         "cssAttr": {
+          "attr": "href"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText combined with cssHtmlToMd",
+  "valid": false,
+  "error": "cannot be combined with another reader",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 10
+         },
+         "cssHtmlToMd": [
+          "p"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText combined with stripTags",
+  "valid": false,
+  "error": "cannot be combined with another reader",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "maxChars": 10
+         },
+         "stripTags": true
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText selector with leading space",
+  "valid": false,
+  "error": "must not start or end with whitespace",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "selector": " div",
+          "maxChars": 10
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P31 cssRichText selector over 256 chars",
+  "valid": false,
+  "error": "selector must be <= 256 chars",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "a": {
+       "css": "article",
+       "maxItems": 4,
+       "fields": {
+        "b": {
+         "cssRichText": {
+          "selector": "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "maxChars": 10
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "b": {
+     "paths": [
+      "a.0.b"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{b}"
+   }
+  }
+ },
+ {
+  "name": "P32 keepEmpty true",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "m": {
+       "css": "main",
+       "maxItems": 1,
+       "keepEmpty": true,
+       "fields": {
+        "t": {
+         "cssText": [
+          ":scope"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "n": {
+     "lenOf": "m"
+    }
+   },
+   "emit": {
+    "titleTemplate": "{n}"
+   }
+  }
+ },
+ {
+  "name": "P32 keepEmpty false",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "m": {
+       "css": "main",
+       "maxItems": 1,
+       "keepEmpty": false,
+       "fields": {
+        "t": {
+         "cssText": [
+          ":scope"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "n": {
+     "lenOf": "m"
+    }
+   },
+   "emit": {
+    "titleTemplate": "{n}"
+   }
+  }
+ },
+ {
+  "name": "P32 keepEmpty with cssRichText",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "m": {
+       "css": "main",
+       "maxItems": 1,
+       "keepEmpty": true,
+       "fields": {
+        "t": {
+         "cssRichText": {
+          "maxChars": 50
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "n": {
+     "lenOf": "m"
+    }
+   },
+   "emit": {
+    "titleTemplate": "{n}"
+   }
+  }
+ },
+ {
+  "name": "P32 keepEmpty not a boolean",
+  "valid": false,
+  "error": "keepEmpty",
+  "spec": {
+   "source": {
+    "kind": "html",
+    "html": {
+     "selectAll": {
+      "m": {
+       "css": "main",
+       "maxItems": 1,
+       "keepEmpty": "yes",
+       "fields": {
+        "t": {
+         "cssText": [
+          ":scope"
+         ]
+        }
+       }
+      }
+     }
+    }
+   },
+   "vars": {
+    "n": {
+     "lenOf": "m"
+    }
+   },
+   "emit": {
+    "titleTemplate": "{n}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit page-title separators",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": "\\s*\\|\\s*|\\s+[-\\x{2013}\\x{2014}]\\s+",
+      "limit": 6
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit with join and eachVars",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "x {s}",
+      "pattern": ",",
+      "limit": 64
+     },
+     "each": {
+      "coalesceVars": [
+       "q"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     },
+     "join": ", ",
+     "eachVars": {
+      "q": {
+       "paths": [
+        "_value"
+       ]
+      }
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit limit 1",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": ",",
+      "limit": 1
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit without each",
+  "valid": false,
+  "error": "regexSplit requires each",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": ",",
+      "limit": 6
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit blank template",
+  "valid": false,
+  "error": "regexSplit.template is required",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "  ",
+      "pattern": ",",
+      "limit": 6
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit template over 512 bytes",
+  "valid": false,
+  "error": "regexSplit.template must be <= 512 bytes",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "pattern": ",",
+      "limit": 6
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit limit 0",
+  "valid": false,
+  "error": "regexSplit.limit must be 1..64",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": ",",
+      "limit": 0
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit limit over 64",
+  "valid": false,
+  "error": "regexSplit.limit must be 1..64",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": ",",
+      "limit": 65
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit pattern matching the empty string",
+  "valid": false,
+  "error": "must not match the empty string",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": "\\s*",
+      "limit": 6
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit lookahead pattern",
+  "valid": false,
+  "error": "regexSplit.pattern",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": "(?=x)",
+      "limit": 6
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit empty pattern",
+  "valid": false,
+  "error": "regexSplit.pattern",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": "",
+      "limit": 6
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     }
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit combined with paths",
+  "valid": false,
+  "error": "regexSplit cannot be combined with",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": ",",
+      "limit": 6
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     },
+     "paths": [
+      "s"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit combined with template",
+  "valid": false,
+  "error": "regexSplit cannot be combined with",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": ",",
+      "limit": 6
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     },
+     "template": "{s}"
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P33 regexSplit combined with coalesceVars",
+  "valid": false,
+  "error": "regexSplit cannot be combined with",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "s": {
+     "paths": [
+      "s"
+     ]
+    },
+    "p": {
+     "regexSplit": {
+      "template": "{s}",
+      "pattern": ",",
+      "limit": 6
+     },
+     "each": {
+      "paths": [
+       "_value"
+      ],
+      "steps": [
+       {
+        "op": "trim"
+       }
+      ]
+     },
+     "coalesceVars": [
+      "s"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{p}"
+   }
+  }
+ },
+ {
+  "name": "P34 toInt default mode",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "n": {
+     "paths": [
+      "n"
+     ],
+     "steps": [
+      {
+       "op": "toInt"
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{n}"
+   }
+  }
+ },
+ {
+  "name": "P34 toInt strict",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "n": {
+     "paths": [
+      "n"
+     ],
+     "steps": [
+      {
+       "op": "toInt",
+       "mode": "strict"
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{n}"
+   }
+  }
+ },
+ {
+  "name": "P34 toInt truncate",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "n": {
+     "paths": [
+      "n"
+     ],
+     "steps": [
+      {
+       "op": "toInt",
+       "mode": "truncate"
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{n}"
+   }
+  }
+ },
+ {
+  "name": "P34 toInt unknown mode",
+  "valid": false,
+  "error": "toInt.mode must be \"strict\" or \"truncate\"",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "n": {
+     "paths": [
+      "n"
+     ],
+     "steps": [
+      {
+       "op": "toInt",
+       "mode": "round"
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{n}"
+   }
+  }
+ },
+ {
+  "name": "P34 toInt regex mode is not a toInt mode",
+  "valid": false,
+  "error": "toInt.mode must be \"strict\" or \"truncate\"",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "n": {
+     "paths": [
+      "n"
+     ],
+     "steps": [
+      {
+       "op": "toInt",
+       "mode": "replace"
+      }
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{n}"
+   }
+  }
+ },
+ {
+  "name": "fallback chain of depth 4",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "t": {
+     "paths": [
+      "t"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{t}"
+   },
+   "fallback": {
+    "source": {
+     "kind": "json"
+    },
+    "vars": {
+     "t": {
+      "paths": [
+       "t"
+      ]
+     }
+    },
+    "emit": {
+     "titleTemplate": "{t}"
+    },
+    "fallback": {
+     "source": {
+      "kind": "json"
+     },
+     "vars": {
+      "t": {
+       "paths": [
+        "t"
+       ]
+      }
+     },
+     "emit": {
+      "titleTemplate": "{t}"
+     },
+     "fallback": {
+      "source": {
+       "kind": "json"
+      },
+      "vars": {
+       "t": {
+        "paths": [
+         "t"
+        ]
+       }
+      },
+      "emit": {
+       "titleTemplate": "{t}"
+      },
+      "fallback": {
+       "source": {
+        "kind": "json"
+       },
+       "vars": {
+        "t": {
+         "paths": [
+          "t"
+         ]
+        }
+       },
+       "emit": {
+        "titleTemplate": "{t}"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "fallback chain of depth 5",
+  "valid": false,
+  "error": "nesting exceeds",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "vars": {
+    "t": {
+     "paths": [
+      "t"
+     ]
+    }
+   },
+   "emit": {
+    "titleTemplate": "{t}"
+   },
+   "fallback": {
+    "source": {
+     "kind": "json"
+    },
+    "vars": {
+     "t": {
+      "paths": [
+       "t"
+      ]
+     }
+    },
+    "emit": {
+     "titleTemplate": "{t}"
+    },
+    "fallback": {
+     "source": {
+      "kind": "json"
+     },
+     "vars": {
+      "t": {
+       "paths": [
+        "t"
+       ]
+      }
+     },
+     "emit": {
+      "titleTemplate": "{t}"
+     },
+     "fallback": {
+      "source": {
+       "kind": "json"
+      },
+      "vars": {
+       "t": {
+        "paths": [
+         "t"
+        ]
+       }
+      },
+      "emit": {
+       "titleTemplate": "{t}"
+      },
+      "fallback": {
+       "source": {
+        "kind": "json"
+       },
+       "vars": {
+        "t": {
+         "paths": [
+          "t"
+         ]
+        }
+       },
+       "emit": {
+        "titleTemplate": "{t}"
+       },
+       "fallback": {
+        "source": {
+         "kind": "json"
+        },
+        "vars": {
+         "t": {
+          "paths": [
+           "t"
+          ]
+         }
+        },
+        "emit": {
+         "titleTemplate": "{t}"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+]

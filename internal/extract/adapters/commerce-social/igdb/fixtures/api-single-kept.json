@@ -1,0 +1,12 @@
+{
+  "adapterId": "igdb",
+  "mode": "twin",
+  "expectedFetchUrl": "https://api.igdb.com/v4/games",
+  "inputUrl": "https://api.igdb.com/v4/games",
+  "mockPayload": "[{\"name\":\"Error Game\",\"errors\":[\"x\"]},{\"id\":9,\"slug\":\"no-name\"},{\"id\":1005,\"name\":\"Synthetic Quest 5\",\"slug\":\"synthetic-quest-5\",\"rating\":88.04,\"summary\":\"# Heading-like [link](https://x.example) summary with <tags> & more.\",\"genres\":[{\"name\":\"Strategy\"},{\"name\":\"Strategy\"},\"Tactical\",\"Turn-based\",\"Indie\",\"Arcade\",\"Simulator\",\"Sport\",\"Racing\",\"Music\"],\"platforms\":[],\"url\":\"https://www.igdb.com/games/synthetic-quest-5\"}]",
+  "expectTitleIncludes": "Synthetic Quest 5",
+  "expectMarkdownIncludes": [
+    "- **IGDB ID**: 1005",
+    "## Summary"
+  ]
+}

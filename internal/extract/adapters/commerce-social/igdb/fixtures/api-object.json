@@ -1,0 +1,11 @@
+{
+  "adapterId": "igdb",
+  "mode": "twin",
+  "expectedFetchUrl": "https://api.igdb.com/v4/games",
+  "inputUrl": "https://api.igdb.com/v4/games",
+  "mockPayload": "{\"id\":\"77\",\"name\":\"Object Root\",\"slug\":\"object-root\",\"rating\":\"91\",\"genres\":[{\"name\":\"Platform\"}],\"url\":\"/games/object-root\"}",
+  "expectTitleIncludes": "Object Root",
+  "expectMarkdownIncludes": [
+    "- **Rating**: 91.0"
+  ]
+}

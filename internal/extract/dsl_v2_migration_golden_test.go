@@ -206,6 +206,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/rdap",
 	// Batch 22: bike_index_json (single `bike` record, else the `bikes` search table; one shared spec).
 	"public-records/bike-index",
+	// Batch 22: igdb_json (per-item wave3 media error check; one kept game is a detail page, more are a table).
+	"commerce-social/igdb",
 }
 
 type dslV2MigrationGoldenCase struct {

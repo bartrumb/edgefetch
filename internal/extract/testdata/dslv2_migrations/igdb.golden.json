@@ -1,0 +1,547 @@
+[
+  {
+    "fixture": "api-games-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "IGDB Games",
+      "markdown": "# IGDB Games\n\n| Game | ID | Rating | Genres | Platforms |\n| --- | --- | --- | --- | --- |\n| Synthetic Quest 1 | 1001 | 1234.6 | Role-playing (RPG), Adventure | Switch, PS5 \\[Digital\\] |\n| Synthetic Quest 3 | 1003 | - | - | PC (Microsoft Windows) |\n| Synthetic Quest 4 | 1004 | 72.2 | Puzzle | PC (Microsoft Windows) |",
+      "links": [
+        "https://www.igdb.com/games/synthetic-quest-1",
+        "https://www.igdb.com/games/synthetic-quest-4"
+      ],
+      "records": [
+        {
+          "genres": [
+            "Role-playing (RPG)",
+            "Adventure"
+          ],
+          "id": "1001",
+          "platforms": [
+            "Switch",
+            "PS5 [Digital]"
+          ],
+          "rating": "1234.6",
+          "slug": "synthetic-quest-1",
+          "title": "Synthetic Quest 1",
+          "url": "https://www.igdb.com/games/synthetic-quest-1"
+        },
+        {
+          "id": "1003",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "slug": "synthetic-quest-3",
+          "title": "Synthetic Quest 3"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1004",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "72.2",
+          "slug": "synthetic-quest-4",
+          "title": "Synthetic Quest 4",
+          "url": "https://www.igdb.com/games/synthetic-quest-4"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "IGDB Games",
+      "markdown": "# IGDB Games\n\n| Game | ID | Rating | Genres | Platforms |\n| --- | --- | --- | --- | --- |\n| Synthetic Quest 0 | 1000 | 60.0 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 1 | 1001 | 61.4 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 2 | 1002 | 62.7 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 3 | 1003 | 64.1 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 4 | 1004 | 65.5 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 5 | 1005 | 66.8 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 6 | 1006 | 68.2 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 7 | 1007 | 69.6 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 8 | 1008 | 71.0 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 9 | 1009 | 72.3 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 10 | 1010 | 73.7 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 11 | 1011 | 75.1 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 12 | 1012 | 76.4 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 13 | 1013 | 77.8 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 14 | 1014 | 79.2 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 15 | 1015 | 80.5 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 16 | 1016 | 81.9 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 17 | 1017 | 83.3 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 18 | 1018 | 84.7 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 19 | 1019 | 86.0 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 20 | 1020 | 87.4 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 21 | 1021 | 88.8 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 22 | 1022 | 90.1 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 23 | 1023 | 91.5 | Puzzle | PC (Microsoft Windows) |\n| Synthetic Quest 24 | 1024 | 92.9 | Puzzle | PC (Microsoft Windows) |",
+      "links": [
+        "https://www.igdb.com/games/synthetic-quest-0",
+        "https://www.igdb.com/games/synthetic-quest-1",
+        "https://www.igdb.com/games/synthetic-quest-2",
+        "https://www.igdb.com/games/synthetic-quest-3",
+        "https://www.igdb.com/games/synthetic-quest-4",
+        "https://www.igdb.com/games/synthetic-quest-5",
+        "https://www.igdb.com/games/synthetic-quest-6",
+        "https://www.igdb.com/games/synthetic-quest-7",
+        "https://www.igdb.com/games/synthetic-quest-8",
+        "https://www.igdb.com/games/synthetic-quest-9",
+        "https://www.igdb.com/games/synthetic-quest-10",
+        "https://www.igdb.com/games/synthetic-quest-11",
+        "https://www.igdb.com/games/synthetic-quest-12",
+        "https://www.igdb.com/games/synthetic-quest-13",
+        "https://www.igdb.com/games/synthetic-quest-14",
+        "https://www.igdb.com/games/synthetic-quest-15",
+        "https://www.igdb.com/games/synthetic-quest-16",
+        "https://www.igdb.com/games/synthetic-quest-17",
+        "https://www.igdb.com/games/synthetic-quest-18",
+        "https://www.igdb.com/games/synthetic-quest-19",
+        "https://www.igdb.com/games/synthetic-quest-20",
+        "https://www.igdb.com/games/synthetic-quest-21",
+        "https://www.igdb.com/games/synthetic-quest-22",
+        "https://www.igdb.com/games/synthetic-quest-23",
+        "https://www.igdb.com/games/synthetic-quest-24"
+      ],
+      "records": [
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1000",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "60.0",
+          "slug": "synthetic-quest-0",
+          "title": "Synthetic Quest 0",
+          "url": "https://www.igdb.com/games/synthetic-quest-0"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1001",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "61.4",
+          "slug": "synthetic-quest-1",
+          "title": "Synthetic Quest 1",
+          "url": "https://www.igdb.com/games/synthetic-quest-1"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1002",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "62.7",
+          "slug": "synthetic-quest-2",
+          "title": "Synthetic Quest 2",
+          "url": "https://www.igdb.com/games/synthetic-quest-2"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1003",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "64.1",
+          "slug": "synthetic-quest-3",
+          "title": "Synthetic Quest 3",
+          "url": "https://www.igdb.com/games/synthetic-quest-3"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1004",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "65.5",
+          "slug": "synthetic-quest-4",
+          "title": "Synthetic Quest 4",
+          "url": "https://www.igdb.com/games/synthetic-quest-4"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1005",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "66.8",
+          "slug": "synthetic-quest-5",
+          "title": "Synthetic Quest 5",
+          "url": "https://www.igdb.com/games/synthetic-quest-5"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1006",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "68.2",
+          "slug": "synthetic-quest-6",
+          "title": "Synthetic Quest 6",
+          "url": "https://www.igdb.com/games/synthetic-quest-6"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1007",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "69.6",
+          "slug": "synthetic-quest-7",
+          "title": "Synthetic Quest 7",
+          "url": "https://www.igdb.com/games/synthetic-quest-7"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1008",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "71.0",
+          "slug": "synthetic-quest-8",
+          "title": "Synthetic Quest 8",
+          "url": "https://www.igdb.com/games/synthetic-quest-8"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1009",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "72.3",
+          "slug": "synthetic-quest-9",
+          "title": "Synthetic Quest 9",
+          "url": "https://www.igdb.com/games/synthetic-quest-9"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1010",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "73.7",
+          "slug": "synthetic-quest-10",
+          "title": "Synthetic Quest 10",
+          "url": "https://www.igdb.com/games/synthetic-quest-10"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1011",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "75.1",
+          "slug": "synthetic-quest-11",
+          "title": "Synthetic Quest 11",
+          "url": "https://www.igdb.com/games/synthetic-quest-11"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1012",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "76.4",
+          "slug": "synthetic-quest-12",
+          "title": "Synthetic Quest 12",
+          "url": "https://www.igdb.com/games/synthetic-quest-12"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1013",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "77.8",
+          "slug": "synthetic-quest-13",
+          "title": "Synthetic Quest 13",
+          "url": "https://www.igdb.com/games/synthetic-quest-13"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1014",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "79.2",
+          "slug": "synthetic-quest-14",
+          "title": "Synthetic Quest 14",
+          "url": "https://www.igdb.com/games/synthetic-quest-14"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1015",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "80.5",
+          "slug": "synthetic-quest-15",
+          "title": "Synthetic Quest 15",
+          "url": "https://www.igdb.com/games/synthetic-quest-15"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1016",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "81.9",
+          "slug": "synthetic-quest-16",
+          "title": "Synthetic Quest 16",
+          "url": "https://www.igdb.com/games/synthetic-quest-16"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1017",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "83.3",
+          "slug": "synthetic-quest-17",
+          "title": "Synthetic Quest 17",
+          "url": "https://www.igdb.com/games/synthetic-quest-17"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1018",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "84.7",
+          "slug": "synthetic-quest-18",
+          "title": "Synthetic Quest 18",
+          "url": "https://www.igdb.com/games/synthetic-quest-18"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1019",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "86.0",
+          "slug": "synthetic-quest-19",
+          "title": "Synthetic Quest 19",
+          "url": "https://www.igdb.com/games/synthetic-quest-19"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1020",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "87.4",
+          "slug": "synthetic-quest-20",
+          "title": "Synthetic Quest 20",
+          "url": "https://www.igdb.com/games/synthetic-quest-20"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1021",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "88.8",
+          "slug": "synthetic-quest-21",
+          "title": "Synthetic Quest 21",
+          "url": "https://www.igdb.com/games/synthetic-quest-21"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1022",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "90.1",
+          "slug": "synthetic-quest-22",
+          "title": "Synthetic Quest 22",
+          "url": "https://www.igdb.com/games/synthetic-quest-22"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1023",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "91.5",
+          "slug": "synthetic-quest-23",
+          "title": "Synthetic Quest 23",
+          "url": "https://www.igdb.com/games/synthetic-quest-23"
+        },
+        {
+          "genres": [
+            "Puzzle"
+          ],
+          "id": "1024",
+          "platforms": [
+            "PC (Microsoft Windows)"
+          ],
+          "rating": "92.9",
+          "slug": "synthetic-quest-24",
+          "title": "Synthetic Quest 24",
+          "url": "https://www.igdb.com/games/synthetic-quest-24"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-many.json",
+    "case": "negative:only-error-items",
+    "ok": false
+  },
+  {
+    "fixture": "api-many.json",
+    "case": "negative:only-nameless",
+    "ok": false
+  },
+  {
+    "fixture": "api-many.json",
+    "case": "negative:object-error",
+    "ok": false
+  },
+  {
+    "fixture": "api-many.json",
+    "case": "negative:scalar-root",
+    "ok": false
+  },
+  {
+    "fixture": "api-object.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Object Root",
+      "markdown": "# Object Root\n\n- **IGDB ID**: 77\n- **Slug**: object-root\n- **Rating**: 91.0\n- **Genres**: Platform",
+      "links": [
+        "https://api.igdb.com/games/object-root"
+      ],
+      "records": [
+        {
+          "genres": [
+            "Platform"
+          ],
+          "id": "77",
+          "rating": "91.0",
+          "slug": "object-root",
+          "title": "Object Root",
+          "url": "https://api.igdb.com/games/object-root"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-single-kept.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Synthetic Quest 5",
+      "description": "# Heading-like [link](https://x.example) summary with \u0026 more.",
+      "markdown": "# Synthetic Quest 5\n\n- **IGDB ID**: 1005\n- **Slug**: synthetic-quest-5\n- **Rating**: 88.0\n- **Genres**: Strategy, Tactical, Turn-based, Indie, Arcade, Simulator, Sport, Racing\n\n## Summary\n\n\\# Heading-like \\[link\\]\\(https://x.example) summary with \u0026 more.",
+      "links": [
+        "https://www.igdb.com/games/synthetic-quest-5"
+      ],
+      "records": [
+        {
+          "genres": [
+            "Strategy",
+            "Tactical",
+            "Turn-based",
+            "Indie",
+            "Arcade",
+            "Simulator",
+            "Sport",
+            "Racing"
+          ],
+          "id": "1005",
+          "rating": "88.0",
+          "slug": "synthetic-quest-5",
+          "title": "Synthetic Quest 5",
+          "url": "https://www.igdb.com/games/synthetic-quest-5"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Portal 2",
+      "description": "Sequel to the acclaimed Portal (2007), featuring a co-op campaign and physics-based puzzle chambers.",
+      "markdown": "# Portal 2\n\n- **IGDB ID**: 72\n- **Slug**: portal-2\n- **Rating**: 91.8\n- **Genres**: Puzzle, Shooter\n- **Platforms**: PC (Microsoft Windows), Mac\n\n## Summary\n\nSequel to the acclaimed Portal (2007), featuring a co-op campaign and physics-based puzzle chambers.",
+      "links": [
+        "https://www.igdb.com/games/portal-2"
+      ],
+      "records": [
+        {
+          "genres": [
+            "Puzzle",
+            "Shooter"
+          ],
+          "id": "72",
+          "platforms": [
+            "PC (Microsoft Windows)",
+            "Mac"
+          ],
+          "rating": "91.8",
+          "slug": "portal-2",
+          "title": "Portal 2",
+          "url": "https://www.igdb.com/games/portal-2"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-results-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

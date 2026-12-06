@@ -1,0 +1,13 @@
+{
+  "adapterId": "igdb",
+  "mode": "twin",
+  "expectedFetchUrl": "https://api.igdb.com/v4/games",
+  "inputUrl": "https://api.igdb.com/v4/games",
+  "mockPayload": "[{\"id\":1001,\"name\":\"Synthetic Quest 1\",\"slug\":\"synthetic-quest-1\",\"rating\":\"$1,234.56\",\"summary\":\"Game 1 summary.\",\"genres\":[\"Role-playing (RPG)\",{\"name\":\"Adventure\"},\"Role-playing (RPG)\",{\"name\":\"\"},7],\"platforms\":[\"Switch\",{\"name\":\"PS5 [Digital]\"}],\"url\":\"https://www.igdb.com/games/synthetic-quest-1\"},{\"id\":2,\"name\":\"\",\"slug\":\"nameless\"},\"not-a-game\",{\"name\":\"Error Game\",\"error\":\"rate limited\"},{\"id\":1003,\"name\":\"Synthetic Quest 3\",\"slug\":\"synthetic-quest-3\",\"rating\":0,\"summary\":\"Game 3 summary.\",\"genres\":null,\"platforms\":[{\"id\":6,\"name\":\"PC (Microsoft Windows)\"}],\"url\":\"http://www.igdb.com/games/synthetic-quest-3\"},{\"name\":\"Short Msg\",\"message\":\"Not Found\"},{\"id\":1004,\"name\":\"Synthetic Quest 4\",\"slug\":\"synthetic-quest-4\",\"rating\":\"72.25\",\"summary\":\"Has [brackets] and <b>tags</b>.\",\"genres\":[{\"id\":1,\"name\":\"Puzzle\"}],\"platforms\":[{\"id\":6,\"name\":\"PC (Microsoft Windows)\"}],\"url\":\"https://www.igdb.com/games/synthetic-quest-4\"}]",
+  "expectTitleIncludes": "IGDB Games",
+  "expectMarkdownIncludes": [
+    "Synthetic Quest 1",
+    "Synthetic Quest 4",
+    "| Game | ID | Rating | Genres | Platforms |"
+  ]
+}

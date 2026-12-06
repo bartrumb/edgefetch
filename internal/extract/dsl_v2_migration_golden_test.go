@@ -177,6 +177,7 @@ var dslV2MigrationGoldenAdapters = []string{
 	// Batch 18: the round-2 platform and wave2d forms universalEngine twins batch 17 left on Go.
 	"public-records/laserfiche-weblink",
 	"public-records/opendatasoft",
+	"commerce-social/public-forms",
 }
 
 type dslV2MigrationGoldenCase struct {

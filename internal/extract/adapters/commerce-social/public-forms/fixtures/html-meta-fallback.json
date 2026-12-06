@@ -1,0 +1,11 @@
+{
+  "adapterId": "public-forms",
+  "mode": "html",
+  "inputUrl": "https://garden.typeform.com/to/Gg99Kk00",
+  "mockPayload": "<!doctype html><html><head><title>Garden Club Membership</title><meta property=\"og:title\" content=\"Garden Club Membership\"><meta name=\"description\" content=\"Join the garden club: monthly meetups, seed swaps and plot tours.\"></head><body><main><h2>Garden Club Membership</h2><p>Loading the questions for this membership form now.</p></main></body></html>",
+  "expectTitleIncludes": "Garden Club Membership",
+  "expectMarkdownIncludes": [
+    "# Garden Club Membership",
+    "seed swaps"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "public-forms",
+  "mode": "twin",
+  "inputUrl": "https://api.typeform.com/forms/Qq11Ww22",
+  "expectedFetchUrl": "https://api.typeform.com/forms/Qq11Ww22",
+  "mockPayload": "{\"id\":\"\",\"type\":\"quiz\",\"title\":\"Event RSVP\",\"fields\":[{\"title\":\"\"},7,{\"type\":\"statement\"},{\"title\":\"<i></i>\"}]}",
+  "expectTitleIncludes": "Event RSVP",
+  "expectMarkdownIncludes": [
+    "# Event RSVP",
+    "**Type**: quiz"
+  ]
+}

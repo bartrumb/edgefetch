@@ -1,0 +1,78 @@
+{
+  "adapterId": "public-forms",
+  "mode": "twin",
+  "inputUrl": "https://api.typeform.com/forms/Mm33Nn44",
+  "expectedFetchUrl": "https://api.typeform.com/forms/Mm33Nn44",
+  "mockPayload": "{\"id\":777,\"type\":\"form\",\"title\":\"Library Card Request\",\"settings\":\"en\"}",
+  "expectTitleIncludes": "Library Card Request",
+  "expectMarkdownIncludes": [
+    "# Library Card Request",
+    "**Form ID**: 777"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "generic-title-typeform",
+      "payload": "{\"id\":\"a1\",\"title\":\"Typeform\"}"
+    },
+    {
+      "name": "generic-title-explore",
+      "payload": "{\"id\":\"a1\",\"title\":\"Explore   TYPEFORM\"}"
+    },
+    {
+      "name": "generic-title-loading",
+      "payload": "{\"id\":\"a1\",\"title\":\"Loading...\"}"
+    },
+    {
+      "name": "generic-title-home-punct",
+      "payload": "{\"id\":\"a1\",\"title\":\"  Home ! \"}"
+    },
+    {
+      "name": "blank-plain-title",
+      "payload": "{\"id\":\"a1\",\"title\":\"<b> </b>\"}"
+    },
+    {
+      "name": "object-title",
+      "payload": "{\"id\":\"a1\",\"title\":{\"en\":\"Survey\"}}"
+    },
+    {
+      "name": "errors-array",
+      "payload": "{\"title\":\"Survey\",\"errors\":[\"bad request\"]}"
+    },
+    {
+      "name": "error-object",
+      "payload": "{\"title\":\"Survey\",\"error\":{\"code\":\"X\"}}"
+    },
+    {
+      "name": "error-code-number",
+      "payload": "{\"title\":\"Survey\",\"errorCode\":17}"
+    },
+    {
+      "name": "message-number",
+      "payload": "{\"title\":\"Survey\",\"messageNumber\":5}"
+    },
+    {
+      "name": "success-false",
+      "payload": "{\"title\":\"Survey\",\"success\":false}"
+    },
+    {
+      "name": "status-string-404",
+      "payload": "{\"title\":\"Survey\",\"status\":\"404\"}"
+    },
+    {
+      "name": "status-code-500",
+      "payload": "{\"title\":\"Survey\",\"statusCode\":500}"
+    },
+    {
+      "name": "rest-code",
+      "payload": "{\"title\":\"Survey\",\"code\":\"rest_forbidden\"}"
+    },
+    {
+      "name": "code-without-title",
+      "payload": "{\"code\":\"FORM_NOT_FOUND\",\"description\":\"Form not found\"}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[{\"title\":\"Survey\"}]"
+    }
+  ]
+}

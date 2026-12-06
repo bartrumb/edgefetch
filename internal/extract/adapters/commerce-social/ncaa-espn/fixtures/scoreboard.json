@@ -1,0 +1,51 @@
+{
+  "adapterId": "ncaa-espn",
+  "mode": "twin",
+  "inputUrl": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
+  "expectedFetchUrl": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
+  "mockPayload": "{\"leagues\":[{\"id\":\"28\",\"uid\":\"s:20~l:28\",\"name\":\"National Football League\",\"abbreviation\":\"NFL\",\"slug\":\"nfl\"}],\"season\":{\"type\":2,\"year\":2026},\"week\":{\"number\":13},\"events\":[{\"id\":\"401772001\",\"uid\":\"s:20~l:28~e:401772001\",\"date\":\"2026-11-26T17:30Z\",\"name\":\"New York Giants at Dallas Cowboys\",\"shortName\":\"NYG @ DAL\",\"status\":{\"clock\":0,\"displayClock\":\"0:00\",\"period\":4,\"type\":{\"id\":\"3\",\"name\":\"STATUS_FINAL\",\"state\":\"post\",\"completed\":true,\"description\":\"Final\",\"detail\":\"Final\",\"shortDetail\":\"Final\"}}},{\"id\":\"401772002\",\"uid\":\"s:20~l:28~e:401772002\",\"date\":\"2026-11-26T21:30Z\",\"name\":\"Kansas City Chiefs at Detroit Lions\",\"shortName\":\"KC @ DET\",\"status\":{\"clock\":0,\"displayClock\":\"0:00\",\"period\":4,\"type\":{\"id\":\"3\",\"name\":\"STATUS_FINAL\",\"state\":\"post\",\"completed\":true,\"description\":\"Final/OT\",\"detail\":\"Final/OT\",\"shortDetail\":\"Final/OT\"}}},{\"id\":\"401772003\",\"uid\":\"s:20~l:28~e:401772003\",\"date\":\"2026-11-27T01:20Z\",\"name\":\"Green Bay Packers at Philadelphia Eagles\",\"status\":{\"clock\":0,\"displayClock\":\"0:00\",\"period\":4,\"type\":{\"id\":\"3\",\"name\":\"STATUS_FINAL\",\"state\":\"post\",\"completed\":true,\"description\":\"Scheduled\",\"detail\":\"Scheduled\",\"shortDetail\":\"Scheduled\"}}},{\"id\":\"401772004\",\"uid\":\"s:20~l:28~e:401772004\",\"date\":\"2026-11-30T18:00Z\",\"name\":\"Buffalo Bills at Miami Dolphins\",\"shortName\":\"  BUF @ MIA  \"}]}",
+  "expectTitleIncludes": "National Football League",
+  "expectMarkdownIncludes": [
+    "| Game | Date | Status |",
+    "NYG @ DAL",
+    "Green Bay Packers at Philadelphia Eagles"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-events",
+      "payload": "{\"leagues\":[{\"name\":\"National Football League\"}],\"events\":[]}"
+    },
+    {
+      "name": "events-without-names",
+      "payload": "{\"leagues\":[{\"name\":\"NFL\"}],\"events\":[{\"id\":\"1\",\"date\":\"2026-11-26T17:30Z\"},\"x\",{\"shortName\":\"  \"}]}"
+    },
+    {
+      "name": "error-envelope",
+      "payload": "{\"error\":{\"code\":404,\"message\":\"Not found\"}}"
+    },
+    {
+      "name": "status-404",
+      "payload": "{\"status\":404,\"name\":\"National Football League\",\"displayName\":\"National Football League\"}"
+    },
+    {
+      "name": "status-string-500",
+      "payload": "{\"status\":\"Error 500: upstream\",\"displayName\":\"National Football League\"}"
+    },
+    {
+      "name": "code-403",
+      "payload": "{\"code\":403,\"displayName\":\"National Football League\"}"
+    },
+    {
+      "name": "message-envelope",
+      "payload": "{\"message\":\"Resource not found\",\"detail\":\"missing\"}"
+    },
+    {
+      "name": "empty-object",
+      "payload": "{}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[{\"displayName\":\"National Football League\"}]"
+    }
+  ]
+}

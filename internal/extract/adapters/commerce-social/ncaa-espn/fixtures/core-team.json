@@ -1,0 +1,12 @@
+{
+  "adapterId": "ncaa-espn",
+  "mode": "twin",
+  "inputUrl": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/12",
+  "expectedFetchUrl": "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/2026/teams/12",
+  "mockPayload": "{\"id\":12,\"uid\":\"s:20~l:28~t:12\",\"slug\":\"kansas-city-chiefs\",\"location\":\"Kansas City\",\"name\":\"Chiefs\",\"abbreviation\":\"KC\",\"displayName\":\"  Kansas City Chiefs  \",\"shortDisplayName\":\"Chiefs\",\"color\":\"e31837\",\"isActive\":true,\"message\":\"ignored when the payload is large\"}",
+  "expectTitleIncludes": "Kansas City Chiefs",
+  "expectMarkdownIncludes": [
+    "**Abbreviation**: KC",
+    "**Slug**: kansas-city-chiefs"
+  ]
+}

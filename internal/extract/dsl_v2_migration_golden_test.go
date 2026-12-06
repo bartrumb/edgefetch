@@ -180,6 +180,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/public-forms",
 	// Batch 19: multi-route jsonMode entry points (formatDate isoPassThrough).
 	"developer/headless-cms-delivery",
+	// Batch 20: ncaa_espn_json (ESPN scoreboard, standings and core API entity twins; four routes, one shared spec).
+	"commerce-social/ncaa-espn",
 }
 
 type dslV2MigrationGoldenCase struct {

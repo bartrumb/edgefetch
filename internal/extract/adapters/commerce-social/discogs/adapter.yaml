@@ -15,6 +15,253 @@ exampleUrls:
   - "https://api.discogs.com/masters/1000"
   - "https://www.discogs.com/release/249504-Rick-Astley-Never-Gonna-Give-You-Up"
 
+dsl: 2
+# DSL v2 batch 20: pure data, byte-identical to the retired legacy/discogs_json formatter (goldens in
+# testdata/dslv2_migrations/discogs.golden.json). All five twin routes inherit this one spec (P35). The guard
+# mirrors the wave3 media JSON error check; a `results` array is a database search, anything else an entity
+# (release, master, artist or label).
+dslV2:
+  dsl: 2
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - all:
+            - { field: success, op: gte, num: 0 }
+            - { field: success, op: lte, num: 0 }
+        - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
+        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+        - any:
+            - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 8 } ]
+            - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+    vars:
+      # Short error envelopes (<= 5 keys): message / status_message / detail / description, read as plain fields.
+      gMsg: { paths: [ message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
+      gStatusMsg: { paths: [ status_message ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
+      gDetail: { paths: [ detail ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
+      gDesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 240 } ] }
+      notMsgErrA:
+        literal: "-"
+        steps:
+          - op: when
+            when:
+              not: true
+              all:
+                - { field: ".", op: lenLte, num: 5 }
+                - any:
+                    - { var: gMsg, op: contains, value: "not found", ignoreCase: true }
+                    - { var: gMsg, op: contains, value: "unauthorized", ignoreCase: true }
+                    - { var: gMsg, op: contains, value: "invalid api key", ignoreCase: true }
+                    - { var: gMsg, op: contains, value: "authorization header", ignoreCase: true }
+                    - { var: gMsg, op: contains, value: "must authenticate", ignoreCase: true }
+                    - { var: gMsg, op: contains, value: "forbidden", ignoreCase: true }
+                    - { var: gMsg, op: contains, value: "does not exist", ignoreCase: true }
+                    - { var: gStatusMsg, op: contains, value: "not found", ignoreCase: true }
+                    - { var: gStatusMsg, op: contains, value: "unauthorized", ignoreCase: true }
+                    - { var: gStatusMsg, op: contains, value: "invalid api key", ignoreCase: true }
+                    - { var: gStatusMsg, op: contains, value: "authorization header", ignoreCase: true }
+                    - { var: gStatusMsg, op: contains, value: "must authenticate", ignoreCase: true }
+                    - { var: gStatusMsg, op: contains, value: "forbidden", ignoreCase: true }
+                    - { var: gStatusMsg, op: contains, value: "does not exist", ignoreCase: true }
+            then: "1"
+            else: ""
+      notMsgErrB:
+        literal: "-"
+        steps:
+          - op: when
+            when:
+              not: true
+              all:
+                - { field: ".", op: lenLte, num: 5 }
+                - any:
+                    - { var: gDetail, op: contains, value: "not found", ignoreCase: true }
+                    - { var: gDetail, op: contains, value: "unauthorized", ignoreCase: true }
+                    - { var: gDetail, op: contains, value: "invalid api key", ignoreCase: true }
+                    - { var: gDetail, op: contains, value: "authorization header", ignoreCase: true }
+                    - { var: gDetail, op: contains, value: "must authenticate", ignoreCase: true }
+                    - { var: gDetail, op: contains, value: "forbidden", ignoreCase: true }
+                    - { var: gDetail, op: contains, value: "does not exist", ignoreCase: true }
+                    - { var: gDesc, op: contains, value: "not found", ignoreCase: true }
+                    - { var: gDesc, op: contains, value: "unauthorized", ignoreCase: true }
+                    - { var: gDesc, op: contains, value: "invalid api key", ignoreCase: true }
+                    - { var: gDesc, op: contains, value: "authorization header", ignoreCase: true }
+                    - { var: gDesc, op: contains, value: "must authenticate", ignoreCase: true }
+                    - { var: gDesc, op: contains, value: "forbidden", ignoreCase: true }
+                    - { var: gDesc, op: contains, value: "does not exist", ignoreCase: true }
+            then: "1"
+            else: ""
+  variants:
+    # Database search: a `results` array (even empty, which rejects) renders the 25 first titled rows.
+    - when:
+        condition: { field: results, op: lenGte, num: 0, fieldTypes: [ array ] }
+      extract:
+        guard: { requireVars: [ notMsgErrA, notMsgErrB ] }
+        emit:
+          titleTemplate: "Discogs Search Results"
+          sections:
+            - arrayPath: results
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: title
+              failIfEmptyRows: true
+              itemVars:
+                title: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ] }
+                rid: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+                rType: { paths: [ type ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+                rYear: { paths: [ year ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ] }
+                rCountry: { paths: [ country ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+              columns:
+                - { header: Title, template: "{title}" }
+                - { header: ID, template: "{rid}" }
+                - { header: Type, template: "{rType}" }
+                - { header: Year, template: "{rYear}" }
+                - { header: Country, template: "{rCountry}" }
+              recordFields: { id: "{rid}", title: "{title}", type: "{rType}", year: "{rYear}" }
+              keepEmptyRecordFields: true
+    # Entity: release, master, artist or label (anything without a `results` array).
+    - when:
+        condition: { field: results, op: lenGte, num: 0, fieldTypes: [ array ], not: true }
+      extract:
+        guard: { requireVars: [ title, idStr, notMsgErrA, notMsgErrB ] }
+        vars:
+          titleT: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 240 } ] }
+          nameT: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 240 } ] }
+          title: { coalesceVars: [ titleT, nameT ] }
+          idStr: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+          artistsSort: { paths: [ artists_sort ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
+          # Artists: string elements or objects' `name`, deduped, at most 6 kept.
+          artistsNL:
+            paths: [ artists ]
+            pathTypes: [ array ]
+            each: { coalesceVars: [ aStr, aObj ] }
+            eachVars:
+              aStr: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+              aObj: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+            dedupe: {}
+            limit: 6
+            join: "\n"
+          artistsJ: { coalesceVars: [ artistsNL ], steps: [ { op: regex, mode: replace, pattern: '\n', to: ", " } ] }
+          artist: { coalesceVars: [ artistsSort, artistsJ ] }
+          year0: { paths: [ year ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ] }
+          year: { coalesceVars: [ year0 ], steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+          country: { paths: [ country ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
+          released: { paths: [ released ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+          notesN: { paths: [ notes ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 1800 } ] }
+          profileN: { paths: [ profile ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 1800 } ] }
+          notes: { coalesceVars: [ notesN, profileN ] }
+          descMeta: { coalesceVars: [ notes ], sliceMax: 260 }
+          lowestPrice: { paths: [ lowest_price ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
+          numForSale: { paths: [ num_for_sale ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
+          # Genres / styles: string elements only, deduped, at most 8 kept.
+          genresNL:
+            paths: [ genres ]
+            pathTypes: [ array ]
+            each: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+            dedupe: {}
+            limit: 8
+            join: "\n"
+          genres: { coalesceVars: [ genresNL ], steps: [ { op: regex, mode: replace, pattern: '\n', to: ", " } ] }
+          stylesNL:
+            paths: [ styles ]
+            pathTypes: [ array ]
+            each: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ] }
+            dedupe: {}
+            limit: 8
+            join: "\n"
+          styles: { coalesceVars: [ stylesNL ], steps: [ { op: regex, mode: replace, pattern: '\n', to: ", " } ] }
+          # Labels: "name (catno)" or "name" for every object with a name.
+          labels:
+            paths: [ labels ]
+            pathTypes: [ array ]
+            each: { coalesceVars: [ lItem ] }
+            eachVars:
+              lName: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+              lCat: { paths: [ catno ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+              lCatP: { template: "({lCat})", whenVars: [ lCat ] }
+              lFull: { literal: "-", steps: [ { op: joinNonEmpty, values: [ "{lName}", "{lCatP}" ], sep: " " } ] }
+              lItem: { template: "{lFull}", whenVars: [ lName ] }
+            join: ", "
+          uri:
+            paths: [ uri ]
+            pathTypes: [ string, number, bool ]
+            format: raw_scalar
+            steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: descMeta
+          authorVar: artist
+          publishedTimeVar: released
+          bullets:
+            - { label: Discogs ID, template: "{idStr}" }
+            - { label: Artist, template: "{artist}", whenVar: artist }
+            - { label: Year, template: "{year}", whenVar: year }
+            - { label: Released, template: "{released}", whenVar: released }
+            - { label: Country, template: "{country}", whenVar: country }
+            - { label: Genres, template: "{genres}", whenVar: genres }
+            - { label: Styles, template: "{styles}", whenVar: styles }
+            - { label: Labels, template: "{labels}", whenVar: labels }
+            - { label: Lowest Price, template: "${lowestPrice}", whenVar: lowestPrice }
+            - { label: For Sale, template: "{numForSale}", whenVar: numForSale }
+          sections:
+            - { heading: Notes, textVar: notes, whenVar: notes }
+            - heading: Tracklist
+              arrayPath: tracklist
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: tTitle
+              itemVars:
+                tTitle: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 180 } ] }
+                tPos: { paths: [ position ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 16 } ] }
+                tDur: { paths: [ duration ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 24 } ] }
+              columns:
+                - { header: Pos, template: "{tPos}" }
+                - { header: Title, template: "{tTitle}" }
+                - { header: Duration, template: "{tDur}" }
+          linksVars: [ uri ]
+          recordFields:
+            id: "{idStr}"
+            title: "{title}"
+            artist: "{artist}"
+            year: "{year}"
+            genres: "{genresNL}"
+            url: "{uri}"
+          recordTypes:
+            genres: { type: array, sep: "\n" }
+
 routes:
   - match:
       hosts:
@@ -31,8 +278,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
   - match:
       hosts:
@@ -52,8 +297,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
   - match:
       hosts:
@@ -73,8 +316,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
   - match:
       hosts:
@@ -94,8 +335,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
   - match:
       hosts:
@@ -115,8 +354,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/discogs_json
-    justification: "Multi-route Discogs API formatter where routes[1..4] return HTTP 401 without Discogs auth credentials and emit typed []string/int record fields."
 
 htmlRoutes:
   - id: discogs

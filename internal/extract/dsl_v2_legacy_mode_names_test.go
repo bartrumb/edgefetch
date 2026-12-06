@@ -43,6 +43,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"orcid_json", "research-health/orcid", []string{"record-rich.json", "record-given-family.json", "person-root.json", "id-only.json"}, FormatWave3ScholarlyJSONDoc},
 		// DSL v2 batch 17: the api.spotify.com route (the oEmbed route was already dslV2).
 		{"spotify_api_json", "commerce-social/spotify-web-api", []string{"api-track.json", "api-show.json", "api-episode.json"}, FormatWave3MediaLyricsJSONDoc},
+		// DSL v2 batch 20: the five Discogs twin routes inherit one shared spec (P35).
+		{"discogs_json", "commerce-social/discogs", []string{"default.json", "api-database-search.json", "api-label.json", "www-artist.json", "www-label.json", "www-master.json"}, FormatWave3MediaLyricsJSONDoc},
 		{"open_icecat_json", "commerce-social/open-icecat", []string{"default.json", "api-gtin-rich.json", "api-icecat-id-minimal.json", "api-titled-short-desc.json"}, FormatWave3GTINIdentityJSONDoc},
 		// DSL v2 batch 18: the WebLink DocView route (the folder listing stays on Go). Its links read the vdir / repo
 		// route params, so the mode runs through the resolved twin.

@@ -1,0 +1,1195 @@
+[
+ {
+  "name": "objects minimal",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects in a section",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "sections": [
+     {
+      "arrayPath": "rows",
+      "columns": [
+       {
+        "header": "N",
+        "paths": [
+         "name"
+        ]
+       }
+      ],
+      "recordTypes": {
+       "variants": {
+        "type": "objects",
+        "path": "variants",
+        "fields": {
+         "sku": {
+          "type": "string",
+          "path": "sku"
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "objects with every scalar sub-type",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       },
+       "qty": {
+        "type": "int",
+        "path": "inventory_quantity"
+       },
+       "price": {
+        "type": "number",
+        "path": "price"
+       },
+       "available": {
+        "type": "bool",
+        "path": "available"
+       },
+       "tags": {
+        "type": "array",
+        "path": "tags",
+        "sep": ","
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects untyped sub-field defaults to string",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "path": "sku"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects maxItems 1",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      },
+      "maxItems": 1
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects maxItems 256",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      },
+      "maxItems": 256
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects maxItems 0 means default",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      },
+      "maxItems": 0
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects keepEmpty on entry",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      },
+      "keepEmpty": true
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects omitEmpty on entry",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      },
+      "omitEmpty": true
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects keepEmpty sub-field",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku",
+        "keepEmpty": true
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects fan-out path",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "opts": {
+      "type": "objects",
+      "path": "options[*].values",
+      "fields": {
+       "v": {
+        "path": "name"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects nested one level",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "path": "sku"
+       },
+       "images": {
+        "type": "objects",
+        "path": "images",
+        "maxItems": 4,
+        "fields": {
+         "src": {
+          "path": "src"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects 32 fields",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "f00": {
+        "path": "p0"
+       },
+       "f01": {
+        "path": "p1"
+       },
+       "f02": {
+        "path": "p2"
+       },
+       "f03": {
+        "path": "p3"
+       },
+       "f04": {
+        "path": "p4"
+       },
+       "f05": {
+        "path": "p5"
+       },
+       "f06": {
+        "path": "p6"
+       },
+       "f07": {
+        "path": "p7"
+       },
+       "f08": {
+        "path": "p8"
+       },
+       "f09": {
+        "path": "p9"
+       },
+       "f10": {
+        "path": "p10"
+       },
+       "f11": {
+        "path": "p11"
+       },
+       "f12": {
+        "path": "p12"
+       },
+       "f13": {
+        "path": "p13"
+       },
+       "f14": {
+        "path": "p14"
+       },
+       "f15": {
+        "path": "p15"
+       },
+       "f16": {
+        "path": "p16"
+       },
+       "f17": {
+        "path": "p17"
+       },
+       "f18": {
+        "path": "p18"
+       },
+       "f19": {
+        "path": "p19"
+       },
+       "f20": {
+        "path": "p20"
+       },
+       "f21": {
+        "path": "p21"
+       },
+       "f22": {
+        "path": "p22"
+       },
+       "f23": {
+        "path": "p23"
+       },
+       "f24": {
+        "path": "p24"
+       },
+       "f25": {
+        "path": "p25"
+       },
+       "f26": {
+        "path": "p26"
+       },
+       "f27": {
+        "path": "p27"
+       },
+       "f28": {
+        "path": "p28"
+       },
+       "f29": {
+        "path": "p29"
+       },
+       "f30": {
+        "path": "p30"
+       },
+       "f31": {
+        "path": "p31"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects 64-byte key",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": {
+        "path": "x"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects sub-field array sep",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "t": {
+        "type": "array",
+        "path": "tags",
+        "sep": ";"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "plain types unchanged",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "a": "string",
+     "b": {
+      "type": "int",
+      "path": "n"
+     },
+     "c": {
+      "type": "array",
+      "path": "xs",
+      "sep": ","
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "empty fields map on scalar is ignored",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "a": {
+      "type": "string",
+      "path": "a",
+      "fields": {}
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects as a bare type string",
+  "valid": false,
+  "error": "type objects needs a path",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": "objects"
+    }
+   }
+  }
+ },
+ {
+  "name": "objects without path",
+  "valid": false,
+  "error": "type objects needs a path",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "fields": {
+       "sku": {
+        "path": "sku"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects without fields",
+  "valid": false,
+  "error": "type objects needs 1..32 fields",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants"
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects empty fields",
+  "valid": false,
+  "error": "type objects needs 1..32 fields",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {}
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects 33 fields",
+  "valid": false,
+  "error": "type objects needs 1..32 fields",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "f00": {
+        "path": "p0"
+       },
+       "f01": {
+        "path": "p1"
+       },
+       "f02": {
+        "path": "p2"
+       },
+       "f03": {
+        "path": "p3"
+       },
+       "f04": {
+        "path": "p4"
+       },
+       "f05": {
+        "path": "p5"
+       },
+       "f06": {
+        "path": "p6"
+       },
+       "f07": {
+        "path": "p7"
+       },
+       "f08": {
+        "path": "p8"
+       },
+       "f09": {
+        "path": "p9"
+       },
+       "f10": {
+        "path": "p10"
+       },
+       "f11": {
+        "path": "p11"
+       },
+       "f12": {
+        "path": "p12"
+       },
+       "f13": {
+        "path": "p13"
+       },
+       "f14": {
+        "path": "p14"
+       },
+       "f15": {
+        "path": "p15"
+       },
+       "f16": {
+        "path": "p16"
+       },
+       "f17": {
+        "path": "p17"
+       },
+       "f18": {
+        "path": "p18"
+       },
+       "f19": {
+        "path": "p19"
+       },
+       "f20": {
+        "path": "p20"
+       },
+       "f21": {
+        "path": "p21"
+       },
+       "f22": {
+        "path": "p22"
+       },
+       "f23": {
+        "path": "p23"
+       },
+       "f24": {
+        "path": "p24"
+       },
+       "f25": {
+        "path": "p25"
+       },
+       "f26": {
+        "path": "p26"
+       },
+       "f27": {
+        "path": "p27"
+       },
+       "f28": {
+        "path": "p28"
+       },
+       "f29": {
+        "path": "p29"
+       },
+       "f30": {
+        "path": "p30"
+       },
+       "f31": {
+        "path": "p31"
+       },
+       "f32": {
+        "path": "p32"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects maxItems 257",
+  "valid": false,
+  "error": "maxItems must be 0..256",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      },
+      "maxItems": 257
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects negative maxItems",
+  "valid": false,
+  "error": "maxItems must be 0..256",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      },
+      "maxItems": -1
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects with sep",
+  "valid": false,
+  "error": "sep is not allowed with type objects",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      },
+      "sep": ","
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects 65-byte key",
+  "valid": false,
+  "error": "fields keys must be 1..64 bytes",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": {
+        "path": "x"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects empty key",
+  "valid": false,
+  "error": "fields keys must be 1..64 bytes",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "": {
+        "path": "x"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects sub-field without path",
+  "valid": false,
+  "error": "objects sub-fields need a path",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects sub-field bare type string",
+  "valid": false,
+  "error": "objects sub-fields need a path",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": "string"
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects sub-field omitEmpty",
+  "valid": false,
+  "error": "omitEmpty is not allowed on objects sub-fields",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "path": "sku",
+        "omitEmpty": true
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects sub-field unknown type",
+  "valid": false,
+  "error": "must be one of",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "date",
+        "path": "sku"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects sub-field long path",
+  "valid": false,
+  "error": "256 chars",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects nested two levels",
+  "valid": false,
+  "error": "type objects nests at most 2 levels",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "images": {
+        "type": "objects",
+        "path": "images",
+        "fields": {
+         "alts": {
+          "type": "objects",
+          "path": "alts",
+          "fields": {
+           "t": {
+            "path": "t"
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects nested sub-field error",
+  "valid": false,
+  "error": "objects sub-fields need a path",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "images": {
+        "type": "objects",
+        "path": "images",
+        "fields": {
+         "src": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "fields on a scalar type",
+  "valid": false,
+  "error": "fields is only allowed with type objects",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "a": {
+      "type": "string",
+      "path": "a",
+      "fields": {
+       "x": {
+        "path": "x"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "fields on an untyped entry",
+  "valid": false,
+  "error": "fields is only allowed with type objects",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "a": {
+      "path": "a",
+      "fields": {
+       "x": {
+        "path": "x"
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "maxItems on an array type",
+  "valid": false,
+  "error": "maxItems is only allowed with type objects",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "a": {
+      "type": "array",
+      "path": "a",
+      "maxItems": 3
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects keepEmpty with omitEmpty",
+  "valid": false,
+  "error": "keepEmpty and omitEmpty are mutually exclusive",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objects",
+      "path": "variants",
+      "fields": {
+       "sku": {
+        "type": "string",
+        "path": "sku"
+       }
+      },
+      "keepEmpty": true,
+      "omitEmpty": true
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "objects in a section without fields",
+  "valid": false,
+  "error": "type objects needs 1..32 fields",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "sections": [
+     {
+      "arrayPath": "rows",
+      "columns": [
+       {
+        "header": "N",
+        "paths": [
+         "name"
+        ]
+       }
+      ],
+      "recordTypes": {
+       "variants": {
+        "type": "objects",
+        "path": "variants"
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "unknown type objectz",
+  "valid": false,
+  "error": "must be one of",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "variants": {
+      "type": "objectz",
+      "path": "variants"
+     }
+    }
+   }
+  }
+ }
+]

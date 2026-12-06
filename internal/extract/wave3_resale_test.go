@@ -328,6 +328,7 @@ func TestWave3ResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 
 		start := time.Now()
 		var gotTitle, gotMD string
+		formattedElsewhere := false
 		if fx.Mode == "twin" {
 			tm, ok := wave3ResaleResolveManifest(t, m, fx.InputURL)
 			if !ok || tm == nil {
@@ -342,6 +343,11 @@ func TestWave3ResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 					t.Fatalf("%s: FormatWave3ResaleJSONDoc(%s) failed", id, tm.ExtractMode())
 				}
 				gotTitle, gotMD = doc.Title, doc.Markdown
+			} else if tm.CommerceMode() != "" {
+				// commerceMode twins format with internal/catalog, which this package cannot import; the formatted
+				// fixture (title and Markdown expectations included) is pinned by TestCommerceTwinAdapterFixtures in
+				// internal/catalog. The negative cases below still run here.
+				formattedElsewhere = true
 			} else {
 				doc, okDoc := tm.Format(fx.MockPayload)
 				if !okDoc || doc == nil {
@@ -368,11 +374,11 @@ func TestWave3ResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 		if elapsed := time.Since(start); elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
 			t.Fatalf("%s: golden extraction took %v (> 25ms)", id, elapsed)
 		}
-		if fx.ExpectTitleIncludes != "" && !strings.Contains(gotTitle, fx.ExpectTitleIncludes) {
+		if !formattedElsewhere && fx.ExpectTitleIncludes != "" && !strings.Contains(gotTitle, fx.ExpectTitleIncludes) {
 			t.Fatalf("%s: title %q missing %q", id, gotTitle, fx.ExpectTitleIncludes)
 		}
 		for _, sub := range fx.ExpectMarkdownIncludes {
-			if !strings.Contains(gotMD, sub) {
+			if !formattedElsewhere && !strings.Contains(gotMD, sub) {
 				t.Fatalf("%s: markdown missing %q\nmarkdown:\n%s", id, sub, gotMD)
 			}
 		}

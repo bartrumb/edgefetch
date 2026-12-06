@@ -1,0 +1,44 @@
+{
+  "adapterId": "shopify",
+  "mode": "twin",
+  "inputUrl": "https://shop.example.com/products/trailhead-commuter-e-bike.json",
+  "expectedFetchUrl": "https://shop.example.com/products/trailhead-commuter-e-bike.json",
+  "mockPayload": "{\"product\":{\"id\":9001,\"title\":\"Trailhead Commuter E-Bike\",\"handle\":\"trailhead-commuter-e-bike\",\"vendor\":\"Synthetic Cycles\",\"product_type\":\"E-Bikes\",\"tags\":[\"commuter\",\"class-2\"],\"published_at\":\"2026-04-01T09:00:00-04:00\",\"updated_at\":\"2026-05-02T10:30:00-04:00\",\"body_html\":\"<p>A synthetic commuter e-bike for fixture tests.</p>\",\"options\":[{\"name\":\"Size\",\"values\":[\"M\",\"L\"]}],\"images\":[{\"id\":1,\"src\":\"https://cdn.example.com/s/files/1/commuter.jpg\",\"variant_ids\":[]}],\"variants\":[{\"id\":90011,\"title\":\"M\",\"sku\":\"SYN-CMT-M\",\"price\":\"1899.00\",\"compare_at_price\":\"2099.00\",\"available\":true,\"option1\":\"M\"},{\"id\":90012,\"title\":\"L\",\"sku\":\"SYN-CMT-L\",\"price\":\"1899.00\",\"compare_at_price\":null,\"available\":false,\"option1\":\"L\"}]}}",
+  "expectTitleIncludes": "Trailhead Commuter E-Bike",
+  "expectMarkdownIncludes": [
+    "Variants & Pricing",
+    "SYN-CMT-M",
+    "$2099.00",
+    "synthetic commuter e-bike"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Page not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://shop.example.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Store maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "missing-title",
+      "payload": "{\"product\":{\"id\":1,\"title\":\"\"}}"
+    }
+  ]
+}

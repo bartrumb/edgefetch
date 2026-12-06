@@ -1,0 +1,36 @@
+{
+  "adapterId": "woocommerce",
+  "mode": "twin",
+  "inputUrl": "https://woo.example.com/wp-json/wc/store/v1/products/501",
+  "expectedFetchUrl": "https://woo.example.com/wp-json/wc/store/v1/products/501",
+  "mockPayload": "{\"id\":501,\"name\":\"Insulated Bottle\",\"slug\":\"insulated-bottle\",\"permalink\":\"https://woo.example.com/product/insulated-bottle/\",\"sku\":\"SYN-BTL-1\",\"is_in_stock\":true,\"date_created\":\"2026-03-01T12:00:00\",\"prices\":{\"price\":\"2499\",\"regular_price\":\"2999\",\"sale_price\":\"2499\",\"currency_code\":\"USD\",\"currency_minor_unit\":2,\"currency_symbol\":\"$\"},\"categories\":[{\"id\":7,\"name\":\"Accessories\",\"slug\":\"accessories\"}],\"tags\":[{\"name\":\"hydration\"}],\"short_description\":\"<p>Keeps drinks cold.</p>\",\"description\":\"<p>A synthetic insulated bottle.</p>\",\"images\":[{\"src\":\"https://woo.example.com/wp-content/uploads/bottle.jpg\"}],\"variations\":[{\"id\":5011,\"attributes\":[{\"name\":\"Color\",\"value\":\"Black\"}]}],\"attributes\":[{\"name\":\"Color\",\"terms\":[{\"name\":\"Black\"},{\"name\":\"Silver\"}]}],\"brands\":[{\"name\":\"Synthetic Outfitters\"}]}",
+  "expectTitleIncludes": "Insulated Bottle",
+  "expectMarkdownIncludes": [
+    "SYN-BTL-1",
+    "A synthetic insulated bottle."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Page not found.</p></body></html>"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://woo.example.com/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><body><h1>Maintenance</h1><p>Store maintenance in progress.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div><noscript>Please enable JavaScript to continue.</noscript><script src=\"/app.js\"></script></body></html>"
+    }
+  ]
+}

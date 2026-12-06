@@ -7,8 +7,21 @@ import (
 	"strings"
 )
 
-// MaxRecordArrayItems caps the elements of a single `type: array` record value.
+// MaxRecordArrayItems caps the elements of a single `type: array` or `type: objects` record value.
 const MaxRecordArrayItems = 256
+
+// `type: objects` bounds (PRIMITIVES-RFC P1 extension, batch 14).
+const (
+	// MaxRecordObjectFields caps the sub-fields of one `type: objects` spec.
+	MaxRecordObjectFields = 32
+	// MaxRecordObjectDepth caps `type: objects` nesting: an objects field may hold objects sub-fields one level down.
+	MaxRecordObjectDepth = 2
+	// MaxRecordObjectCells caps the sub-field values (scalars, array elements and nested values) one record's
+	// `type: objects` fields may emit in total, whatever the input size.
+	MaxRecordObjectCells = 4096
+	// MaxRecordObjectKeyBytes caps a `type: objects` sub-field name.
+	MaxRecordObjectKeyBytes = 64
+)
 
 // RecordTypeSpec types one Stage 3 record field (`recordTypes`, PRIMITIVES-RFC P1).
 //
@@ -30,6 +43,12 @@ type RecordTypeSpec struct {
 	// (PRIMITIVES-RFC P6: legacy records that keep some empty strings but omit other empty fields).
 	// It cannot be combined with KeepEmpty.
 	OmitEmpty bool `json:"omitEmpty,omitempty"`
+	// Fields types each element of a `type: objects` value: every object element of the array at Path becomes an
+	// object of these sub-fields, each read at its own Path relative to the element and coerced like a top-level
+	// field (so every scalar type, `array`, and one more level of `objects` work inside it).
+	Fields map[string]RecordTypeSpec `json:"fields,omitempty"`
+	// MaxItems caps the objects a `type: objects` value keeps (1..MaxRecordArrayItems; 0 means MaxRecordArrayItems).
+	MaxItems int `json:"maxItems,omitempty"`
 }
 
 // UnmarshalJSON accepts either a bare type string or a full object.
@@ -42,19 +61,87 @@ func (r *RecordTypeSpec) UnmarshalJSON(b []byte) error {
 	type plain RecordTypeSpec
 	var p plain
 	if err := json.Unmarshal(b, &p); err != nil {
-		return fmt.Errorf("recordTypes entry must be a type string or {type, path, sep, keepEmpty, omitEmpty}: %w", err)
+		return fmt.Errorf("recordTypes entry must be a type string or {type, path, sep, keepEmpty, omitEmpty, fields, maxItems}: %w", err)
 	}
 	*r = RecordTypeSpec(p)
 	return nil
 }
 
+// RecordTypes lists the supported `recordTypes[*].type` values in documentation order. Each is one case in
+// coerceRecordValue (scalars and `array`) or coerceRecordObjects (`objects`); a new type is a new entry here plus
+// one case there, and is then usable inside `objects` sub-fields too.
+var RecordTypes = []string{"string", "int", "number", "bool", "array", "objects"}
+
 // ValidRecordType reports whether t is a supported `recordTypes[*].type`.
 func ValidRecordType(t string) bool {
-	switch t {
-	case "", "string", "int", "number", "bool", "array":
+	if t == "" {
 		return true
 	}
+	for _, rt := range RecordTypes {
+		if rt == t {
+			return true
+		}
+	}
 	return false
+}
+
+// ValidateRecordTypeSpec checks one `recordTypes` entry (depth 0) or one `type: objects` sub-field (depth >= 1) and
+// returns "" or an error message relative to the entry. Mirrored by validateDslV2RecordTypes in
+// hub/scripts/adapter-schema-and-docs.mjs; the shared case table pins that both accept and reject the same specs.
+func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
+	if !ValidRecordType(ts.Type) {
+		return fmt.Sprintf("type %q must be one of %s", ts.Type, strings.Join(RecordTypes, ", "))
+	}
+	if len(ts.Path) > 256 {
+		return "path must be <= 256 chars"
+	}
+	if len(ts.Sep) > 16 {
+		return "sep must be <= 16 chars"
+	}
+	if ts.KeepEmpty && ts.OmitEmpty {
+		return "keepEmpty and omitEmpty are mutually exclusive"
+	}
+	if depth > 0 {
+		if ts.Path == "" {
+			return "objects sub-fields need a path (relative to the element)"
+		}
+		if ts.OmitEmpty {
+			return "omitEmpty is not allowed on objects sub-fields (empty sub-fields are omitted unless keepEmpty)"
+		}
+	}
+	if ts.Type != "objects" {
+		if len(ts.Fields) > 0 {
+			return "fields is only allowed with type objects"
+		}
+		if ts.MaxItems != 0 {
+			return "maxItems is only allowed with type objects"
+		}
+		return ""
+	}
+	if depth >= MaxRecordObjectDepth {
+		return fmt.Sprintf("type objects nests at most %d levels", MaxRecordObjectDepth)
+	}
+	if ts.Path == "" {
+		return "type objects needs a path"
+	}
+	if ts.Sep != "" {
+		return "sep is not allowed with type objects"
+	}
+	if len(ts.Fields) == 0 || len(ts.Fields) > MaxRecordObjectFields {
+		return fmt.Sprintf("type objects needs 1..%d fields", MaxRecordObjectFields)
+	}
+	if ts.MaxItems < 0 || ts.MaxItems > MaxRecordArrayItems {
+		return fmt.Sprintf("maxItems must be 0..%d", MaxRecordArrayItems)
+	}
+	for _, k := range sortedMapKeys(ts.Fields) {
+		if k == "" || len(k) > MaxRecordObjectKeyBytes {
+			return fmt.Sprintf("fields keys must be 1..%d bytes", MaxRecordObjectKeyBytes)
+		}
+		if msg := ValidateRecordTypeSpec(ts.Fields[k], depth+1); msg != "" {
+			return "fields." + k + ": " + msg
+		}
+	}
+	return ""
 }
 
 // buildRecord expands one record from string templates (`fields`) and typed overrides (`types`).
@@ -65,6 +152,7 @@ func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keep
 		return nil
 	}
 	rec := make(map[string]any, n)
+	cells := MaxRecordObjectCells // shared `type: objects` budget for this record
 	for _, rk := range sortedMapKeys(fields) {
 		if _, typed := types[rk]; typed {
 			continue
@@ -78,16 +166,15 @@ func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keep
 		ts := types[rk]
 		var src any
 		if ts.Path != "" {
-			src = GetByDotPath(obj, ts.Path)
-			if ts.Type != "array" && PathHasFanOut(ts.Path) {
-				src = FirstNonEmptyPathValue(src) // P5: only `type: array` keeps the whole fan-out list
-			}
+			src = readRecordPath(obj, ts)
+		} else if ts.Type == "objects" {
+			continue // validation requires a path; a template never yields objects
 		} else if tmpl, has := fields[rk]; has {
 			src = expandPlainTemplate(tmpl, lookup)
 		} else {
 			continue
 		}
-		if v, ok := coerceRecordValue(src, ts); ok {
+		if v, ok := coerceTypedRecordValue(src, ts, 1, &cells); ok {
 			rec[rk] = v
 		} else if (keepEmpty && !ts.OmitEmpty) || ts.KeepEmpty {
 			rec[rk] = nil
@@ -97,6 +184,89 @@ func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keep
 		return nil
 	}
 	return rec
+}
+
+// readRecordPath reads a typed field's raw value. Only list types (`array`, `objects`) keep a whole P5 fan-out list.
+func readRecordPath(obj any, ts RecordTypeSpec) any {
+	src := GetByDotPath(obj, ts.Path)
+	if ts.Type != "array" && ts.Type != "objects" && PathHasFanOut(ts.Path) {
+		src = FirstNonEmptyPathValue(src)
+	}
+	return src
+}
+
+// coerceTypedRecordValue dispatches `objects` to coerceRecordObjects and every other type to coerceRecordValue.
+func coerceTypedRecordValue(v any, ts RecordTypeSpec, depth int, cells *int) (any, bool) {
+	if ts.Type == "objects" {
+		return coerceRecordObjects(v, ts, depth, cells)
+	}
+	return coerceRecordValue(v, ts)
+}
+
+// coerceRecordObjects builds a `type: objects` value: each object element of v (an array, or a lone object as one
+// element) becomes an object of ts.Fields, each sub-field read at its path relative to the element. Non-object
+// elements are skipped, and so are elements none of whose sub-fields has a value. It keeps at most ts.MaxItems
+// objects, nests at most MaxRecordObjectDepth levels, and spends at most *cells sub-field values (shared across the
+// record), so its output is bounded whatever the input; its work is one pass over the elements it reads.
+func coerceRecordObjects(v any, ts RecordTypeSpec, depth int, cells *int) (any, bool) {
+	if depth > MaxRecordObjectDepth || len(ts.Fields) == 0 {
+		return nil, false
+	}
+	var elems []any
+	switch t := v.(type) {
+	case []any:
+		elems = t
+	case map[string]any:
+		elems = []any{t}
+	default:
+		return nil, false
+	}
+	limit := ts.MaxItems
+	if limit <= 0 || limit > MaxRecordArrayItems {
+		limit = MaxRecordArrayItems
+	}
+	keys := sortedMapKeys(ts.Fields)
+	var out []any
+	for _, el := range elems {
+		if len(out) >= limit || *cells <= 0 {
+			break
+		}
+		m, ok := el.(map[string]any)
+		if !ok {
+			continue
+		}
+		o := make(map[string]any, len(keys))
+		hasValue := false
+		for _, k := range keys {
+			if *cells <= 0 {
+				break
+			}
+			*cells--
+			sub := ts.Fields[k]
+			val, vok := coerceTypedRecordValue(readRecordPath(m, sub), sub, depth+1, cells)
+			if arr, isArr := val.([]any); vok && isArr && sub.Type == "array" {
+				// An array sub-field spends one cell per element; it is cut to the cells left.
+				if len(arr) > *cells {
+					arr = arr[:*cells]
+				}
+				*cells -= len(arr)
+				val, vok = arr, len(arr) > 0
+			}
+			if vok {
+				o[k] = val
+				hasValue = true
+			} else if sub.KeepEmpty {
+				o[k] = nil
+			}
+		}
+		if hasValue {
+			out = append(out, o)
+		}
+	}
+	if len(out) == 0 {
+		return nil, false
+	}
+	return out, true
 }
 
 // coerceRecordValue converts a normalized DSL value to the requested record type.
@@ -187,18 +357,53 @@ func recordArrayScalar(el any) (any, bool) {
 }
 
 // sanitizeRecordArray applies the Stage 3 record string backstop to every string element, dropping emptied ones.
+// `type: objects` elements are sanitized field by field (sanitizeRecordObject) and dropped when nothing survives.
 func sanitizeRecordArray(arr []any) []any {
 	out := arr[:0]
 	for _, el := range arr {
-		if sv, ok := el.(string); ok {
-			sv = enforceStandaloneRecordStringInvariants(sv)
+		switch t := el.(type) {
+		case string:
+			sv := enforceStandaloneRecordStringInvariants(t)
 			if sv == "" {
 				continue
 			}
 			out = append(out, sv)
-			continue
+		case map[string]any:
+			if sanitizeRecordObject(t) {
+				out = append(out, t)
+			}
+		default:
+			out = append(out, el)
 		}
-		out = append(out, el)
 	}
 	return out
+}
+
+// sanitizeRecordObject applies the Stage 3 backstop to one `type: objects` element in place: strings are cleaned
+// (emptied ones dropped), arrays recurse through sanitizeRecordArray (emptied ones dropped), and explicit keepEmpty
+// nulls stay. It reports whether any non-null value survives. Recursion depth is bounded by MaxRecordObjectDepth.
+func sanitizeRecordObject(o map[string]any) bool {
+	hasValue := false
+	for k, v := range o {
+		switch t := v.(type) {
+		case string:
+			if sv := enforceStandaloneRecordStringInvariants(t); sv != "" {
+				o[k] = sv
+				hasValue = true
+			} else {
+				delete(o, k)
+			}
+		case []any:
+			if cleaned := sanitizeRecordArray(t); len(cleaned) > 0 {
+				o[k] = cleaned
+				hasValue = true
+			} else {
+				delete(o, k)
+			}
+		case nil:
+		default:
+			hasValue = true
+		}
+	}
+	return hasValue
 }

@@ -1,0 +1,19 @@
+{
+  "adapterId": "research-repo-pack",
+  "mode": "twin",
+  "inputUrl": "https://api.osf.io/v2/nodes/k7thf/",
+  "expectedFetchUrl": "https://api.osf.io/v2/nodes/k7thf/",
+  "mockPayload": "{\"data\":{\"id\":\"k7thf\",\"type\":\"nodes\",\"attributes\":{\"title\":\"OSF Preprint Project\",\"description\":\"Open <b>Science</b> study &amp; data\",\"date_created\":\"2020-01-02T03:04:05\",\"date_modified\":\"\",\"tags\":[\"open\",\"science\",\"\"]},\"links\":{\"html\":\"https://osf.io/k7thf/\"}}}",
+  "expectTitleIncludes": "OSF Preprint Project",
+  "expectMarkdownIncludes": [
+    "OSF",
+    "k7thf",
+    "2020-01-02"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "osf-no-attributes",
+      "payload": "{\"data\":{\"id\":\"x1\",\"type\":\"nodes\"}}"
+    }
+  ]
+}

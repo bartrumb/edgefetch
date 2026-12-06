@@ -22,6 +22,375 @@ exampleUrls:
   - https://api.figshare.com/v2/articles/35148283
   - https://datadryad.org/api/v2/datasets/doi%3A10.5061%2Fdryad.7rh4625
   - https://datadryad.org/dataset/doi:10.5061/dryad.7rh4625
+# Was legacy/research_repo_pack_json (DSL v2 batch 20). Every twin route inherits this one spec (P35). The legacy
+# shape cascade is five variants in legacy order: OSF JSON:API (`data.type` "nodes"), Zenodo (non-null `metadata`
+# and a zenodo.org URL or a `conceptrecid` / `recid` key), Dryad (a datadryad.org URL, or `identifier` with
+# `storageSize` / `versionNumber`), and Figshare for any other object. `defaults` holds the wave3 scholarly JSON
+# error profile, the DOI and date normalizers, and the shared bullets / record; each variant names its fields.
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      requireVars: [ rTitle ]
+      rejectWhen:
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+        - any:
+            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+        - all:
+            - { field: ".", op: lenLte, num: 4 }
+            - any:
+                - { field: message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+        - all:
+            - { field: ".", op: lenLte, num: 4 }
+            - any:
+                - { field: detail, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+        - all:
+            - { field: ".", op: lenLte, num: 4 }
+            - any:
+                - { field: Message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+    vars:
+      # Base fields each variant sets; declared empty here so a variant that lacks one never reads a payload key.
+      nil0: { literal: "-", steps: [ { op: regex, mode: match, pattern: "^$" } ] }
+      rId: { coalesceVars: [ nil0 ] }
+      rDoiRaw: { coalesceVars: [ nil0 ] }
+      rLicense: { coalesceVars: [ nil0 ] }
+      rAuthors: { coalesceVars: [ nil0 ] }
+      rKeywords: { coalesceVars: [ nil0 ] }
+      rFiles: { coalesceVars: [ nil0 ] }
+      rItemUrl: { coalesceVars: [ nil0 ] }
+      one: { literal: "1" }
+      # DOI: strip one doi.org / dx.doi.org / doi: prefix (ASCII case-insensitive), then require 10.<4-9 digits>/<non-space>.
+      doi:
+        coalesceVars: [ rDoiRaw ]
+        steps:
+          - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
+          - { op: trim }
+          - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
+      doiUrl: { template: "https://doi.org/{doi}", whenVars: [ doi ] }
+      # Date: YYYY/M/D and M/D/YYYY (valid month and day) become YYYY-MM-DD; otherwise a leading YYYY-MM-DD, YYYY-MM
+      # or YYYY is kept, and any other value is kept whole.
+      pubDate:
+        coalesceVars: [ rPdRaw ]
+        steps:
+          - { op: plainField, maxChars: 48 }
+          - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/0?([1-9])$', to: '${1}-0${2}-0${3}' }
+          - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/([12]\d|3[01])$', to: '${1}-0${2}-${3}' }
+          - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/0?([1-9])$', to: '${1}-${2}-0${3}' }
+          - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/([12]\d|3[01])$', to: '${1}-${2}-${3}' }
+          - { op: regex, mode: replace, pattern: '^0?([1-9])/0?([1-9])/(\d{4})$', to: '${3}-0${1}-0${2}' }
+          - { op: regex, mode: replace, pattern: '^0?([1-9])/([12]\d|3[01])/(\d{4})$', to: '${3}-0${1}-${2}' }
+          - { op: regex, mode: replace, pattern: '^(1[0-2])/0?([1-9])/(\d{4})$', to: '${3}-${1}-0${2}' }
+          - { op: regex, mode: replace, pattern: '^(1[0-2])/([12]\d|3[01])/(\d{4})$', to: '${3}-${1}-${2}' }
+          - { op: regex, mode: replace, pattern: '(?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$', to: '${1}' }
+      authorsDisp: { coalesceVars: [ rAuthors ], steps: [ { op: regex, mode: replace, pattern: "\n", to: ", " } ] }
+      # Description: the text cut at 260 units, trimmed, with "..." when it was cut.
+      descCut: { coalesceVars: [ rDesc ], sliceMax: 260 }
+      descCutT: { coalesceVars: [ descCut ], steps: [ { op: trim } ] }
+      descShort: { literal: "-", steps: [ { op: when, when: { var: descCut, op: equals, valueVar: rDesc }, then: "{rDesc}", else: "{descCutT}..." } ] }
+      repoMd: { coalesceVars: [ rRepo ], markdownFormatted: true }
+      authorsMd: { coalesceVars: [ authorsDisp ], markdownFormatted: true }
+      pubDateMd: { coalesceVars: [ pubDate ], markdownFormatted: true }
+      licenseMd: { coalesceVars: [ rLicense ], markdownFormatted: true }
+      keywordsMd: { coalesceVars: [ rKeywords ], markdownFormatted: true }
+      itemUrlMd: { coalesceVars: [ rItemUrl ], markdownFormatted: true }
+      descMd: { coalesceVars: [ rDesc ], markdownFormatted: true }
+    emit:
+      titleTemplate: "{rTitle}"
+      descriptionVar: descShort
+      authorVar: authorsDisp
+      publishedTimeVar: pubDate
+      bullets:
+        - { label: Repository, template: "{repoMd}" }
+        - { label: Record ID, template: "`{rId}`", whenVar: rId }
+        - { label: DOI, template: "`{doi}`", whenVar: doi }
+        - { label: Authors, template: "{authorsMd}", whenVar: authorsDisp }
+        - { label: Published, template: "{pubDateMd}", whenVar: pubDate }
+        - { label: License, template: "{licenseMd}", whenVar: rLicense }
+        - { label: Files, template: "{rFiles}", whenVar: rFiles }
+        - { label: Keywords, template: "{keywordsMd}", whenVar: rKeywords }
+        - { label: URL, template: "{itemUrlMd}", whenVar: rItemUrl }
+      sections:
+        - { heading: Description, textVar: descMd, whenVar: rDesc }
+      linksVars: [ rItemUrl, doiUrl ]
+      recordFields:
+        source: research-repo-pack
+        repository: "{rRepo}"
+        title: "{rTitle}"
+        id: "{rId}"
+        doi: "{doi}"
+        publishedDate: "{pubDate}"
+        license: "{rLicense}"
+        authors: "{rAuthors}"
+        url: "{rItemUrl}"
+      recordTypes:
+        authors: { type: array, sep: "\n" }
+      pagination: { totalVar: one, returnedVar: one, omitFalseTruncated: true }
+  variants:
+    # OSF JSON:API node: `data.type` is "nodes" once spaces, invisible characters and tags are dropped (legacy read
+    # it through the plain-field sanitizer); `attributes` must then be an object.
+    - when:
+        condition:
+          all:
+            - { field: data, fieldTypes: [ object ], op: lenGte, num: 0 }
+            - { field: data.type, fieldTypes: [ string ], op: matches, value: '^(?:[\t\n\v\f\r \x{85}\p{Z}\p{Cf}]|<[^<>]*>)*nodes(?:[\t\n\v\f\r \x{85}\p{Z}\p{Cf}]|<[^<>]*>)*$' }
+      extract:
+        guard:
+          requireWhen:
+            - { field: data.attributes, fieldTypes: [ object ], op: lenGte, num: 0 }
+        vars:
+          rRepo: { literal: OSF }
+          rId: { paths: [ data.id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
+          rTitle: { paths: [ data.attributes.title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 280 } ] }
+          rDesc: { paths: [ data.attributes.description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 3500 } ] }
+          pdMod: { paths: [ data.attributes.date_modified ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          pdCre: { paths: [ data.attributes.date_created ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rPdRaw: { coalesceVars: [ pdMod, pdCre ] }
+          rKeywords:
+            paths: [ data.attributes.tags ]
+            pathTypes: [ array ]
+            each: { paths: [ _value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+            limit: 10
+            join: ", "
+          osfLink: { paths: [ data.links.html ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim }, { op: regex, mode: replace, pattern: '^//', to: 'https://' }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          osfHome: { template: "https://osf.io/{rId}/", whenVars: [ rId ] }
+          rItemUrl: { coalesceVars: [ osfLink, osfHome ] }
+    # Zenodo record, detected by URL (`metadata` must then be an object).
+    - when:
+        urlContains: zenodo.org
+        condition: { field: metadata, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+      extract:
+        guard:
+          requireWhen:
+            - { field: metadata, fieldTypes: [ object ], op: lenGte, num: 0 }
+        vars:
+          rRepo: { literal: Zenodo }
+          rId: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
+          rTitle: { paths: [ metadata.title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 280 } ] }
+          rDesc: { paths: [ metadata.description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 3500 } ] }
+          doiRoot: { paths: [ doi ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          doiMeta: { paths: [ metadata.doi ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rDoiRaw: { coalesceVars: [ doiRoot, doiMeta ] }
+          rPdRaw: { paths: [ metadata.publication_date ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rLicense: { paths: [ metadata.license.id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ] }
+          rKeywords:
+            paths: [ metadata.keywords ]
+            pathTypes: [ array ]
+            each: { paths: [ _value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+            limit: 10
+            join: ", "
+          rAuthors:
+            paths: [ metadata.creators ]
+            pathTypes: [ array ]
+            each: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+            limit: 16
+            join: "\n"
+          rFiles: { lenOf: files, pathTypes: [ array ], steps: [ { op: regex, mode: match, pattern: '^[1-9]' } ] }
+          zLink: { paths: [ links.self_html ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim }, { op: regex, mode: replace, pattern: '^//', to: 'https://' }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          zHome: { template: "https://zenodo.org/records/{rId}", whenVars: [ rId ] }
+          rItemUrl: { coalesceVars: [ zLink, zHome ] }
+    # Zenodo record, detected by a `conceptrecid` / `recid` key.
+    - when:
+        condition:
+          all:
+            - { field: metadata, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+          any:
+            - { field: conceptrecid, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+            - { field: recid, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+      extract:
+        guard:
+          requireWhen:
+            - { field: metadata, fieldTypes: [ object ], op: lenGte, num: 0 }
+        vars:
+          rRepo: { literal: Zenodo }
+          rId: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
+          rTitle: { paths: [ metadata.title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 280 } ] }
+          rDesc: { paths: [ metadata.description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 3500 } ] }
+          doiRoot: { paths: [ doi ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          doiMeta: { paths: [ metadata.doi ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rDoiRaw: { coalesceVars: [ doiRoot, doiMeta ] }
+          rPdRaw: { paths: [ metadata.publication_date ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rLicense: { paths: [ metadata.license.id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ] }
+          rKeywords:
+            paths: [ metadata.keywords ]
+            pathTypes: [ array ]
+            each: { paths: [ _value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+            limit: 10
+            join: ", "
+          rAuthors:
+            paths: [ metadata.creators ]
+            pathTypes: [ array ]
+            each: { paths: [ name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+            limit: 16
+            join: "\n"
+          rFiles: { lenOf: files, pathTypes: [ array ], steps: [ { op: regex, mode: match, pattern: '^[1-9]' } ] }
+          zLink: { paths: [ links.self_html ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim }, { op: regex, mode: replace, pattern: '^//', to: 'https://' }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          zHome: { template: "https://zenodo.org/records/{rId}", whenVars: [ rId ] }
+          rItemUrl: { coalesceVars: [ zLink, zHome ] }
+    # Dryad API v2 dataset, detected by URL.
+    - when:
+        urlContains: datadryad.org
+        condition: { field: ".", fieldTypes: [ object ], op: lenGte, num: 0 }
+      extract:
+        vars:
+          rRepo: { literal: Dryad }
+          rId: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
+          rTitle: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 280 } ] }
+          rDesc: { paths: [ abstract ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 3500 } ] }
+          rDoiRaw: { paths: [ identifier ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rPdRaw: { paths: [ publicationDate ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rLicense: { paths: [ license ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 } ] }
+          rKeywords:
+            paths: [ keywords ]
+            pathTypes: [ array ]
+            each: { paths: [ _value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+            limit: 10
+            join: ", "
+          rAuthors:
+            paths: [ authors ]
+            pathTypes: [ array ]
+            each: { literal: "-", steps: [ { op: joinNonEmpty, values: [ "{fn}", "{ln}" ], sep: " " } ] }
+            eachVars:
+              fn: { paths: [ firstName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 50 } ] }
+              ln: { paths: [ lastName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 50 } ] }
+            limit: 16
+            join: "\n"
+          rItemUrl: { template: "https://datadryad.org/dataset/doi:{doi}", whenVars: [ doi ] }
+    # Dryad API v2 dataset, detected by `identifier` with `storageSize` / `versionNumber`.
+    - when:
+        condition:
+          all:
+            - { field: identifier, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+          any:
+            - { field: storageSize, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+            - { field: versionNumber, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+      extract:
+        vars:
+          rRepo: { literal: Dryad }
+          rId: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
+          rTitle: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 280 } ] }
+          rDesc: { paths: [ abstract ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 3500 } ] }
+          rDoiRaw: { paths: [ identifier ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rPdRaw: { paths: [ publicationDate ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rLicense: { paths: [ license ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 } ] }
+          rKeywords:
+            paths: [ keywords ]
+            pathTypes: [ array ]
+            each: { paths: [ _value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+            limit: 10
+            join: ", "
+          rAuthors:
+            paths: [ authors ]
+            pathTypes: [ array ]
+            each: { literal: "-", steps: [ { op: joinNonEmpty, values: [ "{fn}", "{ln}" ], sep: " " } ] }
+            eachVars:
+              fn: { paths: [ firstName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 50 } ] }
+              ln: { paths: [ lastName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 50 } ] }
+            limit: 16
+            join: "\n"
+          rItemUrl: { template: "https://datadryad.org/dataset/doi:{doi}", whenVars: [ doi ] }
+    # Figshare API v2 article: any other object.
+    - when:
+        condition: { field: ".", fieldTypes: [ object ], op: lenGte, num: 0 }
+      extract:
+        vars:
+          rRepo: { literal: Figshare }
+          rId: { paths: [ id ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 32 } ] }
+          rTitle: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 280 } ] }
+          rDesc: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: stripTags }, { op: plainField, maxChars: 3500 } ] }
+          rDoiRaw: { paths: [ doi ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          pdPub: { paths: [ published_date ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          pdPost: { paths: [ posted_date ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          pdCre: { paths: [ created_date ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rPdRaw: { coalesceVars: [ pdPub, pdPost, pdCre ] }
+          rLicense: { paths: [ license.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
+          rKeywords:
+            paths: [ tags ]
+            pathTypes: [ array ]
+            each: { paths: [ _value ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+            limit: 10
+            join: ", "
+          rAuthors:
+            paths: [ authors ]
+            pathTypes: [ array ]
+            each: { paths: [ full_name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 100 } ] }
+            limit: 16
+            join: "\n"
+          rFiles: { lenOf: files, pathTypes: [ array ], steps: [ { op: regex, mode: match, pattern: '^[1-9]' } ] }
+          fUrlPub: { paths: [ url_public_html ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          fUrlFig: { paths: [ figshare_url ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+          rItemUrl: { coalesceVars: [ fUrlPub, fUrlFig ], steps: [ { op: trim }, { op: regex, mode: replace, pattern: '^//', to: 'https://' }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
 routes:
   - match:
       hosts:
@@ -33,8 +402,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/research_repo_pack_json
-    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
   - match:
       hosts:
         - api.figshare.com
@@ -44,8 +411,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/research_repo_pack_json
-    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
   - match:
       hosts:
         - figshare.com
@@ -62,8 +427,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/research_repo_pack_json
-    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
   - match:
       hosts:
         - datadryad.org
@@ -74,8 +437,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/research_repo_pack_json
-    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
   - match:
       hosts:
         - api.osf.io
@@ -85,8 +446,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/research_repo_pack_json
-    justification: "Held on Go: zenodo.org/api/ and api.osf.io disallow polite crawling via robots.txt across multi-repository routes."
 htmlRoutes:
   - id: research-repo-pack
     match:

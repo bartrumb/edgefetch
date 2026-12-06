@@ -177,6 +177,11 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 		// manifests that still say `uses: legacy/nyt_api_json` keep validating.
 		return formatAdapterDSLV2CompanionJSON("nyt-api", payload, origURL)
 	}
+	if mode == "twitch_kick_json" {
+		// Migrated to the twitch-kick adapter's shared dslV2 spec (DSL v2 batch 21). The mode name stays so packs
+		// and manifests that still say `uses: legacy/twitch_kick_json` keep validating.
+		return formatAdapterDSLV2CompanionJSON("twitch-kick", payload, origURL)
+	}
 	if mode == "rumble_odysee_json" {
 		// Migrated to the rumble-odysee adapter's shared dslV2 spec (DSL v2 batch 21). The mode name stays so packs
 		// and manifests that still say `uses: legacy/rumble_odysee_json` keep validating.
@@ -195,8 +200,6 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave2dFormatMediumJSON(parsed, origURL)
 	case "newsletter_ghost_json":
 		doc, handled = wave2dFormatNewsletterGhostJSON(parsed, origURL)
-	case "twitch_kick_json":
-		doc, handled = wave2dFormatTwitchKickJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -885,162 +888,6 @@ func wave2dFormatNewsletterGhostJSON(parsed any, origURL string) (*DeclarativeFo
 }
 
 // ── #156 Apple Podcasts / iTunes Lookup JSON ────────────────────────────────────────────────────
-
-// ── #161 Twitch & Kick JSON ─────────────────────────────────────────────────────────────────────
-
-func wave2dFormatTwitchKickJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
-		return nil, false
-	}
-
-	// 1. Kick v2 channel object (`slug`, `user`, `livestream`, `followers_count`)
-	if slug := wave2dPlain(obj["slug"], 120); slug != "" {
-		if _, hasUser := obj["user"]; hasUser || obj["followers_count"] != nil || obj["chatroom"] != nil {
-			displayName := slug
-			bio := ""
-			if u, okU := obj["user"].(map[string]any); okU {
-				displayName = wave2dFirstNonEmpty(wave2dPlain(u["username"], 120), slug)
-				bio = wave2dPlain(u["bio"], 800)
-			}
-			channelURL := "https://kick.com/" + slug
-			var bullets []string
-			bullets = append(bullets, "- **Platform**: Kick")
-			bullets = append(bullets, "- **Channel**: `"+slug+"`")
-			if fc, okFC := jsonValueToFloat(obj["followers_count"]); okFC && fc >= 0 {
-				bullets = append(bullets, fmt.Sprintf("- **Followers**: %d", int(fc)))
-			}
-			streamTitle := ""
-			if ls, okLS := obj["livestream"].(map[string]any); okLS && ls != nil {
-				streamTitle = wave2dPlain(ls["session_title"], 240)
-				if streamTitle != "" {
-					bullets = append(bullets, "- **Live Stream**: "+escapeDeclMarkdownBrackets(streamTitle))
-				}
-				if vc, okVC := jsonValueToFloat(ls["viewer_count"]); okVC && vc >= 0 {
-					bullets = append(bullets, fmt.Sprintf("- **Viewers**: %d", int(vc)))
-				}
-			}
-			bullets = append(bullets, "- **URL**: "+channelURL)
-
-			var blocks []string
-			blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(displayName))
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-			if bio != "" {
-				blocks = append(blocks, bio)
-			}
-			rec := map[string]any{
-				"source":   "twitch-kick",
-				"platform": "kick",
-				"slug":     slug,
-				"name":     displayName,
-				"url":      channelURL,
-			}
-			if streamTitle != "" {
-				rec["streamTitle"] = streamTitle
-			}
-			return &DeclarativeFormattedDoc{
-				Title:       displayName,
-				Description: sliceRunesMax(bio, 300),
-				Markdown:    strings.Join(blocks, "\n\n"),
-				Links:       []string{channelURL},
-				Records:     []map[string]any{rec},
-				Total:       wave2dIntPtr(1),
-				Returned:    wave2dIntPtr(1),
-				Truncated:   wave2dBoolPtr(false),
-			}, true
-		}
-	}
-
-	// 2. Twitch Helix / Kick Public v1 (`data[]`)
-	dataArr, okD := obj["data"].([]any)
-	if !okD || len(dataArr) == 0 {
-		return nil, false
-	}
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-
-	for _, el := range dataArr {
-		if len(recs) >= wave2dMaxRecords {
-			break
-		}
-		m, okM := el.(map[string]any)
-		if !okM {
-			continue
-		}
-		name := wave2dFirstNonEmpty(
-			wave2dPlain(m["display_name"], 160),
-			wave2dPlain(m["user_name"], 160),
-			wave2dPlain(m["broadcaster_name"], 160),
-			wave2dPlain(m["slug"], 160),
-			wave2dPlain(m["name"], 160),
-		)
-		title := wave2dFirstNonEmpty(
-			wave2dPlain(m["title"], 240),
-			wave2dPlain(m["stream_title"], 240),
-			wave2dPlain(m["description"], 240),
-			name,
-		)
-		if name == "" && title == "" {
-			continue
-		}
-		idStr := wave2dFirstNonEmpty(wave2dPlain(m["id"], 48), wave2dPlain(m["broadcaster_user_id"], 48))
-		game := wave2dFirstNonEmpty(wave2dPlain(m["game_name"], 120), wave2dPlain(m["category"], 120))
-		login := wave2dFirstNonEmpty(wave2dPlain(m["login"], 100), wave2dPlain(m["user_login"], 100), wave2dPlain(m["slug"], 100))
-		itemURL := wave2dValidHTTPS(wave2dPlain(m["url"], 400))
-		if itemURL == "" && login != "" {
-			if strings.Contains(strings.ToLower(origURL), "kick.com") {
-				itemURL = "https://kick.com/" + login
-			} else {
-				itemURL = "https://www.twitch.tv/" + login
-			}
-		}
-		if itemURL != "" {
-			links = append(links, itemURL)
-		}
-		rec := map[string]any{
-			"source": "twitch-kick",
-			"name":   wave2dFirstNonEmpty(name, login),
-			"title":  title,
-		}
-		if idStr != "" {
-			rec["id"] = idStr
-		}
-		if game != "" {
-			rec["category"] = game
-		}
-		if vc, okVC := jsonValueToFloat(m["viewer_count"]); okVC && vc >= 0 {
-			rec["viewerCount"] = int(vc)
-		}
-		if itemURL != "" {
-			rec["url"] = itemURL
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{wave2dFirstNonEmpty(name, login, "-"), title, wave2dFirstNonEmpty(game, "-"), wave2dFirstNonEmpty(itemURL, "-")})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	heading := "Twitch / Kick Channels"
-	if firstName := wave2dPlain(recs[0]["name"], 120); len(recs) == 1 && firstName != "" {
-		heading = firstName
-	}
-	total := len(dataArr)
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     heading,
-		Markdown:  "# " + escapeDeclMarkdownBrackets(heading) + "\n\n" + formatDeclarativeGFMTable([]string{"Channel", "Title / Bio", "Category", "URL"}, rows),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2dIntPtr(total),
-		Returned:  wave2dIntPtr(len(recs)),
-		Truncated: wave2dBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 // ── Shared Streaming RSS/Atom XML Formatter (#151, #153, #154, #155) ────────────────────────────
 

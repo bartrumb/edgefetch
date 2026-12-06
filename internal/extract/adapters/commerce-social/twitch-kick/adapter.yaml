@@ -18,6 +18,400 @@ exampleUrls:
   - "https://kick.com/kick"
   - "https://api.twitch.tv/helix/users?login=twitch"
 
+# Was legacy/twitch_kick_json (DSL v2 batch 21). One spec shared by the three twin routes (P35). The guard mirrors
+# waveCommonIsJSONError with the wave2d media options (`data.status >= 400`). A Kick v2 channel (`slug` plus `user`,
+# `followers_count` or `chatroom`) wins; otherwise Twitch Helix / Kick public v1 `data[]` rows, whose login URLs use the
+# Kick or Twitch base depending on the request URL, like legacy.
+dsl: 2
+dslV2:
+  defaults:
+    source: {kind: json}
+    guard:
+      rejectWhen:
+      - any:
+        - {field: error, op: truthy, fieldTypes: [string, bool]}
+        - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errors, op: truthy, fieldTypes: [string, bool]}
+        - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+        - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+        - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+        - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+        - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+        - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+        - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+      - any:
+        - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+        - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: fault, op: truthy, fieldTypes: [string, bool]}
+        - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - {field: exception, op: truthy, fieldTypes: [string, bool]}
+        - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+      - any:
+        - {field: error_code, op: gte, num: 400}
+        - {field: statusCode, op: gte, num: 400}
+        - {field: status_code, op: gte, num: 400}
+        - {field: HTTP_status_code, op: gte, num: 400}
+        - {field: status-code, op: gte, num: 400}
+        - {field: status, op: gte, num: 400}
+        - {field: code, op: gte, num: 400}
+        - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+        - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+        - {field: data.status, op: gte, num: 400}
+  variants:
+  - when:
+      condition:
+        all:
+        - {field: slug, op: matches, value: '\S', fieldTypes: [string, number, bool]}
+        - any:
+          - {field: user, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
+          - {field: followers_count, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
+          - {field: chatroom, op: lenGte, num: 0, fieldTypes: [string, number, bool, object, array]}
+    extract:
+      guard:
+        rejectWhen:
+        - any:
+          - {field: error, op: truthy, fieldTypes: [string, bool]}
+          - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errors, op: truthy, fieldTypes: [string, bool]}
+          - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+          - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: fault, op: truthy, fieldTypes: [string, bool]}
+          - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: exception, op: truthy, fieldTypes: [string, bool]}
+          - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: error_code, op: gte, num: 400}
+          - {field: statusCode, op: gte, num: 400}
+          - {field: status_code, op: gte, num: 400}
+          - {field: HTTP_status_code, op: gte, num: 400}
+          - {field: status-code, op: gte, num: 400}
+          - {field: status, op: gte, num: 400}
+          - {field: code, op: gte, num: 400}
+          - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+          - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+          - {field: data.status, op: gte, num: 400}
+        fallbackUnlessVars: [kSlug]
+      vars:
+        kSlug: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
+        kSlugMd: {coalesceVars: [kSlug], markdownFormatted: true}
+        kUser: {paths: [user.username], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
+        kName: {coalesceVars: [kUser, kSlug]}
+        kBio: {paths: [user.bio], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 800}], markdownFormatted: true}
+        kShort: {coalesceVars: [kBio], sliceMax: 300}
+        kFol: {paths: [followers_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}, else: ''}, {op: toInt, mode: truncate}]}
+        kLive: {paths: [livestream.session_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+        kView: {paths: [livestream.viewer_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}, else: ''}, {op: toInt, mode: truncate}]}
+        kUrl: {template: 'https://kick.com/{kSlug}', whenVars: [kSlug], markdownFormatted: true}
+        kLink: {coalesceVars: [kUrl], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+      emit:
+        titleTemplate: '{kName}'
+        descriptionVar: kShort
+        bullets:
+        - {label: Platform, template: Kick}
+        - {label: Channel, template: '`{kSlugMd}`'}
+        - {label: Followers, template: '{kFol}', whenVar: kFol}
+        - {label: Live Stream, template: '{kLive}', whenVar: kLive}
+        - {label: Viewers, template: '{kView}', whenVar: kView}
+        - {label: URL, template: '{kUrl}'}
+        sections:
+        - {textVar: kBio}
+        linksVars: [kLink]
+        recordFields:
+          source: twitch-kick
+          platform: kick
+          slug: '{kSlug}'
+          name: '{kName}'
+          url: '{kUrl}'
+          streamTitle: '{kLive}'
+        pagination: {defaultTotal: 1}
+      fallback:
+        source: {kind: json}
+        guard:
+          rejectWhen:
+          - any:
+            - {field: error, op: truthy, fieldTypes: [string, bool]}
+            - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errors, op: truthy, fieldTypes: [string, bool]}
+            - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+            - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+            - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+            - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+            - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+            - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+            - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - any:
+            - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+            - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: fault, op: truthy, fieldTypes: [string, bool]}
+            - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+            - {field: exception, op: truthy, fieldTypes: [string, bool]}
+            - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - any:
+            - {field: error_code, op: gte, num: 400}
+            - {field: statusCode, op: gte, num: 400}
+            - {field: status_code, op: gte, num: 400}
+            - {field: HTTP_status_code, op: gte, num: 400}
+            - {field: status-code, op: gte, num: 400}
+            - {field: status, op: gte, num: 400}
+            - {field: code, op: gte, num: 400}
+            - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+            - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+            - {field: data.status, op: gte, num: 400}
+        vars:
+          nItems: {lenOf: data}
+          # Legacy heading: the single kept row's name (or login), else the generic title.
+          kept:
+            paths: [data]
+            each: {template: 'x{eRN}', whenVars: [eKeep]}
+            eachVars:
+              e1: {paths: [display_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              e2: {paths: [user_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              e3: {paths: [broadcaster_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              e4: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              e5: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              eNm: {coalesceVars: [e1, e2, e3, e4, e5]}
+              eT1: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+              eT2: {paths: [stream_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+              eT3: {paths: [description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+              eKeep: {coalesceVars: [eT1, eT2, eT3, eNm]}
+              eL1: {paths: [login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+              eL2: {paths: [user_login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+              eL3: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+              eRN: {coalesceVars: [eNm, eL1, eL2, eL3]}
+            limit: 2
+            join: "\n"
+          head1:
+            coalesceVars: [kept]
+            steps:
+            - {op: when, when: {op: contains, value: "\n", not: true}, else: ''}
+            - {op: regex, mode: replace, pattern: '^x', to: ''}
+            - {op: plainField, maxChars: 120}
+          heading: {coalesceVars: [head1], default: Twitch / Kick Channels}
+          kBase:
+            template: '{requestUrl}'
+            steps: [{op: when, when: {op: matches, value: '(?i)kick\.com'}, then: 'https://kick.com/', else: 'https://www.twitch.tv/'}]
+        emit:
+          titleTemplate: '{heading}'
+          sections:
+          - arrayPath: data
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: title
+            failIfEmptyRows: true
+            itemVars:
+              n1: {paths: [display_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              n2: {paths: [user_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              n3: {paths: [broadcaster_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              n4: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              n5: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+              name: {coalesceVars: [n1, n2, n3, n4, n5]}
+              t1: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+              t2: {paths: [stream_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+              t3: {paths: [description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+              title: {coalesceVars: [t1, t2, t3, name]}
+              i1: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
+              i2: {paths: [broadcaster_user_id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
+              id: {coalesceVars: [i1, i2]}
+              g1: {paths: [game_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
+              g2: {paths: [category], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
+              game: {coalesceVars: [g1, g2]}
+              l1: {paths: [login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+              l2: {paths: [user_login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+              l3: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+              login: {coalesceVars: [l1, l2, l3]}
+              u1: {paths: [url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
+              u2: {template: '{kBase}{login}', whenVars: [login]}
+              url: {coalesceVars: [u1, u2], markdownFormatted: true}
+              urlLink: {coalesceVars: [url], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+              vc: {paths: [viewer_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}, else: ''}, {op: toInt, mode: truncate}]}
+              rName: {coalesceVars: [name, login]}
+              cN: {coalesceVars: [name, login], default: '-', markdownFormatted: true}
+              cT: {coalesceVars: [title], markdownFormatted: true}
+              cG: {coalesceVars: [game], default: '-', markdownFormatted: true}
+              cU: {coalesceVars: [url], default: '-', markdownFormatted: true}
+            columns:
+            - {header: Channel, template: '{cN}'}
+            - {header: Title / Bio, template: '{cT}'}
+            - {header: Category, template: '{cG}'}
+            - {header: URL, template: '{cU}'}
+            collectLinkVars: [urlLink]
+            keepEmptyRecordFields: true
+            recordFields:
+              source: twitch-kick
+              name: '{rName}'
+              title: '{title}'
+              id: '{id}'
+              category: '{game}'
+              viewerCount: '{vc}'
+              url: '{url}'
+            recordTypes:
+              id: {type: string, omitEmpty: true}
+              category: {type: string, omitEmpty: true}
+              viewerCount: {type: int, omitEmpty: true}
+              url: {type: string, omitEmpty: true}
+          pagination: {totalVar: nItems, cursorMode: offset}
+
+  - when:
+      condition: {field: data, op: lenGte, num: 1, fieldTypes: [array]}
+    extract:
+      source: {kind: json}
+      guard:
+        rejectWhen:
+        - any:
+          - {field: error, op: truthy, fieldTypes: [string, bool]}
+          - {field: error, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errors, op: truthy, fieldTypes: [string, bool]}
+          - {field: errors, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessages, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessages, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_message, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorMessage, op: truthy, fieldTypes: [string, bool]}
+          - {field: errorMessage, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: errorCode, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: errorCode, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error-code, op: truthy, fieldTypes: [string, bool, number]}
+          - {field: error-code, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: error_description, op: truthy, fieldTypes: [string, bool]}
+          - {field: error_description, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: developer-message, op: truthy, fieldTypes: [string, bool]}
+          - {field: developer-message, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: fault, op: truthy, fieldTypes: [string, bool]}
+          - {field: fault, op: lenGte, num: 1, fieldTypes: [array, object]}
+          - {field: exception, op: truthy, fieldTypes: [string, bool]}
+          - {field: exception, op: lenGte, num: 1, fieldTypes: [array, object]}
+        - any:
+          - {field: error_code, op: gte, num: 400}
+          - {field: statusCode, op: gte, num: 400}
+          - {field: status_code, op: gte, num: 400}
+          - {field: HTTP_status_code, op: gte, num: 400}
+          - {field: status-code, op: gte, num: 400}
+          - {field: status, op: gte, num: 400}
+          - {field: code, op: gte, num: 400}
+          - {field: success, op: equals, value: 'false', fieldTypes: [bool]}
+          - {field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_'}
+          - {field: data.status, op: gte, num: 400}
+      vars:
+        nItems: {lenOf: data}
+        # Legacy heading: the single kept row's name (or login), else the generic title.
+        kept:
+          paths: [data]
+          each: {template: 'x{eRN}', whenVars: [eKeep]}
+          eachVars:
+            e1: {paths: [display_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            e2: {paths: [user_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            e3: {paths: [broadcaster_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            e4: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            e5: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            eNm: {coalesceVars: [e1, e2, e3, e4, e5]}
+            eT1: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+            eT2: {paths: [stream_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+            eT3: {paths: [description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+            eKeep: {coalesceVars: [eT1, eT2, eT3, eNm]}
+            eL1: {paths: [login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+            eL2: {paths: [user_login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+            eL3: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+            eRN: {coalesceVars: [eNm, eL1, eL2, eL3]}
+          limit: 2
+          join: "\n"
+        head1:
+          coalesceVars: [kept]
+          steps:
+          - {op: when, when: {op: contains, value: "\n", not: true}, else: ''}
+          - {op: regex, mode: replace, pattern: '^x', to: ''}
+          - {op: plainField, maxChars: 120}
+        heading: {coalesceVars: [head1], default: Twitch / Kick Channels}
+        kBase:
+          template: '{requestUrl}'
+          steps: [{op: when, when: {op: matches, value: '(?i)kick\.com'}, then: 'https://kick.com/', else: 'https://www.twitch.tv/'}]
+      emit:
+        titleTemplate: '{heading}'
+        sections:
+        - arrayPath: data
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: title
+          failIfEmptyRows: true
+          itemVars:
+            n1: {paths: [display_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            n2: {paths: [user_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            n3: {paths: [broadcaster_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            n4: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            n5: {paths: [name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 160}]}
+            name: {coalesceVars: [n1, n2, n3, n4, n5]}
+            t1: {paths: [title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+            t2: {paths: [stream_title], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+            t3: {paths: [description], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 240}]}
+            title: {coalesceVars: [t1, t2, t3, name]}
+            i1: {paths: [id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
+            i2: {paths: [broadcaster_user_id], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 48}]}
+            id: {coalesceVars: [i1, i2]}
+            g1: {paths: [game_name], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
+            g2: {paths: [category], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 120}]}
+            game: {coalesceVars: [g1, g2]}
+            l1: {paths: [login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+            l2: {paths: [user_login], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+            l3: {paths: [slug], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 100}]}
+            login: {coalesceVars: [l1, l2, l3]}
+            u1: {paths: [url], pathTypes: [string, number, bool], steps: [{op: plainField, maxChars: 400}, {op: regex, pattern: '^https://'}, {op: resolveUrl}]}
+            u2: {template: '{kBase}{login}', whenVars: [login]}
+            url: {coalesceVars: [u1, u2], markdownFormatted: true}
+            urlLink: {coalesceVars: [url], steps: [{op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}, {op: regex, mode: replace, pattern: '^([^#]*#[^#]*)#', to: '${1}%23'}]}
+            vc: {paths: [viewer_count], pathTypes: [string, number], steps: [{op: when, when: {op: gte, num: 0}, else: ''}, {op: toInt, mode: truncate}]}
+            rName: {coalesceVars: [name, login]}
+            cN: {coalesceVars: [name, login], default: '-', markdownFormatted: true}
+            cT: {coalesceVars: [title], markdownFormatted: true}
+            cG: {coalesceVars: [game], default: '-', markdownFormatted: true}
+            cU: {coalesceVars: [url], default: '-', markdownFormatted: true}
+          columns:
+          - {header: Channel, template: '{cN}'}
+          - {header: Title / Bio, template: '{cT}'}
+          - {header: Category, template: '{cG}'}
+          - {header: URL, template: '{cU}'}
+          collectLinkVars: [urlLink]
+          keepEmptyRecordFields: true
+          recordFields:
+            source: twitch-kick
+            name: '{rName}'
+            title: '{title}'
+            id: '{id}'
+            category: '{game}'
+            viewerCount: '{vc}'
+            url: '{url}'
+          recordTypes:
+            id: {type: string, omitEmpty: true}
+            category: {type: string, omitEmpty: true}
+            viewerCount: {type: int, omitEmpty: true}
+            url: {type: string, omitEmpty: true}
+        pagination: {totalVar: nItems, cursorMode: offset}
+
 routes:
   - match:
       hosts:
@@ -29,8 +423,6 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-    uses: legacy/twitch_kick_json
-    justification: "Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]."
 
   - match:
       hosts:
@@ -42,8 +434,6 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-    uses: legacy/twitch_kick_json
-    justification: "Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]."
 
   - match:
       hosts:
@@ -63,8 +453,6 @@ routes:
       kind: json
       accept: application/json
       auth_mode: pub
-    uses: legacy/twitch_kick_json
-    justification: "Keyed Twitch Helix API (TWITCH_CLIENT_ID/TOKEN) missing live fixtures on routes[0..1]."
 
 htmlRoutes:
   - id: twitch-kick

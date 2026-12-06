@@ -21,6 +21,7 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 	}{
 		{"apple_podcast_lookup_json", "commerce-social/podcasts-apple-lookup", []string{"default.json", "multi.json"}, FormatWave2dMediaVideoJSONDoc},
 		{"rumble_odysee_json", "commerce-social/rumble-odysee", []string{"default.json", "oembed-full.json", "oembed-sparse.json", "claim-search.json", "claim-value.json", "claim-fallthrough.json", "claim-to-oembed.json"}, FormatWave2dMediaVideoJSONDoc}, // DSL v2 batch 21
+		{"twitch_kick_json", "commerce-social/twitch-kick", []string{"default.json", "kick-sparse.json", "kick-bio.json", "helix-user.json", "helix-streams.json", "helix-title-only.json", "kick-public.json"}, FormatWave2dMediaVideoJSONDoc},               // DSL v2 batch 21
 		{"bgp_asn_ripe_json", "developer/bgp-asn", []string{"default.json", "prefixes.json"}, FormatWave3SecurityIntelJSONDoc},
 		{"coverart_archive_json", "commerce-social/musicbrainz-coverart", []string{"default.json", "multi.json"}, FormatWave3MediaLyricsJSONDoc},
 		{"nsf_awards_json", "research-health/nsf-awards", []string{"default.json", "awards-list.json", "award-single-parts.json"}, FormatWave3ScholarlyJSONDoc},

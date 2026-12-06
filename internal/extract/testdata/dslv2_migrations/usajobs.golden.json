@@ -88,6 +88,74 @@
     "ok": false
   },
   {
+    "fixture": "html-jobposting-graph.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Wildland Firefighter — Bureau of Land Management",
+      "author": "Bureau of Land Management",
+      "publishedTime": "2026-11-20",
+      "markdown": "# Wildland Firefighter — Bureau of Land Management\n\n- **Company**: Bureau of Land Management\n- **Location**: Boise, ID, US; Winnemucca, NV; Elko Field Office (Remote)\n- **Employment Type**: SEASONAL, FULL_TIME\n- **Compensation**: USD 17.42 - 22.65 / hour\n- **Posted**: 2026-11-20\n- **Closes**: 2026-12-15\n- **URL**: https://www.usajobs.gov/job/800100400\n\n## Description\n\nSuppress wildland fires on public lands \u0026 support prescribed burns.\n\n- Operate engines and pumps\n- Build fire line",
+      "links": [
+        "https://www.usajobs.gov/job/800100400"
+      ],
+      "records": [
+        {
+          "company": "Bureau of Land Management",
+          "datePosted": "2026-11-20",
+          "employmentType": "SEASONAL, FULL_TIME",
+          "location": "Boise, ID, US; Winnemucca, NV; Elko Field Office",
+          "salary": "USD 17.42 - 22.65 / hour",
+          "title": "Wildland Firefighter",
+          "url": "https://www.usajobs.gov/job/800100400"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-jobposting-graph.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-jobposting-graph.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-jobposting-itemlist.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Contract Specialist — General Services Administration",
+      "author": "General Services Administration",
+      "markdown": "# Contract Specialist — General Services Administration\n\n- **Company**: General Services Administration\n- **Employment Type**: FULL_TIME\n- **Compensation**: USD 85000 / year\n- **URL**: https://www.usajobs.gov/job/800100500\n\n## Description\n\nPlan and award acquisitions for federal buildings across the Rocky Mountain region.",
+      "links": [
+        "https://www.usajobs.gov/job/800100500"
+      ],
+      "records": [
+        {
+          "company": "General Services Administration",
+          "employmentType": "FULL_TIME",
+          "salary": "USD 85000 / year",
+          "title": "Contract Specialist",
+          "url": "https://www.usajobs.gov/job/800100500"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-jobposting-itemlist.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "html-jobposting-ld.json",
     "case": "positive",
     "ok": true,
@@ -123,6 +191,45 @@
   {
     "fixture": "html-jobposting-ld.json",
     "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-jsonld-generic-cards.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USAJOBS Search Results",
+      "markdown": "# USAJOBS Search Results\n\nShowing 2 of 2 open roles.\n\n| Title | Organization | Location | Posted |\n| --- | --- | --- | --- |\n| [Hydrologist](https://www.usajobs.gov/job/800300) | U.S. Geological Survey | Denver, Colorado | - |\n| [Physical Scientist](https://www.usajobs.gov/job/800301) | Environmental Protection Agency | - | - |",
+      "links": [
+        "https://www.usajobs.gov/job/800300",
+        "https://www.usajobs.gov/job/800301"
+      ],
+      "records": [
+        {
+          "company": "U.S. Geological Survey",
+          "location": "Denver, Colorado",
+          "title": "Hydrologist",
+          "url": "https://www.usajobs.gov/job/800300"
+        },
+        {
+          "company": "Environmental Protection Agency",
+          "title": "Physical Scientist",
+          "url": "https://www.usajobs.gov/job/800301"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-jsonld-generic-cards.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-jsonld-generic-cards.json",
+    "case": "negative:generic-ld-generic-cards",
     "ok": false
   },
   {

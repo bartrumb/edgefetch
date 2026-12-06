@@ -284,6 +284,28 @@
     "ok": false
   },
   {
+    "fixture": "html-avature-detail-body.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Inventory Analyst",
+      "markdown": "# Inventory Analyst\n\n## About the role\n\nForecast stock levels and reconcile cycle counts across three regional warehouses.",
+      "links": [
+        "https://acme.avature.net/careers/JobDetail/Inventory-Analyst/4520"
+      ]
+    }
+  },
+  {
+    "fixture": "html-avature-detail-body.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-avature-detail-body.json",
+    "case": "negative:generic-only-titles",
+    "ok": false
+  },
+  {
     "fixture": "html-avature-jobdetail.json",
     "case": "positive",
     "ok": true,
@@ -325,6 +347,44 @@
   {
     "fixture": "html-cornerstone-generic.json",
     "case": "negative:short-main",
+    "ok": false
+  },
+  {
+    "fixture": "html-cornerstone-jsonld-pascal.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Learning Platform Engineer — Acme Learning",
+      "author": "Acme Learning",
+      "publishedTime": "2026-11-20",
+      "markdown": "# Learning Platform Engineer — Acme Learning\n\n- **Company**: Acme Learning\n- **Location**: Santa Monica, CA, US\n- **Employment Type**: FULL_TIME\n- **Compensation**: USD 120000 / year\n- **Posted**: 2026-11-20\n- **Closes**: 2026-12-31\n- **URL**: https://acme.csod.com/ux/ats/careersite/2/home/requisition/11818?c=acme\n\n## Description\n\nBuild scalable enterprise learning APIs.",
+      "links": [
+        "https://acme.csod.com/ux/ats/careersite/2/home/requisition/11818?c=acme"
+      ],
+      "records": [
+        {
+          "company": "Acme Learning",
+          "datePosted": "2026-11-20",
+          "employmentType": "FULL_TIME",
+          "location": "Santa Monica, CA, US",
+          "salary": "USD 120000 / year",
+          "title": "Learning Platform Engineer",
+          "url": "https://acme.csod.com/ux/ats/careersite/2/home/requisition/11818?c=acme"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-cornerstone-jsonld-pascal.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-cornerstone-jsonld-pascal.json",
+    "case": "negative:spa-shell",
     "ok": false
   },
   {
@@ -435,6 +495,36 @@
   },
   {
     "fixture": "html-phenom-ddo-detail.json",
+    "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-phenom-ddo-key.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Warehouse Associate | Night Shift",
+      "publishedTime": "2026-11-02",
+      "markdown": "# Warehouse Associate | Night Shift\n\n- **Location**: Reno, NV\n- **Employment Type**: Part time\n- **Posted**: 2026-11-02\n- **URL**: https://careers.phenom.com/us/en/job/WA-7/warehouse-associate\n\n## Description\n\nPick, pack and ship customer orders during the overnight shift.",
+      "links": [
+        "https://careers.phenom.com/us/en/job/WA-7/warehouse-associate"
+      ],
+      "records": [
+        {
+          "datePosted": "2026-11-02",
+          "employmentType": "Part time",
+          "location": "Reno, NV",
+          "title": "Warehouse Associate | Night Shift",
+          "url": "https://careers.phenom.com/us/en/job/WA-7/warehouse-associate"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-phenom-ddo-key.json",
     "case": "negative:spa-shell",
     "ok": false
   }

@@ -3126,7 +3126,9 @@ export function renderAdapterReadme(manifest, { repoRoot, invIndex = null } = {}
     let notesCell = '-';
     if (!isGo) {
       const ver = r.dslV2 || manifest.dsl === 2 ? 'DSL v2' : 'DSL v1';
-      implCell = `Pure Data (\`${ver}\`, \`${r.twin?.kind ?? 'json'}\` twin)`;
+      // PRIMITIVES-RFC P35: a route without extract / dslV2 / uses runs the manifest's shared dslV2.
+      const shared = !r.dslV2 && !r.extract && manifest.dslV2 && !manifest.match ? ', shared `dslV2`' : '';
+      implCell = `Pure Data (\`${ver}\`${shared}, \`${r.twin?.kind ?? 'json'}\` twin)`;
     } else {
       const usesLabel =
         r.uses ||
@@ -3310,6 +3312,10 @@ export function generateAdapterSchemaObject({
       required: ['justification'],
     },
   };
+  const nonEmptyRoutes = { required: ['routes'], properties: { routes: { minItems: 1 } } };
+  const routeWithoutImpl = {
+    not: { anyOf: [{ required: ['extract'] }, { required: ['dslV2'] }, { required: ['uses'] }] },
+  };
   const twinImplExactlyOneOf = [
     {
       required: ['extract'],
@@ -3419,12 +3425,13 @@ export function generateAdapterSchemaObject({
         ],
       },
       {
+        // A top-level dslV2 next to routes[] is the routes' shared spec (PRIMITIVES-RFC P35), not the shorthand.
         if: {
           anyOf: [
             { required: ['match'] },
             { required: ['twin'] },
             { required: ['extract'] },
-            { required: ['dslV2'] },
+            { required: ['dslV2'], not: nonEmptyRoutes },
             { required: ['uses'] },
             { required: ['params'] },
             { required: ['justification'] },
@@ -3432,9 +3439,26 @@ export function generateAdapterSchemaObject({
         },
         then: {
           required: ['match', 'twin'],
-          not: { required: ['routes'], properties: { routes: { minItems: 1 } } },
+          not: nonEmptyRoutes,
           oneOf: twinImplExactlyOneOf,
         },
+      },
+      {
+        // Shared route spec (P35): it needs dsl: 2, and at least one route must inherit it.
+        if: {
+          required: ['dslV2', 'routes'],
+          properties: { routes: { minItems: 1 } },
+          not: { anyOf: [{ required: ['match'] }, { required: ['twin'] }] },
+        },
+        then: {
+          required: ['dsl'],
+          properties: { dsl: { const: 2 }, routes: { contains: routeWithoutImpl } },
+        },
+      },
+      {
+        // A route without extract / dslV2 / uses only exists to inherit the shared spec.
+        if: { required: ['routes'], properties: { routes: { contains: routeWithoutImpl } } },
+        then: { required: ['dslV2'] },
       },
       nonLegacyUsesIfThen,
     ],
@@ -3676,7 +3700,8 @@ export function generateAdapterSchemaObject({
         type: 'object',
         additionalProperties: false,
         required: ['match', 'twin'],
-        oneOf: twinImplExactlyOneOf,
+        // The fourth branch (no extract / dslV2 / uses) inherits the manifest's shared dslV2 (P35).
+        oneOf: [...twinImplExactlyOneOf, routeWithoutImpl],
         allOf: [nonLegacyUsesIfThen],
         properties: propsFromSet(schemaKeys.route, {
           match: { $ref: '#/$defs/MatchSpec' },

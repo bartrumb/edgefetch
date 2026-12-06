@@ -1499,7 +1499,17 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 		return fmt.Errorf("manifest %q has unsupported dsl version %d (expected 1 or 2)", m.ID, m.DSL)
 	}
 
-	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil || m.DSLV2 != nil || m.Uses != "" || len(m.Params) > 0 || m.Justification != ""
+	// A top-level dslV2 next to routes[] (and no single-route fields) is the routes' shared spec (P35), not the shorthand.
+	sharedRouteSpec := manifestSharesRouteDSLV2(m)
+	hasSingle := m.Match != nil || m.Twin != nil || m.Extract != nil || (m.DSLV2 != nil && !sharedRouteSpec) || m.Uses != "" || len(m.Params) > 0 || m.Justification != ""
+	if sharedRouteSpec {
+		if m.DSL != dsl.Version2 {
+			return fmt.Errorf("manifest %q %s", m.ID, SharedRouteDSLV2ErrNeedsDSL2)
+		}
+		if resolveSharedRouteDSLV2(m) == 0 {
+			return fmt.Errorf("manifest %q %s", m.ID, SharedRouteDSLV2ErrUnused)
+		}
+	}
 	if m.Twin != nil {
 		if !isValidAuthModeGo(m.Twin.AuthMode) {
 			return fmt.Errorf("manifest %q twin has invalid auth_mode %q", m.ID, m.Twin.AuthMode)
@@ -1668,6 +1678,7 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			}
 		}
 	}
+	sharedSpecChecked := false
 	for i, r := range m.Routes {
 		hasExtract := !isZeroDeclarativeExtractSpec(r.Extract)
 		hasDSLV2 := r.DSLV2 != nil
@@ -1686,7 +1697,10 @@ func validateManifestRulesGo(m *DeclarativeAdapterManifest) error {
 			if hasDSLV2 && hasExtract {
 				return fmt.Errorf("manifest %q route %d cannot combine dslV2 with extract (mutual exclusion)", m.ID, i)
 			}
-			if hasDSLV2 {
+			// An inherited shared spec (P35) is one definition: validate it once, not once per route.
+			inherited := sharedRouteSpec && r.DSLV2 == m.DSLV2
+			if hasDSLV2 && !(inherited && sharedSpecChecked) {
+				sharedSpecChecked = sharedSpecChecked || inherited
 				if spec, err := r.DSLV2.Get(); err != nil {
 					return err
 				} else if err := validateDSLV2SpecGo(fmt.Sprintf("manifest %q route %d dslV2", m.ID, i), *spec, 0); err != nil {
@@ -2029,6 +2043,7 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 		m.Params = nil
 		m.Justification = ""
 	}
+	resolveSharedRouteDSLV2(m)
 
 	for _, r := range m.Routes {
 		tid := r.Twin.ID

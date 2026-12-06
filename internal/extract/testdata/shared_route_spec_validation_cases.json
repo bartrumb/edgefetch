@@ -1,0 +1,121 @@
+[
+  {
+    "name": "two routes inherit the shared spec",
+    "valid": true,
+    "inherited": [0, 1],
+    "manifest": {
+      "id": "shared-spec-case", "name": "Shared Spec Case", "category": "developer",
+      "description": "Synthetic shared route spec adapter.",
+      "domains": ["api.shared-spec.example"], "exampleUrls": ["https://api.shared-spec.example/v1/items/1"],
+      "dsl": 2,
+      "dslV2": { "source": { "kind": "json" }, "vars": { "t": { "paths": ["title"] } }, "emit": { "titleTemplate": "{t}" } },
+      "routes": [
+        { "match": { "pathPrefix": "/v1/items/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" } },
+        { "match": { "pathPrefix": "/v1/people/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" } }
+      ]
+    }
+  },
+  {
+    "name": "a route with its own dslV2 keeps it, the other inherits",
+    "valid": true,
+    "inherited": [1],
+    "manifest": {
+      "id": "shared-spec-case", "name": "Shared Spec Case", "category": "developer",
+      "description": "Synthetic shared route spec adapter.",
+      "domains": ["api.shared-spec.example"], "exampleUrls": ["https://api.shared-spec.example/v1/items/1"],
+      "dsl": 2,
+      "dslV2": { "source": { "kind": "json" }, "vars": { "t": { "paths": ["title"] } }, "emit": { "titleTemplate": "{t}" } },
+      "routes": [
+        {
+          "match": { "pathPrefix": "/v1/items/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" },
+          "dslV2": { "source": { "kind": "json" }, "vars": { "n": { "paths": ["name"] } }, "emit": { "titleTemplate": "{n}" } }
+        },
+        { "match": { "pathPrefix": "/v1/people/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" } }
+      ]
+    }
+  },
+  {
+    "name": "a shared spec with defaults and variants",
+    "valid": true,
+    "inherited": [0, 1, 2],
+    "manifest": {
+      "id": "shared-spec-case", "name": "Shared Spec Case", "category": "developer",
+      "description": "Synthetic shared route spec adapter.",
+      "domains": ["api.shared-spec.example"], "exampleUrls": ["https://api.shared-spec.example/v1/items/1"],
+      "dsl": 2,
+      "dslV2": {
+        "defaults": { "source": { "kind": "json" }, "emit": { "bullets": [{ "label": "Id", "template": "{id}" }] }, "vars": { "id": { "paths": ["F.0.id"] } } },
+        "variants": [
+          { "when": { "hasPath": "bill" }, "extract": { "collections": { "F": { "arrayPaths": ["bill"], "asArray": true } }, "vars": { "t": { "paths": ["F.0.title"] } }, "emit": { "titleTemplate": "{t}" } } },
+          { "when": { "hasPath": "member" }, "extract": { "collections": { "F": { "arrayPaths": ["member"], "asArray": true } }, "vars": { "t": { "paths": ["F.0.name"] } }, "emit": { "titleTemplate": "{t}" } } }
+        ]
+      },
+      "routes": [
+        { "match": { "pathPrefix": "/v1/bill/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" } },
+        { "match": { "pathPrefix": "/v1/member/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" } },
+        { "match": { "pathPrefix": "/v1/other/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" } }
+      ]
+    }
+  },
+  {
+    "name": "the single-route shorthand is unchanged",
+    "valid": true,
+    "inherited": [],
+    "manifest": {
+      "id": "shared-spec-case", "name": "Shared Spec Case", "category": "developer",
+      "description": "Synthetic shared route spec adapter.",
+      "domains": ["api.shared-spec.example"], "exampleUrls": ["https://api.shared-spec.example/v1/items/1"],
+      "dsl": 2,
+      "match": { "pathPrefix": "/v1/items/" },
+      "twin": { "fetchUrl": "{requestUrl}", "kind": "json" },
+      "dslV2": { "source": { "kind": "json" }, "vars": { "t": { "paths": ["title"] } }, "emit": { "titleTemplate": "{t}" } }
+    }
+  },
+  {
+    "name": "a shared spec needs dsl 2",
+    "valid": false,
+    "error": "top-level dslV2 shared by routes requires dsl: 2",
+    "manifest": {
+      "id": "shared-spec-case", "name": "Shared Spec Case", "category": "developer",
+      "description": "Synthetic shared route spec adapter.",
+      "domains": ["api.shared-spec.example"], "exampleUrls": ["https://api.shared-spec.example/v1/items/1"],
+      "dslV2": { "source": { "kind": "json" }, "vars": { "t": { "paths": ["title"] } }, "emit": { "titleTemplate": "{t}" } },
+      "routes": [
+        { "match": { "pathPrefix": "/v1/items/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" } }
+      ]
+    }
+  },
+  {
+    "name": "dsl 1 cannot share a dslV2 spec",
+    "valid": false,
+    "error": "top-level dslV2 shared by routes requires dsl: 2",
+    "manifest": {
+      "id": "shared-spec-case", "name": "Shared Spec Case", "category": "developer",
+      "description": "Synthetic shared route spec adapter.",
+      "domains": ["api.shared-spec.example"], "exampleUrls": ["https://api.shared-spec.example/v1/items/1"],
+      "dsl": 1,
+      "dslV2": { "source": { "kind": "json" }, "vars": { "t": { "paths": ["title"] } }, "emit": { "titleTemplate": "{t}" } },
+      "routes": [
+        { "match": { "pathPrefix": "/v1/items/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" } }
+      ]
+    }
+  },
+  {
+    "name": "a shared spec no route inherits is dead",
+    "valid": false,
+    "error": "top-level dslV2 is not inherited by any route (a route inherits it when it sets none of extract, dslV2 or uses)",
+    "manifest": {
+      "id": "shared-spec-case", "name": "Shared Spec Case", "category": "developer",
+      "description": "Synthetic shared route spec adapter.",
+      "domains": ["api.shared-spec.example"], "exampleUrls": ["https://api.shared-spec.example/v1/items/1"],
+      "dsl": 2,
+      "dslV2": { "source": { "kind": "json" }, "vars": { "t": { "paths": ["title"] } }, "emit": { "titleTemplate": "{t}" } },
+      "routes": [
+        {
+          "match": { "pathPrefix": "/v1/items/" }, "twin": { "fetchUrl": "{requestUrl}", "kind": "json" },
+          "dslV2": { "source": { "kind": "json" }, "vars": { "n": { "paths": ["name"] } }, "emit": { "titleTemplate": "{n}" } }
+        }
+      ]
+    }
+  }
+]

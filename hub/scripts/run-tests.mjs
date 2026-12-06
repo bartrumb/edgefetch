@@ -74,6 +74,7 @@ const suiteSpecs = [
   ['test/adapter-dsl-html-fragments.test.ts', 'adapter-dsl-html-fragments.test.mjs'],
   ['test/adapter-dsl-xml-tree.test.ts', 'adapter-dsl-xml-tree.test.mjs'],
   ['test/adapter-dsl-never-guard.test.ts', 'adapter-dsl-never-guard.test.mjs'],
+  ['test/adapter-shared-route-spec.test.ts', 'adapter-shared-route-spec.test.mjs'],
   ['test/adapter-dsl-small-primitives.test.ts', 'adapter-dsl-small-primitives.test.mjs'],
   ['test/adapter-dsl-listing-primitives.test.ts', 'adapter-dsl-listing-primitives.test.mjs'],
   ['test/agent-advanced.test.ts', 'agent-advanced.test.mjs'],

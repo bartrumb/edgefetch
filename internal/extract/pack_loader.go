@@ -1495,6 +1495,14 @@ type packTemplateScanner struct {
 	pureStaticVars map[string]string
 	allVarStrings  map[string][]string
 	seenStaticRefs map[string]int
+	// seenSpecs holds the authored JSON of every `dslV2` spec already scanned for this manifest. A spec that
+	// several routes inherit from the manifest (or carry as identical copies) is one definition, so its
+	// literals count once, as the bytes they are.
+	seenSpecs map[string]bool
+	// noCount runs the injection checks without adding to totalLitByte. It is set while re-scanning a spec
+	// with its `defaults` merged into every branch: those copies are checked, but their bytes were already
+	// counted once from the authored spec.
+	noCount bool
 }
 
 func (sc *packTemplateScanner) pushVarScope() (prevPure map[string]string, prevAll map[string][]string) {
@@ -1542,6 +1550,9 @@ func (sc *packTemplateScanner) registerVarStatic(name string, pureStatic string,
 func (sc *packTemplateScanner) addSegment(scope, seg string) error {
 	if len(seg) > MaxPackLiteralSegmentBytes {
 		return fmt.Errorf("manifest %q %s literal segment (%d bytes) exceeds %d byte cap", sc.manifestID, scope, len(seg), MaxPackLiteralSegmentBytes)
+	}
+	if sc.noCount {
+		return nil
 	}
 	sc.totalLitByte += len(seg)
 	if sc.totalLitByte > MaxPackManifestLiteralBytes {
@@ -1640,7 +1651,7 @@ func (sc *packTemplateScanner) scanTemplate(scope, tpl string) error {
 							return err
 						}
 					}
-					if pureVal := sc.pureStaticVars[varName]; pureVal != "" {
+					if pureVal := sc.pureStaticVars[varName]; pureVal != "" && !sc.noCount {
 						if sc.seenStaticRefs == nil {
 							sc.seenStaticRefs = make(map[string]int)
 						}
@@ -1969,14 +1980,7 @@ func (sc *packTemplateScanner) scanDSL1HTMLRoute(scope string, hr DeclarativeHTM
 	if err := sc.scanDSL1XML(scope+".xml", hr.XML); err != nil {
 		return err
 	}
-	if hr.DSLV2 != nil {
-		if spec, err := hr.DSLV2.Get(); err != nil {
-			return err
-		} else if err := sc.scanDSLV2Spec(scope+".dslV2", *spec, 0); err != nil {
-			return err
-		}
-	}
-	return nil
+	return sc.scanLazySpecOnce(scope+".dslV2", hr.DSLV2)
 }
 
 func (sc *packTemplateScanner) scanDSLV2Var(scope string, v dsl.VarSpec) error {
@@ -2102,9 +2106,26 @@ func (sc *packTemplateScanner) scanDSLV2Spec(scope string, spec dsl.Spec, depth 
 	}
 	prevPure, prevAll := sc.pushVarScope()
 	defer sc.popVarScope(prevPure, prevAll)
+	// An authored spec (dsl.DecodeAuthoredSpec) still carries its `defaults` block: its vars are in scope for
+	// every branch (a branch var of the same name wins), and its literals are scanned here, once.
+	if d := spec.Defaults; d != nil {
+		for _, vk := range sortedMapKeys(d.Vars) {
+			pure, cands := collectDSLV2VarStatic(d.Vars[vk])
+			sc.registerVarStatic(vk, pure, cands...)
+		}
+		if d.Section != nil {
+			for _, ivk := range sortedMapKeys(d.Section.ItemVars) {
+				pure, cands := collectDSLV2VarStatic(d.Section.ItemVars[ivk])
+				sc.registerVarStatic(ivk, pure, cands...)
+			}
+		}
+	}
 	for _, vk := range sortedMapKeys(spec.Vars) {
 		pure, cands := collectDSLV2VarStatic(spec.Vars[vk])
 		sc.registerVarStatic(vk, pure, cands...)
+	}
+	if err := sc.scanDSLV2Defaults(scope+".defaults", spec.Defaults); err != nil {
+		return err
 	}
 	for vi, vr := range spec.Variants {
 		if err := sc.scanDSLV2Spec(fmt.Sprintf("%s.variants[%d].extract", scope, vi), vr.Spec, depth+1); err != nil {
@@ -2180,88 +2201,9 @@ func (sc *packTemplateScanner) scanDSLV2Spec(scope string, spec dsl.Spec, depth 
 		}
 	}
 	for si, sec := range em.Sections {
-		sScope := fmt.Sprintf("%s.emit.sections[%d]", scope, si)
-		sPrevPure, sPrevAll := sc.pushVarScope()
-		for _, ivk := range sortedMapKeys(sec.ItemVars) {
-			pure, cands := collectDSLV2VarStatic(sec.ItemVars[ivk])
-			sc.registerVarStatic(ivk, pure, cands...)
-		}
-		for _, ivk := range sortedMapKeys(sec.ItemVars) {
-			if err := sc.scanDSLV2Var(sScope+".itemVars."+ivk, sec.ItemVars[ivk]); err != nil {
-				sc.popVarScope(sPrevPure, sPrevAll)
-				return err
-			}
-		}
-		if err := sc.scanLiteral(sScope+".heading", sec.Heading); err != nil {
-			sc.popVarScope(sPrevPure, sPrevAll)
+		if err := sc.scanDSLV2Section(fmt.Sprintf("%s.emit.sections[%d]", scope, si), sec); err != nil {
 			return err
 		}
-		if err := sc.scanTemplate(sScope+".headingTemplate", sec.HeadingTemplate); err != nil {
-			sc.popVarScope(sPrevPure, sPrevAll)
-			return err
-		}
-		if err := sc.scanLiteral(sScope+".emptyText", sec.EmptyText); err != nil {
-			sc.popVarScope(sPrevPure, sPrevAll)
-			return err
-		}
-		if err := sc.scanTemplate(sScope+".itemTemplate", sec.ItemTemplate); err != nil {
-			sc.popVarScope(sPrevPure, sPrevAll)
-			return err
-		}
-		if err := sc.scanTemplate(sScope+".subsectionHeadingTemplate", sec.SubsectionHeadingTemplate); err != nil {
-			sc.popVarScope(sPrevPure, sPrevAll)
-			return err
-		}
-		if err := sc.scanTemplate(sScope+".subsectionAltHeadingTemplate", sec.SubsectionAltHeadingTemplate); err != nil {
-			sc.popVarScope(sPrevPure, sPrevAll)
-			return err
-		}
-		if sec.KVTable != nil {
-			if err := sc.scanDSLV2KVTable(sScope+".kvTable", *sec.KVTable); err != nil {
-				sc.popVarScope(sPrevPure, sPrevAll)
-				return err
-			}
-		}
-		if sec.GroupBy != nil {
-			if err := sc.scanLiteral(sScope+".groupBy.defaultGroup", sec.GroupBy.DefaultGroup); err != nil {
-				sc.popVarScope(sPrevPure, sPrevAll)
-				return err
-			}
-			if err := sc.scanTemplate(sScope+".groupBy.headingTemplate", sec.GroupBy.HeadingTemplate); err != nil {
-				sc.popVarScope(sPrevPure, sPrevAll)
-				return err
-			}
-		}
-		if sec.DedupeBy != nil {
-			if err := sc.scanLiteral(sScope+".dedupeBy.mergeSep", sec.DedupeBy.MergeSep); err != nil {
-				sc.popVarScope(sPrevPure, sPrevAll)
-				return err
-			}
-		}
-		for ci, col := range sec.Columns {
-			cScope := fmt.Sprintf("%s.columns[%d]", sScope, ci)
-			if err := sc.scanLiteral(cScope+".header", col.Header); err != nil {
-				sc.popVarScope(sPrevPure, sPrevAll)
-				return err
-			}
-			if err := sc.scanTemplate(cScope+".template", col.Template); err != nil {
-				sc.popVarScope(sPrevPure, sPrevAll)
-				return err
-			}
-			for oi, outc := range col.DefaultOutcomes {
-				if err := sc.scanLiteral(fmt.Sprintf("%s.defaultOutcomes[%d]", cScope, oi), outc); err != nil {
-					sc.popVarScope(sPrevPure, sPrevAll)
-					return err
-				}
-			}
-		}
-		for _, rk := range sortedMapKeys(sec.RecordFields) {
-			if err := sc.scanTemplate(sScope+".recordFields."+rk, sec.RecordFields[rk]); err != nil {
-				sc.popVarScope(sPrevPure, sPrevAll)
-				return err
-			}
-		}
-		sc.popVarScope(sPrevPure, sPrevAll)
 	}
 	for li, lt := range em.LinkTemplates {
 		if err := sc.scanTemplate(fmt.Sprintf("%s.emit.linkTemplates[%d]", scope, li), lt); err != nil {
@@ -2281,84 +2223,223 @@ func (sc *packTemplateScanner) scanDSLV2Spec(scope string, spec dsl.Spec, depth 
 	return nil
 }
 
+// scanDSLV2Defaults scans the literals of a spec's `defaults` block (PRIMITIVES-RFC P10) once. Only an
+// authored spec still has one; Spec.UnmarshalJSON merges it into the branches and clears it.
+func (sc *packTemplateScanner) scanDSLV2Defaults(scope string, d *dsl.DefaultsSpec) error {
+	if d == nil {
+		return nil
+	}
+	body := dsl.Spec{Collections: d.Collections, Vars: d.Vars}
+	if d.Source != nil {
+		body.Source = *d.Source
+	}
+	if d.Emit != nil {
+		body.Emit = *d.Emit
+	}
+	if err := sc.scanDSLV2Spec(scope, body, 0); err != nil {
+		return err
+	}
+	if d.Section != nil {
+		return sc.scanDSLV2Section(scope+".section", *d.Section)
+	}
+	return nil
+}
+
+// scanLazySpecOnce scans one `dslV2` spec of the manifest unless an identical spec was already scanned.
+//
+// Bytes are counted on the authored spec, where a `defaults` block appears once, as written. The spec is then
+// scanned again with its defaults merged into every branch, with counting off: that pass keeps the injection
+// checks on each branch exactly as the runtime sees it (a defaults var expanded inside a branch template).
+func (sc *packTemplateScanner) scanLazySpecOnce(scope string, l *dsl.LazySpec) error {
+	if l == nil {
+		return nil
+	}
+	authoredJSON, err := l.AuthoredJSON()
+	if err != nil {
+		return err
+	}
+	key := string(authoredJSON)
+	if sc.seenSpecs[key] {
+		return nil
+	}
+	if sc.seenSpecs == nil {
+		sc.seenSpecs = make(map[string]bool, 4)
+	}
+	sc.seenSpecs[key] = true
+	resolved, err := l.Get()
+	if err != nil {
+		return err
+	}
+	authored, err := dsl.DecodeAuthoredSpec(authoredJSON)
+	if err != nil {
+		return err
+	}
+	if err := sc.scanDSLV2Spec(scope, *authored, 0); err != nil {
+		return err
+	}
+	if authored.Defaults == nil {
+		return nil
+	}
+	sc.noCount = true
+	defer func() { sc.noCount = false }()
+	return sc.scanDSLV2Spec(scope, *resolved, 0)
+}
+
+// scanDSLV2Section scans one `emit.sections[]` entry (or a `defaults.section` block) in its own item-var scope.
+func (sc *packTemplateScanner) scanDSLV2Section(sScope string, sec dsl.SectionSpec) error {
+	sPrevPure, sPrevAll := sc.pushVarScope()
+	defer sc.popVarScope(sPrevPure, sPrevAll)
+	for _, ivk := range sortedMapKeys(sec.ItemVars) {
+		pure, cands := collectDSLV2VarStatic(sec.ItemVars[ivk])
+		sc.registerVarStatic(ivk, pure, cands...)
+	}
+	for _, ivk := range sortedMapKeys(sec.ItemVars) {
+		if err := sc.scanDSLV2Var(sScope+".itemVars."+ivk, sec.ItemVars[ivk]); err != nil {
+			return err
+		}
+	}
+	if err := sc.scanLiteral(sScope+".heading", sec.Heading); err != nil {
+		return err
+	}
+	if err := sc.scanTemplate(sScope+".headingTemplate", sec.HeadingTemplate); err != nil {
+		return err
+	}
+	if err := sc.scanLiteral(sScope+".emptyText", sec.EmptyText); err != nil {
+		return err
+	}
+	if err := sc.scanTemplate(sScope+".itemTemplate", sec.ItemTemplate); err != nil {
+		return err
+	}
+	if err := sc.scanTemplate(sScope+".subsectionHeadingTemplate", sec.SubsectionHeadingTemplate); err != nil {
+		return err
+	}
+	if err := sc.scanTemplate(sScope+".subsectionAltHeadingTemplate", sec.SubsectionAltHeadingTemplate); err != nil {
+		return err
+	}
+	if sec.KVTable != nil {
+		if err := sc.scanDSLV2KVTable(sScope+".kvTable", *sec.KVTable); err != nil {
+			return err
+		}
+	}
+	if sec.GroupBy != nil {
+		if err := sc.scanLiteral(sScope+".groupBy.defaultGroup", sec.GroupBy.DefaultGroup); err != nil {
+			return err
+		}
+		if err := sc.scanTemplate(sScope+".groupBy.headingTemplate", sec.GroupBy.HeadingTemplate); err != nil {
+			return err
+		}
+	}
+	if sec.DedupeBy != nil {
+		if err := sc.scanLiteral(sScope+".dedupeBy.mergeSep", sec.DedupeBy.MergeSep); err != nil {
+			return err
+		}
+	}
+	for ci, col := range sec.Columns {
+		cScope := fmt.Sprintf("%s.columns[%d]", sScope, ci)
+		if err := sc.scanLiteral(cScope+".header", col.Header); err != nil {
+			return err
+		}
+		if err := sc.scanTemplate(cScope+".template", col.Template); err != nil {
+			return err
+		}
+		for oi, outc := range col.DefaultOutcomes {
+			if err := sc.scanLiteral(fmt.Sprintf("%s.defaultOutcomes[%d]", cScope, oi), outc); err != nil {
+				return err
+			}
+		}
+	}
+	for _, rk := range sortedMapKeys(sec.RecordFields) {
+		if err := sc.scanTemplate(sScope+".recordFields."+rk, sec.RecordFields[rk]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ValidatePackTemplates enforces `PACKS-RFC` §2.3 across every `dsl: 1` and `dsl: 2` manifest:
-//  1. Each non-`{var}` literal segment <= 256 bytes and total literal template bytes per manifest <= 2,048 bytes;
+//  1. Each non-`{var}` literal segment <= 256 bytes and total literal template bytes per manifest <= 2,048 bytes.
+//     Bytes are counted as the manifest carries them: one `dslV2` spec shared by several routes (PRIMITIVES-RFC
+//     P35, or identical copies) counts once, and a P10 `defaults` block counts once, not once per branch. Repeated
+//     `{ref}`s of a pure-static var still count per extra reference.
 //  2. Rejects Unicode tag/bidi smuggling runes and instruction-like prompt-injection phrases across all templates,
 //     lookup values, literal replacements, headings, labels, and manifest metadata.
 func ValidatePackTemplates(manifests []DeclarativeAdapterManifest) error {
 	for i := range manifests {
-		m := &manifests[i]
-		if err := checkPackPromptInjectionTextOnly(fmt.Sprintf("manifest %q name", m.ID), m.Name); err != nil {
+		if _, err := scanPackManifestTemplates(&manifests[i]); err != nil {
 			return err
-		}
-		if err := checkPackPromptInjectionTextOnly(fmt.Sprintf("manifest %q description", m.ID), m.Description); err != nil {
-			return err
-		}
-		if m.DetectOnly != nil {
-			for _, pair := range []struct {
-				k, v string
-			}{
-				{"detect_only.reason", m.DetectOnly.Reason},
-				{"detect_only.guidance", m.DetectOnly.Guidance},
-				{"detect_only.official_api", m.DetectOnly.OfficialAPI},
-				{"detect_only.recommended_mcp", m.DetectOnly.RecommendedMCP},
-			} {
-				if err := checkPackPromptInjectionTextOnly(fmt.Sprintf("manifest %q %s", m.ID, pair.k), pair.v); err != nil {
-					return err
-				}
-			}
-		}
-
-		sc := &packTemplateScanner{manifestID: m.ID}
-		for _, pk := range sortedMapKeys(m.Params) {
-			if err := sc.scanLiteral(fmt.Sprintf("params[%s]", pk), m.Params[pk]); err != nil {
-				return err
-			}
-		}
-		if m.Extract != nil && len(m.Routes) == 0 {
-			if err := sc.scanDSL1Extract("extract", m.Extract, 0); err != nil {
-				return err
-			}
-		}
-		if m.DSLV2 != nil && len(m.Routes) == 0 {
-			if spec, err := m.DSLV2.Get(); err != nil {
-				return err
-			} else if err := sc.scanDSLV2Spec("dslV2", *spec, 0); err != nil {
-				return err
-			}
-		}
-		for ri, r := range m.Routes {
-			rScope := fmt.Sprintf("routes[%d]", ri)
-			if !isZeroDeclarativeExtractSpec(r.Extract) {
-				if err := sc.scanDSL1Extract(rScope+".extract", &r.Extract, 0); err != nil {
-					return err
-				}
-			}
-			if r.DSLV2 != nil {
-				if spec, err := r.DSLV2.Get(); err != nil {
-					return err
-				} else if err := sc.scanDSLV2Spec(rScope+".dslV2", *spec, 0); err != nil {
-					return err
-				}
-			}
-			for _, pk := range sortedMapKeys(r.Params) {
-				if err := sc.scanLiteral(fmt.Sprintf("%s.params[%s]", rScope, pk), r.Params[pk]); err != nil {
-					return err
-				}
-			}
-		}
-		for hi, hr := range m.HTMLRoutes {
-			if err := sc.scanDSL1HTMLRoute(fmt.Sprintf("htmlRoutes[%d]", hi), hr); err != nil {
-				return err
-			}
-			for _, pk := range sortedMapKeys(hr.Params) {
-				if err := sc.scanLiteral(fmt.Sprintf("htmlRoutes[%d].params[%s]", hi, pk), hr.Params[pk]); err != nil {
-					return err
-				}
-			}
 		}
 	}
 	return nil
+}
+
+// scanPackManifestTemplates runs the ValidatePackTemplates checks on one manifest and returns the template literal
+// bytes it counted against MaxPackManifestLiteralBytes.
+func scanPackManifestTemplates(m *DeclarativeAdapterManifest) (int, error) {
+	if err := checkPackPromptInjectionTextOnly(fmt.Sprintf("manifest %q name", m.ID), m.Name); err != nil {
+		return 0, err
+	}
+	if err := checkPackPromptInjectionTextOnly(fmt.Sprintf("manifest %q description", m.ID), m.Description); err != nil {
+		return 0, err
+	}
+	if m.DetectOnly != nil {
+		for _, pair := range []struct {
+			k, v string
+		}{
+			{"detect_only.reason", m.DetectOnly.Reason},
+			{"detect_only.guidance", m.DetectOnly.Guidance},
+			{"detect_only.official_api", m.DetectOnly.OfficialAPI},
+			{"detect_only.recommended_mcp", m.DetectOnly.RecommendedMCP},
+		} {
+			if err := checkPackPromptInjectionTextOnly(fmt.Sprintf("manifest %q %s", m.ID, pair.k), pair.v); err != nil {
+				return 0, err
+			}
+		}
+	}
+
+	sc := &packTemplateScanner{manifestID: m.ID}
+	for _, pk := range sortedMapKeys(m.Params) {
+		if err := sc.scanLiteral(fmt.Sprintf("params[%s]", pk), m.Params[pk]); err != nil {
+			return 0, err
+		}
+	}
+	if m.Extract != nil && len(m.Routes) == 0 {
+		if err := sc.scanDSL1Extract("extract", m.Extract, 0); err != nil {
+			return 0, err
+		}
+	}
+	// The top-level dslV2 is either the single-route shorthand's spec or the spec that every route without its
+	// own extract/dslV2/uses inherits (shared route spec, PRIMITIVES-RFC P35). Either way it is one definition:
+	// it is scanned once, and routes that inherit it (or carry an identical copy) are not counted again.
+	if err := sc.scanLazySpecOnce("dslV2", m.DSLV2); err != nil {
+		return 0, err
+	}
+	for ri, r := range m.Routes {
+		rScope := fmt.Sprintf("routes[%d]", ri)
+		if !isZeroDeclarativeExtractSpec(r.Extract) {
+			if err := sc.scanDSL1Extract(rScope+".extract", &r.Extract, 0); err != nil {
+				return 0, err
+			}
+		}
+		if err := sc.scanLazySpecOnce(rScope+".dslV2", r.DSLV2); err != nil {
+			return 0, err
+		}
+		for _, pk := range sortedMapKeys(r.Params) {
+			if err := sc.scanLiteral(fmt.Sprintf("%s.params[%s]", rScope, pk), r.Params[pk]); err != nil {
+				return 0, err
+			}
+		}
+	}
+	for hi, hr := range m.HTMLRoutes {
+		if err := sc.scanDSL1HTMLRoute(fmt.Sprintf("htmlRoutes[%d]", hi), hr); err != nil {
+			return 0, err
+		}
+		for _, pk := range sortedMapKeys(hr.Params) {
+			if err := sc.scanLiteral(fmt.Sprintf("htmlRoutes[%d].params[%s]", hi, pk), hr.Params[pk]); err != nil {
+				return 0, err
+			}
+		}
+	}
+	return sc.totalLitByte, nil
 }
 
 // ── Gate 10: Match-Capture Guard (`VerifyPackMatchCaptureDiff`, `PACKS-RFC` §2.4) ────────────────

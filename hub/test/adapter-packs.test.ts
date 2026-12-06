@@ -869,3 +869,64 @@ test('PACKS-5: Security review hardening — strict Go/TS envelope parity, anti-
     resetAdapterPackStateForTests();
   }
 });
+
+test('PACKS-6: Shared route spec (PRIMITIVES-RFC P35) packs count template literals once, as authored, under the unchanged 2,048-byte cap', async () => {
+  resetAdapterPackStateForTests();
+  const signer = await generateWebCryptoEd25519TestSigner('test-webcrypto-pack-key');
+  const restoreKeys = setTestAdapterPackKeys([signer.pubKeyEntry]);
+  const cloneBase = (): DeclarativeAdapterManifest[] =>
+    JSON.parse(JSON.stringify(baselineBundle.manifests)) as DeclarativeAdapterManifest[];
+  // One shared spec: a 198-byte defaults bullet label plus `variants` titles of `branchLen` bytes, inherited by nine
+  // routes. Authored bytes: 198 + variants * branchLen. Merged into every variant on every route, the pre-P35 count
+  // was 9 * variants * (198 + branchLen).
+  const sharedSpecManifest = (variants: number, branchLen: number) =>
+    ({
+      id: 'shared-spec-pack',
+      name: 'Shared Spec Pack',
+      category: 'developer',
+      dsl: 2,
+      description: 'Synthetic test adapter whose routes share one dslV2 spec.',
+      domains: ['shared-spec-pack.example.org'],
+      exampleUrls: ['https://shared-spec-pack.example.org/r0/widget'],
+      dslV2: {
+        defaults: {
+          source: { kind: 'json' },
+          vars: { t: { paths: ['t'] } },
+          emit: { bullets: [{ label: 'Label '.repeat(33).slice(0, 198), template: '{t}' }] },
+        },
+        variants: Array.from({ length: variants }, (_, i) => ({
+          when: { hasPath: `k${i}` },
+          extract: { emit: { titleTemplate: `${'Branch '.repeat(40).slice(0, branchLen)}{t}` } },
+        })),
+      },
+      routes: Array.from({ length: 9 }, (_, i) => ({
+        match: { pathPrefix: `/r${i}/` },
+        twin: { fetchUrl: '{requestUrl}', kind: 'json', accept: 'application/json' },
+      })),
+    }) as unknown as DeclarativeAdapterManifest;
+
+  try {
+    // 1,598 authored bytes (25,074 when expanded): activates, and every inheriting route resolves.
+    {
+      const signed = await signer.signPack([...cloneBase(), sharedSpecManifest(7, 200)], { packSeq: 3200 });
+      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, { now: '2026-12-10T00:00:00Z' });
+      assert.equal(res.status, 'activated', res.reason);
+      assert.equal(getActiveAdapterPackSeq(), 3200);
+      const twin = resolveSiteExtractorTwin('https://shared-spec-pack.example.org/r8/widget');
+      assert.ok(twin, 'an inheriting route must resolve through WASM + the JS registry');
+      assert.equal(twin.fetchUrl, 'https://shared-spec-pack.example.org/r8/widget');
+    }
+    // 198 + 8 * 240 = 2,118 authored bytes: still over the cap, still rejected.
+    {
+      const signed = await signer.signPack([...cloneBase(), sharedSpecManifest(8, 240)], { packSeq: 3201 });
+      const res = await verifyAndLoadAdapterPack(signed.gzBytes, signed.sigJson, { now: '2026-12-10T00:00:00Z' });
+      assert.equal(res.ok, false);
+      assert.equal(res.status, 'rejected_prompt_injection');
+      assert.match(res.reason ?? '', /exceed 2048 byte cap/);
+      assert.equal(getActiveAdapterPackSeq(), 3200);
+    }
+  } finally {
+    restoreKeys();
+    resetAdapterPackStateForTests();
+  }
+});

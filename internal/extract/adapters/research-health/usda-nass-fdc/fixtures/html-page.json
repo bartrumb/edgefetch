@@ -1,0 +1,29 @@
+{
+  "adapterId": "usda-nass-fdc",
+  "mode": "html",
+  "inputUrl": "https://fdc.nal.usda.gov/food-details/2345678/nutrients",
+  "mockPayload": "<!doctype html><html><head><title>FoodData Central</title><meta name=\"description\" content=\"Nutrient profile for a sample cheddar cheese entry.\"></head><body><app-root><main><h1>Cheese, cheddar</h1><p>Foundation food entry with analytically derived nutrient values per 100 grams.</p><table><tr><th>Nutrient</th><th>Amount</th><th>Unit</th></tr><tr><td>Protein</td><td>23.3</td><td>g</td></tr><tr><td>Total lipid (fat)</td><td>34.0</td><td>g</td></tr></table></main></app-root></body></html>",
+  "expectTitleIncludes": "Cheese, cheddar",
+  "expectMarkdownIncludes": [
+    "Total lipid (fat)",
+    "analytically derived"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "spa-shell",
+      "payload": "<!doctype html><html><head><title>FoodData Central</title><meta name=\"description\" content=\"USDA FoodData Central food composition data.\"></head><body><app-root></app-root><script src=\"/main.js\"></script></body></html>"
+    }
+  ]
+}

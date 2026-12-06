@@ -1,0 +1,21 @@
+{
+  "adapterId": "census",
+  "mode": "html",
+  "inputUrl": "https://data.census.gov/profile/Example_County?g=050XX00US99999",
+  "mockPayload": "<!doctype html><html><head><title>Explore Census Data</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Dataset\",\"name\":\"Example County Profile\",\"description\":\"Population, income and housing statistics for Example County.\",\"url\":\"https://data.census.gov/profile/Example_County?g=050XX00US99999\"}</script></head><body><div id=\"root\"><h1>Explore Census Data</h1><p>Loading</p></div></body></html>",
+  "expectTitleIncludes": "Example County Profile",
+  "expectMarkdownIncludes": [
+    "housing statistics",
+    "data.census.gov/profile/Example_County"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "no-content-no-jsonld",
+      "payload": "<!doctype html><html><head><title>Explore Census Data</title></head><body><div id=\"root\"><h1>Explore Census Data</h1><p>Loading</p></div></body></html>"
+    },
+    {
+      "name": "jsonld-name-only",
+      "payload": "<!doctype html><html><head><title>Explore Census Data</title><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Dataset\",\"name\":\"Example County Profile\"}</script></head><body><div id=\"root\"><h1>Explore Census Data</h1></div></body></html>"
+    }
+  ]
+}

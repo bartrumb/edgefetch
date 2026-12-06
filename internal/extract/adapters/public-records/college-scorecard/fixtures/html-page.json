@@ -1,0 +1,29 @@
+{
+  "adapterId": "college-scorecard",
+  "mode": "html",
+  "inputUrl": "https://collegescorecard.ed.gov/school/?999999-Example-State-University",
+  "mockPayload": "<!doctype html><html><head><title>Example State University | College Scorecard</title><meta name=\"description\" content=\"Costs, graduation rates and earnings for Example State University.\"></head><body><div id=\"app\"><main><h1>Example State University</h1><p>Average annual cost after aid is $14,200 for students who receive federal financial aid.</p><p>The graduation rate is 72 percent and median earnings ten years after entry are $61,000.</p></main></div></body></html>",
+  "expectTitleIncludes": "Example State University",
+  "expectMarkdownIncludes": [
+    "Average annual cost",
+    "graduation rate"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "spa-shell",
+      "payload": "<!doctype html><html><head><title>College Scorecard</title><meta name=\"description\" content=\"Find and compare colleges by cost, graduation rate and earnings.\"></head><body><div id=\"app\"></div><noscript>Please enable JavaScript to use College Scorecard and compare schools.</noscript></body></html>"
+    }
+  ]
+}

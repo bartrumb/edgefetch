@@ -1,0 +1,29 @@
+{
+  "adapterId": "eia",
+  "mode": "html",
+  "inputUrl": "https://www.eia.gov/petroleum/",
+  "mockPayload": "<!doctype html><html><head><title>Petroleum &amp; Other Liquids - U.S. Energy Information Administration (EIA)</title><meta property=\"og:title\" content=\"Petroleum &amp; Other Liquids - U.S. Energy Information Administration (EIA)\"><meta name=\"description\" content=\"Data and analysis on crude oil, gasoline, diesel and other liquid fuels.\"></head><body><article><p>Weekly U.S. crude oil inventories decreased by 1.2 million barrels from the previous week.</p><p>Gasoline inventories increased, while distillate fuel inventories were unchanged.</p><p>Tiny.</p></article><p>Outside paragraph that should not be used when the article has paragraphs.</p></body></html>",
+  "expectTitleIncludes": "Petroleum",
+  "expectMarkdownIncludes": [
+    "crude oil inventories",
+    "distillate fuel"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "missing-key-title",
+      "payload": "<!doctype html><html><head><title>Missing Key</title></head><body><h1>Missing Key</h1><p>An API key is required to access this data series. Please register.</p></body></html>"
+    }
+  ]
+}

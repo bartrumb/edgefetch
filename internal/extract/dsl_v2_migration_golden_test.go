@@ -188,6 +188,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/ncaa-espn",
 	// Batch 20: regulations_gov_json (API v4 and web document / docket / comment twins; one shared spec).
 	"public-records/regulations-gov",
+	// Batch 20: small_search (Searchanise, Doofinder, Findify, Nosto shape cascade) on a P35 shared route spec.
+	"commerce-social/small-search",
 }
 
 type dslV2MigrationGoldenCase struct {

@@ -1,0 +1,12 @@
+{
+  "adapterId": "small-search",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://api.nosto.com/v1/graphql?q=nothing",
+  "expectedFetchUrl": "https://api.nosto.com/v1/graphql?q=nothing",
+  "mockPayload": "{\"products\":{\"hits\":[],\"total\":0}}",
+  "expectTitleIncludes": "nothing",
+  "expectMarkdownIncludes": [
+    "No results returned."
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "adapterId": "headless-cms-delivery",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://nextjs-starter-prismic-blog.cdn.prismic.io/api/v2/documents/search?ref=ZuGtnBkAAEcAW15g&q=%5B%5B%3Ad+%3D+at%28document.id%2C+%22YlcmoRMAACMAI0gs%22%29+%5D%5D",
+  "expectedFetchUrl": "https://nextjs-starter-prismic-blog.cdn.prismic.io/api/v2/documents/search?ref=ZuGtnBkAAEcAW15g&q=%5B%5B%3Ad+%3D+at%28document.id%2C+%22YlcmoRMAACMAI0gs%22%29+%5D%5D",
+  "mockPayload": "{\"page\": 1, \"results_size\": 1, \"results\": [{\"id\": \"YlcmoRMAACMAI0gs\", \"uid\": \"hello-world\", \"type\": \"article\", \"first_publication_date\": \"2022-04-13T21:53:11+0000\", \"last_publication_date\": \"bad-date\", \"data\": {\"title\": [{\"type\": \"heading1\", \"text\": \"Hello World\"}], \"excerpt\": \"Short excerpt.\"}}]}",
+  "expectTitleIncludes": "Hello World",
+  "expectMarkdownIncludes": [
+    "CMS Provider**: prismic",
+    "YlcmoRMAACMAI0gs"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "two-results",
+      "payload": "{\"results_size\": 2, \"results\": [{\"id\": \"a\", \"uid\": \"a\"}, {\"id\": \"b\", \"uid\": \"b\"}]}"
+    },
+    {
+      "name": "not-prismic",
+      "payload": "{\"results\": [{\"id\": \"a\", \"title\": \"No markers\"}]}"
+    },
+    {
+      "name": "non-object-result",
+      "payload": "{\"results\": [\"x\"]}"
+    }
+  ]
+}

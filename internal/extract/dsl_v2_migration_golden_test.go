@@ -178,6 +178,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/laserfiche-weblink",
 	"public-records/opendatasoft",
 	"commerce-social/public-forms",
+	// Batch 19: multi-route jsonMode entry points (formatDate isoPassThrough).
+	"developer/headless-cms-delivery",
 }
 
 type dslV2MigrationGoldenCase struct {

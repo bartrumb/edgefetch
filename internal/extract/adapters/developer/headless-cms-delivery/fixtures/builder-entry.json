@@ -1,0 +1,13 @@
+{
+  "adapterId": "headless-cms-delivery",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://cdn.builder.io/api/v3/content/page/9f6f5d07abc",
+  "expectedFetchUrl": "https://cdn.builder.io/api/v3/content/page/9f6f5d07abc",
+  "mockPayload": "{\"id\": \"9f6f5d07abc\", \"name\": \"Landing page\", \"modelId\": \"m1\", \"lastUpdated\": 1712345678901, \"createdDate\": \"2024-04-05T19:34:38Z\", \"data\": {\"title\": [{\"text\": \"Spring Sale\"}], \"description\": \"<p>Up to <strong>40%</strong> off.</p>\"}}",
+  "expectTitleIncludes": "Spring Sale",
+  "expectMarkdownIncludes": [
+    "CMS Provider**: builder-io",
+    "9f6f5d07abc"
+  ]
+}

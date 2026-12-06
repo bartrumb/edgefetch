@@ -1,0 +1,13 @@
+{
+  "adapterId": "headless-cms-delivery",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://cms.example.org/api/articles/abc123def",
+  "expectedFetchUrl": "https://cms.example.org/api/articles/abc123def",
+  "mockPayload": "{\"data\": {\"documentId\": \"abc123def\", \"id\": 7, \"heading\": \"Strapi v5 Heading\", \"label\": \"ignored\", \"updatedAt\": \"2024-05-06T07:08:09Z\", \"markdown\": \"## Already markdown\\n\\nText.\"}}",
+  "expectTitleIncludes": "Strapi v5 Heading",
+  "expectMarkdownIncludes": [
+    "CMS Provider**: strapi",
+    "abc123def"
+  ]
+}

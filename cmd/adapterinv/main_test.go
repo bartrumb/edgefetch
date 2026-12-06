@@ -92,8 +92,10 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// college-scorecard, nces-ipeds) to dslV2 htmlRoutes (481 -> 474).
 	// DSL v2 batch 11 (PRIMITIVES-RFC P25-P30) moved usajobs_html to a dslV2 htmlRoute (474 -> 473).
 	// DSL v2 batch 12 (PRIMITIVES-RFC P31-P34) moved enterprise_ats_full_html to a dslV2 htmlRoute (473 -> 472).
-	if rep1.Summary.DistinctEntryPoints.Total < 472 {
-		t.Fatalf("expected >= 472 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 15 (P3 fieldTypes, P5 section link fan-out) moved mcp_registry_json and
+	// smithery_registry_json to dslV2 twin routes (472 -> 470).
+	if rep1.Summary.DistinctEntryPoints.Total < 470 {
+		t.Fatalf("expected >= 470 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

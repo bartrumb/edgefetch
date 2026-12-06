@@ -14,7 +14,7 @@ const (
 	// ConditionCaseInsensitiveErr rejects `caseInsensitive` on a condition leaf without `field`.
 	ConditionCaseInsensitiveErr = "requires field"
 	// LimitAfterRequireErr rejects `limitAfterRequire` on a section that cannot use it.
-	LimitAfterRequireErr = "requires requireItemVar and columns, and cannot be combined with groupBy, autoColumns or recordLimit"
+	LimitAfterRequireErr = "requires requireItemVar and columns or itemBlockTemplate, and cannot be combined with groupBy, autoColumns or recordLimit"
 	// PageSizeErrRange rejects a `pagination.pageSize` outside 1..MaxCollectionItems.
 	PageSizeErrRange = "must be 1..2000"
 	// PageSizeErrCombo rejects `pagination.pageSize` next to an option that drops truncation.
@@ -44,7 +44,7 @@ func ValidateLimitAfterRequire(sec SectionSpec) string {
 	if !sec.LimitAfterRequire {
 		return ""
 	}
-	if sec.RequireItemVar == "" || len(sec.Columns) == 0 || sec.GroupBy != nil || sec.AutoColumns != nil || sec.RecordLimit > 0 {
+	if sec.RequireItemVar == "" || (len(sec.Columns) == 0 && sec.ItemBlockTemplate == "") || sec.GroupBy != nil || sec.AutoColumns != nil || sec.RecordLimit > 0 {
 		return "limitAfterRequire " + LimitAfterRequireErr
 	}
 	return ""

@@ -60,6 +60,10 @@ type SanitizerHooks struct {
 	// SanitizeUntrustedMarkdown is the full scraped-Markdown sanitizer used by the P17 `sanitizeUntrusted` step,
 	// whatever the route's own Markdown sanitizer is. Nil falls back to escaping raw HTML outside code fences.
 	SanitizeUntrustedMarkdown func(md string) string
+	// SanitizePlainField is the single-line Schema.org plain-field sanitizer used by the P29 `plainField` step
+	// (tags stripped, entities decoded, invisible characters dropped, whitespace collapsed, unsafe Markdown links
+	// neutralized, capped at maxChars). Nil falls back to the DSL's own stripTags + collapse + cap.
+	SanitizePlainField func(s string, maxChars int) string
 }
 
 // Input provides the fetched payload, URL context, and route parameters to Execute.
@@ -79,7 +83,9 @@ type Input struct {
 // ExecuteOptions configures optional host callbacks for Execute.
 type ExecuteOptions struct {
 	HTMLToMarkdown HTMLToMarkdownFunc
-	Sanitizer      *SanitizerHooks
+	// HTMLToMarkdownNoImages backs the P29 `htmlToMd` `noImages` step option. Nil falls back to HTMLToMarkdown.
+	HTMLToMarkdownNoImages HTMLToMarkdownFunc
+	Sanitizer              *SanitizerHooks
 
 	// eachLeft / eachDepth carry the P4 `each` budget into nested element scopes. They are
 	// unexported, so callers cannot set them; nil means "start a fresh per-var budget".
@@ -243,6 +249,43 @@ type HTMLSourceSpec struct {
 	Tables              map[string]HTMLTableSpec     `json:"tables,omitempty"`
 	DLKv                map[string]HTMLDLKvSpec      `json:"dlKv,omitempty"`
 	CleanPreset         string                       `json:"cleanPreset,omitempty"` // "ietf_rfc", "jsr_io", "mediawiki"
+	// JSONLd (PRIMITIVES-RFC P25) writes, under each name, the array of every JSON-LD node whose `@type` matches.
+	JSONLd map[string]HTMLJSONLdSpec `json:"jsonLd,omitempty"`
+	// JSObjects (PRIMITIVES-RFC P26) writes, under each name, the first balanced JSON object a locator finds in
+	// inline script state (`window.x = {...}`, `"key": {...}`).
+	JSObjects map[string]HTMLJSObjectSpec `json:"jsObjects,omitempty"`
+}
+
+// HTMLJSONLdSpec (P25) collects JSON-LD nodes. Scripts are scanned in document order (body capped at MaxHTMLBytes),
+// `@graph` and nested arrays are flattened, and with ExpandItemLists each `itemListElement` entry (its `item` when
+// present) becomes a node too. MaxNodes caps the nodes visited (default 60, max MaxJSONLdNodes); nested expansion
+// stops at depth 16. A node matches when its `@type` (an array joins with commas) contains a Types entry, ASCII
+// case-insensitive. ScriptContains skips, before decoding, any script whose text lacks that ASCII case-insensitive
+// literal.
+type HTMLJSONLdSpec struct {
+	Types           []string `json:"types"`
+	ScriptContains  string   `json:"scriptContains,omitempty"`
+	ExpandItemLists bool     `json:"expandItemLists,omitempty"`
+	MaxNodes        int      `json:"maxNodes,omitempty"`
+}
+
+// HTMLJSObjectSpec (P26) tries each locator in order; the first that yields a JSON object wins (later locators are
+// not tried, even when that object lacks the keys a route wants). MaxDepth caps the decoded nesting (default 32,
+// max MaxJSObjectDepth).
+type HTMLJSObjectSpec struct {
+	Locate   []JSObjectLocator `json:"locate"`
+	MaxDepth int               `json:"maxDepth,omitempty"`
+}
+
+// JSObjectLocator finds the first occurrence of the literal Anchor (case-sensitive, 1..MaxJSObjectAnchorChars bytes).
+// With Assign, the anchor must be followed by optional ASCII whitespace, `=` or `:`, optional whitespace and `{`;
+// otherwise the first `{` after the anchor opens the object. The object ends at the matching `}` found by a linear
+// double-quote- and backslash-aware brace count within MaxBytes (default 250000, max MaxJSObjectBytes) and must
+// decode as strict JSON (no single quotes, unquoted keys, comments or trailing commas).
+type JSObjectLocator struct {
+	Anchor   string `json:"anchor"`
+	Assign   bool   `json:"assign,omitempty"`
+	MaxBytes int    `json:"maxBytes,omitempty"`
 }
 
 // HTMLSelectAllSpec extracts up to `MaxSelectAllItems` (`500`) repeated elements as `[]map[string]any`.
@@ -402,6 +445,10 @@ type GuardSpec struct {
 	RequireAnyFields       []string        `json:"requireAnyFields,omitempty"`
 	RequireVars            []string        `json:"requireVars,omitempty"`
 	RequireBulletsOrVars   []string        `json:"requireBulletsOrVars,omitempty"`
+	// FallbackUnlessVars (PRIMITIVES-RFC P27): after vars resolve, a blank listed var runs the spec's `fallback`
+	// (checked before requireVars). It expresses "use this branch only when its computed title / rows exist",
+	// which a shape condition on the raw root cannot. The spec must declare a fallback and each listed var.
+	FallbackUnlessVars []string `json:"fallbackUnlessVars,omitempty"`
 
 	// Structured post-parse conditions on the parsed root (PRIMITIVES-RFC P3). Vars are not resolved yet,
 	// so `var` / `valueVar` are rejected by the compiler here.
@@ -463,7 +510,7 @@ type PreferWhereSpec struct {
 
 // RegexExtractSpec runs a bounded RE2 linear regex capture on HTML or clean text.
 type RegexExtractSpec struct {
-	Source    string `json:"source,omitempty"` // "" (clean HTML <= 200KB) | "doc_text_and_img_alts"
+	Source    string `json:"source,omitempty"` // "" (clean HTML <= 200KB) | "doc_text_and_img_alts" | P29 "probe" (raw first 64 KiB) | "raw" (raw body <= MaxHTMLBytes)
 	Pattern   string `json:"pattern"`
 	Group     int    `json:"group,omitempty"`
 	Transform string `json:"transform,omitempty"` // "" | "upper" | "lower"
@@ -475,7 +522,11 @@ type VarSpec struct {
 	Paths []string `json:"paths,omitempty"`
 	// CaseInsensitive (PRIMITIVES-RFC P15) retries `paths` and `lenOf` with case-insensitive object keys
 	// (GetByDotPathFold) after every path missed with exact keys.
-	CaseInsensitive        bool                 `json:"caseInsensitive,omitempty"`
+	CaseInsensitive bool `json:"caseInsensitive,omitempty"`
+	// PathTypes (PRIMITIVES-RFC P30) keeps a `paths` hit only when its raw JSON type is listed (string,
+	// number, bool, array, object); any other hit is skipped as if the path missed. On `lenOf` it blanks the
+	// count unless the value's type is listed. It needs `paths` or `lenOf`.
+	PathTypes              []string             `json:"pathTypes,omitempty"`
 	LenOf                  string               `json:"lenOf,omitempty"` // P2: element count of an array / key count of an object at this path
 	CoalesceVars           []string             `json:"coalesceVars,omitempty"`
 	Literal                string               `json:"literal,omitempty"`
@@ -501,8 +552,11 @@ type VarSpec struct {
 	CSSHTMLToMd      []string        `json:"cssHtmlToMd,omitempty"`
 	// CSSHTMLToMdExclude drops descendants matching any of these selectors from the cssHtmlToMd container before the
 	// Markdown conversion (in-page navigation, share bars, "Jump To" menus inside <main>).
-	CSSHTMLToMdExclude []string          `json:"cssHtmlToMdExclude,omitempty"`
-	RegexExtract       *RegexExtractSpec `json:"regexExtract,omitempty"`
+	CSSHTMLToMdExclude []string `json:"cssHtmlToMdExclude,omitempty"`
+	// CSSHTMLToMdNoImages (PRIMITIVES-RFC P29) converts the cssHtmlToMd container through
+	// ExecuteOptions.HTMLToMarkdownNoImages: images dropped and the full scraped-Markdown sanitizer applied.
+	CSSHTMLToMdNoImages bool              `json:"cssHtmlToMdNoImages,omitempty"`
+	RegexExtract        *RegexExtractSpec `json:"regexExtract,omitempty"`
 
 	// Template / Conditional composition:
 	Template         string   `json:"template,omitempty"`
@@ -556,6 +610,11 @@ type VarSpec struct {
 	// holds the compile-time rules and bounds.
 	Each   *VarSpec    `json:"each,omitempty"`
 	Dedupe *EachDedupe `json:"dedupe,omitempty"`
+	// EachVars (PRIMITIVES-RFC P28) declares element-local vars for `Each`: inside one element, a name resolves
+	// to its EachVars entry (evaluated lazily against the element, memoized per element) before the element's own
+	// keys and the outer vars. At most MaxEachVars entries; an entry cannot itself use `each`, `eachVars` or
+	// `collectLinks`. A reference cycle resolves to "" (ValidateEachSpec rejects cycles at compile time).
+	EachVars map[string]VarSpec `json:"eachVars,omitempty"`
 
 	// Marks variable output as pre-composed Markdown (e.g. html_to_md, cssHtmlToMd, inline code wrap).
 	MarkdownFormatted bool `json:"markdownFormatted,omitempty"`
@@ -632,6 +691,11 @@ type StepSpec struct {
 	Bytes    *BytesFormatSpec    `json:"bytes,omitempty"`
 	Duration *DurationFormatSpec `json:"duration,omitempty"`
 	Unit     *UnitFormatSpec     `json:"unit,omitempty"`
+
+	// PRIMITIVES-RFC P29: `htmlToMd` with NoImages converts through ExecuteOptions.HTMLToMarkdownNoImages (images
+	// dropped, as the legacy plain-text job formatters do). `plainField` runs SanitizerHooks.SanitizePlainField with
+	// MaxChars (1..MaxPlainFieldChars) as the cap.
+	NoImages bool `json:"noImages,omitempty"`
 }
 
 // ConditionSpec defines a typed comparison predicate for `when`, `filter`, guards and variants (PRIMITIVES-RFC P3).

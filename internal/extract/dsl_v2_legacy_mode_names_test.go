@@ -234,6 +234,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"usda_fdc_html", "research-health/usda-nass-fdc", []string{"html-page.json"}},
 		{"college_scorecard_html", "public-records/college-scorecard", []string{"html-page.json"}},
 		{"nces_ipeds_html", "public-records/nces-ipeds", []string{"html-page.json"}},
+		// DSL v2 batch 11 (PRIMITIVES-RFC P25-P30): dispatched by Wave2dJobsRunHTML after its structural preamble.
+		{"usajobs_html", "jobs/usajobs", []string{"html-duties-view.json", "html-jobposting-graph.json", "html-jobposting-itemlist.json", "html-jobposting-ld.json", "html-jsonld-generic-cards.json", "html-search-cards.json"}},
 	}
 	for _, tc := range htmlCases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -291,6 +293,10 @@ func wave2cGenericHTMLModeRunner(mode string) func(rawHTML, baseURL string, getC
 	case wave2cEconDSLV2HTMLModes[mode] != "":
 		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
 			return wave2cEconRunHTMLResult(mode, rawHTML, baseURL, extractorID)
+		}
+	case wave2dJobsDSLV2HTMLModes[mode] != "":
+		return func(rawHTML, baseURL string, _ func() string, extractorID string) *DeclarativePostFetchResult {
+			return Wave2dJobsRunHTML(mode, rawHTML, baseURL, extractorID)
 		}
 	}
 	return nil

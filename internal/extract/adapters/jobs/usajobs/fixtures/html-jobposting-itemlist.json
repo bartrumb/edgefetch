@@ -1,0 +1,18 @@
+{
+  "adapterId": "usajobs",
+  "mode": "html",
+  "inputUrl": "https://www.usajobs.gov/job/800100500",
+  "mockPayload": "<!doctype html><html><head><title>USAJOBS - Job Announcement</title><script type=\"application/ld+json\">{\"@context\": \"https://schema.org\", \"@type\": \"ItemList\", \"itemListElement\": [{\"@type\": \"ListItem\", \"position\": 1, \"item\": {\"@type\": \"JobPosting\", \"title\": \"Contract Specialist\", \"hiringOrganization\": \"General Services Administration\", \"baseSalary\": {\"@type\": \"MonetaryAmount\", \"currency\": \"USD\", \"value\": 85000, \"unitText\": \"YEAR\"}, \"employmentType\": \"FULL_TIME\", \"description\": \"Plan and award acquisitions for federal buildings across the Rocky Mountain region.\"}}]}</script></head><body><main><h1>Contract Specialist</h1></main></body></html>",
+  "expectTitleIncludes": "Contract Specialist",
+  "expectMarkdownIncludes": [
+    "General Services Administration",
+    "USD 85000 / year"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Page Not Found</h1><p>The page you requested could not be found.</p></body></html>"
+    }
+  ]
+}

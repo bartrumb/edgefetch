@@ -855,7 +855,7 @@ collections:
 - **Validation:** `keys` and `itemKeys` are required, and `findArray` cannot be combined with another collection source.
 - **Why:** staffing and SMB ATS APIs nest the same row array under different envelopes.
 
-**Migrated with P19–P22:** `neogov_json`, `bullhorn_joborder_json`, `staffing_ats_json`, `manatal_jobs_json` (2 routes) and `smb_ats_json`. The wave2d jobs JSON routes (`paycom_json` ×2, `adp_wfn_json`, `eightfold_job_json` ×2, `eightfold_board_json` ×3) moved in the same batch with existing primitives. `usajobs_html` and `enterprise_ats_full_html` stay in Go: they need JobPosting JSON-LD normalization (including `baseSalary` formatting), SPA-shell checks and a balanced JavaScript-object reader for Phenom's `phApp.ddo`.
+**Migrated with P19–P22:** `neogov_json`, `bullhorn_joborder_json`, `staffing_ats_json`, `manatal_jobs_json` (2 routes) and `smb_ats_json`. The wave2d jobs JSON routes (`paycom_json` ×2, `adp_wfn_json`, `eightfold_job_json` ×2, `eightfold_board_json` ×3) moved in the same batch with existing primitives. `usajobs_html` and `enterprise_ats_full_html` needed JobPosting JSON-LD normalization (including `baseSalary` formatting), SPA-shell checks and a balanced JavaScript-object reader for Phenom's `phApp.ddo`. `usajobs_html` moved with P25–P30. `enterprise_ats_full_html` still runs in Go (see P25–P30).
 
 ### P23–P24. Generic government and portal HTML: `autoColumns.from: headerRow`, `objectEntries.valueField`
 
@@ -903,6 +903,120 @@ emit:
 - **Paragraphs:** two filtered collections (`<main>`/`<article>` paragraphs, then every `<p>`) are chained with `arrayPaths`.
 - **census JSON-LD fallback:** `whenVar` / `unlessVar` sections choose between the generic page and the JSON-LD name, description and URL.
 - **Shell checks:** `probeContains` variants carry the SPA-shell guards, and a `requestUrl` `when` var carries the negative-URL check. The routes do not use `rejectNegativeShell`, because its generic-title check rejects pages titled "Home" or "Welcome", which the legacy title picker skips.
+
+### P25–P30. Page state and typed element reads: `jsonLd`, `jsObjects`, `fallbackUnlessVars`, `eachVars`, `plainField`, `pathTypes`
+
+These primitives cover the gaps of the wave2d jobs HTML formatters: named JSON-LD node lists, balanced JavaScript state objects, mid-chain fallbacks, per-element derived values, the legacy plain-field sanitizer, and JSON type tests. Go (`TestDSLV2PageStatePrimitivesValidation`) and the hub (`adapter-dsl-page-state-primitives.test.ts`) run the same case table, `internal/extract/dsl/testdata/page_state_primitives_validation_cases.json`. Runtime and adversarial tests are in `page_state_primitives_test.go`.
+
+#### P25. `source.html.jsonLd`
+
+```yaml
+source: { kind: html, html: { jsonLd: { postings: { types: [jobposting], scriptContains: jobposting, expandItemLists: true, maxNodes: 60 } } } }
+vars: { title: { paths: [postings.0.title], caseInsensitive: true } }
+```
+
+- **Behaviour:** `postings` is the list of JSON-LD nodes whose `@type` contains one of `types` (case-insensitive), in document order. `@graph` is always expanded. `expandItemLists` also expands `itemListElement[]` and its `item`. `scriptContains` keeps only scripts whose text contains the token (case-insensitive). No match gives an empty list, so `lenOf` reads `0`.
+- **Bounds:** at most 4 entries per source and 8 `types` each. Tokens are 1–64 printable ASCII characters with no surrounding whitespace. `maxNodes` is 0–100 (default 60) nodes visited per entry. Names are 1–64 characters with no `$` prefix, dots, brackets, `*` or spaces, and cannot repeat a `jsObjects` or `selectAll` name.
+- **Fuzz:** `FuzzDSLJSONLdNamed`.
+
+#### P26. `source.html.jsObjects`
+
+```yaml
+source:
+  kind: html
+  html:
+    jsObjects:
+      ddo: { locate: [ { anchor: phApp.ddo, assign: true, maxBytes: 250000 }, { anchor: '"ddo"', maxBytes: 120000 } ], maxDepth: 32 }
+```
+
+- **Behaviour:** each locator finds the **first** occurrence of the literal `anchor`. It is never a regex.
+  - With `assign`, only whitespace, `=` or `:`, whitespace and then `{` may follow the anchor.
+  - Without `assign`, the first `{` after the anchor is used.
+  - The object ends at the matching `}`. The brace count tracks double-quoted strings and backslash escapes, so `}` or `</script>` inside a string never closes it.
+  - The text is decoded as strict JSON with `UseNumber`. Single quotes, bare keys and trailing commas fail.
+  - The first locator that yields an object wins. If none does, the name is absent.
+- **Security:**
+  - The scan is one linear forward pass and stops at `maxBytes` (0–524288, default 250000). An unclosed object costs at most that scan.
+  - Depth (0–64, default 32), key count and array length are checked in one linear pass before decoding. 100k nested braces cost one pass and then a bounded failure.
+  - The body is read up to `MaxHTMLBytes`.
+  - Anchors are 1–128 bytes with no surrounding whitespace, braces, newlines or NUL. There are at most 4 locators and 4 entries.
+- **Parity:** this mirrors `wave2dJobsExtractBalancedJSObjectAfterMarker` and `extractBalancedJSONAfterKeyLinearDeclHTML`. The DSL is stricter: its depth and array caps reject objects that legacy would decode.
+- **Fuzz:** `FuzzDSLJSObjects`, with seeds for unclosed objects, 2k–100k nesting, quotes and `</script>` in strings, and NUL bytes. `TestReadJSObjectAdversarialIsLinear` bounds each adversarial body to a single pass.
+
+#### P27. `guard.fallbackUnlessVars`
+
+```yaml
+guard: { requireVars: [urlChk, titleChk], fallbackUnlessVars: [title] }
+fallback: { … }
+```
+
+- **Behaviour:** after vars are evaluated and `requireVars` pass, a blank var in `fallbackUnlessVars` runs `fallback` (or yields nothing when there is none). `requireVars` still fails the whole chain, so the shell checks on level 1 cover every fallback level.
+- **Validation:** needs a `fallback`. At most 16 names, all declared vars (including `defaults.vars`), with no repeats.
+- **Why:** legacy formatters try a structured source, then a DOM view, then a second DOM view. The decision between them depends on derived values (a cleaned title), not raw paths.
+
+#### P28. `eachVars`
+
+```yaml
+locs:
+  paths: [postings.0.jobLocation]
+  each: { coalesceVars: [lStr, lAddr, lName] }
+  eachVars:
+    lStr: { paths: [_value], pathTypes: [string], steps: [ { op: plainField, maxChars: 120 } ] }
+    lAddr: { template: "", steps: [ { op: joinNonEmpty, values: ["{l1}", "{l2}", "{l3}"], sep: ", " } ] }
+  dedupe: {}
+  join: "; "
+```
+
+- **Behaviour:** element-local vars, evaluated lazily against each element and memoized per element. A cycle reads `""`. Inside the element they shadow the element's own keys and the outer vars, which stay read-only.
+- **Validation:** needs `each`. At most 16 entries. Names cannot be `_value` or contain `{}.[]*` or whitespace. An entry cannot use `each`, `eachVars`, `dedupe`, `collectLinks` or page-scoped selectors (`cssText`, `regexExtract`, …).
+- **Fuzz:** `FuzzDSLElementVars`.
+
+#### P29. `plainField`, `htmlToMd.noImages`, `cssHtmlToMdNoImages`, `regexExtract.source: probe | raw`
+
+- **`plainField` step** (`maxChars` 1–32000): the schema plain-field sanitizer (tag strip, entity decode, invisible-character strip, whitespace collapse, rune cap). In Go it is `SanitizeSchemaPlainField`; without the hook it falls back to the DSL's own tag strip.
+- **`htmlToMd` with `noImages: true`** and **`cssHtmlToMdNoImages: true`:** convert without images and pass the result through the scraped-Markdown sanitizer, as the legacy rich-text helper does. `noImages` is valid only on `htmlToMd`. `cssHtmlToMdNoImages` needs `cssHtmlToMd`.
+- **`regexExtract.source`:**
+  - `probe` reads the raw body's first 64 KiB, which is what the guards see.
+  - `raw` reads the whole raw body, bounded by `MaxHTMLBytes`.
+  - Both include scripts and attributes. The scan uses RE2, so it is linear.
+
+#### P30. `pathTypes`
+
+```yaml
+empStr: { paths: [postings.0.employmentType], pathTypes: [string] }
+hasAddr: { lenOf: address, pathTypes: [object] }
+```
+
+- **Behaviour:** a `paths` hit is kept only when its raw JSON type is listed (`string`, `number`, `bool`, `array` or `object`). Any other hit counts as a miss, so the next path is tried. On `lenOf`, a value of an unlisted type gives `""`.
+- **Validation:** needs `paths` or `lenOf`. At most 5 entries, from the five names, with no repeats.
+- **Why:** legacy Go switches on the decoded type. For example, a numeric `employmentType` is ignored while the string `"12345"` is kept. String-based reads cannot tell the two apart.
+
+#### P20 extension: `limitAfterRequire` on `itemBlockTemplate` sections
+
+`limitAfterRequire` now also applies to `itemBlockTemplate` sections. A block whose template renders blank still collects `recordFields` and `collectLinkVars`. Together these allow a records-only section, where `limit` counts the rows that pass `requireItemVar`.
+
+**Migrated with P25–P30:** `usajobs_html`. Its three-level chain is: JobPosting JSON-LD, then search cards, then the `#duties` / `<main>` view. The legacy mode name stays compiled in. `Wave2dJobsRunHTML` keeps the structural preamble (a markup body that is not JSON) and dispatches to the route.
+
+Parity was checked two ways:
+- **Golden fixtures:** byte-identical on all of them.
+- **Differential test:** 60,000 synthetic pages, with randomized JSON-LD shapes, value types, dates, salaries, cards, SPA shells, error titles and non-ASCII text. There were no mismatches.
+
+The route reproduces legacy behaviour in a few places:
+- **Legacy `len()` checks:** these count UTF-8 bytes. The route counts bytes by widening each multi-byte rune with three bounded regex replaces before `lenLte` / `lenGte`.
+- **`#duties` and the title anchor:** these are chosen when they exist, even if blank. An always-present attribute (`id`, `class`) acts as an existence flag.
+
+Remaining differences (the DSL is stricter, or the case is negligible):
+- When a `#duties` / `<main>` conversion is empty, legacy falls back to stripped plain text. The route yields nothing.
+- The description tag probe looks only at the first 60,000 characters.
+- The `JobPosting` token check folds case with RE2 `(?i)`, so it also matches `ſ` (U+017F).
+
+**Not migrated: `enterprise_ats_full_html`.** Its `phApp.ddo` levels can use P26. Its Avature and generic levels still need more:
+- per-candidate rich text over a document-ordered selector group, with legacy's plain-text fallback;
+- the page-title splitter (`\s*\|\s*|\s+[-–—]\s+`, 6 parts, with brand exclusions);
+- integer coercion of `totalHits`;
+- generic-title blanking of the result.
+
+It stays in Go until those land.
 
 
 ---

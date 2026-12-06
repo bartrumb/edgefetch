@@ -1629,7 +1629,14 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			cur = capScalarOutput(demoteLeadingMarkdownH1(ScalarToString(cur)))
 
 		case "htmlToMd":
-			cur = capScalarOutput(convertHTMLScalarToMarkdown(ScalarToString(cur), origURL, opts))
+			convOpts := opts
+			if st.NoImages && opts.HTMLToMarkdownNoImages != nil {
+				convOpts.HTMLToMarkdown = opts.HTMLToMarkdownNoImages
+			}
+			cur = capScalarOutput(convertHTMLScalarToMarkdown(ScalarToString(cur), origURL, convOpts))
+
+		case "plainField":
+			cur = capScalarOutput(evalPlainFieldStep(ScalarToString(cur), st.MaxChars, opts.Sanitizer))
 
 		case "regex":
 			if st.Mode == "findAll" {
@@ -2022,7 +2029,9 @@ func evalStage2Var(
 		if lv == nil && spec.CaseInsensitive {
 			lv = GetByDotPathFold(activeObj, spec.LenOf)
 		}
-		val = lenOfValue(lv)
+		if len(spec.PathTypes) == 0 || jsonTypeListed(lv, spec.PathTypes) {
+			val = lenOfValue(lv)
+		}
 	} else if spec.Literal != "" {
 		val = spec.Literal
 	} else if spec.Template != "" {
@@ -2226,6 +2235,9 @@ func evalStage2Var(
 				if raw == nil {
 					continue
 				}
+				if len(spec.PathTypes) > 0 && !jsonTypeListed(raw, spec.PathTypes) {
+					continue
+				}
 				if len(spec.Steps) > 0 && (spec.Steps[0].Op == "parseJson" || spec.Steps[0].Op == "count" || spec.Steps[0].Op == "sum" || spec.Steps[0].Op == "path") {
 					rawSelected = raw
 					hasRawSelected = true
@@ -2400,11 +2412,15 @@ func evalStage2Var(
 			}
 			if val == "" && len(spec.CSSHTMLToMd) > 0 {
 				doc := hctx.getDoc()
+				conv := hctx.htmlToMD
+				if spec.CSSHTMLToMdNoImages && opts.HTMLToMarkdownNoImages != nil {
+					conv = opts.HTMLToMarkdownNoImages // P29: images dropped, full scraped-Markdown sanitizer
+				}
 				for _, sel := range spec.CSSHTMLToMd {
 					inner := doc.innerHTMLExcluding(sel, spec.CSSHTMLToMdExclude)
 					if strings.TrimSpace(inner) != "" {
-						if hctx.htmlToMD != nil {
-							md, lnks := hctx.htmlToMD(inner, hctx.baseURL)
+						if conv != nil {
+							md, lnks := conv(inner, hctx.baseURL)
 							mdTrim := strings.TrimSpace(md)
 							if mdTrim != "" {
 								val = mdTrim
@@ -2462,6 +2478,18 @@ func evalStage2Var(
 							alts = append(alts, im.attrOrEmpty("alt"))
 						}
 						corpus = doc.text() + " " + strings.Join(alts, " ")
+					} else if rx.Source == "probe" {
+						// P29: the raw body's first 64 KiB (scripts and attributes included), as the guards see it.
+						corpus = hctx.rawHTML
+						if len(corpus) > 65536 {
+							corpus = corpus[:65536]
+						}
+					} else if rx.Source == "raw" {
+						// P29: the whole raw body (bounded by MaxHTMLBytes); RE2 keeps the scan linear.
+						corpus = hctx.rawHTML
+						if len(corpus) > MaxHTMLBytes {
+							corpus = corpus[:MaxHTMLBytes]
+						}
 					} else {
 						ch := hctx.getCleanHTML()
 						if len(ch) > 200_000 {

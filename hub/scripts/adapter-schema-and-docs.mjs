@@ -217,7 +217,7 @@ export const DSL_V2_STEP_OPS = new Set([
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum',
   'regex', 'math', 'joinNonEmpty', 'urlEncode', 'urlDecode',
-  'checkDigit', 'sanitizeUntrusted',
+  'checkDigit', 'sanitizeUntrusted', 'plainField',
 ]);
 
 export const DSL_V2_RECORD_TYPES = new Set(['string', 'int', 'number', 'bool', 'array']);
@@ -248,7 +248,7 @@ export const DSL_V2_SMALL_PRIMITIVE_ERRORS = Object.freeze({
 // internal/extract/dsl/listing_primitives.go and find_array.go, pinned by hub/test/adapter-dsl-listing-primitives.test.ts.
 export const DSL_V2_LISTING_PRIMITIVE_ERRORS = Object.freeze({
   conditionCaseInsensitive: 'requires field',
-  limitAfterRequire: 'requires requireItemVar and columns, and cannot be combined with groupBy, autoColumns or recordLimit',
+  limitAfterRequire: 'requires requireItemVar and columns or itemBlockTemplate, and cannot be combined with groupBy, autoColumns or recordLimit',
   pageSizeRange: 'must be 1..2000',
   pageSizeCombo: 'cannot be combined with omitTruncated or totalOnly',
   findArrayKeys: 'must list at least one key',
@@ -270,7 +270,7 @@ export function validateConditionCaseInsensitiveV2(c) {
 /** P20 section `limitAfterRequire` rule shared with Go `dsl.ValidateLimitAfterRequire`. */
 export function validateLimitAfterRequireV2(sec) {
   if (sec?.limitAfterRequire !== true) return '';
-  const hasCols = Array.isArray(sec.columns) && sec.columns.length > 0;
+  const hasCols = (Array.isArray(sec.columns) && sec.columns.length > 0) || (typeof sec.itemBlockTemplate === 'string' && sec.itemBlockTemplate !== '');
   if (!sec.requireItemVar || !hasCols || sec.groupBy !== undefined || sec.autoColumns !== undefined || (sec.recordLimit ?? 0) > 0) {
     return `limitAfterRequire ${DSL_V2_LISTING_PRIMITIVE_ERRORS.limitAfterRequire}`;
   }
@@ -966,6 +966,8 @@ export const DSL_V2_CONDITION_MAX_REGEX_BYTES = 512;
 
 // P4 `each` bounds (mirror internal/extract/dsl/each.go).
 export const DSL_V2_EACH_MAX_DEPTH = 2;
+// PRIMITIVES-RFC P28 cap; equal to dsl.MaxEachVars.
+export const DSL_V2_EACH_MAX_VARS = 16;
 const DSL_V2_EACH_CONFLICT_KEYS = ['subField', 'subFieldsJoin', 'domObjectScalar', 'preferWhere', 'firstNonMatchingKey', 'nestedSubValues'];
 export const DSL_V2_EACH_VALUE_FORMATS = new Set([
   'raw_scalar', 'int_comma', 'usd_compact', 'usd_per_million_tokens', 'date_parts',
@@ -993,9 +995,26 @@ export function validateEachSpecV2(v, depth = 0) {
     const k = DSL_V2_EACH_PAGE_SCOPED_KEYS.find((key) => hasEachKeyValue(v, key));
     if (k) return `each: page-scoped selector ${k} is not allowed inside an element scope`;
   }
+  const eachVarNames = v.eachVars && typeof v.eachVars === 'object' ? Object.keys(v.eachVars).sort() : [];
   if (v.each === undefined || v.each === null) {
     if (v.dedupe !== undefined && v.dedupe !== null) return 'dedupe requires each';
+    if (eachVarNames.length > 0) return 'eachVars requires each';
     return '';
+  }
+  // PRIMITIVES-RFC P28: element-local vars, mirrored from dsl.ValidateEachSpec.
+  if (eachVarNames.length > DSL_V2_EACH_MAX_VARS) return `eachVars allows at most ${DSL_V2_EACH_MAX_VARS} entries`;
+  for (const name of eachVarNames) {
+    const ev = v.eachVars[name] ?? {};
+    if (name === '' || name.length > 64 || /[{}.[\]* \t]/.test(name) || name === '_value') {
+      return `eachVars: invalid name ${JSON.stringify(name)}`;
+    }
+    const evVarNames = ev.eachVars && typeof ev.eachVars === 'object' ? Object.keys(ev.eachVars) : [];
+    if ((ev.each !== undefined && ev.each !== null) || evVarNames.length > 0 || (ev.dedupe !== undefined && ev.dedupe !== null)) {
+      return `eachVars.${name}: an element var cannot use each, eachVars or dedupe`;
+    }
+    if (ev.collectLinks) return `eachVars.${name}: collectLinks is top-level only`;
+    const k = DSL_V2_EACH_PAGE_SCOPED_KEYS.find((key) => hasEachKeyValue(ev, key));
+    if (k) return `eachVars.${name}: page-scoped selector ${k} is not allowed inside an element scope`;
   }
   if (depth + 1 > DSL_V2_EACH_MAX_DEPTH) return `each: nesting exceeds MaxEachDepth (${DSL_V2_EACH_MAX_DEPTH})`;
   if (!['paths', 'embeddedPaths', 'jsonLdPaths'].some((k) => hasEachKeyValue(v, k))) {
@@ -1029,7 +1048,10 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   parallelArrays: new Set(['basePath', 'fields', 'maxItems', 'priorityFilterAfter']),
   priorityFilterAfter: new Set(['index', 'field', 'allowValues']),
-  htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset']),
+  htmlSource: new Set(['jsonLdTypes', 'embeddedBalancedKey', 'selectAll', 'tables', 'dlKv', 'cleanPreset', 'jsonLd', 'jsObjects']),
+  htmlJsonLd: new Set(['types', 'scriptContains', 'expandItemLists', 'maxNodes']),
+  htmlJsObject: new Set(['locate', 'maxDepth']),
+  jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes']),
   htmlSelectAll: new Set(['css', 'maxItems', 'fields']),
   htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssHtmlToMd', 'stripTags']),
   cssAttr: new Set(['selector', 'attr']),
@@ -1061,7 +1083,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   guard: new Set([
     'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
     'rejectJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
-    'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen',
+    'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen', 'fallbackUnlessVars',
   ]),
   arrayFieldGate: new Set(['arrayPath', 'field']),
   objectEntries: new Set(['paths', 'keyField', 'valueField']),
@@ -1096,7 +1118,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'format', 'currencyVar', 'trueValue', 'falseValue', 'stripFrontmatter', 'stripPrefix', 'stripSuffix',
     'stripIgnoreCase', 'replaceFrom', 'replaceTo', 'hasReplace', 'trim', 'upper', 'lower',
     'requireHttps', 'requireHttpPrefix', 'minLen', 'sliceMax',
-    'steps', 'markdownFormatted', 'collectLinks', 'each', 'dedupe',
+    'steps', 'markdownFormatted', 'collectLinks', 'each', 'dedupe', 'eachVars', 'cssHtmlToMdNoImages', 'pathTypes',
   ]),
   eachDedupe: new Set(['ignoreCase']),
   dynamicKeyPath: new Set(['base', 'keyVar', 'subPath']),
@@ -1111,7 +1133,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'values', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
     'date', 'currency', 'number', 'bytes', 'duration', 'unit',
     'pattern', 'mode', 'group', 'fn', 'args', 'decimals',
-    'scheme', 'normalize', 'dedupe', 'maxMatches',
+    'scheme', 'normalize', 'dedupe', 'maxMatches', 'noImages',
   ]),
   dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid']),
   currencyFormat: new Set([
@@ -1354,6 +1376,13 @@ export function validateDslV2Spec(spec, ctxPath, assertKeysFn, depth = 0, meta =
   if (spec.guard !== undefined) {
     validateDslV2Guard(spec.guard, `${ctxPath}.guard`, assertKeysFn, meta);
     validateNeverGuardV2(spec, ctxPath);
+    if (spec.guard.fallbackUnlessVars !== undefined) {
+      if (!Array.isArray(spec.guard.fallbackUnlessVars)) throw new Error(`${ctxPath}.guard.fallbackUnlessVars: must be an array of var names`);
+      // `defaults.vars` is merged into each branch by the Go decoder, so those names count as declared.
+      const declared = { ...(spec.defaults?.vars ?? {}), ...(spec.vars ?? {}) };
+      const fuvErr = validateFallbackUnlessVarsV2({ guard: spec.guard, fallback: spec.fallback, vars: declared });
+      if (fuvErr) throw new Error(`${ctxPath}.${fuvErr}`);
+    }
   }
 
   if (spec.variants !== undefined) {
@@ -1594,6 +1623,17 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
     }
     if (spec.source.html !== undefined) {
       assertKeysFn(spec.source.html, DSL_V2_SCHEMA_KEYS.htmlSource, `${ctxPath}.source.html`);
+      for (const [jk, jv] of Object.entries(spec.source.html.jsonLd ?? {})) {
+        assertKeysFn(jv, DSL_V2_SCHEMA_KEYS.htmlJsonLd, `${ctxPath}.source.html.jsonLd.${jk}`);
+      }
+      for (const [ok, ov] of Object.entries(spec.source.html.jsObjects ?? {})) {
+        assertKeysFn(ov, DSL_V2_SCHEMA_KEYS.htmlJsObject, `${ctxPath}.source.html.jsObjects.${ok}`);
+        for (const [li, lv] of (Array.isArray(ov?.locate) ? ov.locate : []).entries()) {
+          assertKeysFn(lv, DSL_V2_SCHEMA_KEYS.jsObjectLocator, `${ctxPath}.source.html.jsObjects.${ok}.locate[${li}]`);
+        }
+      }
+      const scriptStateErr = validateHtmlScriptStateV2(spec.source.html, `${ctxPath}.source.html`);
+      if (scriptStateErr) throw new Error(scriptStateErr);
       if (spec.source.html.selectAll !== undefined) {
         for (const [sk, sv] of Object.entries(spec.source.html.selectAll)) {
           assertKeysFn(sv, DSL_V2_SCHEMA_KEYS.htmlSelectAll, `${ctxPath}.source.html.selectAll.${sk}`);
@@ -2095,6 +2135,140 @@ function validateFilterV2(flt, ctxPath, assertKeysFn, meta) {
   if (flt.tagFilterParam !== undefined) assertKeysFn(flt.tagFilterParam, DSL_V2_SCHEMA_KEYS.tagFilterParam, `${ctxPath}.tagFilterParam`);
 }
 
+export const DSL_V2_REGEX_EXTRACT_SOURCES = new Set(['', 'doc_text_and_img_alts', 'probe', 'raw']);
+// PRIMITIVES-RFC P29 cap; equal to dsl.MaxPlainFieldChars.
+export const DSL_V2_MAX_PLAIN_FIELD_CHARS = 32000;
+
+// Mirrors dsl.ValidateTextSanitizeStep: returns a reason string, or '' when valid.
+export function validateTextSanitizeStepV2(st) {
+  if (!st || typeof st !== 'object') return '';
+  if (st.noImages && st.op !== 'htmlToMd') return 'noImages applies only to op htmlToMd';
+  if (st.op === 'plainField' && (!Number.isInteger(st.maxChars) || st.maxChars < 1 || st.maxChars > DSL_V2_MAX_PLAIN_FIELD_CHARS)) {
+    return `plainField requires maxChars 1..${DSL_V2_MAX_PLAIN_FIELD_CHARS}`;
+  }
+  return '';
+}
+
+// PRIMITIVES-RFC P30 JSON type names; equal to dsl.ValidatePathTypes.
+export const DSL_V2_PATH_TYPES = Object.freeze(['string', 'number', 'bool', 'array', 'object']);
+
+// Mirrors dsl.ValidatePathTypes: returns a reason string, or '' when valid.
+export function validatePathTypesV2(v) {
+  const pt = v?.pathTypes;
+  if (pt === undefined || pt === null || (Array.isArray(pt) && pt.length === 0)) return '';
+  const hasPaths = Array.isArray(v.paths) && v.paths.length > 0;
+  if (!hasPaths && (typeof v.lenOf !== 'string' || v.lenOf === '')) return 'pathTypes requires paths or lenOf';
+  if (!Array.isArray(pt)) return 'pathTypes must be a list';
+  if (pt.length > DSL_V2_PATH_TYPES.length) return `pathTypes allows at most ${DSL_V2_PATH_TYPES.length} entries`;
+  const seen = new Set();
+  for (const t of pt) {
+    if (!DSL_V2_PATH_TYPES.includes(t)) return `pathTypes entry ${JSON.stringify(String(t))} must be string, number, bool, array or object`;
+    if (seen.has(t)) return `pathTypes repeats ${JSON.stringify(t)}`;
+    seen.add(t);
+  }
+  return '';
+}
+
+// Mirrors dsl.ValidateFallbackUnlessVars (PRIMITIVES-RFC P27): returns a reason string, or '' when valid.
+export function validateFallbackUnlessVarsV2(spec) {
+  const list = spec?.guard?.fallbackUnlessVars;
+  if (!Array.isArray(list) || list.length === 0) return '';
+  if (spec.fallback === undefined || spec.fallback === null) return 'guard.fallbackUnlessVars requires a fallback';
+  if (list.length > 16) return 'guard.fallbackUnlessVars allows at most 16 vars';
+  const seen = new Set();
+  for (const name of list) {
+    if (!spec.vars || !Object.prototype.hasOwnProperty.call(spec.vars, name)) {
+      return `guard.fallbackUnlessVars names undeclared var ${JSON.stringify(String(name))}`;
+    }
+    if (seen.has(name)) return `guard.fallbackUnlessVars repeats ${JSON.stringify(name)}`;
+    seen.add(name);
+  }
+  return '';
+}
+
+// PRIMITIVES-RFC P25/P26 caps; equal to the constants in internal/extract/dsl/script_state.go.
+export const DSL_V2_SCRIPT_STATE_LIMITS = Object.freeze({
+  jsonLdSpecs: 4, jsonLdTypes: 8, jsonLdNodes: 100, jsonLdTokenChars: 64,
+  jsObjectSpecs: 4, jsObjectLocators: 4, jsObjectAnchorChars: 128, jsObjectBytes: 512 * 1024, jsObjectDepth: 64,
+});
+
+function scriptStateNameReason(name, at) {
+  if (name === '' || name.length > 64 || name.startsWith('$') || /[.[\]* \t]/.test(name)) {
+    return `${at}: name must be 1..64 chars without '$' prefix, dots, brackets, '*' or spaces`;
+  }
+  return '';
+}
+
+function scriptStateTokenReason(tok, at) {
+  const L = DSL_V2_SCRIPT_STATE_LIMITS;
+  if (typeof tok !== 'string' || tok === '' || tok.length > L.jsonLdTokenChars || tok.trim() !== tok) {
+    return `${at} entries must be 1..${L.jsonLdTokenChars} chars without surrounding whitespace`;
+  }
+  for (let i = 0; i < tok.length; i++) {
+    const c = tok.charCodeAt(i);
+    if (c < 0x20 || c > 0x7e) return `${at} entries must be printable ASCII`;
+  }
+  return '';
+}
+
+const isIntIn = (n, lo, hi) => n === undefined || (Number.isInteger(n) && n >= lo && n <= hi);
+
+// Mirrors dsl.ValidateHTMLScriptState (P25 `jsonLd`, P26 `jsObjects`): returns a reason string, or ''.
+export function validateHtmlScriptStateV2(hs, scope) {
+  if (!hs || typeof hs !== 'object') return '';
+  const L = DSL_V2_SCRIPT_STATE_LIMITS;
+  const jsonLd = hs.jsonLd ?? {};
+  const jsObjects = hs.jsObjects ?? {};
+  const ldNames = Object.keys(jsonLd).sort();
+  if (ldNames.length > L.jsonLdSpecs) return `${scope}.jsonLd allows at most ${L.jsonLdSpecs} entries`;
+  for (const name of ldNames) {
+    const js = jsonLd[name] ?? {};
+    const at = `${scope}.jsonLd.${name}`;
+    const nm = scriptStateNameReason(name, at);
+    if (nm) return nm;
+    if (!Array.isArray(js.types) || js.types.length === 0 || js.types.length > L.jsonLdTypes) {
+      return `${at}.types needs 1..${L.jsonLdTypes} entries`;
+    }
+    for (const t of js.types) {
+      const r = scriptStateTokenReason(t, `${at}.types`);
+      if (r) return r;
+    }
+    if (js.scriptContains !== undefined && js.scriptContains !== '') {
+      const r = scriptStateTokenReason(js.scriptContains, `${at}.scriptContains`);
+      if (r) return r;
+    }
+    if (!isIntIn(js.maxNodes, 0, L.jsonLdNodes)) return `${at}.maxNodes must be 0..${L.jsonLdNodes}`;
+  }
+  const joNames = Object.keys(jsObjects).sort();
+  if (joNames.length > L.jsObjectSpecs) return `${scope}.jsObjects allows at most ${L.jsObjectSpecs} entries`;
+  for (const name of joNames) {
+    const jo = jsObjects[name] ?? {};
+    const at = `${scope}.jsObjects.${name}`;
+    const nm = scriptStateNameReason(name, at);
+    if (nm) return nm;
+    if (Object.prototype.hasOwnProperty.call(jsonLd, name)) return `${at}: name is also a jsonLd entry`;
+    if (!Array.isArray(jo.locate) || jo.locate.length === 0 || jo.locate.length > L.jsObjectLocators) {
+      return `${at}.locate needs 1..${L.jsObjectLocators} locators`;
+    }
+    for (const [i, loc] of jo.locate.entries()) {
+      const la = `${at}.locate[${i}]`;
+      const anchor = loc?.anchor;
+      if (typeof anchor !== 'string' || anchor === '' || new TextEncoder().encode(anchor).length > L.jsObjectAnchorChars) {
+        return `${la}.anchor must be 1..${L.jsObjectAnchorChars} bytes`;
+      }
+      if (anchor.trim() !== anchor) return `${la}.anchor must not start or end with whitespace`;
+      if (/[{}\r\n\0]/.test(anchor)) return `${la}.anchor must not contain braces, newlines or NUL`;
+      if (!isIntIn(loc.maxBytes, 0, L.jsObjectBytes)) return `${la}.maxBytes must be 0..${L.jsObjectBytes}`;
+    }
+    if (!isIntIn(jo.maxDepth, 0, L.jsObjectDepth)) return `${at}.maxDepth must be 0..${L.jsObjectDepth}`;
+  }
+  for (const name of Object.keys(hs.selectAll ?? {}).sort()) {
+    if (Object.prototype.hasOwnProperty.call(jsonLd, name)) return `${scope}.jsonLd.${name}: name is also a selectAll entry`;
+    if (Object.prototype.hasOwnProperty.call(jsObjects, name)) return `${scope}.jsObjects.${name}: name is also a selectAll entry`;
+  }
+  return '';
+}
+
 function validateDslV2Var(v, ctxPath, assertKeysFn, meta) {
   const eachReason = validateEachSpecV2(v, 0);
   if (eachReason) throw new Error(`${ctxPath}: ${eachReason}`);
@@ -2114,6 +2288,25 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   }
   if (v.dedupe !== undefined) assertKeysFn(v.dedupe, DSL_V2_SCHEMA_KEYS.eachDedupe, `${ctxPath}.dedupe`);
   if (v.each !== undefined) validateDslV2VarBody(v.each, `${ctxPath}.each`, assertKeysFn, meta);
+  if (v.eachVars !== undefined) {
+    if (v.eachVars === null || typeof v.eachVars !== 'object' || Array.isArray(v.eachVars)) {
+      throw new Error(`${ctxPath}.eachVars: must be a map of name -> var`);
+    }
+    for (const name of Object.keys(v.eachVars).sort()) {
+      validateDslV2VarBody(v.eachVars[name], `${ctxPath}.eachVars.${name}`, assertKeysFn, meta);
+    }
+  }
+  const pathTypesErr = validatePathTypesV2(v);
+  if (pathTypesErr) throw new Error(`${ctxPath}.${pathTypesErr}`);
+  if (v.cssHtmlToMdNoImages !== undefined) {
+    if (typeof v.cssHtmlToMdNoImages !== 'boolean') throw new Error(`${ctxPath}.cssHtmlToMdNoImages: must be a boolean`);
+    if (v.cssHtmlToMdNoImages && (!Array.isArray(v.cssHtmlToMd) || v.cssHtmlToMd.length === 0)) {
+      throw new Error(`${ctxPath}.cssHtmlToMdNoImages requires cssHtmlToMd`);
+    }
+  }
+  if (v.regexExtract?.source !== undefined && !DSL_V2_REGEX_EXTRACT_SOURCES.has(v.regexExtract.source)) {
+    throw new Error(`${ctxPath}.regexExtract.source ${JSON.stringify(String(v.regexExtract.source))} must be doc_text_and_img_alts, probe or raw`);
+  }
   if (v.caseInsensitive !== undefined) {
     if (typeof v.caseInsensitive !== 'boolean') throw new Error(`${ctxPath}.caseInsensitive: must be a boolean`);
     if (v.caseInsensitive && v.paths === undefined && v.lenOf === undefined) {
@@ -2164,6 +2357,8 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
         const pfx = meta ? formatLocPrefix(meta.fileLabel, sPath, meta.locIndex, 'op', true) : `${sPath}.op`;
         throw new Error(`${pfx}: step op must be one of [${[...DSL_V2_STEP_OPS].join(', ')}] (got "${String(st.op)}")${hint}`);
       }
+      const sanitizeReason = validateTextSanitizeStepV2(st);
+      if (sanitizeReason) throw new Error(`${sPath}.${sanitizeReason}`);
       validateDslV2ScalarStep(st, sPath);
       if (st.map !== undefined && Object.keys(st.map).length > 256) {
         throw new Error(`${sPath}.map: exceeds MaxLookupEntries (256)`);

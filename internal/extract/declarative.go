@@ -796,6 +796,18 @@ type DeclarativeFormattedDoc struct {
 	Returned      *int             `json:"returned,omitempty"`
 	Truncated     *bool            `json:"truncated,omitempty"`
 	NextCursor    string           `json:"nextCursor,omitempty"`
+	// Pagination is the page-level paging summary a commerce catalog twin reports (internal/catalog PaginationInfo).
+	Pagination *DeclarativePagination `json:"pagination,omitempty"`
+}
+
+// DeclarativePagination mirrors internal/catalog PaginationInfo field for field (same JSON names), so a commerce
+// catalog page carries its paging summary through the Go node, the Go hub and the Worker unchanged.
+type DeclarativePagination struct {
+	Page     int    `json:"page"`
+	Returned int    `json:"returned"`
+	Limit    int    `json:"limit,omitempty"`
+	HasMore  bool   `json:"hasMore"`
+	NextURL  string `json:"nextUrl,omitempty"`
 }
 
 // DeclarativeTwinMatch represents a resolved 1-hop declarative twin upgrade ready to fetch and format.
@@ -4907,7 +4919,11 @@ func (m *DeclarativeTwinMatch) Format(rawBody string) (*DeclarativeFormattedDoc,
 	}
 	var doc *DeclarativeFormattedDoc
 	var ok bool
-	if m.route.Twin.Kind == "text" || ext.TextMode != "" || ext.XML != nil || ext.IcimsPortal {
+	if ext.CommerceMode != "" {
+		// Commerce twins (JSON or text, e.g. the bigcommerce_sitemap XML) always format with their registered
+		// internal/catalog formatter, whatever the twin kind.
+		doc, ok = formatCommerceTwinGo([]byte(body), ext.CommerceMode, m.origURL, m.FetchURL)
+	} else if m.route.Twin.Kind == "text" || ext.TextMode != "" || ext.XML != nil || ext.IcimsPortal {
 		doc, ok = m.formatTextTwinWithExt(body, ext)
 	} else {
 		doc, ok = m.formatJSONTwin(body, ext)
@@ -4989,6 +5005,12 @@ func escapeDangerousRawHTMLInLineDeclGo(line string) string {
 		out = neutralizeAllUnsafeMarkdownLinksLinearGo(out)
 	}
 	return out
+}
+
+// SanitizeDeclarativeTwinMarkdown applies the Markdown pass DeclarativeTwinMatch.Format runs over every twin
+// document: raw HTML outside fences is escaped and unsafe or bare-protocol links are neutralized.
+func SanitizeDeclarativeTwinMarkdown(md string) string {
+	return escapeDangerousRawHTMLOutsideFencesDeclGo(md)
 }
 
 func escapeDangerousRawHTMLOutsideFencesDeclGo(s string) string {
@@ -5647,319 +5669,20 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 	}
 }
 
-func escapeCommerceTextGo(raw string, maxRunes int, unescapeEntities bool) string {
-	if raw == "" {
-		return ""
-	}
-	s := stripInvisibleAndNUL(raw)
-	if unescapeEntities && strings.IndexByte(s, '&') >= 0 {
-		s = html.UnescapeString(s)
-		s = stripInvisibleAndNUL(s)
-	}
-	var flat strings.Builder
-	flat.Grow(len(s))
-	prevSpace := true
-	for _, r := range s {
-		if r == '\r' || r == '\n' || r == '\t' || r == 0x0085 || r == 0x2028 || r == 0x2029 || r == ' ' {
-			if !prevSpace {
-				flat.WriteByte(' ')
-				prevSpace = true
-			}
-			continue
-		}
-		prevSpace = false
-		flat.WriteRune(r)
-	}
-	clean := strings.TrimSpace(flat.String())
-	if clean == "" {
-		return ""
-	}
-	if strings.Contains(clean, "](") || strings.Contains(clean, "]:") || strings.Contains(clean, "//") {
-		clean = NeutralizeAllUnsafeMarkdownLinks(clean)
-	}
-	if maxRunes > 0 {
-		clean = strings.TrimSpace(sliceRunesMax(clean, maxRunes))
-		if clean == "" {
-			return ""
-		}
-	}
-
-	var out strings.Builder
-	out.Grow(len(clean) + 8)
-	for i := 0; i < len(clean); i++ {
-		c := clean[i]
-		switch c {
-		case '<':
-			out.WriteString("&lt;")
-		case '[':
-			out.WriteString(`\[`)
-		case ']':
-			out.WriteString(`\]`)
-		case '`':
-			out.WriteString("\\`")
-		case '#':
-			if i == 0 || clean[i-1] == ' ' {
-				out.WriteString(`\#`)
-			} else {
-				out.WriteByte('#')
-			}
-		case '>':
-			if i == 0 {
-				out.WriteString(`\>`)
-			} else {
-				out.WriteByte('>')
-			}
-		case '-', '*', '+', '=':
-			if i == 0 && (i+1 == len(clean) || clean[i+1] == ' ' || clean[i+1] == c) {
-				out.WriteByte('\\')
-			}
-			out.WriteByte(c)
-		default:
-			out.WriteByte(c)
-		}
-	}
-	return escapeBareProtocolRelativeUrlsLinearGo(out.String())
-}
-
-func escapeCommerceDescriptionGo(rawHTML string, maxRunes int) string {
-	if strings.TrimSpace(rawHTML) == "" {
-		return ""
-	}
-	s := stripInvisibleAndNUL(rawHTML)
-	if strings.IndexByte(s, '<') >= 0 && strings.IndexByte(s, '>') >= 0 {
-		s = stripDangerousHTMLSubtreesGo(s)
-	}
-	plain := stripTagsInlineLinear(s)
-	return escapeCommerceTextGo(plain, maxRunes, false)
-}
-
-func formatCommerceSKUSpanGo(raw string) string {
-	if raw == "" {
-		return "`-`"
-	}
-	s := stripInvisibleAndNUL(raw)
-	var flat strings.Builder
-	flat.Grow(len(s))
-	prevSpace := true
-	for _, r := range s {
-		if r == '\r' || r == '\n' || r == '\t' || r == 0x0085 || r == 0x2028 || r == 0x2029 || r == ' ' {
-			if !prevSpace {
-				flat.WriteByte(' ')
-				prevSpace = true
-			}
-			continue
-		}
-		prevSpace = false
-		flat.WriteRune(r)
-	}
-	clean := strings.TrimSpace(sliceRunesMax(flat.String(), 160))
-	if clean == "" {
-		return "`-`"
-	}
-	if strings.Contains(clean, "](") || strings.Contains(clean, "]:") || strings.Contains(clean, "//") {
-		clean = NeutralizeAllUnsafeMarkdownLinks(clean)
-	}
-	// Escape `<`, `[`, `]` without stripping any SKU characters (`|`, `` ` ``, `#`, `<`, `[`, `]` all preserved!).
-	var esc strings.Builder
-	esc.Grow(len(clean) + 4)
-	maxTickRun := 0
-	curTickRun := 0
-	for i := 0; i < len(clean); i++ {
-		c := clean[i]
-		if c == '`' {
-			curTickRun++
-			if curTickRun > maxTickRun {
-				maxTickRun = curTickRun
-			}
-			esc.WriteByte('`')
-			continue
-		}
-		curTickRun = 0
-		switch c {
-		case '<':
-			esc.WriteString("&lt;")
-		case '[':
-			esc.WriteString(`\[`)
-		case ']':
-			esc.WriteString(`\]`)
-		default:
-			esc.WriteByte(c)
-		}
-	}
-	body := esc.String()
-	fence := strings.Repeat("`", maxTickRun+1)
-	if body[0] == '`' || body[len(body)-1] == '`' || body[0] == ' ' || body[len(body)-1] == ' ' {
-		return fence + " " + body + " " + fence
-	}
-	return fence + body + fence
-}
-
-func sanitizeCommerceDateGo(raw string) string {
-	return escapeCommerceTextGo(raw, 64, false)
-}
-
-func normalizeSafePublicCommerceImageURLGo(raw string) string {
-	s := strings.TrimSpace(stripInvisibleAndNUL(raw))
-	if s == "" {
-		return ""
-	}
-	if strings.HasPrefix(s, "//") {
-		s = "https:" + s
-	}
-	if !isSafePublicTwinURL(s) || !isSafePublicHTTPSFeedURL(s) {
-		return ""
-	}
-	u, err := url.Parse(s)
-	if err != nil {
-		return ""
-	}
-	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	if IsPublicOrPrivateSuffix(h) {
-		return ""
-	}
-	return s
-}
-
-func collectSafeCommerceImagesGo(rawImages any, maxImages int) []string {
-	arr, isArr := rawImages.([]any)
-	if !isArr || len(arr) == 0 {
-		return nil
-	}
-	if maxImages <= 0 || maxImages > 50 {
-		maxImages = 20
-	}
-	var out []string
-	seen := make(map[string]bool)
-	for _, item := range arr {
-		var cand string
-		switch tv := item.(type) {
-		case string:
-			cand = tv
-		case map[string]any:
-			cand = jsonScalarToString(tv["src"])
-			if cand == "" {
-				cand = jsonScalarToString(tv["url"])
-			}
-		}
-		u := normalizeSafePublicCommerceImageURLGo(cand)
-		if u != "" && !seen[u] {
-			seen[u] = true
-			out = append(out, u)
-			if len(out) >= maxImages {
-				break
-			}
-		}
-	}
-	return out
-}
-
-func formatCommerceTagsGo(rawTags any) string {
-	var parts []string
-	switch tv := rawTags.(type) {
-	case string:
-		for _, tok := range strings.Split(tv, ",") {
-			if clean := escapeCommerceTextGo(tok, 120, false); clean != "" {
-				parts = append(parts, clean)
-				if len(parts) >= 30 {
-					break
-				}
-			}
-		}
-	case []any:
-		for _, el := range tv {
-			var cand string
-			if m, isM := el.(map[string]any); isM {
-				cand = jsonScalarToString(m["name"])
-			} else {
-				cand = jsonScalarToString(el)
-			}
-			if clean := escapeCommerceTextGo(cand, 120, true); clean != "" {
-				parts = append(parts, clean)
-				if len(parts) >= 30 {
-					break
-				}
-			}
-		}
-	}
-	return strings.Join(parts, ", ")
-}
-
-func formatCommerceOptionsGo(rawOpts any) []string {
-	arr, isArr := rawOpts.([]any)
-	if !isArr || len(arr) == 0 {
-		return nil
-	}
-	var lines []string
-	for i, el := range arr {
-		if i >= 20 {
-			break
-		}
-		switch tv := el.(type) {
-		case string:
-			clean := escapeCommerceTextGo(tv, 120, false)
-			if clean != "" && !strings.EqualFold(clean, "Title") {
-				lines = append(lines, clean)
-			}
-		case map[string]any:
-			name := escapeCommerceTextGo(jsonScalarToString(tv["name"]), 120, true)
-			if name == "" {
-				continue
-			}
-			var vals []string
-			if vArr, okV := tv["values"].([]any); okV {
-				for j, rv := range vArr {
-					if j >= 30 {
-						break
-					}
-					cv := escapeCommerceTextGo(jsonScalarToString(rv), 120, true)
-					if cv != "" && !strings.EqualFold(cv, "Default Title") {
-						vals = append(vals, cv)
-					}
-				}
-			} else if tArr, okT := tv["terms"].([]any); okT {
-				for j, rt := range tArr {
-					if j >= 30 {
-						break
-					}
-					if tm, isM := rt.(map[string]any); isM {
-						cv := escapeCommerceTextGo(jsonScalarToString(tm["name"]), 120, true)
-						if cv != "" {
-							vals = append(vals, cv)
-						}
-					}
-				}
-			}
-			if strings.EqualFold(name, "Title") && len(vals) == 0 {
-				continue
-			}
-			if len(vals) > 0 {
-				lines = append(lines, name+": "+strings.Join(vals, ", "))
-			} else {
-				lines = append(lines, name)
-			}
-		}
-	}
-	return lines
-}
-
-func safeCommerceHostLabelGo(origURL string) string {
-	u, err := url.Parse(origURL)
-	if err == nil && u != nil && u.Hostname() != "" {
-		if h := escapeCommerceTextGo(strings.ToLower(u.Hostname()), 120, false); h != "" {
-			return h
-		}
-	}
-	return "store"
-}
+// externalCommerceFormatter formats one commerceMode twin body. fetchURL is the resolved twin fetch URL (empty when
+// the caller has none, e.g. FormatJSONWithExtractSpec); catalog formatters read their page / limit query from it.
+type externalCommerceFormatter func(rawBytes []byte, origURL, fetchURL string) (*DeclarativeFormattedDoc, bool)
 
 var (
 	externalCommerceModesMu sync.RWMutex
-	externalCommerceModes   = make(map[string]func(rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool))
+	externalCommerceModes   = make(map[string]externalCommerceFormatter)
 )
 
-// RegisterExternalCommerceMode registers an external commerce twin formatter (e.g. from internal/catalog)
-// without creating a Go package import cycle.
-func RegisterExternalCommerceMode(mode string, fn func(rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool)) {
+// RegisterExternalCommerceMode registers the formatter for a declarative commerceMode twin. internal/catalog
+// registers every commerce mode (it imports this package, so it cannot be called directly without an import cycle).
+// internal/catalog is the single canonical implementation: the Go node, the self-hosted Go hub and the Cloudflare
+// Worker (through the WASM manifest_format_twin op) all reach the same registered function.
+func RegisterExternalCommerceMode(mode string, fn func(rawBytes []byte, origURL, fetchURL string) (*DeclarativeFormattedDoc, bool)) {
 	if mode == "" || fn == nil {
 		return
 	}
@@ -5968,324 +5691,26 @@ func RegisterExternalCommerceMode(mode string, fn func(rawBytes []byte, origURL 
 	externalCommerceModesMu.Unlock()
 }
 
-func getExternalCommerceMode(mode string) func(rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+func getExternalCommerceMode(mode string) externalCommerceFormatter {
 	externalCommerceModesMu.RLock()
 	fn := externalCommerceModes[mode]
 	externalCommerceModesMu.RUnlock()
 	return fn
 }
 
+// formatCommerceTwinGo dispatches a commerceMode twin to its registered internal/catalog formatter. There is no Go
+// fallback: a binary that does not link internal/catalog cannot format commerce twins (every shipped binary and the
+// WASM module link it).
 func formatCommerceTwinGo(rawBytes []byte, mode, origURL string, fetchURL ...string) (*DeclarativeFormattedDoc, bool) {
-	if fn := getExternalCommerceMode(mode); fn != nil {
-		return fn(rawBytes, origURL)
-	}
-	parsed, ok := decodeJSONWithNumbers(rawBytes)
-	if !ok || parsed == nil {
+	fn := getExternalCommerceMode(mode)
+	if fn == nil {
 		return nil, false
 	}
-	switch mode {
-	case "shopify_product", "shopify_product_js":
-		obj, isObj := parsed.(map[string]any)
-		if !isObj {
-			return nil, false
-		}
-		if sub, subOK := obj["product"].(map[string]any); subOK {
-			obj = sub
-		}
-		title := escapeCommerceTextGo(jsonScalarToString(obj["title"]), 400, false)
-		if title == "" {
-			return nil, false
-		}
-		vendor := escapeCommerceTextGo(jsonScalarToString(obj["vendor"]), 200, false)
-		prodTypeRaw := jsonScalarToString(obj["product_type"])
-		if prodTypeRaw == "" {
-			prodTypeRaw = jsonScalarToString(obj["type"])
-		}
-		prodType := escapeCommerceTextGo(prodTypeRaw, 200, false)
-		tagsStr := formatCommerceTagsGo(obj["tags"])
-		optSummaries := formatCommerceOptionsGo(obj["options"])
-		pubDate := sanitizeCommerceDateGo(jsonScalarToString(obj["published_at"]))
-		updDate := sanitizeCommerceDateGo(jsonScalarToString(obj["updated_at"]))
-		safeImgs := collectSafeCommerceImagesGo(obj["images"], 20)
-
-		bodyHTML := jsonScalarToString(obj["body_html"])
-		if bodyHTML == "" {
-			bodyHTML = jsonScalarToString(obj["description"])
-		}
-		desc := escapeCommerceDescriptionGo(bodyHTML, 4000)
-
-		var rows [][]string
-		if vars, isArr := obj["variants"].([]any); isArr {
-			for i, rv := range vars {
-				if i >= 60 {
-					break
-				}
-				vo, okV := rv.(map[string]any)
-				if !okV {
-					continue
-				}
-				rawVT := strings.TrimSpace(jsonScalarToString(vo["title"]))
-				vt := escapeCommerceTextGo(rawVT, 240, false)
-				if vt == "" || strings.EqualFold(rawVT, "Default Title") || strings.EqualFold(vt, "Default Title") {
-					vt = title
-				}
-				skuSpan := formatCommerceSKUSpanGo(jsonScalarToString(vo["sku"]))
-				price := "-"
-				if f, okP := jsonValueToFloat(vo["price"]); okP && f >= 0 {
-					if mode == "shopify_product_js" {
-						f = f / 100.0
-					}
-					price = fmt.Sprintf("$%.2f", f)
-				}
-				avail := "-"
-				if b, isB := vo["available"].(bool); isB {
-					if b {
-						avail = "Available"
-					} else {
-						avail = "Out of Stock"
-					}
-				}
-				rows = append(rows, []string{vt, skuSpan, price, avail})
-			}
-		}
-		var bullets []string
-		if vendor != "" {
-			bullets = append(bullets, "- **Brand / Vendor**: "+vendor)
-		}
-		if prodType != "" {
-			bullets = append(bullets, "- **Product Type**: "+prodType)
-		}
-		if tagsStr != "" {
-			bullets = append(bullets, "- **Tags**: "+tagsStr)
-		}
-		if len(optSummaries) > 0 {
-			bullets = append(bullets, "- **Options**: "+strings.Join(optSummaries, " · "))
-		}
-		if pubDate != "" {
-			bullets = append(bullets, "- **Published**: "+pubDate)
-		} else if updDate != "" {
-			bullets = append(bullets, "- **Updated**: "+updDate)
-		}
-		if len(safeImgs) > 0 {
-			bullets = append(bullets, "- **Primary Image**: "+safeImgs[0])
-		}
-
-		blocks := []string{"# " + title}
-		if len(bullets) > 0 {
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-		}
-		if len(rows) > 0 {
-			blocks = append(blocks, "## Variants & Pricing\n\n"+formatDeclarativeGFMTable([]string{"Variant", "SKU", "Price", "Availability"}, rows))
-		}
-		if desc != "" {
-			blocks = append(blocks, "## Product Details\n\n"+desc)
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Description:   sliceRunesMax(desc, 260),
-			Author:        vendor,
-			PublishedTime: pubDate,
-			Markdown:      strings.Join(blocks, "\n\n"),
-		}, true
-
-	case "shopify_catalog_page":
-		obj, isObj := parsed.(map[string]any)
-		if !isObj {
-			return nil, false
-		}
-		prods, isArr := obj["products"].([]any)
-		if !isArr {
-			return nil, false
-		}
-		if len(prods) == 0 && len(fetchURL) > 0 {
-			if fTwin := strings.TrimSpace(fetchURL[0]); fTwin != "" && !strings.EqualFold(fTwin, strings.TrimSpace(origURL)) {
-				origPath := ""
-				if ou, errO := url.Parse(strings.TrimSpace(origURL)); errO == nil {
-					origPath = ou.Path
-				}
-				if !strings.HasSuffix(strings.ToLower(origPath), ".json") {
-					return nil, false
-				}
-			}
-		}
-		host := safeCommerceHostLabelGo(origURL)
-		title := fmt.Sprintf("%s — Shopify Catalog Inventory (%d products)", host, len(prods))
-		var rows [][]string
-		for i, rp := range prods {
-			if i >= 120 {
-				break
-			}
-			po, okP := rp.(map[string]any)
-			if !okP {
-				continue
-			}
-			pt := escapeCommerceTextGo(jsonScalarToString(po["title"]), 400, false)
-			if pt == "" {
-				continue
-			}
-			pv := escapeCommerceTextGo(jsonScalarToString(po["vendor"]), 200, false)
-			pType := escapeCommerceTextGo(jsonScalarToString(po["product_type"]), 200, false)
-			pUpd := sanitizeCommerceDateGo(sliceRunesMax(strings.TrimSpace(jsonScalarToString(po["updated_at"])), 10))
-			if pUpd == "" {
-				pUpd = "-"
-			}
-			rows = append(rows, []string{pt, pv, pType, pUpd})
-		}
-		tbl := "No products returned on this page."
-		if len(rows) > 0 {
-			tbl = formatDeclarativeGFMTable([]string{"Product", "Vendor", "Type", "Updated"}, rows)
-		}
-		return &DeclarativeFormattedDoc{Title: title, Markdown: "# " + title + "\n\n" + tbl}, true
-
-	case "woocommerce_catalog_page":
-		arr, isArr := parsed.([]any)
-		if !isArr {
-			return nil, false
-		}
-		host := safeCommerceHostLabelGo(origURL)
-		title := fmt.Sprintf("%s — WooCommerce Catalog (%d products)", host, len(arr))
-		var rows [][]string
-		for i, rp := range arr {
-			if i >= 120 {
-				break
-			}
-			po, okP := rp.(map[string]any)
-			if !okP {
-				continue
-			}
-			pt := escapeCommerceTextGo(jsonScalarToString(po["name"]), 400, true)
-			if pt == "" {
-				continue
-			}
-			skuSpan := formatCommerceSKUSpanGo(jsonScalarToString(po["sku"]))
-			rows = append(rows, []string{pt, skuSpan})
-		}
-		tbl := "No products returned on this page."
-		if len(rows) > 0 {
-			tbl = formatDeclarativeGFMTable([]string{"Product", "SKU"}, rows)
-		}
-		return &DeclarativeFormattedDoc{Title: title, Markdown: "# " + title + "\n\n" + tbl}, true
-
-	case "woocommerce_product":
-		po, isObj := parsed.(map[string]any)
-		if !isObj {
-			return nil, false
-		}
-		rawName := jsonScalarToString(po["name"])
-		if rawName == "" {
-			rawName = jsonScalarToString(po["title"])
-		}
-		title := escapeCommerceTextGo(rawName, 400, true)
-		if title == "" {
-			return nil, false
-		}
-		vendor := ""
-		if brands, isB := po["brands"].([]any); isB && len(brands) > 0 {
-			if bm, okB := brands[0].(map[string]any); okB {
-				vendor = escapeCommerceTextGo(jsonScalarToString(bm["name"]), 200, true)
-			}
-		}
-		catName := ""
-		if cats, isC := po["categories"].([]any); isC && len(cats) > 0 {
-			if cm, okC := cats[0].(map[string]any); okC {
-				catName = escapeCommerceTextGo(jsonScalarToString(cm["name"]), 200, true)
-			}
-		}
-		tagsStr := formatCommerceTagsGo(po["tags"])
-		optSummaries := formatCommerceOptionsGo(po["attributes"])
-		pubDate := sanitizeCommerceDateGo(jsonScalarToString(po["date_created"]))
-		safeImgs := collectSafeCommerceImagesGo(po["images"], 20)
-		topSKUSpan := formatCommerceSKUSpanGo(jsonScalarToString(po["sku"]))
-
-		descRaw := jsonScalarToString(po["description"])
-		if descRaw == "" {
-			descRaw = jsonScalarToString(po["short_description"])
-		}
-		desc := escapeCommerceDescriptionGo(descRaw, 4000)
-
-		var bullets []string
-		if vendor != "" {
-			bullets = append(bullets, "- **Brand / Vendor**: "+vendor)
-		}
-		if catName != "" {
-			bullets = append(bullets, "- **Category**: "+catName)
-		}
-		if topSKUSpan != "`-`" {
-			bullets = append(bullets, "- **SKU**: "+topSKUSpan)
-		}
-		if tagsStr != "" {
-			bullets = append(bullets, "- **Tags**: "+tagsStr)
-		}
-		if len(optSummaries) > 0 {
-			bullets = append(bullets, "- **Options**: "+strings.Join(optSummaries, " · "))
-		}
-		if pubDate != "" {
-			bullets = append(bullets, "- **Published**: "+pubDate)
-		}
-		if len(safeImgs) > 0 {
-			bullets = append(bullets, "- **Primary Image**: "+safeImgs[0])
-		}
-
-		var rows [][]string
-		if vars, isV := po["variations"].([]any); isV && len(vars) > 0 {
-			for i, rv := range vars {
-				if i >= 60 {
-					break
-				}
-				vo, okVO := rv.(map[string]any)
-				if !okVO {
-					continue
-				}
-				var attrVals []string
-				if aArr, okA := vo["attributes"].([]any); okA {
-					for _, ra := range aArr {
-						if am, okAM := ra.(map[string]any); okAM {
-							if av := escapeCommerceTextGo(jsonScalarToString(am["value"]), 120, true); av != "" {
-								attrVals = append(attrVals, av)
-							}
-						}
-					}
-				}
-				vt := title
-				if len(attrVals) > 0 {
-					vt = strings.Join(attrVals, " / ")
-				}
-				vSKU := jsonScalarToString(vo["sku"])
-				skuCell := topSKUSpan
-				if strings.TrimSpace(vSKU) != "" {
-					skuCell = formatCommerceSKUSpanGo(vSKU)
-				}
-				stock := "-"
-				if b, isB := vo["is_in_stock"].(bool); isB {
-					if b {
-						stock = "In Stock"
-					} else {
-						stock = "Out of Stock"
-					}
-				}
-				rows = append(rows, []string{vt, skuCell, stock})
-			}
-		}
-
-		blocks := []string{"# " + title}
-		if len(bullets) > 0 {
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-		}
-		if len(rows) > 0 {
-			blocks = append(blocks, "## Variants\n\n"+formatDeclarativeGFMTable([]string{"Variant", "SKU", "Stock"}, rows))
-		}
-		if desc != "" {
-			blocks = append(blocks, "## Description\n\n"+desc)
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Description:   sliceRunesMax(desc, 260),
-			Author:        vendor,
-			PublishedTime: pubDate,
-			Markdown:      strings.Join(blocks, "\n\n"),
-		}, true
+	twinURL := ""
+	if len(fetchURL) > 0 {
+		twinURL = fetchURL[0]
 	}
-	return nil, false
+	return fn(rawBytes, origURL, twinURL)
 }
 
 func (m *DeclarativeTwinMatch) formatJSONTwin(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {

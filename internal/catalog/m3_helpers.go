@@ -67,19 +67,42 @@ func init() {
 		})
 	}
 
-	extract.RegisterExternalCommerceMode("squarespace_json", func(rawBytes []byte, origURL string) (*extract.DeclarativeFormattedDoc, bool) {
+	// The Shopify / WooCommerce twins. These are the formatters production serves; the Go node, the self-hosted Go
+	// hub and the Worker (WASM manifest_format_twin) all reach them through extract's commerce registry, so one URL
+	// gives byte-identical Markdown, records and pagination everywhere (batch 14 parity fix).
+	extract.RegisterExternalCommerceMode("shopify_product", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
+		doc := EnrichShopifyProductFromJSON(ShopifyEnrichParams{RawJSON: string(rawBytes), ProductURL: origURL, IsAjaxJS: boolPtr(false)})
+		return twinDocToExtract(doc), doc != nil
+	})
+	extract.RegisterExternalCommerceMode("shopify_product_js", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
+		doc := EnrichShopifyProductFromJSON(ShopifyEnrichParams{RawJSON: string(rawBytes), ProductURL: origURL, IsAjaxJS: boolPtr(true)})
+		return twinDocToExtract(doc), doc != nil
+	})
+	extract.RegisterExternalCommerceMode("shopify_catalog_page", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
+		doc := FormatShopifyProductsFeedTwin(string(rawBytes), origURL, ShopifyFeedFormatOptions{TwinURL: fetchURL})
+		return twinDocToExtract(doc), doc != nil
+	})
+	extract.RegisterExternalCommerceMode("woocommerce_catalog_page", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
+		doc := FormatWCStoreAPIListTwinWithOptions(string(rawBytes), origURL, wooListTwinURL(origURL, fetchURL))
+		return twinDocToExtract(doc), doc != nil
+	})
+	extract.RegisterExternalCommerceMode("woocommerce_product", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
+		doc := FormatWCStoreAPIProductTwin(string(rawBytes), origURL)
+		return twinDocToExtract(doc), doc != nil
+	})
+	extract.RegisterExternalCommerceMode("squarespace_json", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
 		doc := FormatSquarespaceCommerceJSON(string(rawBytes), origURL)
 		return twinDocToExtract(doc), doc != nil
 	})
-	extract.RegisterExternalCommerceMode("bigcommerce_sitemap", func(rawBytes []byte, origURL string) (*extract.DeclarativeFormattedDoc, bool) {
+	extract.RegisterExternalCommerceMode("bigcommerce_sitemap", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
 		doc := FormatBigCommerceXMLSitemap(string(rawBytes), origURL)
 		return twinDocToExtract(doc), doc != nil
 	})
-	extract.RegisterExternalCommerceMode("sfcc_variation", func(rawBytes []byte, origURL string) (*extract.DeclarativeFormattedDoc, bool) {
+	extract.RegisterExternalCommerceMode("sfcc_variation", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
 		doc := FormatSFCCProductVariationJSON(string(rawBytes), origURL, "", "")
 		return twinDocToExtract(doc), doc != nil
 	})
-	extract.RegisterExternalCommerceMode("magento2_render_info", func(rawBytes []byte, origURL string) (*extract.DeclarativeFormattedDoc, bool) {
+	extract.RegisterExternalCommerceMode("magento2_render_info", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
 		doc := FormatMagento2RenderInfoJSON(string(rawBytes), origURL, "")
 		return twinDocToExtract(doc), doc != nil
 	})
@@ -97,7 +120,7 @@ func init() {
 		"prestashop_quickview",
 	} {
 		modeCopy := w2aMode
-		extract.RegisterExternalCommerceMode(modeCopy, func(rawBytes []byte, origURL string) (*extract.DeclarativeFormattedDoc, bool) {
+		extract.RegisterExternalCommerceMode(modeCopy, func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
 			doc := FormatWave2aCommerceMode(modeCopy, string(rawBytes), origURL)
 			return twinDocToExtract(doc), doc != nil
 		})
@@ -135,23 +158,57 @@ func postFetchResultToExtract(res *PostFetchSiteResult) *extract.DeclarativePost
 	}
 }
 
+func boolPtr(b bool) *bool { return &b }
+
+// wooListTwinURL passes the twin fetch URL to the WooCommerce list formatter only when it differs from the page URL
+// (a custom-domain /shop/ or /product-category/<slug>/ page upgraded to the Store API), which is what makes an
+// empty list fail open to the page HTML.
+func wooListTwinURL(origURL, fetchURL string) string {
+	if fetchURL == "" || fetchURL == origURL {
+		return ""
+	}
+	return fetchURL
+}
+
+// twinDocToExtract converts a catalog twin document into the declarative twin document every commerceMode route
+// returns. It applies the metadata caps the commerce twin path has always applied on the Worker (title 400,
+// description 600, author 240, published time 120 via SanitizePlainMetadataText) and keeps only safe public twin
+// links; DeclarativeTwinMatch.Format then runs the shared declarative sanitizer over the result.
 func twinDocToExtract(doc *TwinFormattedDoc) *extract.DeclarativeFormattedDoc {
 	if doc == nil {
 		return nil
 	}
-	return &extract.DeclarativeFormattedDoc{
-		Title:         doc.Title,
-		Description:   doc.Description,
-		Author:        doc.Author,
-		PublishedTime: doc.PublishedTime,
+	out := &extract.DeclarativeFormattedDoc{
+		Title:         extract.SanitizePlainMetadataText(doc.Title, 400),
+		Description:   extract.SanitizePlainMetadataText(doc.Description, 600),
+		Author:        extract.SanitizePlainMetadataText(doc.Author, 240),
+		PublishedTime: extract.SanitizePlainMetadataText(doc.PublishedTime, 120),
 		Markdown:      doc.Markdown,
-		Links:         doc.Links,
 		Records:       catalogRecordsToMaps(doc.Records),
 		Total:         doc.Total,
 		Returned:      doc.Returned,
 		Truncated:     doc.Truncated,
 		NextCursor:    doc.NextCursor,
 	}
+	if len(doc.Links) > 0 {
+		links := make([]string, 0, len(doc.Links))
+		for _, l := range doc.Links {
+			if extract.IsSafeDeclarativeTwinURL(strings.TrimSpace(l)) {
+				links = append(links, l)
+			}
+		}
+		out.Links = links
+	}
+	if p := doc.Pagination; p != nil {
+		out.Pagination = &extract.DeclarativePagination{
+			Page:     p.Page,
+			Returned: p.Returned,
+			Limit:    p.Limit,
+			HasMore:  p.HasMore,
+			NextURL:  p.NextURL,
+		}
+	}
+	return out
 }
 
 func resolveSafeSameOriginOrPublicHTTPS(raw string, base *url.URL) string {

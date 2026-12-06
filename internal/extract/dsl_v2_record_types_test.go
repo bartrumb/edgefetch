@@ -66,7 +66,11 @@ func TestDSLV2RecordTypesSchemaAndCompilerAgree(t *testing.T) {
 		js = append(js, string(q[1]))
 	}
 	sort.Strings(js)
-	want := []string{"array", "bool", "int", "number", "string"}
+	want := append([]string(nil), dsl.RecordTypes...)
+	sort.Strings(want)
+	if strings.Join(want, ",") != "array,bool,int,number,objects,string" {
+		t.Fatalf("dsl.RecordTypes = %v; update this pin with the RFC P1 type table", dsl.RecordTypes)
+	}
 	if strings.Join(js, ",") != strings.Join(want, ",") {
 		t.Fatalf("JS record types %v != %v", js, want)
 	}

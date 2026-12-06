@@ -272,6 +272,35 @@ test('Step 4b: WASM startup memory budget emits CI warning above 14.00 MiB and f
   assert.match(simFail.stdout, /^::error title=WASM Startup Memory Budget Exceeded::/m);
 });
 
+test('Worker bundle budget: parses the wrangler dry-run gzip size; warns above 9.5 MiB, fails above 9.9 MiB or with no size line', () => {
+  const hubRoot = process.env.EDGEFETCH_HUB_ROOT || resolve('.');
+  const scriptPath = join(hubRoot, 'scripts', 'check-bundle-size.mjs');
+  const run = (args: string[], input?: string) => spawnSync(process.execPath, [scriptPath, ...args], { encoding: 'utf8', input });
+
+  // Two dry runs (default + production env): the larger gzip size is the one judged.
+  const log =
+    'Total Upload: 37815.20 KiB / gzip: 9383.05 KiB\nbindings...\nTotal Upload: 37,900.00 KiB / gzip: 9,400.50 KiB\n';
+  const ok = run([], log);
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /^\[Worker Bundle Budget\] OK: gzip upload 9400\.50 KiB \(9\.18 MiB\), raw 37900\.00 KiB/m);
+
+  const warn = run(['--simulate-gzip-kib=9729']);
+  assert.equal(warn.status, 0);
+  assert.match(warn.stdout, /^::warning title=Worker Bundle Headroom Low::/m);
+  assert.match(warn.stdout, /^\[Worker Bundle Budget\] WARN:/m);
+  assert.equal(run(['--simulate-gzip-kib=9728']).status, 0);
+  assert.doesNotMatch(run(['--simulate-gzip-kib=9728']).stdout, /WARN/);
+
+  const fail = run(['--simulate-gzip-kib=10138']);
+  assert.equal(fail.status, 1);
+  assert.match(fail.stdout, /^::error title=Worker Bundle Budget Exceeded::/m);
+  assert.equal(run(['--simulate-gzip-kib=10137.6']).status, 0, 'exactly 9.9 MiB still passes (with a warning)');
+
+  const missing = run([], 'wrangler printed nothing useful\n');
+  assert.equal(missing.status, 2);
+  assert.match(missing.stdout, /^::error title=Worker Bundle Budget::/m);
+});
+
 test('Step 1 & Step 6: Global 4 MiB WASM input budget & memory matrix across all 6 document types (1 MiB, 4 MiB, 8 MiB)', async (t) => {
   const tempDirs: string[] = [];
   t.after(() => {

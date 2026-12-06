@@ -38,6 +38,9 @@ func init() {
 	// Go's runtime memory limit tracks Go heap + runtime metadata (excluding static WASI data segments),
 	// so keeping it at 48 MiB bounds intra-call peak allocations while wasm-bridge.ts evicts after oversized calls.
 	debug.SetMemoryLimit(48 << 20)
+	// The hub reads the manifest registry view once per isolate; keep it so it is never re-derived after the
+	// registry load (which decompresses the same bundle) has grown linear memory.
+	extract.RetainBuiltinManifestRegistryView()
 	runtime.ReadMemStats(&initMemStats)
 }
 
@@ -1800,6 +1803,15 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 		}
 		doc, ok := extract.FormatJSONWithExtractSpec(p.RawBody, p.Extract, p.Params, p.OrigURL)
 		return map[string]any{"ok": ok, "doc": doc}, nil
+
+	case "manifest_registry_view":
+		// The hub's per-isolate memo of embedded-bundle adapter metadata (hub/src/manifest-view.ts). Built from the
+		// embedded baseline on first use (or retained from the baseline registry load), see RetainBuiltinManifestRegistryView.
+		view, err := extract.BuiltinManifestRegistryViewJSON()
+		if err != nil {
+			return nil, err
+		}
+		return json.RawMessage(view), nil
 
 	case "wasm_mem_stats":
 		var cur runtime.MemStats

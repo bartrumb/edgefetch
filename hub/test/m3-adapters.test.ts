@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { hasHtmlSiteAdapterForHost, listRegisteredAdapters, resolveSiteExtractorTwin } from '../src/extractors/registry';
 import {
   backfillProductFromRecord,
@@ -70,9 +70,9 @@ test('M3-1: All M3 adapters registered, maxBytes bounded <= 4 MiB, telemetry all
   const byId = new Map(all.map((a) => [a.id, a]));
   for (const id of expectedIds) {
     assert.ok(byId.has(id), `missing M3 adapter ${id} in listRegisteredAdapters()`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `missing M3 adapter ${id} in KNOWN_TELEMETRY_ADAPTER_IDS`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `missing M3 adapter ${id} in getKnownTelemetryAdapterIds()`);
   }
-  assert.ok(DECLARATIVE_SITE_ADAPTERS.length >= 75);
+  assert.ok(getDeclarativeSiteAdapters().length >= 75);
   assert.equal(existsSync(resolve(process.cwd(), '{})')), false, 'stray 0-byte hub/{}) must be deleted');
 });
 

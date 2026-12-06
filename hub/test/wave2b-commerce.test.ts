@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { VALID_CATALOG_PLATFORMS } from '../src/extractors/commerce-engine';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { discoverPlatformCompanionTwin } from '../src/extractors/twin-companions';
 import { cloudflareOverflowFetch } from '../src/overflow';
@@ -25,11 +25,11 @@ const WAVE2B_COMMERCE_IDS = [
   'headless-commerce',
 ];
 
-test('Wave 2B M2A-1: All 10 commerce adapter IDs registered in manifests and KNOWN_TELEMETRY_ADAPTER_IDS; VALID_CATALOG_PLATFORMS unchanged', () => {
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+test('Wave 2B M2A-1: All 10 commerce adapter IDs registered in manifests and getKnownTelemetryAdapterIds(); VALID_CATALOG_PLATFORMS unchanged', () => {
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of WAVE2B_COMMERCE_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2B commerce manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing telemetry allowlist ID: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing telemetry allowlist ID: ${id}`);
   }
   assert.deepEqual([...VALID_CATALOG_PLATFORMS].sort(), ['shopify', 'woocommerce']);
 });

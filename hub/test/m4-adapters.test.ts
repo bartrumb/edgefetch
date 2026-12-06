@@ -11,8 +11,8 @@ import search0001Sql from '../migrations/search/0001_fts.sql';
 import { handleAdminRoute } from '../src/admin';
 import { AgentHubEngine, createMemoryCooldownStore, MAX_CALL_UTF8_BYTES, type HubSocketLike } from '../src/agent-hub';
 import { startOrExecuteAgentCall } from '../src/agent-runner';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { recoverSsrHydrationContent } from '../src/extractors/framework-hydration';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { checkUnboundedTwinEndpointGuard } from '../src/extractors/twin-companions';
@@ -87,7 +87,7 @@ function okExtractReply(url: string, contentType: string, body: string, finalUrl
 }
 
 test('M4-1: All 10 new M4 adapter IDs registered and allowlisted in telemetry', () => {
-  const registeredIds = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registeredIds = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   const expected = [
     'ukg-paylocity-dover',
     'nhtsa-vpic-recalls',
@@ -102,7 +102,7 @@ test('M4-1: All 10 new M4 adapter IDs registered and allowlisted in telemetry', 
   ];
   for (const id of expected) {
     assert.ok(registeredIds.has(id), `missing M4 declarative adapter: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `missing telemetry ID: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `missing telemetry ID: ${id}`);
   }
 });
 

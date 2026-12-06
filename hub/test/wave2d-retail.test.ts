@@ -7,8 +7,8 @@ import { validateSingleErrorEvent } from '../../telemetry/src/index';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
 import { createApiKeyVaultStore, type StoredUserApiKeyRow } from '../src/api-keys';
 import { classifyDetectOnly } from '../src/detect-only';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
@@ -114,10 +114,10 @@ function createMemoryVaultStore() {
 const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 test('Wave 2D Category P: All 14 retail & feed adapter IDs registered with Rule 7 allowlists intact', () => {
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of WAVE2D_RETAIL_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2D Category P manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
     assert.equal(
       validateSingleErrorEvent({
         schemaVersion: 1,
@@ -137,12 +137,12 @@ test('Wave 2D Category P: All 14 retail & feed adapter IDs registered with Rule 
     );
   }
 
-  const walmartAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'walmart');
+  const walmartAdapter = getDeclarativeSiteAdapters().find((a) => a.id === 'walmart');
   assert.ok(walmartAdapter);
   assert.equal(typeof walmartAdapter.resolveTwin, 'function', '#132 walmart must define twin routes');
   assert.equal(walmartAdapter.extractHtml, undefined, '#132 walmart must define zero htmlRoutes');
 
-  const targetAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'target');
+  const targetAdapter = getDeclarativeSiteAdapters().find((a) => a.id === 'target');
   assert.ok(targetAdapter);
   assert.equal(targetAdapter.detectOnly, undefined, '#136 target must not define detect-only');
   assert.equal(targetAdapter.authMode, 'html');
@@ -150,7 +150,7 @@ test('Wave 2D Category P: All 14 retail & feed adapter IDs registered with Rule 
   assert.equal(targetAdapter.resolveTwin, undefined);
   assert.equal(typeof targetAdapter.extractHtml, 'function');
 
-  const costcoAdapter = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'costco-sams-club');
+  const costcoAdapter = getDeclarativeSiteAdapters().find((a) => a.id === 'costco-sams-club');
   assert.ok(costcoAdapter);
   assert.equal(costcoAdapter.detectOnly, undefined, '#138 costco-sams-club must not define detect-only');
   assert.equal(costcoAdapter.authMode, 'html');
@@ -159,7 +159,7 @@ test('Wave 2D Category P: All 14 retail & feed adapter IDs registered with Rule 
   assert.equal(typeof costcoAdapter.extractHtml, 'function');
 
   assert.equal(
-    DECLARATIVE_SITE_ADAPTERS.filter((a) => a.authMode === 'detect-only' || Boolean(a.detectOnly)).length,
+    getDeclarativeSiteAdapters().filter((a) => a.authMode === 'detect-only' || Boolean(a.detectOnly)).length,
     0,
     'compiled.json must contain zero detect-only manifests',
   );

@@ -8,6 +8,7 @@ import hubWorker from '../src/index.ts';
 import { sanitizeSecretHeadersInput } from '../src/mcp-vault.ts';
 import { ADMIN_COOKIE_NAME, createAdminSessionValue, sha256Base64Url } from '../src/oauth.ts';
 import { LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
+import { resetBuiltinManifestRegistryViewForTests } from '../src/manifest-view.ts';
 import { countWasmCallsForTests } from '../src/wasm-bridge.ts';
 
 const OWNER_SECRET = 'policy-int-owner-secret-0123456789abcdef';
@@ -736,14 +737,17 @@ test('node processing: with NODE_PROCESSING=on an owner scrape is answered by a 
 // Workers Free allows 10 ms CPU per request, and starting the Go engine in a fresh isolate alone costs tens of ms
 // (docs/HUB-NODE-PROCESSING-PLAN.md). So the control-plane routes the hub keeps must not call the engine on a warm
 // isolate. On a fresh isolate, only the per-isolate memos may ask the engine once each (the first MCP or admin
-// request resolves its caller id; the admin state reports whether the vault key is usable), and nothing else may.
+// request resolves its caller id; the admin state reports whether the vault key is usable; the first OpenAPI document
+// reads the keyless adapter count from the embedded manifest bundle's registry view, which the Worker no longer
+// bundles as JSON), and nothing else may.
 const COLD_ISOLATE_ENGINE_CALLS: Record<string, Record<string, number>> = {
   'cold POST /mcp tools/list (CALLER_TOKEN)': { mcp_vault_resolve_user_id: 1 },
   'cold POST /mcp tools/list (OAuth member)': { mcp_vault_resolve_user_id: 1 },
   'cold GET /admin/api/state': { mcp_vault_resolve_user_id: 1, mcp_vault_validate_master_key: 1 },
+  'cold GET /openapi.json': { manifest_registry_view: 1 },
 };
 
-test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, MCP tools/list and admin pages never call the Go engine', async () => {
+test('engine-free routes: on a warm isolate, health, discovery, capabilities, agents, MCP tools/list, admin pages, favicons, OAuth metadata and CORS preflights never call the Go engine', async () => {
   const h = await setup();
   try {
     const ownerBearer = { authorization: `Bearer ${OWNER_SECRET}` };
@@ -766,11 +770,43 @@ test('engine-free routes: on a warm isolate, health, discovery, capabilities, ag
       ['GET /admin/api/state', () => h.admin('/admin/api/state', h.owner)],
       ['GET /admin/api/caller-keys', () => h.admin('/admin/api/caller-keys', h.owner)],
       ['GET /openapi.json', () => h.call('/openapi.json')],
+      // Static assets, OAuth discovery and CORS preflights never need the engine, cold or warm.
+      ['GET /favicon.ico', () => h.call('/favicon.ico')],
+      ['GET /favicon.png', () => h.call('/favicon.png')],
+      ['GET /apple-touch-icon.png', () => h.call('/apple-touch-icon.png')],
+      ['GET /.well-known/oauth-authorization-server', () => h.call('/.well-known/oauth-authorization-server')],
+      ['GET /.well-known/openid-configuration', () => h.call('/.well-known/openid-configuration')],
+      [
+        'OPTIONS /oauth/token (preflight)',
+        () =>
+          h.call('/oauth/token', {
+            method: 'OPTIONS',
+            headers: { origin: 'https://client.example.com', 'access-control-request-method': 'POST' },
+          }),
+      ],
+      [
+        'OPTIONS /openapi.json (preflight)',
+        () =>
+          h.call('/openapi.json', {
+            method: 'OPTIONS',
+            headers: { origin: 'https://client.example.com', 'access-control-request-method': 'GET' },
+          }),
+      ],
+      [
+        'OPTIONS /v1/ingest-tab (preflight)',
+        () =>
+          h.call('/v1/ingest-tab', {
+            method: 'OPTIONS',
+            headers: { origin: 'https://client.example.com', 'access-control-request-method': 'POST' },
+          }),
+      ],
     ];
-    // Cold: the hub's per-isolate memos (vault key, overlay, policy) start empty, as in a fresh isolate.
+    // Cold: the hub's per-isolate memos (vault key, overlay, policy, manifest registry view) start empty, as in a
+    // fresh isolate.
     invalidateHubSecretsCache();
     invalidateAccessPolicyCache();
     resetValidatedKeyMemoForTests();
+    resetBuiltinManifestRegistryViewForTests();
     const engineCalls: Record<string, Record<string, number>> = {};
     for (const pass of ['cold', 'warm']) {
       for (const [label, send] of routes) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { discoverPlatformCompanionTwin, scrubTwinUrlSecrets } from '../src/extractors/twin-companions';
 import { executeScrapeCall } from '../src/scrape';
@@ -33,11 +33,11 @@ const WAVE2A_IDS = [
 
 const PAGE_KEY_IDS = new Set(['algolia', 'bazaarvoice', 'powerreviews', 'yext-locator']);
 
-test('Wave 2A M1B: All 20 platform multiplier adapter IDs registered in manifests and KNOWN_TELEMETRY_ADAPTER_IDS', () => {
-  const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+test('Wave 2A M1B: All 20 platform multiplier adapter IDs registered in manifests and getKnownTelemetryAdapterIds()', () => {
+  const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
   for (const id of WAVE2A_IDS) {
     assert.ok(registered.has(id), `Missing Wave 2A declarative manifest: ${id}`);
-    assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing telemetry allowlist ID: ${id}`);
+    assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing telemetry allowlist ID: ${id}`);
   }
 });
 

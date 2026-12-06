@@ -7,7 +7,7 @@
  * compiled into `edgefetch-core.wasm` — zero `yaml` or `htmlparser2` runtime dependencies.
  */
 
-import compiledBundleJson from '../generated/compiled.json';
+import { memoizeOnManifestView } from '../manifest-view';
 import { callCoreWasm, callCoreWasmRaw, callCoreWasmRawMetaPair } from '../wasm-bridge';
 import {
   buildDeclarativeCatalogSpec,
@@ -1584,8 +1584,12 @@ export function compileValidatedManifestSet(manifests: readonly DeclarativeAdapt
   return validatedList.map((m) => buildAdapterFromValidatedManifest(m, true));
 }
 
-const COMPILED_BUNDLE = compiledBundleJson as unknown as CompiledManifestBundle;
-
-export const DECLARATIVE_SITE_ADAPTERS: readonly SiteAdapter[] = (COMPILED_BUNDLE.manifests ?? []).map((m) =>
-  buildAdapterFromValidatedManifest(m, true),
+/**
+ * The built-in declarative `SiteAdapter`s, built on first use (once per isolate) from the Go engine's registry view of
+ * the embedded bundle (`../manifest-view.ts`). The view carries every manifest field `buildAdapterFromValidatedManifest`
+ * reads for a built-in adapter (built-ins resolve twins and extract HTML in Go by `adapterId`), so the adapters are the
+ * same as those built from the full `compiled.json`.
+ */
+export const getDeclarativeSiteAdapters: () => readonly SiteAdapter[] = memoizeOnManifestView((view) =>
+  (view.manifests ?? []).map((m) => buildAdapterFromValidatedManifest(m, true)),
 );

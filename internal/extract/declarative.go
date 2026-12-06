@@ -2168,6 +2168,8 @@ func loadBaselineRegistry() *declarativeRegistry {
 			return
 		}
 
+		noteBaselineBundleForRegistryView(raw)
+
 		var bundle compiledManifestBundle
 		if dErr := json.Unmarshal(raw, &bundle); dErr != nil {
 			regInitErr = fmt.Errorf("decode manifests/compiled.json: %w", dErr)

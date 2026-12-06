@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { resolveAdapterPolicyForUrl } from '../src/adapter-policy';
-import { KNOWN_TELEMETRY_ADAPTER_IDS } from '../src/dev-telemetry';
+import { getKnownTelemetryAdapterIds } from '../src/dev-telemetry';
 import { validateSingleErrorEvent } from '../../telemetry/src/index';
-import { DECLARATIVE_SITE_ADAPTERS } from '../src/extractors/declarative';
+import { getDeclarativeSiteAdapters } from '../src/extractors/declarative';
 import { resolveSiteExtractorTwin } from '../src/extractors/registry';
 import { postExtractHtml } from './post-fetch-wasm';
 import { resetOverflowRobotsCacheForTests } from '../src/overflow';
@@ -49,10 +49,10 @@ const noopHtmlToMd = () => ({ markdown: '', links: [] as string[] });
 
 export function registerWave3B1CatATests(): void {
   test('Wave 3 B1 Category A: All 16 Local Gov adapter IDs registered with Rule 7 & domain separation intact', () => {
-    const registered = new Set(DECLARATIVE_SITE_ADAPTERS.map((a) => a.id));
+    const registered = new Set(getDeclarativeSiteAdapters().map((a) => a.id));
     for (const id of WAVE3_B1_CAT_A_IDS) {
       assert.ok(registered.has(id), `Missing Wave 3 B1 Category A manifest: ${id}`);
-      assert.ok(KNOWN_TELEMETRY_ADAPTER_IDS.has(id), `Missing KNOWN_TELEMETRY_ADAPTER_IDS entry: ${id}`);
+      assert.ok(getKnownTelemetryAdapterIds().has(id), `Missing getKnownTelemetryAdapterIds() entry: ${id}`);
       assert.equal(
         validateSingleErrorEvent({
           schemaVersion: 1,
@@ -72,19 +72,19 @@ export function registerWave3B1CatATests(): void {
       );
     }
 
-    const arcgis = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'arcgis');
+    const arcgis = getDeclarativeSiteAdapters().find((a) => a.id === 'arcgis');
     assert.ok(arcgis);
     assert.deepEqual(arcgis.domains, ['services.arcgis.com'], 'arcgis.yaml must be narrowed to services.arcgis.com');
     assert.equal(arcgis.universalEngine, true, 'arcgis.yaml must preserve universalEngine: true');
 
-    const dkan = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'dkan');
+    const dkan = getDeclarativeSiteAdapters().find((a) => a.id === 'dkan');
     assert.ok(dkan);
     assert.equal(dkan.universalEngine, true);
     for (const forbiddenDkan of ['data.cms.gov', 'healthdata.gov']) {
       assert.equal(dkan.domains.includes(forbiddenDkan), false, `#214 dkan must NOT claim ${forbiddenDkan}`);
     }
 
-    const ods = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'opendatasoft');
+    const ods = getDeclarativeSiteAdapters().find((a) => a.id === 'opendatasoft');
     assert.ok(ods);
     assert.equal(ods.strictRobots, true, '#215 opendatasoft must enforce strictRobots');
     assert.equal(
@@ -93,7 +93,7 @@ export function registerWave3B1CatATests(): void {
       '#215 opendatasoft must NOT rewrite HTML /explore/ URLs to robots-disallowed /api/',
     );
 
-    const govdeliv = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'granicus-govdelivery');
+    const govdeliv = getDeclarativeSiteAdapters().find((a) => a.id === 'granicus-govdelivery');
     assert.ok(govdeliv);
     assert.equal(
       resolveSiteExtractorTwin('https://content.govdelivery.com/accounts/ILEVANSTON/bulletins/4345149'),
@@ -101,7 +101,7 @@ export function registerWave3B1CatATests(): void {
       '#202 granicus-govdelivery must NOT rewrite HTML bulletins to .rss',
     );
 
-    const junar = DECLARATIVE_SITE_ADAPTERS.find((a) => a.id === 'junar-tyler-data');
+    const junar = getDeclarativeSiteAdapters().find((a) => a.id === 'junar-tyler-data');
     assert.ok(junar);
     assert.equal(
       junar.domains.some((d) => d.includes('socrata.com')),
@@ -110,7 +110,7 @@ export function registerWave3B1CatATests(): void {
     );
 
     for (const strictId of ['primegov', 'agenda-portal-pack', 'public-bid-portals', 'boarddocs', 'opendatasoft']) {
-      const a = DECLARATIVE_SITE_ADAPTERS.find((x) => x.id === strictId);
+      const a = getDeclarativeSiteAdapters().find((x) => x.id === strictId);
       assert.ok(a?.strictRobots, `${strictId} must enforce strictRobots: true`);
     }
 

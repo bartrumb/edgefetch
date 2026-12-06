@@ -61,6 +61,23 @@ func IsWave2cMoneyTextMode(mode string) bool {
 	return mode == "fpds_atom_xml"
 }
 
+// wave2cMoneyDSLV2HTMLModes maps the generic gov HTML modes migrated to their adapter's `mode: dsl_v2` htmlRoute
+// (DSL v2 batch 9). The names stay valid so packs and older manifests that still say `uses: legacy/<mode>` keep
+// loading and produce the adapter route's output.
+var wave2cMoneyDSLV2HTMLModes = map[string]string{
+	"irs_teos_html":             "irs-teos",
+	"fec_html":                  "fec",
+	"senate_lda_html":           "senate-lda",
+	"sam_gov_html":              "sam-gov",
+	"grants_gov_html":           "grants-gov",
+	"fpds_sam_awards_html":      "fpds-sam-contract-awards",
+	"treasury_fiscal_html":      "treasury-fiscal-data",
+	"fdic_bankfind_html":        "fdic-bankfind",
+	"cfpb_complaints_html":      "cfpb-complaints",
+	"ncua_html":                 "ncua-credit-unions",
+	"propublica_nonprofit_html": "propublica-nonprofits",
+}
+
 // IsWave2cMoneyHTMLMode reports whether mode is handled by Category J HTML fallback dispatch.
 func IsWave2cMoneyHTMLMode(mode string) bool {
 	switch mode {
@@ -192,6 +209,9 @@ func wave2cMoneyRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorI
 	if ctx == nil || strings.TrimSpace(ctx.rawHTML) == "" {
 		return nil
 	}
+	if adapterID, ok := wave2cMoneyDSLV2HTMLModes[mode]; ok {
+		return dispatchLegacyHTMLModeToDSLV2(adapterID, ctx.rawHTML, ctx.baseURL, ctx.getCurrentMD, extractorID)
+	}
 	if waveCommonHasNegativeShell("", ctx.rawHTML, "", ctx.baseURL, &wave2cMoneyNegShellOpts) {
 		return nil
 	}
@@ -203,28 +223,6 @@ func wave2cMoneyRunHTML(mode string, ctx *htmlExtractContextDeclHTML, extractorI
 		return wave2cMoneyRunOpenCorporatesHTML(ctx, extractorID)
 	case "state_sos_html":
 		return wave2cMoneyRunStateSOSHTML(ctx, extractorID)
-	case "irs_teos_html":
-		return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "irs-teos")
-	case "ncua_html":
-		return wave2cMoneyRunNCUAHTML(ctx, extractorID)
-	case "fec_html":
-		return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "fec")
-	case "senate_lda_html":
-		return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "senate-lda")
-	case "sam_gov_html":
-		return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "sam-gov")
-	case "grants_gov_html":
-		return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "grants-gov")
-	case "fpds_sam_awards_html":
-		return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "fpds-sam-contract-awards")
-	case "treasury_fiscal_html":
-		return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "treasury-fiscal-data")
-	case "propublica_nonprofit_html":
-		return wave2cMoneyRunProPublicaHTML(ctx, extractorID)
-	case "fdic_bankfind_html":
-		return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "fdic-bankfind")
-	case "cfpb_complaints_html":
-		return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "cfpb-complaints")
 	default:
 		return nil
 	}
@@ -741,85 +739,6 @@ func wave2cMoneyRunStateSOSHTML(ctx *htmlExtractContextDeclHTML, extractorID str
 	return &DeclarativePostFetchResult{
 		ExtractorID: extractorID,
 		Title:       title,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{ctx.baseURL},
-		Records:     []map[string]any{rec},
-		Total:       wave2cMoneyIntPtr(1),
-		Returned:    wave2cMoneyIntPtr(1),
-		Truncated:   wave2cMoneyBoolPtr(false),
-	}
-}
-
-func wave2cMoneyRunNCUAHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	// mapping.ncua.gov is an Angular CSR shell (and disallowed by robots.txt); only extract real content on ncua.gov
-	return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "ncua-credit-unions")
-}
-
-func wave2cMoneyRunProPublicaHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
-	return wave2cMoneyRunGenericGovHTML(ctx, extractorID, "propublica-nonprofits")
-}
-
-func wave2cMoneyRunGenericGovHTML(ctx *htmlExtractContextDeclHTML, extractorID, source string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(ctx.rawHTML, wave2cMoneyMaxHTMLBytes)
-	title := SanitizeSchemaPlainField(doc.Text("h1"), 240)
-	if title == "" {
-		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(ctx.rawHTML, "og:title"), 240)
-	}
-	if title == "" {
-		title = SanitizeSchemaPlainField(doc.Text("title"), 240)
-	}
-	if title == "" || waveCommonIsNegativeTitle(title, &wave2cMoneyNegShellOpts.Title) {
-		return nil
-	}
-
-	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(ctx.rawHTML, "og:description"), 800)
-	if desc == "" {
-		desc = SanitizeSchemaPlainField(extractMetaContentDeclHTML(ctx.rawHTML, "description"), 800)
-	}
-	var bullets []string
-	dl := doc.DLMap("dl")
-	for _, k := range wave2cMoneySortedStringKeys(dl) {
-		v := SanitizeSchemaPlainField(dl[k], 300)
-		if v != "" {
-			bullets = append(bullets, "- **"+escapeDeclMarkdownBrackets(k)+"**: "+v)
-		}
-		if len(bullets) >= 20 {
-			break
-		}
-	}
-	var paras []string
-	for _, p := range doc.Select("main p, article p, section p, p", 20) {
-		txt := SanitizeSchemaPlainField(p.Text(), 800)
-		if len(txt) >= 20 {
-			paras = append(paras, txt)
-		}
-		if len(paras) >= 8 {
-			break
-		}
-	}
-	if len(bullets) == 0 && len(paras) == 0 && desc == "" {
-		return nil
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	rec := map[string]any{
-		"source": source,
-		"title":  title,
-		"url":    ctx.baseURL,
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
 		Markdown:    strings.Join(blocks, "\n\n"),
 		Links:       []string{ctx.baseURL},
 		Records:     []map[string]any{rec},

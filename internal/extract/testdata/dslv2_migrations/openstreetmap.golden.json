@@ -1,0 +1,81 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OpenStreetMap Nominatim Search",
+      "markdown": "# OpenStreetMap Nominatim Search\n\n- **Returned**: 1 of 1 places\n\n## Places\n\n| OSM ID | Name / Display | Category / Type | Coordinates |\n| --- | --- | --- | --- |\n| relation/1643367 | Yosemite Valley, Mariposa County, California, United States | boundary/protected_area | 37.7456, -119.5936 |",
+      "records": [
+        {
+          "category": "boundary",
+          "displayName": "Yosemite Valley, Mariposa County, California, United States",
+          "lat": 37.7455701,
+          "lon": -119.5936038,
+          "name": "Yosemite Valley",
+          "osmId": "1643367",
+          "osmType": "relation",
+          "placeId": "334292117",
+          "source": "openstreetmap",
+          "type": "protected_area"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:overpass-502-busy",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:nominatim-error-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Way: Eiffel Tower",
+      "description": "OpenStreetMap is a map of the world, created by people like you and free to use under an open license.",
+      "markdown": "# Way: Eiffel Tower\n\nOpenStreetMap is a map of the world, created by people like you and free to use under an open license.\n\n| Key | Value |\n| --- | --- |\n| building | yes |\n| name | Tour Eiffel |\n| height | 330 |\n| tourism | attraction |",
+      "links": [
+        "https://www.openstreetmap.org/way/5013364"
+      ],
+      "records": [
+        {
+          "source": "openstreetmap",
+          "title": "Way: Eiffel Tower",
+          "url": "https://www.openstreetmap.org/way/5013364"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

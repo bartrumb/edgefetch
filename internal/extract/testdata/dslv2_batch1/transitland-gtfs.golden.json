@@ -52,6 +52,39 @@
     "ok": false
   },
   {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bay Area Rapid Transit",
+      "description": "Transitland feed details for Bay Area Rapid Transit.",
+      "markdown": "# Bay Area Rapid Transit\n\nTransitland feed details for Bay Area Rapid Transit.\n\n| Feed version | Fetched | Service from | Service to |\n| --- | --- | --- | --- |\n| a1b2c3 | 2026-11-30 | 2026-11-01 | 2027-02-28 |\n\nThis feed contains static GTFS schedules published by Bay Area Rapid Transit.",
+      "links": [
+        "https://www.transit.land/feeds/f-9q9-bart"
+      ],
+      "records": [
+        {
+          "source": "transitland-gtfs",
+          "title": "Bay Area Rapid Transit",
+          "url": "https://www.transit.land/feeds/f-9q9-bart"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
     "fixture": "multi-feed.json",
     "case": "positive",
     "ok": true,

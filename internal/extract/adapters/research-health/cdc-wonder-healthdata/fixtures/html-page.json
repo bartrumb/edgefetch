@@ -1,0 +1,34 @@
+{
+  "adapterId": "cdc-wonder-healthdata",
+  "mode": "html",
+  "inputUrl": "https://wonder.cdc.gov/natality.html",
+  "mockPayload": "<!doctype html><html><head><title>Natality Information</title><meta property=\"og:description\" content=\"Natality data for births occurring within the United States.\"></head><body><div id=\"content\"><h1>Natality Information</h1><p>The Natality public-use data present counts of live births occurring within the United States.</p><table><tr><th>Dataset</th><th>Years</th></tr><tr><td>Natality, 2016-2023 expanded</td><td>2016-2023</td></tr><tr><td>Natality, 2007-2022</td><td>2007-2022</td></tr></table></div></body></html>",
+  "expectTitleIncludes": "Natality Information",
+  "expectMarkdownIncludes": [
+    "counts of live births",
+    "2016-2023"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "data-request-url",
+      "inputUrl": "https://wonder.cdc.gov/controller/datarequest/D66",
+      "payload": "<!doctype html><html><head><title>Natality Request</title></head><body><h1>Natality Request Form</h1><p>Select the options for your natality data request below.</p></body></html>"
+    },
+    {
+      "name": "spa-shell",
+      "payload": "<!doctype html><html><head><title>CDC WONDER</title></head><body><div id=\"root\"><span>Loading application, please wait while the data loads.</span></div><p>Please enable JavaScript to view this application properly.</p></body></html>"
+    }
+  ]
+}

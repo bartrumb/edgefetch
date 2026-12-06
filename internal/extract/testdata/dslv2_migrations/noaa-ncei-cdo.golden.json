@@ -108,5 +108,38 @@
     "fixture": "default.json",
     "case": "negative:empty-spa-shell",
     "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Global Historical Climatology Network daily (GHCNd)",
+      "description": "Daily climate summaries from land surface stations across the globe.",
+      "markdown": "# Global Historical Climatology Network daily (GHCNd)\n\nDaily climate summaries from land surface stations across the globe.\n\n| Element | Description | Units | Coverage | Period | Format |\n| --- | --- | --- | --- | --- | --- |\n| PRCP | Precipitation | mm | Global | 1763-present | CSV |\n| TMAX | Maximum temperature | tenths of C | Global | 1763-present | CSV |\n\nThe Global Historical Climatology Network daily (GHCNd) is an integrated database of daily climate summaries.\n\nGHCNd contains records from more than 100,000 stations in 180 countries and territories.",
+      "links": [
+        "https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily"
+      ],
+      "records": [
+        {
+          "source": "noaa-ncei-cdo",
+          "title": "Global Historical Climatology Network daily (GHCNd)",
+          "url": "https://www.ncei.noaa.gov/products/land-based-station/global-historical-climatology-network-daily"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
   }
 ]

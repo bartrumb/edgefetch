@@ -79,6 +79,18 @@ func IsWave2cHealthTransportTextMode(mode string) bool {
 	}
 }
 
+// wave2cHTDSLV2HTMLModes maps the generic portal HTML modes migrated to their adapter's `mode: dsl_v2` htmlRoute
+// (DSL v2 batch 9). The names stay valid so packs and older manifests that still say `uses: legacy/<mode>` keep
+// loading and produce the adapter route's output.
+var wave2cHTDSLV2HTMLModes = map[string]string{
+	"nppes_npi_html":     "nppes-npi",
+	"cms_data_html":      "cms-data",
+	"cdc_wonder_html":    "cdc-wonder-healthdata",
+	"hrsa_samhsa_html":   "hrsa-samhsa-locator",
+	"bts_transtats_html": "bts-transtats",
+	"transitland_html":   "transitland-gtfs",
+}
+
 // IsWave2cHealthTransportHTMLMode reports whether mode is handled by Group A Health & Transport HTML extractors.
 func IsWave2cHealthTransportHTMLMode(mode string) bool {
 	switch mode {
@@ -237,6 +249,9 @@ func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID stri
 	if !IsWave2cHealthTransportHTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
+	if adapterID, ok := wave2cHTDSLV2HTMLModes[mode]; ok {
+		return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
+	}
 	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2cHTNegShellOpts) {
 		return nil
 	}
@@ -244,24 +259,12 @@ func wave2cHealthTransportRunHTMLResult(mode, rawHTML, baseURL, extractorID stri
 		extractorID = wave2cHTDefaultExtractorIDForHTMLMode(mode)
 	}
 	switch mode {
-	case "nppes_npi_html":
-		return wave2cHTExtractSPAGuardedHTML(rawHTML, baseURL, extractorID, "nppes-npi")
-	case "cms_data_html":
-		return wave2cHTExtractSPAGuardedHTML(rawHTML, baseURL, extractorID, "cms-data")
 	case "dailymed_html":
 		return wave2cHTExtractDailyMedHTML(rawHTML, baseURL, extractorID)
 	case "medlineplus_html":
 		return wave2cHTExtractMedlinePlusHTML(rawHTML, baseURL, extractorID)
-	case "cdc_wonder_html":
-		return wave2cHTExtractCDCWonderHTML(rawHTML, baseURL, extractorID)
-	case "hrsa_samhsa_html":
-		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "hrsa-samhsa-locator", wave2cHTMaxHTMLBytes, wave2cHTMaxRecords, &wave2cHTNegShellOpts.Title)
 	case "fmcsa_safer_html":
 		return wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID)
-	case "bts_transtats_html":
-		return wave2cHTExtractBTSTranstatsHTML(rawHTML, baseURL, extractorID)
-	case "transitland_html":
-		return wave2cHTExtractTransitlandHTML(rawHTML, baseURL, extractorID)
 	case "auto_dealer_html":
 		if indexFoldASCIIExtract(rawHTML, "application/ld+json") < 0 &&
 			indexFoldASCIIExtract(rawHTML, "vehicle-card") < 0 &&
@@ -1788,17 +1791,6 @@ func wave2cHTFormatFuelEconomyJSON(parsed any, origURL string) (*DeclarativeForm
 
 // ── HTML Fallback & Native HTML Extractors ───────────────────────────────────────────────────────
 
-func wave2cHTExtractSPAGuardedHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {
-	lower := asciiLowerExtractString(wave2cHTHead(rawHTML, 32768))
-	if (strings.Contains(lower, "<app-root") || strings.Contains(lower, `id="app"`) || strings.Contains(lower, `id="root"`)) &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "application/ld+json") {
-		return nil
-	}
-	return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, source, wave2cHTMaxHTMLBytes, wave2cHTMaxRecords, &wave2cHTNegShellOpts.Title)
-}
-
 func wave2cHTExtractDailyMedHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2cHTMaxHTMLBytes)
 	title := SanitizeSchemaPlainField(doc.Text("h1"), 256)
@@ -1918,13 +1910,6 @@ func wave2cHTExtractMedlinePlusHTML(rawHTML, baseURL, extractorID string) *Decla
 	}
 }
 
-func wave2cHTExtractCDCWonderHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if strings.Contains(strings.ToLower(baseURL), "/controller/datarequest") {
-		return nil
-	}
-	return wave2cHTExtractSPAGuardedHTML(rawHTML, baseURL, extractorID, "cdc-wonder-healthdata")
-}
-
 func wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	lower := asciiLowerExtractString(wave2cHTHead(rawHTML, 32768))
 	if strings.Contains(lower, "no records matching") || strings.Contains(lower, "record not found") {
@@ -2035,22 +2020,6 @@ func wave2cHTExtractFMCSASaferHTML(rawHTML, baseURL, extractorID string) *Declar
 		Returned:    wave2cHTIntPtr(1),
 		Truncated:   wave2cHTBoolPtr(false),
 	}
-}
-
-func wave2cHTExtractBTSTranstatsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	metaDesc := strings.ToLower(extractMetaContentDeclHTML(rawHTML, "description"))
-	if strings.Contains(metaDesc, "transtats error page") {
-		return nil
-	}
-	return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "bts-transtats", wave2cHTMaxHTMLBytes, wave2cHTMaxRecords, &wave2cHTNegShellOpts.Title)
-}
-
-func wave2cHTExtractTransitlandHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	lower := asciiLowerExtractString(wave2cHTHead(rawHTML, 32768))
-	if strings.Contains(lower, "feed not found") {
-		return nil
-	}
-	return wave2cHTExtractSPAGuardedHTML(rawHTML, baseURL, extractorID, "transitland-gtfs")
 }
 
 // ── #120 Auto Dealer Inventory (Dealer.com / Dealer Inspire / DealerOn JSON-LD + DOM) ────────────

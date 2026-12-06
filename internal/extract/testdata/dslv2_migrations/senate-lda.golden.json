@@ -170,5 +170,38 @@
       "returned": 1,
       "truncated": false
     }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lobbying Disclosure Filing Search",
+      "description": "Search lobbying registrations and reports filed under the LDA.",
+      "markdown": "# Lobbying Disclosure Filing Search\n\nSearch lobbying registrations and reports filed under the LDA.\n\nSearch registrations and quarterly activity reports filed under the Lobbying Disclosure Act.\n\nContribution reports (LD-203) are filed semiannually by registrants and lobbyists.",
+      "links": [
+        "https://lda.senate.gov/filings/public/filing/search/"
+      ],
+      "records": [
+        {
+          "source": "senate-lda",
+          "title": "Lobbying Disclosure Filing Search",
+          "url": "https://lda.senate.gov/filings/public/filing/search/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
   }
 ]

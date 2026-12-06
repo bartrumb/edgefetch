@@ -1,0 +1,112 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Wells Fargo Bank, National Association (CERT #3511) — FDIC BankFind",
+      "markdown": "# Wells Fargo Bank, National Association (CERT #3511) — FDIC BankFind\n\n- **Returned**: 1 of 1\n\n## Institutions\n\n| CERT | Institution | Location | Class / Fail Date | Assets ($000s) |\n| --- | --- | --- | --- | --- |\n| 3511 | Wells Fargo Bank, National Association | Sioux Falls, SD | N | 1,700,000,000 |",
+      "records": [
+        {
+          "assetsThousands": "1,700,000,000",
+          "bankClass": "N",
+          "cert": "3511",
+          "depositsThousands": "1,350,000,000",
+          "location": "Sioux Falls, SD",
+          "name": "Wells Fargo Bank, National Association",
+          "reportDate": "2026-06-30",
+          "source": "fdic-bankfind"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-react-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-data-array",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Failed Bank List",
+      "description": "The FDIC is often appointed as receiver for failed banks.",
+      "markdown": "# Failed Bank List\n\nThe FDIC is often appointed as receiver for failed banks.\n\nThe FDIC is often appointed as receiver for failed banks. This page contains useful information for customers.\n\nInformation about the acquiring institution is listed for each failed bank.",
+      "links": [
+        "https://www.fdic.gov/resources/resolutions/bank-failures/failed-bank-list"
+      ],
+      "records": [
+        {
+          "source": "fdic-bankfind",
+          "title": "Failed Bank List",
+          "url": "https://www.fdic.gov/resources/resolutions/bank-failures/failed-bank-list"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "institution-website.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Wells Fargo Bank, National Association (CERT #3511) — FDIC BankFind",
+      "markdown": "# Wells Fargo Bank, National Association (CERT #3511) — FDIC BankFind\n\n- **Returned**: 1 of 1\n\n## Institutions\n\n| CERT | Institution | Location | Class / Fail Date | Assets ($000s) |\n| --- | --- | --- | --- | --- |\n| 3511 | Wells Fargo Bank, National Association | Sioux Falls, SD | N | 1,914,653,000 |",
+      "links": [
+        "https://www.wellsfargo.com"
+      ],
+      "records": [
+        {
+          "assetsThousands": "1,914,653,000",
+          "bankClass": "N",
+          "cert": "3511",
+          "depositsThousands": "1,570,107,000",
+          "location": "Sioux Falls, SD",
+          "name": "Wells Fargo Bank, National Association",
+          "reportDate": "2026-09-30",
+          "source": "fdic-bankfind",
+          "website": "https://www.wellsfargo.com"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

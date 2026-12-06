@@ -1,0 +1,23 @@
+{
+  "adapterId": "fpds-sam-contract-awards",
+  "mode": "html",
+  "inputUrl": "https://www.fpds.gov/fpdsng_cms/index.php/en/reports.html",
+  "mockPayload": "<!doctype html><html><head><title>Reports | FPDS-NG</title><meta property=\"og:description\" content=\"Standard and ad hoc reports on federal contract actions.\"></head><body><div id=\"content\"><h1>FPDS Reports</h1><p>FPDS provides standard reports covering federal procurement actions above the micro-purchase threshold.</p><dl><dt>Report Type</dt><dd>Standard</dd><dt>Fiscal Year</dt><dd>2026</dd><dt>Agency</dt><dd>All agencies</dd></dl></div></body></html>",
+  "expectTitleIncludes": "FPDS Reports",
+  "expectMarkdownIncludes": [
+    "**agency**: All agencies",
+    "micro-purchase threshold"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

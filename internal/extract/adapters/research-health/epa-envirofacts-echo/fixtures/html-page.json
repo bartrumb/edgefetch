@@ -1,0 +1,24 @@
+{
+  "adapterId": "epa-envirofacts-echo",
+  "mode": "html",
+  "inputUrl": "https://echo.epa.gov/facilities/facility-search",
+  "mockPayload": "<!doctype html><html><head><title>Facility Search - Enforcement and Compliance Data | ECHO | US EPA</title><meta property=\"og:description\" content=\"Search for facilities to assess their compliance with environmental regulations.\"></head><body><main><h1>Facility Search &ndash; Enforcement and Compliance Data</h1><p>Use the facility search to find EPA-regulated facilities and review their compliance history.</p><table><tr><th></th><th>Program</th><th>Facilities</th></tr><tr><td>Air</td><td>CAA</td><td>210,000</td></tr><tr><td>Water</td><td>CWA</td><td>340,000</td></tr></table></main></body></html>",
+  "expectTitleIncludes": "Facility Search",
+  "expectMarkdownIncludes": [
+    "assess their compliance",
+    "Col 1",
+    "340,000"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ]
+}

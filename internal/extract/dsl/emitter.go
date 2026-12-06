@@ -486,6 +486,15 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if len(sec.Sort) > 0 {
 			rawArr = ApplySort(rawArr, sec.Sort)
 		}
+		// P23 `autoColumns.from: headerRow`: the first row labels the columns and is not a data row.
+		var headerRowObj map[string]any
+		if sec.AutoColumns != nil && sec.AutoColumns.From == AutoColumnsFromHeaderRow && len(rawArr) > 0 {
+			headerRowObj = rawArr[0]
+			rawArr = rawArr[1:]
+			if rawSourceLen > 0 {
+				rawSourceLen--
+			}
+		}
 		if rawSourceLen < len(rawArr) {
 			rawSourceLen = len(rawArr)
 		}
@@ -631,10 +640,27 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		// P7 `autoColumns`: the column keys and headers come from the rows (and an optional labels map).
 		if sec.AutoColumns != nil {
 			ac := sec.AutoColumns
-			tbl := resolveAutoColumns(ac, rawArr, rootObj)
+			var tbl autoColumnsTable
+			if ac.From == AutoColumnsFromHeaderRow {
+				tbl = resolveAutoColumnsHeaderRow(ac, headerRowObj)
+			} else {
+				tbl = resolveAutoColumns(ac, rawArr, rootObj)
+			}
+			// P23 `skipEmptyRows`: blank rows do not use a `limit` slot, so walk every row and stop at the limit.
+			rowSrc := sliced
+			if ac.SkipEmptyRows {
+				rowSrc = rawArr
+			}
 			var rows [][]string
 			if len(tbl.keys) > 0 {
-				for i, itemObj := range sliced {
+				for i, itemObj := range rowSrc {
+					if ac.SkipEmptyRows && len(rows) >= lim {
+						break
+					}
+					cells, nonEmpty := tbl.cells(ac, itemObj)
+					if ac.SkipEmptyRows && !nonEmpty {
+						continue
+					}
 					itemMap, _ := evalRowMap(itemObj, i)
 					rowLookup := func(k string) string {
 						if v, has := itemMap[k]; has {
@@ -665,7 +691,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 							collectedRecords = append(collectedRecords, rec)
 						}
 					}
-					rows = append(rows, tbl.cells(ac, itemObj))
+					rows = append(rows, cells)
 					totalEmittedRows++
 					lastEmittedRow = itemObj
 				}

@@ -132,5 +132,38 @@
     "fixture": "default.json",
     "case": "negative:empty-json-object",
     "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Example Arts Council",
+      "description": "Financial data from Form 990 filings for Example Arts Council.",
+      "markdown": "# Example Arts Council\n\n- **classification**: Arts Council/Agency\n- **ein**: 12-3456789\n- **tax-exempt since**: Jan. 1990\n\nFinancial data from Form 990 filings for Example Arts Council.\n\nNonprofit Explorer data come from IRS Form 990 filings and the IRS Business Master File.",
+      "links": [
+        "https://projects.propublica.org/nonprofits/organizations/123456789"
+      ],
+      "records": [
+        {
+          "source": "propublica-nonprofits",
+          "title": "Example Arts Council",
+          "url": "https://projects.propublica.org/nonprofits/organizations/123456789"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
   }
 ]

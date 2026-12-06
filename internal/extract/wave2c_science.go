@@ -148,6 +148,18 @@ func FormatWave2cScienceTextDoc(mode string, rawBody string, params map[string]s
 	return waveCommonFinalizeDoc(doc, wave2cScienceFinalizeOpts), true
 }
 
+// wave2cScienceDSLV2HTMLModes maps the generic portal HTML modes migrated to their adapter's `mode: dsl_v2`
+// htmlRoute (DSL v2 batch 9). The names stay valid so packs and older manifests that still say
+// `uses: legacy/<mode>` keep loading and produce the adapter route's output.
+var wave2cScienceDSLV2HTMLModes = map[string]string{
+	"noaa_ncei_html":     "noaa-ncei-cdo",
+	"noaa_tides_html":    "noaa-tides-currents",
+	"epa_echo_html":      "epa-envirofacts-echo",
+	"airnow_html":        "airnow",
+	"nps_html":           "nps",
+	"openstreetmap_html": "openstreetmap",
+}
+
 // IsWave2cScienceHTMLMode reports whether mode is handled by the Group B HTML fallback extractor.
 func IsWave2cScienceHTMLMode(mode string) bool {
 	switch mode {
@@ -209,6 +221,9 @@ func wave2cScienceRunHTMLResult(mode string, rawHTML string, baseURL string, ext
 	if !IsWave2cScienceHTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
+	if adapterID, ok := wave2cScienceDSLV2HTMLModes[mode]; ok {
+		return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
+	}
 	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2cScienceNegShellOpts) {
 		return nil
 	}
@@ -220,18 +235,6 @@ func wave2cScienceRunHTMLResult(mode string, rawHTML string, baseURL string, ext
 		return wave2cScienceExtractWeatherGovHTML(rawHTML, baseURL, extractorID)
 	case "recreation_gov_html":
 		return wave2cScienceExtractRecreationGovHTML(rawHTML, baseURL, extractorID)
-	case "noaa_ncei_html":
-		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "noaa-ncei-cdo", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
-	case "noaa_tides_html":
-		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "noaa-tides-currents", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
-	case "epa_echo_html":
-		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "epa-envirofacts-echo", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
-	case "airnow_html":
-		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "airnow", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
-	case "nps_html":
-		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "nps", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
-	case "openstreetmap_html":
-		return waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, "openstreetmap", wave2cScienceMaxHTMLBytes, wave2cScienceMaxRecords, &wave2cScienceNegShellOpts.Title)
 	default:
 		return nil
 	}

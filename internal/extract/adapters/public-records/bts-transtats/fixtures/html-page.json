@@ -1,0 +1,29 @@
+{
+  "adapterId": "bts-transtats",
+  "mode": "html",
+  "inputUrl": "https://www.transtats.bts.gov/Fields.asp?gnoyr_VQ=FGJ",
+  "mockPayload": "<!doctype html><html><head><title>Airline On-Time Performance Data</title><meta name=\"description\" content=\"Reporting carrier on-time performance (1987-present).\"></head><body><h1>Airline On-Time Performance Data</h1><p>This table contains on-time arrival data for non-stop domestic flights by major air carriers.</p><table><tr><th>Field Name</th><th>Description</th></tr><tr><td>FlightDate</td><td>Flight Date (yyyymmdd)</td></tr><tr><td>Reporting_Airline</td><td>Unique Carrier Code</td></tr></table></body></html>",
+  "expectTitleIncludes": "Airline On-Time Performance",
+  "expectMarkdownIncludes": [
+    "Unique Carrier Code",
+    "non-stop domestic flights"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1><p>The requested page could not be found on this server.</p></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>This site is currently undergoing scheduled maintenance. Please check back shortly.</p></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "transtats-error-page",
+      "payload": "<!doctype html><html><head><title>TranStats</title><meta name=\"description\" content=\"TranStats Error Page\"></head><body><h1>Database Listing</h1><p>The database you requested is not available right now.</p></body></html>"
+    }
+  ]
+}

@@ -424,6 +424,25 @@ export function dslV2CollectionDependencies(name, cols) {
  * `asArray` needs a path, `unnest` stage/parentFields bounds, `concat` names declared collections, no cycles.
  * Returns '' when valid, else a message relative to the spec.
  */
+// PRIMITIVES-RFC P24 `objectEntries.valueField` (scalar entries become rows). Mirrors Go `dsl.ValidateObjectEntries`;
+// the shared case table is internal/extract/dsl/testdata/object_entries_validation_cases.json.
+export const DSL_V2_OBJECT_ENTRIES_VALUE_FIELD_MAX = 64;
+
+/** '' when `oe` (an `objectEntries` source) is valid or unused. */
+export function validateObjectEntriesV2(oe) {
+  if (!oe || typeof oe !== 'object') return '';
+  const vf = oe.valueField ?? '';
+  if (vf === '') return '';
+  if (typeof vf !== 'string') return 'objectEntries.valueField must be a string';
+  if (vf.trim() !== vf) return 'objectEntries.valueField must not have leading or trailing spaces';
+  if (vf.length > DSL_V2_OBJECT_ENTRIES_VALUE_FIELD_MAX) {
+    return `objectEntries.valueField must be <= ${DSL_V2_OBJECT_ENTRIES_VALUE_FIELD_MAX} chars`;
+  }
+  const keyField = oe.keyField || 'key';
+  if (vf === keyField) return 'objectEntries.valueField must differ from keyField';
+  return '';
+}
+
 export function validateCollectionsV2(cols) {
   if (!cols || typeof cols !== 'object') return '';
   const L = DSL_V2_COLLECTION_LIMITS;
@@ -432,6 +451,8 @@ export function validateCollectionsV2(cols) {
     const cp = cols[name] ?? {};
     const arrayPaths = Array.isArray(cp.arrayPaths) ? cp.arrayPaths : [];
     const hasPath = (typeof cp.arrayPath === 'string' && cp.arrayPath !== '') || arrayPaths.length > 0;
+    const oeErr = validateObjectEntriesV2(cp.objectEntries);
+    if (oeErr) return `collections.${name}.${oeErr}`;
     const findArrayErr = validateFindArrayV2(name, cp);
     if (findArrayErr) return findArrayErr;
     const hasFindArray = cp.findArray !== undefined && cp.findArray !== null;
@@ -545,7 +566,9 @@ export const DSL_V2_AUTO_COLUMNS_LIMITS = Object.freeze({
   maxChars: 1000,
   maxRecordFields: 32,
 });
-export const DSL_V2_AUTO_COLUMNS_FROM = new Set(['firstRowKeys', 'unionKeysFirstN', 'labels']);
+export const DSL_V2_AUTO_COLUMNS_FROM = new Set(['firstRowKeys', 'unionKeysFirstN', 'labels', 'headerRow']);
+// P23 `autoColumns.headerFallback` cap (Go `MaxAutoColumnsHeaderFallback`).
+export const DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX = 64;
 
 const dslV2IntIn = (v, lo, hi) => v === undefined || (Number.isInteger(v) && v >= lo && v <= hi);
 
@@ -726,7 +749,7 @@ function validateAutoColumnsKeySourceV2(scope, src, labelsPath) {
   const L = DSL_V2_AUTO_COLUMNS_LIMITS;
   const from = src?.from;
   if (typeof from !== 'string' || !DSL_V2_AUTO_COLUMNS_FROM.has(from)) {
-    return `${scope}.from ${JSON.stringify(String(from ?? ''))} must be one of firstRowKeys, unionKeysFirstN, labels`;
+    return `${scope}.from ${JSON.stringify(String(from ?? ''))} must be one of firstRowKeys, unionKeysFirstN, labels, headerRow`;
   }
   if (from === 'labels' && String(labelsPath ?? '').trim() === '') return `${scope}.from labels requires autoColumns.labelsPath`;
   const firstN = src.firstN ?? 0;
@@ -769,7 +792,23 @@ export function validateSectionAutoColumnsV2(sec) {
   const primary = { from: ac.from, firstN: ac.firstN, exclude: ac.exclude, pinFirst: ac.pinFirst };
   let msg = validateAutoColumnsKeySourceV2('autoColumns', primary, ac.labelsPath);
   if (msg) return msg;
-  if (ac.fallback !== undefined && ac.fallback !== null) {
+  const hasFallback = ac.fallback !== undefined && ac.fallback !== null;
+  const headerFallback = String(ac.headerFallback ?? '');
+  if (ac.from === 'headerRow') {
+    if (hasFallback || String(ac.labelsPath ?? '') !== '' || (Array.isArray(ac.pinFirst) && ac.pinFirst.length > 0) ||
+      (ac.exclude !== undefined && ac.exclude !== null)) {
+      return 'autoColumns.from headerRow cannot be combined with fallback, labelsPath, pinFirst or exclude';
+    }
+  } else if (headerFallback !== '') {
+    return 'autoColumns.headerFallback only applies to from headerRow';
+  }
+  if (headerFallback.length > DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX) {
+    return `autoColumns.headerFallback must be <= ${DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX} chars`;
+  }
+  if (hasFallback && ac.fallback.from === 'headerRow') {
+    return 'autoColumns.fallback.from headerRow is not supported (headerRow is a primary source only)';
+  }
+  if (hasFallback) {
     msg = validateAutoColumnsKeySourceV2('autoColumns.fallback', ac.fallback, ac.labelsPath);
     if (msg) return msg;
   }
@@ -1025,7 +1064,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen',
   ]),
   arrayFieldGate: new Set(['arrayPath', 'field']),
-  objectEntries: new Set(['paths', 'keyField']),
+  objectEntries: new Set(['paths', 'keyField', 'valueField']),
   collection: new Set([
     'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'caseInsensitive', 'findArray', 'unnest', 'concat',
     'objectEntries', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'limit',
@@ -1105,6 +1144,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   autoColumns: new Set([
     'from', 'firstN', 'exclude', 'pinFirst', 'fallback',
     'labelsPath', 'maxCols', 'headerMaxChars', 'cellMaxChars', 'emptyValue', 'records',
+    'headerFallback', 'skipEmptyRows',
   ]),
   autoColumnsKeySource: new Set(['from', 'firstN', 'exclude', 'pinFirst']),
   autoColumnsExclude: new Set(['prefixes', 'keys']),
@@ -2207,7 +2247,11 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
   }
   if (sec.treeComments !== undefined) assertKeysFn(sec.treeComments, DSL_V2_SCHEMA_KEYS.treeComments, `${secPath}.treeComments`);
   if (sec.kvTable !== undefined) assertKeysFn(sec.kvTable, DSL_V2_SCHEMA_KEYS.kvTable, `${secPath}.kvTable`);
-  if (sec.objectEntries !== undefined) assertKeysFn(sec.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${secPath}.objectEntries`);
+  if (sec.objectEntries !== undefined) {
+    assertKeysFn(sec.objectEntries, DSL_V2_SCHEMA_KEYS.objectEntries, `${secPath}.objectEntries`);
+    const oeErr = validateObjectEntriesV2(sec.objectEntries);
+    if (oeErr) throw new Error(`${secPath}.${oeErr}`);
+  }
   if (sec.parallelArrays !== undefined) validateParallelArraysV2(sec.parallelArrays, `${secPath}.parallelArrays`, assertKeysFn);
   if (sec.filter !== undefined) validateFilterV2(sec.filter, `${secPath}.filter`, assertKeysFn, meta);
   if (sec.dedupeBy !== undefined) assertKeysFn(sec.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${secPath}.dedupeBy`);
@@ -3650,6 +3694,8 @@ export function generateAdapterSchemaObject({
             headerMaxChars: chars,
             cellMaxChars: chars,
             emptyValue: { type: 'string', maxLength: 64 },
+            headerFallback: { type: 'string', maxLength: DSL_V2_AUTO_COLUMNS_HEADER_FALLBACK_MAX },
+            skipEmptyRows: { type: 'boolean' },
             records: {
               type: 'object',
               additionalProperties: false,

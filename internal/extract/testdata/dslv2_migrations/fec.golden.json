@@ -218,5 +218,43 @@
     "fixture": "default.json",
     "case": "negative:missing-api-key-error",
     "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EXAMPLE VICTORY COMMITTEE",
+      "description": "Find financial summaries and filings for this committee.",
+      "markdown": "# EXAMPLE VICTORY COMMITTEE\n\n- **committee id**: C00000935\n- **committee type**: PAC - Qualified\n- **filing frequency**: Monthly filer\n- **treasurer**: Pat Example\n\nFind financial summaries and filings for this committee.\n\nFinancial summary data are processed from reports filed with the Federal Election Commission.\n\nData are updated nightly with newly processed filings and amendments.",
+      "links": [
+        "https://www.fec.gov/data/committee/C00000935/"
+      ],
+      "records": [
+        {
+          "source": "fec",
+          "title": "EXAMPLE VICTORY COMMITTEE",
+          "url": "https://www.fec.gov/data/committee/C00000935/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:no-content",
+    "ok": false
   }
 ]

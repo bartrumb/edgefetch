@@ -46,6 +46,39 @@
     "ok": false
   },
   {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FPDS Reports",
+      "description": "Standard and ad hoc reports on federal contract actions.",
+      "markdown": "# FPDS Reports\n\n- **agency**: All agencies\n- **fiscal year**: 2026\n- **report type**: Standard\n\nStandard and ad hoc reports on federal contract actions.\n\nFPDS provides standard reports covering federal procurement actions above the micro-purchase threshold.",
+      "links": [
+        "https://www.fpds.gov/fpdsng_cms/index.php/en/reports.html"
+      ],
+      "records": [
+        {
+          "source": "fpds-sam-contract-awards",
+          "title": "FPDS Reports",
+          "url": "https://www.fpds.gov/fpdsng_cms/index.php/en/reports.html"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
     "fixture": "multi-entry.json",
     "case": "positive",
     "ok": true,

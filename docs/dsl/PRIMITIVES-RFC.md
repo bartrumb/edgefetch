@@ -372,7 +372,8 @@ Deliberate differences, which only show up off the fixtures:
 > - **Caps:** `maxCols` ≤ 32 (default 8), `headerMaxChars` / `cellMaxChars` ≤ 1000 (defaults 64 / 160), `emptyValue` (default `-`). At most 512 keys are read per row.
 > - **`records`:** an object, not `true`. `keys: columns` keys each record by the column keys. `keys: row` uses every row key after `exclude`, sorted, up to `maxFields` (≤ 32) non-empty values. `maxChars` truncates values.
 > - **Enabling addition, `pagination.returnedVar`:** a var whose number becomes `{_returned}` and the page's `returned`. The CMS metastore detail page reports one record without a row section.
-> - **Deferred:** `from: headerRow` and the `headerRowMatrix` JSON source option (Census, Nasdaq Data Link). No migrated route needs them yet.
+> - **`from: headerRow`:** implemented as P23 (below), with `headerFallback` and `skipEmptyRows`.
+> - **Deferred:** the `headerRowMatrix` JSON source option (Census, Nasdaq Data Link). No migrated route needs it yet.
 > - **Agreement:** Go and the compiler share `internal/extract/dsl/testdata/auto_columns_validation_cases.json`, down to the message. The hub test also pins the limits to the Go constants. The fuzz target is `FuzzDSLAutoColumns`.
 >
 > **Migrations:** 4 twin routes, byte-identical against legacy goldens captured first on synthetic fixtures.
@@ -855,6 +856,46 @@ collections:
 - **Why:** staffing and SMB ATS APIs nest the same row array under different envelopes.
 
 **Migrated with P19–P22:** `neogov_json`, `bullhorn_joborder_json`, `staffing_ats_json`, `manatal_jobs_json` (2 routes) and `smb_ats_json`. The wave2d jobs JSON routes (`paycom_json` ×2, `adp_wfn_json`, `eightfold_job_json` ×2, `eightfold_board_json` ×3) moved in the same batch with existing primitives. `usajobs_html` and `enterprise_ats_full_html` stay in Go: they need JobPosting JSON-LD normalization (including `baseSalary` formatting), SPA-shell checks and a balanced JavaScript-object reader for Phenom's `phApp.ddo`.
+
+### P23–P24. Generic government and portal HTML: `autoColumns.from: headerRow`, `objectEntries.valueField`
+
+Two gaps shared by the generic wave2c HTML fallbacks (science, health/transport and money portals). Go (`TestDSLV2AutoColumnsValidation`, `TestDSLV2ObjectEntriesValidation`) and the hub (`adapter-dsl-auto-columns.test.ts`, `adapter-dsl-object-entries.test.ts`) run the same case tables, `internal/extract/dsl/testdata/auto_columns_validation_cases.json` and `object_entries_validation_cases.json`.
+
+#### P23. `autoColumns.from: headerRow`, `headerFallback`, `skipEmptyRows`
+
+```yaml
+source: { kind: html, html: { tables: { grid: { css: table, hasHeader: false } } } }
+emit:
+  sections:
+    - arrayPath: grid
+      limit: 25
+      autoColumns: { from: headerRow, maxCols: 6, headerMaxChars: 80, cellMaxChars: 140, headerFallback: "Col {n}", skipEmptyRows: true }
+```
+
+- **Behaviour:** the first row of a positional table (`col0..colN`, as `tables` produces with `hasHeader: false`) supplies the column labels, and the remaining rows render. Columns are `col0` up to `maxCols`, in index order.
+- **`headerFallback`:** the label for a blank header cell. `{n}` is the 1-based column number. Without it a blank header shows the column key.
+- **`skipEmptyRows`:** drops rows whose rendered cells are all empty *before* `limit` and the section total count them. It also applies to the other `from` sources.
+- **Validation:** `headerRow` is a primary source only. It cannot be combined with `fallback`, `labelsPath`, `pinFirst` or `exclude`, and it cannot be a `fallback.from`. `headerFallback` applies only to `headerRow` and is at most 64 chars.
+- **Why:** portal pages put the header in an ordinary first `<tr>` (often `<td>`), so `hasHeader` cannot name the columns, and legacy skipped blank spacer rows.
+- **Fuzz:** `FuzzDSLAutoColumns` has headerRow / skipEmptyRows seeds.
+
+#### P24. `objectEntries.valueField`
+
+```yaml
+source: { kind: html, html: { dlKv: { dl: { css: dl } } } }
+emit:
+  sections:
+    - objectEntries: { paths: [dl], valueField: value }
+      limit: 20
+      itemTemplate: "**{key}**: {value}"
+```
+
+- **Behaviour:** a scalar map entry (string, number, boolean) becomes a `{keyField: key, valueField: value}` row. Without `valueField`, only object entries become rows (unchanged). Arrays and nulls are still skipped. Rows stay in sorted key order.
+- **Validation:** no leading or trailing spaces, at most 64 chars, and different from `keyField` (default `key`).
+- **Why:** `dlKv` and many JSON envelopes are flat `label -> value` maps. Before P24 they could not become list items.
+- **Fuzz:** `FuzzDSLObjectEntriesValueField`.
+
+**Migrated with P23–P24:** 23 wave2c generic HTML routes. Science (`airnow`, `noaa-ncei-cdo`, `noaa-tides-currents`, `epa-envirofacts-echo`, `nps`, `openstreetmap`) and health/transport (`cdc-wonder-healthdata`, `cms-data`, `nppes-npi`, `transitland-gtfs`, `hrsa-samhsa-locator`, `bts-transtats`) use P23. Money (`irs-teos`, `fec`, `senate-lda`, `sam-gov`, `grants-gov`, `fpds-sam-contract-awards`, `treasury-fiscal-data`, `fdic-bankfind`, `cfpb-complaints`, `ncua-credit-unions`, `propublica-nonprofits`) uses P24. Legacy mode names stay compiled in and dispatch to the dslV2 routes. The econ generic HTML fallback (7 routes) stays in Go for now.
 
 
 ---

@@ -1942,68 +1942,6 @@ func waveCommonExtractTableBlock(doc *HTMLDoc, selector string, maxRows int, emp
 	return formatDeclarativeGFMTable(cleanHdr, dataRows), dataRows
 }
 
-func waveCommonExtractGenericPortalHTML(rawHTML, baseURL, extractorID, source string, maxHTMLBytes, maxTableRows int, titleOpts *waveNegativeTitleOpts) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, maxHTMLBytes)
-	title := SanitizeSchemaPlainField(doc.Text("h1"), 256)
-	if title == "" {
-		title = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:title"), 256)
-	}
-	if title == "" {
-		title = SanitizeSchemaPlainField(doc.Text("title"), 256)
-	}
-	if title == "" || waveCommonIsNegativeTitle(title, titleOpts) {
-		return nil
-	}
-	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:description"), 1000)
-	if desc == "" {
-		desc = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 1000)
-	}
-	var paras []string
-	seen := make(map[string]bool)
-	for _, p := range doc.Select("main p, article p, p", 24) {
-		txt := SanitizeSchemaPlainField(p.Text(), 900)
-		if len(txt) < 20 || seen[txt] {
-			continue
-		}
-		seen[txt] = true
-		paras = append(paras, txt)
-		if len(paras) >= 10 {
-			break
-		}
-	}
-	tableMD, _ := waveCommonExtractTableBlock(doc, "table", maxTableRows, false)
-	if desc == "" && len(paras) == 0 && tableMD == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if tableMD != "" {
-		blocks = append(blocks, tableMD)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	one := 1
-	trunc := false
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records: []map[string]any{{
-			"source": source,
-			"title":  title,
-			"url":    baseURL,
-		}},
-		Total:     &one,
-		Returned:  &one,
-		Truncated: &trunc,
-	}
-}
-
 func waveCommonFormatJSONBytesMode(
 	raw []byte,
 	maxBytes int,

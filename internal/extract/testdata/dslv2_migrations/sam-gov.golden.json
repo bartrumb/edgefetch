@@ -263,6 +263,38 @@
     "ok": false
   },
   {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Entity Information",
+      "markdown": "# Entity Information\n\n- **cage code**: 1AB23\n- **registration status**: Active\n- **unique entity id**: ABC123DEF456\n\nSearch for entity registrations, exclusions, and disaster response registry records.",
+      "links": [
+        "https://sam.gov/content/entity-information"
+      ],
+      "records": [
+        {
+          "source": "sam-gov",
+          "title": "Entity Information",
+          "url": "https://sam.gov/content/entity-information"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
     "fixture": "opportunities-multi.json",
     "case": "positive",
     "ok": true,

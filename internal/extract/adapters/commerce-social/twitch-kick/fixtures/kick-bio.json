@@ -1,0 +1,13 @@
+{
+  "adapterId": "twitch-kick",
+  "mode": "twin",
+  "inputUrl": "https://www.kick.com/api/v2/channels/streamer",
+  "expectedFetchUrl": "https://www.kick.com/api/v2/channels/streamer",
+  "mockPayload": "{\"slug\": \"streamer\", \"user\": {\"username\": \"  \", \"bio\": \"Bio with [brackets] | pipe\\nand a newline long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long \"}, \"followers_count\": 3.5, \"livestream\": {\"session_title\": \"Live <b>now</b> [HD] | 4K\", \"viewer_count\": \"77\"}}",
+  "expectTitleIncludes": "streamer",
+  "expectMarkdownIncludes": [
+    "**Live Stream**:",
+    "**Viewers**: 77",
+    "**URL**: https://kick.com/streamer"
+  ]
+}

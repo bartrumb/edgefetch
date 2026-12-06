@@ -1,0 +1,12 @@
+{
+  "adapterId": "twitch-kick",
+  "mode": "twin",
+  "inputUrl": "https://api.kick.com/public/v1/channels?slug=abc",
+  "expectedFetchUrl": "https://api.kick.com/public/v1/channels?slug=abc",
+  "mockPayload": "{\"data\": [{\"broadcaster_user_id\": 1, \"slug\": \"abc\", \"stream_title\": \"ABC live\", \"category\": {\"name\": \"obj\"}}, {\"slug\": \"def\", \"description\": \"Desc only\", \"url\": \"https://kick.com/def-custom\"}]}",
+  "expectTitleIncludes": "Twitch / Kick Channels",
+  "expectMarkdownIncludes": [
+    "https://kick.com/abc",
+    "https://kick.com/def-custom"
+  ]
+}

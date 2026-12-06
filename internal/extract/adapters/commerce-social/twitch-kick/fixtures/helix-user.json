@@ -1,0 +1,22 @@
+{
+  "adapterId": "twitch-kick",
+  "mode": "twin",
+  "inputUrl": "https://api.twitch.tv/helix/users?login=twitch",
+  "expectedFetchUrl": "https://api.twitch.tv/helix/users?login=twitch",
+  "mockPayload": "{\"data\": [{\"id\": \"12826\", \"login\": \"twitch\", \"display_name\": \"Twitch [Official]\", \"description\": \"Twitch | home\", \"type\": \"\", \"broadcaster_type\": \"partner\"}]}",
+  "expectTitleIncludes": "Twitch",
+  "expectMarkdownIncludes": [
+    "| Channel | Title / Bio | Category | URL |",
+    "https://www.twitch.tv/twitch"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "data-empty",
+      "payload": "{\"data\": []}"
+    },
+    {
+      "name": "data-unusable",
+      "payload": "{\"data\": [1, {\"id\": \"3\"}]}"
+    }
+  ]
+}

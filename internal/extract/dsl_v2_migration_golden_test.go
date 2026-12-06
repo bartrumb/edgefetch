@@ -196,6 +196,8 @@ var dslV2MigrationGoldenAdapters = []string{
 	"public-records/courtlistener",
 	// Batch 21: rumble_odysee_json (Odysee oEmbed and JSON-RPC claim list / claim value; one shared spec).
 	"commerce-social/rumble-odysee",
+	// Batch 21: twitch_kick_json (Kick v2 channel, Twitch Helix / Kick public v1 `data[]`; one shared spec).
+	"commerce-social/twitch-kick",
 }
 
 type dslV2MigrationGoldenCase struct {

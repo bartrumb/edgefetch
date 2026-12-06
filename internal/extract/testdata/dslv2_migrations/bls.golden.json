@@ -1,0 +1,101 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BLS Series CUUR0000SA0",
+      "markdown": "# BLS Series CUUR0000SA0\n\n- **Status**: `REQUEST_SUCCEEDED`\n- **Series**: `CUUR0000SA0`\n- **Observations**: 2 returned of 2\n\n## Observations\n\n| Series ID | Year | Period | Value | Latest |\n| --- | --- | --- | --- | --- |\n| CUUR0000SA0 | 2026 | October | 337.511 | true |\n| CUUR0000SA0 | 2026 | September | 336.912 | - |",
+      "records": [
+        {
+          "latest": true,
+          "period": "M10",
+          "periodName": "October",
+          "seriesId": "CUUR0000SA0",
+          "source": "bls",
+          "value": "337.511",
+          "year": "2026"
+        },
+        {
+          "period": "M09",
+          "periodName": "September",
+          "seriesId": "CUUR0000SA0",
+          "source": "bls",
+          "value": "336.912",
+          "year": "2026"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-403-waf",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Consumer Price Index — U.S. Bureau of Labor Statistics",
+      "description": "The Consumer Price Index measures the average change over time in prices paid by urban consumers.",
+      "markdown": "# Consumer Price Index — U.S. Bureau of Labor Statistics\n\nThe Consumer Price Index measures the average change over time in prices paid by urban consumers.\n\n| Series | Oct 2026 | Nov 2026 |\n| --- | --- | --- |\n| All items | 337.511 | 338.102 |\n| Food | 341.207 | 341.915 |\n\nThe Consumer Price Index (CPI) is a measure of the average change over time in the prices paid by urban consumers for a market basket of consumer goods and services.\n\nIndexes are available for the U.S. and various geographic areas, and average price data are available for select items.",
+      "links": [
+        "https://www.bls.gov/cpi/"
+      ],
+      "records": [
+        {
+          "source": "bls",
+          "title": "Consumer Price Index — U.S. Bureau of Labor Statistics",
+          "url": "https://www.bls.gov/cpi/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:title-only",
+    "ok": false
+  },
+  {
+    "fixture": "html-page.json",
+    "case": "negative:invalid-api-key",
+    "ok": false
+  }
+]

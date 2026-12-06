@@ -63,6 +63,19 @@ func FormatWave2cEconJSONMode(mode string, raw []byte, params map[string]string,
 	return string(encoded), true
 }
 
+// wave2cEconDSLV2HTMLModes maps the generic gov HTML modes migrated to their adapter's `mode: dsl_v2` htmlRoute
+// (DSL v2 batch 10). The names stay valid so packs and older manifests that still say `uses: legacy/<mode>` keep
+// loading and produce the adapter route's output.
+var wave2cEconDSLV2HTMLModes = map[string]string{
+	"bls_html":               "bls",
+	"bea_html":               "bea",
+	"census_html":            "census",
+	"eia_html":               "eia",
+	"usda_fdc_html":          "usda-nass-fdc",
+	"college_scorecard_html": "college-scorecard",
+	"nces_ipeds_html":        "nces-ipeds",
+}
+
 // IsWave2cEconHTMLMode reports whether mode is handled by the Category K Economy & Statistics HTML extractor.
 func IsWave2cEconHTMLMode(mode string) bool {
 	switch mode {
@@ -162,32 +175,19 @@ func wave2cEconRunHTMLResult(mode string, rawHTML string, baseURL string, extrac
 	if !IsWave2cEconHTMLMode(mode) || rawHTML == "" || strings.IndexByte(rawHTML, '>') < 0 {
 		return nil
 	}
-	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2cEconNegShellOpts) {
-		return nil
-	}
 	if extractorID == "" {
 		extractorID = wave2cEconDefaultExtractorIDForHTMLMode(mode)
 	}
-	switch mode {
-	case "fred_html":
-		return wave2cEconExtractFredHTML(rawHTML, baseURL, extractorID)
-	case "bls_html":
-		return wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, "bls")
-	case "bea_html":
-		return wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, "bea")
-	case "census_html":
-		return wave2cEconExtractCensusHTML(rawHTML, baseURL, extractorID)
-	case "eia_html":
-		return wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, "eia")
-	case "usda_fdc_html":
-		return wave2cEconExtractSpaGuardedHTML(rawHTML, baseURL, extractorID, "usda-fdc")
-	case "college_scorecard_html":
-		return wave2cEconExtractSpaGuardedHTML(rawHTML, baseURL, extractorID, "college-scorecard")
-	case "nces_ipeds_html":
-		return wave2cEconExtractNcesIpedsHTML(rawHTML, baseURL, extractorID)
-	default:
+	if adapterID, ok := wave2cEconDSLV2HTMLModes[mode]; ok {
+		return dispatchLegacyHTMLModeToDSLV2(adapterID, rawHTML, baseURL, nil, extractorID)
+	}
+	if waveCommonHasNegativeShell("", rawHTML, "", baseURL, &wave2cEconNegShellOpts) {
 		return nil
 	}
+	if mode == "fred_html" {
+		return wave2cEconExtractFredHTML(rawHTML, baseURL, extractorID)
+	}
+	return nil
 }
 
 func wave2cEconIntPtr(n int) *int {
@@ -1216,136 +1216,4 @@ func wave2cEconFredObservationsTable(doc *HTMLDoc) string {
 		return ""
 	}
 	return formatDeclarativeGFMTable([]string{"Period", "Value"}, rows)
-}
-
-func wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {
-	doc := ParseHTMLDoc(rawHTML, wave2cEconMaxHTMLBytes)
-	title := wave2cEconPickNonGenericTitle(doc, rawHTML, baseURL)
-	if title == "" || waveCommonIsNegativeTitle(title, &wave2cEconNegShellOpts.Title) {
-		return nil
-	}
-	desc := SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "og:description"), 1000)
-	if desc == "" {
-		desc = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 1000)
-	}
-	var paras []string
-	seen := make(map[string]bool)
-	for _, sel := range []string{"main p, article p", "p"} {
-		for _, p := range doc.Select(sel, 24) {
-			txt := SanitizeSchemaPlainField(p.Text(), 900)
-			if len(txt) < 20 || seen[txt] {
-				continue
-			}
-			seen[txt] = true
-			paras = append(paras, txt)
-			if len(paras) >= 10 {
-				break
-			}
-		}
-		if len(paras) > 0 {
-			break
-		}
-	}
-	var tableMD string
-	if indexFoldASCIIExtract(rawHTML, "<table") >= 0 {
-		tableMD, _ = waveCommonExtractTableBlock(doc, "table", wave2cEconMaxRecords, false)
-	}
-	if desc == "" && len(paras) == 0 && tableMD == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	if tableMD != "" {
-		blocks = append(blocks, tableMD)
-	}
-	if len(paras) > 0 {
-		blocks = append(blocks, strings.Join(paras, "\n\n"))
-	}
-	rec := map[string]any{
-		"source": source,
-		"title":  title,
-		"url":    baseURL,
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       title,
-		Description: desc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records:     []map[string]any{rec},
-		Total:       wave2cEconIntPtr(1),
-		Returned:    wave2cEconIntPtr(1),
-		Truncated:   wave2cEconBoolPtr(false),
-	}
-}
-
-func wave2cEconExtractCensusHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	if res := wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, "census"); res != nil {
-		return res
-	}
-	// Fallback to Schema.org JSON-LD metadata on data.census.gov profile pages
-	var ldName, ldDesc, ldURL string
-	for _, ld := range extractJSONLDObjectsDeclHTML(rawHTML, 16) {
-		if ldName == "" {
-			ldName = wave2cEconFirstNonEmpty(wave2cEconPlain(ld["name"], 240), wave2cEconPlain(ld["headline"], 240))
-		}
-		if ldDesc == "" {
-			ldDesc = wave2cEconPlain(ld["description"], 1000)
-		}
-		if ldURL == "" {
-			ldURL = SanitizeSchemaHTTPSURL(ld["url"], baseURL)
-		}
-	}
-	if ldName == "" || waveCommonIsNegativeTitle(ldName, &wave2cEconNegShellOpts.Title) {
-		return nil
-	}
-	if ldDesc == "" {
-		ldDesc = SanitizeSchemaPlainField(extractMetaContentDeclHTML(rawHTML, "description"), 1000)
-	}
-	if ldDesc == "" && ldURL == "" {
-		return nil
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(ldName)}
-	if ldDesc != "" {
-		blocks = append(blocks, ldDesc)
-	}
-	if ldURL != "" {
-		blocks = append(blocks, "- **URL**: "+ldURL)
-	}
-	return &DeclarativePostFetchResult{
-		ExtractorID: extractorID,
-		Title:       ldName,
-		Description: ldDesc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       []string{baseURL},
-		Records: []map[string]any{{
-			"source": "census",
-			"title":  ldName,
-			"url":    baseURL,
-		}},
-		Total:     wave2cEconIntPtr(1),
-		Returned:  wave2cEconIntPtr(1),
-		Truncated: wave2cEconBoolPtr(false),
-	}
-}
-
-func wave2cEconExtractSpaGuardedHTML(rawHTML, baseURL, extractorID, source string) *DeclarativePostFetchResult {
-	lower := asciiLowerExtractString(rawHTML)
-	if (strings.Contains(lower, "<app-root") || strings.Contains(lower, `id="app"`)) &&
-		!strings.Contains(lower, "<h1") &&
-		!strings.Contains(lower, "<table") &&
-		!strings.Contains(lower, "application/ld+json") {
-		return nil
-	}
-	return wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, source)
-}
-
-func wave2cEconExtractNcesIpedsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
-	uLower := strings.ToLower(baseURL)
-	if strings.Contains(uLower, "/collegenavigator/") || strings.Contains(uLower, "/globallocator/") {
-		return nil
-	}
-	return wave2cEconExtractGenericGovHTML(rawHTML, baseURL, extractorID, "nces-ipeds")
 }

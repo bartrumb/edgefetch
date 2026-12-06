@@ -88,9 +88,11 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// board, NeoGov, Bullhorn, staffing ATS, Manatal, SMB ATS) to dslV2 routes (513 -> 504).
 	// DSL v2 batch 9 (PRIMITIVES-RFC P23-P24) moved the 23 generic gov / portal HTML fallbacks (wave2c science,
 	// health / transport and money modes) to dslV2 htmlRoutes (504 -> 481).
-	// DSL v2 batch 11 (PRIMITIVES-RFC P25-P30) moved usajobs_html to a dslV2 htmlRoute (481 -> 480).
-	if rep1.Summary.DistinctEntryPoints.Total < 479 {
-		t.Fatalf("expected >= 479 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 10 moved the 7 wave2c econ generic gov HTML fallbacks (bls, bea, eia, census, usda-fdc,
+	// college-scorecard, nces-ipeds) to dslV2 htmlRoutes (481 -> 474).
+	// DSL v2 batch 11 (PRIMITIVES-RFC P25-P30) moved usajobs_html to a dslV2 htmlRoute (474 -> 473).
+	if rep1.Summary.DistinctEntryPoints.Total < 473 {
+		t.Fatalf("expected >= 473 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

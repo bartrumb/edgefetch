@@ -156,6 +156,15 @@ var dslV2MigrationGoldenAdapters = []string{
 	"finance/ncua-credit-unions",
 	"finance/fdic-bankfind",
 	"finance/cfpb-complaints",
+	// Batch 10: the wave2c econ generic gov HTML fallback (wave2cEconExtractGenericGovHTML) with its census JSON-LD,
+	// SPA-shell and IPEDS URL guards. usda-nass-fdc is listed above; its new html-page fixture lands in that golden.
+	// These adapters' twin fixtures are pinned too, unchanged.
+	"public-records/bls",
+	"finance/bea",
+	"public-records/eia",
+	"public-records/census",
+	"public-records/college-scorecard",
+	"public-records/nces-ipeds",
 }
 
 type dslV2MigrationGoldenCase struct {

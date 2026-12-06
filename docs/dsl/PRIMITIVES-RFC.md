@@ -895,7 +895,14 @@ emit:
 - **Why:** `dlKv` and many JSON envelopes are flat `label -> value` maps. Before P24 they could not become list items.
 - **Fuzz:** `FuzzDSLObjectEntriesValueField`.
 
-**Migrated with P23–P24:** 23 wave2c generic HTML routes. Science (`airnow`, `noaa-ncei-cdo`, `noaa-tides-currents`, `epa-envirofacts-echo`, `nps`, `openstreetmap`) and health/transport (`cdc-wonder-healthdata`, `cms-data`, `nppes-npi`, `transitland-gtfs`, `hrsa-samhsa-locator`, `bts-transtats`) use P23. Money (`irs-teos`, `fec`, `senate-lda`, `sam-gov`, `grants-gov`, `fpds-sam-contract-awards`, `treasury-fiscal-data`, `fdic-bankfind`, `cfpb-complaints`, `ncua-credit-unions`, `propublica-nonprofits`) uses P24. Legacy mode names stay compiled in and dispatch to the dslV2 routes. The econ generic HTML fallback (7 routes) stays in Go for now.
+**Migrated with P23–P24:** 23 wave2c generic HTML routes. Science (`airnow`, `noaa-ncei-cdo`, `noaa-tides-currents`, `epa-envirofacts-echo`, `nps`, `openstreetmap`) and health/transport (`cdc-wonder-healthdata`, `cms-data`, `nppes-npi`, `transitland-gtfs`, `hrsa-samhsa-locator`, `bts-transtats`) use P23. Money (`irs-teos`, `fec`, `senate-lda`, `sam-gov`, `grants-gov`, `fpds-sam-contract-awards`, `treasury-fiscal-data`, `fdic-bankfind`, `cfpb-complaints`, `ncua-credit-unions`, `propublica-nonprofits`) uses P24. Legacy mode names stay compiled in and dispatch to the dslV2 routes.
+
+**Migrated without a new primitive (batch 10):** the 7 wave2c econ generic HTML routes (`bls`, `bea`, `eia`, `census`, `usda-nass-fdc`, `college-scorecard`, `nces-ipeds`). They reuse P23 for the table and existing steps for the rest:
+
+- **Composite titles:** `regex` replace splits a title on its separators into lines, trims and blanks generic segments, then rejoins the kept lines with " — " (a `when` step keeps the original title when nothing was dropped).
+- **Paragraphs:** two filtered collections (`<main>`/`<article>` paragraphs, then every `<p>`) are chained with `arrayPaths`.
+- **census JSON-LD fallback:** `whenVar` / `unlessVar` sections choose between the generic page and the JSON-LD name, description and URL.
+- **Shell checks:** `probeContains` variants carry the SPA-shell guards, and a `requestUrl` `when` var carries the negative-URL check. The routes do not use `rejectNegativeShell`, because its generic-title check rejects pages titled "Home" or "Welcome", which the legacy title picker skips.
 
 ### P25–P30. Page state and typed element reads: `jsonLd`, `jsObjects`, `fallbackUnlessVars`, `eachVars`, `plainField`, `pathTypes`
 

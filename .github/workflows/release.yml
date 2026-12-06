@@ -49,12 +49,20 @@ jobs:
           cache: 'npm'
           cache-dependency-path: hub/package-lock.json
 
+      # Same split as ci.yml: the wall-clock CPU-budget tests flake when they share the runner with every other
+      # package under -race (v2.8.47's gate failed TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB at
+      # 79ms vs a 75ms budget), so the full suite skips them and a second step runs them alone. Keep the list
+      # identical to ci.yml's CPU_BUDGET_TESTS.
       - name: Run Go vet, staticcheck & race test suite
+        env:
+          CPU_BUDGET_TESTS: '^(TestR9H3Adversarial240KBPerformanceBudget|TestR8RedactEmbeddedURLsLinear1MiBUnder15ms|TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestRound8H8LinearCPUBudgetsUnder40ms|TestWave3CommunityNegativeShellsAndPerfBudget|TestWave3CyclingComponentsM7PerfBudget|TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestWave3CyclingOEMsM7RegressionsAndPerfBudget|TestWave3DevInfraHTMLAndCWSScan|TestWave3DevM7StreamingAndLatencyFixes|TestWave3EduM7CanvasFalsePositiveAndEdlioLatency|TestWave3FinanceM7SECCompanyFactsStreamingLatency|TestWave3GovM7PreemptionsAndLatency|TestWave3JobsM7ParadoxOliviaLatency|TestWave3ResaleM7RegressionsAndPerfBudget|TestWave3SecurityIntelHTMLExtractorsAndFixtures|TestWave3SocialCreatorFixturesGoldenAndNegativeShells|TestWave3StoreAddonsPreemptionAnd2MBPerfBudget|TestM3MultiPassEntitySanitizeMarkdownAndPerf|TestM3Iteration7AmpChainAndCommentHardening|TestR6RobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestRound6YAMLAndSanitizerHardening|TestWave3CyclingComponentsETRTOAndAllNineHTMLExtractors|TestWave3CyclingOEMsFixturesGoldenAndNegative|TestWave3DevInfraJSONAndTextFormatters|TestWave3MediaLyricsFixturesGoldenAndNegativeShells|TestWave3ResaleFixturesGoldenAndNegativeShells|TestWave3ScholarlyHTMLExtractorsAndNegativeGuards|TestWave3SecM7StreamingAndLatencyFixes|TestWave3SecurityIntelJSONAndTextFormatters|TestWave3StoreAddonsNegativeShellsAndLatencyBudget|TestWave3TradeHTMLExtractorsAndGuardrails|TestWave3TradeJSONAndXMLFormatters)$'
         run: |
           go vet ./...
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
           "$(go env GOPATH)/bin/staticcheck" ./...
-          go test -race ./...
+          go test -race -timeout 20m -skip "$CPU_BUDGET_TESTS" ./...
+          go test -v -race -count=1 -run "$CPU_BUDGET_TESTS" ./internal/mcpfed ./internal/politeness ./internal/extract | tee cpu-budget.log
+          test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 33
 
       - name: Run Hub adapter check, unit/E2E tests, type-check & deploy dry-run
         working-directory: hub

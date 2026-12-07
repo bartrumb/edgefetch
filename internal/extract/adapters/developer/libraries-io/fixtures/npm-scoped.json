@@ -1,0 +1,12 @@
+{
+  "adapterId": "libraries-io",
+  "mode": "twin",
+  "inputUrl": "https://libraries.io/npm/@babel/core",
+  "mockPayload": "{\"name\":\"@babel/core\",\"platform\":\"NPM\",\"description\":\"Babel compiler core. Supports <b>JSX</b> & [links](javascript:alert(1)).\",\"normalized_licenses\":[],\"licenses\":\"MIT\",\"latest_stable_release_number\":\"8.0.0-beta.1\",\"latest_release_number\":\"8.0.0-beta.1\",\"versions\":[{\"number\":\"7.26.0\"},{\"number\":\"8.0.0-alpha.12\"},{\"number\":\"7.26.10\"},{\"number\":\"7.9.0\"},{\"number\":\"7.26.10-rc.1\"}],\"latest_stable_release_published_at\":null,\"latest_release_published_at\":\"2026-11-20T08:00:00.123+02:00\",\"stars\":42.9,\"dependent_repos_count\":\"17\",\"dependents_count\":-1,\"homepage\":\"https://babel.dev/docs/en/next/babel-core\",\"repository_url\":\"https://github.com/babel/babel\"}",
+  "expectTitleIncludes": "@babel/core 7.26.10 (NPM)",
+  "expectMarkdownIncludes": [
+    "**Latest Stable**: `7.26.10`",
+    "**License**: MIT",
+    "https://github.com/babel/babel"
+  ]
+}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -86,6 +87,29 @@ func TestDSLV2VersionOrderSchemaAndCompilerAgree(t *testing.T) {
 		m := regexp.MustCompile(`\b` + name + `: (\d+),`).FindSubmatch(src)
 		if m == nil || string(m[1]) != strconv.Itoa(want) {
 			t.Errorf("DSL_V2_VERSION_LIMITS.%s in JS = %q, Go = %d", name, m, want)
+		}
+	}
+}
+
+// TestDSLV2AggregateSchemaAndCompilerAgree pins the JS `max` / `min` types and messages to the Go ones.
+func TestDSLV2AggregateSchemaAndCompilerAgree(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "hub", "scripts", "adapter-schema-and-docs.mjs"))
+	if err != nil {
+		t.Fatalf("read schema generator: %v", err)
+	}
+	types := scalarJSSetEntries(t, src, `export const DSL_V2_AGGREGATE_TYPES = new Set\(\[([^\]]*)\]\)`)
+	goTypes := dsl.AggregateTypes()
+	sort.Strings(goTypes)
+	if got, want := strings.Join(types, ","), strings.Join(goTypes, ","); got != want {
+		t.Errorf("DSL_V2_AGGREGATE_TYPES = %s, Go = %s", got, want)
+	}
+	for name, msg := range map[string]string{
+		"type":     dsl.AggregateErrType,
+		"typeOnly": dsl.AggregateErrTypeOnly,
+		"join":     dsl.AggregateErrJoin,
+	} {
+		if !strings.Contains(string(src), name+": '"+msg+"',") {
+			t.Errorf("DSL_V2_AGGREGATE_ERRORS.%s does not match Go %q", name, msg)
 		}
 	}
 }

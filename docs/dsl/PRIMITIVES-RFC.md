@@ -355,7 +355,7 @@ labels:
 
 > **Implemented** as specified. Reference: [DSL-V2-RFC §3.1.1](../adapters/DSL-V2-RFC.md).
 >
-> - **Consumers:** "first non-empty" also applies to table column `paths` and scalar `recordTypes`. "Whole list" also covers P4 `each`, `lenOf`, and a first step of `count` / `sum`. In `linksVars`, a var that `join`s a fan-out contributes each item as its own link.
+> - **Consumers:** "first non-empty" also applies to table column `paths` and scalar `recordTypes`. "Whole list" also covers P4 `each`, `lenOf`, and a first step of `count` / `sum` (and, since batch 23, `max` / `min`). In `linksVars`, a var that `join`s a fan-out contributes each item as its own link.
 > - **Validation:** both validators check every path-ish field (`path`, `paths`, `lenOf`, `*Path`, `*Paths`) and share one case table.
 > - **Engine:** `*` picks the smallest key without sorting, so no allocation.
 >
@@ -564,7 +564,7 @@ sections:
 > **Not migrated** (each needs more than version ordering):
 >
 > - **deps.dev:** reverse source order, pinning the default version first, and dedupe by version. These need P3 sort by an itemVar plus `reverse` / `pinFirst`.
-> - **Libraries.io, Repology:** multi-shape dispatch, grouping by repository and lookups across sibling arrays.
+> - **Libraries.io, Repology:** multi-shape dispatch, grouping by repository and lookups across sibling arrays. (Libraries.io is migrated in batch 23 with the `max` / `min` list aggregation extension.)
 > - **NuGet registration:** paged leaf fetches.
 > - **Snapcraft, Chocolatey:** channel rank before version.
 >
@@ -1911,14 +1911,60 @@ New classes, all from synthetic inputs:
 A probe of numeric error-key values (`"errorMessages": 1` and similar) matched legacy for igdb and setlist. It found that batch 21's `lastfm_json` route accepts numeric `errorMessages`, `developer-message` or `exception` values, which legacy rejected. This predates batch 22 and is left for a follow-up.
 
 **Not migrated (why 566, not 570).**
-- **`libraries_io_json`** (3 routes) needs a per-row version pick. Each search row chooses the newest stable among that row's `versions[].number`, but P9 sorting exists only on collections; neither `itemVars` nor `each` can sort. Closest primitive: P9 `sort.type: version`. Extension: `sort` / `limit` on an `each` var. Its single-package branch also needs wave2d's same-core pre-release tie-break: bytewise in legacy, tag precedence in P9 (`v8.0.0-alpha.12` vs `8.0.0-beta.1`), which would be a documented class.
+- **`libraries_io_json`** (3 routes) needs a per-row version pick. Each search row chooses the newest stable among that row's `versions[].number`, but P9 sorting exists only on collections; neither `itemVars` nor `each` can sort. Closest primitive: P9 `sort.type: version`. Extension: `sort` / `limit` on an `each` var. Its single-package branch also needs wave2d's same-core pre-release tie-break: bytewise in legacy, tag precedence in P9 (`v8.0.0-alpha.12` vs `8.0.0-beta.1`), which would be a documented class. *Migrated in batch 23 with a `max` / `min` list aggregation (`type: semverCore`) instead of `sort` on `each`, with no documented class; see below.*
 - **`changelog_roadmap_json`** (1 route) uses `normalizeCommunityDate`. That is about 30 Go layouts behind ISO, help-center, ordinal and timezone-abbreviation rewrites. `formatDate.inputLayouts` falls back to the built-in layouts, so it accepts more than legacy. An exact mirror needs regex-gated shapes per layout family.
 - **`vanilla_forums`, `state_legislatures_json`, `hud_user_json`** fan out to two to six sub-formatters each, with HTML-to-Markdown bodies, and are out of scope for one batch.
 - **`deps_dev_json`, `epa_envirofacts_json`, `semantic_scholar_json`** were not attempted. They are 208–290-line multi-endpoint formatters, and the libraries.io finding (per-row sorting) applies to deps.dev's version lists too.
 
+### Batch 23: per-row version pick (`max` / `min` list aggregation, a P9 extension)
+
+> **Implemented** (batch 23). One entry point, 3 twin routes, and one primitive extension. Distinct Go entry points 447 → 446. Combined pure-data routes 566 → 569 of 1,121 (50.49% → 50.76%); CI `--min-pure-data-pct=50.7`.
+
+The recipe is batch 22's: legacy goldens committed first (six new twin fixtures plus seven Go-only negatives), `TestDSLV2MigrationGolden` byte-identical, the `libraries_io_json` mode name still dispatching (now to the spec), a `TestMigratedLegacyModeNamesStayCompiledIn` row, and the legacy formatter deleted in the same batch.
+
+- **`libraries_io_json`** (3 routes, P35 top-level spec). Two variants on existing P3 `fieldTypes` shape dispatch: a root array (`wrapRootArrayAs: items`) is the "Libraries.io Search Results" table, at most 25 named, non-error rows (`limitAfterRequire`, `failIfEmptyRows`); a root object is the package page. The search-row error filter is the wave2d JSON error check written as per-row `when` steps; the page guard is the same check in P10 `defaults`. `wave2dDevFormatLibrariesIOJSON`, `wave2dDevSelectLibrariesIOVersion` and `wave2dDevPickNewestStableVersion` (whose only caller was libraries.io) are deleted from `wave2d_dev.go`. The shared `wave2dDevCompareVersions` / `wave2dDevIsPrerelease` helpers stay for deps.dev, Snapcraft, Chocolatey and Repology.
+
+#### `max` / `min`: list aggregation steps
+
+The version pick reduces a list to one element: the newest stable among `latest_stable_release_number`, `versions[].number` and `latest_release_number`, else the newest of any kind, with the stable `latest_stable_release_number` winning outright. Batch 22 proposed `sort` / `limit` on `each`. A reduction is smaller: it needs no ordering of the list, only its extreme.
+
+**Closest primitives: `count` / `sum` (list aggregations) and P9 (version order).** `max` and `min` are steps in the `count` / `sum` family, reading their list the same way, and their `type` reuses the existing orders (`sort`'s `str` / `num` / `date` and P9 `version`). One order is new: `semverCore`, the order the wave2d formatters used. P9 `sort.type: version` is unchanged.
+
+- **Syntax:** `{op: max, type: T}` / `{op: min, type: T}`; `type` is `str` (default), `num`, `date`, `version` or `semverCore`, and is rejected on any other op.
+- **Input list:**
+  - as a var's first step with `paths`: the raw value (an array, or a `[*]` fan-out kept whole);
+  - as the first step of an `each` var: the element results, after element `steps` (so an element `when` filters, e.g. "stable only") and before any join. `limit` still counts kept results; without it the list is bounded by `MaxAggregateItems` (2,000), not `MaxEachItems`. `join` / `itemWrap` on such a var is rejected;
+  - at a later step: the current value, e.g. the list from `split` or `regex mode: findAll`;
+  - a scalar is a one-element list.
+- **Elements:** scalars, trimmed. Blanks, objects, arrays and `null` are skipped; `num`, `date` and `version` also skip values that do not parse. At most `MaxAggregateItems` elements are read. The result is the chosen element's trimmed text, or `""`. Ties keep the first element.
+- **`semverCore` order:** the core is the text after one optional `v` / `V`, up to the first `-` or `+`, of 1–6 all-digit `.` segments that fit an int64. Parsed cores rank above unparsed ones and compare numerically (a missing segment is 0); then stable ranks above pre-release (`dsl.SemverCorePrereleasePattern()`, the wave2d keyword pattern); then bytewise. It is a total order, so `max` does not depend on element order. It is not P9: it compares tags bytewise (`rc.10` < `rc.2`), treats `2.6.0rc1` as an unparsed stable value, and caps the core at 6 segments. Use it to reproduce output defined by that order; prefer `version` for new specs.
+- **Cost:** each element is parsed once and the reduction is one pass: O(total element bytes).
+- **Validation:** Go `dsl.ValidateAggregateStep` / `ValidateAggregateVar` from `dsl_v2_runtime.go`; hub `validateAggregateStepV2` / `validateAggregateVarV2`, the `type` schema enum and `DSL_V2_AGGREGATE_TYPES` / `DSL_V2_AGGREGATE_ERRORS`. Nine shared cases in `version_validation_cases.json`; `TestDSLV2AggregateSchemaAndCompilerAgree` pins the JS types and messages to the Go constants.
+
+**The route spec** combines `max` with existing steps: the stable candidates are an `each` over `versions` with a `when` / `matches` (not the pre-release pattern) element step, then `max type: semverCore`; `latest_*` values are joined in with `template` + `split`; the pick is `coalesceVars: [stableLatest, bestStable, bestAny]`. Dates use the batch 19 `formatDate isoPassThrough` behind an ISO-prefix regex gate (legacy kept a valid ISO prefix byte for byte, trailing text included). Version, date and URL vars read numbers with the default format, not `raw_scalar`, because legacy rendered `2.0` as `2` (`jsonScalarToString`). `doc.Links` use link-only vars with the bare-origin `/` replace (the batch 16 / P9 convention); records keep URLs as given.
+
+- **Tests:**
+  - `TestEvalAggregate` (every type, ties, skips, scalars), `TestEvalAggregateBound`, `TestSemverCoreParse`, `TestValidateAggregate`, `TestAggregateStepsInSpec` (paths, `[*]`, `each` with an element filter, `split`, the coalesce pick, through `Execute`).
+  - Property: `TestAggregateProperties`, 300 random lists per type: the result is a qualifying input bounding every other, and `str` / `semverCore` results are permutation-invariant (`num` / `date` / `version` up to ties).
+  - Fuzz: `FuzzDSLAggregate`: `semverCore` is antisymmetric, transitive and ties only on equal text, and every type returns an input independent of order (30 s locally, ~390k execs, clean).
+  - Parity with frozen copies of the deleted Go: `TestBatch23SemverCoreMatchesLegacyCompare` (40,000 generated pairs, ≥ 20,000 shape-valid; sign of `CompareSemverCore` equals `wave2dDevCompareVersions`, pre-release flags equal), `TestBatch23AggregateMatchesLegacyPick` (20,000 candidate lists vs `wave2dDevPickNewestStableVersion`), `TestBatch23RouteVersionMatchesLegacySelect` (3,000 pages and search payloads through the route vs `wave2dDevSelectLibrariesIOVersion`). Generated edge cases: `v` / `V` prefixes, 1–8 segments, leading zeros, pre-release and build tags (`-rc.10` vs `-rc.2`, `.beta2`, `_rc1`, `rc1`, `-Final`, `-post1`), non-versions, numeric JSON values (`2.0`, `1e2`), and ties (`v1.2.0` / `1.2.0` / `1.2.0.0`).
+
+**Differential** (throwaway, never committed): 50,000 synthetic payloads (40% search arrays, 60% package pages) through a frozen copy of the legacy formatter and the route: 40,212 accepted by legacy (17,952 with two or more rows), **0 mismatches**, including rejects. The generator mixed every version form above, date forms (RFC 1123, ISO with junk suffixes, impossible days, epoch numbers), unsafe and bare-origin URLs, license strings and arrays, numeric counters, and every wave2d error-key shape.
+
+Differences on input the route cannot produce (its values are plain-field trimmed and pass the version-shape regex first): legacy stripped `v` then `V` before trimming (`vV1.0` parsed; ` v1.0` did not), `semverCore` trims then strips one `v` / `V`. The `each` read of `versions` is capped at 2,000 elements; legacy read all of them.
+
+#### Extension points
+
+- **Other formatters that can now use it** (all call `wave2dDevCompareVersions`):
+  - **`deps_dev_json`**: the chosen version is default → newest non-deprecated stable → newest non-deprecated → newest; that is `coalesceVars` over `each` + `max type: semverCore` with `isDeprecated` / pre-release element filters. Its reverse-order table still needs `reverse` / `pinFirst`.
+  - **`snapcraft_json`**: the chosen channel is the highest risk rank, then the newest version; one `max` per risk rank combined by `coalesceVars`.
+  - **`chocolatey_xml`**: the lead entry is `isLatestVersion`, then stable, then newest; the same coalesce over filtered `max` vars.
+- **Arg-max** (return another field of the winning element, e.g. the date of the newest version) would be a `field` option naming the element sub-path to return. Add it when a route needs it, not before.
+- **More `type`s** go in `aggregateTypes` and `compareAggregateCandidates`, with the hub enum and a shared validation case.
+
 ### Batch 24: transitland REST API, no new primitive
 
-> **Implemented** (batch 24). One entry point, 1 twin route, no primitive change. Distinct Go entry points 447 → 446. Combined pure-data routes 566 → 567 of 1,121 (50.49% → 50.58%); CI `--min-pure-data-pct=50.5`. Batch 23 (libraries.io, P9 version code) is a separate change; this batch avoids its files and does not use the `max` / `min` steps.
+> **Implemented** (batch 24). One entry point, 1 twin route, no primitive change. Distinct Go entry points 446 → 445. Combined pure-data routes 569 → 570 of 1,121 (50.76% → 50.85%); CI `--min-pure-data-pct=50.8`. Developed alongside batch 23 without its `max` / `min` steps, then merged after it.
 
 The recipe is batch 22's: legacy goldens first, then the spec, then the Go deletion and a `TestMigratedLegacyModeNamesStayCompiledIn` row.
 
@@ -1953,13 +1999,13 @@ Two synthetic `static_current` cases (about 26 payloads) belong to the existing 
 
 About 20 payloads hit the batch 22 IGDB class: names that are empty only after entity decoding (`&#8203;`). The DSL row filter counts such a row, so the page takes the list title where legacy kept one row and used its name.
 
-**Not migrated.** Every remaining candidate checked needs a new primitive or the `max` step this batch does not use:
+**Not migrated.** Every remaining candidate checked needs a new primitive (the survey predates batch 23's `max` / `min`, which removes only the USGS total blocker):
 - **`khoros_message`** (2 routes). The list title is `ExtractSlugTitleFromURL(origURL)`: the last path segment that is not a stop word (`api`, `v1`–`v3`, `search`, `all`, …), extension-stripped, hyphen-to-space, else the hostname. Five other wave2a / wave2b formatters share it. This would be a new scalar step (`urlSlugTitle`) with the stop-word list as data, not a variant.
 - **`fediverse_pack_json`** (3 routes) and **`lemmy_json`** (5 routes):
   - Dates use `wave3CommNormalizeDate`, which accepts ASP.NET `/Date(ms±hhmm)/`, ISO prefixes and US slash dates with an optional time. It has the same exact-mirror problem as `changelog_roadmap_json`.
   - Misskey and Lemmy insert raw user Markdown as body sections.
   - Lemmy comment records keep multi-line Markdown (see batch 21).
-- **`usgs_water_json`** (OGC route). The features total is `max(len(features), numberMatched)`, which needs the `max` step. Collection rows also read their first resolvable `links[].href` as the record URL while deduping all hrefs into the document links. A per-row "first non-empty of a fan-out" item var does not exist.
+- **`usgs_water_json`** (OGC route). The features total is `max(len(features), numberMatched)`, which batch 23's `max` step now covers. Collection rows also read their first resolvable `links[].href` as the record URL while deduping all hrefs into the document links. A per-row "first non-empty of a fan-out" item var does not exist.
 - **`fmcsa_safer_json`** (2 routes). Each `content[]` element is its `carrier` object when that is a non-empty object, else the element itself. P6 `unnest` drops elements without the child, so mixed arrays would reorder. This needs an `unnest` option that keeps the parent row when the child is missing (`keepParent: true`). The physical address also keeps inner empty parts (`a, , CA`) under an outer `Trim(", ")`.
 - **`nppes_npi_json`** (2 routes). The primary taxonomy and the practice address are "the first element with `primary: true` (or purpose `LOCATION`), else element 0". Legacy takes all of that element's fields, even empty ones. An item-level coalesce falls back per field instead. This needs a per-item `pick` over a nested array (first match, else index 0).
 - **`medium_xssi_json`** (3 routes) and **`notion_public_site`** (2 routes) were not attempted. The inventory classifier lists parse-json-in-string and a key/value object table as their blockers.

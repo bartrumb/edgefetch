@@ -1763,6 +1763,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			} else {
 				cur = ""
 			}
+
+		case "max", "min":
+			cur = EvalAggregate(cur, st)
 		}
 	}
 	return cur
@@ -1785,13 +1788,32 @@ func convertHTMLScalarToMarkdown(s, origURL string, opts ExecuteOptions) string 
 }
 
 // varKeepsFanOutList reports whether a var consumes a P5 `[*]` fan-out as the whole list: `join`
-// (and `linksVars` over such a var), P4 `each`, and the list aggregations `count` / `sum`.
+// (and `linksVars` over such a var), P4 `each`, and the list aggregations `count`, `sum`, `max` and `min`.
 // Every other var takes the first non-empty fan-out value.
 func varKeepsFanOutList(spec VarSpec) bool {
 	if spec.Join != "" || spec.Each != nil {
 		return true
 	}
-	return len(spec.Steps) > 0 && (spec.Steps[0].Op == "count" || spec.Steps[0].Op == "sum")
+	if len(spec.Steps) == 0 {
+		return false
+	}
+	op := spec.Steps[0].Op
+	return op == "count" || op == "sum" || IsAggregateOp(op)
+}
+
+// varStepsTakeRawValue reports whether the var's first step reads the raw selected path value instead of
+// its formatted string: parseJson, path, count, sum, and max / min without `each` (with `each`, max / min
+// read the element results; see evalEachValue).
+func varStepsTakeRawValue(spec VarSpec) bool {
+	if len(spec.Steps) == 0 {
+		return false
+	}
+	switch op := spec.Steps[0].Op; op {
+	case "parseJson", "count", "sum", "path":
+		return true
+	default:
+		return IsAggregateOp(op) && spec.Each == nil
+	}
 }
 
 // varHasFanOutPath reports whether any of the var's `paths` contains a P5 `[*]` fan-out.
@@ -2269,7 +2291,7 @@ func evalStage2Var(
 				if len(spec.PathTypes) > 0 && !jsonTypeListed(raw, spec.PathTypes) {
 					continue
 				}
-				if len(spec.Steps) > 0 && (spec.Steps[0].Op == "parseJson" || spec.Steps[0].Op == "count" || spec.Steps[0].Op == "sum" || spec.Steps[0].Op == "path") {
+				if varStepsTakeRawValue(spec) {
 					rawSelected = raw
 					hasRawSelected = true
 					break

@@ -43,6 +43,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"smithery_registry_json", "developer/mcp-directories", []string{"default.json", "servers-list.json", "server-detail.json"}, FormatWave2dDevJSONDoc},
 		// DSL v2 batch 16: `formatDate` layout table (epoch auto-detect, range window); both AUR routes share one spec.
 		{"aur_json", "developer/os-package-pack", []string{"aur-info-multi.json", "aur-info-single.json"}, FormatWave2dDevJSONDoc},
+		// DSL v2 batch 23: the three libraries-io twin routes share one spec (search rows or a package page).
+		{"libraries_io_json", "developer/libraries-io", []string{"default.json", "api-search.json", "npm-scoped.json", "pypi-pep440.json", "cargo-versions.json", "hex-ties.json", "search-many.json"}, FormatWave2dDevJSONDoc},
 		// DSL v2 batch 17: both ORCID twin routes (pub.orcid.org record/person and orcid.org) share one spec.
 		{"orcid_json", "research-health/orcid", []string{"record-rich.json", "record-given-family.json", "person-root.json", "id-only.json"}, FormatWave3ScholarlyJSONDoc},
 		// DSL v2 batch 17: the api.spotify.com route (the oEmbed route was already dslV2).

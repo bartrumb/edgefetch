@@ -5,10 +5,10 @@
     "universalEngineAdapters": 160,
     "twinRoutes": {
       "total": 696,
-      "pureData": 418,
-      "pureDataPct": 60.06,
-      "goBacked": 278,
-      "goBackedPct": 39.94
+      "pureData": 421,
+      "pureDataPct": 60.49,
+      "goBacked": 275,
+      "goBackedPct": 39.51
     },
     "htmlRoutes": {
       "total": 425,
@@ -19,24 +19,24 @@
     },
     "combinedRoutes": {
       "total": 1121,
-      "pureData": 566,
-      "pureDataPct": 50.49,
-      "goBacked": 555,
-      "goBackedPct": 49.51
+      "pureData": 569,
+      "pureDataPct": 50.76,
+      "goBacked": 552,
+      "goBackedPct": 49.24
     },
-    "adaptersPureDataOnly": 162,
-    "adaptersPureDataOnlyPct": 32.99,
-    "adaptersWithGoCode": 329,
-    "adaptersWithGoCodePct": 67.01,
+    "adaptersPureDataOnly": 163,
+    "adaptersPureDataOnlyPct": 33.2,
+    "adaptersWithGoCode": 328,
+    "adaptersWithGoCodePct": 66.8,
     "distinctEntryPoints": {
-      "total": 447,
+      "total": 446,
       "htmlMode": 272,
-      "jsonMode": 113,
+      "jsonMode": 112,
       "textMode": 24,
       "commerceMode": 17,
       "universalEngine": 21
     },
-    "uniqueGoExtractorFunctions": 389,
+    "uniqueGoExtractorFunctions": 388,
     "waveGuardHelperTotalCopies": 16,
     "duplicateClusterCounts": {
       "behavioral-family": 39,
@@ -50,8 +50,8 @@
     "expressibility": {
       "alreadyExpressibleEntryPoints": 2,
       "alreadyExpressibleRoutes": 2,
-      "needsPrimitiveEntryPoints": 401,
-      "needsPrimitiveRoutes": 515,
+      "needsPrimitiveEntryPoints": 400,
+      "needsPrimitiveRoutes": 512,
       "needsCodeEntryPoints": 44,
       "needsCodeRoutes": 38,
       "byClassEntryPoints": {
@@ -71,7 +71,7 @@
         "needs-primitive:html-table-kv": 80,
         "needs-primitive:hydration-balanced-json": 48,
         "needs-primitive:kv-object-table": 5,
-        "needs-primitive:multi-shape-dispatch": 95,
+        "needs-primitive:multi-shape-dispatch": 94,
         "needs-primitive:negative-shell-guard": 21,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 9,
@@ -96,7 +96,7 @@
         "needs-primitive:html-table-kv": 81,
         "needs-primitive:hydration-balanced-json": 48,
         "needs-primitive:kv-object-table": 8,
-        "needs-primitive:multi-shape-dispatch": 167,
+        "needs-primitive:multi-shape-dispatch": 164,
         "needs-primitive:negative-shell-guard": 21,
         "needs-primitive:number-format": 1,
         "needs-primitive:parse-json-in-string": 20,
@@ -104,28 +104,28 @@
         "needs-primitive:unit-bytes-duration": 0,
         "needs-primitive:xml-feed-namespaces": 23
       },
-      "needsMigrationEntryPoints": 287,
-      "needsMigrationRoutes": 341,
+      "needsMigrationEntryPoints": 286,
+      "needsMigrationRoutes": 338,
       "needsNewPrimitiveEntryPoints": 116,
       "needsNewPrimitiveRoutes": 176
     },
-    "fixturesTotalFiles": 1025,
-    "fixturesVerifiedCases": 1031
+    "fixturesTotalFiles": 1031,
+    "fixturesVerifiedCases": 1037
   },
   "topMissingPrimitives": [
     {
       "rank": 1,
       "primitive": "multi-shape-dispatch",
       "description": "Conditional branching across multiple payload schemas on one route (e.g. detail object vs search-results array or multi-vendor pack)",
-      "formattersRequiring": 160,
-      "routesRequiring": 248,
+      "formattersRequiring": 159,
+      "routesRequiring": 245,
       "soloUnlockFormatters": 11,
       "soloUnlockRoutes": 18,
       "cumulativeStep": 1,
       "cumulativeUnlockedFormatters": 13,
       "cumulativeUnlockedFormatterPct": 2.91,
-      "cumulativeUnlockedRoutes": 586,
-      "cumulativeUnlockedRoutePct": 52.27,
+      "cumulativeUnlockedRoutes": 589,
+      "cumulativeUnlockedRoutePct": 52.54,
       "exampleEntryPoints": [
         "commerceMode:big_cartel_json",
         "commerceMode:bigcommerce_sitemap",
@@ -143,9 +143,9 @@
       "soloUnlockRoutes": 21,
       "cumulativeStep": 2,
       "cumulativeUnlockedFormatters": 36,
-      "cumulativeUnlockedFormatterPct": 8.05,
-      "cumulativeUnlockedRoutes": 609,
-      "cumulativeUnlockedRoutePct": 54.33,
+      "cumulativeUnlockedFormatterPct": 8.07,
+      "cumulativeUnlockedRoutes": 612,
+      "cumulativeUnlockedRoutePct": 54.59,
       "exampleEntryPoints": [
         "htmlMode:acalog_html",
         "htmlMode:aftership_tracking_html",
@@ -157,13 +157,13 @@
       "rank": 3,
       "primitive": "date-format",
       "description": "Multi-layout date/timestamp parsing and ISO-8601 normalization (RFC1123, M/D/YYYY, compact YYYYMMDD, epoch)",
-      "formattersRequiring": 149,
-      "routesRequiring": 224,
+      "formattersRequiring": 148,
+      "routesRequiring": 221,
       "soloUnlockFormatters": 7,
       "soloUnlockRoutes": 11,
       "cumulativeStep": 3,
-      "cumulativeUnlockedFormatters": 72,
-      "cumulativeUnlockedFormatterPct": 16.11,
+      "cumulativeUnlockedFormatters": 71,
+      "cumulativeUnlockedFormatterPct": 15.92,
       "cumulativeUnlockedRoutes": 671,
       "cumulativeUnlockedRoutePct": 59.86,
       "exampleEntryPoints": [
@@ -182,8 +182,8 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 4,
-      "cumulativeUnlockedFormatters": 93,
-      "cumulativeUnlockedFormatterPct": 20.81,
+      "cumulativeUnlockedFormatters": 92,
+      "cumulativeUnlockedFormatterPct": 20.63,
       "cumulativeUnlockedRoutes": 692,
       "cumulativeUnlockedRoutePct": 61.73,
       "exampleEntryPoints": [
@@ -202,8 +202,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 5,
-      "cumulativeUnlockedFormatters": 110,
-      "cumulativeUnlockedFormatterPct": 24.61,
+      "cumulativeUnlockedFormatters": 109,
+      "cumulativeUnlockedFormatterPct": 24.44,
       "cumulativeUnlockedRoutes": 716,
       "cumulativeUnlockedRoutePct": 63.87,
       "exampleEntryPoints": [
@@ -222,8 +222,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 6,
-      "cumulativeUnlockedFormatters": 151,
-      "cumulativeUnlockedFormatterPct": 33.78,
+      "cumulativeUnlockedFormatters": 150,
+      "cumulativeUnlockedFormatterPct": 33.63,
       "cumulativeUnlockedRoutes": 758,
       "cumulativeUnlockedRoutePct": 67.62,
       "exampleEntryPoints": [
@@ -242,8 +242,8 @@
       "soloUnlockFormatters": 7,
       "soloUnlockRoutes": 8,
       "cumulativeStep": 7,
-      "cumulativeUnlockedFormatters": 183,
-      "cumulativeUnlockedFormatterPct": 40.94,
+      "cumulativeUnlockedFormatters": 182,
+      "cumulativeUnlockedFormatterPct": 40.81,
       "cumulativeUnlockedRoutes": 801,
       "cumulativeUnlockedRoutePct": 71.45,
       "exampleEntryPoints": [
@@ -262,8 +262,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 8,
-      "cumulativeUnlockedFormatters": 210,
-      "cumulativeUnlockedFormatterPct": 46.98,
+      "cumulativeUnlockedFormatters": 209,
+      "cumulativeUnlockedFormatterPct": 46.86,
       "cumulativeUnlockedRoutes": 841,
       "cumulativeUnlockedRoutePct": 75.02,
       "exampleEntryPoints": [
@@ -282,8 +282,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 9,
-      "cumulativeUnlockedFormatters": 238,
-      "cumulativeUnlockedFormatterPct": 53.24,
+      "cumulativeUnlockedFormatters": 237,
+      "cumulativeUnlockedFormatterPct": 53.14,
       "cumulativeUnlockedRoutes": 872,
       "cumulativeUnlockedRoutePct": 77.79,
       "exampleEntryPoints": [
@@ -302,8 +302,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 10,
-      "cumulativeUnlockedFormatters": 255,
-      "cumulativeUnlockedFormatterPct": 57.05,
+      "cumulativeUnlockedFormatters": 254,
+      "cumulativeUnlockedFormatterPct": 56.95,
       "cumulativeUnlockedRoutes": 896,
       "cumulativeUnlockedRoutePct": 79.93,
       "exampleEntryPoints": [
@@ -322,8 +322,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 11,
-      "cumulativeUnlockedFormatters": 275,
-      "cumulativeUnlockedFormatterPct": 61.52,
+      "cumulativeUnlockedFormatters": 274,
+      "cumulativeUnlockedFormatterPct": 61.43,
       "cumulativeUnlockedRoutes": 921,
       "cumulativeUnlockedRoutePct": 82.16,
       "exampleEntryPoints": [
@@ -342,8 +342,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 12,
-      "cumulativeUnlockedFormatters": 312,
-      "cumulativeUnlockedFormatterPct": 69.8,
+      "cumulativeUnlockedFormatters": 311,
+      "cumulativeUnlockedFormatterPct": 69.73,
       "cumulativeUnlockedRoutes": 958,
       "cumulativeUnlockedRoutePct": 85.46,
       "exampleEntryPoints": [
@@ -362,8 +362,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 1,
       "cumulativeStep": 13,
-      "cumulativeUnlockedFormatters": 332,
-      "cumulativeUnlockedFormatterPct": 74.27,
+      "cumulativeUnlockedFormatters": 331,
+      "cumulativeUnlockedFormatterPct": 74.22,
       "cumulativeUnlockedRoutes": 981,
       "cumulativeUnlockedRoutePct": 87.51,
       "exampleEntryPoints": [
@@ -382,8 +382,8 @@
       "soloUnlockFormatters": 1,
       "soloUnlockRoutes": 2,
       "cumulativeStep": 14,
-      "cumulativeUnlockedFormatters": 359,
-      "cumulativeUnlockedFormatterPct": 80.31,
+      "cumulativeUnlockedFormatters": 358,
+      "cumulativeUnlockedFormatterPct": 80.27,
       "cumulativeUnlockedRoutes": 1015,
       "cumulativeUnlockedRoutePct": 90.54,
       "exampleEntryPoints": [
@@ -402,8 +402,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 15,
-      "cumulativeUnlockedFormatters": 369,
-      "cumulativeUnlockedFormatterPct": 82.55,
+      "cumulativeUnlockedFormatters": 368,
+      "cumulativeUnlockedFormatterPct": 82.51,
       "cumulativeUnlockedRoutes": 1037,
       "cumulativeUnlockedRoutePct": 92.51,
       "exampleEntryPoints": [
@@ -422,8 +422,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 16,
-      "cumulativeUnlockedFormatters": 378,
-      "cumulativeUnlockedFormatterPct": 84.56,
+      "cumulativeUnlockedFormatters": 377,
+      "cumulativeUnlockedFormatterPct": 84.53,
       "cumulativeUnlockedRoutes": 1057,
       "cumulativeUnlockedRoutePct": 94.29,
       "exampleEntryPoints": [
@@ -442,8 +442,8 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 3,
       "cumulativeStep": 17,
-      "cumulativeUnlockedFormatters": 386,
-      "cumulativeUnlockedFormatterPct": 86.35,
+      "cumulativeUnlockedFormatters": 385,
+      "cumulativeUnlockedFormatterPct": 86.32,
       "cumulativeUnlockedRoutes": 1066,
       "cumulativeUnlockedRoutePct": 95.09,
       "exampleEntryPoints": [
@@ -462,8 +462,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 18,
-      "cumulativeUnlockedFormatters": 391,
-      "cumulativeUnlockedFormatterPct": 87.47,
+      "cumulativeUnlockedFormatters": 390,
+      "cumulativeUnlockedFormatterPct": 87.44,
       "cumulativeUnlockedRoutes": 1075,
       "cumulativeUnlockedRoutePct": 95.9,
       "exampleEntryPoints": [
@@ -482,8 +482,8 @@
       "soloUnlockFormatters": 0,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 19,
-      "cumulativeUnlockedFormatters": 396,
-      "cumulativeUnlockedFormatterPct": 88.59,
+      "cumulativeUnlockedFormatters": 395,
+      "cumulativeUnlockedFormatterPct": 88.57,
       "cumulativeUnlockedRoutes": 1080,
       "cumulativeUnlockedRoutePct": 96.34,
       "exampleEntryPoints": [
@@ -502,8 +502,8 @@
       "soloUnlockFormatters": 2,
       "soloUnlockRoutes": 0,
       "cumulativeStep": 20,
-      "cumulativeUnlockedFormatters": 402,
-      "cumulativeUnlockedFormatterPct": 89.93,
+      "cumulativeUnlockedFormatters": 401,
+      "cumulativeUnlockedFormatterPct": 89.91,
       "cumulativeUnlockedRoutes": 1082,
       "cumulativeUnlockedRoutePct": 96.52,
       "exampleEntryPoints": [
@@ -1827,17 +1827,16 @@
         "jsonMode:fcc_uls_json",
         "jsonMode:kaggle_json",
         "jsonMode:khoros_message",
-        "jsonMode:libraries_io_json",
         "jsonMode:newsletter_ghost_json",
         "jsonMode:rdap_bootstrap_json",
         "jsonMode:ticketmaster_json",
         "jsonMode:townnews_blox_json",
         "jsonMode:walmart_json"
       ],
-      "adapterCount": 14,
-      "routeCount": 26,
-      "removableFunctions": 14,
-      "differencesSummary": "14 entry points (26 routes) share behavioral signature \"jsonMode:json->title+meta+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
+      "adapterCount": 13,
+      "routeCount": 23,
+      "removableFunctions": 13,
+      "differencesSummary": "13 entry points (23 routes) share behavioral signature \"jsonMode:json->title+meta+bullets+table+links+records\"; expressible via declarative DSL v2 template + per-adapter field/selector mappings",
       "proposedSharedFormatter": {
         "name": "dsl_v2_jsonMode_json_to_title_meta_bullets_table_links_records",
         "params": [
@@ -63952,146 +63951,6 @@
       "uncoveredPrimitives": []
     },
     {
-      "id": "jsonMode:libraries_io_json",
-      "mode": "libraries_io_json",
-      "function": "wave2dDevFormatLibrariesIOJSON",
-      "name": "libraries_io_json (wave2dDevFormatLibrariesIOJSON)",
-      "kind": "jsonMode",
-      "dispatcherChain": [
-        "(DeclarativeTwinMatch).formatJSONBytesTwin",
-        "FormatWave2dDevJSONDoc"
-      ],
-      "file": "internal/extract/wave2d_dev.go",
-      "modeHelpers": [
-        "wave2dDevPickNewestStableVersion",
-        "wave2dDevSelectLibrariesIOVersion"
-      ],
-      "docComment": "",
-      "hasDocComment": false,
-      "adapterCount": 1,
-      "routeCount": 3,
-      "adapters": [
-        {
-          "adapterId": "libraries-io",
-          "category": "developer",
-          "routeIds": [
-            "libraries-io#twin-0",
-            "libraries-io#twin-1",
-            "libraries-io#twin-2"
-          ],
-          "universalEngine": false
-        }
-      ],
-      "calls": [
-        "(lazyRegexp).FindStringSubmatch",
-        "(lazyRegexp).MatchString",
-        "SanitizeSchemaPlainField",
-        "StripInvisibleSchemaChars",
-        "caseInsensitiveFieldM4",
-        "collapseWhitespaceSchemaGo",
-        "decodeBasicEntitiesSchemaGo",
-        "decodeURIEntitiesLinearGo",
-        "escapeBareProtocolRelativeUrlsLinearGo",
-        "escapeDeclMarkdownBrackets",
-        "escapeDeclarativeGFMCell",
-        "formatDeclarativeGFMTable",
-        "hasUnsafeFeedURLCharsGo",
-        "isASCIIWhitespaceByte",
-        "isBackslashEscapedAt",
-        "isSafePublicHTTPSFeedURL",
-        "isSafePublicHostnameGo",
-        "jsonScalarToString",
-        "jsonValueToFloat",
-        "neutralizeAllUnsafeMarkdownLinksLinearGo",
-        "scalarStringOrNumberSchemaGo",
-        "scanDestinationTokenEndAndCheckUnsafeGo",
-        "skipOptionalMdContinuationPrefixGo",
-        "sliceRunesMax",
-        "stripHTMLTagsQuoteAwareSchemaGo",
-        "utf16UnitsLenSchemaGo",
-        "wave2dDevBoolPtr",
-        "wave2dDevCompareVersions",
-        "wave2dDevFirstNonEmpty",
-        "wave2dDevIntPtr",
-        "wave2dDevIsPrerelease",
-        "wave2dDevLooksLikeVersion",
-        "wave2dDevNormalizeDate",
-        "wave2dDevPickNewestStableVersion",
-        "wave2dDevPlain",
-        "wave2dDevSelectLibrariesIOVersion",
-        "wave2dDevStringSlice",
-        "wave2dDevValidHTTPS",
-        "wave2dPlainVersion",
-        "waveCommonCollapseSpace",
-        "waveCommonContainsWordBounded",
-        "waveCommonHasTrailingErrorSep",
-        "waveCommonIsGenericTitle",
-        "waveCommonIsJSONError",
-        "waveCommonIsNegativeTitle",
-        "waveCommonMatchISODatePrefix",
-        "waveCommonMatchesHelpCenterTitle"
-      ],
-      "inputsRead": {
-        "jsonPathsOrKeys": [
-          "dependent_repos_count",
-          "dependents_count",
-          "description",
-          "homepage",
-          "latest_release_number",
-          "latest_release_published_at",
-          "latest_stable_release_number",
-          "latest_stable_release_published_at",
-          "license",
-          "licenses",
-          "name",
-          "normalized_licenses",
-          "number",
-          "package_manager_url",
-          "platform",
-          "publishedAt",
-          "repositoryUrl",
-          "repository_url",
-          "stars",
-          "url",
-          "version",
-          "versions"
-        ],
-        "cssSelectorsOrTags": [],
-        "jsonLdTypes": [],
-        "hydrationMarkers": []
-      },
-      "outputShape": {
-        "hasTitle": true,
-        "hasBullets": true,
-        "hasTable": true,
-        "hasSections": false,
-        "hasLinks": true,
-        "hasStructuredRecords": true,
-        "hasMetadataFields": true,
-        "fixtureVerified": true,
-        "inputKind": "json"
-      },
-      "fixtures": [
-        {
-          "file": "internal/extract/adapters/developer/libraries-io/fixtures/default.json",
-          "adapterId": "libraries-io",
-          "caseIndex": 0,
-          "caseName": "primary",
-          "mode": "twin",
-          "url": "https://libraries.io/api/npm/express"
-        }
-      ],
-      "astNormalizedHash": "433cfb1d42e0d30375f030847a5625bcd4c502660badfd5a67e8bb6d11f91a3d",
-      "behavioralSignature": "jsonMode:json->title+meta+bullets+table+links+records",
-      "expressibility": "needs-primitive:multi-shape-dispatch",
-      "missingPrimitives": [
-        "date-format",
-        "multi-shape-dispatch"
-      ],
-      "migrationStatus": "needs-migration",
-      "uncoveredPrimitives": []
-    },
-    {
       "id": "jsonMode:loc_gov_json",
       "mode": "loc_gov_json",
       "function": "wave2cIpFormatLocOrChroniclingSlim",
@@ -78908,6 +78767,16 @@
       "htmlRoutes": 0,
       "modes": [
         "json_dsl"
+      ],
+      "universalEngine": false
+    },
+    {
+      "adapterId": "libraries-io",
+      "category": "developer",
+      "twinRoutes": 3,
+      "htmlRoutes": 0,
+      "modes": [
+        "dsl_v2"
       ],
       "universalEngine": false
     },

@@ -152,6 +152,9 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 	case "aur_json":
 		// DSL v2 batch 16: `formatDate` layout table (epoch s/ms auto-detect, 2000..2100 window) and `urlEncode` path.
 		return formatAdapterDSLV2HostRouteJSON("os-package-pack", "aur.archlinux.org", payload, origURL)
+	case "libraries_io_json":
+		// DSL v2 batch 23: P9 `max` / `min` list aggregation (`type: semverCore`) picks the newest stable version.
+		return formatAdapterDSLV2CompanionJSON("libraries-io", payload, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
@@ -163,8 +166,6 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 	switch mode {
 	case "deps_dev_json":
 		doc, handled = wave2dDevFormatDepsDevJSON(parsed, origURL)
-	case "libraries_io_json":
-		doc, handled = wave2dDevFormatLibrariesIOJSON(parsed, origURL)
 	case "snapcraft_json":
 		doc, handled = wave2dDevFormatSnapcraftJSON(parsed, origURL)
 	case "repology_json":
@@ -463,29 +464,6 @@ func wave2dDevCompareVersions(a, b string) int {
 		return -1
 	}
 	return strings.Compare(a, b)
-}
-
-func wave2dDevPickNewestStableVersion(versions []string) string {
-	bestStable := ""
-	bestAny := ""
-	for _, raw := range versions {
-		v := SanitizeSchemaPlainField(raw, 64)
-		if !wave2dDevLooksLikeVersion(v) {
-			continue
-		}
-		if bestAny == "" || wave2dDevCompareVersions(v, bestAny) > 0 {
-			bestAny = v
-		}
-		if !wave2dDevIsPrerelease(v) {
-			if bestStable == "" || wave2dDevCompareVersions(v, bestStable) > 0 {
-				bestStable = v
-			}
-		}
-	}
-	if bestStable != "" {
-		return bestStable
-	}
-	return bestAny
 }
 
 func wave2dDevHTMLFragmentToPlain(frag string, maxLen int) string {
@@ -827,209 +805,6 @@ func wave2dDevRunDepsDevHTML(rawHTML, baseURL, extractorID string) *DeclarativeP
 		Returned:    wave2dDevIntPtr(1),
 		Truncated:   wave2dDevBoolPtr(false),
 	}
-}
-
-// ── #170 Libraries.io JSON ──────────────────────────────────────────────────────────────────────
-
-func wave2dDevFormatLibrariesIOJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if arr, isArr := parsed.([]any); isArr {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		for _, el := range arr {
-			if len(recs) >= wave2dDevMaxRecords {
-				break
-			}
-			m, okM := el.(map[string]any)
-			if !okM || waveCommonIsJSONError(m, &wave2dDevJSONErrorOpts) {
-				continue
-			}
-			name := wave2dDevPlain(m["name"], 160)
-			platform := wave2dDevPlain(m["platform"], 48)
-			if name == "" {
-				continue
-			}
-			ver := wave2dDevSelectLibrariesIOVersion(m)
-			pubAt := wave2dDevNormalizeDate(wave2dDevFirstNonEmpty(
-				wave2dDevPlain(m["latest_stable_release_published_at"], 48),
-				wave2dDevPlain(m["latest_release_published_at"], 48),
-			))
-			pkgURL := wave2dDevValidHTTPS(wave2dDevFirstNonEmpty(wave2dDevPlain(m["package_manager_url"], 400), wave2dDevPlain(m["repository_url"], 400), wave2dDevPlain(m["homepage"], 400)))
-			if pkgURL != "" {
-				links = append(links, pkgURL)
-			}
-			rec := map[string]any{
-				"source":   "libraries-io",
-				"name":     name,
-				"platform": platform,
-			}
-			if ver != "" {
-				rec["version"] = ver
-			}
-			if pubAt != "" {
-				rec["publishedAt"] = pubAt
-			}
-			if pkgURL != "" {
-				rec["url"] = pkgURL
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{name, wave2dDevFirstNonEmpty(platform, "-"), wave2dDevFirstNonEmpty(ver, "-"), wave2dDevFirstNonEmpty(pubAt, "-")})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		total := len(arr)
-		truncated := total > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:     "Libraries.io Search Results",
-			Markdown:  "# Libraries.io Search Results\n\n" + formatDeclarativeGFMTable([]string{"Package", "Platform", "Latest Stable", "Published"}, rows),
-			Links:     links,
-			Records:   recs,
-			Total:     wave2dDevIntPtr(total),
-			Returned:  wave2dDevIntPtr(len(recs)),
-			Truncated: wave2dDevBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
-		return nil, false
-	}
-	name := wave2dDevPlain(obj["name"], 160)
-	platform := wave2dDevPlain(obj["platform"], 48)
-	if name == "" {
-		return nil, false
-	}
-	ver := wave2dDevSelectLibrariesIOVersion(obj)
-	desc := wave2dDevPlain(obj["description"], 800)
-	licenses := wave2dDevPlain(obj["normalized_licenses"], 160)
-	if licenses == "" {
-		licenses = strings.Join(wave2dDevStringSlice(obj["normalized_licenses"], 6), ", ")
-	}
-	if licenses == "" {
-		licenses = wave2dDevPlain(obj["licenses"], 160)
-	}
-	homepage := wave2dDevValidHTTPS(wave2dDevPlain(obj["homepage"], 400))
-	repoURL := wave2dDevValidHTTPS(wave2dDevPlain(obj["repository_url"], 400))
-	pubAt := wave2dDevNormalizeDate(wave2dDevFirstNonEmpty(
-		wave2dDevPlain(obj["latest_stable_release_published_at"], 48),
-		wave2dDevPlain(obj["latest_release_published_at"], 48),
-	))
-
-	title := name
-	if ver != "" {
-		title += " " + ver
-	}
-	if platform != "" {
-		title += " (" + platform + ")"
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if platform != "" {
-		bullets = append(bullets, "- **Platform**: `"+platform+"`")
-	}
-	if ver != "" {
-		bullets = append(bullets, "- **Latest Stable**: `"+ver+"`")
-	}
-	if pubAt != "" {
-		bullets = append(bullets, "- **Published**: "+pubAt)
-	}
-	if licenses != "" {
-		bullets = append(bullets, "- **License**: "+escapeDeclMarkdownBrackets(licenses))
-	}
-	if stars, okS := jsonValueToFloat(obj["stars"]); okS && stars >= 0 {
-		bullets = append(bullets, "- **Stars**: "+strconv.Itoa(int(stars)))
-	}
-	if depRepos, okDR := jsonValueToFloat(obj["dependent_repos_count"]); okDR && depRepos >= 0 {
-		bullets = append(bullets, "- **Dependent Repos**: "+strconv.Itoa(int(depRepos)))
-	}
-	if deps, okDP := jsonValueToFloat(obj["dependents_count"]); okDP && deps >= 0 {
-		bullets = append(bullets, "- **Dependents**: "+strconv.Itoa(int(deps)))
-	}
-	if homepage != "" {
-		bullets = append(bullets, "- **Homepage**: "+homepage)
-	}
-	if repoURL != "" {
-		bullets = append(bullets, "- **Repository**: "+repoURL)
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-
-	rec := map[string]any{
-		"source":   "libraries-io",
-		"name":     name,
-		"platform": platform,
-	}
-	if ver != "" {
-		rec["version"] = ver
-	}
-	if pubAt != "" {
-		rec["publishedAt"] = pubAt
-	}
-	if licenses != "" {
-		rec["license"] = licenses
-	}
-	if homepage != "" {
-		rec["homepage"] = homepage
-	}
-	if repoURL != "" {
-		rec["repositoryUrl"] = repoURL
-	}
-	var links []string
-	if homepage != "" {
-		links = append(links, homepage)
-	}
-	if repoURL != "" {
-		links = append(links, repoURL)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(desc, 300),
-		PublishedTime: pubAt,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave2dDevIntPtr(1),
-		Returned:      wave2dDevIntPtr(1),
-		Truncated:     wave2dDevBoolPtr(false),
-	}, true
-}
-
-func wave2dDevSelectLibrariesIOVersion(obj map[string]any) string {
-	stable := wave2dPlainVersion(obj["latest_stable_release_number"])
-	if stable != "" && !wave2dDevIsPrerelease(stable) {
-		return stable
-	}
-	var cands []string
-	if stable != "" {
-		cands = append(cands, stable)
-	}
-	if vers, okV := obj["versions"].([]any); okV {
-		for _, el := range vers {
-			if vm, okVM := el.(map[string]any); okVM {
-				if num := wave2dPlainVersion(vm["number"]); num != "" {
-					cands = append(cands, num)
-				}
-			}
-		}
-	}
-	if latest := wave2dPlainVersion(obj["latest_release_number"]); latest != "" {
-		cands = append(cands, latest)
-	}
-	return wave2dDevPickNewestStableVersion(cands)
 }
 
 // ── #171 docs.rs SSR HTML ───────────────────────────────────────────────────────────────────────

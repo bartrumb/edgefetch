@@ -180,6 +180,8 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"staffing_ats_json", "jobs/staffing-ats-pack", []string{"ceipal-root-array.json", "crelate-api.json", "jobdiva-nested.json"}, FormatWave3JobsPublicJSONDoc},
 		{"manatal_jobs_json", "jobs/smb-ats-full", []string{"default.json", "manatal-board-no-org.json", "manatal-board-slug.json", "manatal-detail.json"}, legacyJSONModeViaTwinForTest},
 		{"smb_ats_json", "jobs/smb-ats-full", []string{"freshteam-json.json", "zoho-json.json"}, FormatWave3JobsPublicJSONDoc},
+		// DSL v2 batch 24: transitland REST API route (first dslV2 route of transitland-gtfs).
+		{"transitland_json", "public-records/transitland-gtfs", []string{"api-routes.json", "api-stops-single.json", "api-feeds-many.json", "api-agencies.json", "api-feed-versions.json", "api-operators.json"}, FormatWave2cHealthTransportJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

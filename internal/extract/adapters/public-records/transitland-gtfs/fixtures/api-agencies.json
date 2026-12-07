@@ -1,0 +1,12 @@
+{
+  "adapterId": "transitland-gtfs",
+  "mode": "twin",
+  "inputUrl": "https://transit.land/api/v2/rest/agencies?search=muni",
+  "expectedFetchUrl": "https://transit.land/api/v2/rest/agencies?search=muni",
+  "mockPayload": "{\"feeds\":{\"onestop_id\":\"ignored\"},\"operators\":null,\"agencies\":[{\"agency_name\":\"San Francisco Municipal Transportation Agency\",\"onestop_id\":\"o-9q8y-sfmta\",\"id\":11},{\"agency_name\":\"AC Transit\",\"id\":\"12\"}]}",
+  "expectTitleIncludes": "Transitland Agencies",
+  "expectMarkdownIncludes": [
+    "o-9q8y-sfmta",
+    "AC Transit"
+  ]
+}

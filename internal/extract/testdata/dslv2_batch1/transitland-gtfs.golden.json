@@ -1,5 +1,396 @@
 [
   {
+    "fixture": "api-agencies.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Transitland Agencies",
+      "markdown": "# Transitland Agencies\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| o-9q8y-sfmta | San Francisco Municipal Transportation Agency | agencies |\n| 12 | AC Transit | agencies |",
+      "records": [
+        {
+          "kind": "agencies",
+          "name": "San Francisco Municipal Transportation Agency",
+          "onestopId": "o-9q8y-sfmta",
+          "source": "transitland-gtfs"
+        },
+        {
+          "kind": "agencies",
+          "name": "AC Transit",
+          "onestopId": "12",
+          "source": "transitland-gtfs"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-feed-versions.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Transitland Feed_versions",
+      "markdown": "# Transitland Feed_versions\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| e535eb2b3b2d7d0e3a1c1b2e9f7a2d6c5b4a3f21 | e535eb2b3b2d7d0e3a1c1b2e9f7a2d6c5b4a3f21 | feed_versions |\n| 0b2a | Fall 2024 x | gtfs |",
+      "records": [
+        {
+          "kind": "feed_versions",
+          "name": "e535eb2b3b2d7d0e3a1c1b2e9f7a2d6c5b4a3f21",
+          "onestopId": "e535eb2b3b2d7d0e3a1c1b2e9f7a2d6c5b4a3f21",
+          "source": "transitland-gtfs"
+        },
+        {
+          "kind": "feed_versions",
+          "name": "Fall 2024 x",
+          "onestopId": "0b2a",
+          "source": "transitland-gtfs",
+          "spec": "gtfs"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-feeds-many.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Transitland Feeds",
+      "markdown": "# Transitland Feeds\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| f-9q9-op0 | Operator 0 | gtfs |\n| f-9q9-op1 | Operator 1 | feeds |\n| f-9q9-op2 | Operator 2 | gtfs |\n| f-9q9 op/3 | Operator 3 | feeds |\n| f-9q9-op4 | Operator 4 | gtfs |\n| f-9q9-op5 | Operator 5 | feeds |\n| f-9q9-op6 | Operator 6 | gtfs |\n| f-9q9-op7 | Operator 7 | feeds |\n| f-9q9-op8 | Operator 8 | gtfs |\n| f-9q9-op9 | Operator 9 | feeds |\n| f-9q9-op10 | Operator 10 | gtfs |\n| f-9q9-op11 | Operator 11 | feeds |\n| f-9q9-op12 | Operator 12 | gtfs |\n| f-9q9-op13 | Operator 13 | feeds |\n| f-9q9-op14 | Operator 14 | gtfs |\n| f-9q9-op15 | Operator 15 | feeds |\n| f-9q9-op16 | Operator 16 | gtfs |\n| f-9q9-op17 | Operator 17 | feeds |\n| f-9q9-op18 | Operator 18 | gtfs |\n| f-9q9-op19 | Operator 19 | feeds |\n| f-9q9-op20 | Operator 20 | gtfs |\n| f-9q9-op21 | Operator 21 | feeds |\n| f-9q9-op22 | Operator 22 | gtfs |\n| f-9q9-op23 | Operator 23 | feeds |\n| f-9q9-op24 | Operator 24 | gtfs |",
+      "links": [
+        "https://www.transit.land/data/feeds/f-9q9-op0",
+        "https://feeds.example.org/op0.zip",
+        "https://www.transit.land/data/feeds/f-9q9-op1",
+        "https://www.transit.land/data/feeds/f-9q9-op2",
+        "https://www.transit.land/data/feeds/f-9q9%20op%2F3",
+        "https://feeds.example.org/op3.zip",
+        "https://www.transit.land/data/feeds/f-9q9-op4",
+        "https://www.transit.land/data/feeds/f-9q9-op5",
+        "https://www.transit.land/data/feeds/f-9q9-op6",
+        "https://feeds.example.org/op6.zip",
+        "https://www.transit.land/data/feeds/f-9q9-op7",
+        "https://www.transit.land/data/feeds/f-9q9-op8",
+        "https://www.transit.land/data/feeds/f-9q9-op9",
+        "https://feeds.example.org/op9.zip",
+        "https://www.transit.land/data/feeds/f-9q9-op10",
+        "https://www.transit.land/data/feeds/f-9q9-op11",
+        "https://www.transit.land/data/feeds/f-9q9-op12",
+        "https://feeds.example.org/op12.zip",
+        "https://www.transit.land/data/feeds/f-9q9-op13",
+        "https://www.transit.land/data/feeds/f-9q9-op14",
+        "https://www.transit.land/data/feeds/f-9q9-op15",
+        "https://feeds.example.org/op15.zip",
+        "https://www.transit.land/data/feeds/f-9q9-op16",
+        "https://www.transit.land/data/feeds/f-9q9-op17",
+        "https://www.transit.land/data/feeds/f-9q9-op18",
+        "https://feeds.example.org/op18.zip",
+        "https://www.transit.land/data/feeds/f-9q9-op19",
+        "https://www.transit.land/data/feeds/f-9q9-op20",
+        "https://www.transit.land/data/feeds/f-9q9-op21",
+        "https://feeds.example.org/op21.zip",
+        "https://www.transit.land/data/feeds/f-9q9-op22",
+        "https://www.transit.land/data/feeds/f-9q9-op23",
+        "https://www.transit.land/data/feeds/f-9q9-op24",
+        "https://feeds.example.org/op24.zip"
+      ],
+      "records": [
+        {
+          "kind": "feeds",
+          "name": "Operator 0",
+          "onestopId": "f-9q9-op0",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "staticCurrentUrl": "https://feeds.example.org/op0.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op0"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 1",
+          "onestopId": "f-9q9-op1",
+          "source": "transitland-gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op1"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 2",
+          "onestopId": "f-9q9-op2",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op2"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 3",
+          "onestopId": "f-9q9 op/3",
+          "source": "transitland-gtfs",
+          "staticCurrentUrl": "https://feeds.example.org/op3.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9%20op%2F3"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 4",
+          "onestopId": "f-9q9-op4",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op4"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 5",
+          "onestopId": "f-9q9-op5",
+          "source": "transitland-gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op5"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 6",
+          "onestopId": "f-9q9-op6",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "staticCurrentUrl": "https://feeds.example.org/op6.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op6"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 7",
+          "onestopId": "f-9q9-op7",
+          "source": "transitland-gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op7"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 8",
+          "onestopId": "f-9q9-op8",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op8"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 9",
+          "onestopId": "f-9q9-op9",
+          "source": "transitland-gtfs",
+          "staticCurrentUrl": "https://feeds.example.org/op9.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op9"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 10",
+          "onestopId": "f-9q9-op10",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op10"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 11",
+          "onestopId": "f-9q9-op11",
+          "source": "transitland-gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op11"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 12",
+          "onestopId": "f-9q9-op12",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "staticCurrentUrl": "https://feeds.example.org/op12.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op12"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 13",
+          "onestopId": "f-9q9-op13",
+          "source": "transitland-gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op13"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 14",
+          "onestopId": "f-9q9-op14",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op14"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 15",
+          "onestopId": "f-9q9-op15",
+          "source": "transitland-gtfs",
+          "staticCurrentUrl": "https://feeds.example.org/op15.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op15"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 16",
+          "onestopId": "f-9q9-op16",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op16"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 17",
+          "onestopId": "f-9q9-op17",
+          "source": "transitland-gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op17"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 18",
+          "onestopId": "f-9q9-op18",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "staticCurrentUrl": "https://feeds.example.org/op18.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op18"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 19",
+          "onestopId": "f-9q9-op19",
+          "source": "transitland-gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op19"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 20",
+          "onestopId": "f-9q9-op20",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op20"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 21",
+          "onestopId": "f-9q9-op21",
+          "source": "transitland-gtfs",
+          "staticCurrentUrl": "https://feeds.example.org/op21.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op21"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 22",
+          "onestopId": "f-9q9-op22",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op22"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 23",
+          "onestopId": "f-9q9-op23",
+          "source": "transitland-gtfs",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op23"
+        },
+        {
+          "kind": "feeds",
+          "name": "Operator 24",
+          "onestopId": "f-9q9-op24",
+          "source": "transitland-gtfs",
+          "spec": "gtfs",
+          "staticCurrentUrl": "https://feeds.example.org/op24.zip",
+          "url": "https://www.transit.land/data/feeds/f-9q9-op24"
+        }
+      ],
+      "total": 28,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "api-operators.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bay Area Rapid Transit",
+      "markdown": "# Bay Area Rapid Transit\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| o-9q9-bart | Bay Area Rapid Transit | operators |",
+      "records": [
+        {
+          "kind": "operators",
+          "name": "Bay Area Rapid Transit",
+          "onestopId": "o-9q9-bart",
+          "source": "transitland-gtfs"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-routes.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Transitland Routes",
+      "markdown": "# Transitland Routes\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| r-9q9-yellow | Antioch \\| SFO Yellow | routes |\n| 4242 | RD | routes |\n| abc123def | abc123def | gtfs |\n| r-9q9-blue | Blue \u0026 Green | routes |",
+      "links": [
+        "https://example.org/blue.zip"
+      ],
+      "records": [
+        {
+          "kind": "routes",
+          "name": "Antioch | SFO Yellow",
+          "onestopId": "r-9q9-yellow",
+          "source": "transitland-gtfs"
+        },
+        {
+          "kind": "routes",
+          "name": "RD",
+          "onestopId": "4242",
+          "source": "transitland-gtfs"
+        },
+        {
+          "kind": "routes",
+          "name": "abc123def",
+          "onestopId": "abc123def",
+          "source": "transitland-gtfs",
+          "spec": "gtfs"
+        },
+        {
+          "kind": "routes",
+          "name": "Blue \u0026 Green",
+          "onestopId": "r-9q9-blue",
+          "source": "transitland-gtfs",
+          "staticCurrentUrl": "https://example.org/blue.zip"
+        }
+      ],
+      "total": 7,
+      "returned": 4,
+      "truncated": true,
+      "nextCursor": "4"
+    }
+  },
+  {
+    "fixture": "api-stops-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Embarcadero Station",
+      "markdown": "# Embarcadero Station\n\n| ID | Name | Spec / Kind |\n| --- | --- | --- |\n| s-9q8yz-embarcadero | Embarcadero Station | gtfs-stop |\n\n- **Static GTFS**: https://transit.land/feeds/embarcadero.zip",
+      "links": [
+        "https://transit.land/feeds/embarcadero.zip"
+      ],
+      "records": [
+        {
+          "kind": "stops",
+          "name": "Embarcadero Station",
+          "onestopId": "s-9q8yz-embarcadero",
+          "source": "transitland-gtfs",
+          "spec": "gtfs-stop",
+          "staticCurrentUrl": "https://transit.land/feeds/embarcadero.zip"
+        }
+      ],
+      "total": 3,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

@@ -80,6 +80,45 @@ func TestLazySpecErrorsMatchSpecUnmarshal(t *testing.T) {
 	}
 }
 
+// TestLazySpecAsAuthored pins the validate_manifest hand-back form: the copy marshals the recorded JSON (P10
+// `defaults` kept, not merged into each variant), decodes to the same spec as the original, and leaves the original
+// marshalling the decoded form. Nil and pinned specs are returned unchanged.
+func TestLazySpecAsAuthored(t *testing.T) {
+	raw := []byte(`{"dsl":2,"defaults":{"source":{"kind":"json"},"vars":{"t":{"paths":["t"]}},"emit":{"titleTemplate":"{t} shared default title"}},` +
+		`"variants":[{"when":{"hasPath":"a"},"extract":{"vars":{"k":{"literal":"a"}}}},{"when":{"hasPath":"b"},"extract":{"vars":{"k":{"literal":"b"}}}},` +
+		`{"when":{"hasPath":"c"},"extract":{"vars":{"k":{"literal":"c"}}}}]}`)
+	l := decodeLazy(t, raw)
+	if err := l.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	a := l.AsAuthored()
+	gotAuthored, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(gotAuthored, raw) {
+		t.Fatalf("AsAuthored must marshal the recorded JSON:\n got %s\nwant %s", gotAuthored, raw)
+	}
+	decoded, err := json.Marshal(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(decoded, []byte(`"defaults"`)) || bytes.Count(decoded, []byte("shared default title")) != 3 {
+		t.Fatalf("the original must keep marshalling the decoded spec with defaults merged into each variant: %s", decoded)
+	}
+	if !reflect.DeepEqual(decodeLazy(t, gotAuthored).Spec(), l.Spec()) {
+		t.Fatal("the authored JSON must decode to the same spec")
+	}
+	var nilSpec *LazySpec
+	if nilSpec.AsAuthored() != nil {
+		t.Fatal("nil must stay nil")
+	}
+	p := NewLazySpec(Spec{DSL: 2, Source: SourceSpec{Kind: "text"}})
+	if p.AsAuthored() != p {
+		t.Fatal("a pinned spec has no recorded JSON and must be returned unchanged")
+	}
+}
+
 func TestLazySpecNilAndPinned(t *testing.T) {
 	var l *LazySpec
 	if s, err := l.Get(); s != nil || err != nil {

@@ -129,6 +129,9 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 		return formatAdapterDSLV2HostRouteJSON("medlineplus", "connect.medlineplus.gov", []byte(trimmed), origURL)
 	case "cms_data_json":
 		return formatAdapterDSLV2CompanionJSON("cms-data", []byte(trimmed), origURL)
+	case "transitland_json":
+		// transitland-gtfs: the REST API route (first dslV2 route) comes before the www feed-page route (DSL v2 batch 24).
+		return formatAdapterDSLV2CompanionJSON("transitland-gtfs", []byte(trimmed), origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
@@ -147,8 +150,6 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 		doc, handled = wave2cHTFormatFMCSASaferJSON(parsed, origURL)
 	case "bts_transtats_json":
 		doc, handled = wave2cHTFormatSocrataHealthTransportJSON(parsed, "bts-transtats", "BTS Open Data", origURL)
-	case "transitland_json":
-		doc, handled = wave2cHTFormatTransitlandJSON(parsed, origURL)
 	case "fueleconomy_json":
 		doc, handled = wave2cHTFormatFuelEconomyJSON(parsed, origURL)
 	}
@@ -1555,108 +1556,6 @@ func wave2cHTFormatFMCSASaferJSON(parsed any, origURL string) (*DeclarativeForma
 		Returned:  wave2cHTIntPtr(len(recs)),
 		Truncated: wave2cHTBoolPtr(false),
 	}, true
-}
-
-// ── #118 Transitland v2 REST JSON ────────────────────────────────────────────────────────────────
-
-func wave2cHTFormatTransitlandJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
-		return nil, false
-	}
-
-	for _, key := range []string{"feeds", "operators", "routes", "stops", "agencies", "feed_versions"} {
-		arr, okArr := obj[key].([]any)
-		if !okArr {
-			continue
-		}
-		if len(arr) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		for _, item := range arr {
-			if len(recs) >= wave2cHTMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			onestop := wave2cHTFirstNonEmpty(
-				wave2cHTPlain(m["onestop_id"], 96),
-				wave2cHTPlain(m["sha1"], 64),
-				wave2cHTPlain(m["id"], 64),
-			)
-			name := wave2cHTFirstNonEmpty(
-				wave2cHTPlain(m["name"], 200),
-				wave2cHTPlain(m["route_long_name"], 200),
-				wave2cHTPlain(m["route_short_name"], 64),
-				wave2cHTPlain(m["stop_name"], 200),
-				wave2cHTPlain(m["agency_name"], 200),
-				onestop,
-			)
-			if name == "" {
-				continue
-			}
-			spec := wave2cHTPlain(m["spec"], 32)
-			rec := map[string]any{
-				"source": "transitland-gtfs",
-				"kind":   key,
-				"name":   name,
-			}
-			if onestop != "" {
-				rec["onestopId"] = onestop
-				if key == "feeds" {
-					u := "https://www.transit.land/data/feeds/" + url.PathEscape(onestop)
-					rec["url"] = u
-					links = append(links, u)
-				}
-			}
-			if spec != "" {
-				rec["spec"] = spec
-			}
-			if urlsMap, okU := m["urls"].(map[string]any); okU {
-				if stat := SanitizeSchemaHTTPSURL(urlsMap["static_current"], origURL); stat != "" {
-					rec["staticCurrentUrl"] = stat
-					links = append(links, stat)
-				}
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{wave2cHTFirstNonEmpty(onestop, "-"), name, wave2cHTFirstNonEmpty(spec, key)})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		title := "Transitland " + strings.ToUpper(key[:1]) + key[1:]
-		if len(recs) == 1 {
-			if n0, _ := recs[0]["name"].(string); n0 != "" {
-				title = n0
-			}
-		}
-		truncated := len(arr) > len(recs)
-		markdown := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"ID", "Name", "Spec / Kind"}, rows)
-		if len(recs) == 1 {
-			if statURL, _ := recs[0]["staticCurrentUrl"].(string); statURL != "" {
-				markdown += "\n\n- **Static GTFS**: " + statURL
-			}
-		}
-		doc := &DeclarativeFormattedDoc{
-			Title:     title,
-			Markdown:  markdown,
-			Links:     links,
-			Records:   recs,
-			Total:     wave2cHTIntPtr(len(arr)),
-			Returned:  wave2cHTIntPtr(len(recs)),
-			Truncated: wave2cHTBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-	return nil, false
 }
 
 // ── #119 EPA FuelEconomy.gov JSON & XML ──────────────────────────────────────────────────────────

@@ -1,0 +1,11 @@
+{
+  "adapterId": "transitland-gtfs",
+  "mode": "twin",
+  "inputUrl": "https://transit.land/api/v2/rest/operators/o-9q9-bart",
+  "expectedFetchUrl": "https://transit.land/api/v2/rest/operators/o-9q9-bart",
+  "mockPayload": "{\"operators\":[{\"onestop_id\":\"o-9q9-bart\",\"name\":\"Bay Area Rapid Transit\",\"urls\":{\"static_current\":\"http://www.bart.gov/gtfs.zip\"}}]}",
+  "expectTitleIncludes": "Bay Area Rapid Transit",
+  "expectMarkdownIncludes": [
+    "o-9q9-bart"
+  ]
+}

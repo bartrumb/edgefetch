@@ -1,10 +1,12 @@
 package extract
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -152,8 +154,51 @@ func TestSharedRouteDSLV2AsAuthoredRoundTrips(t *testing.T) {
 			t.Fatalf("route %d does not inherit after the round trip", i)
 		}
 	}
-	if single, _ := ParseDeclarativeManifest(sharedSpecCapManifest(1, 1, "L", "B", false)); SharedRouteDSLV2AsAuthored(single) != single {
-		t.Fatal("a manifest without a shared spec must be returned as is")
+	if SharedRouteDSLV2AsAuthored(nil) != nil {
+		t.Fatal("nil manifest must stay nil")
+	}
+}
+
+// TestSharedRouteDSLV2AsAuthoredKeepsRouteDefaults pins the batch 24 hand-back for route-level specs: `defaults` stay
+// one block instead of one merged copy per variant, the hand-back re-parses to the same resolved spec on every route,
+// and the validated manifest keeps marshalling the decoded (merged) form that pack signing relies on.
+func TestSharedRouteDSLV2AsAuthoredKeepsRouteDefaults(t *testing.T) {
+	m, err := ParseDeclarativeManifest(sharedSpecCapManifest(2, 6, strings.Repeat("Label", 40), "B", false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authored, err := json.Marshal(SharedRouteDSLV2AsAuthored(m))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(authored)*2 > len(resolved) {
+		t.Fatalf("route-level hand-back is %d bytes, resolved %d: defaults are still merged into every variant", len(authored), len(resolved))
+	}
+	if !bytes.Contains(authored, []byte(`"defaults"`)) || bytes.Contains(resolved, []byte(`"defaults"`)) {
+		t.Fatal("the hand-back must keep `defaults` as authored, and the validated manifest must keep the merged form")
+	}
+	again, err := ParseDeclarativeManifest(authored)
+	if err != nil {
+		t.Fatalf("hand-back does not validate: %v", err)
+	}
+	if len(again.Routes) != len(m.Routes) {
+		t.Fatalf("route count %d != %d", len(again.Routes), len(m.Routes))
+	}
+	for i := range m.Routes {
+		if !reflect.DeepEqual(again.Routes[i].DSLV2.Spec(), m.Routes[i].DSLV2.Spec()) {
+			t.Fatalf("route %d resolves to a different spec after the round trip", i)
+		}
+	}
+	reencoded, err := json.Marshal(again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(reencoded, resolved) {
+		t.Fatal("re-parsing the hand-back must marshal back to the validated manifest's decoded form")
 	}
 }
 

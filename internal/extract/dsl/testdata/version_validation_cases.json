@@ -797,5 +797,309 @@
         }
       }
     }
+  },
+  {
+    "name": "max every aggregate type",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "vars": {
+        "v": {
+          "paths": [
+            "versions"
+          ],
+          "steps": [
+            {
+              "op": "max",
+              "type": "semverCore"
+            }
+          ]
+        },
+        "a": {
+          "paths": [
+            "n"
+          ],
+          "steps": [
+            {
+              "op": "max",
+              "type": "num"
+            }
+          ]
+        },
+        "b": {
+          "paths": [
+            "d"
+          ],
+          "steps": [
+            {
+              "op": "min",
+              "type": "date"
+            }
+          ]
+        },
+        "c": {
+          "paths": [
+            "s"
+          ],
+          "steps": [
+            {
+              "op": "min",
+              "type": "str"
+            }
+          ]
+        },
+        "e": {
+          "paths": [
+            "x"
+          ],
+          "steps": [
+            {
+              "op": "max",
+              "type": "version"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "{v}"
+      }
+    }
+  },
+  {
+    "name": "max without type",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "vars": {
+        "v": {
+          "paths": [
+            "versions"
+          ],
+          "steps": [
+            {
+              "op": "max"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "{v}"
+      }
+    }
+  },
+  {
+    "name": "max after split",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "vars": {
+        "v": {
+          "template": "{a}\n{b}",
+          "steps": [
+            {
+              "op": "split",
+              "sep": "\n"
+            },
+            {
+              "op": "max",
+              "type": "semverCore"
+            }
+          ]
+        },
+        "a": {
+          "paths": [
+            "a"
+          ]
+        },
+        "b": {
+          "paths": [
+            "b"
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "{v}"
+      }
+    }
+  },
+  {
+    "name": "max over each",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "vars": {
+        "v": {
+          "paths": [
+            "versions"
+          ],
+          "each": {
+            "paths": [
+              "number"
+            ]
+          },
+          "steps": [
+            {
+              "op": "max",
+              "type": "semverCore"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "{v}"
+      }
+    }
+  },
+  {
+    "name": "max unknown type",
+    "valid": false,
+    "error": "steps[0].type must be one of str, num, date, version, semverCore",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "vars": {
+        "v": {
+          "paths": [
+            "versions"
+          ],
+          "steps": [
+            {
+              "op": "max",
+              "type": "semver"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "{v}"
+      }
+    }
+  },
+  {
+    "name": "min bool type",
+    "valid": false,
+    "error": "steps[0].type must be one of str, num, date, version, semverCore",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "vars": {
+        "v": {
+          "paths": [
+            "versions"
+          ],
+          "steps": [
+            {
+              "op": "min",
+              "type": "bool"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "{v}"
+      }
+    }
+  },
+  {
+    "name": "type on a non-aggregate step",
+    "valid": false,
+    "error": "steps[1].type is only valid on max and min",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "vars": {
+        "v": {
+          "paths": [
+            "versions"
+          ],
+          "steps": [
+            {
+              "op": "max"
+            },
+            {
+              "op": "trim",
+              "type": "str"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "{v}"
+      }
+    }
+  },
+  {
+    "name": "max first step with join",
+    "valid": false,
+    "error": "a var whose first step is max or min cannot set join or itemWrap",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "vars": {
+        "v": {
+          "paths": [
+            "versions"
+          ],
+          "each": {
+            "paths": [
+              "number"
+            ]
+          },
+          "join": ", ",
+          "steps": [
+            {
+              "op": "max",
+              "type": "version"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "{v}"
+      }
+    }
+  },
+  {
+    "name": "min first step with itemWrap",
+    "valid": false,
+    "error": "a var whose first step is max or min cannot set join or itemWrap",
+    "spec": {
+      "source": {
+        "kind": "json"
+      },
+      "vars": {
+        "v": {
+          "paths": [
+            "versions"
+          ],
+          "each": {
+            "paths": [
+              "number"
+            ]
+          },
+          "itemWrap": "`",
+          "steps": [
+            {
+              "op": "min"
+            }
+          ]
+        }
+      },
+      "emit": {
+        "titleTemplate": "{v}"
+      }
+    }
   }
 ]

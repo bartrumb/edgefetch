@@ -1,0 +1,11 @@
+{
+  "adapterId": "libraries-io",
+  "mode": "twin",
+  "inputUrl": "https://libraries.io/hex/phoenix",
+  "expectedFetchUrl": "https://libraries.io/api/hex/phoenix",
+  "mockPayload": "{\"name\":\"phoenix\",\"platform\":\"Hex\",\"latest_stable_release_number\":\"v1.2.0-beta\",\"versions\":[{\"number\":\"v1.2\"},{\"number\":\"1.2.0\"},{\"number\":\"v1.2.0\"},{\"number\":\"1.2.0.0\"},{\"number\":\"1.2.0.0.0.0.1\"}],\"latest_release_number\":\"v1.2.0-beta\",\"latest_release_published_at\":\"2026-05-06T07:08:09\"}",
+  "expectTitleIncludes": "phoenix v1.2.0 (Hex)",
+  "expectMarkdownIncludes": [
+    "**Platform**: `Hex`"
+  ]
+}

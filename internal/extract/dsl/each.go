@@ -102,9 +102,16 @@ func evalEachValue(raw any, spec VarSpec, outer func(string) string, origURL str
 	}
 	opts.eachDepth++
 
+	// PRIMITIVES-RFC P9 list aggregation: a first `max` / `min` step reduces the kept results to one, so the
+	// list is bounded by MaxAggregateItems rather than the join cap MaxEachItems.
+	agg := eachAggregateStep(spec)
+	maxItems := MaxEachItems
+	if agg != nil {
+		maxItems = MaxAggregateItems
+	}
 	lim := spec.Limit
-	if lim <= 0 || lim > MaxEachItems {
-		lim = MaxEachItems
+	if lim <= 0 || lim > maxItems {
+		lim = maxItems
 	}
 	var seen map[string]bool
 	if spec.Dedupe != nil {
@@ -152,6 +159,11 @@ func evalEachValue(raw any, spec VarSpec, outer func(string) string, origURL str
 	}
 	if len(items) == 0 {
 		return "", false
+	}
+	if agg != nil {
+		// The var's steps run next and apply the same step to this one value. A chosen element always
+		// qualifies under its own type, so that second pass returns it unchanged.
+		return EvalAggregate(items, *agg), false
 	}
 	sep := spec.Join
 	if sep == "" {

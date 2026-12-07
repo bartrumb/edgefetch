@@ -130,13 +130,13 @@ EdgeFetch was built with coding agents and hardened across 8 adversarial securit
 
 Full architectural breakdown & trade-offs (including when *not* to use EdgeFetch): **[docs/COMPARISON.md](docs/COMPARISON.md)** · FAQ: **[docs/LAUNCH-FAQ.md](docs/LAUNCH-FAQ.md)**
 
-| Dimension | **EdgeFetch (`v2.7.7`)** | **Firecrawl (Self-Hosted)** | **Firecrawl / Tavily (Cloud)** | **Crawl4AI** | **Jina Reader** |
+| Dimension | **EdgeFetch** | **Firecrawl (Self-Hosted)** | **Firecrawl / Tavily (Cloud)** | **Crawl4AI** | **Jina Reader** |
 |---|---|---|---|---|---|
 | **License** | **Open-source worker, SDKs, and adapters (`MIT`), fair-source hub (`FSL-1.1`, `MIT` after two years)** | AGPL-3.0 (core) | Proprietary SaaS | Apache-2.0 (+ attribution) | Apache-2.0 |
-| **Minimum Self-Hosted Stack** | **1 `~8 MB` Go binary** (`edgefetch --mode=hub`) *or* **1 Pure-Go container** (`/data`, zero Node.js, no Redis or Postgres) | Docker Compose + Redis + PostgreSQL + RabbitMQ + Playwright (`2–4 GB+` RAM) | Cloud API key | Python 3.10+ + Playwright (`600 MB–1.5 GB` RAM) | Node.js + Puppeteer |
+| **Minimum Self-Hosted Stack** | **1 static Go binary** (`~9 MB` download, `~23 MB` unpacked) (`edgefetch --mode=hub`) *or* **1 Pure-Go container** (`/data`, zero Node.js, no Redis or Postgres) | Docker Compose + Redis + PostgreSQL + RabbitMQ + Playwright (`2–4 GB+` RAM) | Cloud API key | Python 3.10+ + Playwright (`600 MB–1.5 GB` RAM) | Node.js + Puppeteer |
 | **Worker Supply Chain** | **`1` Go module (`github.com/coder/websocket`, `0` transitive deps)** | Dozens of npm + OS packages | Vendor SaaS | 40+ PyPI packages | Dozens of npm packages |
 | **Outbound Home/Edge Workers (`WSS`)** | **Yes — dials your own Hub with `0` open inbound ports** | Needs inbound ports, VPN, or proxy service | Managed proxy credits | Single-host or DIY queue | No |
-| **Local `stdio` MCP (`edgefetch mcp`)** | **Yes — `~8 MB` binary, `0` background telemetry, uses installed OS Chrome/Edge/Brave if needed** | `npx` + cloud key or full Docker stack | Cloud API key required | Python + Playwright setup | Cloud URL or Node server |
+| **Local `stdio` MCP (`edgefetch mcp`)** | **Yes — single static binary, `0` background telemetry, uses installed OS Chrome/Edge/Brave if needed** | `npx` + cloud key or full Docker stack | Cloud API key required | Python + Playwright setup | Cloud URL or Node server |
 | **SSRF & Browser Subresource Guard** | **Dial-time `RejectNonPublicPeer` + loopback `CONNECT` `SSRFProxy` (`MAP * ~NOTFOUND`)** | Application URL blocklist | Vendor-managed | Optional / app-level | App-level |
 | **Anti-Bot / CAPTCHA Policy** | **Enforces `robots.txt` on every hop; stops on first challenge** | Paid cloud stealth/proxy escalation | Vendor-managed | Optional stealth plugins | Headless fallback |
 | **Typical Cost (50k scrapes + 5k searches / mo)¹** | **`$0 – $5 / mo`** (Cloudflare Hibernating DO + own worker + SearXNG) | `$25 – $80+ / mo` (VPS + proxy GBs) | `$49 – $130+ / mo` | `$10 – $40+ / mo` (VPS + proxies) | Credit-metered |

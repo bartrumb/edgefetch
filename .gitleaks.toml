@@ -55,7 +55,7 @@ paths = [
   '''^bench/compare/search/published/[^/]+/verdicts\.csv$''',
 ]
 regexes = [
-  '''[?&]dockey=''',
+  '''(?i)bdockey=[A-Za-z0-9._%-]+''',
 ]
 
 [[allowlists]]

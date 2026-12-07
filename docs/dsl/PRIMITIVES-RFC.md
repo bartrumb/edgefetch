@@ -1916,6 +1916,54 @@ A probe of numeric error-key values (`"errorMessages": 1` and similar) matched l
 - **`vanilla_forums`, `state_legislatures_json`, `hud_user_json`** fan out to two to six sub-formatters each, with HTML-to-Markdown bodies, and are out of scope for one batch.
 - **`deps_dev_json`, `epa_envirofacts_json`, `semantic_scholar_json`** were not attempted. They are 208–290-line multi-endpoint formatters, and the libraries.io finding (per-row sorting) applies to deps.dev's version lists too.
 
+### Batch 24: transitland REST API, no new primitive
+
+> **Implemented** (batch 24). One entry point, 1 twin route, no primitive change. Distinct Go entry points 447 → 446. Combined pure-data routes 566 → 567 of 1,121 (50.49% → 50.58%); CI `--min-pure-data-pct=50.5`. Batch 23 (libraries.io, P9 version code) is a separate change; this batch avoids its files and does not use the `max` / `min` steps.
+
+The recipe is batch 22's: legacy goldens first, then the spec, then the Go deletion and a `TestMigratedLegacyModeNamesStayCompiledIn` row.
+
+- **`transitland_json`** (1 route: the `transit.land` `/api/v2/rest/` route inherits a P35 top-level spec; the existing www feed-page route keeps its own `dslV2`).
+  - **Defaults (P10):**
+    - the wave2c guard (`rejectJsonError` plus the `Errors` key and the status fail words);
+    - a `named` collection over `tlRows` whose filter keeps rows with a visible name, onestop id, sha1 or id;
+    - the single-row title vars;
+    - the table section (25 rows, `limitAfterRequire`, `failIfEmptyRows`);
+    - the `Static GTFS` line.
+  - **Six first-match variants** (`feeds`, `operators`, `routes`, `stops`, `agencies`, `feed_versions`), one per payload array. Each sets that array as `tlRows`, the `kind` text, the list title, and offset pagination on that array.
+  - Exactly one named row titles the page with its name; otherwise the page gets the list title.
+  - The `transitland_json` mode name stays compiled in and dispatches through `formatAdapterDSLV2CompanionJSON("transitland-gtfs", …)`, because the API route is the adapter's first `dslV2` route. `wave2cHTFormatTransitlandJSON` is deleted from `wave2c_health_transport.go`.
+- **Goldens:** six new fixtures (one per payload array, including a single stop with nine Go-only negative cases) next to the existing three. All nine are byte-identical.
+- **`validate_manifest` hands specs back as authored** (no spec-language change).
+  - The hub's full-bundle `validate_manifest_set` request was 4,153,054 bytes on main, 41 KB under the 4 MiB WASM input budget. With this spec it was 4,213,791 bytes, and R8-H7-2 in `telemetry-openapi-traces` failed.
+  - Cause: decoding a spec merges P10 `defaults` into every `variants[].extract`, and `validate_manifest` re-encoded the decoded spec. So the 10 KB six-variant spec came back as 62 KB.
+  - Fix: `dsl.LazySpec.AsAuthored` gives a copy that marshals its recorded JSON. `SharedRouteDSLV2AsAuthored`, the `validate_manifest` reply, now applies it to the top-level, route and HTML-route specs. Decoding resolves the same `defaults`, so the round trip is exact (`TestSharedRouteDSLV2AsAuthoredKeepsRouteDefaults`, `TestLazySpecAsAuthored`).
+  - Every other encoder keeps the decoded form, notably pack signing: re-encoding raw bytes there changes `internal/packverify` cross-language vectors. This also shrinks the hand-back of every existing defaults-plus-variants spec, which restores headroom under the budget.
+- **Spec-writing finding:** plain vars must not set `format: raw_scalar`. The default `ScalarToString` already equals legacy `jsonScalarToString` (`3.0` → `3`, `1e3` → `1000`). `raw_scalar` keeps the source spelling and differed from legacy on every non-integer number.
+
+**Differential** (throwaway, never committed). 21,000 payloads over three API URLs; 11,336 identical. The rest fall in the accepted classes:
+- stricter `javascript:` dropping, including 69 whole-title clears where the only row's name is a script URL;
+- unsafe-character and protocol-relative URL drops;
+- host / port canonicalization;
+- kept `&gt;` entities;
+- the `](` neutralizer.
+
+Two synthetic `static_current` cases (about 26 payloads) belong to the existing `resolveUrl` behaviour, which the www route of this adapter already has:
+- a backslash-led relative value (`\escaped\`) resolves to a percent-encoded path, where legacy dropped it;
+- a zero-width space inside a relative value is percent-encoded, where legacy stripped it.
+
+About 20 payloads hit the batch 22 IGDB class: names that are empty only after entity decoding (`&#8203;`). The DSL row filter counts such a row, so the page takes the list title where legacy kept one row and used its name.
+
+**Not migrated.** Every remaining candidate checked needs a new primitive or the `max` step this batch does not use:
+- **`khoros_message`** (2 routes). The list title is `ExtractSlugTitleFromURL(origURL)`: the last path segment that is not a stop word (`api`, `v1`–`v3`, `search`, `all`, …), extension-stripped, hyphen-to-space, else the hostname. Five other wave2a / wave2b formatters share it. This would be a new scalar step (`urlSlugTitle`) with the stop-word list as data, not a variant.
+- **`fediverse_pack_json`** (3 routes) and **`lemmy_json`** (5 routes):
+  - Dates use `wave3CommNormalizeDate`, which accepts ASP.NET `/Date(ms±hhmm)/`, ISO prefixes and US slash dates with an optional time. It has the same exact-mirror problem as `changelog_roadmap_json`.
+  - Misskey and Lemmy insert raw user Markdown as body sections.
+  - Lemmy comment records keep multi-line Markdown (see batch 21).
+- **`usgs_water_json`** (OGC route). The features total is `max(len(features), numberMatched)`, which needs the `max` step. Collection rows also read their first resolvable `links[].href` as the record URL while deduping all hrefs into the document links. A per-row "first non-empty of a fan-out" item var does not exist.
+- **`fmcsa_safer_json`** (2 routes). Each `content[]` element is its `carrier` object when that is a non-empty object, else the element itself. P6 `unnest` drops elements without the child, so mixed arrays would reorder. This needs an `unnest` option that keeps the parent row when the child is missing (`keepParent: true`). The physical address also keeps inner empty parts (`a, , CA`) under an outer `Trim(", ")`.
+- **`nppes_npi_json`** (2 routes). The primary taxonomy and the practice address are "the first element with `primary: true` (or purpose `LOCATION`), else element 0". Legacy takes all of that element's fields, even empty ones. An item-level coalesce falls back per field instead. This needs a per-item `pick` over a nested array (first match, else index 0).
+- **`medium_xssi_json`** (3 routes) and **`notion_public_site`** (2 routes) were not attempted. The inventory classifier lists parse-json-in-string and a key/value object table as their blockers.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

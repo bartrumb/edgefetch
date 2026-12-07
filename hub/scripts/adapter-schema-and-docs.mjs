@@ -215,7 +215,7 @@ export const DSL_V2_STEP_OPS = new Set([
   'truncate', 'case', 'slugToTitle', 'trim', 'stripTags', 'stripLeadingH1', 'demoteH1', 'htmlToMd',
   'coalesce', 'lookup', 'when', 'boolMap',
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
-  'count', 'sum',
+  'count', 'sum', 'max', 'min',
   'regex', 'math', 'joinNonEmpty', 'urlEncode', 'urlDecode',
   'checkDigit', 'sanitizeUntrusted', 'plainField', 'toInt',
 ]);
@@ -371,6 +371,34 @@ export const DSL_V2_VERSION_LIMITS = Object.freeze({
   maxVersionTagParts: 16,
   maxSortKeys: 8,
 });
+
+// PRIMITIVES-RFC P9 extension (DSL v2 batch 23): `max` / `min` list aggregation. Mirrors
+// `internal/extract/dsl/aggregate.go` (`AggregateTypes`, `ValidateAggregateStep`, `ValidateAggregateVar`); the
+// messages are shared through `version_validation_cases.json`.
+export const DSL_V2_AGGREGATE_TYPES = new Set(['str', 'num', 'date', 'version', 'semverCore']);
+export const DSL_V2_AGGREGATE_ERRORS = Object.freeze({
+  type: 'type must be one of str, num, date, version, semverCore',
+  typeOnly: 'type is only valid on max and min',
+  join: 'a var whose first step is max or min cannot set join or itemWrap',
+});
+
+// Returns "" when the step's `type` option is valid, else the message dsl.ValidateAggregateStep returns.
+export function validateAggregateStepV2(st) {
+  const isAgg = st?.op === 'max' || st?.op === 'min';
+  const t = st?.type;
+  if (!isAgg) return t !== undefined && t !== '' ? DSL_V2_AGGREGATE_ERRORS.typeOnly : '';
+  if (t === undefined || t === '' || DSL_V2_AGGREGATE_TYPES.has(t)) return '';
+  return DSL_V2_AGGREGATE_ERRORS.type;
+}
+
+// Returns "" unless the var's first step aggregates its list and the var also sets join or itemWrap.
+export function validateAggregateVarV2(v) {
+  const op = Array.isArray(v?.steps) ? v.steps[0]?.op : undefined;
+  if ((op === 'max' || op === 'min') && ((v.join ?? '') !== '' || (v.itemWrap ?? '') !== '')) {
+    return DSL_V2_AGGREGATE_ERRORS.join;
+  }
+  return '';
+}
 
 // Returns "" when the `sort` list is valid, else the message dsl.ValidateSortKeys returns.
 export function validateSortKeysV2(keys) {
@@ -1181,7 +1209,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'values', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
     'date', 'currency', 'number', 'bytes', 'duration', 'unit',
     'pattern', 'mode', 'group', 'fn', 'args', 'decimals',
-    'scheme', 'normalize', 'dedupe', 'maxMatches', 'noImages',
+    'scheme', 'normalize', 'dedupe', 'maxMatches', 'noImages', 'type',
   ]),
   dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid', 'layouts', 'min', 'max']),
   currencyFormat: new Set([
@@ -2510,6 +2538,8 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   }
   const pathTypesErr = validatePathTypesV2(v);
   if (pathTypesErr) throw new Error(`${ctxPath}.${pathTypesErr}`);
+  const aggregateVarErr = validateAggregateVarV2(v);
+  if (aggregateVarErr) throw new Error(`${ctxPath}: ${aggregateVarErr}`);
   if (v.regexSplit !== undefined && v.regexSplit !== null && typeof v.regexSplit === 'object') {
     assertKeysFn(v.regexSplit, DSL_V2_SCHEMA_KEYS.regexSplit, `${ctxPath}.regexSplit`);
   }
@@ -2577,6 +2607,8 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
       const sanitizeReason = validateTextSanitizeStepV2(st);
       if (sanitizeReason) throw new Error(`${sPath}.${sanitizeReason}`);
       validateDslV2ScalarStep(st, sPath);
+      const aggregateReason = validateAggregateStepV2(st);
+      if (aggregateReason) throw new Error(`${sPath}.${aggregateReason}`);
       if (st.map !== undefined && Object.keys(st.map).length > 256) {
         throw new Error(`${sPath}.map: exceeds MaxLookupEntries (256)`);
       }
@@ -4295,6 +4327,7 @@ export function generateAdapterSchemaObject({
                 group: { type: 'integer', minimum: 0, maximum: 9 },
                 dedupe: { type: 'boolean', description: 'regex findAll: drop repeated matches (after case).' },
                 maxMatches: { type: 'integer', minimum: 0, maximum: DSL_V2_REGEX_FIND_ALL_MAX, description: 'regex findAll: raw matches scanned (default 4096).' },
+                type: { type: 'string', enum: [...DSL_V2_AGGREGATE_TYPES], description: 'max/min: element order (str|num|date|version|semverCore; default str).' },
                 fn: { type: 'string', enum: [...DSL_V2_MATH_FNS] },
                 args: { type: 'array', maxItems: DSL_V2_SCALAR_LIMITS.mathArgs, items: { type: 'string', maxLength: DSL_V2_SCALAR_LIMITS.argBytes } },
                 decimals: { type: 'integer', minimum: 0, maximum: DSL_V2_SCALAR_LIMITS.mathDecimals },

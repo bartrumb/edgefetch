@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import {
+  DSL_V2_AGGREGATE_TYPES,
   DSL_V2_CONDITION_OPS,
   DSL_V2_SCHEMA_KEYS,
   DSL_V2_SORT_TYPES,
+  DSL_V2_STEP_OPS,
   DSL_V2_VERSION_LIMITS,
   validateDslV2Spec,
   validatePaginationV2,
@@ -14,7 +16,8 @@ import {
 
 // The same case table drives TestDSLV2VersionOrderValidation in Go, so the manifest compiler and the Go runtime
 // validator must accept and reject exactly the same PRIMITIVES-RFC P9 specs (`sort` keys incl. `type: version`,
-// collection `scalarRows`, the `prerelease` condition op and `pagination.totalOnly`), with the same message.
+// collection `scalarRows`, the `prerelease` condition op, `pagination.totalOnly` and the `max` / `min` steps),
+// with the same message.
 const hubRoot = resolve(process.env.EDGEFETCH_HUB_ROOT || process.cwd());
 const dslDir = resolve(hubRoot, '..', 'internal', 'extract', 'dsl');
 const casesPath = resolve(dslDir, 'testdata', 'version_validation_cases.json');
@@ -41,6 +44,10 @@ test('version-order case table is present and the new keys are registered', () =
   assert.ok(DSL_V2_SORT_TYPES.has('version'));
   assert.ok(DSL_V2_SCHEMA_KEYS.collection.has('scalarRows'));
   assert.ok(DSL_V2_SCHEMA_KEYS.pagination.has('totalOnly'));
+  // P9 extension (batch 23): `max` / `min` list aggregation with a `type` order.
+  assert.ok(DSL_V2_STEP_OPS.has('max') && DSL_V2_STEP_OPS.has('min'));
+  assert.ok(DSL_V2_SCHEMA_KEYS.step.has('type'));
+  assert.deepEqual([...DSL_V2_AGGREGATE_TYPES], ['str', 'num', 'date', 'version', 'semverCore']);
 });
 
 test('version-order limits match the Go constants', () => {

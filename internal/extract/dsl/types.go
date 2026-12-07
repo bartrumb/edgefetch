@@ -658,7 +658,8 @@ type StepSpec struct {
 	//   "regex", "math", "joinNonEmpty", "urlEncode", "urlDecode" (PRIMITIVES-RFC P2, ops_scalar.go),
 	//   "checkDigit" (PRIMITIVES-RFC P8, ops_scalar.go),
 	//   "sanitizeUntrusted" (PRIMITIVES-RFC P17, ops_scalar.go),
-	//   "toInt" (PRIMITIVES-RFC P34, int_coerce.go)
+	//   "toInt" (PRIMITIVES-RFC P34, int_coerce.go),
+	//   "max", "min" (PRIMITIVES-RFC P9 list aggregation, aggregate.go)
 	Op string `json:"op"`
 
 	// Path / parseJson options:
@@ -717,6 +718,10 @@ type StepSpec struct {
 	// dropped, as the legacy plain-text job formatters do). `plainField` runs SanitizerHooks.SanitizePlainField with
 	// MaxChars (1..MaxPlainFieldChars) as the cap.
 	NoImages bool `json:"noImages,omitempty"`
+
+	// PRIMITIVES-RFC P9 list aggregation (aggregate.go): the order `max` / `min` use,
+	// "str" (default) | "num" | "date" | "version" | "semverCore". Rejected on every other op.
+	Type string `json:"type,omitempty"`
 }
 
 // ConditionSpec defines a typed comparison predicate for `when`, `filter`, guards and variants (PRIMITIVES-RFC P3).

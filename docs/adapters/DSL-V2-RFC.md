@@ -86,7 +86,7 @@ Every path-ish field (`path`, `paths`, `lenOf`, and any key ending in `Path` / `
 
 Who gets the whole fan-out list:
 
-- **Whole list:** a var with `join`, `each` (P4), or a first step of `count` / `sum`; `lenOf`; `recordTypes` with `type: array`; and `linksVars`, where a var that joins a fan-out contributes each joined item as its own link.
+- **Whole list:** a var with `join`, `each` (P4), or a first step of `count` / `sum` / `max` / `min`; `lenOf`; `recordTypes` with `type: array`; and `linksVars`, where a var that joins a fan-out contributes each joined item as its own link.
 - **First non-empty element:** every other consumer, i.e. plain var `paths`, table column `paths`, and scalar `recordTypes`. "Non-empty" means a non-blank scalar or a non-empty object or array.
 
 Bounds, enforced by the compiler (`validateDslV2PathExpr`) and the Go validator (`dsl.ValidatePathExpr`), which share one case table (`internal/extract/dsl/testdata/path_validation_cases.json`):
@@ -234,7 +234,7 @@ dslV2:
 | **Zero-Regex Text Ops** (`#8`, `#9`, 220 routes) | `split`, `join`, `replaceLiteral`, `trimPrefix`, `trimSuffix`, `truncate`, `case` (`lower`\|`upper`\|`title`), `slugToTitle` | Pure linear-time `strings` operations with no regular expressions (`maxOutputBytes <= 64 KiB` per scalar, max `16` chained steps per pipeline). |
 | **Logic & Lookup** (`#10`, 76 routes) | `coalesce`, `lookup` (`map` + `default`), `when` (`equals`, `in`, `contains`, `gt`, `lt`, `exists`) | Replaces hardcoded status-code / enum-to-label Go `switch` blocks with declarative lookup tables (`<= 256` entries) and typed comparisons. |
 | **Typed Formatters** (`#2`, `#5`, `#11`, `#16`, 626 routes) | `formatDate` (explicit layout list -> `isoDate` / `isoDateTime` / `MMM D, YYYY`), `formatCurrency` (`currencyPath` or symbol -> `$1,299.00` / ISO), `formatNumber` (`decimals`, `thousandsSep`, `scale`), `formatBytes`, `formatDuration`, `formatUnit` | Deterministic locale-independent Go formatters; invalid numbers/dates fall back cleanly to raw trimmed text or empty per `onInvalid: keep\|empty`. |
-| **Collection / Array Ops** (`#7`, `#13`, `#19`, `#20`, 194 routes) | `filter`, `dedupeBy` (key paths + `mergeFields` / `orBoolFields`), `sort` (`field`, `dir: asc\|desc`, `type: str\|num\|date\|bool\|version`, ≤ 8 keys; `version` in §3.3.4), `limit`, `groupBy` (`field`, `maxGroups <= 50`), `count`, `sum` | Bounded to `maxInputItems = 2000` (`O(n log n)` max for `sort`, `O(n)` for `filter` / `dedupeBy` / `groupBy` / `count` / `sum`). |
+| **Collection / Array Ops** (`#7`, `#13`, `#19`, `#20`, 194 routes) | `filter`, `dedupeBy` (key paths + `mergeFields` / `orBoolFields`), `sort` (`field`, `dir: asc\|desc`, `type: str\|num\|date\|bool\|version`, ≤ 8 keys; `version` in §3.3.4), `limit`, `groupBy` (`field`, `maxGroups <= 50`), `count`, `sum`, `max` / `min` (`type: str\|num\|date\|version\|semverCore`; PRIMITIVES-RFC batch 23) | Bounded to `maxInputItems = 2000` (`O(n log n)` max for `sort`, `O(n)` for `filter` / `dedupeBy` / `groupBy` / `count` / `sum` / `max` / `min`). |
 | **Scalar step family** ([PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P2) | `regex`, `math`, `joinNonEmpty`, `urlEncode` / `urlDecode`, `checkDigit` (P8); var `lenOf`; `pagination.totalVar` | See §3.2.1. RE2 only, every input, output and argument list is capped. |
 
 #### 3.2.1 Scalar step family (`regex`, `math`, `joinNonEmpty`, `urlEncode`, [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md) P2)

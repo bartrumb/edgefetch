@@ -1,0 +1,50 @@
+{
+  "adapterId": "transitland-gtfs",
+  "mode": "twin",
+  "inputUrl": "https://transit.land/api/v2/rest/stops?search=embarcadero",
+  "expectedFetchUrl": "https://transit.land/api/v2/rest/stops?search=embarcadero",
+  "mockPayload": "{\"stops\":[{\"stop_name\":\"\"},\"x\",{\"onestop_id\":\"s-9q8yz-embarcadero\",\"stop_name\":\"Embarcadero <i>Station</i>\",\"spec\":\"gtfs-stop\",\"urls\":{\"static_current\":\"/feeds/embarcadero.zip\"}}]}",
+  "expectTitleIncludes": "Embarcadero",
+  "expectMarkdownIncludes": [
+    "s-9q8yz-embarcadero",
+    "Static GTFS"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-stops",
+      "payload": "{\"stops\":[]}"
+    },
+    {
+      "name": "unusable-stops",
+      "payload": "{\"stops\":[{\"stop_name\":\"\"},5,null,{\"name\":\"<b></b>\"}]}"
+    },
+    {
+      "name": "empty-earlier-key-wins",
+      "payload": "{\"operators\":[],\"stops\":[{\"stop_name\":\"Kept\"}]}"
+    },
+    {
+      "name": "status-error",
+      "payload": "{\"status\":\"error\",\"stops\":[{\"stop_name\":\"Kept\"}]}"
+    },
+    {
+      "name": "errors-key",
+      "payload": "{\"Errors\":[\"bad\"],\"stops\":[{\"stop_name\":\"Kept\"}]}"
+    },
+    {
+      "name": "success-false",
+      "payload": "{\"success\":false,\"stops\":[{\"stop_name\":\"Kept\"}]}"
+    },
+    {
+      "name": "status-code",
+      "payload": "{\"statusCode\":403,\"stops\":[{\"stop_name\":\"Kept\"}]}"
+    },
+    {
+      "name": "no-known-key",
+      "payload": "{\"data\":[{\"name\":\"x\"}]}"
+    },
+    {
+      "name": "root-array",
+      "payload": "[{\"stop_name\":\"Kept\"}]"
+    }
+  ]
+}

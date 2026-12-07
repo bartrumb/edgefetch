@@ -6639,8 +6639,6 @@
                   "joinNonEmpty",
                   "lookup",
                   "math",
-                  "max",
-                  "min",
                   "parseJson",
                   "path",
                   "plainField",
@@ -6688,17 +6686,6 @@
               "then": {},
               "to": {},
               "trueValue": {},
-              "type": {
-                "type": "string",
-                "enum": [
-                  "str",
-                  "num",
-                  "date",
-                  "version",
-                  "semverCore"
-                ],
-                "description": "max/min: element order (str|num|date|version|semverCore; default str)."
-              },
               "unit": {},
               "values": {},
               "when": {

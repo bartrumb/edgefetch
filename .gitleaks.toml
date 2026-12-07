@@ -46,6 +46,19 @@ paths = [
 ]
 
 [[allowlists]]
+# Published search-bench verdicts list each question's top-5 result URLs. Public market-announcement pages carry a
+# document id in a `dockey=` query parameter, which the generic-api-key rule matches; it is not a credential.
+description = "dockey= document ids in published search-bench result URLs"
+condition = "AND"
+regexTarget = "match"
+paths = [
+  '''^bench/compare/search/published/[^/]+/verdicts\.csv$''',
+]
+regexes = [
+  '''dockey=''',
+]
+
+[[allowlists]]
 # DBLP citation keys (e.g. journals/synth/Doe23) in synthetic dblp fixtures and the dblp golden; they are not credentials.
 description = "DBLP citation keys in dblp test fixtures"
 condition = "AND"

@@ -8,7 +8,7 @@ Straight answers to common architectural, operational, security, and ethical que
 
 | Question | **EdgeFetch** | **Firecrawl (Self-Hosted)** | **Crawl4AI** |
 |---|---|---|---|
-| **What do I have to run?** | **1 `~8 MB` static Go binary** (`edgefetch scrape` / `edgefetch mcp` / `edgefetch --mode=hub`) *or* **1 Pure-Go container** (`/data` — zero Node.js, no Redis, Postgres, or RabbitMQ) | Docker Compose with Redis, PostgreSQL, RabbitMQ, Playwright, and API (`2–4 GB+` RAM) | Python 3.10+ environment + Playwright (`600 MB–1.5 GB` RAM) |
+| **What do I have to run?** | **1 static Go binary** (`~9 MB` download, `~23 MB` unpacked) (`edgefetch scrape` / `edgefetch mcp` / `edgefetch --mode=hub`) *or* **1 Pure-Go container** (`/data` — zero Node.js, no Redis, Postgres, or RabbitMQ) | Docker Compose with Redis, PostgreSQL, RabbitMQ, Playwright, and API (`2–4 GB+` RAM) | Python 3.10+ environment + Playwright (`600 MB–1.5 GB` RAM) |
 | **License** | **Open-source worker, SDKs, and adapters (`MIT`), fair-source hub (`FSL-1.1`, `MIT` after two years)** | AGPL-3.0 (core) | Apache-2.0 (+ attribution) |
 | **Network model** | Workers dial **outbound** over `WSS /agent/ws` to **your own Hub** (`0` open inbound ports on home/NAS/RPi boxes) | Inbound HTTP service + optional paid proxy pool | Local Python library or inbound Docker API |
 | **Anti-bot stance** | **Enforces `robots.txt` & `Retry-After` on every hop; stops immediately at CAPTCHAs** | Paid cloud tier offers stealth/proxy escalation | Optional stealth / undetected-browser plugins |

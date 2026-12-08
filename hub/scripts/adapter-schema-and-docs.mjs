@@ -373,13 +373,19 @@ export const DSL_V2_CONDITION_OPS = new Set([
 
 // PRIMITIVES-RFC P9 version ordering. Mirrors `internal/extract/dsl/version.go` (`ValidSortType`, the Max* bounds,
 // `ValidateSortKeys`, `ValidatePagination`); `version_validation_cases.json` drives both validators, down to the message.
-export const DSL_V2_SORT_TYPES = new Set(['str', 'num', 'date', 'bool', 'version']);
+export const DSL_V2_SORT_TYPES = new Set(['str', 'num', 'date', 'bool', 'version', 'semverCore']);
 export const DSL_V2_VERSION_LIMITS = Object.freeze({
   maxVersionBytes: 256,
   maxVersionSegments: 16,
   maxVersionSegmentBytes: 64,
   maxVersionTagParts: 16,
   maxSortKeys: 8,
+});
+export const DSL_V2_SORT_LIMITS = Object.freeze({
+  maxPaths: 8,
+  maxOrderValues: 32,
+  maxOrderValueLen: 64,
+  maxPlainChars: 32000,
 });
 
 // PRIMITIVES-RFC P9 extension (DSL v2 batch 23): `max` / `min` list aggregation. Mirrors
@@ -418,13 +424,71 @@ export function validateSortKeysV2(keys) {
     return `sort has ${keys.length} keys (max ${DSL_V2_VERSION_LIMITS.maxSortKeys})`;
   }
   for (const [i, k] of keys.entries()) {
-    const field = k?.field;
-    if (typeof field !== 'string' || field.trim() === '') return `sort[${i}].field is required`;
+    const field = k?.field ?? '';
+    const paths = Array.isArray(k?.paths) ? k.paths : [];
+    const hasWhen = k?.when !== undefined && k?.when !== null;
+    if (hasWhen) {
+      if (field !== '' || paths.length > 0) {
+        return `sort[${i}].when cannot be combined with field or paths`;
+      }
+      if ((k.type ?? '') !== '' || (Array.isArray(k.order) && k.order.length > 0) || (k.pattern ?? '') !== '' || (k.plainMaxChars ?? 0) !== 0) {
+        return `sort[${i}].when cannot be combined with type, order, pattern or plainMaxChars`;
+      }
+    } else if (paths.length > 0) {
+      if (field !== '') {
+        return `sort[${i}]: field and paths are mutually exclusive`;
+      }
+      if (paths.length > DSL_V2_SORT_LIMITS.maxPaths) {
+        return `sort[${i}].paths has ${paths.length} paths (max ${DSL_V2_SORT_LIMITS.maxPaths})`;
+      }
+      for (const [pi, p] of paths.entries()) {
+        if (typeof p !== 'string' || p.trim() === '') {
+          return `sort[${i}].paths[${pi}] must be a non-empty path`;
+        }
+      }
+    } else if (typeof k?.field !== 'string' || k.field.trim() === '') {
+      return `sort[${i}].field is required`;
+    }
     if (k.dir !== undefined && k.dir !== '' && k.dir !== 'asc' && k.dir !== 'desc') {
       return `sort[${i}].dir ${JSON.stringify(String(k.dir))} must be asc or desc`;
     }
     if (k.type !== undefined && k.type !== '' && !DSL_V2_SORT_TYPES.has(k.type)) {
-      return `sort[${i}].type ${JSON.stringify(String(k.type))} must be one of str, num, date, bool, version`;
+      return `sort[${i}].type ${JSON.stringify(String(k.type))} must be one of str, num, date, bool, version, semverCore`;
+    }
+    if (k.order !== undefined) {
+      if (!Array.isArray(k.order)) return `sort[${i}].order must be a list`;
+      if (k.order.length > 0) {
+        if ((k.type ?? '') !== '' && k.type !== 'str') {
+          return `sort[${i}].order is only valid on str sort keys`;
+        }
+        if (k.order.length > DSL_V2_SORT_LIMITS.maxOrderValues) {
+          return `sort[${i}].order has ${k.order.length} values (max ${DSL_V2_SORT_LIMITS.maxOrderValues})`;
+        }
+        for (const [oi, ov] of k.order.entries()) {
+          if (typeof ov !== 'string' || ov.trim() === '' || Buffer.byteLength(ov, 'utf8') > DSL_V2_SORT_LIMITS.maxOrderValueLen) {
+            return `sort[${i}].order[${oi}] must be 1..${DSL_V2_SORT_LIMITS.maxOrderValueLen} non-space chars`;
+          }
+        }
+      }
+    }
+    if (k.pattern !== undefined && k.pattern !== '') {
+      if ((k.type ?? '') !== '' && k.type !== 'str' && k.type !== 'version' && k.type !== 'semverCore') {
+        return `sort[${i}].pattern is only valid on str, version or semverCore sort keys`;
+      }
+      if (typeof k.pattern !== 'string' || k.pattern.trim() === '') {
+        return `sort[${i}].pattern must be non-blank`;
+      }
+      if (Buffer.byteLength(k.pattern, 'utf8') > DSL_V2_CONDITION_MAX_REGEX_BYTES) {
+        return `sort[${i}].pattern exceeds ${DSL_V2_CONDITION_MAX_REGEX_BYTES} bytes`;
+      }
+    }
+    if (k.plainMaxChars !== undefined && k.plainMaxChars !== 0) {
+      if ((k.type ?? '') !== '' && k.type !== 'str' && k.type !== 'version' && k.type !== 'semverCore') {
+        return `sort[${i}].plainMaxChars is only valid on str, version or semverCore sort keys`;
+      }
+      if (!Number.isInteger(k.plainMaxChars) || k.plainMaxChars < 1 || k.plainMaxChars > DSL_V2_SORT_LIMITS.maxPlainChars) {
+        return `sort[${i}].plainMaxChars must be 1..${DSL_V2_SORT_LIMITS.maxPlainChars}`;
+      }
     }
   }
   return '';
@@ -485,6 +549,9 @@ export function dslV2CollectionDependencies(name, cols) {
   };
   for (const c of Array.isArray(cp.concat) ? cp.concat : []) add(c);
   for (const p of dslV2CollectionSourcePaths(cp)) add(dslV2FirstPathSegment(p));
+  if (typeof cp.pinFirst?.fromCollection === 'string' && cp.pinFirst.fromCollection !== '') {
+    add(cp.pinFirst.fromCollection);
+  }
   return [...deps].sort();
 }
 
@@ -566,6 +633,32 @@ export function validateCollectionsV2(cols) {
     for (const [i, c] of concat.entries()) {
       if (c === name) return `collections.${name}.concat[${i}] cannot reference itself`;
       if (!Object.prototype.hasOwnProperty.call(cols, c)) return `collections.${name}.concat[${i}] ${JSON.stringify(c)} is not a declared collection`;
+    }
+    if (cp.reverse !== undefined && typeof cp.reverse !== 'boolean') {
+      return `collections.${name}.reverse must be a boolean`;
+    }
+    if (cp.pinFirst !== undefined && cp.pinFirst !== null) {
+      if (typeof cp.pinFirst !== 'object' || Array.isArray(cp.pinFirst)) {
+        return `collections.${name}.pinFirst must be an object`;
+      }
+      const hasWhen = cp.pinFirst.when !== undefined && cp.pinFirst.when !== null;
+      const fromCol = cp.pinFirst.fromCollection ?? '';
+      const keyFld = cp.pinFirst.keyField ?? '';
+      const hasFrom = fromCol !== '' || keyFld !== '';
+      if (hasWhen === hasFrom) {
+        return `collections.${name}.pinFirst requires either when or fromCollection+keyField`;
+      }
+      if (hasFrom) {
+        if (typeof fromCol !== 'string' || fromCol.trim() === '' || typeof keyFld !== 'string' || keyFld.trim() === '') {
+          return `collections.${name}.pinFirst requires both fromCollection and keyField`;
+        }
+        if (fromCol === name) {
+          return `collections.${name}.pinFirst.fromCollection cannot reference itself`;
+        }
+        if (!Object.prototype.hasOwnProperty.call(cols, fromCol)) {
+          return `collections.${name}.pinFirst.fromCollection ${JSON.stringify(fromCol)} is not a declared collection`;
+        }
+      }
     }
   }
   // Deterministic cycle search (sorted start, sorted deps); mirrors Go `findCollectionCycle`.
@@ -1175,8 +1268,9 @@ export const DSL_V2_SCHEMA_KEYS = {
   objectEntries: new Set(['paths', 'keyField', 'valueField']),
   collection: new Set([
     'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'caseInsensitive', 'findArray', 'unnest', 'concat',
-    'objectEntries', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'limit',
+    'objectEntries', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'reverse', 'pinFirst', 'limit',
   ]),
+  pinFirst: new Set(['when', 'fromCollection', 'keyField']),
   findArray: new Set(['keys', 'descend', 'itemKeys', 'maxDepth']),
   unnest: new Set(['childPath', 'parentFields', 'keyField', 'keepParent']),
   filter: new Set([
@@ -1190,7 +1284,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'keyPaths', 'mergeTextPaths', 'mergeTargetField', 'mergeSep',
     'mergeLimit', 'orBoolPaths', 'orBoolTargetField',
   ]),
-  sortKey: new Set(['field', 'dir', 'type']),
+  sortKey: new Set(['field', 'paths', 'when', 'dir', 'type', 'order', 'pattern', 'plainMaxChars']),
   groupBy: new Set(['field', 'defaultGroup', 'maxGroups', 'headingTemplate']),
   varSpec: new Set([
     'paths', 'caseInsensitive', 'lenOf', 'coalesceVars', 'literal', 'queryParams', 'urlPathSegment', 'firstMatchingObjectKey',
@@ -1261,7 +1355,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   section: new Set([
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
-    'filter', 'dedupeBy', 'sort', 'groupBy', 'minItems', 'limit', 'limitAfterRequire', 'rowNumberVar', 'emptyText', 'failIfEmptyRows',
+    'filter', 'dedupeBy', 'sort', 'reverse', 'groupBy', 'minItems', 'limit', 'limitAfterRequire', 'rowNumberVar', 'emptyText', 'failIfEmptyRows',
     'itemVars', 'requireItemVar', 'columns', 'autoColumns', 'tableSeparator', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
     'collectLinkVars', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'recordLimit', 'emptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
@@ -1654,6 +1748,15 @@ function validateDslV2Collections(collections, ctxPath, assertKeysFn, meta) {
     if (cv.dedupeBy !== undefined) assertKeysFn(cv.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${ctxPath}.collections.${ck}.dedupeBy`);
     for (const [si, sk] of (cv.sort ?? []).entries()) {
       assertKeysFn(sk, DSL_V2_SCHEMA_KEYS.sortKey, `${ctxPath}.collections.${ck}.sort[${si}]`);
+      if (sk?.when !== undefined) {
+        validateConditionV2(sk.when, `${ctxPath}.collections.${ck}.sort[${si}].when`, assertKeysFn, meta);
+      }
+    }
+    if (cv.pinFirst !== undefined && cv.pinFirst !== null && typeof cv.pinFirst === 'object' && !Array.isArray(cv.pinFirst)) {
+      assertKeysFn(cv.pinFirst, DSL_V2_SCHEMA_KEYS.pinFirst, `${ctxPath}.collections.${ck}.pinFirst`);
+      if (cv.pinFirst.when !== undefined) {
+        validateConditionV2(cv.pinFirst.when, `${ctxPath}.collections.${ck}.pinFirst.when`, assertKeysFn, meta);
+      }
     }
     for (const [ui, us] of (Array.isArray(cv.unnest) ? cv.unnest : []).entries()) {
       assertKeysFn(us, DSL_V2_SCHEMA_KEYS.unnest, `${ctxPath}.collections.${ck}.unnest[${ui}]`);
@@ -2791,6 +2894,12 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
   if (sec.dedupeBy !== undefined) assertKeysFn(sec.dedupeBy, DSL_V2_SCHEMA_KEYS.dedupe, `${secPath}.dedupeBy`);
   for (const [si, sk] of (sec.sort ?? []).entries()) {
     assertKeysFn(sk, DSL_V2_SCHEMA_KEYS.sortKey, `${secPath}.sort[${si}]`);
+    if (sk?.when !== undefined) {
+      validateConditionV2(sk.when, `${secPath}.sort[${si}].when`, assertKeysFn, meta);
+    }
+  }
+  if (sec.reverse !== undefined && typeof sec.reverse !== 'boolean') {
+    throw new Error(`${secPath}.reverse: must be a boolean`);
   }
   const secSortErr = validateSortKeysV2(sec.sort);
   if (secSortErr) throw new Error(`${secPath}.${secSortErr}`);
@@ -4130,6 +4239,16 @@ export function generateAdapterSchemaObject({
                   },
                 },
                 sort: { $ref: '#/$defs/DslV2Sort' },
+                reverse: { type: 'boolean' },
+                pinFirst: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.pinFirst, {
+                    when: { $ref: '#/$defs/DslV2Condition' },
+                    fromCollection: { type: 'string', minLength: 1 },
+                    keyField: { type: 'string', minLength: 1 },
+                  }),
+                },
                 unnest: {
                   type: 'array',
                   maxItems: DSL_V2_COLLECTION_LIMITS.maxUnnestStages,
@@ -4198,6 +4317,7 @@ export function generateAdapterSchemaObject({
                     tableSeparator: { type: 'string', enum: ['compact'] },
                     autoColumns: { $ref: '#/$defs/DslV2AutoColumns' },
                     sort: { $ref: '#/$defs/DslV2Sort' },
+                    reverse: { type: 'boolean' },
                   }),
                 },
               },
@@ -4220,11 +4340,25 @@ export function generateAdapterSchemaObject({
         items: {
           type: 'object',
           additionalProperties: false,
-          required: ['field'],
           properties: propsFromSet(DSL_V2_SCHEMA_KEYS.sortKey, {
             field: { type: 'string', minLength: 1 },
+            paths: {
+              type: 'array',
+              minItems: 1,
+              maxItems: DSL_V2_SORT_LIMITS.maxPaths,
+              items: { type: 'string', minLength: 1 },
+            },
+            when: { $ref: '#/$defs/DslV2Condition' },
             dir: { type: 'string', enum: ['asc', 'desc'] },
             type: { type: 'string', enum: [...DSL_V2_SORT_TYPES] },
+            order: {
+              type: 'array',
+              minItems: 1,
+              maxItems: DSL_V2_SORT_LIMITS.maxOrderValues,
+              items: { type: 'string', minLength: 1, maxLength: DSL_V2_SORT_LIMITS.maxOrderValueLen },
+            },
+            pattern: { type: 'string', minLength: 1, maxLength: DSL_V2_CONDITION_MAX_REGEX_BYTES },
+            plainMaxChars: { type: 'integer', minimum: 1, maximum: DSL_V2_SORT_LIMITS.maxPlainChars },
           }),
         },
       },

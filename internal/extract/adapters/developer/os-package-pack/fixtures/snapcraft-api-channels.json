@@ -1,0 +1,24 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "twin",
+  "inputUrl": "https://api.snapcraft.io/v2/snaps/info/code",
+  "expectedFetchUrl": "https://api.snapcraft.io/v2/snaps/info/code",
+  "mockPayload": "{\"snap\":{\"name\":\"code\",\"summary\":\"Code editing. Redefined.\",\"description\":\"Code editing. Redefined.\",\"license\":\"Proprietary\",\"publisher\":{\"display-name\":\"\",\"username\":\"vscode\"}},\"channel-map\":[{\"channel\":{\"risk\":\"edge\"},\"version\":\"1.97.0-insider\"},{\"channel\":{\"name\":\"latest/beta\",\"risk\":\"beta\",\"architecture\":\"arm64\"},\"version\":\"1.96.0-beta.1\",\"confinement\":\"classic\"},{\"channel\":{\"name\":\"latest/candidate\",\"risk\":\"candidate\",\"architecture\":\"amd64\",\"released-at\":\"2026-11-20T12:00:00Z\"},\"version\":\"1.95.1\",\"confinement\":\"classic\"},{\"channel\":{\"name\":\"latest/candidate\",\"risk\":\"candidate\",\"architecture\":\"arm64\",\"released-at\":\"2026-11-22T12:00:00Z\"},\"version\":\"1.95.2\",\"confinement\":\"classic\"},{\"channel\":{\"name\":\"custom/track\",\"risk\":\"unknown\"},\"version\":\"0.9.0\"},{\"channel\":{\"name\":\"skip/empty\",\"risk\":\"stable\"},\"version\":\"\"}]}",
+  "expectTitleIncludes": "code 1.95.2 (Snapcraft)",
+  "expectMarkdownIncludes": [
+    "**Snap**: `code` (`sudo snap install code`)",
+    "**Version**: `1.95.2` (channel: `latest/candidate`)",
+    "**Publisher**: vscode",
+    "| edge | 1.97.0-insider | - | - |"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "error-list-with-name",
+      "payload": "{\"name\":\"code\",\"error-list\":[{\"code\":\"not-found\"}]}"
+    },
+    {
+      "name": "missing-name",
+      "payload": "{\"snap\":{\"title\":\"No Name\"}}"
+    }
+  ]
+}

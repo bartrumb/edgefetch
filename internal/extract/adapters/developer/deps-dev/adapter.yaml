@@ -11,6 +11,343 @@ auth_mode: pub
 exampleUrls:
   - "https://api.deps.dev/v3/systems/npm/packages/express"
 
+# Was legacy/deps_dev_json (DSL v2 batch 26). Shared across the three twin routes (P35).
+# Variant 1 handles the single-version endpoint (`versionKey` object); Variant 2 handles the package
+# endpoint (`packageKey` object + `versions[]`), picking default -> newest non-deprecated stable ->
+# newest non-deprecated -> last valid version, and pinning the chosen version first ahead of the
+# reversed `versions[]` list (capped at 25 rows).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: error, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: errorCode, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
+            - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
+            - { field: error-code, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
+            - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
+            - { field: error_description, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: developer-message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+            - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [ string ] }
+            - { field: data.status, op: gte, num: 400 }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - all:
+            - any:
+                - all: [ { field: code, op: gte, num: 3 }, { field: code, op: lt, num: 4 } ]
+                - all: [ { field: code, op: gte, num: 5 }, { field: code, op: lt, num: 6 } ]
+                - all: [ { field: code, op: gte, num: 7 }, { field: code, op: lt, num: 8 } ]
+                - all: [ { field: code, op: gte, num: 16 }, { field: code, op: lt, num: 17 } ]
+            - any:
+                - { field: message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+                - { field: message, op: exists, fieldTypes: [ number, bool ] }
+  variants:
+    # Case 1: Single version endpoint (`/v3/systems/{sys}/packages/{pkg}/versions/{ver}`).
+    - when:
+        condition: { field: versionKey, op: lenGte, num: 0, fieldTypes: [ object ] }
+      extract:
+        guard: { requireVars: [ pkgName, ver ] }
+        vars:
+          sysName:
+            paths: [ versionKey.system ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 32 }, { op: case, case: lower } ]
+          pkgRaw:
+            paths: [ versionKey.name ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: trim } ]
+          pkgDec:
+            coalesceVars: [ pkgRaw ]
+            steps:
+              - { op: when, when: { op: contains, value: "%" } }
+              - { op: urlDecode, mode: path }
+              - { op: trim }
+          pkgName:
+            coalesceVars: [ pkgDec, pkgRaw ]
+            steps: [ { op: plainField, maxChars: 200 } ]
+          ver:
+            paths: [ versionKey.version ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+          pRaw:
+            paths: [ publishedAt ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 } ]
+          pIso:
+            coalesceVars: [ pRaw ]
+            steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ]
+          pDay:
+            coalesceVars: [ pIso ]
+            steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ]
+          pIsoOK: { template: "{pIso}", whenVars: [ pIso, pDay ] }
+          pRfc:
+            coalesceVars: [ pRaw ]
+            steps:
+              - { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }
+              - { op: formatDate, date: { output: isoPassThrough } }
+          pub: { coalesceVars: [ pIsoOK, pRfc ] }
+          licenses:
+            paths: [ licenses ]
+            pathTypes: [ array ]
+            each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+            limit: 8
+            join: "\n"
+          licMd:
+            coalesceVars: [ licenses ]
+            steps: [ { op: replaceLiteral, from: "\n", to: ", " }, { op: replaceLiteral, from: "&gt;", to: ">" } ]
+            markdownFormatted: true
+          advCount: { lenOf: advisoryKeys, pathTypes: [ array ], default: "0" }
+          isDef:
+            paths: [ isDefault ]
+            pathTypes: [ bool ]
+            steps: [ { op: when, when: { op: equals, value: "true" } } ]
+          isDefRec: { coalesceVars: [ isDef ], default: "false" }
+          isDep:
+            paths: [ isDeprecated ]
+            pathTypes: [ bool ]
+            steps: [ { op: when, when: { op: equals, value: "true" } } ]
+          sysPrefix: { template: "{sysName}: ", whenVars: [ sysName ] }
+          title: { template: "{sysPrefix}{pkgName} {ver}" }
+          sysMd: { template: "`{sysName}`", whenVars: [ sysName ], markdownFormatted: true }
+          verMd: { template: "`{ver}`", markdownFormatted: true }
+          pubMd: { coalesceVars: [ pub ], markdownFormatted: true }
+        emit:
+          titleTemplate: "{title}"
+          publishedTimeVar: pub
+          bullets:
+            - { label: System, template: "{sysMd}", whenVar: sysMd }
+            - { label: Version, template: "{verMd}" }
+            - { label: Default, template: "true", whenVar: isDef }
+            - { label: Deprecated, template: "true", whenVar: isDep }
+            - { label: Published, template: "{pubMd}", whenVar: pubMd }
+            - { label: Licenses, template: "{licMd}", whenVar: licMd }
+            - { label: Advisories, template: "{advCount}" }
+          keepEmptyRecordFields: true
+          recordFields:
+            source: deps-dev
+            system: "{sysName}"
+            name: "{pkgName}"
+            version: "{ver}"
+            isDefault: "{isDefRec}"
+            advisories: "{advCount}"
+            publishedAt: "{pub}"
+            licenses: "{licenses}"
+          recordTypes:
+            isDefault: { type: bool }
+            advisories: { type: int }
+            publishedAt: { omitEmpty: true }
+            licenses: { type: array, sep: "\n", omitEmpty: true }
+          pagination: { defaultTotal: 1 }
+
+    # Case 2: Package endpoint (`/v3/systems/{sys}/packages/{pkg}`).
+    - when:
+        condition: { field: packageKey, op: lenGte, num: 0, fieldTypes: [ object ] }
+      extract:
+        guard: { requireVars: [ pkgName, chosenVer ] }
+        collections:
+          validVers:
+            arrayPath: versions
+            filter:
+              all:
+                - { field: versionKey.version, op: lenLte, num: 64, fieldTypes: [ string, number ] }
+                - { field: versionKey.version, op: matches, value: '^\s*v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?\s*$' }
+          revVers:
+            arrayPath: validVers
+            reverse: true
+          defChoice:
+            arrayPath: revVers
+            filter:
+              all:
+                - { field: isDefault, op: equals, value: "true", fieldTypes: [ bool ] }
+            limit: 1
+          nonDepStable:
+            arrayPath: validVers
+            filter:
+              all:
+                - { field: isDeprecated, op: equals, value: "true", fieldTypes: [ bool ], not: true }
+                - { field: versionKey.version, op: matches, value: '(?i)(?:^|[-._])(?:alpha|beta|rc|dev|pre|preview|nightly|canary|snapshot)(?:[-._0-9]|$)', not: true }
+            sort:
+              - { field: versionKey.version, dir: desc, type: semverCore, plainMaxChars: 64 }
+            limit: 1
+          nonDep:
+            arrayPath: validVers
+            filter:
+              all:
+                - { field: isDeprecated, op: equals, value: "true", fieldTypes: [ bool ], not: true }
+            sort:
+              - { field: versionKey.version, dir: desc, type: semverCore, plainMaxChars: 64 }
+            limit: 1
+          chosenCol:
+            arrayPaths: [ defChoice, nonDepStable, nonDep, revVers ]
+            limit: 1
+          orderedVers:
+            arrayPath: revVers
+            pinFirst:
+              fromCollection: chosenCol
+              keyField: versionKey.version
+            limit: 25
+        vars:
+          sysName:
+            paths: [ packageKey.system ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 32 }, { op: case, case: lower } ]
+          pkgRaw:
+            paths: [ packageKey.name ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: trim } ]
+          pkgDec:
+            coalesceVars: [ pkgRaw ]
+            steps:
+              - { op: when, when: { op: contains, value: "%" } }
+              - { op: urlDecode, mode: path }
+              - { op: trim }
+          pkgName:
+            coalesceVars: [ pkgDec, pkgRaw ]
+            steps: [ { op: plainField, maxChars: 200 } ]
+          chosenVer:
+            paths: [ chosenCol.0.versionKey.version ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: regex, pattern: '^v?(?:\d+)(?:\.\d+)*(?:[-+._][0-9A-Za-z._-]+)?$' }
+          chosenDef:
+            paths: [ chosenCol.0.isDefault ]
+            pathTypes: [ bool ]
+            steps: [ { op: when, when: { op: equals, value: "true" } } ]
+          pRaw:
+            paths: [ chosenCol.0.publishedAt ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 } ]
+          pIso:
+            coalesceVars: [ pRaw ]
+            steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ]
+          pDay:
+            coalesceVars: [ pIso ]
+            steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ]
+          pIsoOK: { template: "{pIso}", whenVars: [ pIso, pDay ] }
+          pRfc:
+            coalesceVars: [ pRaw ]
+            steps:
+              - { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }
+              - { op: formatDate, date: { output: isoPassThrough } }
+          chosenPub: { coalesceVars: [ pIsoOK, pRfc ] }
+          totalVers: { lenOf: validVers }
+          sysPrefix: { template: "{sysName}: ", whenVars: [ sysName ] }
+          title: { template: "{sysPrefix}{pkgName} {chosenVer}" }
+          sysMd: { template: "`{sysName}`", whenVars: [ sysName ], markdownFormatted: true }
+          verMd: { template: "`{chosenVer}`", markdownFormatted: true }
+          pubMd: { coalesceVars: [ chosenPub ], markdownFormatted: true }
+        emit:
+          titleTemplate: "{title}"
+          publishedTimeVar: chosenPub
+          bullets:
+            - { label: System, template: "{sysMd}", whenVar: sysMd }
+            - { label: Selected Version, template: "{verMd}" }
+            - { label: Default Release, template: "true", whenVar: chosenDef }
+            - { label: Published, template: "{pubMd}", whenVar: pubMd }
+            - { label: Total Versions, template: "{totalVers}" }
+          sections:
+            - heading: Versions
+              arrayPath: orderedVers
+              limit: 25
+              failIfEmptyRows: true
+              itemVars:
+                iv:
+                  paths: [ versionKey.version ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: plainField, maxChars: 64 } ]
+                iDefTrue:
+                  paths: [ isDefault ]
+                  pathTypes: [ bool ]
+                  steps: [ { op: when, when: { op: equals, value: "true" } } ]
+                iDef: { coalesceVars: [ iDefTrue ], default: "false" }
+                iDepTrue:
+                  paths: [ isDeprecated ]
+                  pathTypes: [ bool ]
+                  steps: [ { op: when, when: { op: equals, value: "true" } } ]
+                iDep: { coalesceVars: [ iDepTrue ], default: "false" }
+                ipRaw:
+                  paths: [ publishedAt ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 } ]
+                ipIso:
+                  coalesceVars: [ ipRaw ]
+                  steps: [ { op: regex, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)' } ]
+                ipDay:
+                  coalesceVars: [ ipIso ]
+                  steps: [ { op: regex, mode: capture, group: 1, pattern: '^(.{10})' }, { op: formatDate, date: { output: isoPassThrough } } ]
+                ipIsoOK: { template: "{ipIso}", whenVars: [ ipIso, ipDay ] }
+                ipRfc:
+                  coalesceVars: [ ipRaw ]
+                  steps:
+                    - { op: when, when: { op: matches, value: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', not: true } }
+                    - { op: formatDate, date: { output: isoPassThrough } }
+                ipPub: { coalesceVars: [ ipIsoOK, ipRfc ] }
+                ipCell: { coalesceVars: [ ipPub ], default: "-", markdownFormatted: true }
+              keepEmptyRecordFields: true
+              recordFields:
+                source: deps-dev
+                system: "{sysName}"
+                name: "{pkgName}"
+                version: "{iv}"
+                isDefault: "{iDef}"
+                isDeprecated: "{iDep}"
+                publishedAt: "{ipPub}"
+              recordTypes:
+                isDefault: { type: bool }
+                isDeprecated: { type: bool }
+                publishedAt: { omitEmpty: true }
+              columns:
+                - { header: Version, template: "{iv}" }
+                - { header: Default, template: "{iDef}" }
+                - { header: Published, template: "{ipCell}" }
+          pagination:
+            totalPath: validVers
+            cursorMode: offset
+
 routes:
   - match:
       hosts:
@@ -21,8 +358,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/deps_dev_json
-    justification: "Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch."
 
   - match:
       hosts:
@@ -43,8 +378,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/deps_dev_json
-    justification: "Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch."
 
   - match:
       hosts:
@@ -68,8 +401,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/deps_dev_json
-    justification: "Emits typed boolean isDefault field in version records and handles multi-endpoint version/dependency/package dispatch."
 
 htmlRoutes:
   - id: deps-dev

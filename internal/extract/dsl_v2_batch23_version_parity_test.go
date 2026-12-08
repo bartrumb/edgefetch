@@ -21,11 +21,11 @@ func frozenLibrariesIOPickNewestStable(versions []string) string {
 		if !wave2dDevLooksLikeVersion(v) {
 			continue
 		}
-		if bestAny == "" || wave2dDevCompareVersions(v, bestAny) > 0 {
+		if bestAny == "" || legacyWave2dCompareVersions(v, bestAny) > 0 {
 			bestAny = v
 		}
-		if !wave2dDevIsPrerelease(v) {
-			if bestStable == "" || wave2dDevCompareVersions(v, bestStable) > 0 {
+		if !legacyWave2dIsPrerelease(v) {
+			if bestStable == "" || legacyWave2dCompareVersions(v, bestStable) > 0 {
 				bestStable = v
 			}
 		}
@@ -39,7 +39,7 @@ func frozenLibrariesIOPickNewestStable(versions []string) string {
 // frozenLibrariesIOSelectVersion is the deleted wave2dDevSelectLibrariesIOVersion, frozen for parity.
 func frozenLibrariesIOSelectVersion(obj map[string]any) string {
 	stable := wave2dPlainVersion(obj["latest_stable_release_number"])
-	if stable != "" && !wave2dDevIsPrerelease(stable) {
+	if stable != "" && !legacyWave2dIsPrerelease(stable) {
 		return stable
 	}
 	var cands []string
@@ -118,10 +118,10 @@ func TestBatch23SemverCoreMatchesLegacyCompare(t *testing.T) {
 			continue
 		}
 		compared++
-		if got, want := sign(dsl.CompareSemverCore(a, b)), sign(wave2dDevCompareVersions(a, b)); got != want {
+		if got, want := sign(dsl.CompareSemverCore(a, b)), sign(legacyWave2dCompareVersions(a, b)); got != want {
 			t.Fatalf("CompareSemverCore(%q, %q) = %d, legacy %d", a, b, got, want)
 		}
-		if got, want := dsl.IsSemverCorePrerelease(a), wave2dDevIsPrerelease(a); got != want {
+		if got, want := dsl.IsSemverCorePrerelease(a), legacyWave2dIsPrerelease(a); got != want {
 			t.Fatalf("IsSemverCorePrerelease(%q) = %v, legacy %v", a, got, want)
 		}
 	}

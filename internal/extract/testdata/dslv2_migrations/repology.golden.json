@@ -1,0 +1,289 @@
+[
+  {
+    "fixture": "api-status-ranks-and-cap.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "openssl 3.4.0 (Repology)",
+      "description": "The Open Source toolkit for Secure Sockets Layer and Transport Layer Security",
+      "markdown": "# openssl 3.4.0 (Repology)\n\n- **Newest Version**: `3.4.0` (status: `newest`)\n- **Package Entries**: 27\n\nThe Open Source toolkit for Secure Sockets Layer and Transport Layer Security\n\n| Repository | Package | Version | Status |\n| --- | --- | --- | --- |\n| arch | openssl | 3.4.0 | newest |\n| fedora_40 | openssl | 3.2.2 | newest |\n| custom_bsd | openssl | 3.4.99 | unique |\n| r19 | openssl | 3.0.19 | outdated |\n| r18 | openssl | 3.0.18 | outdated |\n| r17 | openssl | 3.0.17 | outdated |\n| r16 | openssl | 3.0.16 | outdated |\n| r15 | openssl | 3.0.15 | outdated |\n| r14 | openssl | 3.0.14 | outdated |\n| r13 | openssl | 3.0.13 | outdated |\n| r12 | openssl | 3.0.12 | outdated |\n| r11 | openssl | 3.0.11 | outdated |\n| r10 | openssl | 3.0.10 | outdated |\n| r09 | openssl | 3.0.9 | outdated |\n| r08 | openssl | 3.0.8 | outdated |\n| r07 | openssl | 3.0.7 | outdated |\n| r06 | openssl | 3.0.6 | outdated |\n| r05 | openssl | 3.0.5 | outdated |\n| r04 | openssl | 3.0.4 | outdated |\n| r03 | openssl | 3.0.3 | outdated |\n| r02 | openssl | 3.0.2 | outdated |\n| r01 | openssl | 3.0.1 | outdated |\n| debian_11 | openssl | 1.1.1w | outdated |\n| ubuntu_18 | openssl | 1.1.1 | legacy |\n| aur_git | openssl-git | 3.5.0.dev | devel |",
+      "records": [
+        {
+          "licenses": [
+            "Apache-2.0",
+            "BSD-3-Clause",
+            "MIT",
+            "ISC",
+            "MPL-2.0"
+          ],
+          "name": "openssl",
+          "repo": "arch",
+          "source": "repology",
+          "status": "newest",
+          "version": "3.4.0",
+          "vulnerable": true
+        },
+        {
+          "name": "openssl",
+          "repo": "fedora_40",
+          "source": "repology",
+          "status": "newest",
+          "version": "3.2.2",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "custom_bsd",
+          "source": "repology",
+          "status": "unique",
+          "version": "3.4.99",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r19",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.19",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r18",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.18",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r17",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.17",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r16",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.16",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r15",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.15",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r14",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.14",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r13",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.13",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r12",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.12",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r11",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.11",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r10",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.10",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r09",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.9",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r08",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.8",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r07",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.7",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r06",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.6",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r05",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.5",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r04",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.4",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r03",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.3",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r02",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.2",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "r01",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.0.1",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "debian_11",
+          "source": "repology",
+          "status": "outdated",
+          "version": "1.1.1w",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl",
+          "repo": "ubuntu_18",
+          "source": "repology",
+          "status": "legacy",
+          "version": "1.1.1",
+          "vulnerable": false
+        },
+        {
+          "name": "openssl-git",
+          "repo": "aur_git",
+          "source": "repology",
+          "status": "devel",
+          "version": "3.5.0.dev",
+          "vulnerable": false
+        }
+      ],
+      "total": 27,
+      "returned": 25,
+      "truncated": true,
+      "nextCursor": "25"
+    }
+  },
+  {
+    "fixture": "api-status-ranks-and-cap.json",
+    "case": "negative:object-root",
+    "ok": false
+  },
+  {
+    "fixture": "api-status-ranks-and-cap.json",
+    "case": "negative:only-incomplete-rows",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "python 3.13.7 (Repology)",
+      "description": "Next generation of the python high-level scripting language",
+      "markdown": "# python 3.13.7 (Repology)\n\n- **Newest Version**: `3.13.7` (status: `newest`)\n- **Package Entries**: 2\n\nNext generation of the python high-level scripting language\n\n| Repository | Package | Version | Status |\n| --- | --- | --- | --- |\n| arch | python | 3.13.7 | newest |\n| debian_12 | python3.11 | 3.11.2 | outdated |",
+      "records": [
+        {
+          "licenses": [
+            "PSF-2.0"
+          ],
+          "name": "python",
+          "repo": "arch",
+          "source": "repology",
+          "status": "newest",
+          "version": "3.13.7",
+          "vulnerable": false
+        },
+        {
+          "name": "python3.11",
+          "repo": "debian_12",
+          "source": "repology",
+          "status": "outdated",
+          "version": "3.11.2",
+          "vulnerable": false
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-array-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:html-403-block",
+    "ok": false
+  }
+]

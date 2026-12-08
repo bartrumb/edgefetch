@@ -11,6 +11,166 @@ exampleUrls:
   - "https://repology.org/api/v1/project/python"
   - "https://repology.org/project/python/versions"
 
+# Was legacy/repology_json (DSL v2 batch 26). Shared across the two twin routes (P35).
+# Root JSON array of repository package entries sorted by status rank (newest > unique > outdated >
+# legacy > devel > other) and then semverCore version descending, capped at 25 rows.
+dsl: 2
+dslV2:
+  variants:
+    - when:
+        condition: { field: ".", op: lenGte, num: 1, fieldTypes: [ array ] }
+      extract:
+        source: { kind: json, json: { wrapRootArrayAs: items } }
+        guard: { requireVars: [ leadVer ] }
+        collections:
+          rankedRows:
+            arrayPath: items
+            filter:
+              all:
+                - any:
+                    - { field: repo, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+                    - { field: repo, op: exists, fieldTypes: [ number, bool ] }
+                - any:
+                    - { field: version, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
+                    - { field: version, op: exists, fieldTypes: [ number, bool ] }
+            sort:
+              - { field: status, order: [ newest, unique, outdated, legacy, devel ], plainMaxChars: 32 }
+              - { field: version, dir: desc, type: semverCore, plainMaxChars: 64 }
+        vars:
+          leadRow:
+            paths: [ rankedRows ]
+            pathTypes: [ array ]
+            each:
+              template: "{eVer}\t{eStatus}\t{eName}\t{eSummary}"
+              whenVars: [ eRepo, eVer ]
+            eachVars:
+              eRepo: { paths: [ repo ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+              eVer: { paths: [ version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              eStatusRaw: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 }, { op: case, case: lower } ] }
+              eStatus: { coalesceVars: [ eStatusRaw ], default: unknown }
+              eVis: { paths: [ visiblename ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
+              eSrc: { paths: [ srcname ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
+              eName: { coalesceVars: [ eVis, eSrc ] }
+              eSummary: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+            limit: 1
+          leadVer: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 0 } ] }
+          leadStatus: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 1 } ], default: unknown }
+          leadName: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 2 } ] }
+          leadSummary: { coalesceVars: [ leadRow ], steps: [ { op: split, sep: "\t", index: 3 } ] }
+          leadSummaryMd:
+            coalesceVars: [ leadSummary ]
+            steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+            markdownFormatted: true
+          metaDesc:
+            coalesceVars: [ leadSummary ]
+            steps: [ { op: truncate, maxChars: 300 } ]
+          seg0: { urlPathSegment: 0 }
+          seg1: { urlPathSegment: 1, steps: [ { op: plainField, maxChars: 140 } ] }
+          segLast: { urlPathSegment: -1 }
+          isProjSeg:
+            coalesceVars: [ seg0 ]
+            steps: [ { op: when, when: { op: equals, value: project } } ]
+          projFromSeg1: { template: "{seg1}", whenVars: [ isProjSeg, seg1 ] }
+          projFromLast:
+            coalesceVars: [ segLast ]
+            steps:
+              - { op: when, when: { op: equals, value: versions, not: true } }
+              - { op: plainField, maxChars: 140 }
+          slugFallback:
+            literal: "-"
+            steps: [ { op: urlSlugTitle } ]
+          projName:
+            coalesceVars: [ projFromSeg1, projFromLast, leadName, slugFallback ]
+            default: "Repology Project"
+          title: { template: "{projName} {leadVer} (Repology)" }
+          verBullet:
+            template: "`{leadVer}` (status: `{leadStatus}`)"
+            markdownFormatted: true
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: metaDesc
+          bullets:
+            - { label: Newest Version, template: "{verBullet}" }
+            - { label: Package Entries, template: "{_total}" }
+          sections:
+            - { textVar: leadSummaryMd }
+            - arrayPath: rankedRows
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              itemVars:
+                repo:
+                  paths: [ repo ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: plainField, maxChars: 80 } ]
+                repoCell:
+                  coalesceVars: [ repo ]
+                  steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+                  markdownFormatted: true
+                vis:
+                  paths: [ visiblename ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: plainField, maxChars: 140 } ]
+                src:
+                  paths: [ srcname ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: plainField, maxChars: 140 } ]
+                pkg: { coalesceVars: [ vis, src, projName ] }
+                pkgCell:
+                  coalesceVars: [ pkg ]
+                  steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+                  markdownFormatted: true
+                ver:
+                  paths: [ version ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: plainField, maxChars: 64 } ]
+                rowOk: { template: "1", whenVars: [ repo, ver ] }
+                verCell:
+                  coalesceVars: [ ver ]
+                  steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+                  markdownFormatted: true
+                st:
+                  paths: [ status ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: plainField, maxChars: 32 }, { op: case, case: lower } ]
+                stCell:
+                  coalesceVars: [ st ]
+                  steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+                  default: "-"
+                  markdownFormatted: true
+                vulnTrue:
+                  paths: [ vulnerable ]
+                  pathTypes: [ bool ]
+                  steps: [ { op: when, when: { op: equals, value: "true" } } ]
+                vuln: { coalesceVars: [ vulnTrue ], default: "false" }
+                licenses:
+                  paths: [ licenses ]
+                  pathTypes: [ array ]
+                  each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                  limit: 5
+                  join: "\n"
+              keepEmptyRecordFields: true
+              recordFields:
+                source: repology
+                repo: "{repo}"
+                name: "{pkg}"
+                version: "{ver}"
+                status: "{st}"
+                vulnerable: "{vuln}"
+                licenses: "{licenses}"
+              recordTypes:
+                vulnerable: { type: bool }
+                licenses: { type: array, sep: "\n", omitEmpty: true }
+              columns:
+                - { header: Repository, template: "{repoCell}" }
+                - { header: Package, template: "{pkgCell}" }
+                - { header: Version, template: "{verCell}" }
+                - { header: Status, template: "{stCell}" }
+          pagination:
+            totalFromCollection: true
+            cursorMode: offset
+
 routes:
   - match:
       hosts:
@@ -21,8 +181,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/repology_json
-    justification: "Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation."
 
   - match:
       hosts:
@@ -39,8 +197,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/repology_json
-    justification: "Groups multi-distro Repology package entries by repo status (newest/devel/outdated) with unique version aggregation."
 
 htmlRoutes:
   - id: repology

@@ -6,6 +6,7 @@ import (
 	stdhtml "html"
 	"math"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -1282,7 +1283,36 @@ func ApplyDedupeBy(items []map[string]any, dd *DedupeSpec) []map[string]any {
 }
 
 // ApplySort stably sorts up to `MaxCollectionItems` (`2,000`) items in O(n log n) (`#19`).
+func sortKeyRawValue(it map[string]any, sk SortKeySpec) any {
+	if len(sk.Paths) > 0 {
+		capP := minInt(len(sk.Paths), MaxSortKeyPaths)
+		for _, p := range sk.Paths[:capP] {
+			v := GetByDotPath(it, p)
+			if v == nil {
+				continue
+			}
+			switch v.(type) {
+			case map[string]any, []any:
+				continue
+			}
+			if strings.TrimSpace(ScalarToString(v)) != "" {
+				return v
+			}
+		}
+		return nil
+	}
+	return GetByDotPath(it, sk.Field)
+}
+
 func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
+	return ApplySortWithOptions(items, keys, nil, nil)
+}
+
+func ApplySortWithLookup(items []map[string]any, keys []SortKeySpec, varLookup func(string) string) []map[string]any {
+	return ApplySortWithOptions(items, keys, varLookup, nil)
+}
+
+func ApplySortWithOptions(items []map[string]any, keys []SortKeySpec, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {
 	if len(items) == 0 {
 		return items
 	}
@@ -1293,31 +1323,94 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 		return sorted
 	}
 
-	// Precompute parsed dates if any sort key uses `type: "date"` so comparator stays O(1)!
+	keyCap := minInt(len(keys), MaxSortKeys)
+	activeKeys := keys[:keyCap]
+
+	// Precompile any optional RE2 pattern guards once per sort key.
+	patternRxs := make([]*regexp.Regexp, keyCap)
+	for kIdx, sk := range activeKeys {
+		if sk.Pattern != "" {
+			if rx, err := compileConditionRegex(sk.Pattern, false); err == nil {
+				patternRxs[kIdx] = rx
+			}
+		}
+	}
+	readStr := func(kIdx int, sk SortKeySpec, it map[string]any) string {
+		s := ScalarToString(sortKeyRawValue(it, sk))
+		if sk.PlainMaxChars > 0 {
+			s = evalPlainFieldStep(s, sk.PlainMaxChars, hooks)
+		}
+		if rx := patternRxs[kIdx]; rx != nil {
+			t := strings.TrimSpace(s)
+			if t == "" || !rx.MatchString(t) {
+				return ""
+			}
+			return t
+		}
+		return s
+	}
+
+	// Precompute parsed dates, versions, semverCore keys, explicit rank orders, and `when` predicates once per row.
 	type precomputedDateMap map[int]int64
-	dateCaches := make([]precomputedDateMap, len(keys))
-	for kIdx, sk := range keys {
-		if sk.Type == "date" {
+	dateCaches := make([]precomputedDateMap, keyCap)
+	versionCaches := make([][]ParsedVersion, keyCap)
+	semverCoreCaches := make([][]semverCoreKey, keyCap)
+	orderCaches := make([][]int, keyCap)
+	whenCaches := make([][]bool, keyCap)
+
+	for kIdx, sk := range activeKeys {
+		if sk.When != nil {
+			wc := make([]bool, capLen)
+			for i, it := range sorted {
+				wc[i] = EvalCondition(*sk.When, nil, it, varLookup)
+			}
+			whenCaches[kIdx] = wc
+			continue
+		}
+		if len(sk.Order) > 0 {
+			ordCap := minInt(len(sk.Order), MaxSortOrderValues)
+			lowerOrd := make([]string, ordCap)
+			for oi, ov := range sk.Order[:ordCap] {
+				lowerOrd[oi] = strings.ToLower(strings.TrimSpace(ov))
+			}
+			oc := make([]int, capLen)
+			for i, it := range sorted {
+				sv := strings.ToLower(strings.TrimSpace(readStr(kIdx, sk, it)))
+				rank := ordCap
+				for oi, want := range lowerOrd {
+					if sv == want {
+						rank = oi
+						break
+					}
+				}
+				oc[i] = rank
+			}
+			orderCaches[kIdx] = oc
+			continue
+		}
+		switch sk.Type {
+		case "date":
 			dm := make(precomputedDateMap, capLen)
 			for i, it := range sorted {
-				if t, ok := ParseNormalizedDate(GetByDotPath(it, sk.Field), nil, ""); ok {
+				if t, ok := ParseNormalizedDate(sortKeyRawValue(it, sk), nil, ""); ok {
 					dm[i] = t.UnixMilli()
 				} else {
 					dm[i] = math.MinInt64
 				}
 			}
 			dateCaches[kIdx] = dm
-		}
-	}
-	// PRIMITIVES-RFC P9: parse every version once so the comparator stays O(segments).
-	versionCaches := make([][]ParsedVersion, len(keys))
-	for kIdx, sk := range keys {
-		if sk.Type == "version" {
+		case "version":
 			pv := make([]ParsedVersion, capLen)
 			for i, it := range sorted {
-				pv[i] = ParseVersion(ScalarToString(GetByDotPath(it, sk.Field)))
+				pv[i] = ParseVersion(readStr(kIdx, sk, it))
 			}
 			versionCaches[kIdx] = pv
+		case "semverCore":
+			sc := make([]semverCoreKey, capLen)
+			for i, it := range sorted {
+				sc[i] = parseSemverCore(readStr(kIdx, sk, it))
+			}
+			semverCoreCaches[kIdx] = sc
 		}
 	}
 
@@ -1328,14 +1421,33 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 
 	sort.SliceStable(indices, func(a, b int) bool {
 		ia, ib := indices[a], indices[b]
-		for kIdx, sk := range keys {
+		for kIdx, sk := range activeKeys {
 			desc := sk.Dir == "desc"
-			va := GetByDotPath(sorted[ia], sk.Field)
-			vb := GetByDotPath(sorted[ib], sk.Field)
+			if sk.When != nil {
+				ba := whenCaches[kIdx][ia]
+				bb := whenCaches[kIdx][ib]
+				if ba != bb {
+					if desc {
+						return ba && !bb
+					}
+					return !ba && bb
+				}
+				continue
+			}
+			if oc := orderCaches[kIdx]; oc != nil {
+				ra, rb := oc[ia], oc[ib]
+				if ra != rb {
+					if desc {
+						return ra > rb
+					}
+					return ra < rb
+				}
+				continue
+			}
 			switch sk.Type {
 			case "bool":
-				ba := IsTruthy(va)
-				bb := IsTruthy(vb)
+				ba := IsTruthy(sortKeyRawValue(sorted[ia], sk))
+				bb := IsTruthy(sortKeyRawValue(sorted[ib], sk))
 				if ba != bb {
 					if desc {
 						return ba && !bb
@@ -1343,8 +1455,8 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 					return !ba && bb
 				}
 			case "num":
-				na, oka := ValueToFloat(va)
-				nb, okb := ValueToFloat(vb)
+				na, oka := ValueToFloat(sortKeyRawValue(sorted[ia], sk))
+				nb, okb := ValueToFloat(sortKeyRawValue(sorted[ib], sk))
 				if oka != okb {
 					// Valid finite numbers always precede missing/NaN/Inf values regardless of asc/desc,
 					// preserving strict weak ordering and stability among invalid items.
@@ -1372,6 +1484,15 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 						return c < 0
 					}
 				}
+			case "semverCore":
+				ca := semverCoreCaches[kIdx][ia]
+				cb := semverCoreCaches[kIdx][ib]
+				if c := compareSemverCoreKeys(ca, cb); c != 0 {
+					if desc {
+						return c > 0
+					}
+					return c < 0
+				}
 			case "date":
 				da := dateCaches[kIdx][ia]
 				db := dateCaches[kIdx][ib]
@@ -1382,8 +1503,8 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 					return da < db
 				}
 			default:
-				sa := ScalarToString(va)
-				sb := ScalarToString(vb)
+				sa := readStr(kIdx, sk, sorted[ia])
+				sb := readStr(kIdx, sk, sorted[ib])
 				if sa != sb {
 					if desc {
 						return sa > sb
@@ -1398,6 +1519,75 @@ func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
 	out := make([]map[string]any, capLen)
 	for i, origIdx := range indices {
 		out[i] = sorted[origIdx]
+	}
+	return out
+}
+
+// ApplyReverse returns a new slice with the items in reverse order (capped at MaxCollectionItems).
+func ApplyReverse(items []map[string]any) []map[string]any {
+	if len(items) == 0 {
+		return items
+	}
+	capLen := minInt(len(items), MaxCollectionItems)
+	out := make([]map[string]any, capLen)
+	for i := 0; i < capLen; i++ {
+		out[i] = items[capLen-1-i]
+	}
+	return out
+}
+
+// ApplyPinFirst moves the first row matching pf.When to index 0, or places row 0 of pf.FromCollection at index 0
+// while skipping rows in items with the same trimmed pf.KeyField value.
+func ApplyPinFirst(items []map[string]any, rootObj map[string]any, pf *PinFirstSpec, varLookup func(string) string) []map[string]any {
+	if pf == nil {
+		return items
+	}
+	capLen := minInt(len(items), MaxCollectionItems)
+	if pf.When != nil {
+		if capLen <= 1 {
+			return items
+		}
+		winIdx := -1
+		for i := 0; i < capLen; i++ {
+			if EvalCondition(*pf.When, nil, items[i], varLookup) {
+				winIdx = i
+				break
+			}
+		}
+		if winIdx <= 0 {
+			return items[:capLen]
+		}
+		out := make([]map[string]any, 0, capLen)
+		out = append(out, items[winIdx])
+		out = append(out, items[:winIdx]...)
+		out = append(out, items[winIdx+1:capLen]...)
+		return out
+	}
+	if pf.FromCollection == "" || pf.KeyField == "" {
+		return items
+	}
+	fromArr, _ := rootObj[pf.FromCollection].([]any)
+	var target map[string]any
+	for _, el := range fromArr {
+		if m, ok := el.(map[string]any); ok {
+			target = m
+			break
+		}
+	}
+	if target == nil {
+		return items
+	}
+	targetKey := strings.TrimSpace(ScalarToString(GetByDotPath(target, pf.KeyField)))
+	out := make([]map[string]any, 0, minInt(capLen+1, MaxCollectionItems))
+	out = append(out, target)
+	for _, it := range items[:capLen] {
+		if len(out) >= MaxCollectionItems {
+			break
+		}
+		if targetKey != "" && strings.TrimSpace(ScalarToString(GetByDotPath(it, pf.KeyField))) == targetKey {
+			continue
+		}
+		out = append(out, it)
 	}
 	return out
 }
@@ -1564,6 +1754,10 @@ func resolveSafePublicHTTPSURL(raw, baseURL string, hooks *SanitizerHooks) strin
 }
 
 func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string) []map[string]any {
+	return runCollectionPipelineWithHooks(rootObj, cp, params, varLookup, nil)
+}
+
+func runCollectionPipelineWithHooks(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {
 	var rawArr []map[string]any
 	if cp.ParallelArrays != nil {
 		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, MaxCollectionItems)
@@ -1588,7 +1782,13 @@ func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, pa
 		rawArr = ApplyDedupeBy(rawArr, cp.DedupeBy)
 	}
 	if len(cp.Sort) > 0 {
-		rawArr = ApplySort(rawArr, cp.Sort)
+		rawArr = ApplySortWithOptions(rawArr, cp.Sort, varLookup, hooks)
+	}
+	if cp.Reverse {
+		rawArr = ApplyReverse(rawArr)
+	}
+	if cp.PinFirst != nil {
+		rawArr = ApplyPinFirst(rawArr, rootObj, cp.PinFirst, varLookup)
 	}
 	if cp.Limit > 0 && len(rawArr) > cp.Limit {
 		rawArr = rawArr[:cp.Limit]

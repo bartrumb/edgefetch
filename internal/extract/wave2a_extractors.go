@@ -348,6 +348,9 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 	for i := range m.Routes {
 		spec := m.Routes[i].DSLV2.Spec()
 		if spec == nil {
+			spec = m.DSLV2.Spec()
+		}
+		if spec == nil {
 			continue
 		}
 		for _, h := range m.Routes[i].Match.Hosts {
@@ -381,6 +384,9 @@ func formatAdapterDSLV2CompanionJSONParams(adapterID string, rawBytes []byte, or
 		if spec := m.Routes[i].DSLV2.Spec(); spec != nil {
 			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
 		}
+	}
+	if spec := m.DSLV2.Spec(); spec != nil {
+		return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
 	}
 	return nil, false
 }
@@ -454,6 +460,9 @@ func formatAdapterDSLV2CompanionText(adapterID, pathEquals, rawBody, origURL str
 	}
 	for i := range m.Routes {
 		spec := m.Routes[i].DSLV2.Spec()
+		if spec == nil {
+			spec = m.DSLV2.Spec()
+		}
 		if spec == nil {
 			continue
 		}

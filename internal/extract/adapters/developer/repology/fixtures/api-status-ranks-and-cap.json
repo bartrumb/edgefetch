@@ -1,0 +1,23 @@
+{
+  "adapterId": "repology",
+  "mode": "twin",
+  "inputUrl": "https://repology.org/api/v1/project/openssl",
+  "expectedFetchUrl": "https://repology.org/api/v1/project/openssl",
+  "mockPayload": "[{\"repo\":\"skip_no_ver\",\"visiblename\":\"openssl\"},{\"repo\":\"aur_git\",\"srcname\":\"openssl-git\",\"version\":\"3.5.0.dev\",\"status\":\"devel\",\"summary\":\"Devel summary\"},{\"repo\":\"ubuntu_18\",\"visiblename\":\"openssl\",\"version\":\"1.1.1\",\"status\":\"legacy\"},{\"repo\":\"debian_11\",\"visiblename\":\"openssl\",\"version\":\"1.1.1w\",\"status\":\"outdated\"},{\"repo\":\"custom_bsd\",\"version\":\"3.4.99\",\"status\":\"unique\"},{\"repo\":\"fedora_40\",\"visiblename\":\"openssl\",\"version\":\"3.2.2\",\"status\":\"newest\",\"summary\":\"Fedora summary\"},{\"repo\":\"arch\",\"visiblename\":\"openssl\",\"version\":\"3.4.0\",\"status\":\"newest\",\"summary\":\"The Open Source toolkit for Secure Sockets Layer and Transport Layer Security\",\"licenses\":[\"Apache-2.0\",\"BSD-3-Clause\",\"MIT\",\"ISC\",\"MPL-2.0\",\"Extra-Dropped\"],\"vulnerable\":true},{\"repo\":\"r01\",\"version\":\"3.0.1\",\"status\":\"outdated\"},{\"repo\":\"r02\",\"version\":\"3.0.2\",\"status\":\"outdated\"},{\"repo\":\"r03\",\"version\":\"3.0.3\",\"status\":\"outdated\"},{\"repo\":\"r04\",\"version\":\"3.0.4\",\"status\":\"outdated\"},{\"repo\":\"r05\",\"version\":\"3.0.5\",\"status\":\"outdated\"},{\"repo\":\"r06\",\"version\":\"3.0.6\",\"status\":\"outdated\"},{\"repo\":\"r07\",\"version\":\"3.0.7\",\"status\":\"outdated\"},{\"repo\":\"r08\",\"version\":\"3.0.8\",\"status\":\"outdated\"},{\"repo\":\"r09\",\"version\":\"3.0.9\",\"status\":\"outdated\"},{\"repo\":\"r10\",\"version\":\"3.0.10\",\"status\":\"outdated\"},{\"repo\":\"r11\",\"version\":\"3.0.11\",\"status\":\"outdated\"},{\"repo\":\"r12\",\"version\":\"3.0.12\",\"status\":\"outdated\"},{\"repo\":\"r13\",\"version\":\"3.0.13\",\"status\":\"outdated\"},{\"repo\":\"r14\",\"version\":\"3.0.14\",\"status\":\"outdated\"},{\"repo\":\"r15\",\"version\":\"3.0.15\",\"status\":\"outdated\"},{\"repo\":\"r16\",\"version\":\"3.0.16\",\"status\":\"outdated\"},{\"repo\":\"r17\",\"version\":\"3.0.17\",\"status\":\"outdated\"},{\"repo\":\"r18\",\"version\":\"3.0.18\",\"status\":\"outdated\"},{\"repo\":\"r19\",\"version\":\"3.0.19\",\"status\":\"outdated\"},{\"repo\":\"r20\",\"version\":\"3.0.20\"},{\"repo\":\"r21\",\"version\":\"3.0.21\",\"status\":\"mystery\"}]",
+  "expectTitleIncludes": "openssl 3.4.0 (Repology)",
+  "expectMarkdownIncludes": [
+    "**Newest Version**: `3.4.0` (status: `newest`)",
+    "**Package Entries**: 27",
+    "| custom_bsd | openssl | 3.4.99 | unique |"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "object-root",
+      "payload": "{\"project\":\"openssl\"}"
+    },
+    {
+      "name": "only-incomplete-rows",
+      "payload": "[{\"repo\":\"arch\"},{\"version\":\"1.0.0\"},\"scalar\"]"
+    }
+  ]
+}

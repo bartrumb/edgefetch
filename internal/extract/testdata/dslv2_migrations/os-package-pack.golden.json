@@ -96,6 +96,81 @@
     "ok": false
   },
   {
+    "fixture": "chocolatey-odata-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Git (Install) 2.56.1 (Chocolatey)",
+      "description": "Git for Windows focuses on offering a lightweight, native set of tools.",
+      "author": "The Git Development Community",
+      "publishedTime": "2026-10-15T14:30:00Z",
+      "markdown": "# Git (Install) 2.56.1 (Chocolatey)\n\n- **Install**: `choco install git`\n\nGit for Windows focuses on offering a lightweight, native set of tools.\n\n| Package | Version | Published |\n| --- | --- | --- |\n| git | 2.56.1 | 2026-10-15T14:30:00Z |\n| git | 2.55.0 | 2026-09-01T08:00:00.123Z |\n| git | 2.57.0-rc1 | 2026-11-28T10:00:00Z |",
+      "links": [
+        "https://gitforwindows.org/",
+        "https://git-scm.com/"
+      ],
+      "records": [
+        {
+          "ecosystem": "chocolatey",
+          "id": "git",
+          "publishedAt": "2026-10-15T14:30:00Z",
+          "source": "os-package-pack",
+          "url": "https://gitforwindows.org/",
+          "version": "2.56.1"
+        },
+        {
+          "ecosystem": "chocolatey",
+          "id": "git",
+          "publishedAt": "2026-09-01T08:00:00.123Z",
+          "source": "os-package-pack",
+          "version": "2.55.0"
+        },
+        {
+          "ecosystem": "chocolatey",
+          "id": "git",
+          "publishedAt": "2026-11-28T10:00:00Z",
+          "source": "os-package-pack",
+          "url": "https://git-scm.com/",
+          "version": "2.57.0-rc1"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "chocolatey-odata-feed.json",
+    "case": "negative:empty-feed",
+    "ok": false
+  },
+  {
+    "fixture": "chocolatey-odata-feed.json",
+    "case": "negative:entry-only-http-id-no-title",
+    "ok": false
+  },
+  {
+    "fixture": "chocolatey-single-entry-no-id.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "7-Zip (Chocolatey)",
+      "description": "File archiver with a high compression ratio.",
+      "markdown": "# 7-Zip (Chocolatey)\n\nFile archiver with a high compression ratio.\n\n| Package | Version | Published |\n| --- | --- | --- |\n| 7-Zip | - | - |",
+      "records": [
+        {
+          "ecosystem": "chocolatey",
+          "id": "7-Zip",
+          "source": "os-package-pack",
+          "version": ""
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -200,6 +275,98 @@
           "version": "161.0"
         }
       ]
+    }
+  },
+  {
+    "fixture": "snapcraft-api-channels.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "code 1.95.2 (Snapcraft)",
+      "description": "Code editing. Redefined.",
+      "author": "vscode",
+      "publishedTime": "2026-11-22T12:00:00Z",
+      "markdown": "# code 1.95.2 (Snapcraft)\n\n- **Snap**: `code` (`sudo snap install code`)\n- **Version**: `1.95.2` (channel: `latest/candidate`)\n- **Publisher**: vscode\n- **License**: Proprietary\n- **Released**: 2026-11-22T12:00:00Z\n\nCode editing. Redefined.\n\n## Channels\n\n| Channel | Version | Arch | Confinement |\n| --- | --- | --- | --- |\n| latest/candidate | 1.95.2 | arm64 | classic |\n| latest/candidate | 1.95.1 | amd64 | classic |\n| latest/beta | 1.96.0-beta.1 | arm64 | classic |\n| edge | 1.97.0-insider | - | - |\n| custom/track | 0.9.0 | - | - |",
+      "records": [
+        {
+          "arch": "arm64",
+          "channel": "latest/candidate",
+          "ecosystem": "snapcraft",
+          "name": "code",
+          "releasedAt": "2026-11-22T12:00:00Z",
+          "risk": "candidate",
+          "source": "os-package-pack",
+          "version": "1.95.2"
+        },
+        {
+          "arch": "amd64",
+          "channel": "latest/candidate",
+          "ecosystem": "snapcraft",
+          "name": "code",
+          "releasedAt": "2026-11-20T12:00:00Z",
+          "risk": "candidate",
+          "source": "os-package-pack",
+          "version": "1.95.1"
+        },
+        {
+          "arch": "arm64",
+          "channel": "latest/beta",
+          "ecosystem": "snapcraft",
+          "name": "code",
+          "risk": "beta",
+          "source": "os-package-pack",
+          "version": "1.96.0-beta.1"
+        },
+        {
+          "channel": "edge",
+          "ecosystem": "snapcraft",
+          "name": "code",
+          "risk": "edge",
+          "source": "os-package-pack",
+          "version": "1.97.0-insider"
+        },
+        {
+          "channel": "custom/track",
+          "ecosystem": "snapcraft",
+          "name": "code",
+          "risk": "unknown",
+          "source": "os-package-pack",
+          "version": "0.9.0"
+        }
+      ],
+      "total": 5,
+      "returned": 5,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "snapcraft-api-channels.json",
+    "case": "negative:error-list-with-name",
+    "ok": false
+  },
+  {
+    "fixture": "snapcraft-api-channels.json",
+    "case": "negative:missing-name",
+    "ok": false
+  },
+  {
+    "fixture": "snapcraft-no-channels.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Minimal Snap (Snapcraft)",
+      "description": "Only description present.",
+      "markdown": "# Minimal Snap (Snapcraft)\n\n- **Snap**: `minimal-snap` (`sudo snap install minimal-snap`)\n\nOnly description present.",
+      "records": [
+        {
+          "ecosystem": "snapcraft",
+          "name": "minimal-snap",
+          "source": "os-package-pack"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
     }
   },
   {

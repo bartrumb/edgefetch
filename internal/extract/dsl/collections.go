@@ -261,6 +261,9 @@ func CollectionDependencies(name string, cols map[string]CollectionPipelineSpec)
 	for _, p := range collectionSourcePaths(cp) {
 		add(firstPathSegment(p))
 	}
+	if cp.PinFirst != nil && cp.PinFirst.FromCollection != "" {
+		add(cp.PinFirst.FromCollection)
+	}
 	return sortedMapKeys(seen)
 }
 
@@ -392,6 +395,24 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 		}
 		if _, ok := cols[c]; !ok {
 			return fmt.Sprintf("collections.%s.concat[%d] %q is not a declared collection", name, i, c)
+		}
+	}
+	if cp.PinFirst != nil {
+		hasWhen := cp.PinFirst.When != nil
+		hasFrom := cp.PinFirst.FromCollection != "" || cp.PinFirst.KeyField != ""
+		if hasWhen == hasFrom {
+			return fmt.Sprintf("collections.%s.pinFirst requires either when or fromCollection+keyField", name)
+		}
+		if hasFrom {
+			if strings.TrimSpace(cp.PinFirst.FromCollection) == "" || strings.TrimSpace(cp.PinFirst.KeyField) == "" {
+				return fmt.Sprintf("collections.%s.pinFirst requires both fromCollection and keyField", name)
+			}
+			if cp.PinFirst.FromCollection == name {
+				return fmt.Sprintf("collections.%s.pinFirst.fromCollection cannot reference itself", name)
+			}
+			if _, ok := cols[cp.PinFirst.FromCollection]; !ok {
+				return fmt.Sprintf("collections.%s.pinFirst.fromCollection %q is not a declared collection", name, cp.PinFirst.FromCollection)
+			}
 		}
 	}
 	return ""

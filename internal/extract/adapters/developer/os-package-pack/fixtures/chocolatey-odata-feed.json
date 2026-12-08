@@ -1,0 +1,24 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "twin",
+  "inputUrl": "https://community.chocolatey.org/api/v2/Packages()?$filter=tolower(Id)%20eq%20%27git%27",
+  "expectedFetchUrl": "https://community.chocolatey.org/api/v2/Packages()?$filter=tolower(Id)%20eq%20%27git%27",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:m=\"http://schemas.microsoft.com/ado/2007/08/dataservices/metadata\" xmlns:d=\"http://schemas.microsoft.com/ado/2007/08/dataservices\"><entry><id>https://community.chocolatey.org/api/v2/Packages(Id='git',Version='2.57.0-rc1')</id><m:properties><d:Id>git</d:Id><d:Version>2.57.0-rc1</d:Version><d:Title>Git</d:Title><d:IsLatestVersion m:type=\"Edm.Boolean\">false</d:IsLatestVersion><d:Published>2026-11-28T10:00:00Z</d:Published><d:ProjectUrl>https://git-scm.com/</d:ProjectUrl></m:properties></entry><entry><id>https://community.chocolatey.org/api/v2/Packages(Id='git',Version='2.55.0')</id><m:properties><d:Id>git</d:Id><d:Version>2.55.0</d:Version><d:Title>Git</d:Title><d:IsLatestVersion>false</d:IsLatestVersion><d:LastUpdated>2026-09-01T08:00:00.123Z</d:LastUpdated><d:ProjectUrl>http://insecure.example.com/</d:ProjectUrl></m:properties></entry><entry><id>https://community.chocolatey.org/api/v2/Packages(Id='git',Version='2.56.1')</id><m:properties><d:Id>git</d:Id><d:Version>2.56.1</d:Version><d:Title>Git (Install)</d:Title><d:Authors>The Git Development Community</d:Authors><d:Description>Git for Windows focuses on offering a lightweight, native set of tools.</d:Description><d:IsLatestVersion m:type=\"Edm.Boolean\">true</d:IsLatestVersion><d:Published>2026-10-15T14:30:00Z</d:Published><d:ProjectUrl>https://gitforwindows.org/</d:ProjectUrl></m:properties></entry></feed>",
+  "expectTitleIncludes": "Git (Install) 2.56.1 (Chocolatey)",
+  "expectMarkdownIncludes": [
+    "**Install**: `choco install git`",
+    "| git | 2.56.1 | 2026-10-15T14:30:00Z |",
+    "| git | 2.55.0 | 2026-09-01T08:00:00.123Z |",
+    "| git | 2.57.0-rc1 | 2026-11-28T10:00:00Z |"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-feed",
+      "payload": "<?xml version=\"1.0\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"></feed>"
+    },
+    {
+      "name": "entry-only-http-id-no-title",
+      "payload": "<?xml version=\"1.0\"?><feed><entry><id>https://community.chocolatey.org/api/v2/Packages(Id='x')</id><Version>1.0.0</Version></entry></feed>"
+    }
+  ]
+}

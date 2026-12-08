@@ -1,0 +1,12 @@
+{
+  "adapterId": "os-package-pack",
+  "mode": "twin",
+  "inputUrl": "https://community.chocolatey.org/api/v2/Packages(Id='7zip',Version='24.8.0')",
+  "expectedFetchUrl": "https://community.chocolatey.org/api/v2/Packages(Id='7zip',Version='24.8.0')",
+  "mockPayload": "<entry xmlns=\"http://www.w3.org/2005/Atom\" xmlns:m=\"http://schemas.microsoft.com/ado/2007/08/dataservices/metadata\" xmlns:d=\"http://schemas.microsoft.com/ado/2007/08/dataservices\"><id>https://community.chocolatey.org/api/v2/Packages(Id='7zip',Version='24.8.0')</id><title type=\"text\">7-Zip</title><m:properties><d:Version>not-a-semver</d:Version><d:Description>File archiver with a high compression ratio.</d:Description></m:properties></entry>",
+  "expectTitleIncludes": "7-Zip (Chocolatey)",
+  "expectMarkdownIncludes": [
+    "| 7-Zip | - | - |",
+    "File archiver with a high compression ratio."
+  ]
+}

@@ -190,6 +190,11 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"fediverse_pack_json", "commerce-social/fediverse-pack", []string{"default.json", "api-notes-renote.json", "activitypub-thread.json"}, legacyJSONModeViaTwinForTest},
 		{"fmcsa_safer_json", "public-records/fmcsa-safer", []string{"default.json", "api-carriers-list.json", "api-direct-carrier.json"}, FormatWave2cHealthTransportJSONDoc},
 		{"nppes_npi_json", "research-health/nppes-npi", []string{"default.json", "api-providers-multi.json"}, FormatWave2cHealthTransportJSONDoc},
+		// DSL v2 batch 26: sort (`semverCore`, `order`, `paths`, `when`, `pattern`, `plainMaxChars`), `reverse`, `pinFirst`.
+		{"deps_dev_json", "developer/deps-dev", []string{"default.json", "version-detail.json", "npm-scoped-fallback-stable.json", "pypi-only-prerelease.json", "cargo-all-deprecated.json"}, FormatWave2dDevJSONDoc},
+		{"snapcraft_json", "developer/os-package-pack", []string{"snapcraft-api-channels.json", "snapcraft-no-channels.json"}, FormatWave2dDevJSONDoc},
+		{"chocolatey_xml", "developer/os-package-pack", []string{"chocolatey-odata-feed.json", "chocolatey-single-entry-no-id.json"}, textModeForTest(FormatWave2dDevTextDoc)},
+		{"repology_json", "developer/repology", []string{"default.json", "api-status-ranks-and-cap.json"}, FormatWave2dDevJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

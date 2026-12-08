@@ -507,7 +507,10 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			rawSourceLen = len(rawArr)
 		}
 		if len(sec.Sort) > 0 {
-			rawArr = ApplySort(rawArr, sec.Sort)
+			rawArr = ApplySortWithLookup(rawArr, sec.Sort, lookup)
+		}
+		if sec.Reverse {
+			rawArr = ApplyReverse(rawArr)
 		}
 		// P23 `autoColumns.from: headerRow`: the first row labels the columns and is not a data row.
 		var headerRowObj map[string]any

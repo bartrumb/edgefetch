@@ -867,7 +867,18 @@ type CollectionPipelineSpec struct {
 	Filter    *FilterSpec    `json:"filter,omitempty"`
 	DedupeBy  *DedupeSpec    `json:"dedupeBy,omitempty"`
 	Sort      []SortKeySpec  `json:"sort,omitempty"`
+	Reverse   bool           `json:"reverse,omitempty"`
+	PinFirst  *PinFirstSpec  `json:"pinFirst,omitempty"`
 	Limit     int            `json:"limit,omitempty"`
+}
+
+// PinFirstSpec moves or places a selected row at index 0 of a collection (after sort and reverse, before limit).
+// Either When (moves the first matching row in-place to index 0) or FromCollection + KeyField (places row 0 of
+// FromCollection at index 0 and skips rows in the current collection with the same trimmed KeyField) is required.
+type PinFirstSpec struct {
+	When           *ConditionSpec `json:"when,omitempty"`
+	FromCollection string         `json:"fromCollection,omitempty"`
+	KeyField       string         `json:"keyField,omitempty"`
 }
 
 // UnnestSpec is one P6 `unnest` stage: every row's `ChildPath` value becomes child rows.
@@ -929,11 +940,15 @@ type DedupeSpec struct {
 	OrBoolTargetField string   `json:"orBoolTargetField,omitempty"`
 }
 
-// SortKeySpec defines a deterministic sort key (`#19`).
+// SortKeySpec defines a deterministic sort key (`#19`, extended in DSL v2 batch 26).
 type SortKeySpec struct {
-	Field string `json:"field"`
-	Dir   string `json:"dir,omitempty"`  // "asc" (default) | "desc"
-	Type  string `json:"type,omitempty"` // "str" (default) | "num" | "date" | "bool" | "version" (PRIMITIVES-RFC P9, version.go)
+	Field   string         `json:"field,omitempty"`
+	Paths   []string       `json:"paths,omitempty"`   // fallback dot-paths (first non-empty scalar wins, <= MaxSortKeyPaths)
+	When    *ConditionSpec `json:"when,omitempty"`    // boolean condition sort key; mutually exclusive with field/paths/type/order/pattern
+	Dir     string         `json:"dir,omitempty"`     // "asc" (default) | "desc"
+	Type    string         `json:"type,omitempty"`    // "str" (default) | "num" | "date" | "bool" | "version" | "semverCore"
+	Order   []string       `json:"order,omitempty"`   // explicit case-insensitive rank list (1..MaxSortOrderValues); unmatched sort last in asc, first in desc
+	Pattern string         `json:"pattern,omitempty"` // optional RE2 guard; values whose trimmed text does not match sort as ""
 }
 
 // GroupBySpec partitions rows into ordered `###` groups (`#20`, `maxGroups <= 50`).
@@ -1074,6 +1089,7 @@ type SectionSpec struct {
 	Filter               *FilterSpec         `json:"filter,omitempty"`
 	DedupeBy             *DedupeSpec         `json:"dedupeBy,omitempty"`
 	Sort                 []SortKeySpec       `json:"sort,omitempty"`
+	Reverse              bool                `json:"reverse,omitempty"`
 	GroupBy              *GroupBySpec        `json:"groupBy,omitempty"`
 	MinItems             int                 `json:"minItems,omitempty"`
 	Limit                int                 `json:"limit,omitempty"`

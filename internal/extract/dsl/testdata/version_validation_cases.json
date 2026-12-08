@@ -363,7 +363,7 @@
   {
     "name": "unknown sort type",
     "valid": false,
-    "error": "collections.vers.sort[0].type \"semver\" must be one of str, num, date, bool, version",
+    "error": "collections.vers.sort[0].type \"semver\" must be one of str, num, date, bool, version, semverCore",
     "spec": {
       "source": {
         "kind": "json"
@@ -509,7 +509,7 @@
   {
     "name": "section unknown sort type",
     "valid": false,
-    "error": "emit.sections[0].sort[0].type \"natural\" must be one of str, num, date, bool, version",
+    "error": "emit.sections[0].sort[0].type \"natural\" must be one of str, num, date, bool, version, semverCore",
     "spec": {
       "source": {
         "kind": "json"
@@ -1100,6 +1100,143 @@
       "emit": {
         "titleTemplate": "{v}"
       }
+    }
+  },
+  {
+    "name": "batch 26 sort extensions: semverCore, paths, order, pattern, when",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "when": { "field": "isLatest", "op": "equals", "value": "true" }, "dir": "desc" },
+            { "field": "risk", "order": ["stable", "candidate", "beta", "edge"] },
+            { "paths": ["version.#text", "version"], "dir": "desc", "type": "semverCore", "pattern": "^v?\\d+(?:\\.\\d+)*" }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort when with field rejected",
+    "valid": false,
+    "error": "collections.vers.sort[0].when cannot be combined with field or paths",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "field": "a", "when": { "field": "a", "op": "truthy" } }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort when with type rejected",
+    "valid": false,
+    "error": "collections.vers.sort[0].when cannot be combined with type, order or pattern",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "when": { "field": "a", "op": "truthy" }, "type": "bool" }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort field and paths mutually exclusive",
+    "valid": false,
+    "error": "collections.vers.sort[0]: field and paths are mutually exclusive",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "field": "a", "paths": ["b"] }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort paths blank entry",
+    "valid": false,
+    "error": "collections.vers.sort[0].paths[1] must be a non-empty path",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "paths": ["a", " "] }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort order on non-str type rejected",
+    "valid": false,
+    "error": "collections.vers.sort[0].order is only valid on str sort keys",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "field": "v", "type": "semverCore", "order": ["1.0.0"] }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort order blank entry rejected",
+    "valid": false,
+    "error": "collections.vers.sort[0].order[0] must be 1..64 non-space chars",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "field": "risk", "order": ["  "] }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort pattern on num type rejected",
+    "valid": false,
+    "error": "collections.vers.sort[0].pattern is only valid on str, version or semverCore sort keys",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "field": "n", "type": "num", "pattern": "^\\d+$" }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
     }
   }
 ]

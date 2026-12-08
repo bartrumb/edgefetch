@@ -69,7 +69,7 @@ func TestDSLV2VersionOrderSchemaAndCompilerAgree(t *testing.T) {
 			t.Errorf("JS sort type %q rejected by Go", ty)
 		}
 	}
-	for _, ty := range []string{"str", "num", "date", "bool", "version"} {
+	for _, ty := range []string{"str", "num", "date", "bool", "version", "semverCore"} {
 		if !containsStr(types, ty) {
 			t.Errorf("Go sort type %q missing from JS", ty)
 		}

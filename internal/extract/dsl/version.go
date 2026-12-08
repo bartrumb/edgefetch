@@ -43,6 +43,9 @@ const (
 	MaxVersionSegmentBytes = 64  // digits per core segment
 	MaxVersionTagParts     = 16  // tag identifiers after the letter/digit split
 	MaxSortKeys            = 8   // keys in one `sort` list
+	MaxSortKeyPaths        = 8   // fallback dot-paths in one `sort[].paths`
+	MaxSortOrderValues     = 32  // explicit rank entries in one `sort[].order`
+	MaxSortOrderValueLen   = 64  // max bytes per `sort[].order` entry
 )
 
 // versionPrereleaseWords are the tag identifiers that make a version a pre-release.
@@ -249,7 +252,7 @@ func CompareVersions(a, b string) int {
 // ValidSortType reports whether t is a supported `sort[].type` ("" means str).
 func ValidSortType(t string) bool {
 	switch t {
-	case "", "str", "num", "date", "bool", "version":
+	case "", "str", "num", "date", "bool", "version", "semverCore":
 		return true
 	}
 	return false
@@ -262,14 +265,60 @@ func ValidateSortKeys(keys []SortKeySpec) string {
 		return fmt.Sprintf("sort has %d keys (max %d)", len(keys), MaxSortKeys)
 	}
 	for i, k := range keys {
-		if strings.TrimSpace(k.Field) == "" {
+		if k.When != nil {
+			if k.Field != "" || len(k.Paths) > 0 {
+				return fmt.Sprintf("sort[%d].when cannot be combined with field or paths", i)
+			}
+			if k.Type != "" || len(k.Order) > 0 || k.Pattern != "" {
+				return fmt.Sprintf("sort[%d].when cannot be combined with type, order or pattern", i)
+			}
+		} else if len(k.Paths) > 0 {
+			if k.Field != "" {
+				return fmt.Sprintf("sort[%d]: field and paths are mutually exclusive", i)
+			}
+			if len(k.Paths) > MaxSortKeyPaths {
+				return fmt.Sprintf("sort[%d].paths has %d paths (max %d)", i, len(k.Paths), MaxSortKeyPaths)
+			}
+			for pi, p := range k.Paths {
+				if strings.TrimSpace(p) == "" {
+					return fmt.Sprintf("sort[%d].paths[%d] must be a non-empty path", i, pi)
+				}
+			}
+		} else if strings.TrimSpace(k.Field) == "" {
 			return fmt.Sprintf("sort[%d].field is required", i)
 		}
 		if k.Dir != "" && k.Dir != "asc" && k.Dir != "desc" {
 			return fmt.Sprintf("sort[%d].dir %q must be asc or desc", i, k.Dir)
 		}
 		if !ValidSortType(k.Type) {
-			return fmt.Sprintf("sort[%d].type %q must be one of str, num, date, bool, version", i, k.Type)
+			return fmt.Sprintf("sort[%d].type %q must be one of str, num, date, bool, version, semverCore", i, k.Type)
+		}
+		if len(k.Order) > 0 {
+			if k.Type != "" && k.Type != "str" {
+				return fmt.Sprintf("sort[%d].order is only valid on str sort keys", i)
+			}
+			if len(k.Order) > MaxSortOrderValues {
+				return fmt.Sprintf("sort[%d].order has %d values (max %d)", i, len(k.Order), MaxSortOrderValues)
+			}
+			for oi, ov := range k.Order {
+				if strings.TrimSpace(ov) == "" || len(ov) > MaxSortOrderValueLen {
+					return fmt.Sprintf("sort[%d].order[%d] must be 1..%d non-space chars", i, oi, MaxSortOrderValueLen)
+				}
+			}
+		}
+		if k.Pattern != "" {
+			if k.Type != "" && k.Type != "str" && k.Type != "version" && k.Type != "semverCore" {
+				return fmt.Sprintf("sort[%d].pattern is only valid on str, version or semverCore sort keys", i)
+			}
+			if strings.TrimSpace(k.Pattern) == "" {
+				return fmt.Sprintf("sort[%d].pattern must be non-blank", i)
+			}
+			if len(k.Pattern) > MaxConditionRegexBytes {
+				return fmt.Sprintf("sort[%d].pattern exceeds %d bytes", i, MaxConditionRegexBytes)
+			}
+			if _, err := compileConditionRegex(k.Pattern, false); err != nil {
+				return fmt.Sprintf("sort[%d].pattern is not a valid regular expression", i)
+			}
 		}
 	}
 	return ""

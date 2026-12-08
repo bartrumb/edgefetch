@@ -2072,6 +2072,27 @@ With all four remaining callers migrated, `wave2dDevFormatDepsDevJSON`, `wave2dD
 - **`chocolatey_xml`** (`developer/os-package-pack`, 1 twin route): OData Atom `<feed>` / `<entry>` parsed via P12 `source.xml.mode: tree` (`foldCase: true`, `select.entries`), ranked by `IsLatestVersion` (`when`), pre-release (`when`), and shape-guarded `version` (`paths` + `pattern` + `plainMaxChars` + `type: semverCore`).
 - **`repology_json`** (`developer/repology`, 2 twin routes, P35 top-level spec): root repository array wrapped via `wrapRootArrayAs: items`, ranked by `status` `order: [newest, unique, outdated, legacy, devel]` then `version` `semverCore` desc, with `/project/{slug}` + `urlSlugTitle` project-name resolution.
 
+### Batch 27: Pure-data P12 XML feed, Kaggle, Ghost newsletter and Medium XSSI/RSS migrations (zero new primitives)
+
+> **Implemented** (batch 27). Eight entry points (plus legacy `medium_json` dispatch), 21 twin routes across 6 adapters, zero new DSL primitives — validating that P12 (`source.xml.mode: tree`), P20 (`embeddedFrom: xssi`, `DynamicKeyPath`, `subsectionsArrayPath`), P29 (`htmlToMd` / `stripTags` / `plainField`) and P35 (mixed top-level + route-level `dslV2` inheritance) generalize cleanly across developer and media feed/API families. Distinct Go entry points 435 → 427. Combined pure-data routes 589 → 610 of 1,121 (52.54% → 54.42%); CI `--min-pure-data-pct=54.4`.
+
+With all callers migrated, `wave2dDevFormatKaggleJSON`, `wave2dDevFormatChangelogFeedXML` and `wave2dDevMaxXMLTokens` are deleted from `internal/extract/wave2d_dev.go`, and `wave2dFormatMediumJSON`, `wave2dFormatNewsletterGhostJSON`, `wave2dFormatFeedXML`, `wave2dStripMediumAntiXSSI`, `wave2dUnixToISO`, `wave2dHTMLFragmentToPlain`, `wave2dFeedItem`, `wave2dMaxXMLTokens`, `wave2dMediaJSONErrorOpts` and `wave2dMediaFinalizeOpts` are deleted from `internal/extract/wave2d_media_video.go` (~965 net lines of Go deleted, emptying `wave2d_media_video.go` of all Go JSON/XML twin formatters).
+
+#### Engine wiring & verification
+
+1. **Mixed top-level + route-level P35 resolution (`internal/extract/wave2a_extractors.go`).**
+   - Added `effectiveRouteDSLV2Spec(m, i)` (`m.Routes[i].DSLV2.Spec()`, else `m.DSLV2.Spec()` when `m.Routes[i].Uses == ""`) across `formatAdapterDSLV2XMLRoute`, `formatAdapterDSLV2HostRouteJSON`, `formatAdapterDSLV2CompanionJSONParams` and `formatAdapterDSLV2CompanionText` so adapters that mix a shared top-level `dslV2` spec (for example `medium` routes `0..2` XSSI JSON) with a route-level override (`medium` route `3` RSS XML, `newsletter-archives` route `0` Ghost JSON) resolve each route's own effective spec.
+2. **Differential mutation fuzzing (`internal/extract/dsl_v2_batch27_parity_test.go`).**
+   - 13,500 fixture-seeded mutated JSON/XML trials across all 6 adapters (`TestBatch27KaggleDiffFuzzParity`, `TestBatch27NewsletterGhostDiffFuzzParity`, `TestBatch27MediumXSSIDiffFuzzParity`, `TestBatch27ChangelogXMLDiffFuzzParity`, `TestBatch27MediaFeedsXMLDiffFuzzParity`) against frozen copies of the 5 deleted Go formatters, plus 17 new route-coverage fixtures and 229-adapter migration golden parity (`TestDSLV2MigrationGolden`).
+
+#### Routes migrated
+
+- **`edge_cloud_changelog_xml`** (`developer/edge-cloud-changelogs`, 6 twin routes, P35 top-level XML tree spec): RSS `<channel><item>` and Atom `<feed><entry>` changelog feeds with conditional `htmlToMd` (`noImages: true`) + `plainField` excerpt synthesis.
+- **`kaggle_json`** (`developer/kaggle`, 2 twin routes, P35 top-level JSON spec): root-array competition/dataset listing table (`wrapRootArrayAs: items`) and single-object detail variants with type-aware `fieldTypes` JSON/gRPC error filtering.
+- **`newsletter_ghost_json` + `newsletter_rss_xml`** (`commerce-social/newsletter-archives`, 1 Ghost JSON route + 5 RSS/Atom XML routes inheriting P35 top-level XML tree spec): single-post full HTML-to-Markdown detail vs multi-post table on Ghost Content API, plus Substack/Beehiiv/Buttondown/Kit/Ghost feed routes.
+- **`npr_pbs_rss_xml`** (`commerce-social/npr-pbs`, 2 twin routes, P35 top-level XML tree spec) and **`newswire_rss_xml`** (`commerce-social/newswire-pack`, 1 twin route, P35 top-level XML tree spec).
+- **`medium_xssi_json` + `medium_rss_xml`** (`commerce-social/medium`, 3 XSSI JSON twin routes inheriting P35 top-level spec + 1 route-level RSS XML twin route, plus legacy `medium_json` dispatch): `embeddedFrom: xssi` across 6 Medium payload envelopes, `DynamicKeyPath` author lookup (`references.User[creatorId].name`), and `subsectionsArrayPath` paragraph rendering across types `3, 13, 4, 8, 9, 10` with leading-title deduplication.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

@@ -3,12 +3,7 @@ package extract
 import (
 	"bytes"
 	"encoding/json"
-	"encoding/xml"
-	"fmt"
-	stdhtml "html"
-	"io"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -18,7 +13,6 @@ const (
 	wave2dMaxJSONBytes = 4 * 1024 * 1024
 	wave2dMaxXMLBytes  = 4 * 1024 * 1024
 	wave2dMaxHTMLBytes = 1024 * 1024
-	wave2dMaxXMLTokens = 50_000
 )
 
 var (
@@ -85,14 +79,6 @@ var (
 			return false
 		},
 	}
-	wave2dMediaJSONErrorOpts = waveJSONErrorOpts{
-		CheckDataStatus: true,
-	}
-	wave2dMediaFinalizeOpts = waveFinalizeOpts{
-		MaxRecords:        wave2dMaxRecords,
-		SanitizeScrapedMD: true,
-		PublishedMeta:     true,
-	}
 )
 
 // IsWave2dMediaVideoJSONMode reports whether mode is handled by M4A Group B (US News & Video) JSON formatters.
@@ -152,59 +138,39 @@ func FormatWave2dMediaVideoJSONDoc(mode string, raw []byte, params map[string]st
 	if !IsWave2dMediaVideoJSONMode(mode) || len(raw) == 0 || len(raw) > wave2dMaxJSONBytes {
 		return nil, false
 	}
-
-	payload := raw
 	if mode == "medium_json" {
-		payload = wave2dStripMediumAntiXSSI(raw)
-		if len(payload) == 0 {
-			return nil, false
-		}
-	} else {
-		payload = bytes.TrimPrefix(payload, []byte("\xEF\xBB\xBF"))
-		payload = bytes.TrimSpace(payload)
-		if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
-			return nil, false
-		}
+		// DSL v2 batch 27: `source.json.embeddedFrom: xssi` strips Medium's anti-XSSI prefix linearly in Go.
+		return formatAdapterDSLV2CompanionJSON("medium", raw, origURL)
 	}
 
-	if mode == "apple_podcast_lookup_json" {
+	payload := bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF"))
+	payload = bytes.TrimSpace(payload)
+	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
+		return nil, false
+	}
+
+	switch mode {
+	case "apple_podcast_lookup_json":
 		// Migrated to the podcasts-apple-lookup adapter's dslV2 spec (PRIMITIVES-RFC P1). The mode name stays so packs
 		// and manifests that still say `uses: legacy/apple_podcast_lookup_json` (the frozen pack baseline) validate.
 		return formatAdapterDSLV2CompanionJSON("podcasts-apple-lookup", payload, origURL)
-	}
-	if mode == "nyt_api_json" {
+	case "nyt_api_json":
 		// Migrated to the nyt-api adapter's dslV2 spec (PRIMITIVES-RFC P2). The mode name stays so packs and
 		// manifests that still say `uses: legacy/nyt_api_json` keep validating.
 		return formatAdapterDSLV2CompanionJSON("nyt-api", payload, origURL)
-	}
-	if mode == "twitch_kick_json" {
+	case "twitch_kick_json":
 		// Migrated to the twitch-kick adapter's shared dslV2 spec (DSL v2 batch 21). The mode name stays so packs
 		// and manifests that still say `uses: legacy/twitch_kick_json` keep validating.
 		return formatAdapterDSLV2CompanionJSON("twitch-kick", payload, origURL)
-	}
-	if mode == "rumble_odysee_json" {
+	case "rumble_odysee_json":
 		// Migrated to the rumble-odysee adapter's shared dslV2 spec (DSL v2 batch 21). The mode name stays so packs
 		// and manifests that still say `uses: legacy/rumble_odysee_json` keep validating.
 		return formatAdapterDSLV2CompanionJSON("rumble-odysee", payload, origURL)
-	}
-
-	parsed, ok := decodeJSONWithNumbers(payload)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "medium_json":
-		doc, handled = wave2dFormatMediumJSON(parsed, origURL)
 	case "newsletter_ghost_json":
-		doc, handled = wave2dFormatNewsletterGhostJSON(parsed, origURL)
+		// DSL v2 batch 27: single-post detail and multi-post table variants on newsletter-archives route[0].
+		return formatAdapterDSLV2CompanionJSON("newsletter-archives", payload, origURL)
 	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave2dMediaFinalizeOpts), true
+	return nil, false
 }
 
 // FormatWave2dMediaVideoTextDoc formats an M4A Group B text/XML payload into a DeclarativeFormattedDoc.
@@ -212,27 +178,19 @@ func FormatWave2dMediaVideoTextDoc(mode string, rawBody string, params map[strin
 	if !IsWave2dMediaVideoTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave2dMaxXMLBytes {
 		return nil, false
 	}
-	if mode == "medium_xssi_json" {
-		return FormatWave2dMediaVideoJSONDoc("medium_json", []byte(rawBody), params, origURL)
-	}
-	var sourceLabel string
 	switch mode {
+	case "medium_xssi_json":
+		return formatAdapterDSLV2CompanionJSON("medium", []byte(rawBody), origURL)
 	case "npr_pbs_rss_xml":
-		sourceLabel = "npr-pbs"
+		return formatAdapterDSLV2XMLRoute("npr-pbs", []byte(rawBody), origURL)
 	case "medium_rss_xml":
-		sourceLabel = "medium"
+		return formatAdapterDSLV2XMLRoute("medium", []byte(rawBody), origURL)
 	case "newsletter_rss_xml":
-		sourceLabel = "newsletter-archives"
+		return formatAdapterDSLV2XMLRoute("newsletter-archives", []byte(rawBody), origURL)
 	case "newswire_rss_xml":
-		sourceLabel = "newswire-pack"
-	default:
-		return nil, false
+		return formatAdapterDSLV2XMLRoute("newswire-pack", []byte(rawBody), origURL)
 	}
-	doc, ok := wave2dFormatFeedXML(rawBody, origURL, sourceLabel)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave2dMediaFinalizeOpts), true
+	return nil, false
 }
 
 // Wave2dMediaVideoRunHTML executes an M4A Group B post-fetch HTML extractor.
@@ -334,22 +292,6 @@ func wave2dDefaultExtractorIDForHTMLMode(mode string) string {
 
 // ── Shared Helpers ──────────────────────────────────────────────────────────────────────────────
 
-// wave2dStripMediumAntiXSSI strips Medium's anti-XSSI prefix linearly in O(N) time without regexes.
-func wave2dStripMediumAntiXSSI(raw []byte) []byte {
-	b := bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF"))
-	b = bytes.TrimLeft(b, " \t\r\n")
-	if bytes.HasPrefix(b, []byte("])}while(1);</x>")) {
-		b = b[len("])}while(1);</x>"):]
-	} else if bytes.HasPrefix(b, []byte("])}while(1);")) {
-		b = b[len("])}while(1);"):]
-	}
-	b = bytes.TrimLeft(b, " \t\r\n")
-	if len(b) == 0 || (b[0] != '{' && b[0] != '[') {
-		return nil
-	}
-	return b
-}
-
 func wave2dIntPtr(n int) *int {
 	v := n
 	return &v
@@ -398,55 +340,6 @@ func wave2dNormalizeDate(raw string) string {
 		}
 	}
 	return ""
-}
-
-func wave2dUnixToISO(v any) string {
-	f, ok := jsonValueToFloat(v)
-	if !ok || f <= 0 {
-		return ""
-	}
-	sec := int64(f)
-	if sec > 10_000_000_000 {
-		sec = sec / 1000
-	}
-	if sec < 946684800 || sec > 4102444800 {
-		return ""
-	}
-	return time.Unix(sec, 0).UTC().Format(time.RFC3339)
-}
-
-func wave2dHTMLFragmentToPlain(frag string, maxLen int) string {
-	clean := strings.TrimSpace(frag)
-	if clean == "" {
-		return ""
-	}
-	if strings.IndexByte(clean, '<') < 0 {
-		return SanitizeSchemaPlainField(clean, maxLen)
-	}
-	if maxLen > 0 && maxLen <= 600 {
-		capLen := maxLen * 32
-		if capLen < 16384 {
-			capLen = 16384
-		}
-		probe := clean
-		if len(probe) > capLen {
-			probe = probe[:capLen]
-		}
-		return SanitizeSchemaPlainField(stripTagsInlineLinear(probe), maxLen)
-	}
-	ext := ExtractHTMLDocumentFull("<!doctype html><html><body>"+clean+"</body></html>", FullExtractOptions{
-		OnlyMainContent: false,
-		IncludeImages:   false,
-		IsFragment:      true,
-	})
-	txt := strings.TrimSpace(ext.Markdown)
-	if txt == "" {
-		txt = SanitizeSchemaPlainField(stdhtml.UnescapeString(stripTagsInlineLinear(clean)), maxLen)
-	}
-	if maxLen > 0 && len(txt) > maxLen {
-		txt = sliceRunesMax(txt, maxLen)
-	}
-	return txt
 }
 
 func wave2dContainsASCIIFold(haystack, needleLower string) bool {
@@ -596,525 +489,6 @@ func wave2dHostMatchesAny(host string, targets ...string) bool {
 		}
 	}
 	return false
-}
-
-// ── #150 NYT API JSON ───────────────────────────────────────────────────────────────────────────
-
-// ── #153 Medium JSON (after linear anti-XSSI strip) ─────────────────────────────────────────────
-
-func wave2dFormatMediumJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
-		return nil, false
-	}
-	payload, _ := obj["payload"].(map[string]any)
-	if payload == nil {
-		payload = obj
-	}
-	postObj, _ := payload["value"].(map[string]any)
-	if postObj == nil {
-		postObj, _ = payload["post"].(map[string]any)
-	}
-	if postObj == nil {
-		if _, hasTitle := payload["title"]; hasTitle {
-			postObj = payload
-		}
-	}
-
-	usersByID := map[string]string{}
-	if refs, okR := payload["references"].(map[string]any); okR {
-		if userMap, okU := refs["User"].(map[string]any); okU {
-			for uid, uv := range userMap {
-				if um, okUM := uv.(map[string]any); okUM {
-					if name := wave2dPlain(um["name"], 120); name != "" {
-						usersByID[uid] = name
-					}
-				}
-			}
-		}
-	}
-
-	if postObj != nil {
-		title := wave2dPlain(postObj["title"], 320)
-		if title == "" {
-			return nil, false
-		}
-		author := usersByID[wave2dPlain(postObj["creatorId"], 64)]
-		if author == "" {
-			author = wave2dPlain(postObj["author"], 160)
-		}
-		pubDate := wave2dUnixToISO(postObj["firstPublishedAt"])
-		if pubDate == "" {
-			pubDate = wave2dNormalizeDate(wave2dPlain(postObj["publishedAt"], 48))
-		}
-		subtitle := ""
-		readTime := ""
-		if virt, okV := postObj["virtuals"].(map[string]any); okV {
-			subtitle = wave2dPlain(virt["subtitle"], 400)
-			if rt, okRT := jsonValueToFloat(virt["readingTime"]); okRT && rt > 0 {
-				readTime = fmt.Sprintf("%.1f min", rt)
-			}
-		}
-		canonical := wave2dValidHTTPS(wave2dFirstNonEmpty(
-			wave2dPlain(postObj["canonicalUrl"], 400),
-			wave2dPlain(postObj["mediumUrl"], 400),
-			origURL,
-		))
-
-		var paraBlocks []string
-		if content, okC := postObj["content"].(map[string]any); okC {
-			if bm, okBM := content["bodyModel"].(map[string]any); okBM {
-				if paras, okP := bm["paragraphs"].([]any); okP {
-					for i, p := range paras {
-						if i >= 150 {
-							break
-						}
-						pm, okPM := p.(map[string]any)
-						if !okPM {
-							continue
-						}
-						txt := wave2dPlain(pm["text"], 4000)
-						if txt == "" {
-							continue
-						}
-						if i == 0 && strings.EqualFold(txt, title) {
-							continue
-						}
-						ptype := 0
-						if tVal, okT := jsonValueToFloat(pm["type"]); okT {
-							ptype = int(tVal)
-						}
-						switch ptype {
-						case 3, 13:
-							paraBlocks = append(paraBlocks, "## "+escapeDeclMarkdownBrackets(txt))
-						case 4:
-							paraBlocks = append(paraBlocks, "> "+txt)
-						case 9:
-							paraBlocks = append(paraBlocks, "- "+txt)
-						case 10:
-							paraBlocks = append(paraBlocks, "1. "+txt)
-						case 8:
-							paraBlocks = append(paraBlocks, "```\n"+txt+"\n```")
-						default:
-							paraBlocks = append(paraBlocks, txt)
-						}
-					}
-				}
-			}
-		}
-
-		var blocks []string
-		blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-		var bullets []string
-		if author != "" {
-			bullets = append(bullets, "- **Author**: "+escapeDeclMarkdownBrackets(author))
-		}
-		if pubDate != "" {
-			bullets = append(bullets, "- **Published**: "+pubDate)
-		}
-		if readTime != "" {
-			bullets = append(bullets, "- **Reading Time**: "+readTime)
-		}
-		if canonical != "" {
-			bullets = append(bullets, "- **URL**: "+canonical)
-		}
-		if len(bullets) > 0 {
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-		}
-		if subtitle != "" && len(paraBlocks) == 0 {
-			blocks = append(blocks, subtitle)
-		}
-		blocks = append(blocks, paraBlocks...)
-
-		rec := map[string]any{
-			"source": "medium",
-			"title":  title,
-		}
-		if pid := wave2dPlain(postObj["id"], 48); pid != "" {
-			rec["id"] = pid
-		}
-		if author != "" {
-			rec["author"] = author
-		}
-		if pubDate != "" {
-			rec["publishedAt"] = pubDate
-		}
-		if canonical != "" {
-			rec["url"] = canonical
-		}
-		var links []string
-		if canonical != "" {
-			links = []string{canonical}
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Description:   subtitle,
-			Author:        author,
-			PublishedTime: pubDate,
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Links:         links,
-			Records:       []map[string]any{rec},
-			Total:         wave2dIntPtr(1),
-			Returned:      wave2dIntPtr(1),
-			Truncated:     wave2dBoolPtr(false),
-		}, true
-	}
-
-	return nil, false
-}
-
-// ── #154 Newsletter Archives (Ghost Content API JSON) ───────────────────────────────────────────
-
-func wave2dFormatNewsletterGhostJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dMediaJSONErrorOpts) {
-		return nil, false
-	}
-	posts, okP := obj["posts"].([]any)
-	if !okP || len(posts) == 0 {
-		return nil, false
-	}
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	var singleDoc *DeclarativeFormattedDoc
-
-	for _, el := range posts {
-		m, okM := el.(map[string]any)
-		if !okM {
-			continue
-		}
-		title := wave2dPlain(m["title"], 280)
-		if title == "" {
-			continue
-		}
-		author := ""
-		if pa, okPA := m["primary_author"].(map[string]any); okPA {
-			author = wave2dPlain(pa["name"], 160)
-		}
-		pubDate := wave2dNormalizeDate(wave2dPlain(m["published_at"], 48))
-		itemURL := wave2dValidHTTPS(wave2dPlain(m["url"], 400))
-		excerpt := wave2dPlain(wave2dFirstNonEmpty(wave2dPlain(m["custom_excerpt"], 400), wave2dPlain(m["excerpt"], 400)), 400)
-		bodyMD := wave2dHTMLFragmentToPlain(jsonScalarToString(m["html"]), 8000)
-
-		if len(posts) == 1 {
-			var blocks []string
-			blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-			var bullets []string
-			if author != "" {
-				bullets = append(bullets, "- **Author**: "+escapeDeclMarkdownBrackets(author))
-			}
-			if pubDate != "" {
-				bullets = append(bullets, "- **Published**: "+pubDate)
-			}
-			if itemURL != "" {
-				bullets = append(bullets, "- **URL**: "+itemURL)
-			}
-			if len(bullets) > 0 {
-				blocks = append(blocks, strings.Join(bullets, "\n"))
-			}
-			if bodyMD != "" {
-				blocks = append(blocks, bodyMD)
-			} else if excerpt != "" {
-				blocks = append(blocks, excerpt)
-			}
-			rec := map[string]any{"source": "newsletter-archives", "title": title}
-			if pubDate != "" {
-				rec["publishedAt"] = pubDate
-			}
-			if itemURL != "" {
-				rec["url"] = itemURL
-				links = append(links, itemURL)
-			}
-			singleDoc = &DeclarativeFormattedDoc{
-				Title:         title,
-				Description:   excerpt,
-				Author:        author,
-				PublishedTime: pubDate,
-				Markdown:      strings.Join(blocks, "\n\n"),
-				Links:         links,
-				Records:       []map[string]any{rec},
-				Total:         wave2dIntPtr(1),
-				Returned:      wave2dIntPtr(1),
-				Truncated:     wave2dBoolPtr(false),
-			}
-			break
-		}
-
-		if len(recs) >= wave2dMaxRecords {
-			continue
-		}
-		rec := map[string]any{
-			"source": "newsletter-archives",
-			"title":  title,
-		}
-		if slug := wave2dPlain(m["slug"], 160); slug != "" {
-			rec["slug"] = slug
-		}
-		if author != "" {
-			rec["author"] = author
-		}
-		if pubDate != "" {
-			rec["publishedAt"] = pubDate
-		}
-		if itemURL != "" {
-			rec["url"] = itemURL
-			links = append(links, itemURL)
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{title, wave2dFirstNonEmpty(author, "-"), wave2dFirstNonEmpty(pubDate, "-"), wave2dFirstNonEmpty(itemURL, "-")})
-	}
-	if singleDoc != nil {
-		return singleDoc, true
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	total := len(posts)
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     "Ghost Newsletter Posts",
-		Markdown:  "# Ghost Newsletter Posts\n\n" + formatDeclarativeGFMTable([]string{"Title", "Author", "Published", "URL"}, rows),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2dIntPtr(total),
-		Returned:  wave2dIntPtr(len(recs)),
-		Truncated: wave2dBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
-// ── #156 Apple Podcasts / iTunes Lookup JSON ────────────────────────────────────────────────────
-
-// ── Shared Streaming RSS/Atom XML Formatter (#151, #153, #154, #155) ────────────────────────────
-
-type wave2dFeedItem struct {
-	title   string
-	link    string
-	pubDate string
-	author  string
-	summary string
-}
-
-func wave2dFormatFeedXML(rawXML string, origURL string, sourceID string) (*DeclarativeFormattedDoc, bool) {
-	clean := strings.TrimSpace(strings.TrimPrefix(stripInvisibleAndNUL(rawXML), "\ufeff"))
-	if clean == "" {
-		return nil, false
-	}
-	probe := clean
-	if len(probe) > 4096 {
-		probe = probe[:4096]
-	}
-	low := asciiLowerExtractString(probe)
-	if strings.Contains(low, "<!doctype html") || strings.Contains(low, "<html") {
-		return nil, false
-	}
-	if !strings.Contains(low, "<rss") && !strings.Contains(low, "<feed") && !strings.Contains(low, "<channel") && !strings.Contains(low, "<rdf:rdf") {
-		return nil, false
-	}
-
-	dec := xml.NewDecoder(strings.NewReader(clean))
-	dec.Strict = false
-
-	var stack []string
-	var channelTitle, channelLink, channelDesc string
-	var items []wave2dFeedItem
-	totalItems := 0
-	var cur *wave2dFeedItem
-	tokens := 0
-
-	for {
-		tok, err := dec.Token()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			break
-		}
-		tokens++
-		if tokens > wave2dMaxXMLTokens {
-			break
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			name := strings.ToLower(t.Name.Local)
-			stack = append(stack, name)
-			if name == "item" || name == "entry" {
-				cur = &wave2dFeedItem{}
-			} else if cur != nil && name == "link" {
-				if len(items) < wave2dMaxRecords {
-					for _, attr := range t.Attr {
-						if strings.EqualFold(attr.Name.Local, "href") && cur.link == "" {
-							cur.link = wave2dValidHTTPS(attr.Value)
-						}
-					}
-				} else if cur.link == "" {
-					for _, attr := range t.Attr {
-						if strings.EqualFold(attr.Name.Local, "href") && strings.TrimSpace(attr.Value) != "" {
-							cur.link = "1"
-							break
-						}
-					}
-				}
-			} else if cur == nil && name == "link" {
-				for _, attr := range t.Attr {
-					if strings.EqualFold(attr.Name.Local, "href") && channelLink == "" {
-						channelLink = wave2dValidHTTPS(attr.Value)
-					}
-				}
-			}
-		case xml.EndElement:
-			name := strings.ToLower(t.Name.Local)
-			if (name == "item" || name == "entry") && cur != nil {
-				if cur.title != "" || cur.link != "" {
-					totalItems++
-					if len(items) < wave2dMaxRecords {
-						items = append(items, *cur)
-					}
-				}
-				cur = nil
-			}
-			if len(stack) > 0 {
-				stack = stack[:len(stack)-1]
-			}
-		case xml.CharData:
-			if len(stack) == 0 {
-				continue
-			}
-			curTag := stack[len(stack)-1]
-			if cur != nil && len(items) >= wave2dMaxRecords {
-				if (curTag == "title" || curTag == "link") && len(t) > 0 {
-					txt := strings.TrimSpace(string(t))
-					if txt != "" {
-						if curTag == "title" && cur.title == "" {
-							cur.title = "1"
-						} else if curTag == "link" && cur.link == "" {
-							cur.link = "1"
-						}
-					}
-				}
-				continue
-			}
-			txt := strings.TrimSpace(string(t))
-			if txt == "" {
-				continue
-			}
-			if cur != nil {
-				switch curTag {
-				case "title":
-					if cur.title == "" {
-						cur.title = wave2dHTMLFragmentToPlain(txt, 280)
-					}
-				case "link":
-					if cur.link == "" {
-						cur.link = wave2dValidHTTPS(txt)
-					}
-				case "pubdate", "published", "updated", "date":
-					if cur.pubDate == "" {
-						cur.pubDate = wave2dNormalizeDate(txt)
-					}
-				case "creator", "contributor", "author", "name":
-					if cur.author == "" {
-						cur.author = SanitizeSchemaPlainField(txt, 140)
-					}
-				case "description", "summary", "encoded", "content":
-					if cur.summary == "" {
-						cur.summary = wave2dHTMLFragmentToPlain(txt, 300)
-					}
-				}
-			} else {
-				switch curTag {
-				case "title":
-					if channelTitle == "" {
-						channelTitle = wave2dHTMLFragmentToPlain(txt, 240)
-					}
-				case "link":
-					if channelLink == "" {
-						channelLink = wave2dValidHTTPS(txt)
-					}
-				case "description", "subtitle":
-					if channelDesc == "" {
-						channelDesc = wave2dHTMLFragmentToPlain(txt, 400)
-					}
-				}
-			}
-		}
-	}
-
-	if len(items) == 0 {
-		return nil, false
-	}
-	if channelTitle == "" {
-		channelTitle = wave2dFirstNonEmpty(ExtractSlugTitleFromURL(origURL), sourceID+" Feed")
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	if channelLink != "" {
-		links = append(links, channelLink)
-	}
-	for _, it := range items {
-		if len(recs) >= wave2dMaxRecords {
-			break
-		}
-		t := wave2dFirstNonEmpty(it.title, it.link)
-		if t == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": sourceID,
-			"title":  t,
-		}
-		if it.author != "" {
-			rec["author"] = it.author
-		}
-		if it.pubDate != "" {
-			rec["publishedAt"] = it.pubDate
-		}
-		if it.link != "" {
-			rec["url"] = it.link
-			links = append(links, it.link)
-		}
-		if it.summary != "" {
-			rec["summary"] = it.summary
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{t, wave2dFirstNonEmpty(it.author, "-"), wave2dFirstNonEmpty(it.pubDate, "-"), wave2dFirstNonEmpty(it.link, "-")})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(channelTitle))
-	if channelDesc != "" {
-		blocks = append(blocks, channelDesc)
-	}
-	blocks = append(blocks, formatDeclarativeGFMTable([]string{"Title", "Author", "Published", "URL"}, rows))
-
-	total := totalItems
-	if total < len(recs) {
-		total = len(recs)
-	}
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:       channelTitle,
-		Description: channelDesc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     recs,
-		Total:       wave2dIntPtr(total),
-		Returned:    wave2dIntPtr(len(recs)),
-		Truncated:   wave2dBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── Shared HTML Extraction Helpers & 16 HTML Modes ──────────────────────────────────────────────

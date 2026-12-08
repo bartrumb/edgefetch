@@ -278,6 +278,8 @@ export const DSL_V2_LISTING_PRIMITIVE_ERRORS = Object.freeze({
   findArraySource: 'cannot be combined with arrayPath, arrayPaths, asArray, scalarRows, objectEntries or parallelArrays',
   rowNumberVarName: 'must be a name of 1..64 letters, digits or underscores, not starting with a digit, and not index1, requireItemVar or an itemVars key',
   rowNumberVarRender: 'requires columns, itemTemplate or itemBlockTemplate, and cannot be combined with autoColumns',
+  limitVarName: 'must be a var name of 1..64 letters, digits or underscores, not starting with a digit',
+  limitVarCombo: 'cannot be combined with limit, textVar, treeComments or kvTable',
 });
 export const DSL_V2_FIND_ARRAY_LIMITS = Object.freeze({ maxDepth: 8, maxKeys: 16 });
 export const DSL_V2_ROW_NUMBER_VAR_MAX_LEN = 64;
@@ -314,6 +316,20 @@ export function validateRowNumberVarV2(sec) {
     || (typeof sec.itemBlockTemplate === 'string' && sec.itemBlockTemplate !== '');
   if (!renders || sec.autoColumns !== undefined) {
     return `rowNumberVar ${DSL_V2_LISTING_PRIMITIVE_ERRORS.rowNumberVarRender}`;
+  }
+  return '';
+}
+
+/** Batch 28 section `limitVar` rule shared with Go `dsl.ValidateLimitVar`. */
+export function validateLimitVarV2(sec) {
+  const name = sec?.limitVar;
+  if (name === undefined || name === '') return '';
+  const okName = typeof name === 'string' && name.length <= DSL_V2_ROW_NUMBER_VAR_MAX_LEN && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
+  if (!okName) {
+    return `limitVar ${DSL_V2_LISTING_PRIMITIVE_ERRORS.limitVarName}`;
+  }
+  if ((sec.limit ?? 0) !== 0 || (typeof sec.textVar === 'string' && sec.textVar !== '') || sec.treeComments !== undefined || sec.kvTable !== undefined) {
+    return `limitVar ${DSL_V2_LISTING_PRIMITIVE_ERRORS.limitVarCombo}`;
   }
   return '';
 }
@@ -1355,7 +1371,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   section: new Set([
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
-    'filter', 'dedupeBy', 'sort', 'reverse', 'groupBy', 'minItems', 'limit', 'limitAfterRequire', 'rowNumberVar', 'emptyText', 'failIfEmptyRows',
+    'filter', 'dedupeBy', 'sort', 'reverse', 'groupBy', 'minItems', 'limit', 'limitVar', 'limitAfterRequire', 'rowNumberVar', 'emptyText', 'failIfEmptyRows',
     'itemVars', 'requireItemVar', 'columns', 'autoColumns', 'tableSeparator', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
     'collectLinkVars', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'recordLimit', 'emptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
@@ -2865,6 +2881,8 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
   if (limitAfterErr) throw new Error(`${secPath}.${limitAfterErr}`);
   const rowNumberErr = validateRowNumberVarV2(sec);
   if (rowNumberErr) throw new Error(`${secPath}.${rowNumberErr}`);
+  const limitVarErr = validateLimitVarV2(sec);
+  if (limitVarErr) throw new Error(`${secPath}.${limitVarErr}`);
   if (sec.autoColumns !== undefined) {
     const ac = sec.autoColumns;
     assertKeysFn(ac, DSL_V2_SCHEMA_KEYS.autoColumns, `${secPath}.autoColumns`);
@@ -4312,6 +4330,7 @@ export function generateAdapterSchemaObject({
                     filter: { $ref: '#/$defs/DslV2Filter' },
                     itemVars: { type: 'object', additionalProperties: { $ref: '#/$defs/DslV2Var' } },
                     limit: { type: 'integer', minimum: 0, maximum: 2000 },
+                    limitVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
                     limitAfterRequire: { type: 'boolean' },
                     rowNumberVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
                     tableSeparator: { type: 'string', enum: ['compact'] },

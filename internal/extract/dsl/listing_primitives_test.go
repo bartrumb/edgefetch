@@ -270,3 +270,197 @@ func anyRows(rows []map[string]any) []any {
 	}
 	return out
 }
+
+func TestSectionLimitVar(t *testing.T) {
+	// Shared 5-row budget across Components (table with limitAfterRequire) and Incidents (bullet list):
+	// comps gets min(len(validComps), max(5 - min(len(incs), 3), 2)), and incs gets 5 - shownComps.
+	buildSpec := func(compLimVar, incLimVar string) Spec {
+		return Spec{
+			DSL:    Version2,
+			Source: SourceSpec{Kind: "json"},
+			Vars: map[string]VarSpec{
+				compLimVar: {Paths: []string{"compCap"}},
+				incLimVar:  {Paths: []string{"incCap"}},
+			},
+			Emit: EmitSpec{
+				TitleTemplate: "Status",
+				Sections: []SectionSpec{
+					{
+						Heading:           "Components",
+						ArrayPath:         "components",
+						ItemVars:          map[string]VarSpec{"n": {Paths: []string{"name"}}},
+						RequireItemVar:    "n",
+						LimitVar:          compLimVar,
+						LimitAfterRequire: true,
+						FailIfEmptyRows:   true,
+						Columns:           []TableColumnSpec{{Header: "Component", Template: "{n}"}},
+						RecordFields:      map[string]string{"type": "component", "name": "{n}"},
+					},
+					{
+						Heading:      "Incidents",
+						ArrayPath:    "incidents",
+						ItemVars:     map[string]VarSpec{"n": {Paths: []string{"name"}}},
+						LimitVar:     incLimVar,
+						ItemTemplate: "- {n}",
+						RecordFields: map[string]string{"type": "incident", "name": "{n}"},
+					},
+				},
+				Pagination: &PaginationSpec{TotalFromCollection: true},
+			},
+		}
+	}
+
+	spec := buildSpec("compCap", "incCap")
+
+	// 1. Positive budgets split across both sections; invalid empty-name component is skipped by limitAfterRequire.
+	doc := runListing(t, spec, `{"compCap":2,"incCap":2,"components":[{"name":"API"},{"name":""},{"name":"DB"},{"name":"CDN"}],"incidents":[{"name":"Inc1"},{"name":"Inc2"},{"name":"Inc3"}]}`)
+	if len(doc.Records) != 4 || *doc.Total != 6 || *doc.Returned != 4 || !*doc.Truncated {
+		t.Fatalf("split budget mismatch: recs=%d total=%d returned=%d trunc=%v", len(doc.Records), *doc.Total, *doc.Returned, *doc.Truncated)
+	}
+	if !strings.Contains(doc.Markdown, "## Components") || !strings.Contains(doc.Markdown, "## Incidents") {
+		t.Fatalf("expected both sections: %s", doc.Markdown)
+	}
+
+	// 2. Zero / negative / blank limitVar skips rendering that section (even with FailIfEmptyRows: true!) while keeping pre-limit total.
+	docZeroComp := runListing(t, spec, `{"compCap":0,"incCap":2,"components":[{"name":"API"},{"name":""},{"name":"DB"}],"incidents":[{"name":"Inc1"}]}`)
+	if len(docZeroComp.Records) != 1 || *docZeroComp.Total != 3 || *docZeroComp.Returned != 1 {
+		t.Fatalf("zero compCap with limitAfterRequire: recs=%d total=%d returned=%d", len(docZeroComp.Records), *docZeroComp.Total, *docZeroComp.Returned)
+	}
+	if strings.Contains(docZeroComp.Markdown, "## Components") || !strings.Contains(docZeroComp.Markdown, "## Incidents") {
+		t.Fatalf("expected Components omitted when compCap=0: %s", docZeroComp.Markdown)
+	}
+
+	// 3. Huge / float / negative parse bounds (32-bit safe).
+	for _, tc := range []struct {
+		in   string
+		want int
+	}{
+		{"", 0},
+		{"  ", 0},
+		{"abc", 0},
+		{"-7", 0},
+		{"0", 0},
+		{"0.9", 0},
+		{"3.9", 3},
+		{"25", 25},
+		{"500", 500},
+		{"999999", 500},
+		{"1e100", 500},
+		{"-1e100", 0},
+	} {
+		if got := parseSectionLimitVar(tc.in); got != tc.want {
+			t.Fatalf("parseSectionLimitVar(%q) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+
+	// 4. Property: for every nA in 0..12, nB in 0..12, and budget B in 1..15, shared budget never emits > B records and Total == nA + nB.
+	propSpec := Spec{
+		DSL:    Version2,
+		Source: SourceSpec{Kind: "json"},
+		Vars: map[string]VarSpec{
+			"budget":  {Paths: []string{"budget"}},
+			"lenA":    {LenOf: "a"},
+			"shownA":  {Paths: []string{"budget"}, Steps: []StepSpec{{Op: "math", Fn: "min", Args: []string{".", "{lenA}"}}}},
+			"remForB": {Paths: []string{"budget"}, Steps: []StepSpec{{Op: "math", Fn: "sub", Args: []string{".", "{shownA}"}}}},
+		},
+		Emit: EmitSpec{
+			TitleTemplate: "Prop",
+			Sections: []SectionSpec{
+				{Heading: "A", ArrayPath: "a", LimitVar: "budget", Columns: []TableColumnSpec{{Header: "V", Paths: []string{"v"}}}, RecordFields: map[string]string{"v": "{v}"}},
+				{Heading: "B", ArrayPath: "b", LimitVar: "remForB", ItemTemplate: "- {v}", RecordFields: map[string]string{"v": "{v}"}},
+			},
+			Pagination: &PaginationSpec{TotalFromCollection: true},
+		},
+	}
+	for b := 1; b <= 15; b += 3 {
+		for nA := 0; nA <= 12; nA += 3 {
+			for nB := 0; nB <= 12; nB += 3 {
+				if nA == 0 && nB == 0 {
+					continue
+				}
+				makeArr := func(n int) []map[string]any {
+					arr := make([]map[string]any, n)
+					for i := 0; i < n; i++ {
+						arr[i] = map[string]any{"v": "x"}
+					}
+					return arr
+				}
+				raw, _ := json.Marshal(map[string]any{"budget": b, "a": makeArr(nA), "b": makeArr(nB)})
+				d := runListing(t, propSpec, string(raw))
+				wantRet := nA + nB
+				if wantRet > b {
+					wantRet = b
+				}
+				if len(d.Records) != wantRet || *d.Total != nA+nB || *d.Returned != wantRet {
+					t.Fatalf("b=%d nA=%d nB=%d: got recs=%d total=%d ret=%d", b, nA, nB, len(d.Records), *d.Total, *d.Returned)
+				}
+			}
+		}
+	}
+
+	// 5. Validation cases.
+	for _, bad := range []struct {
+		sec  SectionSpec
+		want string
+	}{
+		{SectionSpec{LimitVar: "1bad", Columns: []TableColumnSpec{{Header: "A"}}}, LimitVarErrName},
+		{SectionSpec{LimitVar: "a.b", Columns: []TableColumnSpec{{Header: "A"}}}, LimitVarErrName},
+		{SectionSpec{LimitVar: strings.Repeat("x", 65), Columns: []TableColumnSpec{{Header: "A"}}}, LimitVarErrName},
+		{SectionSpec{LimitVar: "cap", Limit: 10, Columns: []TableColumnSpec{{Header: "A"}}}, LimitVarErrCombo},
+		{SectionSpec{LimitVar: "cap", TextVar: "body"}, LimitVarErrCombo},
+		{SectionSpec{LimitVar: "cap", KVTable: &KVTableSpec{IncludeRest: true}}, LimitVarErrCombo},
+		{SectionSpec{LimitVar: "cap", TreeComments: &TreeCommentsSpec{ChildrenPath: "c", AuthorPath: "a", HTMLTextPath: "t"}}, LimitVarErrCombo},
+	} {
+		if msg := ValidateLimitVar(bad.sec); !strings.Contains(msg, bad.want) {
+			t.Fatalf("%+v: got %q, want %q", bad.sec, msg, bad.want)
+		}
+	}
+	if msg := ValidateLimitVar(SectionSpec{LimitVar: "cap_1", Columns: []TableColumnSpec{{Header: "A"}}}); msg != "" {
+		t.Fatalf("valid limitVar rejected: %q", msg)
+	}
+}
+
+func FuzzSectionLimitVar(f *testing.F) {
+	for _, s := range []string{"0", "1", "25", "500", "9999", "-5", "3.7", "1e50", "NaN", "Inf", "", "  12  "} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, rawLim string) {
+		n := parseSectionLimitVar(rawLim)
+		if n < 0 || n > 500 {
+			t.Fatalf("parseSectionLimitVar(%q) = %d outside 0..500", rawLim, n)
+		}
+		spec := Spec{
+			DSL:    Version2,
+			Source: SourceSpec{Kind: "json"},
+			Vars:   map[string]VarSpec{"cap": {Literal: rawLim}},
+			Emit: EmitSpec{
+				TitleTemplate:  "Fuzz",
+				DescriptionVar: "cap",
+				Sections: []SectionSpec{
+					{
+						Heading:           "Items",
+						ArrayPath:         "items",
+						ItemVars:          map[string]VarSpec{"t": {Paths: []string{"t"}}},
+						RequireItemVar:    "t",
+						LimitVar:          "cap",
+						LimitAfterRequire: true,
+						Columns:           []TableColumnSpec{{Header: "T", Template: "{t}"}},
+						RecordFields:      map[string]string{"t": "{t}"},
+					},
+				},
+			},
+		}
+		doc, ok := Execute(spec, Input{Body: `{"items":[{"t":"a"},{},{"t":"b"},{"t":"c"}]}`, URL: "https://example.com/"}, ExecuteOptions{})
+		if !ok || doc == nil {
+			t.Fatalf("expected document for rawLim=%q", rawLim)
+		}
+		evalN := parseSectionLimitVar(doc.Description)
+		want := 3
+		if evalN < want {
+			want = evalN
+		}
+		if len(doc.Records) != want {
+			t.Fatalf("rawLim=%q (desc=%q evalN=%d): got %d records, want %d", rawLim, doc.Description, evalN, len(doc.Records), want)
+		}
+	})
+}

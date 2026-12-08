@@ -549,10 +549,20 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		}
 
 		lim := sec.Limit
-		if lim <= 0 || lim > 500 {
+		limitFromVarZero := false
+		if sec.LimitVar != "" {
+			lim = parseSectionLimitVar(lookup(sec.LimitVar))
+			if lim <= 0 {
+				limitFromVarZero = true
+				if !sec.LimitAfterRequire {
+					continue
+				}
+				lim = 0
+			}
+		} else if lim <= 0 || lim > 500 {
 			lim = 500
 		}
-		// P20 `limitAfterRequire`: every row is evaluated and `limit` caps the rows that pass requireItemVar.
+		// P20 `limitAfterRequire`: every row is evaluated and `limit` / `limitVar` caps the rows that pass requireItemVar.
 		keepLimit := 0
 		keptRows := 0
 		if sec.LimitAfterRequire {
@@ -641,7 +651,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
 					continue
 				}
-				if keepLimit > 0 {
+				if sec.LimitAfterRequire {
 					keptRows++
 					if keptRows > keepLimit {
 						continue
@@ -863,12 +873,12 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				colEmpty[i] = col.EmptyValue
 			}
 			rows, _ := renderTableRows(sliced)
-			if keepLimit > 0 {
+			if sec.LimitAfterRequire {
 				// P20: the section's pre-limit count is the rows that passed requireItemVar.
 				totalPreLimitRows += keptRows - rawSourceLen
 			}
 			if len(rows) == 0 {
-				if sec.FailIfEmptyRows {
+				if sec.FailIfEmptyRows && !limitFromVarZero {
 					return nil, false
 				}
 				continue
@@ -966,8 +976,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				if sec.RequireItemVar != "" && strings.TrimSpace(baseRowLookup(sec.RequireItemVar)) == "" {
 					continue
 				}
-				if keepLimit > 0 {
-					// P20: `limit` caps the blocks that passed requireItemVar.
+				if sec.LimitAfterRequire {
+					// P20: `limit` / `limitVar` caps the blocks that passed requireItemVar.
 					keptRows++
 					if keptRows > keepLimit {
 						continue
@@ -1018,12 +1028,12 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					lastEmittedRow = itemObj
 				}
 			}
-			if keepLimit > 0 {
+			if sec.LimitAfterRequire {
 				// P20: the section's pre-limit count is the blocks that passed requireItemVar.
 				totalPreLimitRows += keptRows - rawSourceLen
 			}
 			if len(itemBlocks) == 0 {
-				if sec.FailIfEmptyRows {
+				if sec.FailIfEmptyRows && !limitFromVarZero {
 					return nil, false
 				}
 				continue
@@ -3509,6 +3519,32 @@ func isSafePublicHTTPSStandalone(raw string) bool {
 	}
 	tld := labels[len(labels)-1]
 	return !isAllASCIIDigits(tld)
+}
+
+// parseSectionLimitVar parses a Stage 3 section `limitVar` string into 0..500 without 32-bit overflow.
+// Positive numbers > 500 clamp to 500; <= 0, NaN, Inf or non-numeric strings return 0 (skip rendering rows).
+func parseSectionLimitVar(raw string) int {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0
+	}
+	if n, err := strconv.Atoi(s); err == nil {
+		if n <= 0 {
+			return 0
+		}
+		if n > 500 {
+			return 500
+		}
+		return n
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
+		return 0
+	}
+	if f >= 500 {
+		return 500
+	}
+	return int(f)
 }
 
 // Constant replacers used on per-call emit paths; strings.Replacer is safe for concurrent use.

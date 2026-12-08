@@ -31,6 +31,10 @@ const (
 	RowNumberVarErrName = "must be a name of 1..64 letters, digits or underscores, not starting with a digit, and not index1, requireItemVar or an itemVars key"
 	// RowNumberVarErrRender rejects `rowNumberVar` on a section that renders no per-row output.
 	RowNumberVarErrRender = "requires columns, itemTemplate or itemBlockTemplate, and cannot be combined with autoColumns"
+	// LimitVarErrName rejects a `limitVar` that is not a plain top-level var name.
+	LimitVarErrName = "must be a var name of 1..64 letters, digits or underscores, not starting with a digit"
+	// LimitVarErrCombo rejects `limitVar` next to `limit` or a non-collection section kind.
+	LimitVarErrCombo = "cannot be combined with limit, textVar, treeComments or kvTable"
 	// FindArrayErrSource rejects `findArray` next to another collection source.
 	FindArrayErrSource = "cannot be combined with arrayPath, arrayPaths, asArray, scalarRows, objectEntries or parallelArrays"
 )
@@ -73,6 +77,26 @@ func ValidateRowNumberVar(sec SectionSpec) string {
 	}
 	if (len(sec.Columns) == 0 && sec.ItemTemplate == "" && sec.ItemBlockTemplate == "") || sec.AutoColumns != nil {
 		return "rowNumberVar " + RowNumberVarErrRender
+	}
+	return ""
+}
+
+// ValidateLimitVar reports the batch 28 `limitVar` rule for a section ("" when valid or unused).
+func ValidateLimitVar(sec SectionSpec) string {
+	name := sec.LimitVar
+	if name == "" {
+		return ""
+	}
+	okName := len(name) <= MaxRowNumberVarLen && !(name[0] >= '0' && name[0] <= '9')
+	for i := 0; okName && i < len(name); i++ {
+		c := name[i]
+		okName = c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+	}
+	if !okName {
+		return "limitVar " + LimitVarErrName
+	}
+	if sec.Limit != 0 || sec.TextVar != "" || sec.TreeComments != nil || sec.KVTable != nil {
+		return "limitVar " + LimitVarErrCombo
 	}
 	return ""
 }

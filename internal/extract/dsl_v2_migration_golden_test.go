@@ -240,6 +240,7 @@ func runDSLV2MigrationFixtureCases(t *testing.T, adapterDir string) []dslV2Migra
 		Mode              string    `json:"mode"`
 		AllowPageKeyTwins *bool     `json:"allowPageKeyTwins"`
 		InputURL          string    `json:"inputUrl"`
+		ExpectedFetchURL  string    `json:"expectedFetchUrl"`
 		MockPayload       string    `json:"mockPayload"`
 		NegativeCases     []negCase `json:"negativeCases"`
 		// FormatterOnlyNegativeCases are legacy rejections whose 2xx payloads still look like live content
@@ -258,11 +259,14 @@ func runDSLV2MigrationFixtureCases(t *testing.T, adapterDir string) []dslV2Migra
 		if err := json.Unmarshal(raw, &fx); err != nil {
 			t.Fatalf("%s: %v", f, err)
 		}
-		run := func(name, inURL, payload string) {
+		run := func(name, inURL, payload string, checkFetchURL bool) {
 			c := dslV2MigrationGoldenCase{Fixture: filepath.ToSlash(filepath.Base(f)), Case: name}
 			if fx.Mode == "twin" {
 				tm, ok := ResolveDeclarativeTwinWithOptions(inURL, DeclarativeResolveOptions{AllowPageKeyTwins: fx.AllowPageKeyTwins})
 				if ok {
+					if checkFetchURL && fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
+						t.Errorf("%s: FetchURL = %q, want %q", f, tm.FetchURL, fx.ExpectedFetchURL)
+					}
 					c.Doc, c.OK = tm.Format(payload)
 				}
 			} else {
@@ -281,13 +285,13 @@ func runDSLV2MigrationFixtureCases(t *testing.T, adapterDir string) []dslV2Migra
 			}
 			out = append(out, c)
 		}
-		run("positive", fx.InputURL, fx.MockPayload)
+		run("positive", fx.InputURL, fx.MockPayload, true)
 		for _, nc := range append(append([]negCase(nil), fx.NegativeCases...), fx.FormatterOnlyNegativeCases...) {
 			u := nc.InputURL
 			if u == "" {
 				u = fx.InputURL
 			}
-			run("negative:"+nc.Name, u, nc.Payload)
+			run("negative:"+nc.Name, u, nc.Payload, false)
 		}
 	}
 	return out

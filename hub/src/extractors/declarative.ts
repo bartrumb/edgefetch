@@ -1430,17 +1430,23 @@ export function buildAdapterFromValidatedManifest(manifest: DeclarativeAdapterMa
       ? {
           hasHtmlRouteForUrl(u: URL): boolean {
             const host = u.hostname.toLowerCase();
-            const path = u.pathname;
+            let decodedPath = u.pathname;
+            try {
+              decodedPath = decodeURIComponent(u.pathname);
+            } catch {
+              decodedPath = u.pathname;
+            }
+            const pathLower = decodedPath.toLowerCase();
             return manifest.htmlRoutes!.some((hr) => {
               const m = hr.match;
               if (!m) return true;
               if (m.hosts && m.hosts.length > 0 && !m.hosts.some((h) => h.toLowerCase() === host)) {
                 return false;
               }
-              if (m.pathEquals && m.pathEquals.length > 0 && !m.pathEquals.includes(path)) {
+              if (m.pathEquals && m.pathEquals.length > 0 && !m.pathEquals.some((pe) => pe.toLowerCase() === pathLower)) {
                 return false;
               }
-              if (m.pathPrefix && !path.startsWith(m.pathPrefix)) {
+              if (m.pathPrefix && !pathLower.startsWith(m.pathPrefix.toLowerCase())) {
                 return false;
               }
               return true;

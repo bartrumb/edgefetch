@@ -938,6 +938,9 @@ try {
         if (!twin || (twin.id !== fx.adapterId && !twin.id.startsWith(`${fx.adapterId}-`))) {
           throw new Error(`[fixture ${file}] Expected twin "${fx.adapterId}" for ${fx.inputUrl} (got ${twin?.id ?? 'null'})`);
         }
+        if (fx.expectedFetchUrl && twin.fetchUrl !== fx.expectedFetchUrl) {
+          throw new Error(`[fixture ${file}] Expected twin fetchUrl "${fx.expectedFetchUrl}", got "${twin.fetchUrl}"`);
+        }
         const out = twin.formatTwin(fx.mockPayload, fx.inputUrl, simpleHtmlToMd);
         if (!out) throw new Error(`[fixture ${file}] formatTwin returned null`);
         for (const needle of fx.expectMarkdownIncludes ?? []) {

@@ -10,11 +10,549 @@ universalEngine: true
 auth_mode: pub
 # Medium prefixes every ?format=json body with the anti-XSSI guard `])}while(1);</x>`, so the bytes are never valid
 # JSON on the wire. The twins are fetched as `kind: text` (a `kind: json` twin fails the fetch-time `json.Valid`
-# check as "not JSON") and `textMode: medium_xssi_json` strips the guard linearly in Go before decoding.
+# check as "not JSON") and `source.json.embeddedFrom: xssi` strips the guard linearly in Go before decoding.
 exampleUrls:
   - "https://medium.com/p/62edea66ffa4?format=json"
   - "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4"
   - "https://medium.com/feed/@medium"
+
+# Top-level dslV2 (P35): shared Medium anti-XSSI JSON spec inherited by routes[0..2] (was legacy/medium_xssi_json, batch 27).
+# Route[3] defines its own XML dslV2 spec for Medium RSS feeds (was legacy/medium_rss_xml, batch 27).
+dsl: 2
+dslV2:
+  defaults:
+    source:
+      kind: json
+      json:
+        embeddedFrom: xssi
+    guard:
+      requireVars: [ title ]
+      rejectWhen:
+        - any:
+            - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
+        - any:
+            - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
+            - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
+            - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
+            - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
+            - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
+        - any:
+            - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+            - { field: data.status, op: gte, num: 400 }
+        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^\s*rest_' }
+    vars:
+      author: { coalesceVars: [ refAuthor, directAuthor ] }
+      authorBullet:
+        coalesceVars: [ author ]
+        steps:
+          - { op: replaceLiteral, from: "&gt;", to: ">" }
+          - { op: replaceLiteral, from: "](", to: "]\\(" }
+          - { op: replaceLiteral, from: "[", to: "\\[" }
+          - { op: replaceLiteral, from: "]", to: "\\]" }
+        markdownFormatted: true
+      pubDate: { coalesceVars: [ pubUnix, pubIso ] }
+      reqUrlRaw:
+        template: "{requestUrl}"
+      canonical:
+        coalesceVars: [ canon1, canon2, reqUrlRaw ]
+        steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+      canonLinkNorm:
+        coalesceVars: [ canonical ]
+        steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+      subtitleMd:
+        coalesceVars: [ subtitle ]
+        steps:
+          - { op: when, when: { var: hasPara, op: truthy, not: true } }
+          - { op: replaceLiteral, from: "&gt;", to: ">" }
+        markdownFormatted: true
+      one: { literal: "1" }
+    emit:
+      titleTemplate: "{title}"
+      descriptionVar: subtitle
+      authorVar: author
+      publishedTimeVar: pubDate
+      bullets:
+        - { label: Author, template: "{authorBullet}", whenVar: authorBullet }
+        - { label: Published, template: "{pubDate}", whenVar: pubDate }
+        - { label: Reading Time, template: "{readTime}", whenVar: readTime }
+        - { label: URL, template: "{canonical}", whenVar: canonical }
+      bodyVar: subtitleMd
+      linksVars: [ canonLinkNorm ]
+      recordFields:
+        source: medium
+        title: "{title}"
+        id: "{postIdVal}"
+        author: "{author}"
+        publishedAt: "{pubDate}"
+        url: "{canonical}"
+      pagination:
+        totalVar: one
+        returnedVar: one
+  variants:
+    - when:
+        condition:
+          all:
+            - { field: payload, fieldTypes: [ object ], op: exists }
+            - { field: payload.value, fieldTypes: [ object ], op: exists }
+      extract:
+        collections:
+          paras150: { arrayPath: payload.value.content.bodyModel.paragraphs, limit: 150 }
+        vars:
+          title: { paths: [ payload.value.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
+          postIdVal: { paths: [ payload.value.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          creatorId: { paths: [ payload.value.creatorId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          refAuthor: { dynamicKeyPath: { base: payload.references.User, keyVar: creatorId, subPath: name }, steps: [ { op: plainField, maxChars: 120 } ] }
+          directAuthor: { paths: [ payload.value.author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          pubUnix: { paths: [ payload.value.firstPublishedAt ], pathTypes: [ number, string ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
+          pubIso: { paths: [ payload.value.publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          subtitle: { paths: [ payload.value.virtuals.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          readTime: { paths: [ payload.value.virtuals.readingTime ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: formatNumber, number: { decimals: 1, suffix: " min" } } ] }
+          canon1: { paths: [ payload.value.canonicalUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          canon2: { paths: [ payload.value.mediumUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          firstParaObjTxt: { paths: [ payload.value.content.bodyModel.paragraphs.0.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          firstIsTitle:
+            coalesceVars: [ firstParaObjTxt ]
+            steps: [ { op: when, when: { op: equals, valueVar: title, ignoreCase: true }, then: "1" } ]
+          paraCount:
+            paths: [ paras150 ]
+            pathTypes: [ array ]
+            join: ","
+            limit: 2
+            each: { template: "1", whenVars: [ eTxt ] }
+            eachVars:
+              eTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          hasPara:
+            coalesceVars: [ paraCount ]
+            steps:
+              - op: when
+                when:
+                  all:
+                    - { op: truthy }
+                    - any:
+                        - { op: contains, value: "," }
+                        - { var: firstIsTitle, op: truthy, not: true }
+                then: "1"
+        emit:
+          sections:
+            - subsectionsArrayPath: payload.value.content.bodyModel.paragraphs
+              limit: 150
+              subsectionBodyVar: paraMd
+              itemVars:
+                pTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+                isIdx1: { coalesceVars: [ index1 ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1" } ] }
+                skipFirst: { template: "1", whenVars: [ isIdx1, firstIsTitle ] }
+                pKeep: { coalesceVars: [ pTxt ], steps: [ { op: when, when: { var: skipFirst, op: truthy, not: true } }, { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+                pKeepHead:
+                  coalesceVars: [ pKeep ]
+                  steps:
+                    - { op: replaceLiteral, from: "](", to: "]\\(" }
+                    - { op: replaceLiteral, from: "[", to: "\\[" }
+                    - { op: replaceLiteral, from: "]", to: "\\]" }
+                  markdownFormatted: true
+                pType: { paths: [ type ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gte, num: 0 } }, { op: formatNumber, number: { decimals: 9 } }, { op: split, sep: ".", index: 0 } ] }
+                isH2: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: in, values: [ "3", "13" ] }, then: "1" } ] }
+                isQuote: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "4" }, then: "1" } ] }
+                isCode: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "8" }, then: "1" } ] }
+                isUl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "9" }, then: "1" } ] }
+                isOl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "10" }, then: "1" } ] }
+                mdH2: { template: "## {pKeepHead}", whenVars: [ pKeepHead, isH2 ], markdownFormatted: true }
+                mdQuote: { template: "> {pKeep}", whenVars: [ pKeep, isQuote ], markdownFormatted: true }
+                mdCode: { template: "```\n{pKeep}\n```", whenVars: [ pKeep, isCode ], markdownFormatted: true }
+                mdUl: { template: "- {pKeep}", whenVars: [ pKeep, isUl ], markdownFormatted: true }
+                mdOl: { template: "1. {pKeep}", whenVars: [ pKeep, isOl ], markdownFormatted: true }
+                paraMd: { coalesceVars: [ mdH2, mdQuote, mdCode, mdUl, mdOl, pKeep ], markdownFormatted: true }
+
+    - when:
+        condition:
+          all:
+            - { field: payload, fieldTypes: [ object ], op: exists }
+            - { field: payload.post, fieldTypes: [ object ], op: exists }
+      extract:
+        collections:
+          paras150: { arrayPath: payload.post.content.bodyModel.paragraphs, limit: 150 }
+        vars:
+          title: { paths: [ payload.post.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
+          postIdVal: { paths: [ payload.post.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          creatorId: { paths: [ payload.post.creatorId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          refAuthor: { dynamicKeyPath: { base: payload.references.User, keyVar: creatorId, subPath: name }, steps: [ { op: plainField, maxChars: 120 } ] }
+          directAuthor: { paths: [ payload.post.author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          pubUnix: { paths: [ payload.post.firstPublishedAt ], pathTypes: [ number, string ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
+          pubIso: { paths: [ payload.post.publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          subtitle: { paths: [ payload.post.virtuals.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          readTime: { paths: [ payload.post.virtuals.readingTime ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: formatNumber, number: { decimals: 1, suffix: " min" } } ] }
+          canon1: { paths: [ payload.post.canonicalUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          canon2: { paths: [ payload.post.mediumUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          firstParaObjTxt: { paths: [ payload.post.content.bodyModel.paragraphs.0.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          firstIsTitle:
+            coalesceVars: [ firstParaObjTxt ]
+            steps: [ { op: when, when: { op: equals, valueVar: title, ignoreCase: true }, then: "1" } ]
+          paraCount:
+            paths: [ paras150 ]
+            pathTypes: [ array ]
+            join: ","
+            limit: 2
+            each: { template: "1", whenVars: [ eTxt ] }
+            eachVars:
+              eTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          hasPara:
+            coalesceVars: [ paraCount ]
+            steps:
+              - op: when
+                when:
+                  all:
+                    - { op: truthy }
+                    - any:
+                        - { op: contains, value: "," }
+                        - { var: firstIsTitle, op: truthy, not: true }
+                then: "1"
+        emit:
+          sections:
+            - subsectionsArrayPath: payload.post.content.bodyModel.paragraphs
+              limit: 150
+              subsectionBodyVar: paraMd
+              itemVars:
+                pTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+                isIdx1: { coalesceVars: [ index1 ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1" } ] }
+                skipFirst: { template: "1", whenVars: [ isIdx1, firstIsTitle ] }
+                pKeep: { coalesceVars: [ pTxt ], steps: [ { op: when, when: { var: skipFirst, op: truthy, not: true } }, { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+                pKeepHead:
+                  coalesceVars: [ pKeep ]
+                  steps:
+                    - { op: replaceLiteral, from: "](", to: "]\\(" }
+                    - { op: replaceLiteral, from: "[", to: "\\[" }
+                    - { op: replaceLiteral, from: "]", to: "\\]" }
+                  markdownFormatted: true
+                pType: { paths: [ type ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gte, num: 0 } }, { op: formatNumber, number: { decimals: 9 } }, { op: split, sep: ".", index: 0 } ] }
+                isH2: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: in, values: [ "3", "13" ] }, then: "1" } ] }
+                isQuote: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "4" }, then: "1" } ] }
+                isCode: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "8" }, then: "1" } ] }
+                isUl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "9" }, then: "1" } ] }
+                isOl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "10" }, then: "1" } ] }
+                mdH2: { template: "## {pKeepHead}", whenVars: [ pKeepHead, isH2 ], markdownFormatted: true }
+                mdQuote: { template: "> {pKeep}", whenVars: [ pKeep, isQuote ], markdownFormatted: true }
+                mdCode: { template: "```\n{pKeep}\n```", whenVars: [ pKeep, isCode ], markdownFormatted: true }
+                mdUl: { template: "- {pKeep}", whenVars: [ pKeep, isUl ], markdownFormatted: true }
+                mdOl: { template: "1. {pKeep}", whenVars: [ pKeep, isOl ], markdownFormatted: true }
+                paraMd: { coalesceVars: [ mdH2, mdQuote, mdCode, mdUl, mdOl, pKeep ], markdownFormatted: true }
+
+    - when:
+        condition: { field: payload, fieldTypes: [ object ], op: exists }
+      extract:
+        collections:
+          paras150: { arrayPath: payload.content.bodyModel.paragraphs, limit: 150 }
+        vars:
+          title: { paths: [ payload.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
+          postIdVal: { paths: [ payload.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          creatorId: { paths: [ payload.creatorId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          refAuthor: { dynamicKeyPath: { base: payload.references.User, keyVar: creatorId, subPath: name }, steps: [ { op: plainField, maxChars: 120 } ] }
+          directAuthor: { paths: [ payload.author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          pubUnix: { paths: [ payload.firstPublishedAt ], pathTypes: [ number, string ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
+          pubIso: { paths: [ payload.publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          subtitle: { paths: [ payload.virtuals.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          readTime: { paths: [ payload.virtuals.readingTime ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: formatNumber, number: { decimals: 1, suffix: " min" } } ] }
+          canon1: { paths: [ payload.canonicalUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          canon2: { paths: [ payload.mediumUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          firstParaObjTxt: { paths: [ payload.content.bodyModel.paragraphs.0.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          firstIsTitle:
+            coalesceVars: [ firstParaObjTxt ]
+            steps: [ { op: when, when: { op: equals, valueVar: title, ignoreCase: true }, then: "1" } ]
+          paraCount:
+            paths: [ paras150 ]
+            pathTypes: [ array ]
+            join: ","
+            limit: 2
+            each: { template: "1", whenVars: [ eTxt ] }
+            eachVars:
+              eTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          hasPara:
+            coalesceVars: [ paraCount ]
+            steps:
+              - op: when
+                when:
+                  all:
+                    - { op: truthy }
+                    - any:
+                        - { op: contains, value: "," }
+                        - { var: firstIsTitle, op: truthy, not: true }
+                then: "1"
+        emit:
+          sections:
+            - subsectionsArrayPath: payload.content.bodyModel.paragraphs
+              limit: 150
+              subsectionBodyVar: paraMd
+              itemVars:
+                pTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+                isIdx1: { coalesceVars: [ index1 ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1" } ] }
+                skipFirst: { template: "1", whenVars: [ isIdx1, firstIsTitle ] }
+                pKeep: { coalesceVars: [ pTxt ], steps: [ { op: when, when: { var: skipFirst, op: truthy, not: true } }, { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+                pKeepHead:
+                  coalesceVars: [ pKeep ]
+                  steps:
+                    - { op: replaceLiteral, from: "](", to: "]\\(" }
+                    - { op: replaceLiteral, from: "[", to: "\\[" }
+                    - { op: replaceLiteral, from: "]", to: "\\]" }
+                  markdownFormatted: true
+                pType: { paths: [ type ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gte, num: 0 } }, { op: formatNumber, number: { decimals: 9 } }, { op: split, sep: ".", index: 0 } ] }
+                isH2: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: in, values: [ "3", "13" ] }, then: "1" } ] }
+                isQuote: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "4" }, then: "1" } ] }
+                isCode: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "8" }, then: "1" } ] }
+                isUl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "9" }, then: "1" } ] }
+                isOl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "10" }, then: "1" } ] }
+                mdH2: { template: "## {pKeepHead}", whenVars: [ pKeepHead, isH2 ], markdownFormatted: true }
+                mdQuote: { template: "> {pKeep}", whenVars: [ pKeep, isQuote ], markdownFormatted: true }
+                mdCode: { template: "```\n{pKeep}\n```", whenVars: [ pKeep, isCode ], markdownFormatted: true }
+                mdUl: { template: "- {pKeep}", whenVars: [ pKeep, isUl ], markdownFormatted: true }
+                mdOl: { template: "1. {pKeep}", whenVars: [ pKeep, isOl ], markdownFormatted: true }
+                paraMd: { coalesceVars: [ mdH2, mdQuote, mdCode, mdUl, mdOl, pKeep ], markdownFormatted: true }
+
+    - when:
+        condition: { field: value, fieldTypes: [ object ], op: exists }
+      extract:
+        collections:
+          paras150: { arrayPath: value.content.bodyModel.paragraphs, limit: 150 }
+        vars:
+          title: { paths: [ value.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
+          postIdVal: { paths: [ value.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          creatorId: { paths: [ value.creatorId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          refAuthor: { dynamicKeyPath: { base: references.User, keyVar: creatorId, subPath: name }, steps: [ { op: plainField, maxChars: 120 } ] }
+          directAuthor: { paths: [ value.author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          pubUnix: { paths: [ value.firstPublishedAt ], pathTypes: [ number, string ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
+          pubIso: { paths: [ value.publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          subtitle: { paths: [ value.virtuals.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          readTime: { paths: [ value.virtuals.readingTime ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: formatNumber, number: { decimals: 1, suffix: " min" } } ] }
+          canon1: { paths: [ value.canonicalUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          canon2: { paths: [ value.mediumUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          firstParaObjTxt: { paths: [ value.content.bodyModel.paragraphs.0.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          firstIsTitle:
+            coalesceVars: [ firstParaObjTxt ]
+            steps: [ { op: when, when: { op: equals, valueVar: title, ignoreCase: true }, then: "1" } ]
+          paraCount:
+            paths: [ paras150 ]
+            pathTypes: [ array ]
+            join: ","
+            limit: 2
+            each: { template: "1", whenVars: [ eTxt ] }
+            eachVars:
+              eTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          hasPara:
+            coalesceVars: [ paraCount ]
+            steps:
+              - op: when
+                when:
+                  all:
+                    - { op: truthy }
+                    - any:
+                        - { op: contains, value: "," }
+                        - { var: firstIsTitle, op: truthy, not: true }
+                then: "1"
+        emit:
+          sections:
+            - subsectionsArrayPath: value.content.bodyModel.paragraphs
+              limit: 150
+              subsectionBodyVar: paraMd
+              itemVars:
+                pTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+                isIdx1: { coalesceVars: [ index1 ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1" } ] }
+                skipFirst: { template: "1", whenVars: [ isIdx1, firstIsTitle ] }
+                pKeep: { coalesceVars: [ pTxt ], steps: [ { op: when, when: { var: skipFirst, op: truthy, not: true } }, { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+                pKeepHead:
+                  coalesceVars: [ pKeep ]
+                  steps:
+                    - { op: replaceLiteral, from: "](", to: "]\\(" }
+                    - { op: replaceLiteral, from: "[", to: "\\[" }
+                    - { op: replaceLiteral, from: "]", to: "\\]" }
+                  markdownFormatted: true
+                pType: { paths: [ type ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gte, num: 0 } }, { op: formatNumber, number: { decimals: 9 } }, { op: split, sep: ".", index: 0 } ] }
+                isH2: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: in, values: [ "3", "13" ] }, then: "1" } ] }
+                isQuote: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "4" }, then: "1" } ] }
+                isCode: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "8" }, then: "1" } ] }
+                isUl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "9" }, then: "1" } ] }
+                isOl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "10" }, then: "1" } ] }
+                mdH2: { template: "## {pKeepHead}", whenVars: [ pKeepHead, isH2 ], markdownFormatted: true }
+                mdQuote: { template: "> {pKeep}", whenVars: [ pKeep, isQuote ], markdownFormatted: true }
+                mdCode: { template: "```\n{pKeep}\n```", whenVars: [ pKeep, isCode ], markdownFormatted: true }
+                mdUl: { template: "- {pKeep}", whenVars: [ pKeep, isUl ], markdownFormatted: true }
+                mdOl: { template: "1. {pKeep}", whenVars: [ pKeep, isOl ], markdownFormatted: true }
+                paraMd: { coalesceVars: [ mdH2, mdQuote, mdCode, mdUl, mdOl, pKeep ], markdownFormatted: true }
+
+    - when:
+        condition: { field: post, fieldTypes: [ object ], op: exists }
+      extract:
+        collections:
+          paras150: { arrayPath: post.content.bodyModel.paragraphs, limit: 150 }
+        vars:
+          title: { paths: [ post.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
+          postIdVal: { paths: [ post.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          creatorId: { paths: [ post.creatorId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          refAuthor: { dynamicKeyPath: { base: references.User, keyVar: creatorId, subPath: name }, steps: [ { op: plainField, maxChars: 120 } ] }
+          directAuthor: { paths: [ post.author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          pubUnix: { paths: [ post.firstPublishedAt ], pathTypes: [ number, string ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
+          pubIso: { paths: [ post.publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          subtitle: { paths: [ post.virtuals.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          readTime: { paths: [ post.virtuals.readingTime ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: formatNumber, number: { decimals: 1, suffix: " min" } } ] }
+          canon1: { paths: [ post.canonicalUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          canon2: { paths: [ post.mediumUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          firstParaObjTxt: { paths: [ post.content.bodyModel.paragraphs.0.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          firstIsTitle:
+            coalesceVars: [ firstParaObjTxt ]
+            steps: [ { op: when, when: { op: equals, valueVar: title, ignoreCase: true }, then: "1" } ]
+          paraCount:
+            paths: [ paras150 ]
+            pathTypes: [ array ]
+            join: ","
+            limit: 2
+            each: { template: "1", whenVars: [ eTxt ] }
+            eachVars:
+              eTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          hasPara:
+            coalesceVars: [ paraCount ]
+            steps:
+              - op: when
+                when:
+                  all:
+                    - { op: truthy }
+                    - any:
+                        - { op: contains, value: "," }
+                        - { var: firstIsTitle, op: truthy, not: true }
+                then: "1"
+        emit:
+          sections:
+            - subsectionsArrayPath: post.content.bodyModel.paragraphs
+              limit: 150
+              subsectionBodyVar: paraMd
+              itemVars:
+                pTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+                isIdx1: { coalesceVars: [ index1 ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1" } ] }
+                skipFirst: { template: "1", whenVars: [ isIdx1, firstIsTitle ] }
+                pKeep: { coalesceVars: [ pTxt ], steps: [ { op: when, when: { var: skipFirst, op: truthy, not: true } }, { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+                pKeepHead:
+                  coalesceVars: [ pKeep ]
+                  steps:
+                    - { op: replaceLiteral, from: "](", to: "]\\(" }
+                    - { op: replaceLiteral, from: "[", to: "\\[" }
+                    - { op: replaceLiteral, from: "]", to: "\\]" }
+                  markdownFormatted: true
+                pType: { paths: [ type ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gte, num: 0 } }, { op: formatNumber, number: { decimals: 9 } }, { op: split, sep: ".", index: 0 } ] }
+                isH2: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: in, values: [ "3", "13" ] }, then: "1" } ] }
+                isQuote: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "4" }, then: "1" } ] }
+                isCode: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "8" }, then: "1" } ] }
+                isUl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "9" }, then: "1" } ] }
+                isOl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "10" }, then: "1" } ] }
+                mdH2: { template: "## {pKeepHead}", whenVars: [ pKeepHead, isH2 ], markdownFormatted: true }
+                mdQuote: { template: "> {pKeep}", whenVars: [ pKeep, isQuote ], markdownFormatted: true }
+                mdCode: { template: "```\n{pKeep}\n```", whenVars: [ pKeep, isCode ], markdownFormatted: true }
+                mdUl: { template: "- {pKeep}", whenVars: [ pKeep, isUl ], markdownFormatted: true }
+                mdOl: { template: "1. {pKeep}", whenVars: [ pKeep, isOl ], markdownFormatted: true }
+                paraMd: { coalesceVars: [ mdH2, mdQuote, mdCode, mdUl, mdOl, pKeep ], markdownFormatted: true }
+
+    - when:
+        condition: { field: ".", fieldTypes: [ object ], op: exists }
+      extract:
+        collections:
+          paras150: { arrayPath: content.bodyModel.paragraphs, limit: 150 }
+        vars:
+          title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
+          postIdVal: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          creatorId: { paths: [ creatorId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          refAuthor: { dynamicKeyPath: { base: references.User, keyVar: creatorId, subPath: name }, steps: [ { op: plainField, maxChars: 120 } ] }
+          directAuthor: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          pubUnix: { paths: [ firstPublishedAt ], pathTypes: [ number, string ], steps: [ { op: formatDate, date: { layouts: [ epoch ], output: isoDateTime, min: "2000-01-01", max: "2100-01-01" } } ] }
+          pubIso: { paths: [ publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 }, { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          subtitle: { paths: [ virtuals.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          readTime: { paths: [ virtuals.readingTime ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gt, num: 0 } }, { op: formatNumber, number: { decimals: 1, suffix: " min" } } ] }
+          canon1: { paths: [ canonicalUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          canon2: { paths: [ mediumUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+          firstParaObjTxt: { paths: [ content.bodyModel.paragraphs.0.text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          firstIsTitle:
+            coalesceVars: [ firstParaObjTxt ]
+            steps: [ { op: when, when: { op: equals, valueVar: title, ignoreCase: true }, then: "1" } ]
+          paraCount:
+            paths: [ paras150 ]
+            pathTypes: [ array ]
+            join: ","
+            limit: 2
+            each: { template: "1", whenVars: [ eTxt ] }
+            eachVars:
+              eTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          hasPara:
+            coalesceVars: [ paraCount ]
+            steps:
+              - op: when
+                when:
+                  all:
+                    - { op: truthy }
+                    - any:
+                        - { op: contains, value: "," }
+                        - { var: firstIsTitle, op: truthy, not: true }
+                then: "1"
+        emit:
+          sections:
+            - subsectionsArrayPath: content.bodyModel.paragraphs
+              limit: 150
+              subsectionBodyVar: paraMd
+              itemVars:
+                pTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+                isIdx1: { coalesceVars: [ index1 ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1" } ] }
+                skipFirst: { template: "1", whenVars: [ isIdx1, firstIsTitle ] }
+                pKeep: { coalesceVars: [ pTxt ], steps: [ { op: when, when: { var: skipFirst, op: truthy, not: true } }, { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+                pKeepHead:
+                  coalesceVars: [ pKeep ]
+                  steps:
+                    - { op: replaceLiteral, from: "](", to: "]\\(" }
+                    - { op: replaceLiteral, from: "[", to: "\\[" }
+                    - { op: replaceLiteral, from: "]", to: "\\]" }
+                  markdownFormatted: true
+                pType: { paths: [ type ], pathTypes: [ number, string ], steps: [ { op: when, when: { op: gte, num: 0 } }, { op: formatNumber, number: { decimals: 9 } }, { op: split, sep: ".", index: 0 } ] }
+                isH2: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: in, values: [ "3", "13" ] }, then: "1" } ] }
+                isQuote: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "4" }, then: "1" } ] }
+                isCode: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "8" }, then: "1" } ] }
+                isUl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "9" }, then: "1" } ] }
+                isOl: { coalesceVars: [ pType ], steps: [ { op: when, when: { op: equals, value: "10" }, then: "1" } ] }
+                mdH2: { template: "## {pKeepHead}", whenVars: [ pKeepHead, isH2 ], markdownFormatted: true }
+                mdQuote: { template: "> {pKeep}", whenVars: [ pKeep, isQuote ], markdownFormatted: true }
+                mdCode: { template: "```\n{pKeep}\n```", whenVars: [ pKeep, isCode ], markdownFormatted: true }
+                mdUl: { template: "- {pKeep}", whenVars: [ pKeep, isUl ], markdownFormatted: true }
+                mdOl: { template: "1. {pKeep}", whenVars: [ pKeep, isOl ], markdownFormatted: true }
+                paraMd: { coalesceVars: [ mdH2, mdQuote, mdCode, mdUl, mdOl, pKeep ], markdownFormatted: true }
 
 routes:
   - match:
@@ -30,8 +568,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: text
       accept: application/json
-    uses: legacy/medium_xssi_json
-    justification: "Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html."
 
   - match:
       hosts:
@@ -47,8 +583,6 @@ routes:
       fetchUrl: "https://medium.com/p/{postId}?format=json"
       kind: text
       accept: application/json
-    uses: legacy/medium_xssi_json
-    justification: "Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html."
 
   - match:
       hosts:
@@ -69,8 +603,6 @@ routes:
         format: json
       kind: text
       accept: application/json
-    uses: legacy/medium_xssi_json
-    justification: "Medium ?format=json XSSI twin blocked by Cloudflare HTTP 403 on unfixtured routes[1..2] and shared with medium_html."
 
   - match:
       hosts:
@@ -81,8 +613,246 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: text
       accept: application/rss+xml
-    uses: legacy/medium_rss_xml
-    justification: "Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml routes (0 Go LOC removable) and lacks committed route[3] fixture."
+    dslV2:
+      dsl: 2
+      source:
+        kind: xml
+        xml:
+          requireAnyTags: [ rss, feed, channel, "rdf:rdf" ]
+          mode: tree
+          tree:
+            maxBytes: 4194304
+            maxNodes: 50000
+            foldCase: true
+            alwaysArray: [ link ]
+            select:
+              entries:
+                tags: [ item, entry ]
+                maxItems: 1000
+      guard:
+        rejectWhen:
+          - { field: html, op: truthy }
+      vars:
+        chanTitleRaw:
+          paths:
+            - rss.channel.title.#text
+            - rss.channel.title
+            - rss.channel.title[*].#text
+            - rss.channel.title[*]
+            - feed.title.#text
+            - feed.title
+            - feed.title[*].#text
+            - feed.title[*]
+            - rdf.channel.title.#text
+            - rdf.channel.title
+            - rdf.channel.title[*].#text
+            - rdf.channel.title[*]
+            - channel.title.#text
+            - channel.title
+            - channel.title[*].#text
+            - channel.title[*]
+          pathTypes: [ string ]
+          steps:
+            - { op: stripTags }
+            - { op: plainField, maxChars: 240 }
+        slugTitle:
+          template: "{requestUrl}"
+          steps: [ { op: urlSlugTitle } ]
+        chanTitle:
+          coalesceVars: [ chanTitleRaw, slugTitle ]
+          default: "medium Feed"
+        chanDesc:
+          paths:
+            - rss.channel.description.#text
+            - rss.channel.description
+            - rss.channel.description[*].#text
+            - rss.channel.description[*]
+            - rss.channel.subtitle.#text
+            - rss.channel.subtitle
+            - rss.channel.subtitle[*].#text
+            - rss.channel.subtitle[*]
+            - feed.description.#text
+            - feed.description
+            - feed.description[*].#text
+            - feed.description[*]
+            - feed.subtitle.#text
+            - feed.subtitle
+            - feed.subtitle[*].#text
+            - feed.subtitle[*]
+            - rdf.channel.description.#text
+            - rdf.channel.description
+            - rdf.channel.description[*].#text
+            - rdf.channel.description[*]
+            - rdf.channel.subtitle.#text
+            - rdf.channel.subtitle
+            - rdf.channel.subtitle[*].#text
+            - rdf.channel.subtitle[*]
+            - channel.description.#text
+            - channel.description
+            - channel.description[*].#text
+            - channel.description[*]
+            - channel.subtitle.#text
+            - channel.subtitle
+            - channel.subtitle[*].#text
+            - channel.subtitle[*]
+          pathTypes: [ string ]
+          steps:
+            - { op: stripTags }
+            - { op: plainField, maxChars: 400 }
+        chanDescMd:
+          coalesceVars: [ chanDesc ]
+          steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+          markdownFormatted: true
+        chanLinkRss:
+          paths: [ rss.channel.link ]
+          pathTypes: [ array ]
+          each:
+            paths: [ "@href", "#text", "_value" ]
+            pathTypes: [ string ]
+            steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+          limit: 1
+        chanLinkFeed:
+          paths: [ feed.link ]
+          pathTypes: [ array ]
+          each:
+            paths: [ "@href", "#text", "_value" ]
+            pathTypes: [ string ]
+            steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+          limit: 1
+        chanLinkRdf:
+          paths: [ rdf.channel.link ]
+          pathTypes: [ array ]
+          each:
+            paths: [ "@href", "#text", "_value" ]
+            pathTypes: [ string ]
+            steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+          limit: 1
+        chanLinkBare:
+          paths: [ channel.link ]
+          pathTypes: [ array ]
+          each:
+            paths: [ "@href", "#text", "_value" ]
+            pathTypes: [ string ]
+            steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+          limit: 1
+        chanLink: { coalesceVars: [ chanLinkRss, chanLinkFeed, chanLinkRdf, chanLinkBare ] }
+        chanLinkNorm:
+          coalesceVars: [ chanLink ]
+          steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+        itemLinksRaw:
+          paths: [ entries ]
+          pathTypes: [ array ]
+          join: "\n"
+          limit: 25
+          each:
+            template: "{eLinkVal}"
+            whenVars: [ eKeep ]
+          eachVars:
+            eTitle: { paths: [ "title.#text", "title", "title[*].#text", "title[*]" ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 280 } ] }
+            eL0: { paths: [ "link.0.@href", "link.0.#text", "link.0" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
+            eL1: { paths: [ "link.1.@href", "link.1.#text", "link.1" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
+            eL2: { paths: [ "link.2.@href", "link.2.#text", "link.2" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
+            eLink: { coalesceVars: [ eL0, eL1, eL2 ] }
+            eKeep: { coalesceVars: [ eTitle, eLink ] }
+            eLinkNorm: { coalesceVars: [ eLink ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+            eLinkVal: { coalesceVars: [ eLinkNorm ], default: "-" }
+      emit:
+        titleTemplate: "{chanTitle}"
+        descriptionVar: chanDesc
+        introVar: chanDescMd
+        linksVars: [ chanLinkNorm, itemLinksRaw ]
+        sections:
+          - arrayPath: entries
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: itTitleOrLink
+            failIfEmptyRows: true
+            itemVars:
+              itTitle:
+                paths: [ "title.#text", "title", "title[*].#text", "title[*]" ]
+                pathTypes: [ string ]
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 280 } ]
+              itLink:
+                paths: [ link ]
+                pathTypes: [ array ]
+                each:
+                  paths: [ "@href", "#text", "_value" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+                limit: 1
+              itTitleOrLink: { coalesceVars: [ itTitle, itLink ] }
+              itTitleCell: { coalesceVars: [ itTitleOrLink ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+              itAuth:
+                paths:
+                  - creator.#text
+                  - creator
+                  - creator[*].#text
+                  - creator[*]
+                  - author.name.#text
+                  - author.name
+                  - author.#text
+                  - author
+                  - author[*].name.#text
+                  - author[*].name
+                  - author[*].#text
+                  - author[*]
+                  - contributor.name.#text
+                  - contributor.name
+                  - contributor.#text
+                  - contributor
+                  - contributor[*].name.#text
+                  - contributor[*].name
+                  - contributor[*].#text
+                  - contributor[*]
+                  - name.#text
+                  - name
+                  - name[*].#text
+                  - name[*]
+                pathTypes: [ string ]
+                steps: [ { op: plainField, maxChars: 140 } ]
+              itAuthCell: { coalesceVars: [ itAuth ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+              pd1: { paths: [ "pubdate.#text", "pubdate", "pubdate[*].#text", "pubdate[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+              pd2: { paths: [ "published.#text", "published", "published[*].#text", "published[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+              pd3: { paths: [ "updated.#text", "updated", "updated[*].#text", "updated[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+              pd4: { paths: [ "date.#text", "date", "date[*].#text", "date[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+              itPub: { coalesceVars: [ pd1, pd2, pd3, pd4 ] }
+              itPubCell: { coalesceVars: [ itPub ], default: "-", markdownFormatted: true }
+              itUrlCell: { coalesceVars: [ itLink ], default: "-", markdownFormatted: true }
+              itSum:
+                paths:
+                  - description.#text
+                  - description
+                  - description[*].#text
+                  - description[*]
+                  - summary.#text
+                  - summary
+                  - summary[*].#text
+                  - summary[*]
+                  - encoded.#text
+                  - encoded
+                  - encoded[*].#text
+                  - encoded[*]
+                  - content.#text
+                  - content
+                  - content[*].#text
+                  - content[*]
+                pathTypes: [ string ]
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 300 } ]
+            columns:
+              - { header: Title, template: "{itTitleCell}" }
+              - { header: Author, template: "{itAuthCell}" }
+              - { header: Published, template: "{itPubCell}" }
+              - { header: URL, template: "{itUrlCell}" }
+            recordFields:
+              source: medium
+              title: "{itTitleOrLink}"
+              author: "{itAuth}"
+              publishedAt: "{itPub}"
+              url: "{itLink}"
+              summary: "{itSum}"
+        pagination:
+          totalFromCollection: true
+          cursorMode: offset
 
 htmlRoutes:
   - id: medium

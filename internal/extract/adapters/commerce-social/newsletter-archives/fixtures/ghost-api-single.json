@@ -1,0 +1,28 @@
+{
+  "adapterId": "newsletter-archives",
+  "mode": "twin",
+  "inputUrl": "https://ghost.org/ghost/api/content/posts/slug/welcome/",
+  "expectedFetchUrl": "https://ghost.org/ghost/api/content/posts/slug/welcome/",
+  "mockPayload": "{\"posts\":[{\"title\":\"Welcome to Ghost 6.0\",\"slug\":\"welcome\",\"published_at\":\"2026-11-15T10:00:00.000Z\",\"url\":\"https://ghost.org/changelog/welcome/\",\"custom_excerpt\":\"A major editor and newsletter upgrade.\",\"primary_author\":{\"name\":\"Ghost Team\"},\"html\":\"<p>Welcome to <strong>Ghost 6.0</strong> with native activity feeds.</p>\"}]}",
+  "expectTitleIncludes": "Welcome to Ghost 6.0",
+  "expectMarkdownIncludes": [
+    "Welcome to Ghost 6.0",
+    "Ghost Team",
+    "2026-11-15T10:00:00.000Z",
+    "**Ghost 6.0**"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-posts",
+      "payload": "{\"posts\":[]}"
+    },
+    {
+      "name": "ghost-error-envelope",
+      "payload": "{\"errors\":[{\"message\":\"Resource not found\",\"type\":\"NotFoundError\"}]}"
+    },
+    {
+      "name": "untitled-post",
+      "payload": "{\"posts\":[{\"slug\":\"draft-1\"}]}"
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+[
+  {
+    "fixture": "cloudflare-changelog-upgrade.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cloudflare Developer Changelog",
+      "description": "All release notes across Cloudflare products.",
+      "markdown": "# Cloudflare Developer Changelog\n\nAll release notes across Cloudflare products.\n\n| Entry | Published | URL |\n| --- | --- | --- |\n| Durable Objects Alarms Latency Update | 2026-11-22T15:30:00Z | https://developers.cloudflare.com/changelog/2026-11-22-do-alarms/ |\n| https://developers.cloudflare.com/changelog/2026-11-21-untitled-note/ | 2026-11-21T09:00:00Z | https://developers.cloudflare.com/changelog/2026-11-21-untitled-note/ |",
+      "links": [
+        "https://developers.cloudflare.com/changelog/",
+        "https://developers.cloudflare.com/changelog/2026-11-22-do-alarms/",
+        "https://developers.cloudflare.com/changelog/2026-11-21-untitled-note/"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-22T15:30:00Z",
+          "source": "edge-cloud-changelogs",
+          "summary": "Lower tail latency for `setAlarm` triggers.",
+          "title": "Durable Objects Alarms Latency Update",
+          "url": "https://developers.cloudflare.com/changelog/2026-11-22-do-alarms/"
+        },
+        {
+          "publishedAt": "2026-11-21T09:00:00Z",
+          "source": "edge-cloud-changelogs",
+          "title": "https://developers.cloudflare.com/changelog/2026-11-21-untitled-note/",
+          "url": "https://developers.cloudflare.com/changelog/2026-11-21-untitled-note/"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "cloudflare-changelog-upgrade.json",
+    "case": "negative:items-without-title-or-link",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cloudflare Changelog",
+      "description": "Product updates across Cloudflare.",
+      "markdown": "# Cloudflare Changelog\n\nProduct updates across Cloudflare.\n\n| Entry | Published | URL |\n| --- | --- | --- |\n| Workers WASM Startup Improvement | 2026-11-20T12:00:00Z | https://developers.cloudflare.com/changelog/2026-11-20-workers-wasm/ |",
+      "links": [
+        "https://developers.cloudflare.com/changelog/",
+        "https://developers.cloudflare.com/changelog/2026-11-20-workers-wasm/"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-20T12:00:00Z",
+          "source": "edge-cloud-changelogs",
+          "summary": "Reduced cold-start overhead for WASI reactors.",
+          "title": "Workers WASM Startup Improvement",
+          "url": "https://developers.cloudflare.com/changelog/2026-11-20-workers-wasm/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rss-feed",
+    "ok": false
+  },
+  {
+    "fixture": "netlify-changelog-upgrade.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Netlify Changelog",
+      "markdown": "# Netlify Changelog\n\n| Entry | Published | URL |\n| --- | --- | --- |\n| Deploy Previews Cache Controls | 2026-11-09T14:00:00Z | https://www.netlify.com/changelog/deploy-previews-cache/ |",
+      "links": [
+        "https://www.netlify.com/changelog/",
+        "https://www.netlify.com/changelog/deploy-previews-cache/"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-09T14:00:00Z",
+          "source": "edge-cloud-changelogs",
+          "summary": "Granular cache headers on branch previews.",
+          "title": "Deploy Previews Cache Controls",
+          "url": "https://www.netlify.com/changelog/deploy-previews-cache/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "netlify-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Netlify Changelog",
+      "description": "Platform release updates.",
+      "markdown": "# Netlify Changelog\n\nPlatform release updates.\n\n| Entry | Published | URL |\n| --- | --- | --- |\n| Edge Functions Node Compatibility | 2026-11-12T08:00:00Z | https://www.netlify.com/changelog/edge-functions-node/ |",
+      "links": [
+        "https://www.netlify.com/changelog/",
+        "https://www.netlify.com/changelog/edge-functions-node/"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-12T08:00:00Z",
+          "source": "edge-cloud-changelogs",
+          "summary": "Expanded built-in **node:*** modules.",
+          "title": "Edge Functions Node Compatibility",
+          "url": "https://www.netlify.com/changelog/edge-functions-node/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "vercel-atom.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Vercel Changelog",
+      "description": "Latest updates from Vercel.",
+      "markdown": "# Vercel Changelog\n\nLatest updates from Vercel.\n\n| Entry | Published | URL |\n| --- | --- | --- |\n| Fluid Compute GA | 2026-11-19T18:00:00Z | https://vercel.com/changelog/fluid-compute-ga |",
+      "links": [
+        "https://vercel.com/changelog",
+        "https://vercel.com/changelog/fluid-compute-ga"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-19T18:00:00Z",
+          "source": "edge-cloud-changelogs",
+          "summary": "Serverless concurrency with instance reuse.",
+          "title": "Fluid Compute GA",
+          "url": "https://vercel.com/changelog/fluid-compute-ga"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "vercel-changelog-upgrade.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Vercel Platform Changelog",
+      "markdown": "# Vercel Platform Changelog\n\n| Entry | Published | URL |\n| --- | --- | --- |\n| Skew Protection Default Enabled | 2026-11-14T10:15:00Z | https://vercel.com/changelog/skew-protection |",
+      "links": [
+        "https://vercel.com/atom",
+        "https://vercel.com/changelog/skew-protection"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-14T10:15:00Z",
+          "source": "edge-cloud-changelogs",
+          "summary": "Automatic version pinning across deployments.",
+          "title": "Skew Protection Default Enabled",
+          "url": "https://vercel.com/changelog/skew-protection"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

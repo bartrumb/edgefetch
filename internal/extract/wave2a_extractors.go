@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
 const (
@@ -314,6 +316,16 @@ func formatReviewsCommon(title string, avgRating string, totalCount int, reviews
 	return outDoc
 }
 
+func effectiveRouteDSLV2Spec(m *DeclarativeAdapterManifest, i int) *dsl.Spec {
+	if spec := m.Routes[i].DSLV2.Spec(); spec != nil {
+		return spec
+	}
+	if m.Routes[i].Uses == "" {
+		return m.DSLV2.Spec()
+	}
+	return nil
+}
+
 // formatAdapterDSLV2XMLRoute runs the first `dslV2` twin route of a registered adapter whose spec reads an XML
 // source. Legacy XML mode names kept for migrated routes use it when the adapter's first dslV2 route reads another
 // format (dblp: the JSON search API route comes before the record XML route).
@@ -327,7 +339,7 @@ func formatAdapterDSLV2XMLRoute(adapterID string, rawBytes []byte, origURL strin
 		return nil, false
 	}
 	for i := range m.Routes {
-		if spec := m.Routes[i].DSLV2.Spec(); spec != nil && spec.Source.Kind == "xml" {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil && spec.Source.Kind == "xml" {
 			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
 		}
 	}
@@ -346,10 +358,7 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 		return nil, false
 	}
 	for i := range m.Routes {
-		spec := m.Routes[i].DSLV2.Spec()
-		if spec == nil {
-			spec = m.DSLV2.Spec()
-		}
+		spec := effectiveRouteDSLV2Spec(m, i)
 		if spec == nil {
 			continue
 		}
@@ -381,12 +390,9 @@ func formatAdapterDSLV2CompanionJSONParams(adapterID string, rawBytes []byte, or
 		return nil, false
 	}
 	for i := range m.Routes {
-		if spec := m.Routes[i].DSLV2.Spec(); spec != nil {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
 			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
 		}
-	}
-	if spec := m.DSLV2.Spec(); spec != nil {
-		return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
 	}
 	return nil, false
 }
@@ -459,10 +465,7 @@ func formatAdapterDSLV2CompanionText(adapterID, pathEquals, rawBody, origURL str
 		return nil, false
 	}
 	for i := range m.Routes {
-		spec := m.Routes[i].DSLV2.Spec()
-		if spec == nil {
-			spec = m.DSLV2.Spec()
-		}
+		spec := effectiveRouteDSLV2Spec(m, i)
 		if spec == nil {
 			continue
 		}

@@ -195,6 +195,16 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"snapcraft_json", "developer/os-package-pack", []string{"snapcraft-api-channels.json", "snapcraft-no-channels.json"}, FormatWave2dDevJSONDoc},
 		{"chocolatey_xml", "developer/os-package-pack", []string{"chocolatey-odata-feed.json", "chocolatey-single-entry-no-id.json"}, textModeForTest(FormatWave2dDevTextDoc)},
 		{"repology_json", "developer/repology", []string{"default.json", "api-status-ranks-and-cap.json"}, FormatWave2dDevJSONDoc},
+		// DSL v2 batch 27: wave2d RSS/Atom XML tree feeds, Kaggle API v1 JSON, Medium anti-XSSI JSON, and Ghost Content API JSON.
+		{"edge_cloud_changelog_xml", "developer/edge-cloud-changelogs", []string{"default.json", "cloudflare-changelog-upgrade.json", "vercel-atom.json", "vercel-changelog-upgrade.json", "netlify-feed.json", "netlify-changelog-upgrade.json"}, textModeForTest(FormatWave2dDevTextDoc)},
+		{"kaggle_json", "developer/kaggle", []string{"default.json", "datasets-list.json", "dataset-page-upgrade.json"}, FormatWave2dDevJSONDoc},
+		{"newsletter_ghost_json", "commerce-social/newsletter-archives", []string{"ghost-api-single.json", "ghost-api-list.json"}, FormatWave2dMediaVideoJSONDoc},
+		{"newsletter_rss_xml", "commerce-social/newsletter-archives", []string{"default.json", "beehiiv-rss-host.json", "beehiiv-subdomain-feed.json", "buttondown-rss.json", "ghost-io-rss.json"}, textModeForTest(FormatWave2dMediaVideoTextDoc)},
+		{"npr_pbs_rss_xml", "commerce-social/npr-pbs", []string{"default.json", "pbs-newshour-rss.json"}, textModeForTest(FormatWave2dMediaVideoTextDoc)},
+		{"newswire_rss_xml", "commerce-social/newswire-pack", []string{"default.json"}, textModeForTest(FormatWave2dMediaVideoTextDoc)},
+		{"medium_json", "commerce-social/medium", []string{"default.json", "post-shortlink-xssi.json", "article-slug-xssi.json"}, FormatWave2dMediaVideoJSONDoc},
+		{"medium_xssi_json", "commerce-social/medium", []string{"default.json", "post-shortlink-xssi.json", "article-slug-xssi.json"}, textModeForTest(FormatWave2dMediaVideoTextDoc)},
+		{"medium_rss_xml", "commerce-social/medium", []string{"feed-rss.json"}, textModeForTest(FormatWave2dMediaVideoTextDoc)},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

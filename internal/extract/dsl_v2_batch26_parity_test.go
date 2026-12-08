@@ -679,7 +679,7 @@ func frozenChocolateyFormatODataXML(rawXML, origURL string) (*DeclarativeFormatt
 			break
 		}
 		tokens++
-		if tokens > wave2dDevMaxXMLTokens {
+		if tokens > 50_000 {
 			break
 		}
 		switch t := tok.(type) {

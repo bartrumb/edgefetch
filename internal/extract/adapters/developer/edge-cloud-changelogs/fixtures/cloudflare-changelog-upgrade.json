@@ -1,0 +1,19 @@
+{
+  "adapterId": "edge-cloud-changelogs",
+  "mode": "twin",
+  "inputUrl": "https://developers.cloudflare.com/changelog",
+  "expectedFetchUrl": "https://developers.cloudflare.com/changelog/rss/index.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>Cloudflare Developer Changelog</title><link>https://developers.cloudflare.com/changelog/</link><description>All release notes across Cloudflare products.</description><item><title>Durable Objects Alarms Latency Update</title><link>https://developers.cloudflare.com/changelog/2026-11-22-do-alarms/</link><pubDate>Sun, 22 Nov 2026 15:30:00 +0000</pubDate><description><![CDATA[<p>Lower tail latency for <code>setAlarm</code> triggers.</p>]]></description></item><item><link>https://developers.cloudflare.com/changelog/2026-11-21-untitled-note/</link><pubDate>2026-11-21T09:00:00Z</pubDate></item></channel></rss>",
+  "expectTitleIncludes": "Cloudflare Developer Changelog",
+  "expectMarkdownIncludes": [
+    "Durable Objects Alarms Latency Update",
+    "2026-11-22T15:30:00Z",
+    "https://developers.cloudflare.com/changelog/2026-11-21-untitled-note/"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "items-without-title-or-link",
+      "payload": "<?xml version=\"1.0\"?><rss version=\"2.0\"><channel><title>Cloudflare</title><item><description>Orphan body</description></item></channel></rss>"
+    }
+  ]
+}

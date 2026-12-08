@@ -1,0 +1,138 @@
+[
+  {
+    "fixture": "article-slug-xssi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Subtitle Fallback Post",
+      "description": "Standalone subtitle when bodyModel has no paragraphs.",
+      "author": "Fallback Author",
+      "publishedTime": "2026-10-05T14:00:00Z",
+      "markdown": "# Subtitle Fallback Post\n\n- **Author**: Fallback Author\n- **Published**: 2026-10-05T14:00:00Z\n- **URL**: https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4\n\nStandalone subtitle when bodyModel has no paragraphs.",
+      "links": [
+        "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4"
+      ],
+      "records": [
+        {
+          "author": "Fallback Author",
+          "id": "62edea66ffa4",
+          "publishedAt": "2026-10-05T14:00:00Z",
+          "source": "medium",
+          "title": "Subtitle Fallback Post",
+          "url": "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Updating our rules — June 2023",
+      "description": "Updated platform guidelines",
+      "author": "Medium Staff",
+      "publishedTime": "2023-06-21T00:00:00Z",
+      "markdown": "# Updating our rules — June 2023\n\n- **Author**: Medium Staff\n- **Published**: 2023-06-21T00:00:00Z\n- **Reading Time**: 4.2 min\n- **URL**: https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4\n\nWe are clarifying our policies for authentic storytelling on Medium.",
+      "links": [
+        "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4"
+      ],
+      "records": [
+        {
+          "author": "Medium Staff",
+          "id": "62edea66ffa4",
+          "publishedAt": "2023-06-21T00:00:00Z",
+          "source": "medium",
+          "title": "Updating our rules — June 2023",
+          "url": "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-error-xssi",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "feed-rss.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Stories by Medium on Medium",
+      "description": "Stories by Medium on Medium",
+      "markdown": "# Stories by Medium on Medium\n\nStories by Medium on Medium\n\n| Title | Author | Published | URL |\n| --- | --- | --- | --- |\n| Building Better Reading Experiences | Medium Engineering | 2026-11-23T17:00:00Z | https://medium.com/@medium/building-better-reading-experiences-101 |",
+      "links": [
+        "https://medium.com/@medium",
+        "https://medium.com/@medium/building-better-reading-experiences-101"
+      ],
+      "records": [
+        {
+          "author": "Medium Engineering",
+          "publishedAt": "2026-11-23T17:00:00Z",
+          "source": "medium",
+          "summary": "How we improved typography and performance across web and mobile.",
+          "title": "Building Better Reading Experiences",
+          "url": "https://medium.com/@medium/building-better-reading-experiences-101"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "post-shortlink-xssi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Structured Engineering Post",
+      "description": "Ignored when paragraphs exist",
+      "author": "Ada Lovelace",
+      "publishedTime": "2023-06-21T00:00:00Z",
+      "markdown": "# Structured Engineering Post\n\n- **Author**: Ada Lovelace\n- **Published**: 2023-06-21T00:00:00Z\n- **Reading Time**: 5.5 min\n- **URL**: https://medium.com/p/62edea66ffa4\n\n## Architecture \\[Overview\\]\n\nCore design notes.\n\n\u003e Measure twice, cut once.\n\n- Bounded queues\n\n1. Verify invariants\n\n## Implementation\n\n```\ngo test ./...\n```",
+      "links": [
+        "https://medium.com/p/62edea66ffa4"
+      ],
+      "records": [
+        {
+          "author": "Ada Lovelace",
+          "id": "62edea66ffa4",
+          "publishedAt": "2023-06-21T00:00:00Z",
+          "source": "medium",
+          "title": "Structured Engineering Post",
+          "url": "https://medium.com/p/62edea66ffa4"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "post-shortlink-xssi.json",
+    "case": "negative:xssi-untitled-post",
+    "ok": false
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "adapterId": "npr-pbs",
+  "mode": "twin",
+  "inputUrl": "https://www.pbs.org/newshour/feeds/rss/headlines",
+  "expectedFetchUrl": "https://www.pbs.org/newshour/feeds/rss/headlines",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><channel><title>PBS NewsHour Headlines</title><link>https://www.pbs.org/newshour/</link><description>Latest national and international reporting.</description><item><title>Grid Modernization Grants Awarded Across Midwest</title><link>https://www.pbs.org/newshour/nation/grid-modernization-grants-midwest</link><pubDate>Fri, 27 Nov 2026 22:15:00 +0000</pubDate><dc:creator>PBS NewsHour</dc:creator><description>Federal and state utilities partner on transmission upgrades.</description></item></channel></rss>",
+  "expectTitleIncludes": "PBS NewsHour Headlines",
+  "expectMarkdownIncludes": [
+    "PBS NewsHour Headlines",
+    "Grid Modernization Grants Awarded Across Midwest",
+    "2026-11-27T22:15:00Z"
+  ]
+}

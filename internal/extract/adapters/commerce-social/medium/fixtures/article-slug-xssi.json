@@ -1,0 +1,14 @@
+{
+  "adapterId": "medium",
+  "mode": "twin",
+  "inputUrl": "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4",
+  "expectedFetchUrl": "https://medium.com/@medium/updating-our-rules-june-2023-62edea66ffa4?format=json",
+  "mockPayload": "])}while(1);{\"payload\":{\"post\":{\"id\":\"62edea66ffa4\",\"title\":\"Subtitle Fallback Post\",\"author\":\"Fallback Author\",\"publishedAt\":\"2026-10-05T14:00:00Z\",\"virtuals\":{\"subtitle\":\"Standalone subtitle when bodyModel has no paragraphs.\"}}}}",
+  "expectTitleIncludes": "Subtitle Fallback Post",
+  "expectMarkdownIncludes": [
+    "Subtitle Fallback Post",
+    "Fallback Author",
+    "2026-10-05T14:00:00Z",
+    "Standalone subtitle when bodyModel has no paragraphs."
+  ]
+}

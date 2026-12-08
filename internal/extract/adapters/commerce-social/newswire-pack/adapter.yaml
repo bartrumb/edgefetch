@@ -16,6 +16,248 @@ exampleUrls:
   - "https://www.prnewswire.com/rss/news-releases-list.rss"
   - "https://www.prnewswire.com/news-releases/binance-secures-in-principle-approval-in-gelephu-mindfulness-city-plans-asia-hub-in-bhutan-302951995.html"
 
+# Was legacy/newswire_rss_xml (DSL v2 batch 27).
+dsl: 2
+dslV2:
+  source:
+    kind: xml
+    xml:
+      requireAnyTags: [ rss, feed, channel, "rdf:rdf" ]
+      mode: tree
+      tree:
+        maxBytes: 4194304
+        maxNodes: 50000
+        foldCase: true
+        alwaysArray: [ link ]
+        select:
+          entries:
+            tags: [ item, entry ]
+            maxItems: 1000
+  guard:
+    rejectWhen:
+      - { field: html, op: truthy }
+  vars:
+    chanTitleRaw:
+      paths:
+        - rss.channel.title.#text
+        - rss.channel.title
+        - rss.channel.title[*].#text
+        - rss.channel.title[*]
+        - feed.title.#text
+        - feed.title
+        - feed.title[*].#text
+        - feed.title[*]
+        - rdf.channel.title.#text
+        - rdf.channel.title
+        - rdf.channel.title[*].#text
+        - rdf.channel.title[*]
+        - channel.title.#text
+        - channel.title
+        - channel.title[*].#text
+        - channel.title[*]
+      pathTypes: [ string ]
+      steps:
+        - { op: stripTags }
+        - { op: plainField, maxChars: 240 }
+    slugTitle:
+      template: "{requestUrl}"
+      steps: [ { op: urlSlugTitle } ]
+    chanTitle:
+      coalesceVars: [ chanTitleRaw, slugTitle ]
+      default: "newswire-pack Feed"
+    chanDesc:
+      paths:
+        - rss.channel.description.#text
+        - rss.channel.description
+        - rss.channel.description[*].#text
+        - rss.channel.description[*]
+        - rss.channel.subtitle.#text
+        - rss.channel.subtitle
+        - rss.channel.subtitle[*].#text
+        - rss.channel.subtitle[*]
+        - feed.description.#text
+        - feed.description
+        - feed.description[*].#text
+        - feed.description[*]
+        - feed.subtitle.#text
+        - feed.subtitle
+        - feed.subtitle[*].#text
+        - feed.subtitle[*]
+        - rdf.channel.description.#text
+        - rdf.channel.description
+        - rdf.channel.description[*].#text
+        - rdf.channel.description[*]
+        - rdf.channel.subtitle.#text
+        - rdf.channel.subtitle
+        - rdf.channel.subtitle[*].#text
+        - rdf.channel.subtitle[*]
+        - channel.description.#text
+        - channel.description
+        - channel.description[*].#text
+        - channel.description[*]
+        - channel.subtitle.#text
+        - channel.subtitle
+        - channel.subtitle[*].#text
+        - channel.subtitle[*]
+      pathTypes: [ string ]
+      steps:
+        - { op: stripTags }
+        - { op: plainField, maxChars: 400 }
+    chanDescMd:
+      coalesceVars: [ chanDesc ]
+      steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ]
+      markdownFormatted: true
+    chanLinkRss:
+      paths: [ rss.channel.link ]
+      pathTypes: [ array ]
+      each:
+        paths: [ "@href", "#text", "_value" ]
+        pathTypes: [ string ]
+        steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+      limit: 1
+    chanLinkFeed:
+      paths: [ feed.link ]
+      pathTypes: [ array ]
+      each:
+        paths: [ "@href", "#text", "_value" ]
+        pathTypes: [ string ]
+        steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+      limit: 1
+    chanLinkRdf:
+      paths: [ rdf.channel.link ]
+      pathTypes: [ array ]
+      each:
+        paths: [ "@href", "#text", "_value" ]
+        pathTypes: [ string ]
+        steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+      limit: 1
+    chanLinkBare:
+      paths: [ channel.link ]
+      pathTypes: [ array ]
+      each:
+        paths: [ "@href", "#text", "_value" ]
+        pathTypes: [ string ]
+        steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+      limit: 1
+    chanLink: { coalesceVars: [ chanLinkRss, chanLinkFeed, chanLinkRdf, chanLinkBare ] }
+    chanLinkNorm:
+      coalesceVars: [ chanLink ]
+      steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+    itemLinksRaw:
+      paths: [ entries ]
+      pathTypes: [ array ]
+      join: "\n"
+      limit: 25
+      each:
+        template: "{eLinkVal}"
+        whenVars: [ eKeep ]
+      eachVars:
+        eTitle: { paths: [ "title.#text", "title", "title[*].#text", "title[*]" ], pathTypes: [ string ], steps: [ { op: stripTags }, { op: plainField, maxChars: 280 } ] }
+        eL0: { paths: [ "link.0.@href", "link.0.#text", "link.0" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
+        eL1: { paths: [ "link.1.@href", "link.1.#text", "link.1" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
+        eL2: { paths: [ "link.2.@href", "link.2.#text", "link.2" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ] }
+        eLink: { coalesceVars: [ eL0, eL1, eL2 ] }
+        eKeep: { coalesceVars: [ eTitle, eLink ] }
+        eLinkNorm: { coalesceVars: [ eLink ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        eLinkVal: { coalesceVars: [ eLinkNorm ], default: "-" }
+  emit:
+    titleTemplate: "{chanTitle}"
+    descriptionVar: chanDesc
+    introVar: chanDescMd
+    linksVars: [ chanLinkNorm, itemLinksRaw ]
+    sections:
+      - arrayPath: entries
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: itTitleOrLink
+        failIfEmptyRows: true
+        itemVars:
+          itTitle:
+            paths: [ "title.#text", "title", "title[*].#text", "title[*]" ]
+            pathTypes: [ string ]
+            steps: [ { op: stripTags }, { op: plainField, maxChars: 280 } ]
+          itLink:
+            paths: [ link ]
+            pathTypes: [ array ]
+            each:
+              paths: [ "@href", "#text", "_value" ]
+              pathTypes: [ string ]
+              steps: [ { op: trim }, { op: when, when: { op: prefix, value: "https://" } }, { op: resolveUrl } ]
+            limit: 1
+          itTitleOrLink: { coalesceVars: [ itTitle, itLink ] }
+          itTitleCell: { coalesceVars: [ itTitleOrLink ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], markdownFormatted: true }
+          itAuth:
+            paths:
+              - creator.#text
+              - creator
+              - creator[*].#text
+              - creator[*]
+              - author.name.#text
+              - author.name
+              - author.#text
+              - author
+              - author[*].name.#text
+              - author[*].name
+              - author[*].#text
+              - author[*]
+              - contributor.name.#text
+              - contributor.name
+              - contributor.#text
+              - contributor
+              - contributor[*].name.#text
+              - contributor[*].name
+              - contributor[*].#text
+              - contributor[*]
+              - name.#text
+              - name
+              - name[*].#text
+              - name[*]
+            pathTypes: [ string ]
+            steps: [ { op: plainField, maxChars: 140 } ]
+          itAuthCell: { coalesceVars: [ itAuth ], steps: [ { op: replaceLiteral, from: "&gt;", to: ">" } ], default: "-", markdownFormatted: true }
+          pd1: { paths: [ "pubdate.#text", "pubdate", "pubdate[*].#text", "pubdate[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          pd2: { paths: [ "published.#text", "published", "published[*].#text", "published[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          pd3: { paths: [ "updated.#text", "updated", "updated[*].#text", "updated[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          pd4: { paths: [ "date.#text", "date", "date[*].#text", "date[*]" ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough } } ] }
+          itPub: { coalesceVars: [ pd1, pd2, pd3, pd4 ] }
+          itPubCell: { coalesceVars: [ itPub ], default: "-", markdownFormatted: true }
+          itUrlCell: { coalesceVars: [ itLink ], default: "-", markdownFormatted: true }
+          itSum:
+            paths:
+              - description.#text
+              - description
+              - description[*].#text
+              - description[*]
+              - summary.#text
+              - summary
+              - summary[*].#text
+              - summary[*]
+              - encoded.#text
+              - encoded
+              - encoded[*].#text
+              - encoded[*]
+              - content.#text
+              - content
+              - content[*].#text
+              - content[*]
+            pathTypes: [ string ]
+            steps: [ { op: stripTags }, { op: plainField, maxChars: 300 } ]
+        columns:
+          - { header: Title, template: "{itTitleCell}" }
+          - { header: Author, template: "{itAuthCell}" }
+          - { header: Published, template: "{itPubCell}" }
+          - { header: URL, template: "{itUrlCell}" }
+        recordFields:
+          source: newswire-pack
+          title: "{itTitleOrLink}"
+          author: "{itAuth}"
+          publishedAt: "{itPub}"
+          url: "{itLink}"
+          summary: "{itSum}"
+    pagination:
+      totalFromCollection: true
+      cursorMode: offset
+
 routes:
   - match:
       anyOf:
@@ -28,8 +270,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: text
       accept: application/rss+xml
-    uses: legacy/newswire_rss_xml
-    justification: "Shares wave2dFormatFeedXML with unfixtured newsletter_rss_xml and npr_pbs_rss_xml routes (0 Go LOC removable)."
 
 htmlRoutes:
   - id: newswire-pack

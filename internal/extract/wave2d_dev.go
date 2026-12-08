@@ -3,10 +3,7 @@ package extract
 import (
 	"bytes"
 	"encoding/json"
-	"encoding/xml"
-	"fmt"
 	stdhtml "html"
-	"io"
 	"net/url"
 	"sort"
 	"strconv"
@@ -19,7 +16,6 @@ const (
 	wave2dDevMaxJSONBytes = 4 * 1024 * 1024
 	wave2dDevMaxXMLBytes  = 4 * 1024 * 1024
 	wave2dDevMaxHTMLBytes = 1024 * 1024
-	wave2dDevMaxXMLTokens = 50_000
 )
 
 var (
@@ -163,6 +159,9 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 	case "repology_json":
 		// DSL v2 batch 26: `sort` (`order` status table + `type: semverCore`) over root repository array.
 		return formatAdapterDSLV2CompanionJSON("repology", payload, origURL)
+	case "kaggle_json":
+		// DSL v2 batch 27: root dataset array table and single dataset detail variants on shared P35 dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("kaggle", payload, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
@@ -174,8 +173,6 @@ func FormatWave2dDevJSONDoc(mode string, raw []byte, params map[string]string, o
 	switch mode {
 	case "openapi_postman_json":
 		doc, handled = wave2dDevFormatOpenAPIPostmanJSON(parsed, origURL)
-	case "kaggle_json":
-		doc, handled = wave2dDevFormatKaggleJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -208,17 +205,11 @@ func FormatWave2dDevTextDoc(mode string, rawBody string, params map[string]strin
 	case "chocolatey_xml":
 		// DSL v2 batch 26: P12 `source.xml.mode: tree` + `sort` (`when`, `paths`, `pattern`, `type: semverCore`).
 		return formatAdapterDSLV2XMLRoute("os-package-pack", []byte(rawBody), origURL)
-	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
 	case "edge_cloud_changelog_xml":
-		doc, handled = wave2dDevFormatChangelogFeedXML(rawBody, origURL)
+		// DSL v2 batch 27: P12 `source.xml.mode: tree` RSS 2.0 / Atom 1.0 feed across all six changelog routes.
+		return formatAdapterDSLV2XMLRoute("edge-cloud-changelogs", []byte(rawBody), origURL)
 	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave2dDevFinalizeOpts), true
+	return nil, false
 }
 
 // IsWave2dDevHTMLMode reports whether mode is handled by M4B Group A HTML extractors.
@@ -1290,153 +1281,7 @@ func wave2dDevRunAPIDocsPortalHTML(rawHTML, baseURL, host, extractorID string) *
 	}
 }
 
-// ── #180 Kaggle JSON & HTML ─────────────────────────────────────────────────────────────────────
-
-func wave2dDevFormatKaggleJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if arr, isArr := parsed.([]any); isArr {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		for _, el := range arr {
-			if len(recs) >= wave2dDevMaxRecords {
-				break
-			}
-			m, okM := el.(map[string]any)
-			if !okM || waveCommonIsJSONError(m, &wave2dDevJSONErrorOpts) {
-				continue
-			}
-			ref := wave2dDevFirstNonEmpty(wave2dDevPlain(m["ref"], 160), wave2dDevPlain(m["slug"], 160))
-			title := wave2dDevFirstNonEmpty(wave2dDevPlain(m["titleNullable"], 200), wave2dDevPlain(m["title"], 200), ref)
-			if title == "" {
-				continue
-			}
-			creator := wave2dDevFirstNonEmpty(wave2dDevPlain(m["creatorNameNullable"], 120), wave2dDevPlain(m["creatorName"], 120))
-			lic := wave2dDevFirstNonEmpty(wave2dDevPlain(m["licenseNameNullable"], 100), wave2dDevPlain(m["licenseName"], 100))
-			itemURL := wave2dDevValidHTTPS(wave2dDevFirstNonEmpty(wave2dDevPlain(m["urlNullable"], 400), wave2dDevPlain(m["url"], 400)))
-			if itemURL == "" && ref != "" {
-				itemURL = "https://www.kaggle.com/datasets/" + ref
-			}
-			if itemURL != "" {
-				links = append(links, itemURL)
-			}
-			rec := map[string]any{
-				"source": "kaggle",
-				"ref":    ref,
-				"title":  title,
-			}
-			if creator != "" {
-				rec["creator"] = creator
-			}
-			if lic != "" {
-				rec["license"] = lic
-			}
-			if itemURL != "" {
-				rec["url"] = itemURL
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{title, wave2dDevFirstNonEmpty(ref, "-"), wave2dDevFirstNonEmpty(creator, "-"), wave2dDevFirstNonEmpty(lic, "-")})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		total := len(arr)
-		truncated := total > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:     "Kaggle Datasets & Resources",
-			Markdown:  "# Kaggle Datasets & Resources\n\n" + formatDeclarativeGFMTable([]string{"Title", "Ref", "Creator", "License"}, rows),
-			Links:     links,
-			Records:   recs,
-			Total:     wave2dDevIntPtr(total),
-			Returned:  wave2dDevIntPtr(len(recs)),
-			Truncated: wave2dDevBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2dDevJSONErrorOpts) {
-		return nil, false
-	}
-	ref := wave2dDevFirstNonEmpty(wave2dDevPlain(obj["ref"], 160), wave2dDevPlain(obj["slug"], 160))
-	title := wave2dDevFirstNonEmpty(wave2dDevPlain(obj["titleNullable"], 240), wave2dDevPlain(obj["title"], 240), ref)
-	if title == "" {
-		return nil, false
-	}
-	subtitle := wave2dDevFirstNonEmpty(wave2dDevPlain(obj["subtitleNullable"], 400), wave2dDevPlain(obj["subtitle"], 400))
-	desc := wave2dDevFirstNonEmpty(wave2dDevPlain(obj["descriptionNullable"], 1500), wave2dDevPlain(obj["description"], 1500), subtitle)
-	creator := wave2dDevFirstNonEmpty(wave2dDevPlain(obj["creatorNameNullable"], 120), wave2dDevPlain(obj["creatorName"], 120))
-	lic := wave2dDevFirstNonEmpty(wave2dDevPlain(obj["licenseNameNullable"], 120), wave2dDevPlain(obj["licenseName"], 120))
-	itemURL := wave2dDevValidHTTPS(wave2dDevFirstNonEmpty(wave2dDevPlain(obj["urlNullable"], 400), wave2dDevPlain(obj["url"], 400)))
-	if itemURL == "" && ref != "" {
-		itemURL = "https://www.kaggle.com/datasets/" + ref
-	}
-	pubDate := wave2dDevNormalizeDate(wave2dDevFirstNonEmpty(wave2dDevPlain(obj["lastUpdated"], 48), wave2dDevPlain(obj["creationDate"], 48)))
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if ref != "" {
-		bullets = append(bullets, "- **Ref**: `"+ref+"`")
-	}
-	if creator != "" {
-		bullets = append(bullets, "- **Creator**: "+escapeDeclMarkdownBrackets(creator))
-	}
-	if lic != "" {
-		bullets = append(bullets, "- **License**: "+escapeDeclMarkdownBrackets(lic))
-	}
-	if ver, okV := jsonValueToFloat(obj["currentVersionNumber"]); okV && ver > 0 {
-		bullets = append(bullets, "- **Version**: `v"+strconv.Itoa(int(ver))+"`")
-	}
-	if ur, okU := jsonValueToFloat(obj["usabilityRating"]); okU && ur > 0 {
-		bullets = append(bullets, fmt.Sprintf("- **Usability Rating**: %.2f", ur))
-	}
-	if itemURL != "" {
-		bullets = append(bullets, "- **URL**: "+itemURL)
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-
-	rec := map[string]any{
-		"source": "kaggle",
-		"ref":    ref,
-		"title":  title,
-	}
-	if creator != "" {
-		rec["creator"] = creator
-	}
-	if lic != "" {
-		rec["license"] = lic
-	}
-	if itemURL != "" {
-		rec["url"] = itemURL
-	}
-	var links []string
-	if itemURL != "" {
-		links = append(links, itemURL)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(wave2dDevFirstNonEmpty(subtitle, desc), 300),
-		Author:        creator,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave2dDevIntPtr(1),
-		Returned:      wave2dDevIntPtr(1),
-		Truncated:     wave2dDevBoolPtr(false),
-	}, true
-}
+// ── #180 Kaggle HTML ────────────────────────────────────────────────────────────────────────────
 
 func wave2dDevRunKaggleHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)
@@ -1779,191 +1624,7 @@ func wave2dDevRunCivitaiHTML(rawHTML, baseURL, extractorID string) *DeclarativeP
 	}
 }
 
-// ── #182 Edge & Cloud Changelogs (RSS 2.0, Atom 1.0 & HTML) ─────────────────────────────────────
-
-func wave2dDevFormatChangelogFeedXML(rawXML, origURL string) (*DeclarativeFormattedDoc, bool) {
-	clean := strings.TrimSpace(strings.TrimPrefix(stripInvisibleAndNUL(rawXML), "\ufeff"))
-	if clean == "" {
-		return nil, false
-	}
-	probe := clean
-	if len(probe) > 4096 {
-		probe = probe[:4096]
-	}
-	low := strings.ToLower(probe)
-	if strings.Contains(low, "<!doctype html") || strings.Contains(low, "<html") {
-		return nil, false
-	}
-	if !strings.Contains(low, "<rss") && !strings.Contains(low, "<feed") && !strings.Contains(low, "<channel") {
-		return nil, false
-	}
-
-	type feedItem struct {
-		title   string
-		link    string
-		pubDate string
-		summary string
-	}
-
-	dec := xml.NewDecoder(strings.NewReader(clean))
-	dec.Strict = false
-	var stack []string
-	var channelTitle, channelLink, channelDesc string
-	var items []feedItem
-	var cur *feedItem
-	tokens := 0
-
-	for {
-		tok, err := dec.Token()
-		if err == io.EOF || err != nil {
-			break
-		}
-		tokens++
-		if tokens > wave2dDevMaxXMLTokens {
-			break
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			name := strings.ToLower(t.Name.Local)
-			stack = append(stack, name)
-			if name == "item" || name == "entry" {
-				cur = &feedItem{}
-			} else if cur != nil && name == "link" {
-				for _, attr := range t.Attr {
-					if strings.EqualFold(attr.Name.Local, "href") && cur.link == "" {
-						cur.link = wave2dDevValidHTTPS(attr.Value)
-					}
-				}
-			} else if cur == nil && name == "link" {
-				for _, attr := range t.Attr {
-					if strings.EqualFold(attr.Name.Local, "href") && channelLink == "" {
-						channelLink = wave2dDevValidHTTPS(attr.Value)
-					}
-				}
-			}
-		case xml.EndElement:
-			name := strings.ToLower(t.Name.Local)
-			if (name == "item" || name == "entry") && cur != nil {
-				if cur.title != "" || cur.link != "" {
-					items = append(items, *cur)
-				}
-				cur = nil
-			}
-			if len(stack) > 0 {
-				stack = stack[:len(stack)-1]
-			}
-		case xml.CharData:
-			if len(stack) == 0 {
-				continue
-			}
-			txt := strings.TrimSpace(string(t))
-			if txt == "" {
-				continue
-			}
-			curTag := stack[len(stack)-1]
-			if cur != nil {
-				switch curTag {
-				case "title":
-					if cur.title == "" {
-						cur.title = wave2dDevHTMLFragmentToPlain(txt, 260)
-					}
-				case "link":
-					if cur.link == "" {
-						cur.link = wave2dDevValidHTTPS(txt)
-					}
-				case "pubdate", "published", "updated", "date":
-					if cur.pubDate == "" {
-						cur.pubDate = wave2dDevNormalizeDate(txt)
-					}
-				case "description", "summary", "content", "encoded":
-					if cur.summary == "" {
-						cur.summary = wave2dDevHTMLFragmentToPlain(txt, 320)
-					}
-				}
-			} else {
-				switch curTag {
-				case "title":
-					if channelTitle == "" {
-						channelTitle = wave2dDevHTMLFragmentToPlain(txt, 200)
-					}
-				case "link":
-					if channelLink == "" {
-						channelLink = wave2dDevValidHTTPS(txt)
-					}
-				case "description", "subtitle":
-					if channelDesc == "" {
-						channelDesc = wave2dDevHTMLFragmentToPlain(txt, 400)
-					}
-				}
-			}
-		}
-	}
-	if len(items) == 0 {
-		return nil, false
-	}
-	if channelTitle == "" {
-		channelTitle = wave2dDevFirstNonEmpty(ExtractSlugTitleFromURL(origURL), "Edge & Cloud Changelog")
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	if channelLink != "" {
-		links = append(links, channelLink)
-	}
-	for _, it := range items {
-		if len(recs) >= wave2dDevMaxRecords {
-			break
-		}
-		t := wave2dDevFirstNonEmpty(it.title, it.link)
-		if t == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "edge-cloud-changelogs",
-			"title":  t,
-		}
-		if it.pubDate != "" {
-			rec["publishedAt"] = it.pubDate
-		}
-		if it.link != "" {
-			rec["url"] = it.link
-			links = append(links, it.link)
-		}
-		if it.summary != "" {
-			rec["summary"] = it.summary
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{t, wave2dDevFirstNonEmpty(it.pubDate, "-"), wave2dDevFirstNonEmpty(it.link, "-")})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(channelTitle))
-	if channelDesc != "" {
-		blocks = append(blocks, channelDesc)
-	}
-	blocks = append(blocks, formatDeclarativeGFMTable([]string{"Entry", "Published", "URL"}, rows))
-
-	total := len(items)
-	truncated := total > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:       channelTitle,
-		Description: channelDesc,
-		Markdown:    strings.Join(blocks, "\n\n"),
-		Links:       links,
-		Records:     recs,
-		Total:       wave2dDevIntPtr(total),
-		Returned:    wave2dDevIntPtr(len(recs)),
-		Truncated:   wave2dDevBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
+// ── #182 Edge & Cloud Changelogs HTML ───────────────────────────────────────────────────────────
 
 func wave2dDevRunChangelogHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave2dDevMaxHTMLBytes)

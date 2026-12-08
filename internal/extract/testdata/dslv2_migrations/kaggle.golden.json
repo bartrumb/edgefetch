@@ -1,0 +1,122 @@
+[
+  {
+    "fixture": "dataset-page-upgrade.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Titanic Passenger Survival",
+      "description": "Clean tabular dataset of Titanic passengers.",
+      "author": "Heptapod",
+      "publishedTime": "2019-10-12T08:30:00Z",
+      "markdown": "# Titanic Passenger Survival\n\n- **Ref**: `heptapod/titanic`\n- **Creator**: Heptapod\n- **License**: CC0: Public Domain\n- **Version**: `v2`\n- **Usability Rating**: 0.94\n- **URL**: https://www.kaggle.com/datasets/heptapod/titanic\n\nClean tabular dataset of Titanic passengers.",
+      "links": [
+        "https://www.kaggle.com/datasets/heptapod/titanic"
+      ],
+      "records": [
+        {
+          "creator": "Heptapod",
+          "license": "CC0: Public Domain",
+          "ref": "heptapod/titanic",
+          "source": "kaggle",
+          "title": "Titanic Passenger Survival",
+          "url": "https://www.kaggle.com/datasets/heptapod/titanic"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "datasets-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Kaggle Datasets \u0026 Resources",
+      "markdown": "# Kaggle Datasets \u0026 Resources\n\n| Title | Ref | Creator | License |\n| --- | --- | --- | --- |\n| Climate Change: Earth Surface Temperature Data | berkeleyearth/climate-change-earth-surface-temperature-data | Berkeley Earth | CC BY-NC-SA 4.0 |\n| Global Historical Climatology Network | noaa/global-historical-climatology | NOAA | Public Domain |",
+      "links": [
+        "https://www.kaggle.com/datasets/berkeleyearth/climate-change-earth-surface-temperature-data",
+        "https://www.kaggle.com/datasets/noaa/global-historical-climatology"
+      ],
+      "records": [
+        {
+          "creator": "Berkeley Earth",
+          "license": "CC BY-NC-SA 4.0",
+          "ref": "berkeleyearth/climate-change-earth-surface-temperature-data",
+          "source": "kaggle",
+          "title": "Climate Change: Earth Surface Temperature Data",
+          "url": "https://www.kaggle.com/datasets/berkeleyearth/climate-change-earth-surface-temperature-data"
+        },
+        {
+          "creator": "NOAA",
+          "license": "Public Domain",
+          "ref": "noaa/global-historical-climatology",
+          "source": "kaggle",
+          "title": "Global Historical Climatology Network",
+          "url": "https://www.kaggle.com/datasets/noaa/global-historical-climatology"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "datasets-list.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "datasets-list.json",
+    "case": "negative:array-of-errors-and-untitled",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Titanic Dataset",
+      "description": "Passenger survival data",
+      "author": "Heptapod",
+      "publishedTime": "2020-05-01T00:00:00Z",
+      "markdown": "# Titanic Dataset\n\n- **Ref**: `heptapod/titanic`\n- **Creator**: Heptapod\n- **License**: CC0: Public Domain\n- **Version**: `v1`\n- **Usability Rating**: 0.88\n- **URL**: https://www.kaggle.com/datasets/heptapod/titanic\n\nPassenger survival data",
+      "links": [
+        "https://www.kaggle.com/datasets/heptapod/titanic"
+      ],
+      "records": [
+        {
+          "creator": "Heptapod",
+          "license": "CC0: Public Domain",
+          "ref": "heptapod/titanic",
+          "source": "kaggle",
+          "title": "Titanic Dataset",
+          "url": "https://www.kaggle.com/datasets/heptapod/titanic"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-kaggle-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-unauthorized",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

@@ -1,0 +1,36 @@
+{
+  "adapterId": "deps-dev",
+  "mode": "twin",
+  "inputUrl": "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore/versions/7.26.0",
+  "expectedFetchUrl": "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore/versions/7.26.0",
+  "mockPayload": "{\"versionKey\":{\"system\":\"NPM\",\"name\":\"@babel%2Fcore\",\"version\":\"7.26.0\"},\"publishedAt\":\"2026-10-10T08:30:00Z\",\"isDefault\":true,\"isDeprecated\":true,\"licenses\":[\"MIT\",\"Apache-2.0\",\"BSD-2-Clause\",\"BSD-3-Clause\",\"ISC\",\"MPL-2.0\",\"CC0-1.0\",\"Unlicense\",\"0BSD\"],\"advisoryKeys\":[{\"id\":\"GHSA-synt-0001-0001\"},{\"id\":\"GHSA-synt-0002-0002\"}]}",
+  "expectTitleIncludes": "npm: @babel/core 7.26.0",
+  "expectMarkdownIncludes": [
+    "**Version**: `7.26.0`",
+    "**Default**: true",
+    "**Deprecated**: true",
+    "**Advisories**: 2"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "version-empty-name",
+      "payload": "{\"versionKey\":{\"system\":\"NPM\",\"name\":\"\",\"version\":\"1.0.0\"}}"
+    },
+    {
+      "name": "version-bad-shape",
+      "payload": "{\"versionKey\":{\"system\":\"NPM\",\"name\":\"express\",\"version\":\"not-a-version\"}}"
+    },
+    {
+      "name": "package-empty-versions",
+      "payload": "{\"packageKey\":{\"system\":\"NPM\",\"name\":\"express\"},\"versions\":[]}"
+    },
+    {
+      "name": "package-only-bad-versions",
+      "payload": "{\"packageKey\":{\"system\":\"NPM\",\"name\":\"express\"},\"versions\":[{\"versionKey\":{\"version\":\"latest\"}},\"skip\"]}"
+    },
+    {
+      "name": "data-status-404",
+      "payload": "{\"data\":{\"status\":404},\"packageKey\":{\"system\":\"NPM\",\"name\":\"express\"},\"versions\":[{\"versionKey\":{\"version\":\"1.0.0\"}}]}"
+    }
+  ]
+}

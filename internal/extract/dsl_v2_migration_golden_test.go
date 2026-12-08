@@ -216,6 +216,10 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/townnews-blox",
 	"commerce-social/fediverse-pack",
 	"public-records/fmcsa-safer",
+	// Batch 26: version-ranking formatters (deps_dev_json, snapcraft_json, chocolatey_xml, repology_json);
+	// developer/os-package-pack is listed under P9 above.
+	"developer/deps-dev",
+	"developer/repology",
 }
 
 type dslV2MigrationGoldenCase struct {

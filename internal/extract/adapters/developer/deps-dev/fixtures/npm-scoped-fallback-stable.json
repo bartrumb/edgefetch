@@ -1,0 +1,13 @@
+{
+  "adapterId": "deps-dev",
+  "mode": "twin",
+  "inputUrl": "https://deps.dev/npm/@babel/core",
+  "expectedFetchUrl": "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore",
+  "mockPayload": "{\"packageKey\":{\"system\":\"NPM\",\"name\":\"@babel%2Fcore\"},\"versions\":[{\"versionKey\":{\"version\":\"7.1.0\"},\"publishedAt\":\"2025-01-01T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.2.0\"},\"publishedAt\":\"2025-01-02T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.3.0\"}},{\"versionKey\":{\"version\":\"7.4.0\"},\"publishedAt\":\"2025-01-04T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.5.0\"},\"publishedAt\":\"2025-01-05T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.6.0\"},\"publishedAt\":\"2025-01-06T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.7.0\"},\"publishedAt\":\"2025-01-07T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.8.0\"},\"publishedAt\":\"2025-01-08T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.9.0\"},\"publishedAt\":\"2025-01-09T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.10.0\"},\"publishedAt\":\"2025-01-10T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.11.0\"},\"publishedAt\":\"2025-01-11T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.12.0\"},\"publishedAt\":\"2025-01-12T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.13.0\"},\"publishedAt\":\"2025-01-13T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.14.0\"},\"publishedAt\":\"2025-01-14T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.15.0\"},\"publishedAt\":\"2025-01-15T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.16.0\"},\"publishedAt\":\"2025-01-16T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.17.0\"},\"publishedAt\":\"2025-01-17T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.18.0\"},\"publishedAt\":\"2025-01-18T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.26.10\"},\"publishedAt\":\"2026-10-20T00:00:00Z\",\"isDefault\":false,\"isDeprecated\":false},{\"versionKey\":{\"version\":\"7.19.0\"},\"publishedAt\":\"2025-01-19T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.20.0\"},\"publishedAt\":\"2025-01-20T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.21.0\"},\"publishedAt\":\"2025-01-21T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.22.0\"},\"publishedAt\":\"2025-01-22T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.23.0\"},\"publishedAt\":\"2025-01-23T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.24.0\"},\"publishedAt\":\"2025-01-24T00:00:00Z\"},{\"versionKey\":{\"version\":\"7.27.0\"},\"publishedAt\":\"2026-10-25T00:00:00Z\",\"isDeprecated\":true},{\"versionKey\":{\"version\":\"8.0.0-rc.1\"},\"publishedAt\":\"2026-11-01T00:00:00Z\"},{\"versionKey\":{\"version\":\"bad_tag\"}}]}",
+  "expectTitleIncludes": "npm: @babel/core 7.26.10",
+  "expectMarkdownIncludes": [
+    "**Selected Version**: `7.26.10`",
+    "**Total Versions**: 27",
+    "8.0.0-rc.1"
+  ]
+}

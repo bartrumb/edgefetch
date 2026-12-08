@@ -1,0 +1,21 @@
+{
+  "adapterId": "khoros-lithium",
+  "mode": "twin",
+  "inputUrl": "https://community.qlik.com/api/2.0/messages/9001",
+  "expectedFetchUrl": "https://community.qlik.com/api/2.0/messages/9001",
+  "mockPayload": "{\"status\":\"success\",\"data\":{\"items\":[\"not-an-object\",{\"id\":\"9000\",\"subject\":\"\"},{\"id\":\"9001\",\"subject\":\"First Thread [Draft]\",\"author\":{\"login\":\"alice\"}},{\"id\":\"9002\",\"subject\":\"Second Thread\"},{\"subject\":\"Third Thread Without ID\",\"author\":{\"login\":\"bob\"}}]}}",
+  "expectTitleIncludes": "messages",
+  "expectMarkdownIncludes": [
+    "First Thread",
+    "alice",
+    "Second Thread",
+    "Third Thread Without ID"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-503",
+      "status": 503,
+      "payload": "<html><body><h1>Scheduled Maintenance</h1></body></html>"
+    }
+  ]
+}

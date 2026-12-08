@@ -1,0 +1,27 @@
+{
+  "adapterId": "usgs-water",
+  "mode": "twin",
+  "inputUrl": "https://api.waterdata.usgs.gov/ogcapi/v0/collections?f=json",
+  "expectedFetchUrl": "https://api.waterdata.usgs.gov/ogcapi/v0/collections?f=json",
+  "mockPayload": "{\"collections\":[{\"id\":\"monitoring-locations\",\"title\":\"Monitoring Locations\",\"description\":\"USGS monitoring location registry.\",\"itemType\":\"feature\",\"links\":[{\"rel\":\"invalid\",\"href\":\"http://insecure.example.gov/skip\"},{\"rel\":\"self\",\"href\":\"https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations\"},{\"rel\":\"items\",\"href\":\"/ogcapi/v0/collections/monitoring-locations/items\"}]},{\"id\":\"daily\",\"title\":\"Daily Values\",\"itemType\":\"feature\",\"links\":[]}]}",
+  "expectTitleIncludes": "USGS Water OGC API Collections",
+  "expectMarkdownIncludes": [
+    "2 of 2 collections",
+    "monitoring-locations",
+    "Monitoring Locations",
+    "daily"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-503",
+      "status": 503,
+      "payload": "<html><body><h1>503 Service Unavailable</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-collections",
+      "payload": "{\"collections\":[]}"
+    }
+  ]
+}

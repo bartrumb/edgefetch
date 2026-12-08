@@ -440,5 +440,143 @@
       "truncated": true,
       "nextCursor": "25"
     }
+  },
+  {
+    "fixture": "ogc-collections.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USGS Water OGC API Collections",
+      "markdown": "# USGS Water OGC API Collections\n\n- **Returned**: 2 of 2 collections\n\n## Collections\n\n| ID | Title | Item Type | Description |\n| --- | --- | --- | --- |\n| monitoring-locations | Monitoring Locations | feature | USGS monitoring location registry. |\n| daily | Daily Values | feature | - |",
+      "links": [
+        "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations",
+        "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items"
+      ],
+      "records": [
+        {
+          "description": "USGS monitoring location registry.",
+          "id": "monitoring-locations",
+          "itemType": "feature",
+          "kind": "ogc-collection",
+          "source": "usgs-water",
+          "title": "Monitoring Locations",
+          "url": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations"
+        },
+        {
+          "id": "daily",
+          "itemType": "feature",
+          "kind": "ogc-collection",
+          "source": "usgs-water",
+          "title": "Daily Values"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "ogc-collections.json",
+    "case": "negative:http-503",
+    "ok": false
+  },
+  {
+    "fixture": "ogc-collections.json",
+    "case": "negative:empty-collections",
+    "ok": false
+  },
+  {
+    "fixture": "ogc-features.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USGS Water Monitoring Locations",
+      "markdown": "# USGS Water Monitoring Locations\n\n- **Returned**: 2 of 120 monitoring locations\n\n## Monitoring Locations\n\n| ID | Location Name | State | Type |\n| --- | --- | --- | --- |\n| USGS-01646500 | POTOMAC RIVER NEAR WASH, DC | Maryland | Stream |\n| USGS-09380000 | COLORADO RIVER AT LEES FERRY, AZ | Arizona | - |",
+      "records": [
+        {
+          "agency": "USGS",
+          "county": "Montgomery County",
+          "huc": "02070008",
+          "id": "USGS-01646500",
+          "kind": "monitoring-location",
+          "lat": 38.9498,
+          "lon": -77.1276,
+          "name": "POTOMAC RIVER NEAR WASH, DC",
+          "siteType": "Stream",
+          "source": "usgs-water",
+          "state": "Maryland"
+        },
+        {
+          "id": "USGS-09380000",
+          "kind": "monitoring-location",
+          "name": "COLORADO RIVER AT LEES FERRY, AZ",
+          "source": "usgs-water",
+          "state": "Arizona"
+        }
+      ],
+      "total": 120,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "ogc-features.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "ogc-features.json",
+    "case": "negative:empty-features",
+    "ok": false
+  },
+  {
+    "fixture": "ogc-features.json",
+    "case": "negative:unnamed-features-only",
+    "ok": false
+  },
+  {
+    "fixture": "ogc-features.json",
+    "case": "negative:error-code-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "ogc-single-collection.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USGS Water Collection: Daily Values",
+      "description": "Approved and provisional daily water data.",
+      "markdown": "# USGS Water Collection: Daily Values\n\n- **Collection ID**: `daily`\n- **Item Type**: feature\n- **Keywords**: hydrology, streamflow, groundwater\n\n## Description\n\nApproved and provisional daily water data.\n\n## Links\n\n- **Collection JSON**: https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily\n- **items**: https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/items\n- **Link**: https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/queryables",
+      "links": [
+        "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily",
+        "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/items",
+        "https://api.waterdata.usgs.gov/ogcapi/v0/collections/daily/queryables"
+      ],
+      "records": [
+        {
+          "description": "Approved and provisional daily water data.",
+          "id": "daily",
+          "itemType": "feature",
+          "keywords": "hydrology, streamflow, groundwater",
+          "kind": "ogc-collection",
+          "source": "usgs-water",
+          "title": "Daily Values"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "ogc-single-collection.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "ogc-single-collection.json",
+    "case": "negative:single-collection-no-desc-and-no-valid-links",
+    "ok": false
   }
 ]

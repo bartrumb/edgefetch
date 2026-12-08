@@ -210,6 +210,12 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/igdb",
 	// Batch 23: libraries_io_json (search table or package page; newest-stable pick by the P9 `max` aggregation).
 	"developer/libraries-io",
+	// Batch 25: urlSlugTitle, formatDate community formats, unnest keepParent, preferWhere when/fallbackFirst
+	// (research-health/nppes-npi and research-health/usgs-water are listed above; their new twin fixtures land in those goldens).
+	"developer/khoros-lithium",
+	"commerce-social/townnews-blox",
+	"commerce-social/fediverse-pack",
+	"public-records/fmcsa-safer",
 }
 
 type dslV2MigrationGoldenCase struct {

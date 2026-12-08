@@ -1,0 +1,148 @@
+[
+  {
+    "fixture": "api-carriers-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FMCSA Carrier Search (2 carriers)",
+      "markdown": "# FMCSA Carrier Search (2 carriers)\n\n## Carriers\n\n| USDOT | Legal Name | Operate | Location |\n| --- | --- | --- | --- |\n| 100201 | SYNTHETIC FREIGHT LLC | Y | TX |\n| 100202 | ALPINE LOGISTICS INC | A | DENVER |",
+      "links": [
+        "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY\u0026query_type=queryCarrierSnapshot\u0026query_param=USDOT\u0026query_string=100201",
+        "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY\u0026query_type=queryCarrierSnapshot\u0026query_param=USDOT\u0026query_string=100202"
+      ],
+      "records": [
+        {
+          "allowedToOperate": "Y",
+          "dotNumber": "100201",
+          "drivers": 18,
+          "legalName": "SYNTHETIC FREIGHT LLC",
+          "physicalAddress": "100 MAIN ST, , TX",
+          "powerUnits": 12,
+          "source": "fmcsa-safer",
+          "url": "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY\u0026query_type=queryCarrierSnapshot\u0026query_param=USDOT\u0026query_string=100201"
+        },
+        {
+          "dotNumber": "100202",
+          "legalName": "ALPINE LOGISTICS INC",
+          "physicalAddress": "DENVER",
+          "source": "fmcsa-safer",
+          "statusCode": "A",
+          "url": "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY\u0026query_type=queryCarrierSnapshot\u0026query_param=USDOT\u0026query_string=100202"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-carriers-list.json",
+    "case": "negative:http-404-webkey",
+    "ok": false
+  },
+  {
+    "fixture": "api-carriers-list.json",
+    "case": "negative:content-null",
+    "ok": false
+  },
+  {
+    "fixture": "api-carriers-list.json",
+    "case": "negative:content-empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "api-carriers-list.json",
+    "case": "negative:content-object-without-dot",
+    "ok": false
+  },
+  {
+    "fixture": "api-carriers-list.json",
+    "case": "negative:content-all-unusable",
+    "ok": false
+  },
+  {
+    "fixture": "api-direct-carrier.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USDOT 88123",
+      "markdown": "# USDOT 88123\n\n- **USDOT Number**: `88123`\n- **Status Code**: I\n- **Power Units**: 0\n- **Drivers**: 2",
+      "links": [
+        "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY\u0026query_type=queryCarrierSnapshot\u0026query_param=USDOT\u0026query_string=88123"
+      ],
+      "records": [
+        {
+          "dotNumber": "88123",
+          "drivers": 2,
+          "powerUnits": 0,
+          "source": "fmcsa-safer",
+          "statusCode": "I",
+          "url": "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY\u0026query_type=queryCarrierSnapshot\u0026query_param=USDOT\u0026query_string=88123"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-direct-carrier.json",
+    "case": "negative:http-503",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GREYHOUND LINES INC (USDOT 44110)",
+      "markdown": "# GREYHOUND LINES INC (USDOT 44110)\n\n- **USDOT Number**: `44110`\n- **DBA Name**: GREYHOUND\n- **Allowed to Operate**: Y\n- **Status Code**: A\n- **Safety Rating**: Satisfactory\n- **Physical Address**: 350 N ST PAUL ST, DALLAS, TX, 75201\n- **Power Units**: 1400\n- **Drivers**: 2100",
+      "links": [
+        "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY\u0026query_type=queryCarrierSnapshot\u0026query_param=USDOT\u0026query_string=44110"
+      ],
+      "records": [
+        {
+          "allowedToOperate": "Y",
+          "dbaName": "GREYHOUND",
+          "dotNumber": "44110",
+          "drivers": 2100,
+          "legalName": "GREYHOUND LINES INC",
+          "physicalAddress": "350 N ST PAUL ST, DALLAS, TX, 75201",
+          "powerUnits": 1400,
+          "safetyRating": "Satisfactory",
+          "source": "fmcsa-safer",
+          "statusCode": "A",
+          "url": "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY\u0026query_type=queryCarrierSnapshot\u0026query_param=USDOT\u0026query_string=44110"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-must-provide-webkey",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-webkey-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

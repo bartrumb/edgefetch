@@ -1,5 +1,67 @@
 [
   {
+    "fixture": "api-providers-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NPPES NPI Registry (42 providers)",
+      "markdown": "# NPPES NPI Registry (42 providers)\n\n- **Providers**: 3 returned of 42\n\n## Providers\n\n| NPI | Name | Type | Specialty | Location |\n| --- | --- | --- | --- | --- |\n| 1003000201 | SYNTHETIC REGIONAL CLINIC | NPI-2 | Multi-Specialty | BOSTON, MA |\n| 1003000202 | JORDAN L SAMPLE, NP | NPI-1 | Nurse Practitioner | QUINCY, MA |\n| 1003000999 | NPI 1003000999 | NPI-1 | - | - |",
+      "links": [
+        "https://npiregistry.cms.hhs.gov/provider-view/1003000201",
+        "https://npiregistry.cms.hhs.gov/provider-view/1003000202",
+        "https://npiregistry.cms.hhs.gov/provider-view/1003000999"
+      ],
+      "records": [
+        {
+          "address": "55 HARBOR WAY, BOSTON, MA",
+          "enumerationDate": "2018-05-14",
+          "enumerationType": "NPI-2",
+          "lastUpdated": "2026-10-15",
+          "name": "SYNTHETIC REGIONAL CLINIC",
+          "npi": "1003000201",
+          "source": "nppes-npi",
+          "specialty": "Multi-Specialty",
+          "status": "A",
+          "taxonomyCode": "261QM1300X",
+          "url": "https://npiregistry.cms.hhs.gov/provider-view/1003000201"
+        },
+        {
+          "address": "QUINCY, MA, 02169",
+          "enumerationType": "NPI-1",
+          "license": "NP7788",
+          "name": "JORDAN L SAMPLE, NP",
+          "npi": "1003000202",
+          "source": "nppes-npi",
+          "specialty": "Nurse Practitioner",
+          "status": "A",
+          "taxonomyCode": "363L00000X",
+          "url": "https://npiregistry.cms.hhs.gov/provider-view/1003000202"
+        },
+        {
+          "enumerationType": "NPI-1",
+          "name": "NPI 1003000999",
+          "npi": "1003000999",
+          "source": "nppes-npi",
+          "url": "https://npiregistry.cms.hhs.gov/provider-view/1003000999"
+        }
+      ],
+      "total": 42,
+      "returned": 3,
+      "truncated": true,
+      "nextCursor": "3"
+    }
+  },
+  {
+    "fixture": "api-providers-multi.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-providers-multi.json",
+    "case": "negative:all-invalid-npis",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

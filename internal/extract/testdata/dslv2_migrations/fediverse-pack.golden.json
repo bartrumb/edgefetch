@@ -1,0 +1,104 @@
+[
+  {
+    "fixture": "activitypub-thread.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ActivityPub Interop Checklist",
+      "author": "https://kbin.earth/u/reviewer",
+      "publishedTime": "2026-11-28 14:30",
+      "markdown": "# ActivityPub Interop Checklist\n\n- **Platform**: Fediverse ActivityPub (Article)\n- **Attributed To**: https://kbin.earth/u/reviewer\n- **Audience**: https://kbin.earth/m/openstandards\n- **Published**: 2026-11-28 14:30\n- **Attachment**: https://files.example.org/spec.pdf\n- **Source**: https://kbin.earth/m/openstandards/t/124400\n\nTesting federated attachment handling and slash dates.",
+      "links": [
+        "https://files.example.org/spec.pdf"
+      ],
+      "records": [
+        {
+          "published": "2026-11-28 14:30",
+          "title": "ActivityPub Interop Checklist",
+          "type": "Article"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "activitypub-thread.json",
+    "case": "negative:http-503",
+    "ok": false
+  },
+  {
+    "fixture": "activitypub-thread.json",
+    "case": "negative:ap-empty-title-and-content",
+    "ok": false
+  },
+  {
+    "fixture": "api-notes-renote.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "relaybot (@relaybot@federation.example.org)",
+      "author": "@relaybot@federation.example.org",
+      "publishedTime": "2025-06-30T20:00:00-04:00",
+      "markdown": "# relaybot (@relaybot@federation.example.org)\n\n- **Platform**: Misskey\n- **Author**: @relaybot@federation.example.org\n- **Created**: 2025-06-30T20:00:00-04:00\n- **Visibility**: home\n- **Content Warning**: Release Announcement \\[v2\\]\n- **Reactions**: 4\n- **Source**: https://misskey.io/api/notes/show\n\n## Renote\n\nShared federation specification update.",
+      "records": [
+        {
+          "author": "@relaybot@federation.example.org",
+          "createdAt": "2025-06-30T20:00:00-04:00",
+          "noteId": "renote88112233"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-notes-renote.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-notes-renote.json",
+    "case": "negative:missing-user-object",
+    "ok": false
+  },
+  {
+    "fixture": "api-notes-renote.json",
+    "case": "negative:empty-text-no-renote-no-cw",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Test User (@testuser@misskey.io)",
+      "author": "@testuser@misskey.io",
+      "publishedTime": "2026-11-29",
+      "markdown": "# Test User (@testuser@misskey.io)\n\n- **Platform**: Misskey\n- **Author**: @testuser@misskey.io\n- **Created**: 2026-11-29\n- **Visibility**: public\n- **Reactions**: 15\n- **Source**: https://misskey.io/notes/au4n1wud00cl0t3s\n\nHello from Misskey fediverse note!",
+      "records": [
+        {
+          "author": "@testuser@misskey.io",
+          "createdAt": "2026-11-29",
+          "noteId": "au4n1wud00cl0t3s"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:anubis-pow-shell",
+    "ok": false
+  }
+]

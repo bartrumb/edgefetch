@@ -181,5 +181,121 @@
       "source": { "kind": "json" },
       "emit": { "titleTemplate": "T", "pagination": { "totalPath": "total", "omitTruncated": true, "cursorMode": "offset" } }
     }
+  },
+  {
+    "name": "batch25 urlSlugTitle default and extra stop words",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "slug": { "template": "{requestUrl}", "steps": [{ "op": "urlSlugTitle", "values": ["data"], "maxChars": 120 }] }
+      },
+      "emit": { "titleTemplate": "{slug}" }
+    }
+  },
+  {
+    "name": "batch25 urlSlugTitle rejects blank stop word",
+    "valid": false,
+    "error": "values allows at most 32 non-empty stop words of <= 64 bytes",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "slug": { "template": "{requestUrl}", "steps": [{ "op": "urlSlugTitle", "values": ["  "] }] }
+      },
+      "emit": { "titleTemplate": "{slug}" }
+    }
+  },
+  {
+    "name": "batch25 urlSlugTitle rejects out-of-range maxChars",
+    "valid": false,
+    "error": "maxChars must be 0..32000",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "slug": { "template": "{requestUrl}", "steps": [{ "op": "urlSlugTitle", "maxChars": 40000 }] }
+      },
+      "emit": { "titleTemplate": "{slug}" }
+    }
+  },
+  {
+    "name": "batch25 preferWhere when with fallbackFirst",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "code": {
+          "paths": ["taxonomies"],
+          "preferWhere": {
+            "when": { "field": "primary", "fieldTypes": ["bool"], "op": "truthy" },
+            "fallbackFirst": true
+          },
+          "subField": "code"
+        }
+      },
+      "emit": { "titleTemplate": "{code}" }
+    }
+  },
+  {
+    "name": "batch25 preferWhere path+equals with fallbackFirst",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "v": {
+          "paths": ["releases"],
+          "preferWhere": { "path": "type", "equals": "stable", "fallbackFirst": true },
+          "subField": "version"
+        }
+      },
+      "emit": { "titleTemplate": "{v}" }
+    }
+  },
+  {
+    "name": "batch25 preferWhere rejects when combined with path",
+    "valid": false,
+    "error": "when cannot be combined with path, equals or fallbackEquals",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "v": {
+          "paths": ["items"],
+          "preferWhere": {
+            "path": "type",
+            "when": { "field": "primary", "op": "truthy" }
+          }
+        }
+      },
+      "emit": { "titleTemplate": "{v}" }
+    }
+  },
+  {
+    "name": "batch25 preferWhere rejects missing matcher",
+    "valid": false,
+    "error": "requires either when or both path and equals",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "v": {
+          "paths": ["items"],
+          "preferWhere": { "fallbackFirst": true }
+        }
+      },
+      "emit": { "titleTemplate": "{v}" }
+    }
+  },
+  {
+    "name": "batch25 preferWhere rejects fallbackFirst with fallbackEquals",
+    "valid": false,
+    "error": "fallbackFirst cannot be combined with fallbackEquals or fallbackLast",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "v": {
+          "paths": ["items"],
+          "preferWhere": { "path": "rank", "equals": "preferred", "fallbackEquals": "normal", "fallbackFirst": true }
+        }
+      },
+      "emit": { "titleTemplate": "{v}" }
+    }
   }
 ]

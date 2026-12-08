@@ -143,6 +143,7 @@ func applyUnnestStage(parents []map[string]any, st UnnestSpec) []map[string]any 
 		return true
 	}
 	for _, parent := range parents {
+		before := len(out)
 		switch child := GetByDotPath(parent, st.ChildPath).(type) {
 		case []any:
 			if !emitArray(parent, child, "") {
@@ -153,18 +154,23 @@ func applyUnnestStage(parents []map[string]any, st UnnestSpec) []map[string]any 
 				if len(child) > 0 && !emit(parent, child, "", "") {
 					return out
 				}
-				continue
-			}
-			keys := sortedMapKeys(child)
-			if len(keys) > MaxCollectionItems {
-				keys = keys[:MaxCollectionItems]
-			}
-			for _, k := range keys {
-				if arr, ok := child[k].([]any); ok {
-					if !emitArray(parent, arr, k) {
-						return out
+			} else {
+				keys := sortedMapKeys(child)
+				if len(keys) > MaxCollectionItems {
+					keys = keys[:MaxCollectionItems]
+				}
+				for _, k := range keys {
+					if arr, ok := child[k].([]any); ok {
+						if !emitArray(parent, arr, k) {
+							return out
+						}
 					}
 				}
+			}
+		}
+		if st.KeepParent && len(out) == before && len(parent) > 0 {
+			if !emit(parent, parent, "", "") {
+				return out
 			}
 		}
 	}

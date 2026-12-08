@@ -212,7 +212,7 @@ export const DSL_V2_SOURCE_KINDS = new Set(['json', 'html', 'hydration', 'xml', 
 export const DSL_V2_STEP_OPS = new Set([
   'parseJson', 'path', 'resolveUrl',
   'split', 'join', 'replaceLiteral', 'trimPrefix', 'trimSuffix', 'stripFrontmatter',
-  'truncate', 'case', 'slugToTitle', 'trim', 'stripTags', 'stripLeadingH1', 'demoteH1', 'htmlToMd',
+  'truncate', 'case', 'slugToTitle', 'urlSlugTitle', 'trim', 'stripTags', 'stripLeadingH1', 'demoteH1', 'htmlToMd',
   'coalesce', 'lookup', 'when', 'boolMap',
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum', 'max', 'min',
@@ -253,7 +253,17 @@ export const DSL_V2_SMALL_PRIMITIVE_ERRORS = Object.freeze({
   caseInsensitiveCollection: 'requires arrayPath or arrayPaths',
   headingTemplateLen: 'must be <= 512 bytes',
   omitTruncated: 'cannot be combined with truncatedVar, omitFalseTruncated, cursorMode or totalOnly',
+  urlSlugTitleValues: 'values allows at most 32 non-empty stop words of <= 64 bytes',
+  urlSlugTitleMaxChars: 'maxChars must be 0..32000',
+  preferWhereMatcher: 'requires either when or both path and equals',
+  preferWhereWhenConflict: 'when cannot be combined with path, equals or fallbackEquals',
+  preferWhereFallback: 'fallbackFirst cannot be combined with fallbackEquals or fallbackLast',
 });
+export const DSL_V2_URL_SLUG_STOP_WORDS = Object.freeze([
+  'all', 'query', 'search', 'summary', 'reviews', 'locations', 'stores', 'entities',
+  'api', 'v1', 'v2', 'v3', 'pub', 'products', 'catalog', 'indexes', 'ccstore',
+  'occ', 'wcs', 'resources',
+]);
 // PRIMITIVES-RFC P19-P22 listing-primitive messages and bounds; equal to the Go constants in
 // internal/extract/dsl/listing_primitives.go and find_array.go, pinned by hub/test/adapter-dsl-listing-primitives.test.ts.
 export const DSL_V2_LISTING_PRIMITIVE_ERRORS = Object.freeze({
@@ -539,6 +549,7 @@ export function validateCollectionsV2(cols) {
     if (unnest.length > 0 && sources === 0) return `collections.${name}.unnest requires a source`;
     for (const [i, st] of unnest.entries()) {
       if (typeof st?.childPath !== 'string' || st.childPath.trim() === '') return `collections.${name}.unnest[${i}].childPath is required`;
+      if (st.keepParent !== undefined && typeof st.keepParent !== 'boolean') return `collections.${name}.unnest[${i}].keepParent must be a boolean`;
       const pf = st.parentFields && typeof st.parentFields === 'object' ? st.parentFields : {};
       const pfKeys = Object.keys(pf).sort();
       if (pfKeys.length > L.maxUnnestParentFields) {
@@ -1167,7 +1178,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'objectEntries', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'limit',
   ]),
   findArray: new Set(['keys', 'descend', 'itemKeys', 'maxDepth']),
-  unnest: new Set(['childPath', 'parentFields', 'keyField']),
+  unnest: new Set(['childPath', 'parentFields', 'keyField', 'keepParent']),
   filter: new Set([
     'all', 'any', 'requireField', 'excludeFieldPrefix', 'excludeFieldSuffixes', 'tagFilterParam',
   ]),
@@ -1201,7 +1212,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   subFieldsJoin: new Set(['fields', 'sep', 'fallbackField']),
   nestedSubValues: new Set(['arrayPath', 'subArrayField', 'valueField', 'excludeValues', 'limit', 'join']),
   findLang: new Set(['arrayPath', 'langField', 'langValue', 'valueField']),
-  preferWhere: new Set(['path', 'equals', 'fallbackEquals', 'fallbackLast']),
+  preferWhere: new Set(['path', 'equals', 'when', 'fallbackEquals', 'fallbackLast', 'fallbackFirst']),
   regexExtract: new Set(['source', 'pattern', 'group', 'transform']),
   step: new Set([
     'op', 'path', 'maxBytes', 'maxDepth', 'sep', 'index', 'limit', 'from', 'to',
@@ -2312,8 +2323,8 @@ export const DSL_V2_TO_INT_MODES = new Set(['strict', 'truncate']);
 // DSL v2 batch 16 `formatDate` layout table: the names of dsl.DateLayoutTable, in order (a hub test pins the match).
 // A new layout is one row in date_layouts.go plus its name here.
 export const DSL_V2_DATE_LAYOUTS = Object.freeze([
-  'epoch', 'epochSeconds', 'epochMillis', 'rfc3339', 'rfc1123', 'rfc822', 'isoDate', 'isoDateTimeLocal', 'mdy',
-  'yyyymmdd', 'humanDate', 'dayMonthYear',
+  'epoch', 'epochSeconds', 'epochMillis', 'aspNetDate', 'rfc3339', 'rfc1123', 'rfc822', 'isoDate', 'isoDateTimeLocal', 'mdy',
+  'mdyTime', 'yyyymmdd', 'humanDate', 'dayMonthYear',
 ]);
 // Equal to dsl.MaxDateLayouts.
 export const DSL_V2_MAX_DATE_LAYOUTS = 8;
@@ -2337,11 +2348,11 @@ function parseDateBoundV2(s) {
 // Mirrors dsl.ValidateDateFormatSpec (DSL v2 batch 16 `date.layouts`, `date.min`, `date.max`): a reason, or ''.
 export function validateDateFormatV2(ds) {
   if (ds === undefined || ds === null || typeof ds !== 'object') return '';
-  if (ds.output === 'isoPassThrough') {
-    // Mirrors dsl.validateISOPassThrough (DSL v2 batch 19).
+  if (ds.output === 'isoPassThrough' || ds.output === 'communityPassThrough') {
+    // Mirrors dsl.validateDatePassThrough (DSL v2 batch 19 & batch 25).
     const set = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
     if (set(ds.layouts) || set(ds.inputLayouts) || set(ds.epochUnit) || set(ds.min) || set(ds.max)) {
-      return 'date.output isoPassThrough cannot be combined with layouts, inputLayouts, epochUnit, min or max';
+      return `date.output ${ds.output} cannot be combined with layouts, inputLayouts, epochUnit, min or max`;
     }
   }
   const layouts = ds.layouts;
@@ -2586,7 +2597,29 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   if (v.dynamicKeyPath !== undefined) assertKeysFn(v.dynamicKeyPath, DSL_V2_SCHEMA_KEYS.dynamicKeyPath, `${ctxPath}.dynamicKeyPath`);
   if (v.nestedSubValues !== undefined) assertKeysFn(v.nestedSubValues, DSL_V2_SCHEMA_KEYS.nestedSubValues, `${ctxPath}.nestedSubValues`);
   if (v.findInArrayLang !== undefined) assertKeysFn(v.findInArrayLang, DSL_V2_SCHEMA_KEYS.findLang, `${ctxPath}.findInArrayLang`);
-  if (v.preferWhere !== undefined) assertKeysFn(v.preferWhere, DSL_V2_SCHEMA_KEYS.preferWhere, `${ctxPath}.preferWhere`);
+  if (v.preferWhere !== undefined) {
+    if (v.preferWhere === null || typeof v.preferWhere !== 'object' || Array.isArray(v.preferWhere)) {
+      throw new Error(`${ctxPath}.preferWhere: must be an object`);
+    }
+    assertKeysFn(v.preferWhere, DSL_V2_SCHEMA_KEYS.preferWhere, `${ctxPath}.preferWhere`);
+    const pw = v.preferWhere;
+    for (const bk of ['fallbackFirst', 'fallbackLast']) {
+      if (pw[bk] !== undefined && typeof pw[bk] !== 'boolean') {
+        throw new Error(`${ctxPath}.preferWhere.${bk}: must be a boolean`);
+      }
+    }
+    if (pw.fallbackFirst === true && ((pw.fallbackEquals !== undefined && pw.fallbackEquals !== '') || pw.fallbackLast === true)) {
+      throw new Error(`${ctxPath}.preferWhere: ${DSL_V2_SMALL_PRIMITIVE_ERRORS.preferWhereFallback}`);
+    }
+    if (pw.when !== undefined) {
+      if ((pw.path !== undefined && pw.path !== '') || (pw.equals !== undefined && pw.equals !== '') || (pw.fallbackEquals !== undefined && pw.fallbackEquals !== '')) {
+        throw new Error(`${ctxPath}.preferWhere: ${DSL_V2_SMALL_PRIMITIVE_ERRORS.preferWhereWhenConflict}`);
+      }
+      validateConditionV2(pw.when, `${ctxPath}.preferWhere.when`, assertKeysFn, meta);
+    } else if (typeof pw.path !== 'string' || pw.path.trim() === '' || typeof pw.equals !== 'string' || pw.equals === '') {
+      throw new Error(`${ctxPath}.preferWhere: ${DSL_V2_SMALL_PRIMITIVE_ERRORS.preferWhereMatcher}`);
+    }
+  }
   if (v.cssAttr !== undefined) assertKeysFn(v.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${ctxPath}.cssAttr`);
   if (v.cssAllText !== undefined) assertKeysFn(v.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${ctxPath}.cssAllText`);
   if (v.regexExtract !== undefined) assertKeysFn(v.regexExtract, DSL_V2_SCHEMA_KEYS.regexExtract, `${ctxPath}.regexExtract`);
@@ -2609,6 +2642,21 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
       validateDslV2ScalarStep(st, sPath);
       const aggregateReason = validateAggregateStepV2(st);
       if (aggregateReason) throw new Error(`${sPath}.${aggregateReason}`);
+      if (st.op === 'urlSlugTitle') {
+        if (st.values !== undefined) {
+          if (!Array.isArray(st.values) || st.values.length > 32) {
+            throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleValues}`);
+          }
+          for (const sv of st.values) {
+            if (typeof sv !== 'string' || sv.trim() === '' || utf8ByteLength(sv) > 64) {
+              throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleValues}`);
+            }
+          }
+        }
+        if (st.maxChars !== undefined && (!Number.isInteger(st.maxChars) || st.maxChars < 0 || st.maxChars > 32000)) {
+          throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleMaxChars}`);
+        }
+      }
       if (st.map !== undefined && Object.keys(st.map).length > 256) {
         throw new Error(`${sPath}.map: exceeds MaxLookupEntries (256)`);
       }
@@ -4097,6 +4145,7 @@ export function generateAdapterSchemaObject({
                         additionalProperties: { type: 'string', minLength: 1 },
                       },
                       keyField: { type: 'string' },
+                      keepParent: { type: 'boolean' },
                     }),
                   },
                 },
@@ -4311,6 +4360,18 @@ export function generateAdapterSchemaObject({
             type: 'object',
             additionalProperties: false,
             properties: propsFromSet(DSL_V2_SCHEMA_KEYS.eachDedupe, { ignoreCase: { type: 'boolean' } }),
+          },
+          preferWhere: {
+            type: 'object',
+            additionalProperties: false,
+            properties: propsFromSet(DSL_V2_SCHEMA_KEYS.preferWhere, {
+              path: { type: 'string' },
+              equals: { type: 'string' },
+              when: { $ref: '#/$defs/DslV2Condition' },
+              fallbackEquals: { type: 'string' },
+              fallbackLast: { type: 'boolean' },
+              fallbackFirst: { type: 'boolean' },
+            }),
           },
           steps: {
             type: 'array',

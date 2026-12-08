@@ -18,6 +18,7 @@
       "want": ""
     },
     { "name": "arrayPaths reads an earlier collection", "collections": { "a": { "arrayPath": "x" }, "b": { "arrayPaths": ["a", "y"] } }, "want": "" },
+    { "name": "unnest with keepParent", "collections": { "carriers": { "arrayPath": "content", "unnest": [{ "childPath": "carrier", "keepParent": true }] } }, "want": "" },
     { "name": "two source kinds", "collections": { "c": { "arrayPath": "a", "objectEntries": { "paths": ["m"] } } }, "want": "collections.c: use only one of arrayPath/arrayPaths, objectEntries or parallelArrays" },
     { "name": "arrayPath and arrayPaths", "collections": { "c": { "arrayPath": "a", "arrayPaths": ["b"] } }, "want": "collections.c: arrayPath and arrayPaths are mutually exclusive" },
     { "name": "too many arrayPaths", "collections": { "c": { "arrayPaths": ["a", "b", "c", "d", "e", "f", "g", "h", "i"] } }, "want": "collections.c.arrayPaths has 9 paths (max 8)" },

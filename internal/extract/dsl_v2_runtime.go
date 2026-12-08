@@ -374,6 +374,9 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 	if reason := dsl.ValidateAggregateVar(v); reason != "" {
 		return fmt.Errorf("%s: %s", scope, reason)
 	}
+	if reason := dsl.ValidatePreferWhere(v.PreferWhere); reason != "" {
+		return fmt.Errorf("%s.%s", scope, reason)
+	}
 	if v.CSSHTMLToMdNoImages && len(v.CSSHTMLToMd) == 0 {
 		return fmt.Errorf("%s.cssHtmlToMdNoImages requires cssHtmlToMd", scope)
 	}
@@ -408,7 +411,7 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 		switch st.Op {
 		case "parseJson", "path", "resolveUrl",
 			"split", "join", "replaceLiteral", "trimPrefix", "trimSuffix", "stripFrontmatter",
-			"truncate", "case", "slugToTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
+			"truncate", "case", "slugToTitle", "urlSlugTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
 			"coalesce", "lookup", "when", "boolMap",
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 			"count", "sum", "max", "min",
@@ -418,6 +421,9 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
 		}
 		if reason := dsl.ValidateAggregateStep(st); reason != "" {
+			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
+		}
+		if reason := dsl.ValidateURLSlugTitleStep(st); reason != "" {
 			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
 		}
 		if st.Op == "toInt" {

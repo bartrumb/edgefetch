@@ -1,0 +1,13 @@
+{
+  "adapterId": "newsletter-archives",
+  "mode": "twin",
+  "inputUrl": "https://rss.beehiiv.com/feeds/2R3C6Bt5wj.xml",
+  "expectedFetchUrl": "https://rss.beehiiv.com/feeds/2R3C6Bt5wj.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\"><channel><title>Weekly Builder Notes</title><link>https://builders.beehiiv.com</link><description> weekly dispatches on distributed systems.</description><item><title>Queue Backpressure Patterns</title><link>https://builders.beehiiv.com/p/queue-backpressure</link><pubDate>Thu, 19 Nov 2026 13:00:00 +0000</pubDate><dc:creator>Maya Lin</dc:creator><content:encoded><![CDATA[<p>Bounded queues prevent cascading timeouts.</p>]]></content:encoded></item></channel></rss>",
+  "expectTitleIncludes": "Weekly Builder Notes",
+  "expectMarkdownIncludes": [
+    "Queue Backpressure Patterns",
+    "Maya Lin",
+    "2026-11-19T13:00:00Z"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "edge-cloud-changelogs",
+  "mode": "twin",
+  "inputUrl": "https://www.netlify.com/changelog/feed.xml",
+  "expectedFetchUrl": "https://www.netlify.com/changelog/feed.xml",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\" xmlns:content=\"http://purl.org/rss/1.0/modules/content/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><channel><title>Netlify Changelog</title><link>https://www.netlify.com/changelog/</link><description>Platform release updates.</description><item><title>Edge Functions Node Compatibility</title><link>https://www.netlify.com/changelog/edge-functions-node/</link><dc:date>2026-11-12T08:00:00Z</dc:date><content:encoded><![CDATA[<p>Expanded built-in <b>node:*</b> modules.</p>]]></content:encoded></item></channel></rss>",
+  "expectTitleIncludes": "Netlify Changelog",
+  "expectMarkdownIncludes": [
+    "Edge Functions Node Compatibility",
+    "2026-11-12T08:00:00Z"
+  ]
+}

@@ -220,6 +220,13 @@ var dslV2MigrationGoldenAdapters = []string{
 	// developer/os-package-pack is listed under P9 above.
 	"developer/deps-dev",
 	"developer/repology",
+	// Batch 27: wave2d RSS/Atom tree feeds, Kaggle API v1 JSON, Medium anti-XSSI JSON, and Ghost Content API JSON.
+	"developer/edge-cloud-changelogs",
+	"developer/kaggle",
+	"commerce-social/newsletter-archives",
+	"commerce-social/npr-pbs",
+	"commerce-social/newswire-pack",
+	"commerce-social/medium",
 }
 
 type dslV2MigrationGoldenCase struct {

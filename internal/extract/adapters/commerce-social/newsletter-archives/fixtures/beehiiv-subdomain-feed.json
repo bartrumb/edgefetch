@@ -1,0 +1,13 @@
+{
+  "adapterId": "newsletter-archives",
+  "mode": "twin",
+  "inputUrl": "https://aibrews.beehiiv.com/feed",
+  "expectedFetchUrl": "https://aibrews.beehiiv.com/feed",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><link>https://aibrews.beehiiv.com</link><item><title>Inference Batching Deep Dive</title><link>https://aibrews.beehiiv.com/p/inference-batching</link><pubDate>Tue, 17 Nov 2026 11:00:00 GMT</pubDate><author>AI Brews Editorial</author><description>Continuous batching trade-offs.</description></item></channel></rss>",
+  "expectTitleIncludes": "aibrews.beehiiv.com",
+  "expectMarkdownIncludes": [
+    "aibrews.beehiiv.com",
+    "Inference Batching Deep Dive",
+    "AI Brews Editorial"
+  ]
+}

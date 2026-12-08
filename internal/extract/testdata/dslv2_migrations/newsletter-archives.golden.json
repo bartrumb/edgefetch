@@ -1,0 +1,229 @@
+[
+  {
+    "fixture": "beehiiv-rss-host.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Weekly Builder Notes",
+      "description": "weekly dispatches on distributed systems.",
+      "markdown": "# Weekly Builder Notes\n\nweekly dispatches on distributed systems.\n\n| Title | Author | Published | URL |\n| --- | --- | --- | --- |\n| Queue Backpressure Patterns | Maya Lin | 2026-11-19T13:00:00Z | https://builders.beehiiv.com/p/queue-backpressure |",
+      "links": [
+        "https://builders.beehiiv.com/",
+        "https://builders.beehiiv.com/p/queue-backpressure"
+      ],
+      "records": [
+        {
+          "author": "Maya Lin",
+          "publishedAt": "2026-11-19T13:00:00Z",
+          "source": "newsletter-archives",
+          "summary": "Bounded queues prevent cascading timeouts.",
+          "title": "Queue Backpressure Patterns",
+          "url": "https://builders.beehiiv.com/p/queue-backpressure"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "beehiiv-subdomain-feed.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "feed",
+      "markdown": "# feed\n\n| Title | Author | Published | URL |\n| --- | --- | --- | --- |\n| Inference Batching Deep Dive | AI Brews Editorial | 2026-11-17T11:00:00Z | https://aibrews.beehiiv.com/p/inference-batching |",
+      "links": [
+        "https://aibrews.beehiiv.com/",
+        "https://aibrews.beehiiv.com/p/inference-batching"
+      ],
+      "records": [
+        {
+          "author": "AI Brews Editorial",
+          "publishedAt": "2026-11-17T11:00:00Z",
+          "source": "newsletter-archives",
+          "summary": "Continuous batching trade-offs.",
+          "title": "Inference Batching Deep Dive",
+          "url": "https://aibrews.beehiiv.com/p/inference-batching"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "buttondown-rss.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Computer Things",
+      "description": "Essays on formal methods and software history.",
+      "markdown": "# Computer Things\n\nEssays on formal methods and software history.\n\n| Title | Author | Published | URL |\n| --- | --- | --- | --- |\n| Property Testing State Machines | Hillel Wayne | 2026-11-16T16:00:00Z | https://buttondown.com/hillelwayne/archive/property-testing-state-machines/ |",
+      "links": [
+        "https://buttondown.com/hillelwayne",
+        "https://buttondown.com/hillelwayne/archive/property-testing-state-machines/"
+      ],
+      "records": [
+        {
+          "author": "Hillel Wayne",
+          "publishedAt": "2026-11-16T16:00:00Z",
+          "source": "newsletter-archives",
+          "summary": "Shrinking action traces deterministically.",
+          "title": "Property Testing State Machines",
+          "url": "https://buttondown.com/hillelwayne/archive/property-testing-state-machines/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ghost Changelog",
+      "description": "Product updates from Ghost",
+      "markdown": "# Ghost Changelog\n\nProduct updates from Ghost\n\n| Title | Author | Published | URL |\n| --- | --- | --- | --- |\n| More visibility controls for editor cards | - | 2026-11-18T09:00:00Z | https://ghost.org/changelog/more-visibility-controls-for-editor-cards/ |",
+      "links": [
+        "https://ghost.org/changelog/",
+        "https://ghost.org/changelog/more-visibility-controls-for-editor-cards/"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-18T09:00:00Z",
+          "source": "newsletter-archives",
+          "summary": "Control visibility for members across newsletter and web.",
+          "title": "More visibility controls for editor cards",
+          "url": "https://ghost.org/changelog/more-visibility-controls-for-editor-cards/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rss-shell",
+    "ok": false
+  },
+  {
+    "fixture": "ghost-api-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ghost Newsletter Posts",
+      "markdown": "# Ghost Newsletter Posts\n\n| Title | Author | Published | URL |\n| --- | --- | --- | --- |\n| Autumn Release Roundup | John O'Nolan | 2026-11-10T09:00:00Z | https://ghost.org/changelog/autumn-roundup/ |\n| Custom Domain Deliverability | - | 2026-11-02T14:30:00Z | https://ghost.org/changelog/deliverability/ |",
+      "links": [
+        "https://ghost.org/changelog/autumn-roundup/",
+        "https://ghost.org/changelog/deliverability/"
+      ],
+      "records": [
+        {
+          "author": "John O'Nolan",
+          "publishedAt": "2026-11-10T09:00:00Z",
+          "slug": "autumn-roundup",
+          "source": "newsletter-archives",
+          "title": "Autumn Release Roundup",
+          "url": "https://ghost.org/changelog/autumn-roundup/"
+        },
+        {
+          "publishedAt": "2026-11-02T14:30:00Z",
+          "slug": "deliverability",
+          "source": "newsletter-archives",
+          "title": "Custom Domain Deliverability",
+          "url": "https://ghost.org/changelog/deliverability/"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "ghost-api-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Welcome to Ghost 6.0",
+      "description": "A major editor and newsletter upgrade.",
+      "author": "Ghost Team",
+      "publishedTime": "2026-11-15T10:00:00.000Z",
+      "markdown": "# Welcome to Ghost 6.0\n\n- **Author**: Ghost Team\n- **Published**: 2026-11-15T10:00:00.000Z\n- **URL**: https://ghost.org/changelog/welcome/\n\nWelcome to **Ghost 6.0** with native activity feeds.",
+      "links": [
+        "https://ghost.org/changelog/welcome/"
+      ],
+      "records": [
+        {
+          "publishedAt": "2026-11-15T10:00:00.000Z",
+          "source": "newsletter-archives",
+          "title": "Welcome to Ghost 6.0",
+          "url": "https://ghost.org/changelog/welcome/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "ghost-api-single.json",
+    "case": "negative:empty-posts",
+    "ok": false
+  },
+  {
+    "fixture": "ghost-api-single.json",
+    "case": "negative:ghost-error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "ghost-api-single.json",
+    "case": "negative:untitled-post",
+    "ok": false
+  },
+  {
+    "fixture": "ghost-io-rss.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Demo Ghost Publication",
+      "description": "RDF 1.0 syndication feed.",
+      "markdown": "# Demo Ghost Publication\n\nRDF 1.0 syndication feed.\n\n| Title | Author | Published | URL |\n| --- | --- | --- | --- |\n| Publishing Independent Journalism | Editorial Desk | 2026-11-11T08:00:00Z | https://demo.ghost.io/independent-journalism/ |",
+      "links": [
+        "https://demo.ghost.io/",
+        "https://demo.ghost.io/independent-journalism/"
+      ],
+      "records": [
+        {
+          "author": "Editorial Desk",
+          "publishedAt": "2026-11-11T08:00:00Z",
+          "source": "newsletter-archives",
+          "summary": "Sustainable reader-supported media.",
+          "title": "Publishing Independent Journalism",
+          "url": "https://demo.ghost.io/independent-journalism/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

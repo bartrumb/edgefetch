@@ -1,0 +1,76 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NPR Topics: News",
+      "description": "NPR news headlines",
+      "markdown": "# NPR Topics: News\n\nNPR news headlines\n\n| Title | Author | Published | URL |\n| --- | --- | --- | --- |\n| Winter Storm Advisories Issued Across Plains | NPR Staff | 2026-11-28T06:15:00Z | https://www.npr.org/2026/11/28/nx-s1-6037854 |",
+      "links": [
+        "https://www.npr.org/sections/news/",
+        "https://www.npr.org/2026/11/28/nx-s1-6037854"
+      ],
+      "records": [
+        {
+          "author": "NPR Staff",
+          "publishedAt": "2026-11-28T06:15:00Z",
+          "source": "npr-pbs",
+          "summary": "Forecasters expect snow and gusty winds through Sunday.",
+          "title": "Winter Storm Advisories Issued Across Plains",
+          "url": "https://www.npr.org/2026/11/28/nx-s1-6037854"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rss-shell",
+    "ok": false
+  },
+  {
+    "fixture": "pbs-newshour-rss.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PBS NewsHour Headlines",
+      "description": "Latest national and international reporting.",
+      "markdown": "# PBS NewsHour Headlines\n\nLatest national and international reporting.\n\n| Title | Author | Published | URL |\n| --- | --- | --- | --- |\n| Grid Modernization Grants Awarded Across Midwest | PBS NewsHour | 2026-11-27T22:15:00Z | https://www.pbs.org/newshour/nation/grid-modernization-grants-midwest |",
+      "links": [
+        "https://www.pbs.org/newshour/",
+        "https://www.pbs.org/newshour/nation/grid-modernization-grants-midwest"
+      ],
+      "records": [
+        {
+          "author": "PBS NewsHour",
+          "publishedAt": "2026-11-27T22:15:00Z",
+          "source": "npr-pbs",
+          "summary": "Federal and state utilities partner on transmission upgrades.",
+          "title": "Grid Modernization Grants Awarded Across Midwest",
+          "url": "https://www.pbs.org/newshour/nation/grid-modernization-grants-midwest"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

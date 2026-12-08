@@ -1,0 +1,13 @@
+{
+  "adapterId": "newsletter-archives",
+  "mode": "twin",
+  "inputUrl": "https://demo.ghost.io/rss/",
+  "expectedFetchUrl": "https://demo.ghost.io/rss/",
+  "mockPayload": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns=\"http://purl.org/rss/1.0/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><channel><title>Demo Ghost Publication</title><link>https://demo.ghost.io/</link><description>RDF 1.0 syndication feed.</description></channel><item><title>Publishing Independent Journalism</title><link>https://demo.ghost.io/independent-journalism/</link><dc:date>2026-11-11T08:00:00Z</dc:date><dc:creator>Editorial Desk</dc:creator><description>Sustainable reader-supported media.</description></item></rdf:RDF>",
+  "expectTitleIncludes": "Demo Ghost Publication",
+  "expectMarkdownIncludes": [
+    "Demo Ghost Publication",
+    "Publishing Independent Journalism",
+    "Editorial Desk"
+  ]
+}

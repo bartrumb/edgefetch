@@ -1,0 +1,12 @@
+{
+  "adapterId": "stamped-loox-junip",
+  "mode": "twin",
+  "inputUrl": "https://storefront-api.loox.io/storefront/v1/store/acme-outdoor/bottomline",
+  "expectedFetchUrl": "https://storefront-api.loox.io/storefront/v1/store/acme-outdoor/bottomline",
+  "mockPayload": "{\"productName\":\"Titanium Camp Mug\",\"averageRating\":4.9,\"totalReviews\":84}",
+  "expectTitleIncludes": "Titanium Camp Mug",
+  "expectMarkdownIncludes": [
+    "4.9",
+    "84"
+  ]
+}

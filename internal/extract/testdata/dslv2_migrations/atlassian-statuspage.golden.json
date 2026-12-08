@@ -1,0 +1,404 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Discord Status",
+      "description": "All Systems Operational",
+      "markdown": "# Discord Status\n\n- **Status**: All Systems Operational\n\n| Component | Status |\n| --- | --- |\n| API | Operational |\n| Media Proxy | Operational |\n| Gateway | Operational |\n| Push Notifications | Operational |\n| Search | Operational |\n| Voice | Operational |\n| Atlanta | Operational |\n| Brazil | Operational |\n| Rotterdam | Operational |\n| Hong Kong | Operational |\n| India | Operational |\n| Japan | Operational |\n| Russia | Operational |\n| Singapore | Operational |\n| South Africa | Operational |\n| South Korea | Operational |\n| Sydney | Operational |\n| US Central | Operational |\n| US East | Operational |\n| US South | Operational |\n| US West | Operational |\n| Client | Operational |\n| Desktop | Operational |\n| iOS | Operational |\n| Android | Operational |",
+      "records": [
+        {
+          "id": "rhznvxg4v7yh",
+          "name": "API",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "r3wq1zsx72bz",
+          "name": "Media Proxy",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "x7rnz0t7dpnp",
+          "name": "Gateway",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "354mn7xfxz1h",
+          "name": "Push Notifications",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "3y468xdr1st2",
+          "name": "Search",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "jk03xttfcz9b",
+          "name": "Voice",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "gqhmm9t47wcw",
+          "name": "Atlanta",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "sg02vq1rbfrr",
+          "name": "Brazil",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "fc8y53dfg85y",
+          "name": "Rotterdam",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "0ysw0jy8hnsr",
+          "name": "Hong Kong",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "tl31gd6tc86r",
+          "name": "India",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "xggnf9hnngkt",
+          "name": "Japan",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "ccgfj3l84lvt",
+          "name": "Russia",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "q0lbnfc59j35",
+          "name": "Singapore",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "b5v9r9bdppvm",
+          "name": "South Africa",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "qk867vbbh84x",
+          "name": "South Korea",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "qbt7ryjc5tcd",
+          "name": "Sydney",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "nhlpbmmcffcl",
+          "name": "US Central",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "kdz8bp5dp08v",
+          "name": "US East",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "gmppldfdghcd",
+          "name": "US South",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "334vzyzzwlfs",
+          "name": "US West",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "fvcnrxvfw8f6",
+          "name": "Client",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "ly7bf56hshjc",
+          "name": "Desktop",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "dmyjqtpgpjkr",
+          "name": "iOS",
+          "status": "Operational",
+          "type": "component"
+        },
+        {
+          "id": "8r4xqnt9jslk",
+          "name": "Android",
+          "status": "Operational",
+          "type": "component"
+        }
+      ],
+      "total": 33,
+      "returned": 25,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "summary-active-resolved.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GitHub Status",
+      "description": "Minor Service Outage",
+      "publishedTime": "2026-12-01T14:30:00.000Z",
+      "markdown": "# GitHub Status\n\n- **Status**: Minor Service Outage (minor)\n- **Updated**: 2026-12-01T14:30:00.000Z\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Git Operations | operational |\n| Actions | degraded_performance |\n\n## Incidents\n\n- **Elevated Actions Queue Times** (`investigating`, impact: `minor`)\n- **API Edge Failover** (`monitoring`)\n- **Completed Maintenance Window** (`resolved`, impact: `none`)",
+      "records": [
+        {
+          "id": "comp-1",
+          "name": "Git Operations",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "comp-2",
+          "name": "Actions",
+          "status": "degraded_performance",
+          "type": "component"
+        },
+        {
+          "id": "inc-act",
+          "impact": "minor",
+          "name": "Elevated Actions Queue Times",
+          "status": "investigating",
+          "type": "incident"
+        },
+        {
+          "id": "inc-stat-only",
+          "name": "API Edge Failover",
+          "status": "monitoring",
+          "type": "incident"
+        },
+        {
+          "id": "inc-old",
+          "impact": "none",
+          "name": "Completed Maintenance Window",
+          "status": "resolved",
+          "type": "incident"
+        }
+      ],
+      "total": 6,
+      "returned": 5,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "summary-budget-cap.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GitHub Status",
+      "description": "Partial System Outage",
+      "publishedTime": "2026-12-02T10:00:00Z",
+      "markdown": "# GitHub Status\n\n- **Status**: Partial System Outage (major)\n- **Updated**: 2026-12-02T10:00:00Z\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Comp 01 | operational |\n| Comp 02 | operational |\n| Comp 03 | operational |\n| Comp 04 | operational |\n| Comp 05 | operational |\n| Comp 06 | operational |\n| Comp 07 | operational |\n| Comp 08 | operational |\n| Comp 09 | operational |\n| Comp 10 | operational |\n\n## Incidents\n\n- **Inc 02** (`investigating`, impact: `major`)\n- **Inc 03** (`identified`, impact: `minor`)\n- **Inc 05** (`monitoring`, impact: `minor`)\n- **Inc 07** (`investigating`)\n- **Inc 08** (`identified`)\n- **Inc 09** (`monitoring`)\n- **Inc 10** (`in_progress`)\n- **Inc 11** (`verifying`)\n- **Inc 12** (`scheduled`)\n- **Inc 13** (`investigating`)\n- **Inc 01** (`resolved`)\n- **Inc 04** (`postmortem`)\n- **Inc 06** (`completed`)\n- **Inc 14** (`resolved`)\n- **Inc 15** (`resolved`)",
+      "records": [
+        {
+          "id": "c1",
+          "name": "Comp 01",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "c2",
+          "name": "Comp 02",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "c3",
+          "name": "Comp 03",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "c4",
+          "name": "Comp 04",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "c5",
+          "name": "Comp 05",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "c6",
+          "name": "Comp 06",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "c7",
+          "name": "Comp 07",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "c8",
+          "name": "Comp 08",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "c9",
+          "name": "Comp 09",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "c10",
+          "name": "Comp 10",
+          "status": "operational",
+          "type": "component"
+        },
+        {
+          "id": "i2",
+          "impact": "major",
+          "name": "Inc 02",
+          "status": "investigating",
+          "type": "incident"
+        },
+        {
+          "id": "i3",
+          "impact": "minor",
+          "name": "Inc 03",
+          "status": "identified",
+          "type": "incident"
+        },
+        {
+          "id": "i5",
+          "impact": "minor",
+          "name": "Inc 05",
+          "status": "monitoring",
+          "type": "incident"
+        },
+        {
+          "id": "i7",
+          "name": "Inc 07",
+          "status": "investigating",
+          "type": "incident"
+        },
+        {
+          "id": "i8",
+          "name": "Inc 08",
+          "status": "identified",
+          "type": "incident"
+        },
+        {
+          "id": "i9",
+          "name": "Inc 09",
+          "status": "monitoring",
+          "type": "incident"
+        },
+        {
+          "id": "i10",
+          "name": "Inc 10",
+          "status": "in_progress",
+          "type": "incident"
+        },
+        {
+          "id": "i11",
+          "name": "Inc 11",
+          "status": "verifying",
+          "type": "incident"
+        },
+        {
+          "id": "i12",
+          "name": "Inc 12",
+          "status": "scheduled",
+          "type": "incident"
+        },
+        {
+          "id": "i13",
+          "name": "Inc 13",
+          "status": "investigating",
+          "type": "incident"
+        },
+        {
+          "id": "i1",
+          "name": "Inc 01",
+          "status": "resolved",
+          "type": "incident"
+        },
+        {
+          "id": "i4",
+          "name": "Inc 04",
+          "status": "postmortem",
+          "type": "incident"
+        },
+        {
+          "id": "i6",
+          "name": "Inc 06",
+          "status": "completed",
+          "type": "incident"
+        },
+        {
+          "id": "i14",
+          "name": "Inc 14",
+          "status": "resolved",
+          "type": "incident"
+        },
+        {
+          "id": "i15",
+          "name": "Inc 15",
+          "status": "resolved",
+          "type": "incident"
+        }
+      ],
+      "total": 32,
+      "returned": 25,
+      "truncated": true
+    }
+  }
+]

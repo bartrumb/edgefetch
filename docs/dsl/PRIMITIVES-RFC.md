@@ -2093,6 +2093,35 @@ With all callers migrated, `wave2dDevFormatKaggleJSON`, `wave2dDevFormatChangelo
 - **`npr_pbs_rss_xml`** (`commerce-social/npr-pbs`, 2 twin routes, P35 top-level XML tree spec) and **`newswire_rss_xml`** (`commerce-social/newswire-pack`, 1 twin route, P35 top-level XML tree spec).
 - **`medium_xssi_json` + `medium_rss_xml`** (`commerce-social/medium`, 3 XSSI JSON twin routes inheriting P35 top-level spec + 1 route-level RSS XML twin route, plus legacy `medium_json` dispatch): `embeddedFrom: xssi` across 6 Medium payload envelopes, `DynamicKeyPath` author lookup (`references.User[creatorId].name`), and `subsectionsArrayPath` paragraph rendering across types `3, 13, 4, 8, 9, 10` with leading-title deduplication.
 
+### Batch 28: `SectionSpec.limitVar` cross-section row caps plus status-page, review-widget and forum twins
+
+> **Implemented** (batch 28). One small P20 extension (`SectionSpec.limitVar`), four entry points, 9 twin routes across 4 adapters (`stamped-loox-junip` becomes 100% pure-data, raising pure-data-only adapters from 166 to 167, and `formatReviewsCommon` is deleted altogether). Distinct Go entry points 427 → 423. Combined pure-data routes 610 → 619 of 1,121 (54.42% → 55.22%); CI `--min-pure-data-pct=55.2`.
+
+With all callers migrated, `formatStatuspageV2JSON` and `formatReviewsCommon` are deleted from `internal/extract/wave2a_extractors.go`, `formatStatusPagePackJSON`, `formatInstatusJSON`, `formatBetterStackStatusJSON`, `formatStatusIOJSON`, `formatCachetStatusSummaryJSON` and `formatCachetListJSON` are deleted from `internal/extract/wave2b_status_changelog_cms.go`, `formatStampedLooxJunipJSON`, `normalizeJunipStoreURLWave2b` and `formatJunipDisplaySettingsJSON` are deleted from `internal/extract/wave2b_search_reviews_locators.go`, and `formatWave2bCommunityJSONMode`, `formatVanillaForumsJSON`, `formatVanillaForumsSingleDiscussion` and `formatVanillaForumsDiscussionList` are deleted from `internal/extract/wave2b_communities.go` (~1,379 net lines of Go deleted).
+
+#### Primitive extension: `SectionSpec.limitVar`
+
+Multi-section status-page endpoints (`atlassian-statuspage`, `status-page-pack` across Better Stack, Status.io and Instatus) share one 25-record budget across two sections (for example `compCap = max(10, 25 - min(15, len(orderedIncs)))` followed by `incBudget = 25 - shownComps`, or `incBudget = 25 - min(25, len(validComps))`). Previously `SectionSpec.limit` accepted only a compile-time positive integer literal.
+
+- **Grammar (`internal/extract/dsl/types.go`, `hub/scripts/adapter-schema-and-docs.mjs`):** `limitVar: <varIdent>` on `emit.sections[]`.
+- **Validation (`ValidateLimitVar` in `internal/extract/dsl/listing_primitives.go`, mirrored in `validateLimitVarV2` in `hub/scripts/adapter-schema-and-docs.mjs`):**
+  - `limitVar` must satisfy `isValidVarIdent` (`"section limitVar must be a valid variable identifier"`).
+  - `limitVar` is mutually exclusive with `limit > 0` (`"section limitVar cannot be combined with limit"`).
+  - `limitAfterRequire: true` is valid with either `limit > 0` or `limitVar != ""`.
+  - `keyValue` and `textVar` sections reject `limitVar` alongside `limit`.
+- **Runtime semantics (`parseSectionLimitVar` in `internal/extract/dsl/emitter.go`):**
+  - Resolves `lookup(sec.LimitVar)` at Stage 3 emit time, trims whitespace, parses integer or finite float (truncating toward zero, overflow-safe on 32-bit `GOARCH=386`/`wasm`), and clamps into `[0, MaxCollectionItems]` (`0..500`); non-numeric, empty, `NaN`, or negative strings clamp to `0` (suppressing the section cleanly without failing `failIfEmptyRows`).
+  - Composes identically with `limitAfterRequire: true` across GFM `columns` tables, `groupBy` tables, `itemBlockTemplate` blocks, and `itemTemplate` bullet lists.
+- **Verification:** 8 shared Go/Hub validator cases (`listing_primitives_validation_cases.json`), `TestSectionLimitVar` unit + shared-budget property tests (`0 <= len(records) <= 25` across arbitrary two-section splits), and `FuzzSectionLimitVar` (>113k fuzz executions).
+
+#### Routes migrated
+
+- **`statuspage_v2`** (`developer/atlassian-statuspage`, 1 twin route): prioritizes active incidents ahead of `resolved|postmortem|completed` (`sort` `when` key) while sharing a 25-row budget across `Components` (`limitVar: compCap`, min 10 slots) and `Incidents` (`limitVar: incBudget`, up to 15 reserved slots expanding to `25 - shownComps`).
+- **`status_page_pack`** (`developer/status-page-pack`, 2 twin routes + `json:status_page_pack` platform twin, P35 top-level spec across 5 vendor schemas): Better Stack JSON:API (`/index.json` interleaved 25-item `included[]` slice across `Resources` and `Status Reports`), Cachet `/api/v1/status` summary, Status.io (`/1.0/status/{id}` with `limitVar: incBudget`), Instatus (`/summary.json`, `/v2/components.json`, `/v2/incidents.json` with `limitVar: incBudget` and zero-row `status_summary` fallback record), and Cachet `/api/v1/components` + `/api/v1/incidents` lists.
+- **`stamped_loox_junip_reviews`** (`commerce-social/stamped-loox-junip`, 3 twin routes, P35 top-level spec across 6 schemas — adapter is now 100% pure-data): Stamped (`data[]`), Junip (`product_reviews[]`, `product{}` summary, and `display_settings` / `store` with bare-domain `https://` promotion and nested-store inheritance), and Loox (`reviews[]` + `bottomline`), preserving explicit API `total` alongside 25-item overflow `truncatedVar`.
+- **`vanilla_forums`** (`commerce-social/vanilla-forums`, 3 twin routes, P35 top-level spec): root-array / `discussions[]` / `data[]` discussion lists (`wrapRootArrayAs: _rootItems` scoped to the list variant) and single-discussion detail objects (`markdown`/`text` `plainField: 12000` vs HTML `htmlToMd` with `collectLinks`, community negative-title guard, and `Updated != Published` suppression).
+- **Differential mutation fuzzing (`internal/extract/dsl_v2_batch28_parity_test.go`):** 6,000 fixture-seeded JSON mutation trials across all 4 adapters (`TestBatch28AtlassianStatuspageDiffFuzzParity`, `TestBatch28StatusPagePackDiffFuzzParity`, `TestBatch28StampedLooxJunipDiffFuzzParity`, `TestBatch28VanillaForumsDiffFuzzParity`) against frozen copies of the deleted Go formatters, plus 14 new route-coverage fixtures and 233-adapter golden parity (`TestDSLV2MigrationGolden`).
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

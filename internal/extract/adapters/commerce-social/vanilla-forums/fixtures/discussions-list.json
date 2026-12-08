@@ -1,0 +1,13 @@
+{
+  "adapterId": "vanilla-forums",
+  "mode": "twin",
+  "inputUrl": "https://forum.onshape.com/api/v2/discussions",
+  "expectedFetchUrl": "https://forum.onshape.com/api/v2/discussions",
+  "mockPayload": "[{\"discussionID\":32195,\"name\":\"New Feature: Codes\",\"insertUser\":{\"name\":\"Onshape Product Team\"},\"dateInserted\":\"2026-11-21T17:12:28+00:00\",\"countComments\":4,\"canonicalUrl\":\"https://forum.onshape.com/discussion/32195/new-feature-codes\"},{\"discussionID\":32190,\"name\":\"Sheet Metal Bend Table Tips\",\"insertUser\":{\"name\":\"CAD Engineer\"},\"dateInserted\":\"2026-11-20T10:05:00+00:00\",\"countComments\":11,\"url\":\"https://forum.onshape.com/discussion/32190/sheet-metal-bend-table-tips\"}]",
+  "expectTitleIncludes": "Discussions",
+  "expectMarkdownIncludes": [
+    "New Feature: Codes",
+    "Sheet Metal Bend Table Tips",
+    "Onshape Product Team"
+  ]
+}

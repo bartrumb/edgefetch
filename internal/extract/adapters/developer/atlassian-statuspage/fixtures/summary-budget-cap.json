@@ -1,0 +1,13 @@
+{
+  "adapterId": "atlassian-statuspage",
+  "mode": "twin",
+  "inputUrl": "https://www.githubstatus.com/api/v2/incidents.json",
+  "expectedFetchUrl": "https://www.githubstatus.com/api/v2/incidents.json",
+  "mockPayload": "{\"page\":{\"name\":\"GitHub Status\",\"updated_at\":\"2026-12-02T10:00:00Z\"},\"status\":{\"indicator\":\"major\",\"description\":\"Partial System Outage\"},\"components\":[{\"id\":\"c1\",\"name\":\"Comp 01\",\"status\":\"operational\"},{\"id\":\"c2\",\"name\":\"Comp 02\",\"status\":\"operational\"},{\"id\":\"c3\",\"name\":\"Comp 03\",\"status\":\"operational\"},{\"id\":\"c4\",\"name\":\"Comp 04\",\"status\":\"operational\"},{\"id\":\"c5\",\"name\":\"Comp 05\",\"status\":\"operational\"},{\"id\":\"c6\",\"name\":\"Comp 06\",\"status\":\"operational\"},{\"id\":\"c7\",\"name\":\"Comp 07\",\"status\":\"operational\"},{\"id\":\"c8\",\"name\":\"Comp 08\",\"status\":\"operational\"},{\"id\":\"c9\",\"name\":\"Comp 09\",\"status\":\"operational\"},{\"id\":\"c10\",\"name\":\"Comp 10\",\"status\":\"operational\"},{\"id\":\"c11\",\"name\":\"Comp 11\",\"status\":\"operational\"},{\"id\":\"c12\",\"name\":\"Comp 12\",\"status\":\"operational\"},{\"id\":\"c13\",\"name\":\"Comp 13\",\"status\":\"operational\"},{\"id\":\"c14\",\"name\":\"Comp 14\",\"status\":\"operational\"}],\"incidents\":[{\"id\":\"i1\",\"name\":\"Inc 01\",\"status\":\"resolved\"},{\"id\":\"i2\",\"name\":\"Inc 02\",\"status\":\"investigating\",\"impact\":\"major\"},{\"id\":\"i3\",\"name\":\"Inc 03\",\"status\":\"identified\",\"impact\":\"minor\"},{\"id\":\"i4\",\"name\":\"Inc 04\",\"status\":\"postmortem\"},{\"id\":\"i5\",\"name\":\"Inc 05\",\"status\":\"monitoring\",\"impact\":\"minor\"},{\"id\":\"i6\",\"name\":\"Inc 06\",\"status\":\"completed\"},{\"id\":\"i7\",\"name\":\"Inc 07\",\"status\":\"investigating\"},{\"id\":\"i8\",\"name\":\"Inc 08\",\"status\":\"identified\"},{\"id\":\"i9\",\"name\":\"Inc 09\",\"status\":\"monitoring\"},{\"id\":\"i10\",\"name\":\"Inc 10\",\"status\":\"in_progress\"},{\"id\":\"i11\",\"name\":\"Inc 11\",\"status\":\"verifying\"},{\"id\":\"i12\",\"name\":\"Inc 12\",\"status\":\"scheduled\"},{\"id\":\"i13\",\"name\":\"Inc 13\",\"status\":\"investigating\"},{\"id\":\"i14\",\"name\":\"Inc 14\",\"status\":\"resolved\"},{\"id\":\"i15\",\"name\":\"Inc 15\",\"status\":\"resolved\"},{\"id\":\"i16\",\"name\":\"Inc 16\",\"status\":\"resolved\"},{\"id\":\"i17\",\"name\":\"Inc 17\",\"status\":\"resolved\"},{\"id\":\"i18\",\"name\":\"Inc 18\",\"status\":\"resolved\"}]}",
+  "expectTitleIncludes": "GitHub Status",
+  "expectMarkdownIncludes": [
+    "Partial System Outage (major)",
+    "Comp 10",
+    "Inc 02"
+  ]
+}

@@ -1094,6 +1094,7 @@ type SectionSpec struct {
 	GroupBy              *GroupBySpec        `json:"groupBy,omitempty"`
 	MinItems             int                 `json:"minItems,omitempty"`
 	Limit                int                 `json:"limit,omitempty"`
+	LimitVar             string              `json:"limitVar,omitempty"` // dynamic row cap from top-level var (1..500; <=0 or non-numeric skips rows while keeping pre-limit total)
 	EmptyText            string              `json:"emptyText,omitempty"`
 	FailIfEmptyRows      bool                `json:"failIfEmptyRows,omitempty"` // v1 XML items_table parity when rows == 0
 	// LimitAfterRequire (PRIMITIVES-RFC P20) applies `limit` to the rows that pass `requireItemVar` instead of

@@ -1,11 +1,9 @@
 package extract
 
 import (
-	"fmt"
 	"net/url"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -190,7 +188,17 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// DSL v2 batch 25: the four khoros-lithium twin routes inherit one shared pure-data dslV2 spec (P35).
 		return formatAdapterDSLV2CompanionJSON("khoros-lithium", rawBytes, origURL)
 	case "statuspage_v2":
-		return formatStatuspageV2JSON(parsed, origURL)
+		// DSL v2 batch 28: Atlassian Statuspage uses pure-data dslV2 (`SectionSpec.limitVar`).
+		return formatAdapterDSLV2CompanionJSON("atlassian-statuspage", rawBytes, origURL)
+	case "status_page_pack":
+		// DSL v2 batch 28: both status-page-pack twin routes and the platform twin (`json:status_page_pack`) share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("status-page-pack", rawBytes, origURL)
+	case "stamped_loox_junip_reviews":
+		// DSL v2 batch 28: the three stamped-loox-junip twin routes share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("stamped-loox-junip", rawBytes, origURL)
+	case "vanilla_forums":
+		// DSL v2 batch 28: the three vanilla-forums twin routes share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("vanilla-forums", rawBytes, origURL)
 	case "aem_model":
 		return formatAEMModelJSON(parsed, origURL, nil)
 	case "arc_xp_ans":
@@ -258,62 +266,6 @@ func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlTo
 	default:
 		return formatWave2aJSONMode(mode, rawBytes, nil, origURL)
 	}
-}
-
-func formatReviewsCommon(title string, avgRating string, totalCount int, reviews []map[string]any, truncated bool) *DeclarativeFormattedDoc {
-	var blocks []string
-	if title != "" {
-		blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	}
-	var bullets []string
-	if avgRating != "" {
-		bullets = append(bullets, "- **Average Rating**: "+avgRating)
-	}
-	bullets = append(bullets, fmt.Sprintf("- **Total Reviews**: %d", totalCount))
-	blocks = append(blocks, strings.Join(bullets, "\n"))
-
-	var revLines []string
-	for _, r := range reviews {
-		author := wave2aPlain(r["author"], 120)
-		rating := wave2aPlain(r["rating"], 16)
-		headline := wave2aPlain(r["title"], 200)
-		body := wave2aPlain(r["text"], 800)
-		var entryParts []string
-		if headline != "" {
-			entryParts = append(entryParts, "### "+escapeDeclMarkdownBrackets(headline))
-		}
-		var metaParts []string
-		if author != "" {
-			metaParts = append(metaParts, "**Author**: "+escapeDeclMarkdownBrackets(author))
-		}
-		if rating != "" {
-			metaParts = append(metaParts, "**Rating**: "+rating)
-		}
-		if len(metaParts) > 0 {
-			entryParts = append(entryParts, strings.Join(metaParts, " | "))
-		}
-		if body != "" {
-			entryParts = append(entryParts, escapeDeclMarkdownBrackets(body))
-		}
-		if len(entryParts) > 0 {
-			revLines = append(revLines, strings.Join(entryParts, "\n"))
-		}
-	}
-	if len(revLines) > 0 {
-		blocks = append(blocks, "## Reviews\n\n"+strings.Join(revLines, "\n\n"))
-	}
-	outDoc := &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: strings.Join(blocks, "\n\n"),
-		Records:  reviews,
-		Total:    wave2aIntPtr(totalCount),
-		Returned: wave2aIntPtr(len(reviews)),
-	}
-	if truncated || totalCount > len(reviews) {
-		outDoc.Truncated = wave2aBoolPtr(true)
-		outDoc.NextCursor = strconv.Itoa(len(reviews))
-	}
-	return outDoc
 }
 
 func effectiveRouteDSLV2Spec(m *DeclarativeAdapterManifest, i int) *dsl.Spec {
@@ -475,155 +427,6 @@ func formatAdapterDSLV2CompanionText(adapterID, pathEquals, rawBody, origURL str
 		return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, nil)
 	}
 	return nil, false
-}
-
-func formatStatuspageV2JSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	pageObj, _ := obj["page"].(map[string]any)
-	statusObj, _ := obj["status"].(map[string]any)
-	comps, _ := obj["components"].([]any)
-	incs, _ := obj["incidents"].([]any)
-	if pageObj == nil && statusObj == nil && comps == nil && incs == nil {
-		return nil, false
-	}
-	title := firstNonEmptyWave2a(wave2aPlain(pageObj["name"], 240), ExtractSlugTitleFromURL(origURL))
-	if title == "" {
-		return nil, false
-	}
-	indicator := wave2aPlain(statusObj["indicator"], 64)
-	statusDesc := wave2aPlain(statusObj["description"], 240)
-	updatedAt := normalizeISODateWave2a(jsonScalarToString(pageObj["updated_at"]))
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if statusDesc != "" && indicator != "" {
-		bullets = append(bullets, fmt.Sprintf("- **Status**: %s (%s)", statusDesc, indicator))
-	} else if statusDesc != "" {
-		bullets = append(bullets, "- **Status**: "+statusDesc)
-	} else if indicator != "" {
-		bullets = append(bullets, "- **Status**: "+indicator)
-	}
-	if updatedAt != "" {
-		bullets = append(bullets, "- **Updated**: "+updatedAt)
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-
-	var recs []map[string]any
-	totalItems := len(comps) + len(incs)
-	truncated := false
-
-	// Prioritize unresolved/active incidents first (before resolved/postmortem/completed).
-	var activeIncs []map[string]any
-	var resolvedIncs []map[string]any
-	for _, ri := range incs {
-		im, okIM := ri.(map[string]any)
-		if !okIM {
-			continue
-		}
-		if wave2aPlain(im["name"], 240) == "" {
-			continue
-		}
-		stLow := strings.ToLower(wave2aPlain(im["status"], 64))
-		if stLow == "resolved" || stLow == "postmortem" || stLow == "completed" {
-			resolvedIncs = append(resolvedIncs, im)
-		} else {
-			activeIncs = append(activeIncs, im)
-		}
-	}
-	orderedIncs := append(activeIncs, resolvedIncs...)
-
-	incCap := 15
-	if len(orderedIncs) < incCap {
-		incCap = len(orderedIncs)
-	}
-	compCap := maxWave2aExtractRecords - incCap
-	if compCap < 10 {
-		compCap = 10
-	}
-
-	if len(comps) > 0 {
-		var rows [][]string
-		for _, rc := range comps {
-			if len(rows) >= compCap {
-				truncated = true
-				break
-			}
-			cm, okCM := rc.(map[string]any)
-			if !okCM {
-				continue
-			}
-			cn := wave2aPlain(cm["name"], 200)
-			cs := wave2aPlain(cm["status"], 64)
-			if cn == "" {
-				continue
-			}
-			rows = append(rows, []string{escapeDeclMarkdownBrackets(cn), firstNonEmptyWave2a(cs, "-")})
-			rec := map[string]any{"type": "component", "name": cn}
-			if cid := wave2aPlain(cm["id"], 64); cid != "" {
-				rec["id"] = cid
-			}
-			if cs != "" {
-				rec["status"] = cs
-			}
-			recs = append(recs, rec)
-		}
-		if len(rows) > 0 {
-			blocks = append(blocks, "## Components\n\n"+formatDeclarativeGFMTable([]string{"Component", "Status"}, rows))
-		}
-	}
-	if len(orderedIncs) > 0 {
-		var incLines []string
-		for _, im := range orderedIncs {
-			if len(recs) >= maxWave2aExtractRecords {
-				truncated = true
-				break
-			}
-			inName := wave2aPlain(im["name"], 240)
-			inStat := wave2aPlain(im["status"], 64)
-			inImp := wave2aPlain(im["impact"], 64)
-			line := fmt.Sprintf("- **%s**", escapeDeclMarkdownBrackets(inName))
-			if inStat != "" && inImp != "" {
-				line += fmt.Sprintf(" (`%s`, impact: `%s`)", inStat, inImp)
-			} else if inStat != "" {
-				line += fmt.Sprintf(" (`%s`)", inStat)
-			}
-			incLines = append(incLines, line)
-			rec := map[string]any{"type": "incident", "name": inName}
-			if iid := wave2aPlain(im["id"], 64); iid != "" {
-				rec["id"] = iid
-			}
-			if inStat != "" {
-				rec["status"] = inStat
-			}
-			if inImp != "" {
-				rec["impact"] = inImp
-			}
-			recs = append(recs, rec)
-		}
-		if len(incLines) > 0 {
-			blocks = append(blocks, "## Incidents\n\n"+strings.Join(incLines, "\n"))
-		}
-	}
-	outDoc := &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   statusDesc,
-		PublishedTime: updatedAt,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         []string{},
-		Records:       recs,
-		Total:         wave2aIntPtr(totalItems),
-		Returned:      wave2aIntPtr(len(recs)),
-	}
-	if truncated || totalItems > len(recs) {
-		outDoc.Truncated = wave2aBoolPtr(true)
-	}
-	return outDoc, true
 }
 
 func hasAEMSlingMarkers(obj map[string]any) bool {

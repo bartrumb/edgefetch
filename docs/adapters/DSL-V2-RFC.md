@@ -1,6 +1,6 @@
 # RFC: Cross-Compatible Bounded Adapter DSL v2 (`DSL-V2-RFC`)
 
-- **Status:** Approved and being implemented. As of batch 27 (December 2026), **610 of 1,121 routes (54.42%)** are pure data and Go entry points are down from 734 to 427. The strategy, migration recipe and developer-experience case are in [MIGRATION.md](MIGRATION.md); primitives are specified in [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md). The figures below are the baseline the RFC was written against.
+- **Status:** Approved and being implemented. As of batch 28 (December 2026), **619 of 1,121 routes (55.22%)** are pure data and Go entry points are down from 734 to 423. The strategy, migration recipe and developer-experience case are in [MIGRATION.md](MIGRATION.md); primitives are specified in [PRIMITIVES-RFC](../dsl/PRIMITIVES-RFC.md). The figures below are the baseline the RFC was written against.
 - **Data Source:** Grounded in `docs/adapters/INVENTORY.json` (`cmd/adapterinv`, PR #244; 20-sample manual classifier audit accuracy `19/20 = 95.0%`).
 
 ---

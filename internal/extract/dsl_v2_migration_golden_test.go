@@ -227,6 +227,11 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/npr-pbs",
 	"commerce-social/newswire-pack",
 	"commerce-social/medium",
+	// Batch 28: SectionSpec.limitVar + statuspage_v2, status_page_pack, stamped_loox_junip_reviews, vanilla_forums.
+	"developer/atlassian-statuspage",
+	"developer/status-page-pack",
+	"commerce-social/stamped-loox-junip",
+	"commerce-social/vanilla-forums",
 }
 
 type dslV2MigrationGoldenCase struct {

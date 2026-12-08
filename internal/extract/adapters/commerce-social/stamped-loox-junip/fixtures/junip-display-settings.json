@@ -1,0 +1,14 @@
+{
+  "adapterId": "stamped-loox-junip",
+  "mode": "twin",
+  "inputUrl": "https://api.juniphq.com/v1/display_settings",
+  "expectedFetchUrl": "https://api.juniphq.com/v1/display_settings",
+  "mockPayload": "{\"store\":{\"id\":\"st-9\",\"name\":\"Alpine Gear Co\",\"slug\":\"alpine-gear\",\"profile_description\":\"Backcountry equipment tested in the Cascades.\",\"url\":\"alpinegear.example.com\",\"primary_locale\":\"en-US\",\"rating_average\":4.9,\"rating_count\":512,\"recommended_percentage\":97.4,\"recommended_count\":499},\"display_settings\":[{\"id\":\"ds-1\",\"store_id\":\"st-9\",\"review_feed_layout\":\"grid\",\"review_sort_order\":\"most_recent\",\"review_page_size\":10,\"onsite_enabled\":true,\"review_media_enabled\":true,\"search_enabled\":false,\"updated_at\":\"2026-11-25T16:00:00Z\"}]}",
+  "expectTitleIncludes": "Alpine Gear Co",
+  "expectMarkdownIncludes": [
+    "Backcountry equipment tested in the Cascades.",
+    "https://alpinegear.example.com/",
+    "Display Settings",
+    "most_recent"
+  ]
+}

@@ -205,6 +205,11 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"medium_json", "commerce-social/medium", []string{"default.json", "post-shortlink-xssi.json", "article-slug-xssi.json"}, FormatWave2dMediaVideoJSONDoc},
 		{"medium_xssi_json", "commerce-social/medium", []string{"default.json", "post-shortlink-xssi.json", "article-slug-xssi.json"}, textModeForTest(FormatWave2dMediaVideoTextDoc)},
 		{"medium_rss_xml", "commerce-social/medium", []string{"feed-rss.json"}, textModeForTest(FormatWave2dMediaVideoTextDoc)},
+		// DSL v2 batch 28: SectionSpec.limitVar (statuspage_v2, status_page_pack) + stamped_loox_junip_reviews + vanilla_forums.
+		{"statuspage_v2", "developer/atlassian-statuspage", []string{"summary-active-resolved.json", "summary-budget-cap.json"}, formatWave2aJSONModeForTest},
+		{"status_page_pack", "developer/status-page-pack", []string{"default.json", "betterstack-index.json", "cachet-incidents.json", "cachet-status.json", "instatus-summary.json", "statusio-status.json"}, formatWave2aJSONModeForTest},
+		{"stamped_loox_junip_reviews", "commerce-social/stamped-loox-junip", []string{"default.json", "junip-display-settings.json", "junip-product-reviews.json", "junip-product-summary.json", "loox-bottomline.json", "loox-product-reviews.json"}, formatWave2aJSONModeForTest},
+		{"vanilla_forums", "commerce-social/vanilla-forums", []string{"default.json", "discussion-direct-md.json", "discussions-list.json"}, formatWave2aJSONModeForTest},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

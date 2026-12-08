@@ -122,8 +122,11 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// zero new primitives) moved edge_cloud_changelog_xml (6 routes), kaggle_json (2 routes), newsletter_ghost_json (1 route),
 	// newsletter_rss_xml (5 routes), npr_pbs_rss_xml (2 routes), newswire_rss_xml (1 route), medium_xssi_json (3 routes)
 	// and medium_rss_xml (1 route) to dslV2 specs (435 -> 427).
-	if rep1.Summary.DistinctEntryPoints.Total < 427 {
-		t.Fatalf("expected >= 427 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 28 (P20 SectionSpec.limitVar dynamic cross-section row cap) moved statuspage_v2 (1 route),
+	// status_page_pack (2 routes), stamped_loox_junip_reviews (3 routes, eliminating formatReviewsCommon) and
+	// vanilla_forums (3 routes) to dslV2 specs (427 -> 423).
+	if rep1.Summary.DistinctEntryPoints.Total < 423 {
+		t.Fatalf("expected >= 423 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

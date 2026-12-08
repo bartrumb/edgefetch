@@ -1,0 +1,14 @@
+{
+  "adapterId": "atlassian-statuspage",
+  "mode": "twin",
+  "inputUrl": "https://www.githubstatus.com/api/v2/summary.json",
+  "expectedFetchUrl": "https://www.githubstatus.com/api/v2/summary.json",
+  "mockPayload": "{\"page\":{\"id\":\"kctbh9vrtdwd\",\"name\":\"GitHub Status\",\"url\":\"https://www.githubstatus.com\",\"updated_at\":\"2026-12-01T14:30:00.000Z\"},\"status\":{\"indicator\":\"minor\",\"description\":\"Minor Service Outage\"},\"components\":[{\"id\":\"comp-1\",\"name\":\"Git Operations\",\"status\":\"operational\"},{\"id\":\"comp-empty\",\"name\":\"\",\"status\":\"operational\"},{\"id\":\"comp-2\",\"name\":\"Actions\",\"status\":\"degraded_performance\"}],\"incidents\":[{\"id\":\"inc-old\",\"name\":\"Completed Maintenance Window\",\"status\":\"resolved\",\"impact\":\"none\"},{\"id\":\"inc-act\",\"name\":\"Elevated Actions Queue Times\",\"status\":\"investigating\",\"impact\":\"minor\"},{\"id\":\"inc-stat-only\",\"name\":\"API Edge Failover\",\"status\":\"monitoring\"}]}",
+  "expectTitleIncludes": "GitHub Status",
+  "expectMarkdownIncludes": [
+    "Minor Service Outage (minor)",
+    "Git Operations",
+    "Actions",
+    "Elevated Actions Queue Times"
+  ]
+}

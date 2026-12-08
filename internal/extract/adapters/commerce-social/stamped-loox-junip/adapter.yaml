@@ -14,6 +14,783 @@ auth_mode: pub
 exampleUrls:
   - "https://stamped.io/api/widget/reviews?sId=291293&apiKey=a23ad1ea-e527-4a21-9a95-37fefe0ff5cd&productId=8317758832957&page=1&take=10"
 
+# Was legacy/stamped_loox_junip_reviews across all three twin routes (DSL v2 batch 28).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+        - { field: meta.responseCode, op: gte, num: 400 }
+    vars:
+      slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
+
+  variants:
+    # 1. Stamped (`data[]`)
+    - when:
+        condition:
+          field: data
+          fieldTypes: [ array ]
+          op: truthy
+      extract:
+        guard:
+          requireVars: [ docTitle, hasStampedContent ]
+        collections:
+          objs:
+            arrayPath: data
+        vars:
+          prodName:
+            paths: [ objs ]
+            limit: 1
+            each:
+              paths: [ productName ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: plainField, maxChars: 240 } ]
+          avg1:
+            paths: [ rating ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: trim }
+              - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+              - { op: formatNumber, number: { decimals: 2 } }
+              - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+              - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+          avg2:
+            paths: [ ratingAll ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: trim }
+              - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+              - { op: formatNumber, number: { decimals: 2 } }
+              - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+              - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+          avgRating: { coalesceVars: [ avg1, avg2 ] }
+          rawLen: { lenOf: data }
+          tot1:
+            paths: [ total ]
+            pathTypes: [ number ]
+            steps: [ { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+          tot2:
+            paths: [ totalAll ]
+            pathTypes: [ number ]
+            steps: [ { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+          totalCount: { coalesceVars: [ tot1, tot2, rawLen ] }
+          docTitle: { coalesceVars: [ prodName, slugTitle ] }
+          validMarker:
+            paths: [ objs ]
+            limit: 26
+            eachVars:
+              eId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+              eT1: { paths: [ reviewTitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+              eT2: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+              eM1: { paths: [ reviewMessage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+              eM2: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+              eR1: { paths: [ reviewRating ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } } ] }
+              eR2: { paths: [ rating ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } } ] }
+              eAu: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              eD1Iso: { paths: [ dateCreated ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+              eD1Sl: { paths: [ dateCreated ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+              eD2Iso: { paths: [ reviewDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+              eD2Sl: { paths: [ reviewDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+            each:
+              template: "1"
+              whenAnyVars: [ eId, eT1, eT2, eM1, eM2, eR1, eR2, eAu, eD1Iso, eD1Sl, eD2Iso, eD2Sl ]
+            join: ","
+          zeroLit: { literal: "0" }
+          validCountNonZero:
+            coalesceVars: [ validMarker ]
+            steps:
+              - { op: when, when: { op: truthy } }
+              - { op: split, sep: "," }
+              - { op: count }
+          validCount: { coalesceVars: [ validCountNonZero, zeroLit ] }
+          retCount:
+            coalesceVars: [ validCount ]
+            steps:
+              - { op: math, fn: min, args: [ ".", "25" ] }
+              - { op: toInt, mode: truncate }
+          over25:
+            coalesceVars: [ validCount ]
+            steps: [ { op: when, when: { op: gte, num: 26 }, then: "1", else: "" } ]
+          hasRevs:
+            coalesceVars: [ validMarker ]
+            steps: [ { op: when, when: { op: truthy }, then: "1", else: "" } ]
+          hasStampedContent: { coalesceVars: [ hasRevs, prodName, avgRating ] }
+        emit:
+          titleTemplate: "{docTitle}"
+          bullets:
+            - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
+            - { label: Total Reviews, template: "{totalCount}" }
+          sections:
+            - heading: Reviews
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: hasAny
+              itemVars:
+                rId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                rT1: { paths: [ reviewTitle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                rT2: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                rTitle: { coalesceVars: [ rT1, rT2 ] }
+                rM1: { paths: [ reviewMessage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+                rM2: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+                rText: { coalesceVars: [ rM1, rM2 ] }
+                rRat1:
+                  paths: [ reviewRating ]
+                  pathTypes: [ number, string ]
+                  steps:
+                    - { op: trim }
+                    - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+                    - { op: formatNumber, number: { decimals: 2 } }
+                    - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+                    - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+                rRat2:
+                  paths: [ rating ]
+                  pathTypes: [ number, string ]
+                  steps:
+                    - { op: trim }
+                    - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+                    - { op: formatNumber, number: { decimals: 2 } }
+                    - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+                    - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+                rRating: { coalesceVars: [ rRat1, rRat2 ] }
+                rAuthor: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                d1Iso: { paths: [ dateCreated ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+                d1Sl: { paths: [ dateCreated ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+                d2Iso: { paths: [ reviewDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+                d2Sl: { paths: [ reviewDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+                rDate: { coalesceVars: [ d1Iso, d1Sl, d2Iso, d2Sl ] }
+                hasAny: { template: "1", whenAnyVars: [ rId, rTitle, rText, rRating, rAuthor, rDate ] }
+                revHead: { template: "### {rTitle}", safeMarkdownTpl: true, whenVars: [ rTitle ], markdownFormatted: true }
+                metaBoth: { template: "**Author**: {rAuthor} | **Rating**: {rRating}", safeMarkdownTpl: true, whenVars: [ rAuthor, rRating ], markdownFormatted: true }
+                metaAu: { template: "**Author**: {rAuthor}", safeMarkdownTpl: true, whenVars: [ rAuthor ], markdownFormatted: true }
+                metaRat: { template: "**Rating**: {rRating}", safeMarkdownTpl: true, whenVars: [ rRating ], markdownFormatted: true }
+                revMeta: { coalesceVars: [ metaBoth, metaAu, metaRat ], markdownFormatted: true }
+              itemBlockTemplate: "{revHead}\n{revMeta}\n{rText}"
+              recordFields:
+                id: "{rId}"
+                title: "{rTitle}"
+                text: "{rText}"
+                rating: "{rRating}"
+                author: "{rAuthor}"
+                date: "{rDate}"
+          pagination:
+            totalVar: totalCount
+            returnedVar: retCount
+            truncatedVar: over25
+            omitFalseTruncated: true
+            cursorMode: offset
+
+    # 2a. Junip `product_reviews[]`
+    - when:
+        condition:
+          field: product_reviews
+          fieldTypes: [ array ]
+          op: truthy
+      extract:
+        guard:
+          requireVars: [ docTitle, hasJunipContent ]
+        collections:
+          objs:
+            arrayPath: product_reviews
+        vars:
+          prodName:
+            paths: [ objs ]
+            limit: 1
+            each:
+              paths: [ target_title ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: plainField, maxChars: 240 } ]
+          totalCount: { lenOf: product_reviews }
+          docTitle: { coalesceVars: [ prodName, slugTitle ] }
+          validMarker:
+            paths: [ objs ]
+            limit: 25
+            eachVars:
+              eId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+              eTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+              eBody: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+              eRat: { paths: [ rating ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } } ] }
+              eAu1: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              eAu2: { paths: [ respondent_display_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              eDIso: { paths: [ created_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+              eDSl: { paths: [ created_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+            each:
+              template: "1"
+              whenAnyVars: [ eId, eTitle, eBody, eRat, eAu1, eAu2, eDIso, eDSl ]
+            join: ","
+          zeroLit: { literal: "0" }
+          retNonZero:
+            coalesceVars: [ validMarker ]
+            steps:
+              - { op: when, when: { op: truthy } }
+              - { op: split, sep: "," }
+              - { op: count }
+          retCount: { coalesceVars: [ retNonZero, zeroLit ] }
+          hasRevs:
+            coalesceVars: [ validMarker ]
+            steps: [ { op: when, when: { op: truthy }, then: "1", else: "" } ]
+          hasJunipContent: { coalesceVars: [ hasRevs, prodName ] }
+        emit:
+          titleTemplate: "{docTitle}"
+          bullets:
+            - { label: Total Reviews, template: "{totalCount}" }
+          sections:
+            - heading: Reviews
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: hasAny
+              itemVars:
+                rId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                rTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                rText: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+                rRating:
+                  paths: [ rating ]
+                  pathTypes: [ number, string ]
+                  steps:
+                    - { op: trim }
+                    - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+                    - { op: formatNumber, number: { decimals: 2 } }
+                    - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+                    - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+                rAu1: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                rAu2: { paths: [ respondent_display_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                rAuthor: { coalesceVars: [ rAu1, rAu2 ] }
+                dIso: { paths: [ created_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+                dSl: { paths: [ created_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+                rDate: { coalesceVars: [ dIso, dSl ] }
+                hasAny: { template: "1", whenAnyVars: [ rId, rTitle, rText, rRating, rAuthor, rDate ] }
+                revHead: { template: "### {rTitle}", safeMarkdownTpl: true, whenVars: [ rTitle ], markdownFormatted: true }
+                metaBoth: { template: "**Author**: {rAuthor} | **Rating**: {rRating}", safeMarkdownTpl: true, whenVars: [ rAuthor, rRating ], markdownFormatted: true }
+                metaAu: { template: "**Author**: {rAuthor}", safeMarkdownTpl: true, whenVars: [ rAuthor ], markdownFormatted: true }
+                metaRat: { template: "**Rating**: {rRating}", safeMarkdownTpl: true, whenVars: [ rRating ], markdownFormatted: true }
+                revMeta: { coalesceVars: [ metaBoth, metaAu, metaRat ], markdownFormatted: true }
+              itemBlockTemplate: "{revHead}\n{revMeta}\n{rText}"
+              recordFields:
+                id: "{rId}"
+                title: "{rTitle}"
+                text: "{rText}"
+                rating: "{rRating}"
+                author: "{rAuthor}"
+                date: "{rDate}"
+          pagination:
+            totalVar: totalCount
+            returnedVar: retCount
+            omitFalseTruncated: true
+            cursorMode: offset
+
+    # 2b. Junip `product{}` summary
+    - when:
+        condition:
+          field: product
+          fieldTypes: [ object ]
+          op: truthy
+      extract:
+        guard:
+          requireVars: [ docTitle, hasProdSummary ]
+        vars:
+          prodName: { paths: [ product.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          avgRating:
+            paths: [ product.rating_average ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: trim }
+              - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+              - { op: formatNumber, number: { decimals: 2 } }
+              - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+              - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+          rcPos:
+            paths: [ product.rating_count ]
+            pathTypes: [ number ]
+            steps: [ { op: when, when: { op: gte, num: 1 } }, { op: toInt, mode: truncate } ]
+          rcZeroOrPos:
+            paths: [ product.rating_count ]
+            pathTypes: [ number ]
+            steps: [ { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+          zeroLit: { literal: "0" }
+          totalCount: { coalesceVars: [ rcZeroOrPos, zeroLit ] }
+          hasProdSummary: { coalesceVars: [ prodName, avgRating, rcPos ] }
+          docTitle: { coalesceVars: [ prodName, slugTitle ] }
+        emit:
+          titleTemplate: "{docTitle}"
+          bullets:
+            - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
+            - { label: Total Reviews, template: "{totalCount}" }
+          pagination:
+            totalVar: totalCount
+            returnedVar: zeroLit
+            omitFalseTruncated: true
+            cursorMode: offset
+
+    # 2c. Junip `display_settings` / `store`
+    - when:
+        condition:
+          any:
+            - { field: display_settings, fieldTypes: [ object, array ], op: truthy }
+            - { field: display_settings, fieldTypes: [ string, number, bool ], op: exists }
+            - { field: display_settings, fieldTypes: [ string ], op: equals, value: "" }
+            - { field: store, fieldTypes: [ object, array ], op: truthy }
+            - { field: store, fieldTypes: [ string, number, bool ], op: exists }
+            - { field: store, fieldTypes: [ string ], op: equals, value: "" }
+      extract:
+        guard:
+          requireVars: [ docTitle, hasDsContent ]
+        collections:
+          dsItems:
+            arrayPath: display_settings
+            asArray: true
+            filter:
+              all:
+                - { field: "", op: exists }
+          nestedStores:
+            arrayPath: dsItems
+            filter:
+              all:
+                - { field: store, fieldTypes: [ object ], op: exists }
+            limit: 1
+        vars:
+          rootStoreLen: { lenOf: store, pathTypes: [ object ] }
+          hasRootStore:
+            coalesceVars: [ rootStoreLen ]
+            steps: [ { op: when, when: { op: gte, num: 1 }, then: "1", else: "" } ]
+          nestedStoreLen: { lenOf: nestedStores }
+          hasNestedStore:
+            coalesceVars: [ nestedStoreLen ]
+            steps:
+              - { op: when, when: { var: hasRootStore, not: true, op: exists } }
+              - { op: when, when: { op: gte, num: 1 }, then: "1", else: "" }
+          hasAnyStore: { coalesceVars: [ hasRootStore, hasNestedStore ] }
+
+          rsId: { paths: [ store.id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasRootStore, op: exists } }, { op: plainField, maxChars: 80 } ] }
+          nsId: { paths: [ "nestedStores[0].store.id" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNestedStore, op: exists } }, { op: plainField, maxChars: 80 } ] }
+          storeId: { coalesceVars: [ rsId, nsId ] }
+
+          rsName1: { paths: [ store.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasRootStore, op: exists } }, { op: plainField, maxChars: 240 } ] }
+          rsName2: { paths: [ store.slug ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasRootStore, op: exists } }, { op: plainField, maxChars: 120 } ] }
+          nsName1: { paths: [ "nestedStores[0].store.name" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNestedStore, op: exists } }, { op: plainField, maxChars: 240 } ] }
+          nsName2: { paths: [ "nestedStores[0].store.slug" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNestedStore, op: exists } }, { op: plainField, maxChars: 120 } ] }
+          storeName: { coalesceVars: [ rsName1, rsName2, nsName1, nsName2 ] }
+
+          rsDesc: { paths: [ store.profile_description ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasRootStore, op: exists } }, { op: plainField, maxChars: 400 } ] }
+          nsDesc: { paths: [ "nestedStores[0].store.profile_description" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNestedStore, op: exists } }, { op: plainField, maxChars: 400 } ] }
+          storeDesc: { coalesceVars: [ rsDesc, nsDesc ] }
+
+          rsUrl:
+            paths: [ store.url ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: when, when: { var: hasRootStore, op: exists } }
+              - { op: trim }
+              - { op: regex, mode: replace, pattern: '^([^/:][^:]*\.[^:]*)$', to: 'https://${1}' }
+              - { op: resolveUrl }
+              - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+          nsUrl:
+            paths: [ "nestedStores[0].store.url" ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: when, when: { var: hasNestedStore, op: exists } }
+              - { op: trim }
+              - { op: regex, mode: replace, pattern: '^([^/:][^:]*\.[^:]*)$', to: 'https://${1}' }
+              - { op: resolveUrl }
+              - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+          storeUrl: { coalesceVars: [ rsUrl, nsUrl ] }
+
+          rsLoc: { paths: [ store.primary_locale ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasRootStore, op: exists } }, { op: plainField, maxChars: 32 } ] }
+          nsLoc: { paths: [ "nestedStores[0].store.primary_locale" ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNestedStore, op: exists } }, { op: plainField, maxChars: 32 } ] }
+          locale: { coalesceVars: [ rsLoc, nsLoc ] }
+
+          rsAvg:
+            paths: [ store.rating_average ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: when, when: { var: hasRootStore, op: exists } }
+              - { op: trim }
+              - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+              - { op: formatNumber, number: { decimals: 2 } }
+              - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+              - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+          nsAvg:
+            paths: [ "nestedStores[0].store.rating_average" ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: when, when: { var: hasNestedStore, op: exists } }
+              - { op: trim }
+              - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+              - { op: formatNumber, number: { decimals: 2 } }
+              - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+              - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+          avgRating: { coalesceVars: [ rsAvg, nsAvg ] }
+
+          rsRc: { paths: [ store.rating_count ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasRootStore, op: exists } }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ] }
+          nsRc: { paths: [ "nestedStores[0].store.rating_count" ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasNestedStore, op: exists } }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ] }
+          ratingCount: { coalesceVars: [ rsRc, nsRc ] }
+          ratingCountPos:
+            coalesceVars: [ ratingCount ]
+            steps: [ { op: when, when: { op: gte, num: 1 } } ]
+
+          rsPct:
+            paths: [ store.recommended_percentage ]
+            pathTypes: [ number ]
+            steps:
+              - { op: when, when: { var: hasRootStore, op: exists } }
+              - { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100 } ] } }
+              - { op: math, fn: round, args: [ "." ], decimals: 1 }
+              - { op: formatNumber, number: { decimals: 1 } }
+          nsPct:
+            paths: [ "nestedStores[0].store.recommended_percentage" ]
+            pathTypes: [ number ]
+            steps:
+              - { op: when, when: { var: hasNestedStore, op: exists } }
+              - { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100 } ] } }
+              - { op: math, fn: round, args: [ "." ], decimals: 1 }
+              - { op: formatNumber, number: { decimals: 1 } }
+          recPct: { coalesceVars: [ rsPct, nsPct ] }
+
+          rsRcnt: { paths: [ store.recommended_count ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasRootStore, op: exists } }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ] }
+          nsRcnt: { paths: [ "nestedStores[0].store.recommended_count" ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasNestedStore, op: exists } }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ] }
+          recCount: { coalesceVars: [ rsRcnt, nsRcnt ] }
+          recLineBoth: { template: "{recPct}% ({recCount})", whenVars: [ recPct, recCount ] }
+          recLinePct: { template: "{recPct}%", whenVars: [ recPct ] }
+          recLine: { coalesceVars: [ recLineBoth, recLinePct ] }
+
+          dsLen: { lenOf: dsItems }
+          dsHasItems: { coalesceVars: [ dsLen ], steps: [ { op: when, when: { op: gte, num: 1 } } ] }
+          hasStoreStats: { coalesceVars: [ storeName, avgRating, ratingCountPos ] }
+          hasDsContent: { coalesceVars: [ dsHasItems, hasStoreStats ] }
+          docTitle: { coalesceVars: [ storeName, slugTitle ] }
+
+          useStoreFb: { template: "1", whenVars: [ hasAnyStore, hasStoreStats ] }
+          fbId: { template: "{storeId}", whenVars: [ useStoreFb, storeId ] }
+          fbStoreName: { template: "{storeName}", whenVars: [ useStoreFb, storeName ] }
+          fbAvg: { template: "{avgRating}", whenVars: [ useStoreFb, avgRating ] }
+          fbRc: { template: "{ratingCount}", whenVars: [ useStoreFb, ratingCount ] }
+          fbUrl: { template: "{storeUrl}", whenVars: [ useStoreFb, storeUrl ] }
+          fbHasAny: { coalesceVars: [ fbId, fbStoreName, fbAvg, fbRc, fbUrl ] }
+          fbOne: { template: "1", whenVars: [ fbHasAny ] }
+          zeroLit: { literal: "0" }
+          totalItems: { coalesceVars: [ dsHasItems, fbOne, zeroLit ] }
+        emit:
+          titleTemplate: "{docTitle}"
+          descriptionVar: storeDesc
+          introVar: storeDesc
+          bullets:
+            - { label: Website, template: "{storeUrl}", whenVar: storeUrl }
+            - { label: Locale, template: "{locale}", whenVar: locale }
+            - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
+            - { label: Total Reviews, template: "{ratingCount}", whenVar: ratingCount }
+            - { label: Recommended, template: "{recLine}", whenVar: recLine }
+          linksVars: [ storeUrl ]
+          sections:
+            - heading: Display Settings
+              arrayPath: dsItems
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: dsHasAny
+              itemVars:
+                dId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                dIdShort: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+                dSid: { paths: [ store_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                iStoreLen: { lenOf: store, pathTypes: [ object ] }
+                hasItemStore:
+                  coalesceVars: [ iStoreLen ]
+                  steps: [ { op: when, when: { op: gte, num: 1 }, then: "1", else: "" } ]
+                iSn1: { paths: [ store.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasItemStore, op: exists } }, { op: plainField, maxChars: 240 } ] }
+                iSn2: { paths: [ store.slug ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasItemStore, op: exists } }, { op: plainField, maxChars: 120 } ] }
+                fSn: { coalesceVars: [ storeName ], steps: [ { op: when, when: { var: hasItemStore, not: true, op: exists } } ] }
+                iStoreName: { coalesceVars: [ iSn1, iSn2, fSn ] }
+
+                iAvg1:
+                  paths: [ store.rating_average ]
+                  pathTypes: [ number, string ]
+                  steps:
+                    - { op: when, when: { var: hasItemStore, op: exists } }
+                    - { op: trim }
+                    - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+                    - { op: formatNumber, number: { decimals: 2 } }
+                    - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+                    - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+                fAvg: { coalesceVars: [ avgRating ], steps: [ { op: when, when: { var: hasItemStore, not: true, op: exists } } ] }
+                iAvg: { coalesceVars: [ iAvg1, fAvg ] }
+
+                iRc1: { paths: [ store.rating_count ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasItemStore, op: exists } }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ] }
+                fRc: { coalesceVars: [ ratingCount ], steps: [ { op: when, when: { var: hasItemStore, not: true, op: exists } } ] }
+                iRc: { coalesceVars: [ iRc1, fRc ] }
+
+                iUrl1:
+                  paths: [ store.url ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: when, when: { var: hasItemStore, op: exists } }
+                    - { op: trim }
+                    - { op: regex, mode: replace, pattern: '^([^/:][^:]*\.[^:]*)$', to: 'https://${1}' }
+                    - { op: resolveUrl }
+                    - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+                fUrl: { coalesceVars: [ storeUrl ], steps: [ { op: when, when: { var: hasItemStore, not: true, op: exists } } ] }
+                iUrl: { coalesceVars: [ iUrl1, fUrl ] }
+
+                dLayout: { paths: [ review_feed_layout ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                dSort: { paths: [ review_sort_order ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                dPs: { paths: [ review_page_size ], pathTypes: [ number ], steps: [ { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ] }
+                dOn: { paths: [ onsite_enabled ], pathTypes: [ bool ] }
+                dMed: { paths: [ review_media_enabled ], pathTypes: [ bool ] }
+                dSrch: { paths: [ search_enabled ], pathTypes: [ bool ] }
+                dUpdIso: { paths: [ updated_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+                dUpdSl: { paths: [ updated_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+                dUpd: { coalesceVars: [ dUpdIso, dUpdSl ] }
+                colStore: { coalesceVars: [ iStoreName, dIdShort ] }
+                dsHasAny:
+                  template: "1"
+                  whenAnyVars: [ dId, dSid, iStoreName, iAvg, iRc, iUrl, dLayout, dSort, dPs, dOn, dMed, dSrch, dUpd ]
+              columns:
+                - { header: Store, template: "{colStore}" }
+                - { header: Layout, template: "{dLayout}" }
+                - { header: Sort Order, template: "{dSort}" }
+                - { header: Page Size, template: "{dPs}" }
+                - { header: Average Rating, template: "{iAvg}" }
+              recordFields:
+                id: "{dId}"
+                storeId: "{dSid}"
+                storeName: "{iStoreName}"
+                rating: "{iAvg}"
+                ratingCount: "{iRc}"
+                url: "{iUrl}"
+                reviewFeedLayout: "{dLayout}"
+                reviewSortOrder: "{dSort}"
+                reviewPageSize: "{dPs}"
+                onsiteEnabled: "{dOn}"
+                reviewMediaEnabled: "{dMed}"
+                searchEnabled: "{dSrch}"
+                updatedAt: "{dUpd}"
+              recordTypes:
+                ratingCount: { type: int }
+                reviewPageSize: { type: int }
+                onsiteEnabled: { type: bool }
+                reviewMediaEnabled: { type: bool }
+                searchEnabled: { type: bool }
+          recordFields:
+            id: "{fbId}"
+            storeName: "{fbStoreName}"
+            rating: "{fbAvg}"
+            ratingCount: "{fbRc}"
+            url: "{fbUrl}"
+          recordTypes:
+            ratingCount: { type: int }
+          pagination:
+            totalVar: totalItems
+            omitFalseTruncated: true
+            cursorMode: offset
+
+    # 3a. Loox `reviews[]`
+    - when:
+        condition:
+          field: reviews
+          fieldTypes: [ array ]
+          op: truthy
+      extract:
+        guard:
+          requireVars: [ docTitle, hasLooxContent ]
+        collections:
+          objs:
+            arrayPath: reviews
+        vars:
+          prodName: { paths: [ productName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          avgRating:
+            paths: [ averageRating ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: trim }
+              - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+              - { op: formatNumber, number: { decimals: 2 } }
+              - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+              - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+          rawLen: { lenOf: reviews }
+          hasPagObj: { lenOf: pagination, pathTypes: [ object ] }
+          hasPag: { coalesceVars: [ hasPagObj ], steps: [ { op: when, when: { op: gte, num: 1 }, then: "1", else: "" } ] }
+          pagTot:
+            paths: [ pagination.total ]
+            pathTypes: [ number ]
+            steps: [ { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+          topTot:
+            paths: [ totalReviews ]
+            pathTypes: [ number ]
+            steps:
+              - { op: when, when: { var: hasPag, not: true, op: exists } }
+              - { op: when, when: { op: gte, num: 0 } }
+              - { op: toInt, mode: truncate }
+          totalCount: { coalesceVars: [ pagTot, topTot, rawLen ] }
+          docTitle: { coalesceVars: [ prodName, slugTitle ] }
+          validMarker:
+            paths: [ objs ]
+            limit: 26
+            eachVars:
+              eId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+              eTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+              eB1: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+              eB2: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+              eRat: { paths: [ rating ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } } ] }
+              eAu1: { paths: [ reviewer.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              eAu2: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              eD1Iso: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+              eD1Sl: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+              eD2Iso: { paths: [ created_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+              eD2Sl: { paths: [ created_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+            each:
+              template: "1"
+              whenAnyVars: [ eId, eTitle, eB1, eB2, eRat, eAu1, eAu2, eD1Iso, eD1Sl, eD2Iso, eD2Sl ]
+            join: ","
+          zeroLit: { literal: "0" }
+          validCountNonZero:
+            coalesceVars: [ validMarker ]
+            steps:
+              - { op: when, when: { op: truthy } }
+              - { op: split, sep: "," }
+              - { op: count }
+          validCount: { coalesceVars: [ validCountNonZero, zeroLit ] }
+          retCount:
+            coalesceVars: [ validCount ]
+            steps:
+              - { op: math, fn: min, args: [ ".", "25" ] }
+              - { op: toInt, mode: truncate }
+          over25:
+            coalesceVars: [ validCount ]
+            steps: [ { op: when, when: { op: gte, num: 26 }, then: "1", else: "" } ]
+          hasRevs:
+            coalesceVars: [ validMarker ]
+            steps: [ { op: when, when: { op: truthy }, then: "1", else: "" } ]
+          hasLooxContent: { coalesceVars: [ hasRevs, prodName, avgRating ] }
+        emit:
+          titleTemplate: "{docTitle}"
+          bullets:
+            - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
+            - { label: Total Reviews, template: "{totalCount}" }
+          sections:
+            - heading: Reviews
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: hasAny
+              itemVars:
+                rId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                rTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                rB1: { paths: [ body ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+                rB2: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+                rText: { coalesceVars: [ rB1, rB2 ] }
+                rRating:
+                  paths: [ rating ]
+                  pathTypes: [ number, string ]
+                  steps:
+                    - { op: trim }
+                    - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+                    - { op: formatNumber, number: { decimals: 2 } }
+                    - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+                    - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+                rAu1: { paths: [ reviewer.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                rAu2: { paths: [ author ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                rAuthor: { coalesceVars: [ rAu1, rAu2 ] }
+                d1Iso: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+                d1Sl: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+                d2Iso: { paths: [ created_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+                d2Sl: { paths: [ created_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: regex, mode: capture, pattern: '^(\d{4}/\d{2}/\d{2})(?: \d{2}:\d{2}(?::\d{2})?)?$', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006/01/02" ], output: "2006-01-02", onInvalid: empty } } ] }
+                rDate: { coalesceVars: [ d1Iso, d1Sl, d2Iso, d2Sl ] }
+                hasAny: { template: "1", whenAnyVars: [ rId, rTitle, rText, rRating, rAuthor, rDate ] }
+                revHead: { template: "### {rTitle}", safeMarkdownTpl: true, whenVars: [ rTitle ], markdownFormatted: true }
+                metaBoth: { template: "**Author**: {rAuthor} | **Rating**: {rRating}", safeMarkdownTpl: true, whenVars: [ rAuthor, rRating ], markdownFormatted: true }
+                metaAu: { template: "**Author**: {rAuthor}", safeMarkdownTpl: true, whenVars: [ rAuthor ], markdownFormatted: true }
+                metaRat: { template: "**Rating**: {rRating}", safeMarkdownTpl: true, whenVars: [ rRating ], markdownFormatted: true }
+                revMeta: { coalesceVars: [ metaBoth, metaAu, metaRat ], markdownFormatted: true }
+              itemBlockTemplate: "{revHead}\n{revMeta}\n{rText}"
+              recordFields:
+                id: "{rId}"
+                title: "{rTitle}"
+                text: "{rText}"
+                rating: "{rRating}"
+                author: "{rAuthor}"
+                date: "{rDate}"
+          pagination:
+            totalVar: totalCount
+            returnedVar: retCount
+            truncatedVar: over25
+            omitFalseTruncated: true
+            cursorMode: offset
+
+    # 3b. Loox `bottomline` (`totalReviews` / `averageRating`)
+    - when:
+        condition:
+          any:
+            - { field: totalReviews, op: exists }
+            - { field: averageRating, op: exists }
+      extract:
+        guard:
+          requireVars: [ docTitle, hasBottomline ]
+        vars:
+          prodName: { paths: [ productName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          avgRating:
+            paths: [ averageRating ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: trim }
+              - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+              - { op: formatNumber, number: { decimals: 2 } }
+              - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+              - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+          rcPos:
+            paths: [ totalReviews ]
+            pathTypes: [ number ]
+            steps: [ { op: when, when: { op: gte, num: 1 } }, { op: toInt, mode: truncate } ]
+          rcZeroOrPos:
+            paths: [ totalReviews ]
+            pathTypes: [ number ]
+            steps: [ { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+          zeroLit: { literal: "0" }
+          totalCount: { coalesceVars: [ rcZeroOrPos, zeroLit ] }
+          hasBottomline: { coalesceVars: [ avgRating, rcPos ] }
+          docTitle: { coalesceVars: [ prodName, slugTitle ] }
+        emit:
+          titleTemplate: "{docTitle}"
+          bullets:
+            - { label: Average Rating, template: "{avgRating}", whenVar: avgRating }
+            - { label: Total Reviews, template: "{totalCount}" }
+          pagination:
+            totalVar: totalCount
+            returnedVar: zeroLit
+            omitFalseTruncated: true
+            cursorMode: offset
+
 routes:
   - match:
       hosts:
@@ -25,8 +802,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/stamped_loox_junip_reviews
-    justification: "Multi-provider review widget formatter missing tenant-keyed live fixtures on Junip/Loox routes[1..2] and parses embedded HTML."
 
   - match:
       anyOf:
@@ -50,8 +825,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/stamped_loox_junip_reviews
-    justification: "Multi-provider review widget formatter missing tenant-keyed live fixtures on Junip/Loox routes[1..2] and parses embedded HTML."
 
   - match:
       hosts:
@@ -72,8 +845,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/stamped_loox_junip_reviews
-    justification: "Multi-provider review widget formatter missing tenant-keyed live fixtures on Junip/Loox routes[1..2] and parses embedded HTML."
 
 htmlRoutes:
   - id: stamped-loox-junip

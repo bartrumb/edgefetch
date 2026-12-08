@@ -44,7 +44,7 @@ test('version-order case table is present and the new keys are registered', () =
   assert.ok(DSL_V2_SORT_TYPES.has('version') && DSL_V2_SORT_TYPES.has('semverCore'));
   assert.ok(DSL_V2_SCHEMA_KEYS.collection.has('scalarRows'));
   assert.ok(DSL_V2_SCHEMA_KEYS.collection.has('reverse') && DSL_V2_SCHEMA_KEYS.collection.has('pinFirst'));
-  assert.ok(DSL_V2_SCHEMA_KEYS.sortKey.has('paths') && DSL_V2_SCHEMA_KEYS.sortKey.has('when') && DSL_V2_SCHEMA_KEYS.sortKey.has('order') && DSL_V2_SCHEMA_KEYS.sortKey.has('pattern'));
+  assert.ok(DSL_V2_SCHEMA_KEYS.sortKey.has('paths') && DSL_V2_SCHEMA_KEYS.sortKey.has('when') && DSL_V2_SCHEMA_KEYS.sortKey.has('order') && DSL_V2_SCHEMA_KEYS.sortKey.has('pattern') && DSL_V2_SCHEMA_KEYS.sortKey.has('plainMaxChars'));
   assert.ok(DSL_V2_SCHEMA_KEYS.pagination.has('totalOnly'));
   // P9 extension (batch 23): `max` / `min` list aggregation with a `type` order.
   assert.ok(DSL_V2_STEP_OPS.has('max') && DSL_V2_STEP_OPS.has('min'));

@@ -200,7 +200,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	if len(spec.Collections) > 0 {
 		for _, colName := range collectionEvalOrder(spec.Collections) {
 			cp := spec.Collections[colName]
-			rows := runCollectionPipeline(rootObj, cp, input.Params, lookup)
+			rows := runCollectionPipelineWithHooks(rootObj, cp, input.Params, lookup, opts.Sanitizer)
 			anyRows := make([]any, len(rows))
 			for i, r := range rows {
 				anyRows[i] = r
@@ -507,7 +507,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			rawSourceLen = len(rawArr)
 		}
 		if len(sec.Sort) > 0 {
-			rawArr = ApplySortWithLookup(rawArr, sec.Sort, lookup)
+			rawArr = ApplySortWithOptions(rawArr, sec.Sort, lookup, opts.Sanitizer)
 		}
 		if sec.Reverse {
 			rawArr = ApplyReverse(rawArr)

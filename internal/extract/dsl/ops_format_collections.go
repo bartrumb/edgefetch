@@ -1305,10 +1305,14 @@ func sortKeyRawValue(it map[string]any, sk SortKeySpec) any {
 }
 
 func ApplySort(items []map[string]any, keys []SortKeySpec) []map[string]any {
-	return ApplySortWithLookup(items, keys, nil)
+	return ApplySortWithOptions(items, keys, nil, nil)
 }
 
 func ApplySortWithLookup(items []map[string]any, keys []SortKeySpec, varLookup func(string) string) []map[string]any {
+	return ApplySortWithOptions(items, keys, varLookup, nil)
+}
+
+func ApplySortWithOptions(items []map[string]any, keys []SortKeySpec, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {
 	if len(items) == 0 {
 		return items
 	}
@@ -1333,6 +1337,9 @@ func ApplySortWithLookup(items []map[string]any, keys []SortKeySpec, varLookup f
 	}
 	readStr := func(kIdx int, sk SortKeySpec, it map[string]any) string {
 		s := ScalarToString(sortKeyRawValue(it, sk))
+		if sk.PlainMaxChars > 0 {
+			s = evalPlainFieldStep(s, sk.PlainMaxChars, hooks)
+		}
 		if rx := patternRxs[kIdx]; rx != nil {
 			t := strings.TrimSpace(s)
 			if t == "" || !rx.MatchString(t) {
@@ -1401,7 +1408,7 @@ func ApplySortWithLookup(items []map[string]any, keys []SortKeySpec, varLookup f
 		case "semverCore":
 			sc := make([]semverCoreKey, capLen)
 			for i, it := range sorted {
-				sc[i] = parseSemverCore(strings.TrimSpace(readStr(kIdx, sk, it)))
+				sc[i] = parseSemverCore(readStr(kIdx, sk, it))
 			}
 			semverCoreCaches[kIdx] = sc
 		}
@@ -1747,6 +1754,10 @@ func resolveSafePublicHTTPSURL(raw, baseURL string, hooks *SanitizerHooks) strin
 }
 
 func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string) []map[string]any {
+	return runCollectionPipelineWithHooks(rootObj, cp, params, varLookup, nil)
+}
+
+func runCollectionPipelineWithHooks(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {
 	var rawArr []map[string]any
 	if cp.ParallelArrays != nil {
 		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, MaxCollectionItems)
@@ -1771,7 +1782,7 @@ func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, pa
 		rawArr = ApplyDedupeBy(rawArr, cp.DedupeBy)
 	}
 	if len(cp.Sort) > 0 {
-		rawArr = ApplySortWithLookup(rawArr, cp.Sort, varLookup)
+		rawArr = ApplySortWithOptions(rawArr, cp.Sort, varLookup, hooks)
 	}
 	if cp.Reverse {
 		rawArr = ApplyReverse(rawArr)

@@ -116,8 +116,10 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// DSL v2 batch 25 (urlSlugTitle, formatDate communityPassThrough, unnest.keepParent, preferWhere when/fallbackFirst)
 	// moved khoros_message (2 routes), townnews_blox_json (1 route), fediverse_pack_json (3 routes), fmcsa_safer_json
 	// (2 routes), nppes_npi_json (2 routes) and usgs_water_json OGC (1 route) to dslV2 specs (445 -> 439).
-	if rep1.Summary.DistinctEntryPoints.Total < 439 {
-		t.Fatalf("expected >= 439 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 26 (sort semverCore/order/paths/when/pattern/plainMaxChars, reverse, pinFirst) moved deps_dev_json
+	// (3 routes), snapcraft_json (2 routes), chocolatey_xml (1 route) and repology_json (2 routes) to dslV2 specs (439 -> 435).
+	if rep1.Summary.DistinctEntryPoints.Total < 435 {
+		t.Fatalf("expected >= 435 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

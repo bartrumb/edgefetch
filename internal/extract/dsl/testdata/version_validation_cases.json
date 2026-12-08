@@ -1140,7 +1140,7 @@
   {
     "name": "sort when with type rejected",
     "valid": false,
-    "error": "collections.vers.sort[0].when cannot be combined with type, order or pattern",
+    "error": "collections.vers.sort[0].when cannot be combined with type, order, pattern or plainMaxChars",
     "spec": {
       "source": { "kind": "json" },
       "collections": {
@@ -1233,6 +1233,56 @@
           "arrayPath": "rows",
           "sort": [
             { "field": "n", "type": "num", "pattern": "^\\d+$" }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort plainMaxChars valid on semverCore",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "field": "v", "type": "semverCore", "plainMaxChars": 64 }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort plainMaxChars on num rejected",
+    "valid": false,
+    "error": "collections.vers.sort[0].plainMaxChars is only valid on str, version or semverCore sort keys",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "field": "n", "type": "num", "plainMaxChars": 64 }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "sort plainMaxChars out of range rejected",
+    "valid": false,
+    "error": "collections.vers.sort[0].plainMaxChars must be 1..32000",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "vers": {
+          "arrayPath": "rows",
+          "sort": [
+            { "field": "v", "type": "semverCore", "plainMaxChars": 50000 }
           ]
         }
       },

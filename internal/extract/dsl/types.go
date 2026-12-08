@@ -942,13 +942,14 @@ type DedupeSpec struct {
 
 // SortKeySpec defines a deterministic sort key (`#19`, extended in DSL v2 batch 26).
 type SortKeySpec struct {
-	Field   string         `json:"field,omitempty"`
-	Paths   []string       `json:"paths,omitempty"`   // fallback dot-paths (first non-empty scalar wins, <= MaxSortKeyPaths)
-	When    *ConditionSpec `json:"when,omitempty"`    // boolean condition sort key; mutually exclusive with field/paths/type/order/pattern
-	Dir     string         `json:"dir,omitempty"`     // "asc" (default) | "desc"
-	Type    string         `json:"type,omitempty"`    // "str" (default) | "num" | "date" | "bool" | "version" | "semverCore"
-	Order   []string       `json:"order,omitempty"`   // explicit case-insensitive rank list (1..MaxSortOrderValues); unmatched sort last in asc, first in desc
-	Pattern string         `json:"pattern,omitempty"` // optional RE2 guard; values whose trimmed text does not match sort as ""
+	Field         string         `json:"field,omitempty"`
+	Paths         []string       `json:"paths,omitempty"`         // fallback dot-paths (first non-empty scalar wins, <= MaxSortKeyPaths)
+	When          *ConditionSpec `json:"when,omitempty"`          // boolean condition sort key; mutually exclusive with field/paths/type/order/pattern/plainMaxChars
+	Dir           string         `json:"dir,omitempty"`           // "asc" (default) | "desc"
+	Type          string         `json:"type,omitempty"`          // "str" (default) | "num" | "date" | "bool" | "version" | "semverCore"
+	Order         []string       `json:"order,omitempty"`         // explicit case-insensitive rank list (1..MaxSortOrderValues); unmatched sort last in asc, first in desc
+	Pattern       string         `json:"pattern,omitempty"`       // optional RE2 guard; values whose trimmed text does not match sort as ""
+	PlainMaxChars int            `json:"plainMaxChars,omitempty"` // optional P29 plainField pre-normalization (1..MaxPlainFieldChars) before pattern/order/version/semverCore/str comparison
 }
 
 // GroupBySpec partitions rows into ordered `###` groups (`#20`, `maxGroups <= 50`).

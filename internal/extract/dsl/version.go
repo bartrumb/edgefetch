@@ -269,8 +269,8 @@ func ValidateSortKeys(keys []SortKeySpec) string {
 			if k.Field != "" || len(k.Paths) > 0 {
 				return fmt.Sprintf("sort[%d].when cannot be combined with field or paths", i)
 			}
-			if k.Type != "" || len(k.Order) > 0 || k.Pattern != "" {
-				return fmt.Sprintf("sort[%d].when cannot be combined with type, order or pattern", i)
+			if k.Type != "" || len(k.Order) > 0 || k.Pattern != "" || k.PlainMaxChars != 0 {
+				return fmt.Sprintf("sort[%d].when cannot be combined with type, order, pattern or plainMaxChars", i)
 			}
 		} else if len(k.Paths) > 0 {
 			if k.Field != "" {
@@ -318,6 +318,14 @@ func ValidateSortKeys(keys []SortKeySpec) string {
 			}
 			if _, err := compileConditionRegex(k.Pattern, false); err != nil {
 				return fmt.Sprintf("sort[%d].pattern is not a valid regular expression", i)
+			}
+		}
+		if k.PlainMaxChars != 0 {
+			if k.Type != "" && k.Type != "str" && k.Type != "version" && k.Type != "semverCore" {
+				return fmt.Sprintf("sort[%d].plainMaxChars is only valid on str, version or semverCore sort keys", i)
+			}
+			if k.PlainMaxChars < 1 || k.PlainMaxChars > MaxPlainFieldChars {
+				return fmt.Sprintf("sort[%d].plainMaxChars must be 1..%d", i, MaxPlainFieldChars)
 			}
 		}
 	}

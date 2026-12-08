@@ -385,6 +385,7 @@ export const DSL_V2_SORT_LIMITS = Object.freeze({
   maxPaths: 8,
   maxOrderValues: 32,
   maxOrderValueLen: 64,
+  maxPlainChars: 32000,
 });
 
 // PRIMITIVES-RFC P9 extension (DSL v2 batch 23): `max` / `min` list aggregation. Mirrors
@@ -430,8 +431,8 @@ export function validateSortKeysV2(keys) {
       if (field !== '' || paths.length > 0) {
         return `sort[${i}].when cannot be combined with field or paths`;
       }
-      if ((k.type ?? '') !== '' || (Array.isArray(k.order) && k.order.length > 0) || (k.pattern ?? '') !== '') {
-        return `sort[${i}].when cannot be combined with type, order or pattern`;
+      if ((k.type ?? '') !== '' || (Array.isArray(k.order) && k.order.length > 0) || (k.pattern ?? '') !== '' || (k.plainMaxChars ?? 0) !== 0) {
+        return `sort[${i}].when cannot be combined with type, order, pattern or plainMaxChars`;
       }
     } else if (paths.length > 0) {
       if (field !== '') {
@@ -479,6 +480,14 @@ export function validateSortKeysV2(keys) {
       }
       if (Buffer.byteLength(k.pattern, 'utf8') > DSL_V2_CONDITION_MAX_REGEX_BYTES) {
         return `sort[${i}].pattern exceeds ${DSL_V2_CONDITION_MAX_REGEX_BYTES} bytes`;
+      }
+    }
+    if (k.plainMaxChars !== undefined && k.plainMaxChars !== 0) {
+      if ((k.type ?? '') !== '' && k.type !== 'str' && k.type !== 'version' && k.type !== 'semverCore') {
+        return `sort[${i}].plainMaxChars is only valid on str, version or semverCore sort keys`;
+      }
+      if (!Number.isInteger(k.plainMaxChars) || k.plainMaxChars < 1 || k.plainMaxChars > DSL_V2_SORT_LIMITS.maxPlainChars) {
+        return `sort[${i}].plainMaxChars must be 1..${DSL_V2_SORT_LIMITS.maxPlainChars}`;
       }
     }
   }
@@ -1275,7 +1284,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'keyPaths', 'mergeTextPaths', 'mergeTargetField', 'mergeSep',
     'mergeLimit', 'orBoolPaths', 'orBoolTargetField',
   ]),
-  sortKey: new Set(['field', 'paths', 'when', 'dir', 'type', 'order', 'pattern']),
+  sortKey: new Set(['field', 'paths', 'when', 'dir', 'type', 'order', 'pattern', 'plainMaxChars']),
   groupBy: new Set(['field', 'defaultGroup', 'maxGroups', 'headingTemplate']),
   varSpec: new Set([
     'paths', 'caseInsensitive', 'lenOf', 'coalesceVars', 'literal', 'queryParams', 'urlPathSegment', 'firstMatchingObjectKey',
@@ -4349,6 +4358,7 @@ export function generateAdapterSchemaObject({
               items: { type: 'string', minLength: 1, maxLength: DSL_V2_SORT_LIMITS.maxOrderValueLen },
             },
             pattern: { type: 'string', minLength: 1, maxLength: DSL_V2_CONDITION_MAX_REGEX_BYTES },
+            plainMaxChars: { type: 'integer', minimum: 1, maximum: DSL_V2_SORT_LIMITS.maxPlainChars },
           }),
         },
       },

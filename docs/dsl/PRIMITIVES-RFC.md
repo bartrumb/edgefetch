@@ -2043,6 +2043,35 @@ The recipe is batch 22's: legacy goldens committed first (12 synthetic twin fixt
 
 **Left in Go:** `lemmy_json` (5 routes) emits raw multi-line Markdown in `records[].content`, which Stage 3's single-line string record invariant flattens; it stays grouped with `threads_api_json` and `beehiiv_api_json` for the reviewed multi-line record field type batch.
 
+### Batch 26: `sort` ranking extensions (`semverCore`, `order`, `paths`, `when`, `pattern`, `plainMaxChars`), `reverse` and `pinFirst`
+
+> **Implemented** (batch 26). Four entry points, 8 twin routes, zero new standalone step ops — all capabilities compose as extensions to `sort` (`SortKeySpec`) and `collections` (`CollectionPipelineSpec` / `SectionSpec`). Distinct Go entry points 439 → 435. Combined pure-data routes 581 → 589 of 1,121 (51.83% → 52.54%); CI `--min-pure-data-pct=52.5`.
+
+With all four remaining callers migrated, `wave2dDevFormatDepsDevJSON`, `wave2dDevFormatSnapcraftJSON`, `wave2dDevFormatChocolateyODataXML`, `wave2dDevFormatRepologyJSON`, `wave2dDevDecodePkgName`, `wave2dDevCompareVersions`, `wave2dDevParseSemverCore`, `wave2dDevIsPrerelease` and `wave2dDevRxPrerelease` (~788 lines of Go) are deleted from `internal/extract/wave2d_dev.go`.
+
+#### Primitives extended
+
+1. **`SortKeySpec` (`internal/extract/dsl/version.go`, `ops_format_collections.go`, mirrored in `hub/scripts/adapter-schema-and-docs.mjs`).**
+   - **`type: semverCore`**: brings batch 23's 1..6 numeric-segment + pre-release + lexical tie-break comparator (`parseSemverCore` / `compareSemverCoreKeys`) to `sort`, precomputed once per row.
+   - **`paths: [...]`** (`1..MaxSortKeyPaths = 8`, mutually exclusive with `field` and `when`): evaluates candidate dot-paths in order and picks the first non-empty scalar (for example `[properties.version.#text, properties.version, version.#text, version]` on P12 XML trees).
+   - **`order: [...]`** (`1..MaxSortOrderValues = 32`, each `<= MaxSortOrderValueLen = 64` bytes, valid on `str` keys): explicit case-insensitive rank table (`[stable, candidate, beta, edge]`, `[newest, unique, outdated, legacy, devel]`). Unmatched values sort after listed values in `asc` and before in `desc`; ties preserve input order.
+   - **`when: <ConditionSpec>`** (mutually exclusive with `field`, `paths`, `type`, `order`, `pattern` and `plainMaxChars`): boolean predicate sort key (`desc` puts matching rows first; `asc` puts non-matching rows first).
+   - **`pattern: <re2>`** (`<= MaxConditionRegexBytes = 512`, valid on `str`, `version` and `semverCore` keys): precompiled RE2 guard normalizing non-matching trimmed values to `""` before key parsing so shape-rejected versions tie and keep input order.
+   - **`plainMaxChars: <int>`** (`1..MaxPlainFieldChars = 32,000`, valid on `str`, `version` and `semverCore` keys): runs P29 `plainField` normalization before `pattern` / `order` / `version` / `semverCore` / `str` key parsing so sort order agrees with `plainField`-sanitized item vars even on entity- or tag-bearing inputs.
+2. **`CollectionPipelineSpec` `reverse` + `pinFirst` (`collections.go`, `ops_format_collections.go`, plus `SectionSpec.reverse`).**
+   - **`reverse: true`**: reverses the collection slice in `O(n)` after `sort` and before `pinFirst` / `limit` (for APIs like `deps.dev` that list versions oldest-first).
+   - **`pinFirst: { when: <ConditionSpec> }`** or **`{ fromCollection: <col>, keyField: <path> }`**: either moves the first row matching `when` to index 0 in-place, or places row 0 of `fromCollection` at index 0 while skipping rows with the same trimmed `keyField` value. `fromCollection` participates in `CollectionDependencies` cycle and topological-order checks.
+3. **Validation, fuzzing & differential mutation testing.**
+   - Shared validation tables extended (`version_validation_cases.json` +12 cases, `collection_validation_cases.json` +8 cases) and pinned across Go and Hub (`adapter-dsl-version-order.test.ts`, `adapter-dsl-collections.test.ts`).
+   - Added unit, 200-trial stability/idempotence property tests and `FuzzDSLSortBatch26` (`batch26_sort_collections_test.go`), plus reusable fixture-seeded differential JSON/XML mutation testing (`dsl_v2_diff_fuzz_helper_test.go`, `dsl_v2_batch26_parity_test.go`: 9,000 mutated trials across all four adapters against frozen copies of the deleted Go formatters).
+
+#### Routes migrated
+
+- **`deps_dev_json`** (`developer/deps-dev`, 3 twin routes, P35 top-level spec): single-version (`versionKey`) and package (`packageKey` + `versions[]`) variants; selects default → newest non-deprecated stable → newest non-deprecated → last valid version and pins it ahead of `revVers` via `pinFirst: { fromCollection: chosenCol, keyField: versionKey.version }`.
+- **`snapcraft_json`** (`developer/os-package-pack`, 2 twin routes inheriting P35 top-level spec while sibling Flathub/AUR/Winget/Chocolatey routes keep their own route-level `dslV2`): `channel-map[]` ranked by `channel.risk` `order: [stable, candidate, beta, edge]` then `version` `semverCore` desc, with empty-channels fallback record.
+- **`chocolatey_xml`** (`developer/os-package-pack`, 1 twin route): OData Atom `<feed>` / `<entry>` parsed via P12 `source.xml.mode: tree` (`foldCase: true`, `select.entries`), ranked by `IsLatestVersion` (`when`), pre-release (`when`), and shape-guarded `version` (`paths` + `pattern` + `plainMaxChars` + `type: semverCore`).
+- **`repology_json`** (`developer/repology`, 2 twin routes, P35 top-level spec): root repository array wrapped via `wrapRootArrayAs: items`, ranked by `status` `order: [newest, unique, outdated, legacy, devel]` then `version` `semverCore` desc, with `/project/{slug}` + `urlSlugTitle` project-name resolution.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

@@ -1,0 +1,205 @@
+[
+  {
+    "fixture": "betterstack-index.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Better Stack",
+      "publishedTime": "2026-12-01T12:00:00.000Z",
+      "markdown": "# Better Stack Status\n\n- **Aggregate State**: degraded\n- **Updated**: 2026-12-01T12:00:00.000Z\n\n## Resources\n\n| Resource | Status |\n| --- | --- |\n| Logs Ingestion | operational |\n| EU Alerting Pipeline | degraded |\n\n## Status Reports\n\n| Report | State | Started |\n| --- | --- | --- |\n| Delayed Webhook Alerts in EU | degraded | 2026-12-01T11:30:00.000Z |",
+      "records": [
+        {
+          "availability": 0.9998,
+          "id": "res-1",
+          "name": "Logs Ingestion",
+          "status": "operational",
+          "type": "resource"
+        },
+        {
+          "availability": 0.985,
+          "id": "res-2",
+          "name": "EU Alerting Pipeline",
+          "status": "degraded",
+          "type": "resource"
+        },
+        {
+          "id": "rep-1",
+          "startedAt": "2026-12-01T11:30:00.000Z",
+          "state": "degraded",
+          "title": "Delayed Webhook Alerts in EU",
+          "type": "report"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "cachet-incidents.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "incidents",
+      "markdown": "# incidents\n\n## Incidents\n\n| Name | Status | Updated |\n| --- | --- | --- |\n| API Gateway Latency | Investigating | 2026-11-30 15:04:05 |\n| Database Failover Test | Fixed | 2026-11-28 09:00:00 |",
+      "records": [
+        {
+          "id": "12",
+          "name": "API Gateway Latency",
+          "status": "Investigating",
+          "type": "incident",
+          "updatedAt": "2026-11-30 15:04:05"
+        },
+        {
+          "id": "11",
+          "name": "Database Failover Test",
+          "status": "Fixed",
+          "type": "incident",
+          "updatedAt": "2026-11-28 09:00:00"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "cachet-status.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "status",
+      "markdown": "# status\n\n- **Status**: Operational\n- **Message**: All systems are operational",
+      "records": [
+        {
+          "message": "All systems are operational",
+          "status": "Operational",
+          "type": "status_summary"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "components",
+      "markdown": "# components\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| App | OPERATIONAL |\n| Deno Deploy Edge | OPERATIONAL |",
+      "records": [
+        {
+          "id": "ckd4i21c60vfa07980fvl8zo7",
+          "name": "App",
+          "status": "OPERATIONAL",
+          "type": "component"
+        },
+        {
+          "description": "Global isolates",
+          "id": "ckd4i21c60vfb07981abc1234",
+          "name": "Deno Deploy Edge",
+          "status": "OPERATIONAL",
+          "type": "component"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-200-statusio-not-found",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "instatus-summary.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Deno Status",
+      "markdown": "# Deno Status\n\n- **Status**: HASISSUES\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Deno Cloud | OPERATIONAL |\n| KV Replication | DEGRADEDPERFORMANCE |\n\n## Incidents\n\n| Incident | Status | Impact | Started |\n| --- | --- | --- | --- |\n| KV Replication Lag in us-east | INVESTIGATING | MINOROUTAGE | 2026-12-01T08:45:00.000Z |",
+      "records": [
+        {
+          "description": "Managed runtime",
+          "id": "cmp-1",
+          "name": "Deno Cloud",
+          "status": "OPERATIONAL",
+          "type": "component"
+        },
+        {
+          "description": "Multi-region sync",
+          "id": "cmp-2",
+          "name": "KV Replication",
+          "status": "DEGRADEDPERFORMANCE",
+          "type": "component"
+        },
+        {
+          "id": "inc-1",
+          "impact": "MINOROUTAGE",
+          "name": "KV Replication Lag in us-east",
+          "startedAt": "2026-12-01T08:45:00.000Z",
+          "status": "INVESTIGATING",
+          "type": "incident"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "statusio-status.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "5b36dc6502d06804c08349f7 Status",
+      "publishedTime": "2026-12-01T09:15:00.000Z",
+      "markdown": "# 5b36dc6502d06804c08349f7 Status\n\n- **Overall Status**: Degraded Performance\n- **Updated**: 2026-12-01T09:15:00.000Z\n\n## Components\n\n| Component | Status |\n| --- | --- |\n| Website \u0026 API | Operational |\n| CI/CD Runners | Degraded Performance |\n\n## Incidents\n\n| Incident |\n| --- |\n| Shared Runner Queue Backlog |",
+      "records": [
+        {
+          "id": "st-web",
+          "name": "Website \u0026 API",
+          "status": "Operational",
+          "statusCode": 100,
+          "type": "component"
+        },
+        {
+          "id": "st-ci",
+          "name": "CI/CD Runners",
+          "status": "Degraded Performance",
+          "statusCode": 300,
+          "type": "component"
+        },
+        {
+          "id": "inc-gl-1",
+          "name": "Shared Runner Queue Backlog",
+          "startedAt": "2026-12-01T08:50:00.000Z",
+          "type": "incident"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  }
+]

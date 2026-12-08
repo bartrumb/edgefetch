@@ -1,0 +1,13 @@
+{
+  "adapterId": "status-page-pack",
+  "mode": "twin",
+  "inputUrl": "https://demo.cachethq.io/api/v1/incidents",
+  "expectedFetchUrl": "https://demo.cachethq.io/api/v1/incidents",
+  "mockPayload": "{\"meta\":{\"pagination\":{\"total\":2}},\"data\":[{\"id\":12,\"name\":\"API Gateway Latency\",\"human_status\":\"Investigating\",\"is_resolved\":false,\"updated_at\":\"2026-11-30 15:04:05\"},{\"id\":11,\"name\":\"Database Failover Test\",\"human_status\":\"Fixed\",\"is_resolved\":true,\"updated_at\":\"2026-11-28 09:00:00\"}]}",
+  "expectTitleIncludes": "incidents",
+  "expectMarkdownIncludes": [
+    "API Gateway Latency",
+    "Investigating",
+    "2026-11-30T15:04:05Z"
+  ]
+}

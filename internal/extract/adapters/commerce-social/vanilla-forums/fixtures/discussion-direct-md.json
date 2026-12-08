@@ -1,0 +1,14 @@
+{
+  "adapterId": "vanilla-forums",
+  "mode": "twin",
+  "inputUrl": "https://forum.polkaudio.com/api/v2/discussions/163343",
+  "expectedFetchUrl": "https://forum.polkaudio.com/api/v2/discussions/163343",
+  "mockPayload": "{\"discussionID\":163343,\"type\":\"question\",\"name\":\"Crossover Capacitor Upgrade Measurements\",\"body\":\"Measured film capacitor ESR at 1 kHz and 10 kHz across both speaker channels.\",\"format\":\"markdown\",\"category\":{\"name\":\"Vintage Speakers\"},\"insertUserName\":\"AudioTech\",\"dateInserted\":\"2026-11-19T13:00:00Z\",\"dateUpdated\":\"2026-11-20T09:30:00Z\",\"countComments\":7,\"countViews\":412,\"canonicalUrl\":\"https://forum.polkaudio.com/discussion/163343/crossover-capacitor-upgrade-measurements\"}",
+  "expectTitleIncludes": "Crossover Capacitor Upgrade Measurements",
+  "expectMarkdownIncludes": [
+    "Crossover Capacitor Upgrade Measurements",
+    "Vintage Speakers",
+    "AudioTech",
+    "Measured film capacitor ESR"
+  ]
+}

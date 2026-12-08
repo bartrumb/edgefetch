@@ -1,0 +1,14 @@
+{
+  "adapterId": "stamped-loox-junip",
+  "mode": "twin",
+  "inputUrl": "https://storefront-api.loox.io/storefront/v1/store/acme-outdoor/product-reviews",
+  "expectedFetchUrl": "https://storefront-api.loox.io/storefront/v1/store/acme-outdoor/product-reviews",
+  "mockPayload": "{\"productName\":\"Merino Base Layer\",\"averageRating\":4.75,\"pagination\":{\"total\":28},\"reviews\":[{\"id\":\"lx-101\",\"title\":\"Warm without bulk\",\"body\":\"Wore it skiing at 15F and stayed dry all day.\",\"rating\":5,\"reviewer\":{\"name\":\" Elena S. \"},\"date\":\"2026/11/20\"},{\"id\":\"lx-102\",\"title\":\"True to size\",\"text\":\"Fits cleanly under a midlayer.\",\"rating\":4.5,\"author\":\"Liam T.\",\"created_at\":\"2026-11-15T11:00:00Z\"}]}",
+  "expectTitleIncludes": "Merino Base Layer",
+  "expectMarkdownIncludes": [
+    "4.75",
+    "28",
+    "Warm without bulk",
+    "Elena S."
+  ]
+}

@@ -1,0 +1,92 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New Feature: Codes",
+      "author": "Onshape Product Team",
+      "publishedTime": "2026-11-21T17:12:28+00:00",
+      "markdown": "# New Feature: Codes\n\n- **Discussion ID**: 32195\n- **Author**: Onshape Product Team\n- **Published**: 2026-11-21T17:12:28+00:00\n- **Updated**: 2026-11-21T18:00:00+00:00\n- **Type**: discussion\n- **Comments**: 4\n- **Views**: 285\n\nFeatureScript now supports structured code identifiers across Part Studios and Assemblies.",
+      "records": [
+        {
+          "author": "Onshape Product Team",
+          "commentsCount": 4,
+          "excerpt": "FeatureScript now supports structured code identifiers across Part Studios and Assemblies.",
+          "id": "32195",
+          "publishedAt": "2026-11-21T17:12:28+00:00",
+          "title": "New Feature: Codes"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "discussion-direct-md.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Crossover Capacitor Upgrade Measurements",
+      "author": "AudioTech",
+      "publishedTime": "2026-11-19T13:00:00Z",
+      "markdown": "# Crossover Capacitor Upgrade Measurements\n\n- **Discussion ID**: 163343\n- **Author**: AudioTech\n- **Published**: 2026-11-19T13:00:00Z\n- **Updated**: 2026-11-20T09:30:00Z\n- **Category**: Vintage Speakers\n- **Type**: question\n- **Comments**: 7\n- **Views**: 412\n\nMeasured film capacitor ESR at 1 kHz and 10 kHz across both speaker channels.",
+      "records": [
+        {
+          "author": "AudioTech",
+          "commentsCount": 7,
+          "excerpt": "Measured film capacitor ESR at 1 kHz and 10 kHz across both speaker channels.",
+          "id": "163343",
+          "publishedAt": "2026-11-19T13:00:00Z",
+          "title": "Crossover Capacitor Upgrade Measurements"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "discussions-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "discussions — Discussions",
+      "markdown": "# discussions — Discussions\n\n| Discussion | Author | Replies | Published |\n| --- | --- | --- | --- |\n| New Feature: Codes | Onshape Product Team | 4 | 2026-11-21T17:12:28+00:00 |\n| Sheet Metal Bend Table Tips | CAD Engineer | 11 | 2026-11-20T10:05:00+00:00 |",
+      "records": [
+        {
+          "author": "Onshape Product Team",
+          "commentsCount": 4,
+          "id": "32195",
+          "publishedAt": "2026-11-21T17:12:28+00:00",
+          "title": "New Feature: Codes"
+        },
+        {
+          "author": "CAD Engineer",
+          "commentsCount": 11,
+          "id": "32190",
+          "publishedAt": "2026-11-20T10:05:00+00:00",
+          "title": "Sheet Metal Bend Table Tips"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

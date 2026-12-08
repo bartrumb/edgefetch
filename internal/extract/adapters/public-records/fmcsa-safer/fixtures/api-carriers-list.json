@@ -1,0 +1,40 @@
+{
+  "adapterId": "fmcsa-safer",
+  "mode": "twin",
+  "inputUrl": "https://mobile.fmcsa.dot.gov/qc/services/carriers/name/SYNTHETIC",
+  "expectedFetchUrl": "https://mobile.fmcsa.dot.gov/qc/services/carriers/name/SYNTHETIC",
+  "mockPayload": "{\"content\":[{\"carrier\":{\"dotNumber\":100201,\"legalName\":\"SYNTHETIC FREIGHT LLC\",\"allowedToOperate\":\"Y\",\"phyStreet\":\"100 MAIN ST\",\"phyState\":\"TX\",\"totalPowerUnits\":12,\"totalDrivers\":18}},{\"dotNumber\":100202,\"legalName\":\"ALPINE LOGISTICS INC\",\"statusCode\":\"A\",\"phyCity\":\"DENVER\"},{\"dotNumber\":\"BAD\",\"legalName\":\"\"}]}",
+  "expectTitleIncludes": "FMCSA Carrier Search (2 carriers)",
+  "expectMarkdownIncludes": [
+    "100201",
+    "SYNTHETIC FREIGHT LLC",
+    "100202",
+    "ALPINE LOGISTICS INC",
+    "DENVER"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-webkey",
+      "status": 404,
+      "payload": "{\"content\":\"Must provide Webkey\"}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "content-null",
+      "payload": "{\"content\":null}"
+    },
+    {
+      "name": "content-empty-array",
+      "payload": "{\"content\":[]}"
+    },
+    {
+      "name": "content-object-without-dot",
+      "payload": "{\"content\":{\"legalName\":\"NO DOT OBJECT\"}}"
+    },
+    {
+      "name": "content-all-unusable",
+      "payload": "{\"content\":[{\"dotNumber\":\"INVALID\",\"legalName\":\"\"}]}"
+    }
+  ]
+}

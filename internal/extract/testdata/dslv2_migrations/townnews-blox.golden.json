@@ -1,0 +1,96 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "District 3 gold, PIAA glory up for grabs for 4 L-L League football teams",
+      "author": "Author One",
+      "publishedTime": "2026-11-27T11:00:00-05:00",
+      "markdown": "# District 3 gold, PIAA glory up for grabs for 4 L-L League football teams\n\n- **By**: Author One\n- **Published**: 2026-11-27T11:00:00-05:00\n\nFour Lancaster-Lebanon League teams take the field this weekend for District 3 championship matchups."
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "twin-article.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Regional Transit Budget Proposal Advances",
+      "description": "County officials outlined phased bus corridor upgrades.",
+      "author": "Synthetic Reporter, Civic Desk",
+      "publishedTime": "2026-11-15T14:20:00-05:00",
+      "markdown": "# Regional Transit Budget Proposal Advances\n\n- **By**: Synthetic Reporter, Civic Desk\n- **Published**: 2026-11-15T14:20:00-05:00\n\nCounty officials outlined phased bus corridor upgrades.\n\nFull proposal text with [published schedule](https://docs.example.org/transit-plan).",
+      "links": [
+        "https://docs.example.org/transit-plan"
+      ],
+      "records": [
+        {
+          "published_date": "2026-11-15T14:20:00-05:00",
+          "title": "Regional Transit Budget Proposal Advances",
+          "uuid": "11111111-2222-3333-4444-555555555555"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "twin-article.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "twin-article.json",
+    "case": "negative:missing-title",
+    "ok": false
+  },
+  {
+    "fixture": "twin-article.json",
+    "case": "negative:empty-assets-and-no-title",
+    "ok": false
+  },
+  {
+    "fixture": "twin-assets-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "local civic updates",
+      "markdown": "# local civic updates\n\n| Title | Published |\n| --- | --- |\n| Bridge Repair Schedule | 2026-11-10T09:00:00Z |\n| Winter Weather Preparedness | - |",
+      "records": [
+        {
+          "published_date": "2026-11-10T09:00:00Z",
+          "title": "Bridge Repair Schedule",
+          "uuid": "a1"
+        },
+        {
+          "title": "Winter Weather Preparedness"
+        }
+      ],
+      "total": 4,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "twin-assets-list.json",
+    "case": "negative:http-503",
+    "ok": false
+  }
+]

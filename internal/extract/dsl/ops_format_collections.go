@@ -256,6 +256,15 @@ func FormatDateValue(raw any, spec *DateFormatSpec) string {
 		}
 		return ""
 	}
+	if ds.Output == DateOutputCommunityPassThrough {
+		if out, ok := communityPassThroughDate(strings.TrimSpace(ScalarToString(raw))); ok {
+			return capScalarOutput(out)
+		}
+		if ds.OnInvalid == "keep" {
+			return capScalarOutput(strings.TrimSpace(ScalarToString(raw)))
+		}
+		return ""
+	}
 	if ds.Output == "isoDateKeepTime" && len(ds.Layouts) == 0 {
 		s := strings.TrimSpace(ScalarToString(raw))
 		if len(s) > 10 && s[4] == '-' && s[7] == '-' {
@@ -1004,7 +1013,36 @@ func lookupPubchemTocField(obj map[string]any, targetHeading string, depth int) 
 
 // SelectPreferWhere narrows an array value to the best matching element (`#13`).
 func SelectPreferWhere(arr []any, pw *PreferWhereSpec) any {
-	if pw == nil || pw.Path == "" || pw.Equals == "" {
+	return SelectPreferWhereWithVars(arr, pw, nil)
+}
+
+var emptyNonNilConditionScope any = struct{}{}
+
+// SelectPreferWhereWithVars narrows an array value to the first element matching `pw.When` or `pw.Path == pw.Equals`,
+// falling back to `pw.FallbackEquals` or (when `pw.FallbackFirst` is set) `arr[0]`.
+func SelectPreferWhereWithVars(arr []any, pw *PreferWhereSpec, varLookup func(string) string) any {
+	if pw == nil {
+		return nil
+	}
+	if pw.When != nil {
+		for i, el := range arr {
+			if i >= MaxCollectionItems {
+				break
+			}
+			objScope := el
+			if objScope == nil {
+				objScope = emptyNonNilConditionScope
+			}
+			if evalConditionAny(*pw.When, el, objScope, varLookup, 0) {
+				return el
+			}
+		}
+		if pw.FallbackFirst && len(arr) > 0 {
+			return arr[0]
+		}
+		return nil
+	}
+	if pw.Path == "" || pw.Equals == "" {
 		return nil
 	}
 	var fallback any
@@ -1019,6 +1057,9 @@ func SelectPreferWhere(arr []any, pw *PreferWhereSpec) any {
 		if pw.FallbackEquals != "" && fv == pw.FallbackEquals && (fallback == nil || pw.FallbackLast) {
 			fallback = el
 		}
+	}
+	if fallback == nil && pw.FallbackFirst && len(arr) > 0 {
+		return arr[0]
 	}
 	return fallback
 }
@@ -1635,6 +1676,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "slugToTitle":
 			cur = SlugToTitle(ScalarToString(cur))
 
+		case "urlSlugTitle":
+			cur = EvalURLSlugTitle(ScalarToString(cur), st, opts.Sanitizer)
+
 		case "trim":
 			cur = capScalarOutput(strings.TrimSpace(ScalarToString(cur)))
 
@@ -1791,7 +1835,7 @@ func convertHTMLScalarToMarkdown(s, origURL string, opts ExecuteOptions) string 
 // (and `linksVars` over such a var), P4 `each`, and the list aggregations `count`, `sum`, `max` and `min`.
 // Every other var takes the first non-empty fan-out value.
 func varKeepsFanOutList(spec VarSpec) bool {
-	if spec.Join != "" || spec.Each != nil {
+	if spec.Join != "" || spec.Each != nil || spec.PreferWhere != nil {
 		return true
 	}
 	if len(spec.Steps) == 0 {
@@ -1826,7 +1870,7 @@ func varHasFanOutPath(spec VarSpec) bool {
 	return false
 }
 
-func formatExtractedValue(raw any, spec VarSpec, origURL string, opts ExecuteOptions) string {
+func formatExtractedValue(raw any, spec VarSpec, varLookup func(string) string, origURL string, opts ExecuteOptions) string {
 	if raw == nil {
 		return ""
 	}
@@ -1835,7 +1879,7 @@ func formatExtractedValue(raw any, spec VarSpec, origURL string, opts ExecuteOpt
 		if !isArr {
 			return ""
 		}
-		picked := SelectPreferWhere(arr, spec.PreferWhere)
+		picked := SelectPreferWhereWithVars(arr, spec.PreferWhere, varLookup)
 		if picked == nil {
 			return ""
 		}
@@ -2242,7 +2286,7 @@ func evalStage2Var(
 							entry = nil
 						}
 					}
-					val = formatExtractedValue(entry, spec, origURL, opts)
+					val = formatExtractedValue(entry, spec, varLookup, origURL, opts)
 				}
 			}
 		}
@@ -2258,7 +2302,7 @@ func evalStage2Var(
 				}
 				return got
 			}
-			return formatExtractedValue(raw, fs, origURL, opts)
+			return formatExtractedValue(raw, fs, varLookup, origURL, opts)
 		}
 		var rawSelected any
 		hasRawSelected := false

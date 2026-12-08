@@ -32,8 +32,8 @@ const (
 type DateLayout struct {
 	// Name is the `date.layouts` entry.
 	Name string
-	// EpochUnit, when set, reads a JSON number, or a string strconv.ParseFloat accepts after trimming, as a Unix
-	// time: "s", "ms", or "auto" (milliseconds when >= 1e11, else seconds). Zero, negative, NaN and Inf are invalid.
+	// EpochUnit, when set, reads a JSON number or string as a Unix time: "s", "ms", "auto" (milliseconds when >= 1e11,
+	// else seconds), or "aspNet" (`/Date(ms[±HHMM])/`). Zero, negative (except aspNet), NaN and Inf are invalid.
 	EpochUnit string
 	// GoLayouts are Go reference layouts tried in order with time.Parse on the trimmed string form of a JSON string
 	// or number (so 20240131 as a number parses as yyyymmdd).
@@ -45,12 +45,14 @@ var DateLayoutTable = []DateLayout{
 	{Name: "epoch", EpochUnit: "auto"},
 	{Name: "epochSeconds", EpochUnit: "s"},
 	{Name: "epochMillis", EpochUnit: "ms"},
+	{Name: "aspNetDate", EpochUnit: "aspNet"},
 	{Name: "rfc3339", GoLayouts: []string{time.RFC3339}},
 	{Name: "rfc1123", GoLayouts: []string{time.RFC1123Z, time.RFC1123, "Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST"}},
 	{Name: "rfc822", GoLayouts: []string{time.RFC822Z, time.RFC822}},
 	{Name: "isoDate", GoLayouts: []string{"2006-01-02"}},
 	{Name: "isoDateTimeLocal", GoLayouts: []string{"2006-01-02T15:04:05", "2006-01-02 15:04:05"}},
 	{Name: "mdy", GoLayouts: []string{"1/2/2006"}},
+	{Name: "mdyTime", GoLayouts: []string{"1/2/2006 15:04", "1/2/2006 15:04:05"}},
 	{Name: "yyyymmdd", GoLayouts: []string{"20060102"}},
 	{Name: "humanDate", GoLayouts: []string{"Jan 2, 2006", "January 2, 2006"}},
 	{Name: "dayMonthYear", GoLayouts: []string{"2 Jan 2006", "2 January 2006"}},
@@ -80,7 +82,7 @@ func ValidateDateFormatSpec(ds *DateFormatSpec) string {
 	if ds == nil {
 		return ""
 	}
-	if msg := validateISOPassThrough(ds); msg != "" {
+	if msg := validateDatePassThrough(ds); msg != "" {
 		return msg
 	}
 	if len(ds.Layouts) > 0 {
@@ -177,6 +179,16 @@ func parseDateLayouts(raw any, names []string) (time.Time, bool) {
 	for _, name := range names {
 		row := dateLayoutByName[name]
 		if row == nil {
+			continue
+		}
+		if row.EpochUnit == "aspNet" {
+			s, ok := dateLayoutString(raw)
+			if !ok {
+				continue
+			}
+			if t, ok := parseASPNetDateValue(s); ok {
+				return t.UTC(), true
+			}
 			continue
 		}
 		if row.EpochUnit != "" {

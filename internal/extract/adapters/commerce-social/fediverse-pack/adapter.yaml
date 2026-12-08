@@ -14,6 +14,129 @@ exampleUrls:
   - "https://misskey.io/notes/au4n1wud00cl0t3s"
   - "https://gehirneimer.de/m/fragdeneimer/t/1244377/Spenden-defizit"
 
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: error, op: exists }
+  variants:
+    - when:
+        condition:
+          all:
+            - { field: "@context", op: exists }
+            - { field: type, op: exists }
+      extract:
+        guard:
+          rejectWhen:
+            - { field: error, op: exists }
+          requireVars: [ hasApContent ]
+        vars:
+          apType: { paths: [ type ], steps: [ { op: plainField, maxChars: 60 } ] }
+          apName: { paths: [ name ], steps: [ { op: plainField, maxChars: 240 } ] }
+          apSum: { paths: [ summary ], steps: [ { op: plainField, maxChars: 240 } ] }
+          apNamedTitle: { coalesceVars: [ apName, apSum ] }
+          apFallbackTitle: { template: "ActivityPub {apType}" }
+          apTitle: { coalesceVars: [ apNamedTitle, apFallbackTitle ] }
+          apContent: { paths: [ content ], steps: [ { op: htmlToMd, noImages: true } ], markdownFormatted: true }
+          hasApContent: { coalesceVars: [ apNamedTitle, apContent ] }
+          pub: { paths: [ published ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: communityPassThrough } } ] }
+          attr: { paths: [ attributedTo ], steps: [ { op: plainField, maxChars: 240 } ] }
+          audience: { paths: [ audience ], steps: [ { op: plainField, maxChars: 240 } ] }
+          reqUrl: { template: "{requestUrl}" }
+          attLinks:
+            paths: [ attachment ]
+            pathTypes: [ array ]
+            join: "\n"
+            each:
+              paths: [ href ]
+              steps: [ { op: resolveUrl } ]
+          attLines:
+            paths: [ attachment ]
+            pathTypes: [ array ]
+            join: "\n"
+            each:
+              template: "- **Attachment**: {u}"
+              whenVars: [ u ]
+            eachVars:
+              u: { paths: [ href ], steps: [ { op: resolveUrl } ] }
+          bPlat: { template: "- **Platform**: Fediverse ActivityPub ({apType})" }
+          bAttr: { template: "- **Attributed To**: {attr}", whenVars: [ attr ] }
+          bAud: { template: "- **Audience**: {audience}", whenVars: [ audience ] }
+          bPub: { template: "- **Published**: {pub}", whenVars: [ pub ] }
+          bSrc: { template: "- **Source**: {reqUrl}", whenVars: [ reqUrl ] }
+          apBullets:
+            steps:
+              - op: joinNonEmpty
+                sep: "\n"
+                values: [ "{bPlat}", "{bAttr}", "{bAud}", "{bPub}", "{attLines}", "{bSrc}" ]
+            markdownFormatted: true
+        emit:
+          titleTemplate: "{apTitle}"
+          authorVar: attr
+          publishedTimeVar: pub
+          introVar: apBullets
+          bodyVar: apContent
+          linksVars: [ attLinks ]
+          keepEmptyRecordFields: true
+          recordFields: { type: "{apType}", title: "{apTitle}", published: "{pub}" }
+
+    - when: { probeContains: [ "{" ] }
+      extract:
+        guard:
+          rejectWhen:
+            - { field: error, op: exists }
+          requireWhen:
+            - { field: user, fieldTypes: [ object ], op: exists }
+          requireVars: [ noteId, hasNoteBody ]
+        vars:
+          noteId: { paths: [ id ], steps: [ { op: plainField, maxChars: 40 } ] }
+          username: { paths: [ user.username ], steps: [ { op: plainField, maxChars: 80 } ] }
+          uName: { paths: [ user.name ], steps: [ { op: plainField, maxChars: 100 } ] }
+          displayName: { coalesceVars: [ uName, username ] }
+          uHost: { paths: [ user.host ], steps: [ { op: plainField, maxChars: 120 } ] }
+          urlHost:
+            template: "{requestUrl}"
+            steps:
+              - { op: regex, mode: capture, pattern: '^https?://([^/:?#]+)', group: 1 }
+              - { op: case, case: lower }
+          paramHost: { template: "{host}" }
+          effHost: { coalesceVars: [ uHost, urlHost, paramHost ] }
+          handleWithHost: { template: "@{username}@{effHost}", whenVars: [ effHost ] }
+          handleBare: { template: "@{username}" }
+          handle: { coalesceVars: [ handleWithHost, handleBare ] }
+          createdAt: { paths: [ createdAt ], steps: [ { op: plainField, maxChars: 64 }, { op: formatDate, date: { output: communityPassThrough } } ] }
+          vis: { paths: [ visibility ], steps: [ { op: plainField, maxChars: 32 } ] }
+          cw: { paths: [ cw ], steps: [ { op: plainField, maxChars: 200 } ] }
+          rc: { paths: [ reactionCount ], steps: [ { op: plainField, maxChars: 20 } ] }
+          reqUrl: { template: "{requestUrl}" }
+          noteText: { paths: [ text ], steps: [ { op: trim } ], markdownFormatted: true }
+          renoteRaw: { paths: [ renote.text ], steps: [ { op: trim } ], markdownFormatted: true }
+          renoteOnly:
+            template: "{renoteRaw}"
+            whenVars: [ renoteRaw ]
+            steps: [ { op: when, when: { var: noteText, op: truthy }, then: "", else: "{renoteRaw}" } ]
+            markdownFormatted: true
+          hasNoteBody: { coalesceVars: [ noteText, renoteOnly, cw ] }
+        emit:
+          titleTemplate: "{displayName} ({handle})"
+          authorVar: handle
+          publishedTimeVar: createdAt
+          bullets:
+            - { label: Platform, template: Misskey }
+            - { label: Author, template: "{handle}" }
+            - { label: Created, template: "{createdAt}", whenVar: createdAt }
+            - { label: Visibility, template: "{vis}", whenVar: vis }
+            - { label: Content Warning, template: "{cw}", whenVar: cw }
+            - { label: Reactions, template: "{rc}", whenVar: rc }
+            - { label: Source, template: "{reqUrl}", whenVar: reqUrl }
+          sections:
+            - { textVar: noteText, whenVar: noteText }
+            - { heading: Renote, textVar: renoteOnly, unlessVar: noteText, whenVar: renoteOnly }
+          keepEmptyRecordFields: true
+          recordFields: { noteId: "{noteId}", author: "{handle}", createdAt: "{createdAt}" }
+
 routes:
   - match:
       exactSegments: true
@@ -31,8 +154,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/fediverse_pack_json
-    justification: "Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]."
   - match:
       exactSegments: true
       pathSegments:
@@ -46,8 +167,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/fediverse_pack_json
-    justification: "Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]."
   - match:
       exactSegments: false
       pathSegments:
@@ -66,8 +185,6 @@ routes:
       kind: json
       accept: application/activity+json
       maxBytes: 1048576
-    uses: legacy/fediverse_pack_json
-    justification: "Multi-protocol Mastodon/Misskey formatter where route[1] (/api/notes/show) requires HTTP POST JSON body and lacks live fixtures on routes[1..2]."
 
 htmlRoutes:
   - id: fediverse-pack

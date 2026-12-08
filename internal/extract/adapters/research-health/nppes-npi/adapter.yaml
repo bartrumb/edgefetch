@@ -9,6 +9,337 @@ auth_mode: pub
 exampleUrls:
   - https://npiregistry.cms.hhs.gov/api/?version=2.1&number=1003000126
   - https://npiregistry.cms.hhs.gov/provider-view/1003000126
+
+# DSL v2 batch 25 (P35): was legacy/nppes_npi_json on both NPI v2.1 API routes. `provs` keeps up to 25 results with a
+# 10-digit NPI (`number`); `preferWhere` with `when` + `fallbackFirst` selects the primary taxonomy (`primary: true`
+# bool, else index 0) and practice location address (`address_purpose == LOCATION`, else index 0). One kept provider
+# renders the detail bullets and `publishedTime`; two or more render the Providers table.
+dsl: 2
+dslV2:
+  source: { kind: json }
+  guard:
+    rejectWhen:
+      - any:
+          - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - any:
+          - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: Errors, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: Errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - any:
+          - { field: error_code, op: gte, num: 400 }
+          - { field: statusCode, op: gte, num: 400 }
+          - { field: status_code, op: gte, num: 400 }
+          - { field: HTTP_status_code, op: gte, num: 400 }
+          - { field: status-code, op: gte, num: 400 }
+          - { field: status, op: gte, num: 400 }
+          - { field: code, op: gte, num: 400 }
+          - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+          - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+          - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+      - any:
+          - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS][sS][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+          - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+          - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+    requireVars: [ hasProv ]
+  collections:
+    provs:
+      arrayPath: results
+      limit: 25
+      filter:
+        all:
+          - field: number
+            op: matches
+            value: '^[\t\n\v\f\r \x{85}\x{A0}]*\d{10}[\t\n\v\f\r \x{85}\x{A0}]*$'
+            fieldTypes: [ string, number ]
+  vars:
+    n: { paths: [ provs ], pathTypes: [ array ], steps: [ { op: count } ] }
+    hasProv: { template: "1", steps: [ { op: when, when: { var: n, op: gte, num: 1 } } ] }
+    isSingle: { template: "1", steps: [ { op: when, when: { var: n, op: equals, value: "1" } } ] }
+    resLen: { lenOf: results }
+    rawRC:
+      paths: [ result_count ]
+      pathTypes: [ string, number ]
+      format: raw_scalar
+      steps:
+        - { op: trim }
+        - { op: regex, mode: replace, pattern: ',', to: "" }
+        - { op: regex, mode: replace, pattern: '^\$', to: "" }
+        - { op: toInt, mode: truncate }
+    totalCount:
+      steps:
+        - { op: math, fn: max, args: [ "{resLen}", "{rawRC}" ] }
+        - { op: toInt, mode: truncate }
+    # Single-provider detail vars (provs[0]).
+    npi1: { paths: [ "provs[0].number" ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim } ] }
+    et1: { paths: [ "provs[0].enumeration_type" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 24 } ] }
+    org1: { paths: [ "provs[0].basic.organization_name" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
+    fn1: { paths: [ "provs[0].basic.first_name" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
+    mn1: { paths: [ "provs[0].basic.middle_name" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
+    ln1: { paths: [ "provs[0].basic.last_name" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
+    cr1: { paths: [ "provs[0].basic.credential" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 40 } ] }
+    pn1: { steps: [ { op: joinNonEmpty, sep: " ", values: [ "{fn1}", "{mn1}", "{ln1}" ] } ] }
+    pnCred1: { template: "{pn1}, {cr1}", whenVars: [ pn1, cr1 ] }
+    person1: { coalesceVars: [ pnCred1, pn1 ] }
+    npiFb1: { template: "NPI {npi1}" }
+    name1: { coalesceVars: [ org1, person1, npiFb1 ] }
+    st1: { paths: [ "provs[0].basic.status" ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ] }
+    ed1:
+      paths: [ "provs[0].basic.enumeration_date" ]
+      pathTypes: [ string, number, bool ]
+      format: raw_scalar
+      steps:
+        - { op: plainField, maxChars: 64 }
+        - { op: regex, mode: replace, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?.*$)', to: "$1" }
+        - { op: formatDate, date: { output: isoDate, layouts: [ isoDate, mdy, yyyymmdd, humanDate, rfc3339 ] } }
+    lu1:
+      paths: [ "provs[0].basic.last_updated" ]
+      pathTypes: [ string, number, bool ]
+      format: raw_scalar
+      steps:
+        - { op: plainField, maxChars: 64 }
+        - { op: regex, mode: replace, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?.*$)', to: "$1" }
+        - { op: formatDate, date: { output: isoDate, layouts: [ isoDate, mdy, yyyymmdd, humanDate, rfc3339 ] } }
+    tc1:
+      paths: [ "provs[0].taxonomies" ]
+      pathTypes: [ array ]
+      preferWhere:
+        when: { field: primary, fieldTypes: [ bool ], op: truthy }
+        fallbackFirst: true
+      subField: code
+      steps: [ { op: plainField, maxChars: 32 } ]
+    sp1:
+      paths: [ "provs[0].taxonomies" ]
+      pathTypes: [ array ]
+      preferWhere:
+        when: { field: primary, fieldTypes: [ bool ], op: truthy }
+        fallbackFirst: true
+      subField: desc
+      steps: [ { op: plainField, maxChars: 160 } ]
+    lic1:
+      paths: [ "provs[0].taxonomies" ]
+      pathTypes: [ array ]
+      preferWhere:
+        when: { field: primary, fieldTypes: [ bool ], op: truthy }
+        fallbackFirst: true
+      subField: license
+      steps: [ { op: plainField, maxChars: 64 } ]
+    a1_1:
+      paths: [ "provs[0].addresses" ]
+      pathTypes: [ array ]
+      preferWhere:
+        when: { field: address_purpose, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}]*location[\t\n\v\f\r \x{85}\x{A0}]*$', ignoreCase: true, fieldTypes: [ string ] }
+        fallbackFirst: true
+      subField: address_1
+      steps: [ { op: plainField, maxChars: 120 } ]
+    city1:
+      paths: [ "provs[0].addresses" ]
+      pathTypes: [ array ]
+      preferWhere:
+        when: { field: address_purpose, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}]*location[\t\n\v\f\r \x{85}\x{A0}]*$', ignoreCase: true, fieldTypes: [ string ] }
+        fallbackFirst: true
+      subField: city
+      steps: [ { op: plainField, maxChars: 80 } ]
+    state1:
+      paths: [ "provs[0].addresses" ]
+      pathTypes: [ array ]
+      preferWhere:
+        when: { field: address_purpose, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}]*location[\t\n\v\f\r \x{85}\x{A0}]*$', ignoreCase: true, fieldTypes: [ string ] }
+        fallbackFirst: true
+      subField: state
+      steps: [ { op: plainField, maxChars: 16 } ]
+    zip1:
+      paths: [ "provs[0].addresses" ]
+      pathTypes: [ array ]
+      preferWhere:
+        when: { field: address_purpose, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}]*location[\t\n\v\f\r \x{85}\x{A0}]*$', ignoreCase: true, fieldTypes: [ string ] }
+        fallbackFirst: true
+      subField: postal_code
+      steps: [ { op: plainField, maxChars: 16 } ]
+    cs1: { steps: [ { op: joinNonEmpty, sep: ", ", values: [ "{city1}", "{state1}" ] } ] }
+    addr1: { steps: [ { op: joinNonEmpty, sep: ", ", values: [ "{a1_1}", "{cs1}", "{zip1}" ] } ] }
+    url1: { template: "https://npiregistry.cms.hhs.gov/provider-view/{npi1}" }
+    tSingle: { template: "{name1} (NPI {npi1})", whenVars: [ isSingle ] }
+    tMulti: { template: "NPPES NPI Registry ({totalCount} providers)" }
+    title: { coalesceVars: [ tSingle, tMulti ] }
+    bNpi: { template: "`{npi1}`", whenVars: [ isSingle ], markdownFormatted: true }
+    bEt: { template: "{et1}", whenVars: [ isSingle, et1 ], markdownFormatted: true }
+    bSt: { template: "{st1}", whenVars: [ isSingle, st1 ], markdownFormatted: true }
+    taxBoth1: { template: "{sp1} (`{tc1}`)", whenVars: [ isSingle, sp1, tc1 ], markdownFormatted: true }
+    taxSpOnly1: { template: "{sp1}", whenVars: [ isSingle, sp1 ], markdownFormatted: true }
+    bTax: { coalesceVars: [ taxBoth1, taxSpOnly1 ], markdownFormatted: true }
+    bLic: { template: "`{lic1}`", whenVars: [ isSingle, lic1 ], markdownFormatted: true }
+    bAddr: { template: "{addr1}", whenVars: [ isSingle, addr1 ], markdownFormatted: true }
+    bEd: { template: "{ed1}", whenVars: [ isSingle, ed1 ] }
+    bLu: { template: "{lu1}", whenVars: [ isSingle, lu1 ] }
+    bUrl: { template: "{url1}", whenVars: [ isSingle ] }
+  emit:
+    titleTemplate: "{title}"
+    publishedTimeVar: bLu
+    bullets:
+      - { label: Providers, template: "{n} returned of {totalCount}", unlessVar: isSingle }
+      - { label: NPI, template: "{bNpi}", whenVar: bNpi }
+      - { label: Entity Type, template: "{bEt}", whenVar: bEt }
+      - { label: Status, template: "{bSt}", whenVar: bSt }
+      - { label: Primary Taxonomy, template: "{bTax}", whenVar: bTax }
+      - { label: License, template: "{bLic}", whenVar: bLic }
+      - { label: Practice Address, template: "{bAddr}", whenVar: bAddr }
+      - { label: Enumeration Date, template: "{bEd}", whenVar: bEd }
+      - { label: Last Updated, template: "{bLu}", whenVar: bLu }
+    linksVars: [ bUrl ]
+    sections:
+      - heading: Providers
+        arrayPath: provs
+        unlessVar: isSingle
+        limit: 25
+        itemVars:
+          npi: { paths: [ number ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim } ], markdownFormatted: true }
+          et: { paths: [ enumeration_type ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 24 } ], markdownFormatted: true }
+          org: { paths: [ basic.organization_name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 200 } ] }
+          fn: { paths: [ basic.first_name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
+          mn: { paths: [ basic.middle_name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
+          ln: { paths: [ basic.last_name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 80 } ] }
+          cr: { paths: [ basic.credential ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 40 } ] }
+          pn: { steps: [ { op: joinNonEmpty, sep: " ", values: [ "{fn}", "{mn}", "{ln}" ] } ] }
+          pnCred: { template: "{pn}, {cr}", whenVars: [ pn, cr ] }
+          person: { coalesceVars: [ pnCred, pn ] }
+          npiFb: { template: "NPI {npi}" }
+          name: { coalesceVars: [ org, person, npiFb ], markdownFormatted: true }
+          st: { paths: [ basic.status ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 16 } ] }
+          ed:
+            paths: [ basic.enumeration_date ]
+            pathTypes: [ string, number, bool ]
+            format: raw_scalar
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: regex, mode: replace, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?.*$)', to: "$1" }
+              - { op: formatDate, date: { output: isoDate, layouts: [ isoDate, mdy, yyyymmdd, humanDate, rfc3339 ] } }
+          lu:
+            paths: [ basic.last_updated ]
+            pathTypes: [ string, number, bool ]
+            format: raw_scalar
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: regex, mode: replace, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?.*$)', to: "$1" }
+              - { op: formatDate, date: { output: isoDate, layouts: [ isoDate, mdy, yyyymmdd, humanDate, rfc3339 ] } }
+          tc:
+            paths: [ taxonomies ]
+            pathTypes: [ array ]
+            preferWhere:
+              when: { field: primary, fieldTypes: [ bool ], op: truthy }
+              fallbackFirst: true
+            subField: code
+            steps: [ { op: plainField, maxChars: 32 } ]
+            markdownFormatted: true
+          sp:
+            paths: [ taxonomies ]
+            pathTypes: [ array ]
+            preferWhere:
+              when: { field: primary, fieldTypes: [ bool ], op: truthy }
+              fallbackFirst: true
+            subField: desc
+            steps: [ { op: plainField, maxChars: 160 } ]
+            markdownFormatted: true
+          lic:
+            paths: [ taxonomies ]
+            pathTypes: [ array ]
+            preferWhere:
+              when: { field: primary, fieldTypes: [ bool ], op: truthy }
+              fallbackFirst: true
+            subField: license
+            steps: [ { op: plainField, maxChars: 64 } ]
+          a1:
+            paths: [ addresses ]
+            pathTypes: [ array ]
+            preferWhere:
+              when: { field: address_purpose, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}]*location[\t\n\v\f\r \x{85}\x{A0}]*$', ignoreCase: true, fieldTypes: [ string ] }
+              fallbackFirst: true
+            subField: address_1
+            steps: [ { op: plainField, maxChars: 120 } ]
+          city:
+            paths: [ addresses ]
+            pathTypes: [ array ]
+            preferWhere:
+              when: { field: address_purpose, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}]*location[\t\n\v\f\r \x{85}\x{A0}]*$', ignoreCase: true, fieldTypes: [ string ] }
+              fallbackFirst: true
+            subField: city
+            steps: [ { op: plainField, maxChars: 80 } ]
+          state:
+            paths: [ addresses ]
+            pathTypes: [ array ]
+            preferWhere:
+              when: { field: address_purpose, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}]*location[\t\n\v\f\r \x{85}\x{A0}]*$', ignoreCase: true, fieldTypes: [ string ] }
+              fallbackFirst: true
+            subField: state
+            steps: [ { op: plainField, maxChars: 16 } ]
+          zip:
+            paths: [ addresses ]
+            pathTypes: [ array ]
+            preferWhere:
+              when: { field: address_purpose, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}]*location[\t\n\v\f\r \x{85}\x{A0}]*$', ignoreCase: true, fieldTypes: [ string ] }
+              fallbackFirst: true
+            subField: postal_code
+            steps: [ { op: plainField, maxChars: 16 } ]
+          cs: { steps: [ { op: joinNonEmpty, sep: ", ", values: [ "{city}", "{state}" ] } ], markdownFormatted: true }
+          addr: { steps: [ { op: joinNonEmpty, sep: ", ", values: [ "{a1}", "{cs}", "{zip}" ] } ] }
+          url: { template: "https://npiregistry.cms.hhs.gov/provider-view/{npi}" }
+          cType: { coalesceVars: [ et ], default: "-", markdownFormatted: true }
+          cSpec: { coalesceVars: [ sp, tc ], default: "-", markdownFormatted: true }
+          cLoc: { coalesceVars: [ cs ], default: "-", markdownFormatted: true }
+        columns:
+          - { header: NPI, template: "{npi}" }
+          - { header: Name, template: "{name}" }
+          - { header: Type, template: "{cType}" }
+          - { header: Specialty, template: "{cSpec}" }
+          - { header: Location, template: "{cLoc}" }
+        collectLinkVars: [ url ]
+        recordFields:
+          source: nppes-npi
+          npi: "{npi}"
+          name: "{name}"
+          url: "{url}"
+          enumerationType: "{et}"
+          status: "{st}"
+          enumerationDate: "{ed}"
+          lastUpdated: "{lu}"
+          taxonomyCode: "{tc}"
+          specialty: "{sp}"
+          license: "{lic}"
+          address: "{addr}"
+    recordFields:
+      source: nppes-npi
+      npi: "{npi1}"
+      name: "{name1}"
+      url: "{url1}"
+      enumerationType: "{et1}"
+      status: "{st1}"
+      enumerationDate: "{ed1}"
+      lastUpdated: "{lu1}"
+      taxonomyCode: "{tc1}"
+      specialty: "{sp1}"
+      license: "{lic1}"
+      address: "{addr1}"
+    pagination: { totalVar: totalCount, returnedVar: n, cursorMode: offset }
+
 routes:
   - match:
       pathEquals:
@@ -21,8 +352,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/nppes_npi_json
-    justification: "Held on Go: NPPES NPI Registry JSON/HTML provider taxonomy formatter with unfixtured HTML fallback."
   - match:
       exactSegments: true
       pathSegments:
@@ -36,8 +365,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/nppes_npi_json
-    justification: "Held on Go: NPPES NPI Registry JSON/HTML provider taxonomy formatter with unfixtured HTML fallback."
 htmlRoutes:
   - id: nppes-npi
     match:

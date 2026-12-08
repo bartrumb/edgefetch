@@ -1,0 +1,36 @@
+{
+  "adapterId": "usgs-water",
+  "mode": "twin",
+  "inputUrl": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?f=json",
+  "expectedFetchUrl": "https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items?f=json",
+  "mockPayload": "{\"type\":\"FeatureCollection\",\"numberMatched\":120,\"features\":[{\"type\":\"Feature\",\"id\":\"USGS-01646500\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[-77.1276,38.9498]},\"properties\":{\"monitoring_location_name\":\"POTOMAC RIVER NEAR WASH, DC\",\"agency_code\":\"USGS\",\"state_name\":\"Maryland\",\"county_name\":\"Montgomery County\",\"site_type\":\"Stream\",\"hydrologic_unit_code\":\"02070008\"}},{\"type\":\"Feature\",\"geometry\":{\"type\":\"Point\",\"coordinates\":[-999,999]},\"properties\":{\"id\":\"USGS-09380000\",\"name\":\"COLORADO RIVER AT LEES FERRY, AZ\",\"state_name\":\"Arizona\"}},{\"type\":\"Feature\",\"properties\":{\"agency_code\":\"SKIP\"}}]}",
+  "expectTitleIncludes": "USGS Water Monitoring Locations",
+  "expectMarkdownIncludes": [
+    "2 of 120 monitoring locations",
+    "USGS-01646500",
+    "POTOMAC RIVER NEAR WASH, DC",
+    "USGS-09380000",
+    "COLORADO RIVER AT LEES FERRY, AZ"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"NotFound\",\"description\":\"Collection not found\"}"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-features",
+      "payload": "{\"type\":\"FeatureCollection\",\"features\":[]}"
+    },
+    {
+      "name": "unnamed-features-only",
+      "payload": "{\"type\":\"FeatureCollection\",\"features\":[{\"properties\":{\"agency_code\":\"USGS\"}}]}"
+    },
+    {
+      "name": "error-code-envelope",
+      "payload": "{\"errorCode\":\"400\",\"features\":[{\"id\":\"USGS-1\",\"properties\":{\"name\":\"Should Reject\"}}]}"
+    }
+  ]
+}

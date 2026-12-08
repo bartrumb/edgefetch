@@ -1,0 +1,20 @@
+{
+  "adapterId": "fmcsa-safer",
+  "mode": "twin",
+  "inputUrl": "https://mobile.fmcsa.dot.gov/qc/services/carriers/88123",
+  "expectedFetchUrl": "https://mobile.fmcsa.dot.gov/qc/services/carriers/88123",
+  "mockPayload": "{\"content\":{\"dotNumber\":88123,\"legalName\":\"\",\"statusCode\":\"I\",\"totalPowerUnits\":0,\"totalDrivers\":2}}",
+  "expectTitleIncludes": "USDOT 88123",
+  "expectMarkdownIncludes": [
+    "88123",
+    "**Power Units**: 0",
+    "**Drivers**: 2"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-503",
+      "status": 503,
+      "payload": "<html><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

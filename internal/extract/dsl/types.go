@@ -517,11 +517,16 @@ type FindLangSpec struct {
 }
 
 // PreferWhereSpec narrows an array value to the preferred matching element.
+//
+// Matches either `When` (a P3 ConditionSpec evaluated against each element) or `Path` == `Equals`.
+// When no element matches, `FallbackEquals` (with `Path`) or `FallbackFirst` (element 0) supplies the fallback.
 type PreferWhereSpec struct {
-	Path           string `json:"path"`
-	Equals         string `json:"equals"`
-	FallbackEquals string `json:"fallbackEquals,omitempty"`
-	FallbackLast   bool   `json:"fallbackLast,omitempty"`
+	Path           string         `json:"path,omitempty"`
+	Equals         string         `json:"equals,omitempty"`
+	When           *ConditionSpec `json:"when,omitempty"`
+	FallbackEquals string         `json:"fallbackEquals,omitempty"`
+	FallbackLast   bool           `json:"fallbackLast,omitempty"`
+	FallbackFirst  bool           `json:"fallbackFirst,omitempty"`
 }
 
 // RegexExtractSpec runs a bounded RE2 linear regex capture on HTML or clean text.
@@ -651,7 +656,7 @@ type StepSpec struct {
 	// Op is one of:
 	//   "parseJson", "path", "resolveUrl",
 	//   "split", "join", "replaceLiteral", "trimPrefix", "trimSuffix", "stripFrontmatter",
-	//   "truncate", "case", "slugToTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
+	//   "truncate", "case", "slugToTitle", "urlSlugTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
 	//   "coalesce", "lookup", "when", "boolMap",
 	//   "formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 	//   "count", "sum",
@@ -872,11 +877,13 @@ type CollectionPipelineSpec struct {
 //     (`{"2024-01": [...], ...}`), walked in sorted key order, and each child row gets the map key in `KeyField`.
 //
 // Each child row is a shallow copy of the child object plus `ParentFields` (output key -> parent dot-path),
-// which are written last and therefore win over same-named child keys.
+// which are written last and therefore win over same-named child keys. With `KeepParent`, a parent row that
+// yields zero child rows is kept as a shallow copy of itself (plus `ParentFields`) instead of being dropped.
 type UnnestSpec struct {
 	ChildPath    string            `json:"childPath"`
 	ParentFields map[string]string `json:"parentFields,omitempty"`
 	KeyField     string            `json:"keyField,omitempty"`
+	KeepParent   bool              `json:"keepParent,omitempty"`
 }
 
 // FilterSpec filters array elements in O(n) bounded time (`#13`).

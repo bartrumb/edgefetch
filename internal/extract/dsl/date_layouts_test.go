@@ -73,7 +73,7 @@ func TestDateLayoutTableRowsAreData(t *testing.T) {
 		seen[row.Name] = true
 		switch {
 		case row.EpochUnit != "" && len(row.GoLayouts) == 0:
-			if row.EpochUnit != "auto" && row.EpochUnit != "s" && row.EpochUnit != "ms" {
+			if row.EpochUnit != "auto" && row.EpochUnit != "s" && row.EpochUnit != "ms" && row.EpochUnit != "aspNet" {
 				t.Fatalf("row %s: epoch unit %q", row.Name, row.EpochUnit)
 			}
 		case row.EpochUnit == "" && len(row.GoLayouts) > 0:

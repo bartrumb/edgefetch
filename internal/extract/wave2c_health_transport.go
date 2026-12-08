@@ -42,7 +42,6 @@ var (
 		ExtraErrorKeys:       []string{"Errors"},
 	}
 	wave2cHTFinalizeOpts    = waveFinalizeOpts{SanitizeScrapedMD: true, PublishedMeta: true}
-	wave2cHTRxNPI           = newLazyRegexp(`^\d{10}$`)
 	wave2cHTRxVIN           = newLazyRegexp(`^[A-HJ-NPR-Z0-9]{17}$`)
 	wave2cHTRxUSDOT         = newLazyRegexp(`^\d{1,12}$`)
 	wave2cHTRxYearPrefix    = newLazyRegexp(`^(19\d{2}|20\d{2})\b`)
@@ -132,6 +131,12 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 	case "transitland_json":
 		// transitland-gtfs: the REST API route (first dslV2 route) comes before the www feed-page route (DSL v2 batch 24).
 		return formatAdapterDSLV2CompanionJSON("transitland-gtfs", []byte(trimmed), origURL)
+	case "fmcsa_safer_json":
+		// DSL v2 batch 25: both QCMobile routes inherit the fmcsa-safer top-level dslV2 spec (P35).
+		return formatAdapterDSLV2CompanionJSON("fmcsa-safer", []byte(trimmed), origURL)
+	case "nppes_npi_json":
+		// DSL v2 batch 25: both NPI v2.1 API routes inherit the nppes-npi top-level dslV2 spec (P35).
+		return formatAdapterDSLV2CompanionJSON("nppes-npi", []byte(trimmed), origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
@@ -140,14 +145,10 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "nppes_npi_json":
-		doc, handled = wave2cHTFormatNPPESJSON(parsed, origURL)
 	case "rxnorm_json":
 		doc, handled = wave2cHTFormatRxNormJSON(parsed, origURL)
 	case "cdc_healthdata_json":
 		doc, handled = wave2cHTFormatSocrataHealthTransportJSON(parsed, "cdc-wonder-healthdata", "CDC / HealthData.gov", origURL)
-	case "fmcsa_safer_json":
-		doc, handled = wave2cHTFormatFMCSASaferJSON(parsed, origURL)
 	case "bts_transtats_json":
 		doc, handled = wave2cHTFormatSocrataHealthTransportJSON(parsed, "bts-transtats", "BTS Open Data", origURL)
 	case "fueleconomy_json":
@@ -370,14 +371,6 @@ func wave2cHTNormalizeDate(raw string) string {
 	return ""
 }
 
-func wave2cHTValidateNPI(raw string) string {
-	s := strings.TrimSpace(raw)
-	if wave2cHTRxNPI.MatchString(s) {
-		return s
-	}
-	return ""
-}
-
 func wave2cHTValidateVIN(raw string) string {
 	s := strings.ToUpper(strings.TrimSpace(raw))
 	if wave2cHTRxVIN.MatchString(s) {
@@ -419,248 +412,6 @@ func wave2cHTExtractQueryParam(rawURL string, keys ...string) string {
 		}
 	}
 	return ""
-}
-
-// ── #95 NPPES NPI Registry JSON ──────────────────────────────────────────────────────────────────
-
-func wave2cHTFormatNPPESJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
-		return nil, false
-	}
-	resArr, okRes := obj["results"].([]any)
-	if !okRes || len(resArr) == 0 {
-		return nil, false
-	}
-	totalCount := len(resArr)
-	if rc, okRC := wave2cHTParseFloat(obj["result_count"]); okRC && int(rc) > totalCount {
-		totalCount = int(rc)
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, item := range resArr {
-		if len(recs) >= wave2cHTMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		npi := wave2cHTValidateNPI(jsonScalarToString(m["number"]))
-		if npi == "" {
-			continue
-		}
-		enumType := wave2cHTPlain(m["enumeration_type"], 24)
-		basic, _ := m["basic"].(map[string]any)
-		name := ""
-		status := ""
-		enumDate := ""
-		lastUpdated := ""
-		credential := ""
-		if basic != nil {
-			orgName := wave2cHTPlain(basic["organization_name"], 200)
-			if orgName != "" {
-				name = orgName
-			} else {
-				first := wave2cHTPlain(basic["first_name"], 80)
-				mid := wave2cHTPlain(basic["middle_name"], 80)
-				last := wave2cHTPlain(basic["last_name"], 80)
-				credential = wave2cHTPlain(basic["credential"], 40)
-				parts := make([]string, 0, 3)
-				if first != "" {
-					parts = append(parts, first)
-				}
-				if mid != "" {
-					parts = append(parts, mid)
-				}
-				if last != "" {
-					parts = append(parts, last)
-				}
-				name = strings.Join(parts, " ")
-				if name != "" && credential != "" {
-					name += ", " + credential
-				}
-			}
-			status = wave2cHTPlain(basic["status"], 16)
-			enumDate = wave2cHTNormalizeDate(jsonScalarToString(basic["enumeration_date"]))
-			lastUpdated = wave2cHTNormalizeDate(jsonScalarToString(basic["last_updated"]))
-		}
-		if name == "" {
-			name = "NPI " + npi
-		}
-
-		// Primary taxonomy
-		taxCode := ""
-		taxDesc := ""
-		taxLicense := ""
-		if taxes, okT := m["taxonomies"].([]any); okT {
-			for idx, tItem := range taxes {
-				tm, okTM := tItem.(map[string]any)
-				if !okTM {
-					continue
-				}
-				isPrimary, _ := tm["primary"].(bool)
-				if idx == 0 || isPrimary {
-					taxCode = wave2cHTPlain(tm["code"], 32)
-					taxDesc = wave2cHTPlain(tm["desc"], 160)
-					taxLicense = wave2cHTPlain(tm["license"], 64)
-					if isPrimary {
-						break
-					}
-				}
-			}
-		}
-
-		// Primary practice location address
-		cityState := ""
-		fullAddr := ""
-		if addrs, okA := m["addresses"].([]any); okA {
-			for idx, aItem := range addrs {
-				am, okAM := aItem.(map[string]any)
-				if !okAM {
-					continue
-				}
-				purpose := strings.ToUpper(wave2cHTPlain(am["address_purpose"], 32))
-				if idx == 0 || purpose == "LOCATION" {
-					a1 := wave2cHTPlain(am["address_1"], 120)
-					city := wave2cHTPlain(am["city"], 80)
-					st := wave2cHTPlain(am["state"], 16)
-					zip := wave2cHTPlain(am["postal_code"], 16)
-					if city != "" && st != "" {
-						cityState = city + ", " + st
-					} else {
-						cityState = wave2cHTFirstNonEmpty(city, st)
-					}
-					var addrParts []string
-					if a1 != "" {
-						addrParts = append(addrParts, a1)
-					}
-					if cityState != "" {
-						addrParts = append(addrParts, cityState)
-					}
-					if zip != "" {
-						addrParts = append(addrParts, zip)
-					}
-					fullAddr = strings.Join(addrParts, ", ")
-					if purpose == "LOCATION" {
-						break
-					}
-				}
-			}
-		}
-
-		provURL := "https://npiregistry.cms.hhs.gov/provider-view/" + npi
-		if !seenLinks[provURL] {
-			seenLinks[provURL] = true
-			links = append(links, provURL)
-		}
-
-		rec := map[string]any{
-			"source": "nppes-npi",
-			"npi":    npi,
-			"name":   name,
-			"url":    provURL,
-		}
-		if enumType != "" {
-			rec["enumerationType"] = enumType
-		}
-		if status != "" {
-			rec["status"] = status
-		}
-		if enumDate != "" {
-			rec["enumerationDate"] = enumDate
-		}
-		if lastUpdated != "" {
-			rec["lastUpdated"] = lastUpdated
-		}
-		if taxCode != "" {
-			rec["taxonomyCode"] = taxCode
-		}
-		if taxDesc != "" {
-			rec["specialty"] = taxDesc
-		}
-		if taxLicense != "" {
-			rec["license"] = taxLicense
-		}
-		if fullAddr != "" {
-			rec["address"] = fullAddr
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{npi, name, enumType, wave2cHTFirstNonEmpty(taxDesc, taxCode, "-"), wave2cHTFirstNonEmpty(cityState, "-")})
-	}
-
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := fmt.Sprintf("NPPES NPI Registry (%d providers)", totalCount)
-	pubTime := ""
-	var blocks []string
-	if len(recs) == 1 {
-		r0 := recs[0]
-		n0, _ := r0["name"].(string)
-		npi0, _ := r0["npi"].(string)
-		title = fmt.Sprintf("%s (NPI %s)", n0, npi0)
-		pubTime, _ = r0["lastUpdated"].(string)
-		var bullets []string
-		bullets = append(bullets, "- **NPI**: `"+npi0+"`")
-		if et, _ := r0["enumerationType"].(string); et != "" {
-			bullets = append(bullets, "- **Entity Type**: "+et)
-		}
-		if st, _ := r0["status"].(string); st != "" {
-			bullets = append(bullets, "- **Status**: "+st)
-		}
-		if sp, _ := r0["specialty"].(string); sp != "" {
-			tc, _ := r0["taxonomyCode"].(string)
-			if tc != "" {
-				bullets = append(bullets, fmt.Sprintf("- **Primary Taxonomy**: %s (`%s`)", sp, tc))
-			} else {
-				bullets = append(bullets, "- **Primary Taxonomy**: "+sp)
-			}
-		}
-		if lic, _ := r0["license"].(string); lic != "" {
-			bullets = append(bullets, "- **License**: `"+lic+"`")
-		}
-		if addr, _ := r0["address"].(string); addr != "" {
-			bullets = append(bullets, "- **Practice Address**: "+addr)
-		}
-		if ed, _ := r0["enumerationDate"].(string); ed != "" {
-			bullets = append(bullets, "- **Enumeration Date**: "+ed)
-		}
-		if pubTime != "" {
-			bullets = append(bullets, "- **Last Updated**: "+pubTime)
-		}
-		blocks = []string{
-			"# " + escapeDeclMarkdownBrackets(title),
-			strings.Join(bullets, "\n"),
-		}
-	} else {
-		blocks = []string{
-			"# " + escapeDeclMarkdownBrackets(title),
-			fmt.Sprintf("- **Providers**: %d returned of %d", len(recs), totalCount),
-			"## Providers\n\n" + formatDeclarativeGFMTable([]string{"NPI", "Name", "Type", "Specialty", "Location"}, rows),
-		}
-	}
-
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:         title,
-		PublishedTime: pubTime,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       recs,
-		Total:         wave2cHTIntPtr(totalCount),
-		Returned:      wave2cHTIntPtr(len(recs)),
-		Truncated:     wave2cHTBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 func wave2cHTFormatFlatRowArray(source, title string, arr []any, totalCount int, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -1383,179 +1134,6 @@ func wave2cHTFormatSocrataHealthTransportJSON(parsed any, source, label, origURL
 	default:
 		return nil, false
 	}
-}
-
-// ── #115 FMCSA SAFER QCMobile JSON ───────────────────────────────────────────────────────────────
-
-func wave2cHTFormatFMCSASaferJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cHTJSONErrorOpts) {
-		return nil, false
-	}
-	contentVal, exists := obj["content"]
-	if !exists || contentVal == nil {
-		return nil, false
-	}
-	// QCMobile returns {"content": "Must provide Webkey"} or {"content": "Webkey not found"} on 404/auth errors.
-	if sVal, isStr := contentVal.(string); isStr {
-		_ = sVal
-		return nil, false
-	}
-
-	var carriers []map[string]any
-	switch cv := contentVal.(type) {
-	case map[string]any:
-		if car, okC := cv["carrier"].(map[string]any); okC && len(car) > 0 {
-			carriers = append(carriers, car)
-		} else if len(cv) > 0 && cv["dotNumber"] != nil {
-			carriers = append(carriers, cv)
-		}
-	case []any:
-		for _, item := range cv {
-			if len(carriers) >= wave2cHTMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			if car, okC := m["carrier"].(map[string]any); okC && len(car) > 0 {
-				carriers = append(carriers, car)
-			} else if len(m) > 0 {
-				carriers = append(carriers, m)
-			}
-		}
-	}
-	if len(carriers) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	for _, c := range carriers {
-		if len(recs) >= wave2cHTMaxRecords {
-			break
-		}
-		dot := strings.TrimSpace(jsonScalarToString(c["dotNumber"]))
-		if dot != "" && !wave2cHTRxUSDOT.MatchString(dot) {
-			dot = ""
-		}
-		legal := wave2cHTPlain(c["legalName"], 200)
-		dba := wave2cHTPlain(c["dbaName"], 160)
-		if legal == "" && dot == "" {
-			continue
-		}
-		allowed := wave2cHTPlain(c["allowedToOperate"], 16)
-		statusCode := wave2cHTPlain(c["statusCode"], 16)
-		safetyRating := wave2cHTPlain(c["safetyRating"], 48)
-		phyCity := wave2cHTPlain(c["phyCity"], 80)
-		phyState := wave2cHTPlain(c["phyState"], 16)
-		phyStreet := wave2cHTPlain(c["phyStreet"], 120)
-		phyZip := wave2cHTPlain(c["phyZipcode"], 16)
-		loc := strings.Trim(strings.Join([]string{phyStreet, phyCity, phyState, phyZip}, ", "), ", ")
-
-		rec := map[string]any{
-			"source": "fmcsa-safer",
-		}
-		if dot != "" {
-			rec["dotNumber"] = dot
-			u := "https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=" + url.QueryEscape(dot)
-			rec["url"] = u
-			links = append(links, u)
-		}
-		if legal != "" {
-			rec["legalName"] = legal
-		}
-		if dba != "" {
-			rec["dbaName"] = dba
-		}
-		if allowed != "" {
-			rec["allowedToOperate"] = allowed
-		}
-		if statusCode != "" {
-			rec["statusCode"] = statusCode
-		}
-		if safetyRating != "" {
-			rec["safetyRating"] = safetyRating
-		}
-		if loc != "" {
-			rec["physicalAddress"] = loc
-		}
-		if pu, okPU := wave2cHTParseFloat(c["totalPowerUnits"]); okPU && pu >= 0 {
-			rec["powerUnits"] = int(pu)
-		}
-		if dr, okDR := wave2cHTParseFloat(c["totalDrivers"]); okDR && dr >= 0 {
-			rec["drivers"] = int(dr)
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2cHTFirstNonEmpty(dot, "-"),
-			wave2cHTFirstNonEmpty(legal, "-"),
-			wave2cHTFirstNonEmpty(allowed, statusCode, "-"),
-			wave2cHTFirstNonEmpty(strings.Trim(phyCity+", "+phyState, ", "), "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := fmt.Sprintf("FMCSA Carrier Search (%d carriers)", len(recs))
-	var blocks []string
-	if len(recs) == 1 {
-		r0 := recs[0]
-		ln, _ := r0["legalName"].(string)
-		dn, _ := r0["dotNumber"].(string)
-		if ln != "" && dn != "" {
-			title = fmt.Sprintf("%s (USDOT %s)", ln, dn)
-		} else {
-			title = wave2cHTFirstNonEmpty(ln, "USDOT "+dn)
-		}
-		var bullets []string
-		if dn != "" {
-			bullets = append(bullets, "- **USDOT Number**: `"+dn+"`")
-		}
-		if dba, _ := r0["dbaName"].(string); dba != "" {
-			bullets = append(bullets, "- **DBA Name**: "+dba)
-		}
-		if al, _ := r0["allowedToOperate"].(string); al != "" {
-			bullets = append(bullets, "- **Allowed to Operate**: "+al)
-		}
-		if sc, _ := r0["statusCode"].(string); sc != "" {
-			bullets = append(bullets, "- **Status Code**: "+sc)
-		}
-		if sr, _ := r0["safetyRating"].(string); sr != "" {
-			bullets = append(bullets, "- **Safety Rating**: "+sr)
-		}
-		if addr, _ := r0["physicalAddress"].(string); addr != "" {
-			bullets = append(bullets, "- **Physical Address**: "+addr)
-		}
-		if pu, okPU := r0["powerUnits"].(int); okPU {
-			bullets = append(bullets, fmt.Sprintf("- **Power Units**: %d", pu))
-		}
-		if dr, okDR := r0["drivers"].(int); okDR {
-			bullets = append(bullets, fmt.Sprintf("- **Drivers**: %d", dr))
-		}
-		blocks = []string{
-			"# " + escapeDeclMarkdownBrackets(title),
-			strings.Join(bullets, "\n"),
-		}
-	} else {
-		blocks = []string{
-			"# " + escapeDeclMarkdownBrackets(title),
-			"## Carriers\n\n" + formatDeclarativeGFMTable([]string{"USDOT", "Legal Name", "Operate", "Location"}, rows),
-		}
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2cHTIntPtr(len(recs)),
-		Returned:  wave2cHTIntPtr(len(recs)),
-		Truncated: wave2cHTBoolPtr(false),
-	}, true
 }
 
 // ── #119 EPA FuelEconomy.gov JSON & XML ──────────────────────────────────────────────────────────

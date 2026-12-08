@@ -1382,8 +1382,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	}
 	for _, lv := range emit.LinksVars {
 		got := lookup(lv)
-		// P5: a var that joins a `[*]` fan-out contributes each joined item as its own link.
-		if vs, has := spec.Vars[lv]; has && vs.Join != "" && varHasFanOutPath(vs) {
+		// P5: a var that joins an `each` or a `[*]` fan-out contributes each joined item as its own link.
+		if vs, has := spec.Vars[lv]; has && vs.Join != "" && (vs.Each != nil || varHasFanOutPath(vs)) {
 			for _, item := range strings.Split(got, vs.Join) {
 				pushLink(item)
 			}

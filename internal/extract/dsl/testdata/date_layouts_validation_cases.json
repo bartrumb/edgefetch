@@ -1011,5 +1011,63 @@
     "titleTemplate": "{d}"
    }
   }
+ },
+ {
+  "name": "aspNetDate and mdyTime layouts",
+  "valid": true,
+  "spec": {
+   "source": { "kind": "json" },
+   "vars": {
+    "d": {
+     "paths": ["t"],
+     "steps": [{ "op": "formatDate", "date": { "layouts": ["aspNetDate", "mdyTime", "mdy"], "output": "isoDate" } }]
+    }
+   },
+   "emit": { "titleTemplate": "{d}" }
+  }
+ },
+ {
+  "name": "communityPassThrough valid",
+  "valid": true,
+  "spec": {
+   "source": { "kind": "json" },
+   "vars": {
+    "d": {
+     "paths": ["t"],
+     "steps": [{ "op": "formatDate", "date": { "output": "communityPassThrough" } }]
+    }
+   },
+   "emit": { "titleTemplate": "{d}" }
+  }
+ },
+ {
+  "name": "communityPassThrough rejects layouts",
+  "valid": false,
+  "error": "date.output communityPassThrough cannot be combined with layouts, inputLayouts, epochUnit, min or max",
+  "spec": {
+   "source": { "kind": "json" },
+   "vars": {
+    "d": {
+     "paths": ["t"],
+     "steps": [{ "op": "formatDate", "date": { "output": "communityPassThrough", "layouts": ["aspNetDate"] } }]
+    }
+   },
+   "emit": { "titleTemplate": "{d}" }
+  }
+ },
+ {
+  "name": "communityPassThrough rejects min",
+  "valid": false,
+  "error": "date.output communityPassThrough cannot be combined with layouts, inputLayouts, epochUnit, min or max",
+  "spec": {
+   "source": { "kind": "json" },
+   "vars": {
+    "d": {
+     "paths": ["t"],
+     "steps": [{ "op": "formatDate", "date": { "output": "communityPassThrough", "min": "1970-01-01" } }]
+    }
+   },
+   "emit": { "titleTemplate": "{d}" }
+  }
  }
 ]

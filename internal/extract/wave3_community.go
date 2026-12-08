@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -212,6 +211,10 @@ func FormatWave3CommunityJSONDoc(mode string, raw []byte, params map[string]stri
 	if len(payload) == 0 || (payload[0] != '{' && payload[0] != '[') {
 		return nil, false
 	}
+	if mode == "fediverse_pack_json" {
+		// DSL v2 batch 25: the three fediverse-pack twin routes inherit one shared pure-data dslV2 spec (P35).
+		return formatAdapterDSLV2CompanionJSONParams("fediverse-pack", payload, origURL, params)
+	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
 		return nil, false
@@ -225,8 +228,6 @@ func FormatWave3CommunityJSONDoc(mode string, raw []byte, params map[string]stri
 		doc, handled = wave3CommFormatBikeRegJSON(parsed, origURL)
 	case "lemmy_json":
 		doc, handled = wave3CommFormatLemmyJSON(parsed, origURL)
-	case "fediverse_pack_json":
-		doc, handled = wave3CommFormatFediversePackJSON(parsed, params, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1688,136 +1689,7 @@ func wave3CommExtractLemmyHTML(rawHTML, baseURL, extractorID string) *Declarativ
 
 // ── #249 PeerTube JSON & HTML Extractors ──────────────────────────────────────────────────────────
 
-// ── #250 Fediverse Pack JSON & HTML Extractors (Misskey, Kbin / Mbin) ────────────────────────────
-
-func wave3CommFormatFediversePackJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	if m["error"] != nil {
-		return nil, false
-	}
-
-	// 1. ActivityPub JSON (Kbin / Mbin / Federated Page/Note/Article)
-	if m["@context"] != nil && m["type"] != nil {
-		apType := wave3CommPlain(m["type"], 60)
-		apTitle := wave3CommFirstNonEmpty(wave3CommPlain(m["name"], 240), wave3CommPlain(m["summary"], 240))
-		apContent := wave3CommFragToMD(jsonScalarToString(m["content"]), origURL)
-		pub := wave3CommNormalizeDate(wave3CommPlain(m["published"], 64))
-		attr := wave3CommPlain(m["attributedTo"], 240)
-		audience := wave3CommPlain(m["audience"], 240)
-		if apTitle == "" && apContent == "" {
-			return nil, false
-		}
-		if apTitle == "" {
-			apTitle = "ActivityPub " + apType
-		}
-		bullets := []string{"- **Platform**: Fediverse ActivityPub (" + apType + ")"}
-		if attr != "" {
-			bullets = append(bullets, "- **Attributed To**: "+attr)
-		}
-		if audience != "" {
-			bullets = append(bullets, "- **Audience**: "+audience)
-		}
-		if pub != "" {
-			bullets = append(bullets, "- **Published**: "+pub)
-		}
-		var links []string
-		if attArr, ok := m["attachment"].([]any); ok {
-			for _, a := range attArr {
-				if am, ok := a.(map[string]any); ok {
-					if href := SanitizeSchemaHTTPSURL(am["href"], origURL); href != "" {
-						links = append(links, href)
-						bullets = append(bullets, "- **Attachment**: "+href)
-					}
-				}
-			}
-		}
-		if origURL != "" {
-			bullets = append(bullets, "- **Source**: "+origURL)
-		}
-		var sections []string
-		if apContent != "" {
-			sections = append(sections, apContent)
-		}
-		md := wave3CommRenderBulletsAndSections(apTitle, bullets, sections)
-		return &DeclarativeFormattedDoc{
-			Title:         apTitle,
-			Author:        attr,
-			PublishedTime: pub,
-			Markdown:      md,
-			Links:         links,
-			Records:       []map[string]any{{"type": apType, "title": apTitle, "published": pub}},
-		}, true
-	}
-
-	// 2. Misskey Note JSON (/api/notes/show)
-	noteID := wave3CommPlain(m["id"], 40)
-	text := strings.TrimSpace(jsonScalarToString(m["text"]))
-	cw := wave3CommPlain(m["cw"], 200)
-	createdAt := wave3CommNormalizeDate(wave3CommPlain(m["createdAt"], 64))
-	userMap, _ := m["user"].(map[string]any)
-	if noteID == "" || userMap == nil {
-		return nil, false
-	}
-	username := wave3CommPlain(userMap["username"], 80)
-	displayName := wave3CommFirstNonEmpty(wave3CommPlain(userMap["name"], 100), username)
-	host := wave3CommPlain(userMap["host"], 120)
-	if host == "" && origURL != "" {
-		if u, err := url.Parse(origURL); err == nil {
-			host = u.Hostname()
-		}
-	}
-	if host == "" {
-		host = params["host"]
-	}
-	handle := "@" + username
-	if host != "" {
-		handle += "@" + host
-	}
-	title := fmt.Sprintf("%s (%s)", displayName, handle)
-
-	bullets := []string{
-		"- **Platform**: Misskey",
-		"- **Author**: " + escapeDeclMarkdownBrackets(handle),
-	}
-	if createdAt != "" {
-		bullets = append(bullets, "- **Created**: "+createdAt)
-	}
-	if vis := wave3CommPlain(m["visibility"], 32); vis != "" {
-		bullets = append(bullets, "- **Visibility**: "+vis)
-	}
-	if cw != "" {
-		bullets = append(bullets, "- **Content Warning**: "+escapeDeclMarkdownBrackets(cw))
-	}
-	if rc := wave3CommPlain(m["reactionCount"], 20); rc != "" {
-		bullets = append(bullets, "- **Reactions**: "+rc)
-	}
-	if origURL != "" {
-		bullets = append(bullets, "- **Source**: "+origURL)
-	}
-
-	var sections []string
-	if text != "" {
-		sections = append(sections, text)
-	} else if renote, ok := m["renote"].(map[string]any); ok {
-		if rText := strings.TrimSpace(jsonScalarToString(renote["text"])); rText != "" {
-			sections = append(sections, "## Renote\n\n"+rText)
-		}
-	}
-	if len(sections) == 0 && cw == "" {
-		return nil, false
-	}
-	md := wave3CommRenderBulletsAndSections(title, bullets, sections)
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Author:        handle,
-		PublishedTime: createdAt,
-		Markdown:      md,
-		Records:       []map[string]any{{"noteId": noteID, "author": handle, "createdAt": createdAt}},
-	}, true
-}
+// ── #250 Fediverse Pack HTML Extractor (Mbin / Kbin) ─────────────────────────────────────────────
 
 func wave3CommExtractFediversePackHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	lowerProbe := wave3CommLowerProbe(rawHTML, 180_000)

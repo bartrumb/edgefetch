@@ -1,0 +1,27 @@
+{
+  "adapterId": "fediverse-pack",
+  "mode": "twin",
+  "inputUrl": "https://kbin.earth/m/openstandards/t/124400",
+  "expectedFetchUrl": "https://kbin.earth/m/openstandards/t/124400",
+  "mockPayload": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"type\":\"Article\",\"attributedTo\":\"https://kbin.earth/u/reviewer\",\"audience\":\"https://kbin.earth/m/openstandards\",\"summary\":\"ActivityPub Interop Checklist\",\"content\":\"<p>Testing federated attachment handling and slash dates.</p>\",\"published\":\"11/28/2026 14:30\",\"attachment\":[{\"href\":\"https://files.example.org/spec.pdf\"},{\"href\":\"http://insecure.example.org/drop.pdf\"}]}",
+  "expectTitleIncludes": "ActivityPub Interop Checklist",
+  "expectMarkdownIncludes": [
+    "Fediverse ActivityPub (Article)",
+    "2026-11-28 14:30",
+    "https://files.example.org/spec.pdf",
+    "Testing federated attachment handling"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-503",
+      "status": 503,
+      "payload": "<html><body><h1>503 Service Unavailable</h1></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "ap-empty-title-and-content",
+      "payload": "{\"@context\":\"https://www.w3.org/ns/activitystreams\",\"type\":\"Note\",\"name\":\"\",\"content\":\"\"}"
+    }
+  ]
+}

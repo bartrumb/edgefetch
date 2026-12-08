@@ -185,7 +185,8 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// platform companion twin and packs that still say `uses: legacy/yext_locator` keep working.
 		return formatAdapterDSLV2CompanionJSON("yext-locator", rawBytes, origURL)
 	case "khoros_message":
-		return formatKhorosMessageJSON(parsed, origURL, nil)
+		// DSL v2 batch 25: the four khoros-lithium twin routes inherit one shared pure-data dslV2 spec (P35).
+		return formatAdapterDSLV2CompanionJSON("khoros-lithium", rawBytes, origURL)
 	case "statuspage_v2":
 		return formatStatuspageV2JSON(parsed, origURL)
 	case "aem_model":
@@ -193,7 +194,8 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 	case "arc_xp_ans":
 		return formatArcXPANSJSON(parsed, origURL, nil)
 	case "townnews_blox_json":
-		return formatTownNewsBloxJSON(parsed, origURL, nil)
+		// DSL v2 batch 25: the BLOX twin route uses pure-data dslV2 (`urlSlugTitle`).
+		return formatAdapterDSLV2CompanionJSON("townnews-blox", rawBytes, origURL)
 	case "confluence_public":
 		// Migrated to the confluence-public adapter's dslV2 spec (PRIMITIVES-RFC P3). The mode name stays so packs
 		// and manifests that still say `uses: legacy/confluence_public` (the frozen pack baseline) validate.
@@ -247,14 +249,10 @@ func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlTo
 		return nil, false
 	}
 	switch mode {
-	case "khoros_message":
-		return formatKhorosMessageJSON(parsed, origURL, htmlToMD)
 	case "aem_model":
 		return formatAEMModelJSON(parsed, origURL, htmlToMD)
 	case "arc_xp_ans":
 		return formatArcXPANSJSON(parsed, origURL, htmlToMD)
-	case "townnews_blox_json":
-		return formatTownNewsBloxJSON(parsed, origURL, htmlToMD)
 	default:
 		return formatWave2aJSONMode(mode, rawBytes, nil, origURL)
 	}
@@ -465,113 +463,6 @@ func formatAdapterDSLV2CompanionText(adapterID, pathEquals, rawBody, origURL str
 		return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, nil)
 	}
 	return nil, false
-}
-
-func formatKhorosMessageJSON(parsed any, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	data, okD := obj["data"].(map[string]any)
-	if !okD {
-		data = obj
-	}
-	if items, okItems := data["items"].([]any); okItems && len(items) > 0 {
-		var rows [][]string
-		var recs []map[string]any
-		truncated := false
-		for _, ri := range items {
-			if len(recs) >= maxWave2aExtractRecords {
-				truncated = true
-				break
-			}
-			im, okIM := ri.(map[string]any)
-			if !okIM {
-				continue
-			}
-			subj := wave2aPlain(im["subject"], 240)
-			if subj == "" {
-				continue
-			}
-			id := wave2aPlain(im["id"], 64)
-			auObj, _ := im["author"].(map[string]any)
-			author := wave2aPlain(auObj["login"], 100)
-			rows = append(rows, []string{escapeDeclMarkdownBrackets(subj), firstNonEmptyWave2a(author, "-"), "`" + firstNonEmptyWave2a(id, "-") + "`"})
-			rec := map[string]any{"subject": subj}
-			if id != "" {
-				rec["id"] = id
-			}
-			if author != "" {
-				rec["author"] = author
-			}
-			recs = append(recs, rec)
-		}
-		if len(recs) > 0 {
-			title := firstNonEmptyWave2a(ExtractSlugTitleFromURL(origURL), wave2aPlain(recs[0]["subject"], 240))
-			outDoc := &DeclarativeFormattedDoc{
-				Title:    title,
-				Markdown: "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Subject", "Author", "ID"}, rows),
-				Records:  recs,
-				Total:    wave2aIntPtr(len(items)),
-				Returned: wave2aIntPtr(len(recs)),
-			}
-			if truncated {
-				outDoc.Truncated = wave2aBoolPtr(true)
-				outDoc.NextCursor = strconv.Itoa(len(recs))
-			}
-			return outDoc, true
-		}
-	}
-	subj := firstNonEmptyWave2a(wave2aPlain(data["subject"], 350), wave2aPlain(data["title"], 350))
-	if subj == "" {
-		return nil, false
-	}
-	auObj, _ := data["author"].(map[string]any)
-	author := firstNonEmptyWave2a(wave2aPlain(auObj["login"], 120), wave2aPlain(data["author"], 120))
-	boardObj, _ := data["board"].(map[string]any)
-	boardTitle := wave2aPlain(boardObj["title"], 160)
-	pubTime := firstNonEmptyWave2a(
-		normalizeISODateWave2a(jsonScalarToString(data["post_time"])),
-		normalizeISODateWave2a(jsonScalarToString(data["publishedTime"])),
-	)
-	rawBody := firstNonEmptyWave2a(jsonScalarToString(data["body"]), jsonScalarToString(data["summary"]))
-	bodyMD, links := wave2aHTMLToMD(rawBody, origURL, htmlToMD)
-
-	var bullets []string
-	if author != "" {
-		bullets = append(bullets, "- **Author**: "+escapeDeclMarkdownBrackets(author))
-	}
-	if boardTitle != "" {
-		bullets = append(bullets, "- **Board**: "+escapeDeclMarkdownBrackets(boardTitle))
-	}
-	if pubTime != "" {
-		bullets = append(bullets, "- **Posted**: "+pubTime)
-	}
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(subj)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if bodyMD != "" {
-		blocks = append(blocks, bodyMD)
-	}
-	rec := map[string]any{"subject": subj}
-	if id := wave2aPlain(data["id"], 64); id != "" {
-		rec["id"] = id
-	}
-	if author != "" {
-		rec["author"] = author
-	}
-	if pubTime != "" {
-		rec["publishedTime"] = pubTime
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         subj,
-		Author:        author,
-		PublishedTime: pubTime,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
 }
 
 func formatStatuspageV2JSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
@@ -993,123 +884,6 @@ func formatArcXPANSJSON(parsed any, origURL string, htmlToMD func(frag, base str
 		Markdown:      strings.Join(blocks, "\n\n"),
 		Links:         links,
 		Records:       []map[string]any{rec},
-	}, true
-}
-
-func formatTownNewsBloxJSON(parsed any, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	if assets, okAs := obj["assets"].([]any); okAs && len(assets) > 0 {
-		var rows [][]string
-		var recs []map[string]any
-		truncated := false
-		for _, ra := range assets {
-			if len(recs) >= maxWave2aExtractRecords {
-				truncated = true
-				break
-			}
-			am, okAM := ra.(map[string]any)
-			if !okAM {
-				continue
-			}
-			t := wave2aPlain(am["title"], 240)
-			if t == "" {
-				continue
-			}
-			uuid := wave2aPlain(am["uuid"], 80)
-			pub := normalizeISODateWave2a(jsonScalarToString(am["published_date"]))
-			rows = append(rows, []string{escapeDeclMarkdownBrackets(t), firstNonEmptyWave2a(pub, "-")})
-			rec := map[string]any{"title": t}
-			if uuid != "" {
-				rec["uuid"] = uuid
-			}
-			if pub != "" {
-				rec["published_date"] = pub
-			}
-			recs = append(recs, rec)
-		}
-		if len(recs) > 0 {
-			title := firstNonEmptyWave2a(ExtractSlugTitleFromURL(origURL), wave2aPlain(recs[0]["title"], 240))
-			outDoc := &DeclarativeFormattedDoc{
-				Title:    title,
-				Markdown: "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Title", "Published"}, rows),
-				Records:  recs,
-				Total:    wave2aIntPtr(len(assets)),
-				Returned: wave2aIntPtr(len(recs)),
-			}
-			if truncated {
-				outDoc.Truncated = wave2aBoolPtr(true)
-				outDoc.NextCursor = strconv.Itoa(len(recs))
-			}
-			return outDoc, true
-		}
-	}
-	asset := obj
-	if sub, okSub := obj["asset"].(map[string]any); okSub {
-		asset = sub
-	}
-	title := wave2aPlain(asset["title"], 350)
-	if title == "" {
-		return nil, false
-	}
-	uuid := wave2aPlain(asset["uuid"], 80)
-	pubDate := firstNonEmptyWave2a(
-		normalizeISODateWave2a(jsonScalarToString(asset["published_date"])),
-		normalizeISODateWave2a(jsonScalarToString(asset["start_time"])),
-	)
-	author := wave2aPlain(asset["byline"], 160)
-	if author == "" {
-		if auArr, okAu := asset["authors"].([]any); okAu && len(auArr) > 0 {
-			var names []string
-			for _, ra := range auArr {
-				if am, okAM := ra.(map[string]any); okAM {
-					if nm := wave2aPlain(am["name"], 100); nm != "" {
-						names = append(names, nm)
-					}
-				}
-			}
-			author = strings.Join(names, ", ")
-		}
-	}
-	summary := wave2aPlain(firstNonEmptyWave2a(jsonScalarToString(asset["summary"]), jsonScalarToString(asset["description"])), 600)
-	rawBody := firstNonEmptyWave2a(jsonScalarToString(asset["body"]), jsonScalarToString(asset["content"]))
-	bodyMD, links := wave2aHTMLToMD(rawBody, origURL, htmlToMD)
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	if author != "" {
-		bullets = append(bullets, "- **By**: "+escapeDeclMarkdownBrackets(author))
-	}
-	if pubDate != "" {
-		bullets = append(bullets, "- **Published**: "+pubDate)
-	}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if summary != "" {
-		blocks = append(blocks, summary)
-	}
-	if bodyMD != "" {
-		blocks = append(blocks, bodyMD)
-	}
-	singleRec := map[string]any{"title": title}
-	if uuid != "" {
-		singleRec["uuid"] = uuid
-	}
-	if pubDate != "" {
-		singleRec["published_date"] = pubDate
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   summary,
-		Author:        author,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{singleRec},
 	}, true
 }
 

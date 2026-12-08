@@ -2010,6 +2010,39 @@ About 20 payloads hit the batch 22 IGDB class: names that are empty only after e
 - **`nppes_npi_json`** (2 routes). The primary taxonomy and the practice address are "the first element with `primary: true` (or purpose `LOCATION`), else element 0". Legacy takes all of that element's fields, even empty ones. An item-level coalesce falls back per field instead. This needs a per-item `pick` over a nested array (first match, else index 0).
 - **`medium_xssi_json`** (3 routes) and **`notion_public_site`** (2 routes) were not attempted. The inventory classifier lists parse-json-in-string and a key/value object table as their blockers.
 
+### Batch 25: `urlSlugTitle`, community date formats, `unnest.keepParent` and `preferWhere` `when` / `fallbackFirst`
+
+> **Implemented** (batch 25). Six entry points, 11 twin routes, one new scalar step (`urlSlugTitle`) and three extensions to existing primitives (`formatDate`, `unnest`, `preferWhere`). Distinct Go entry points 445 → 439. Combined pure-data routes 570 → 581 of 1,121 (50.85% → 51.83%); CI `--min-pure-data-pct=51.8`.
+
+The recipe is batch 22's: legacy goldens committed first (12 synthetic twin fixtures plus formatter-only negatives across all six adapters), `TestDSLV2MigrationGolden` byte-identical, every legacy mode name kept compiled in and verified in `TestMigratedLegacyModeNamesStayCompiledIn`, and ~1,095 lines of Go deleted across `wave2a_extractors.go`, `wave3_community.go`, `wave2c_health_transport.go` and `wave2c_science.go`.
+
+#### Primitives added / extended
+
+1. **`urlSlugTitle` scalar step (`internal/extract/dsl/url_slug_title.go`).**
+   - Walks a URL's path segments right to left (capped at `MaxURLSlugInputBytes = 4096` and `MaxURLSlugSegments = 64`), URL-decodes each segment, strips one `.html` / `.htm` / `.json` / `.xml` suffix case-insensitively, skips segments shorter than 3 bytes, segments without ASCII letters, and stop-words (`DefaultURLSlugStopWords`, 21 generic REST/store segments, plus up to `MaxURLSlugExtraStopWords = 32` extra entries in `step.values`), replaces `-` and `_` with spaces, and runs `plainField` (`maxChars` 1..`MaxPlainFieldChars`, default `160`). Falls back to the lowercase hostname when no segment qualifies.
+   - Reused by `khoros_message` and `townnews_blox_json` in this batch, and directly covers the remaining `ExtractSlugTitleFromURL` callers (`statuspage_v2`, `store_locator_generic`, etc.).
+   - Validated in Go (`dsl.ValidateURLSlugTitleStep`) and Hub (`validateUrlSlugTitleStepV2`, `DSL_V2_URL_SLUG_STOP_WORDS`), pinned by `adapter-dsl-small-primitives.test.ts` and `small_primitives_validation_cases.json`; fuzzed (`FuzzDSLURLSlugTitle`) and parity-checked over 10,000 generated URLs (`TestBatch25URLSlugTitleMatchesLegacy`).
+2. **`formatDate` community formats (`date_layouts.go`, `date_passthrough.go`).**
+   - Two layout-table rows: `aspNetDate` (`/Date(ms[±HHMM])/`, `HH <= 14`, `MM <= 59`) and `mdyTime` (`1/2/2006 15:04`, `1/2/2006 15:04:05`).
+   - One pass-through output mode: `output: communityPassThrough`, mirroring `wave3CommNormalizeDate` (ASP.NET `/Date(ms[±HHMM])/` in local year 1970..2035 rendered as `YYYY-MM-DD` at local midnight or `RFC3339` preserving the offset; ISO `YYYY-MM-DD` calendar prefix; US `M/D/YYYY` with optional `H:MM`).
+   - Pinned across Go and Hub via `date_layouts_validation_cases.json`, fuzzed (`FuzzBatch25CommunityDateParity`) and parity-checked over 20,000 generated dates (`TestBatch25CommunityDateMatchesLegacy`).
+3. **`unnest.keepParent` (`collections.go`).**
+   - `keepParent: true` on an `UnnestSpec` keeps a shallow copy of a non-empty parent row (plus `parentFields`) in source order when `childPath` yields zero child rows, so mixed envelope/flat arrays (`[{"carrier": {...}}, {"dotNumber": "..."}]`) unwrap without dropping or reordering flat rows.
+4. **`preferWhere` `when` + `fallbackFirst` (`prefer_where.go`, `ops_format_collections.go`).**
+   - `when: <ConditionSpec>` lets `preferWhere` select the first array element matching any P3 condition tree (`fieldTypes: [bool]`, regex, case-insensitive checks), with a non-nil sentinel scope for `nil` / scalar elements so `field` conditions never inspect the scalar itself.
+   - `fallbackFirst: true` falls back to `arr[0]` when no element matches `when` (or `path`/`equals`), selecting all `subField` projections from that same winning element. `preferWhere` also keeps whole `[*]` fan-out lists (`varKeepsFanOutList`), and top-level `emit.linksVars` now splits `each` + `join` link lists symmetrically with section `collectLinkVars`.
+
+#### Routes migrated
+
+- **`khoros_message`** (`developer/khoros-lithium`, 2 twin routes, P35 top-level spec): `items[]` list table titled via `urlSlugTitle` and single-message detail (`body` / `summary` HTML-to-Markdown). `formatKhorosMessageJSON` deleted.
+- **`townnews_blox_json`** (`commerce-social/townnews-blox`, 1 twin route, P35 top-level spec): `assets[]` list table titled via `urlSlugTitle` and `asset` / root article detail. `formatTownNewsBloxJSON` deleted.
+- **`fediverse_pack_json`** (`commerce-social/fediverse-pack`, 3 twin routes, P35 top-level spec): ActivityPub JSON-LD (`@context` + `type`, `attachment[].href` bullets and links) and Misskey `/api/notes/show` (with `renote.text` fallback and `communityPassThrough` dates). `wave3CommFormatFediversePackJSON` deleted.
+- **`fmcsa_safer_json`** (`public-records/fmcsa-safer`, 2 twin routes, P35 top-level spec): `content` array unwrapped via `unnest: [{childPath: carrier, keepParent: true}]` and `content` object variants, preserving inner-empty physical address commas and typed `int` `powerUnits` / `drivers` records. `wave2cHTFormatFMCSASaferJSON` deleted.
+- **`nppes_npi_json`** (`research-health/nppes-npi`, 2 twin routes, P35 top-level spec): 10-digit NPI filter, `preferWhere` (`when` + `fallbackFirst`) for primary taxonomy and practice `LOCATION` address, single-provider detail vs `Providers` table. `wave2cHTFormatNPPESJSON` and `wave2cHTValidateNPI` deleted.
+- **`usgs_water_json` OGC route** (`research-health/usgs-water`, 1 twin route + P35 lift of the duplicated NWIS spec): GeoJSON `features` (with `max(len(features), numberMatched)`), `collections` table (deduped `allHrefs` into `links` plus per-row first `url`), and single-collection metadata (`each` link bullets capped at 12 kept items). `wave2cScienceFormatUsgsWaterJSON` and `wave2cScienceUsgsIsNWISPayload` deleted.
+
+**Left in Go:** `lemmy_json` (5 routes) emits raw multi-line Markdown in `records[].content`, which Stage 3's single-line string record invariant flattens; it stays grouped with `threads_api_json` and `beehiiv_api_json` for the reviewed multi-line record field type batch.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)

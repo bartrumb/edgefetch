@@ -1,0 +1,144 @@
+[
+  {
+    "fixture": "api-trail-return-envelope.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hall Ranch Bitterbrush",
+      "description": "Technical sandstone rock gardens climbing to Nelson Loop.",
+      "markdown": "# Hall Ranch Bitterbrush\n\n- **Trail ID**: `40401`\n- **Difficulty**: Black Diamond\n- **Distance**: 4.2 km\n- **Elevation Gain**: 265 m\n- **Status**: All Clear\n- **Rating**: 4.8\n- **Region**: Lyons, CO\n\nTechnical sandstone rock gardens climbing to Nelson Loop.",
+      "links": [
+        "https://www.trailforks.com/trails/40401/"
+      ],
+      "records": [
+        {
+          "description": "Technical sandstone rock gardens climbing to Nelson Loop.",
+          "difficulty": "Black Diamond",
+          "distance": "4.2 km",
+          "elevationGain": "265 m",
+          "id": "40401",
+          "rating": "4.8",
+          "region": "Lyons, CO",
+          "source": "trailforks",
+          "status": "All Clear",
+          "title": "Hall Ranch Bitterbrush",
+          "trailid": "40401",
+          "url": "https://www.trailforks.com/trails/40401/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-trails-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Trailforks Trails",
+      "markdown": "# Trailforks Trails\n\n- **Returned**: 2 of 2\n\n## Trails\n\n| Trail | Difficulty | Distance | Status | Region |\n| --- | --- | --- | --- | --- |\n| Betasso Preserve Canyon Loop | Blue Square | 5.15 | Open / Dry | Boulder, CO |\n| Walker Ranch Loop | Black Diamond | 12.4 | Snowy / Icy | Nederland, CO |",
+      "links": [
+        "https://www.trailforks.com/trails/40401/",
+        "https://www.trailforks.com/trails/walker-ranch-loop/"
+      ],
+      "records": [
+        {
+          "difficulty": "Blue Square",
+          "distance": "5.15",
+          "id": "40401",
+          "latitude": 40.0156,
+          "longitude": -105.3352,
+          "rating": "4.6",
+          "region": "Boulder, CO",
+          "source": "trailforks",
+          "status": "Open / Dry",
+          "title": "Betasso Preserve Canyon Loop",
+          "trailid": "40401",
+          "url": "https://www.trailforks.com/trails/40401/"
+        },
+        {
+          "difficulty": "Black Diamond",
+          "distance": "12.4",
+          "id": "51209",
+          "latitude": 39.9512,
+          "longitude": -105.3374,
+          "rating": "4.75",
+          "region": "Nederland, CO",
+          "source": "trailforks",
+          "status": "Snowy / Icy",
+          "title": "Walker Ranch Loop",
+          "trailid": "51209",
+          "url": "https://www.trailforks.com/trails/walker-ranch-loop/"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-trails-list.json",
+    "case": "negative:status-zero-rejected",
+    "ok": false
+  },
+  {
+    "fixture": "api-trails-list.json",
+    "case": "negative:empty-data-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Betasso Preserve Canyon Loop",
+      "description": "Directional intermediate singletrack west of Boulder.",
+      "markdown": "# Betasso Preserve Canyon Loop\n\n- **Trail ID**: `40401`\n- **Difficulty**: Blue Square\n- **Distance**: 5.15\n- **Elevation Gain**: 185\n- **Status**: Open / Dry\n- **Rating**: 4.6\n- **Region**: Boulder, CO\n\nDirectional intermediate singletrack west of Boulder.",
+      "links": [
+        "https://www.trailforks.com/trails/40401/"
+      ],
+      "records": [
+        {
+          "description": "Directional intermediate singletrack west of Boulder.",
+          "difficulty": "Blue Square",
+          "distance": "5.15",
+          "elevationGain": "185",
+          "id": "40401",
+          "latitude": 40.0156,
+          "longitude": -105.3352,
+          "rating": "4.6",
+          "region": "Boulder, CO",
+          "source": "trailforks",
+          "status": "Open / Dry",
+          "title": "Betasso Preserve Canyon Loop",
+          "trailid": "40401",
+          "url": "https://www.trailforks.com/trails/40401/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

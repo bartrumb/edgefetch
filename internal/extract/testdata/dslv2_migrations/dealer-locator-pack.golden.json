@@ -1,0 +1,119 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Pike Equipment Dealer",
+      "markdown": "# Pike Equipment Dealer\n\n- **Locations**: 1\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone | Coordinates |\n| --- | --- | --- | --- | --- |\n| Pike Equipment Dealer | 750 Industrial Pkwy | Erie, PA 16501 | 814-555-0122 | 42.12920, -80.08510 |",
+      "links": [
+        "https://dealer.example.com/"
+      ],
+      "records": [
+        {
+          "address": "750 Industrial Pkwy",
+          "city": "Erie",
+          "country": "US",
+          "id": "401",
+          "lat": 42.1292,
+          "lng": -80.0851,
+          "name": "Pike Equipment Dealer",
+          "phone": "814-555-0122",
+          "postalCode": "16501",
+          "state": "PA",
+          "url": "https://dealer.example.com/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "metalocator-root-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Boulder Cyclery",
+      "markdown": "# Boulder Cyclery\n\n- **Locations**: 1\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone | Coordinates |\n| --- | --- | --- | --- | --- |\n| Boulder Cyclery | 2410 Pearl St | Boulder, CO 80302 | 303-555-0148 | 40.02185, -105.26391 |",
+      "links": [
+        "https://bouldercyclery.example.com/"
+      ],
+      "records": [
+        {
+          "address": "2410 Pearl St",
+          "city": "Boulder",
+          "country": "US",
+          "id": "8801",
+          "lat": 40.02185,
+          "lng": -105.26391,
+          "name": "Boulder Cyclery",
+          "phone": "303-555-0148",
+          "postalCode": "80302",
+          "state": "CO",
+          "url": "https://bouldercyclery.example.com/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "storepoint-data-locations.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Cascade Outdoor Flagship",
+      "markdown": "# Cascade Outdoor Flagship\n\n- **Locations**: 5\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone | Coordinates |\n| --- | --- | --- | --- | --- |\n| Cascade Outdoor Flagship | 1420 Ballard Ave NW | Seattle, WA 98107 | 206-555-0191 | 47.66813, -122.38412 |\n| Portland Gear Depot | 915 NW Flanders St | Portland, OR 97209 | - | - |",
+      "links": [
+        "https://cascade.example.com/ballard"
+      ],
+      "records": [
+        {
+          "address": "1420 Ballard Ave NW",
+          "city": "Seattle",
+          "country": "US",
+          "id": "sp-101",
+          "lat": 47.668125,
+          "lng": -122.384119,
+          "name": "Cascade Outdoor Flagship",
+          "phone": "206-555-0191",
+          "postalCode": "98107",
+          "state": "WA",
+          "url": "https://cascade.example.com/ballard"
+        },
+        {
+          "address": "915 NW Flanders St",
+          "city": "Portland",
+          "id": "sp-102",
+          "name": "Portland Gear Depot",
+          "postalCode": "97209",
+          "state": "OR"
+        }
+      ],
+      "total": 5,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  }
+]

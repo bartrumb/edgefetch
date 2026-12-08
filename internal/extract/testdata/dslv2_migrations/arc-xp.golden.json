@@ -1,0 +1,79 @@
+[
+  {
+    "fixture": "ans-content-fetch.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Great Lakes Freighter Season Extended Through January",
+      "description": "Lock maintenance schedule adjusted for winter iron-ore shipments.",
+      "author": "Elena Vance, Marcus Cole",
+      "publishedTime": "2026-11-29T13:45:00Z",
+      "markdown": "# Great Lakes Freighter Season Extended Through January\n\n- **By**: Elena Vance, Marcus Cole\n- **Published**: 2026-11-29T13:45:00Z\n\nLock maintenance schedule adjusted for winter iron-ore shipments.\n\nMaritime authorities confirmed the Soo Locks schedule update in a [public briefing](https://www.clickondetroit.com/news/maritime-briefing/) on Friday.\n\n## Key Schedule Changes\n\n- Poe Lock remains open until Jan. 22\n- Icebreaker escort staging begins Dec. 18\n\n\u003e Extending the window avoids a four-week raw material bottleneck.",
+      "links": [
+        "https://www.clickondetroit.com/news/maritime-briefing/"
+      ],
+      "records": [
+        {
+          "id": "ARC9921",
+          "publishedTime": "2026-11-29T13:45:00Z",
+          "title": "Great Lakes Freighter Season Extended Through January"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "ans-global-content-wrap.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Regional Rail Corridor Study Enters Final Review",
+      "description": "Transit agencies publish station siting options.",
+      "publishedTime": "2026-11-24T09:15:00Z",
+      "markdown": "# Regional Rail Corridor Study Enters Final Review\n\n- **Published**: 2026-11-24T09:15:00Z\n\nTransit agencies publish station siting options.\n\nPublic comment closes on December 15.",
+      "records": [
+        {
+          "id": "ARC4410",
+          "publishedTime": "2026-11-24T09:15:00Z",
+          "title": "Regional Rail Corridor Study Enters Final Review"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "1 killed in shooting in downtown Birmingham",
+      "description": "Police say the incident remains under investigation.",
+      "author": "Samantha Sayles",
+      "markdown": "# 1 killed in shooting in downtown Birmingham\n\n- **By**: Samantha Sayles\n\nPolice say the incident remains under investigation.\n\nOne person is dead after a shooting in Birmingham Friday morning.",
+      "records": [
+        {
+          "id": "L6AUFIC3I5CHFLIPR4O5VWCG7Y",
+          "title": "1 killed in shooting in downtown Birmingham"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

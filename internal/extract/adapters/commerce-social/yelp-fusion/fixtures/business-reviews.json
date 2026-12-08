@@ -1,0 +1,13 @@
+{
+  "adapterId": "yelp-fusion",
+  "mode": "twin",
+  "inputUrl": "https://api.yelp.com/v3/businesses/gary-danko-san-francisco/reviews",
+  "expectedFetchUrl": "https://api.yelp.com/v3/businesses/gary-danko-san-francisco/reviews",
+  "mockPayload": "{\"total\":18,\"reviews\":[{\"id\":\"rev-101\",\"rating\":5,\"time_created\":\"2026-11-18 20:14:33\",\"text\":\"Tasting menu and cheese cart service remain unmatched.\",\"user\":{\"name\":\"Claire H.\"},\"url\":\"https://www.yelp.com/biz/gary-danko-san-francisco?hrid=rev-101\"},{\"id\":\"rev-102\",\"rating\":4,\"time_created\":\"2026-11-10 19:05:10\",\"text\":\"Seared scallops and Sonoma pinot pairing were highlights.\",\"user\":{\"name\":\"Devon M.\"}}]}",
+  "expectTitleIncludes": "Yelp Business Reviews (2 of 18)",
+  "expectMarkdownIncludes": [
+    "Claire H.",
+    "Tasting menu and cheese cart service",
+    "Devon M."
+  ]
+}

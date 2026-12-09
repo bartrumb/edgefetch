@@ -1,0 +1,168 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Highly accurate protein structure prediction with AlphaFold",
+      "description": "Proteins are essential to life, and understanding their structure can facilitate a mechanistic understanding of their function. Here we show that the first computational method that can regularly predict atomic accuracy structures with atomic precision is Alph...",
+      "author": "Author One, Author Two",
+      "publishedTime": "2021",
+      "markdown": "# Highly accurate protein structure prediction with AlphaFold\n\n- **Paper ID**: `204e3073870fae3d05bcbc2f6a8e263d9b72e776`\n- **Authors**: Author One, Author Two\n- **Venue**: Nature\n- **Published**: 2021\n- **DOI**: `10.1038/s41586-021-03819-2`\n- **arXiv**: `2103.00020`\n- **Citations**: 28412\n- **Influential Citations**: 1950\n- **References**: 72\n- **Open Access PDF**: https://www.nature.com/articles/s41586-021-03819-2.pdf\n- **Semantic Scholar URL**: https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776\n\n## Abstract\n\nProteins are essential to life, and understanding their structure can facilitate a mechanistic understanding of their function. Here we show that the first computational method that can regularly predict atomic accuracy structures with atomic precision is AlphaFold.",
+      "links": [
+        "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+        "https://www.nature.com/articles/s41586-021-03819-2.pdf",
+        "https://doi.org/10.1038/s41586-021-03819-2"
+      ],
+      "records": [
+        {
+          "arxivId": "2103.00020",
+          "authors": [
+            "Author One",
+            "Author Two"
+          ],
+          "citationCount": "28412",
+          "doi": "10.1038/s41586-021-03819-2",
+          "openAccessPdf": "https://www.nature.com/articles/s41586-021-03819-2.pdf",
+          "paperId": "204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+          "publishedDate": "2021",
+          "source": "semantic-scholar",
+          "title": "Highly accurate protein structure prediction with AlphaFold",
+          "venue": "Nature"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:aws-waf-202-empty-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "paper-search-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Semantic Scholar Papers",
+      "markdown": "# Semantic Scholar Papers\n\n| Title | Year | Venue | Citations | DOI |\n| --- | --- | --- | --- | --- |\n| Attention Is All You Need | 2017 | NeurIPS | 125000 | 10.48550/arXiv.1706.03762 |\n| BERT: Pre-training of Deep Bidirectional Transformers | 2019 | NAACL | 98000 | - |",
+      "links": [
+        "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+        "https://doi.org/10.48550/arXiv.1706.03762",
+        "https://www.semanticscholar.org/paper/df2b0e26d0599ce3e70df8a9da02e51594e0e992"
+      ],
+      "records": [
+        {
+          "citationCount": "125000",
+          "doi": "10.48550/arXiv.1706.03762",
+          "paperId": "204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+          "source": "semantic-scholar",
+          "title": "Attention Is All You Need",
+          "url": "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+          "venue": "NeurIPS",
+          "year": "2017"
+        },
+        {
+          "citationCount": "98000",
+          "paperId": "df2b0e26d0599ce3e70df8a9da02e51594e0e992",
+          "source": "semantic-scholar",
+          "title": "BERT: Pre-training of Deep Bidirectional Transformers",
+          "url": "https://www.semanticscholar.org/paper/df2b0e26d0599ce3e70df8a9da02e51594e0e992",
+          "venue": "NAACL",
+          "year": "2019"
+        }
+      ],
+      "total": 120,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "www-author-profile.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ashish Vaswani",
+      "author": "Ashish Vaswani",
+      "markdown": "# Ashish Vaswani\n\n- **Author ID**: `40348417`\n- **Affiliations**: Essential AI, Google Brain\n- **Papers**: 68\n- **Citations**: 165000\n- **h-index**: 39\n- **Homepage**: https://essential.ai/",
+      "links": [
+        "https://www.semanticscholar.org/author/40348417",
+        "https://essential.ai/"
+      ],
+      "records": [
+        {
+          "affiliations": [
+            "Essential AI",
+            "Google Brain"
+          ],
+          "authorId": "40348417",
+          "citationCount": "165000",
+          "hIndex": "39",
+          "name": "Ashish Vaswani",
+          "paperCount": "68",
+          "source": "semantic-scholar",
+          "url": "https://www.semanticscholar.org/author/40348417"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "www-paper-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Attention Is All You Need",
+      "description": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.",
+      "author": "Ashish Vaswani, Noam Shazeer",
+      "publishedTime": "2017-06-12",
+      "markdown": "# Attention Is All You Need\n\n- **Paper ID**: `204e3073870fae3d05bcbc2f6a8e263d9b72e776`\n- **Authors**: Ashish Vaswani, Noam Shazeer\n- **Venue**: Neural Information Processing Systems\n- **Published**: 2017-06-12\n- **DOI**: `10.48550/arXiv.1706.03762`\n- **arXiv**: `1706.03762`\n- **PubMed ID**: `30000001`\n- **Citations**: 125000\n- **Influential Citations**: 14200\n- **References**: 42\n- **Open Access PDF**: https://arxiv.org/pdf/1706.03762.pdf\n- **Semantic Scholar URL**: https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776\n\n## Abstract\n\nThe dominant sequence transduction models are based on complex recurrent or convolutional neural networks.",
+      "links": [
+        "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+        "https://arxiv.org/pdf/1706.03762.pdf",
+        "https://doi.org/10.48550/arXiv.1706.03762"
+      ],
+      "records": [
+        {
+          "arxivId": "1706.03762",
+          "authors": [
+            "Ashish Vaswani",
+            "Noam Shazeer"
+          ],
+          "citationCount": "125000",
+          "doi": "10.48550/arXiv.1706.03762",
+          "openAccessPdf": "https://arxiv.org/pdf/1706.03762.pdf",
+          "paperId": "204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+          "publishedDate": "2017-06-12",
+          "source": "semantic-scholar",
+          "title": "Attention Is All You Need",
+          "venue": "Neural Information Processing Systems"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  }
+]

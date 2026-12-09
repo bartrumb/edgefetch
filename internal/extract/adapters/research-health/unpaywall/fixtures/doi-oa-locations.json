@@ -1,0 +1,14 @@
+{
+  "adapterId": "unpaywall",
+  "mode": "twin",
+  "inputUrl": "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2",
+  "expectedFetchUrl": "https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=bot%40edgefetch.dev",
+  "mockPayload": "{\"doi\": \"https://doi.org/10.1038/s41586-021-03819-2\", \"title\": \"Highly accurate protein structure prediction with AlphaFold\", \"is_oa\": true, \"oa_status\": \"gold\", \"journal_name\": \"Nature\", \"publisher\": \"Springer Science and Business Media LLC\", \"published_date\": \"2021-07-15\", \"genre\": \"journal-article\", \"z_authors\": [{\"given\": \"John\", \"family\": \"Jumper\"}, {\"raw_author_name\": \"Demis Hassabis\"}], \"best_oa_location\": {\"url\": \"https://doi.org/10.1038/s41586-021-03819-2\", \"url_for_pdf\": \"https://www.nature.com/articles/s41586-021-03819-2.pdf\", \"license\": \"cc-by\", \"host_type\": \"publisher\", \"version\": \"publishedVersion\"}, \"oa_locations\": [{\"host_type\": \"publisher\", \"version\": \"publishedVersion\", \"license\": \"cc-by\", \"url_for_pdf\": \"https://www.nature.com/articles/s41586-021-03819-2.pdf\"}, {\"host_type\": \"repository\", \"version\": \"acceptedVersion\", \"url\": \"https://europepmc.org/articles/PMC8371605\"}]}",
+  "expectTitleIncludes": "Highly accurate protein structure prediction with AlphaFold",
+  "expectMarkdownIncludes": [
+    "## Open Access Locations",
+    "europepmc.org",
+    "Demis Hassabis"
+  ],
+  "negativeCases": []
+}

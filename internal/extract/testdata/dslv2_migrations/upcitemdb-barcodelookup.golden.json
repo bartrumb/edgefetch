@@ -1,0 +1,111 @@
+[
+  {
+    "fixture": "barcodelookup-products.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "LIFEWTR Purified Water 23.7 Fl Oz",
+      "description": "pH balanced purified water with electrolytes added for taste.",
+      "author": "LIFEWTR",
+      "markdown": "# LIFEWTR Purified Water 23.7 Fl Oz\n\n- **GTIN**: `012000161155`\n- **Barcode Formats**: UPC-A 012000161155, EAN-13 0012000161155\n- **Brand**: LIFEWTR\n- **MPN**: `LW-700ML`\n- **Category**: Food, Beverages \u0026 Tobacco \u0026gt; Beverages \u0026gt; Water\n\n## Description\n\npH balanced purified water with electrolytes added for taste.\n\n## Store Pricing\n\n| Store | Price |\n| --- | --- |\n| FreshDirect Demo | 1.99 USD |\n| Neighborhood Market | 2.29 USD |",
+      "links": [
+        "https://example.com/freshdirect/012000161155",
+        "https://example.com/market/012000161155"
+      ],
+      "records": [
+        {
+          "barcodeFormats": "UPC-A 012000161155, EAN-13 0012000161155",
+          "brand": "LIFEWTR",
+          "category": "Food, Beverages \u0026 Tobacco \u0026gt; Beverages \u0026gt; Water",
+          "gtin": "012000161155",
+          "model": "700mL",
+          "mpn": "LW-700ML",
+          "title": "LIFEWTR Purified Water 23.7 Fl Oz"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "LIFEWTR Purified Water, pH Balanced with Electrolytes For Taste, 23.7 Fl Oz",
+      "description": "LIFEWTR is a purified water, pH balanced with electrolytes added for taste.",
+      "author": "LIFEWTR",
+      "markdown": "# LIFEWTR Purified Water, pH Balanced with Electrolytes For Taste, 23.7 Fl Oz\n\n- **GTIN**: `0012000161155`\n- **Brand**: LIFEWTR\n- **Model**: 700mL\n- **Category**: Food, Beverages \u0026 Tobacco \u0026gt; Beverages \u0026gt; Water\n- **Recorded Price Range**: $1.29 - $4.99\n\n## Description\n\nLIFEWTR is a purified water, pH balanced with electrolytes added for taste.\n\n## Merchant Offers\n\n| Merchant | Price | Condition |\n| --- | --- | --- |\n| Example Mart | 1.99 USD | New |",
+      "links": [
+        "https://www.upcitemdb.com/upc/012000161155"
+      ],
+      "records": [
+        {
+          "brand": "LIFEWTR",
+          "category": "Food, Beverages \u0026 Tobacco \u0026gt; Beverages \u0026gt; Water",
+          "description": "LIFEWTR is a purified water, pH balanced with electrolytes added for taste.",
+          "gtin": "0012000161155",
+          "highestPrice": "4.99",
+          "lowestPrice": "1.29",
+          "model": "700mL",
+          "title": "LIFEWTR Purified Water, pH Balanced with Electrolytes For Taste, 23.7 Fl Oz"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:invalid-upc-400",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-items-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:barcodelookup-cf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "upcitemdb-v1-single-bound.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "LIFEWTR Purified Water 23.7oz Bottle",
+      "description": "Purified water enhanced with electrolytes for a clean taste.",
+      "author": "LIFEWTR",
+      "markdown": "# LIFEWTR Purified Water 23.7oz Bottle\n\n- **GTIN**: `012000161155`\n- **Brand**: LIFEWTR\n- **Model**: LW-700\n- **Category**: Beverages \u0026gt; Water\n- **Lowest Recorded Price**: $1.79\n\n## Description\n\nPurified water enhanced with electrolytes for a clean taste.\n\n## Merchant Offers\n\n| Merchant | Price | Condition |\n| --- | --- | --- |\n| Corner Pantry | 1.79 USD | New |",
+      "links": [
+        "https://example.com/pantry/012000161155"
+      ],
+      "records": [
+        {
+          "asin": "B01N6E5C8J",
+          "brand": "LIFEWTR",
+          "category": "Beverages \u0026gt; Water",
+          "description": "Purified water enhanced with electrolytes for a clean taste.",
+          "gtin": "012000161155",
+          "highestPrice": "1.79",
+          "lowestPrice": "1.79",
+          "model": "LW-700",
+          "title": "LIFEWTR Purified Water 23.7oz Bottle"
+        },
+        {
+          "brand": "LIFEWTR",
+          "gtin": "0012000161162",
+          "title": "LIFEWTR Purified Water 1L"
+        }
+      ]
+    }
+  }
+]

@@ -263,6 +263,19 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/youtube-data-api",
 	"commerce-social/tumblr",
 	"commerce-social/substack-notes-beehiiv",
+	// Batch 33: Wave 3 regulators, media, social, scholarly & GTIN JSON twins (dol_enforcement_json, tmdb_json,
+	// farcaster_hub_json, product_hunt_json, semantic_scholar_json, unpaywall_json, core_ac_json, nasa_ads_json,
+	// gs1_us_json, upcitemdb_json, barcodelookup_json; zero new primitives, 20 twin routes across 10 adapters).
+	"public-records/dol-enforcement",
+	"commerce-social/tmdb",
+	"commerce-social/farcaster-hub",
+	"commerce-social/product-hunt",
+	"research-health/semantic-scholar",
+	"research-health/unpaywall",
+	"research-health/core-ac",
+	"research-health/nasa-ads",
+	"commerce-social/gs1-us-datahub",
+	"commerce-social/upcitemdb-barcodelookup",
 }
 
 type dslV2MigrationGoldenCase struct {

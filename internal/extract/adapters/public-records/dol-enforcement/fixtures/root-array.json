@@ -1,0 +1,14 @@
+{
+  "adapterId": "dol-enforcement",
+  "mode": "twin",
+  "inputUrl": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=1",
+  "expectedFetchUrl": "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=1",
+  "mockPayload": "[{\"id\": \"WHD-9001\", \"name\": \"Harbor Catering Group\", \"city_nm\": \"Seattle\", \"bw_atp_amt\": 0}]",
+  "expectTitleIncludes": "DOL WHD Enforcement Records: Harbor Catering Group",
+  "expectMarkdownIncludes": [
+    "WHD-9001",
+    "Harbor Catering Group",
+    "$0.00 back wages"
+  ],
+  "negativeCases": []
+}

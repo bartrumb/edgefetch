@@ -1,0 +1,14 @@
+{
+  "adapterId": "semantic-scholar",
+  "mode": "twin",
+  "inputUrl": "https://www.semanticscholar.org/paper/Attention-is-All-you-Need-Vaswani-Shazeer/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+  "expectedFetchUrl": "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776?fields=paperId,title,year,venue,publicationVenue,authors,abstract,citationCount,referenceCount,influentialCitationCount,openAccessPdf,externalIds,publicationDate,url",
+  "mockPayload": "{\"paperId\": \"204e3073870fae3d05bcbc2f6a8e263d9b72e776\", \"title\": \"Attention Is All You Need\", \"year\": 2017, \"publicationDate\": \"2017-06-12\", \"publicationVenue\": {\"name\": \"Neural Information Processing Systems\"}, \"citationCount\": 125000, \"influentialCitationCount\": 14200, \"referenceCount\": 42, \"externalIds\": {\"DOI\": \"https://doi.org/10.48550/arXiv.1706.03762\", \"ArXiv\": \"1706.03762\", \"PubMed\": \"30000001\"}, \"openAccessPdf\": {\"url\": \"https://arxiv.org/pdf/1706.03762.pdf\"}, \"authors\": [{\"name\": \"Ashish Vaswani\"}, {\"name\": \"Noam Shazeer\"}], \"abstract\": \"The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.\"}",
+  "expectTitleIncludes": "Attention Is All You Need",
+  "expectMarkdownIncludes": [
+    "Neural Information Processing Systems",
+    "1706.03762",
+    "14200"
+  ],
+  "negativeCases": []
+}

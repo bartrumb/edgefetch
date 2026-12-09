@@ -1,0 +1,83 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Farcaster Name Transfers",
+      "markdown": "# Farcaster Name Transfers\n\n| Username | FID | Owner | Timestamp |\n| --- | --- | --- | --- |\n| dwr | 3 | 0x8773442740c17c9d0f0b87022c722f9a136206ed | 2023-02-01T00:00:00Z |",
+      "records": [
+        {
+          "fid": "3",
+          "id": "3",
+          "owner": "0x8773442740c17c9d0f0b87022c722f9a136206ed",
+          "timestamp": "2023-02-01T00:00:00Z",
+          "username": "dwr"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-402-neynar-key-required",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-transfers-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell-html",
+    "ok": false
+  },
+  {
+    "fixture": "hubble-single-cast.json",
+    "case": "positive",
+    "ok": false
+  },
+  {
+    "fixture": "neynar-casts-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Farcaster Hub Messages",
+      "markdown": "# Farcaster Hub Messages\n\n| FID | Kind | Content | Timestamp |\n| --- | --- | --- | --- |\n| 3 | cast | Shipping decentralized social feeds on Hubble. | 2024-10-20T21:20:00Z |\n| 3 | USER_DATA_TYPE_BIO | Protocol builder | 2024-11-01T22:26:40Z |",
+      "links": [
+        "https://farcaster.xyz/docs"
+      ],
+      "records": [
+        {
+          "fid": "3",
+          "hash": "0x1111aaaa",
+          "kind": "cast",
+          "timestamp": "2024-10-20T21:20:00Z",
+          "type": "MESSAGE_TYPE_CAST_ADD",
+          "value": "Shipping decentralized social feeds on Hubble."
+        },
+        {
+          "fid": "3",
+          "hash": "0x2222bbbb",
+          "kind": "USER_DATA_TYPE_BIO",
+          "timestamp": "2024-11-01T22:26:40Z",
+          "type": "MESSAGE_TYPE_USER_DATA_ADD",
+          "value": "Protocol builder"
+        }
+      ],
+      "returned": 2,
+      "nextCursor": "eyJcursorIjoiMiJ9"
+    }
+  }
+]

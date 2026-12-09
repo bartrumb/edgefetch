@@ -1,0 +1,127 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Solar Energy Conversion Systems in Distributed Grids",
+      "description": "This study evaluates photovoltaic grid integration and battery dispatch under high renewable penetration.",
+      "author": "Elena Vance, Marcus Sterling",
+      "publishedTime": "2020-02-01",
+      "markdown": "# Solar Energy Conversion Systems in Distributed Grids\n\n- **CORE ID**: `11689643`\n- **Authors**: Elena Vance, Marcus Sterling\n- **Published**: 2020-02-01\n- **Publisher**: Elsevier\n- **DOI**: `10.1016/j.solener.2020.01.001`\n- **Full Text PDF**: https://core.ac.uk/download/pdf/11689643.pdf\n\n## Abstract\n\nThis study evaluates photovoltaic grid integration and battery dispatch under high renewable penetration.",
+      "links": [
+        "https://core.ac.uk/works/11689643",
+        "https://core.ac.uk/download/pdf/11689643.pdf",
+        "https://doi.org/10.1016/j.solener.2020.01.001"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Elena Vance",
+            "Marcus Sterling"
+          ],
+          "doi": "10.1016/j.solener.2020.01.001",
+          "downloadUrl": "https://core.ac.uk/download/pdf/11689643.pdf",
+          "id": "11689643",
+          "publishedDate": "2020-02-01",
+          "source": "core-ac",
+          "title": "Solar Energy Conversion Systems in Distributed Grids"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-nextjs-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search-works.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CORE Scholarly Works Search",
+      "markdown": "# CORE Scholarly Works Search\n\n| CORE ID | Title | Year | DOI |\n| --- | --- | --- | --- |\n| 11689643 | Grid-Tied Photovoltaic Inverter Control | 2021 | 10.1016/j.solener.2021.01.005 |\n| 11689644 | Perovskite Tandem Efficiency Benchmarks | 2023 | - |",
+      "links": [
+        "https://core.ac.uk/download/pdf/11689643.pdf",
+        "https://core.ac.uk/works/11689643",
+        "https://core.ac.uk/works/11689644"
+      ],
+      "records": [
+        {
+          "doi": "10.1016/j.solener.2021.01.005",
+          "downloadUrl": "https://core.ac.uk/download/pdf/11689643.pdf",
+          "id": "11689643",
+          "source": "core-ac",
+          "title": "Grid-Tied Photovoltaic Inverter Control",
+          "yearPublished": "2021"
+        },
+        {
+          "id": "11689644",
+          "source": "core-ac",
+          "title": "Perovskite Tandem Efficiency Benchmarks",
+          "yearPublished": "2023"
+        }
+      ],
+      "total": 48,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "works-page-fulltext.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Grid-Tied Photovoltaic Inverter Control",
+      "description": "Control strategies for grid-tied solar microinverters under voltage sag.",
+      "author": "Elena Vance, Marcus Patel",
+      "publishedTime": "2021-03-18",
+      "markdown": "# Grid-Tied Photovoltaic Inverter Control\n\n- **CORE ID**: `11689643`\n- **Authors**: Elena Vance, Marcus Patel\n- **Published**: 2021-03-18\n- **Publisher**: Open Energy Press\n- **DOI**: `10.1016/j.solener.2021.01.005`\n- **Full Text PDF**: https://core.ac.uk/download/pdf/11689643.pdf\n\n## Abstract\n\nControl strategies for grid-tied solar microinverters under voltage sag.",
+      "links": [
+        "https://core.ac.uk/works/11689643",
+        "https://core.ac.uk/download/pdf/11689643.pdf",
+        "https://repo.example.edu/papers/11689643.pdf",
+        "https://doi.org/10.1016/j.solener.2021.01.005"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Elena Vance",
+            "Marcus Patel"
+          ],
+          "doi": "10.1016/j.solener.2021.01.005",
+          "downloadUrl": "https://core.ac.uk/download/pdf/11689643.pdf",
+          "id": "11689643",
+          "publishedDate": "2021-03-18",
+          "source": "core-ac",
+          "title": "Grid-Tied Photovoltaic Inverter Control"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  }
+]

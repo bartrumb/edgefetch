@@ -1,0 +1,14 @@
+{
+  "adapterId": "semantic-scholar",
+  "mode": "twin",
+  "inputUrl": "https://www.semanticscholar.org/author/Ashish-Vaswani/40348417",
+  "expectedFetchUrl": "https://api.semanticscholar.org/graph/v1/author/40348417?fields=authorId,name,affiliations,homepage,paperCount,citationCount,hIndex,url",
+  "mockPayload": "{\"authorId\": \"40348417\", \"name\": \"Ashish Vaswani\", \"affiliations\": [\"Essential AI\", \"Google Brain\"], \"paperCount\": 68, \"citationCount\": 165000, \"hIndex\": 39, \"homepage\": \"https://essential.ai/\", \"url\": \"https://www.semanticscholar.org/author/40348417\"}",
+  "expectTitleIncludes": "Ashish Vaswani",
+  "expectMarkdownIncludes": [
+    "40348417",
+    "Essential AI, Google Brain",
+    "39"
+  ],
+  "negativeCases": []
+}

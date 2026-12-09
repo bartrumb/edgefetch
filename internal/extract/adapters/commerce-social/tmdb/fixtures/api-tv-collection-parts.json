@@ -1,0 +1,17 @@
+{
+  "adapterId": "tmdb",
+  "mode": "twin",
+  "inputUrl": "https://api.themoviedb.org/3/collection/10",
+  "expectedFetchUrl": "https://api.themoviedb.org/3/collection/10",
+  "mockPayload": "{\"id\": 10, \"name\": \"Galaxy Saga Collection\", \"original_name\": \"La Saga Galactique\", \"tagline\": \"Across every star system.\", \"first_air_date\": \"1977-05-25\", \"episode_run_time\": [45, 50], \"number_of_seasons\": 3, \"number_of_episodes\": 24, \"genres\": [{\"id\": 878, \"name\": \"Science Fiction\"}, \"Adventure\"], \"networks\": [{\"name\": \"Orbital Network\"}], \"vote_average\": 8.6, \"vote_count\": 19400, \"status\": \"Ended\", \"homepage\": \"https://example.com/galaxy-saga\", \"overview\": \"An epic multi-era space chronicle across three seasons.\", \"parts\": [{\"id\": 11, \"title\": \"Chapter I: Dawn\", \"release_date\": \"1977-05-25\", \"vote_average\": 8.6}, {\"id\": 12, \"title\": \"Chapter II: Zenith\", \"release_date\": \"1980-05-17\", \"vote_average\": 8.8}]}",
+  "expectTitleIncludes": "Galaxy Saga Collection",
+  "expectMarkdownIncludes": [
+    "La Saga Galactique",
+    "45 min",
+    "3 / 24",
+    "Orbital Network",
+    "## Parts",
+    "Chapter I: Dawn"
+  ],
+  "negativeCases": []
+}

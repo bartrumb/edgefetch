@@ -1,0 +1,15 @@
+{
+  "adapterId": "gs1-us-datahub",
+  "mode": "twin",
+  "inputUrl": "https://api.gs1us.org/gtins?companyPrefix=0012000",
+  "expectedFetchUrl": "https://api.gs1us.org/gtins?companyPrefix=0012000",
+  "mockPayload": "{\"gtins\": [{\"gtin\": \"00012000161155\", \"companyName\": \"Pepsi-Cola North America\", \"brandName\": \"LIFEWTR\", \"gln\": \"0012000000010\", \"gs1CompanyPrefix\": \"0012000\", \"gtinStatus\": \"ACTIVE\", \"gpcCategoryName\": \"Water (Still/Sparkling)\", \"productDescription\": \"LIFEWTR Purified Water 700mL\", \"targetMarket\": \"US\"}, {\"gtin12\": \"012000161162\", \"licenseeName\": \"Pepsi-Cola North America\", \"brand\": \"LIFEWTR\", \"status\": \"ACTIVE\", \"gpcCategoryCode\": \"10000232\"}]}",
+  "expectTitleIncludes": "GS1 US Data Hub: GTIN 00012000161155",
+  "expectMarkdownIncludes": [
+    "## GS1 Records",
+    "00012000161155",
+    "012000161162",
+    "10000232"
+  ],
+  "negativeCases": []
+}

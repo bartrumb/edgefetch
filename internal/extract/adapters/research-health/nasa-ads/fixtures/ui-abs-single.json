@@ -1,0 +1,14 @@
+{
+  "adapterId": "nasa-ads",
+  "mode": "twin",
+  "inputUrl": "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract",
+  "expectedFetchUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=bibcode:2017arXiv170603762V&fl=bibcode,title,author,pub,year,pubdate,abstract,citation_count,doi,identifier",
+  "mockPayload": "{\"response\": {\"numFound\": 1, \"docs\": [{\"bibcode\": \"2017arXiv170603762V\", \"title\": \"Attention Is All You Need\", \"author\": [\"Vaswani, Ashish\", \"Shazeer, Noam\"], \"pub\": \"arXiv e-prints\", \"pubdate\": \"2017-06-00\", \"citation_count\": 125000, \"doi\": [\"10.48550/arXiv.1706.03762\"], \"abstract\": \"Sequence transduction with multi-head self-attention.\"}]}}",
+  "expectTitleIncludes": "Attention Is All You Need",
+  "expectMarkdownIncludes": [
+    "2017arXiv170603762V",
+    "2017-06-00",
+    "arXiv e-prints"
+  ],
+  "negativeCases": []
+}

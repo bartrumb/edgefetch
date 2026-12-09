@@ -1,0 +1,108 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DOL WHD Enforcement Records: Acme Logistics Services",
+      "description": "U.S. Department of Labor enforcement records (1 shown).",
+      "publishedTime": "2025-11-30",
+      "markdown": "# DOL WHD Enforcement Records: Acme Logistics Services\n\n- **Source**: U.S. Department of Labor Open Data API (`apiprod.dol.gov`)\n- **Latest Record Date**: 2025-11-30\n\n| Case / Activity | Entity | Location | Date | Penalty / Back Wages |\n|---|---|---|---|---|\n| `1984321` | Acme Logistics Services | Chicago, IL | 2025-11-30 | $48250.50 back wages |",
+      "records": [
+        {
+          "backWagesUsd": 48250.5,
+          "caseId": "1984321",
+          "civilPenaltyUsd": 3200,
+          "date": "2025-11-30",
+          "entity": "Acme Logistics Services",
+          "flsaViolations": 4,
+          "industry": "General Freight Trucking, Local",
+          "location": "Chicago, IL",
+          "source": "dol-enforcement"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-data-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:missing-api-key",
+    "ok": false
+  },
+  {
+    "fixture": "osha-multi-penalties.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DOL OSHA Inspection Records",
+      "description": "U.S. Department of Labor enforcement records (2 shown).",
+      "publishedTime": "2025-09-05",
+      "markdown": "# DOL OSHA Inspection Records\n\n- **Source**: U.S. Department of Labor Open Data API (`apiprod.dol.gov`)\n- **Latest Record Date**: 2025-09-05\n\n| Case / Activity | Entity | Location | Date | Penalty / Back Wages |\n|---|---|---|---|---|\n| `318450101` | Midwest Fabrication Co | Toledo, OH | 2025-04-10 | $14500.75 penalty |\n| `318450202` | Lakefront Foundry Inc | Cleveland, OH | 2025-08-22 | $2150.00 CMP |",
+      "records": [
+        {
+          "caseId": "318450101",
+          "currentPenaltyUsd": 14500.75,
+          "date": "2025-04-10",
+          "entity": "Midwest Fabrication Co",
+          "industry": "332312",
+          "instances": 3,
+          "location": "Toledo, OH",
+          "source": "dol-enforcement"
+        },
+        {
+          "caseId": "318450202",
+          "civilPenaltyUsd": 2150,
+          "date": "2025-08-22",
+          "entity": "Lakefront Foundry Inc",
+          "location": "Cleveland, OH",
+          "source": "dol-enforcement"
+        }
+      ],
+      "total": 12,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "root-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DOL WHD Enforcement Records: Harbor Catering Group",
+      "description": "U.S. Department of Labor enforcement records (1 shown).",
+      "markdown": "# DOL WHD Enforcement Records: Harbor Catering Group\n\n- **Source**: U.S. Department of Labor Open Data API (`apiprod.dol.gov`)\n\n| Case / Activity | Entity | Location | Date | Penalty / Back Wages |\n|---|---|---|---|---|\n| `WHD-9001` | Harbor Catering Group | Seattle | - | $0.00 back wages |",
+      "records": [
+        {
+          "backWagesUsd": 0,
+          "caseId": "WHD-9001",
+          "entity": "Harbor Catering Group",
+          "location": "Seattle",
+          "source": "dol-enforcement"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  }
+]

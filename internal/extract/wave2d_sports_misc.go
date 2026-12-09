@@ -160,6 +160,10 @@ func FormatWave2dSportsMiscJSONDoc(mode string, raw []byte, params map[string]st
 		// mode name dispatches to that spec.
 		return formatAdapterDSLV2CompanionJSONParams("public-forms", payload, origURL, params)
 	}
+	if mode == "strava_segments_json" {
+		// DSL v2 batch 29: commerce-social/strava-segments is pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSONParams("strava-segments", payload, origURL, params)
+	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
 		return nil, false
@@ -172,8 +176,6 @@ func FormatWave2dSportsMiscJSONDoc(mode string, raw []byte, params map[string]st
 		doc, handled = wave2dSportsFormatMLBJSON(parsed, origURL)
 	case "nhl_api_json":
 		doc, handled = wave2dSportsFormatNHLJSON(parsed, origURL)
-	case "strava_segments_json":
-		doc, handled = wave2dSportsFormatStravaJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1367,121 +1369,6 @@ func wave2dSportsNHLDefaultText(v any) string {
 }
 
 // ── #196 Strava Segments ────────────────────────────────────────────────────────────────────────
-
-func wave2dSportsFormatStravaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj := wave2dSportsMap(parsed)
-	if obj == nil || waveCommonIsJSONError(obj, &wave2dSportsJSONErrorOpts) {
-		return nil, false
-	}
-	name := wave2dSportsPlain(obj["name"], 200)
-	if name == "" || wave2dSportsIsGenericTitle(name) {
-		return nil, false
-	}
-	id := wave2dSportsPlain(obj["id"], 32)
-	actType := wave2dSportsPlain(obj["activity_type"], 40)
-	city := wave2dSportsPlain(obj["city"], 80)
-	state := wave2dSportsPlain(obj["state"], 80)
-	country := wave2dSportsPlain(obj["country"], 80)
-	created := wave2dSportsNormalizeDate(wave2dSportsPlain(obj["created_at"], 48))
-
-	distStr := ""
-	if d, ok := wave2dSportsFloatFromAny(obj["distance"]); ok && d > 0 {
-		distStr = fmt.Sprintf("%.2f km (%.0f m)", d/1000.0, d)
-	}
-	avgGrade := ""
-	if g, ok := wave2dSportsFloatFromAny(obj["average_grade"]); ok {
-		avgGrade = fmt.Sprintf("%.1f%%", g)
-	}
-	maxGrade := ""
-	if g, ok := wave2dSportsFloatFromAny(obj["maximum_grade"]); ok {
-		maxGrade = fmt.Sprintf("%.1f%%", g)
-	}
-	elevGain := ""
-	if eg, ok := wave2dSportsFloatFromAny(obj["total_elevation_gain"]); ok && eg >= 0 {
-		elevGain = fmt.Sprintf("%.1f m", eg)
-	}
-	climbCat := wave2dSportsPlain(obj["climb_category"], 16)
-	effortCount := wave2dSportsPlain(obj["effort_count"], 24)
-	athleteCount := wave2dSportsPlain(obj["athlete_count"], 24)
-
-	var locParts []string
-	for _, p := range []string{city, state, country} {
-		if p != "" {
-			locParts = append(locParts, p)
-		}
-	}
-	location := strings.Join(locParts, ", ")
-
-	var bullets []string
-	if actType != "" {
-		bullets = append(bullets, "- **Activity Type**: "+escapeDeclMarkdownBrackets(actType))
-	}
-	if location != "" {
-		bullets = append(bullets, "- **Location**: "+escapeDeclMarkdownBrackets(location))
-	}
-	if distStr != "" {
-		bullets = append(bullets, "- **Distance**: "+distStr)
-	}
-	if avgGrade != "" {
-		bullets = append(bullets, "- **Average Grade**: "+avgGrade)
-	}
-	if maxGrade != "" {
-		bullets = append(bullets, "- **Max Grade**: "+maxGrade)
-	}
-	if elevGain != "" {
-		bullets = append(bullets, "- **Elevation Gain**: "+elevGain)
-	}
-	if climbCat != "" {
-		bullets = append(bullets, "- **Climb Category**: "+climbCat)
-	}
-	if effortCount != "" || athleteCount != "" {
-		bullets = append(bullets, fmt.Sprintf("- **Community**: %s efforts by %s athletes",
-			wave2dSportsFirstNonEmpty(effortCount, "0"),
-			wave2dSportsFirstNonEmpty(athleteCount, "0")))
-	}
-
-	rec := map[string]any{
-		"source": "strava-segments",
-		"name":   name,
-	}
-	if id != "" {
-		rec["id"] = id
-	}
-	if actType != "" {
-		rec["activityType"] = actType
-	}
-	if location != "" {
-		rec["location"] = location
-	}
-	if distStr != "" {
-		rec["distance"] = distStr
-	}
-	if avgGrade != "" {
-		rec["averageGrade"] = avgGrade
-	}
-	if elevGain != "" {
-		rec["elevationGain"] = elevGain
-	}
-	if created != "" {
-		rec["createdAt"] = created
-	}
-
-	md := "# " + escapeDeclMarkdownBrackets(name)
-	if len(bullets) > 0 {
-		md += "\n\n" + strings.Join(bullets, "\n")
-	}
-	_ = origURL
-	return &DeclarativeFormattedDoc{
-		Title:         name,
-		Description:   location,
-		PublishedTime: created,
-		Markdown:      md,
-		Records:       []map[string]any{rec},
-		Total:         wave2dSportsIntPtr(1),
-		Returned:      wave2dSportsIntPtr(1),
-		Truncated:     wave2dSportsBoolPtr(false),
-	}, true
-}
 
 // ── #197 Slide Decks (SlideShare & SpeakerDeck) ─────────────────────────────────────────────────
 

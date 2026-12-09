@@ -1,0 +1,13 @@
+{
+  "adapterId": "eventbrite",
+  "mode": "twin",
+  "inputUrl": "https://www.eventbriteapi.com/v3/organizers/101/events/",
+  "expectedFetchUrl": "https://www.eventbriteapi.com/v3/organizers/101/events/",
+  "mockPayload": "{\"pagination\":{\"object_count\":5,\"page_number\":1,\"has_more_items\":true},\"events\":[{\"id\":\"2004426596909\",\"name\":{\"text\":\"Cascadia Cloud Native Summit\"},\"start\":{\"utc\":\"2026-12-12T17:00:00Z\"},\"end\":{\"utc\":\"2026-12-12T23:30:00Z\"},\"status\":\"live\",\"is_free\":false,\"online_event\":false,\"venue\":{\"name\":\"Seattle Convention Center\"},\"organizer\":{\"name\":\"Pacific Systems Guild\"},\"url\":\"https://www.eventbrite.com/e/2004426596909\"},{\"id\":\"2004426596910\",\"name\":{\"html\":\"<b>Rust &amp; WASI</b> Workshop\"},\"start\":{\"local\":\"2026-12-14\"},\"status\":\"live\",\"is_free\":true,\"online_event\":true,\"url\":\"https://www.eventbrite.com/e/2004426596910\"}]}",
+  "expectTitleIncludes": "Eventbrite Events (2 of 5)",
+  "expectMarkdownIncludes": [
+    "Cascadia Cloud Native Summit",
+    "Seattle Convention Center",
+    "Rust & WASI"
+  ]
+}

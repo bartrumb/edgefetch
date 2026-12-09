@@ -1,0 +1,131 @@
+[
+  {
+    "fixture": "api-events-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Eventbrite Events (2 of 5)",
+      "markdown": "# Eventbrite Events (2 of 5)\n\n| Event | Start | Venue | Status | URL |\n| --- | --- | --- | --- | --- |\n| Cascadia Cloud Native Summit | 2026-12-12T17:00:00Z | Seattle Convention Center | live | https://www.eventbrite.com/e/2004426596909 |\n| **Rust \u0026 WASI** Workshop | 2026-12-14 | - | live | https://www.eventbrite.com/e/2004426596910 |",
+      "links": [
+        "https://www.eventbrite.com/e/2004426596909",
+        "https://www.eventbrite.com/e/2004426596910"
+      ],
+      "records": [
+        {
+          "endDate": "2026-12-12T23:30:00Z",
+          "id": "2004426596909",
+          "isFree": false,
+          "name": "Cascadia Cloud Native Summit",
+          "onlineEvent": false,
+          "organizer": "Pacific Systems Guild",
+          "source": "eventbrite",
+          "startDate": "2026-12-12T17:00:00Z",
+          "status": "live",
+          "url": "https://www.eventbrite.com/e/2004426596909",
+          "venue": "Seattle Convention Center"
+        },
+        {
+          "id": "2004426596910",
+          "isFree": true,
+          "name": "**Rust \u0026 WASI** Workshop",
+          "onlineEvent": true,
+          "source": "eventbrite",
+          "startDate": "2026-12-14",
+          "status": "live",
+          "url": "https://www.eventbrite.com/e/2004426596910"
+        }
+      ],
+      "total": 5,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Music \u0026 Mimosa Festival (Fall Edition)",
+      "description": "Enjoy a day of live DJs, a performing artist, and bubbly mimosas at the in-person Music \u0026 Mimosa Festival (Fall Edition).",
+      "author": "Liquid Assets Events",
+      "publishedTime": "2026-11-29T14:00:00-06:00",
+      "markdown": "# Music \u0026 Mimosa Festival (Fall Edition)\n\n- **Type**: Festival\n- **Start**: 2026-11-29T14:00:00-06:00\n- **End**: 2026-11-29T21:00:00-06:00\n- **Venue**: Crystal Venue\n- **Address**: 9400 Natural Bridge Road, St. Louis, MO 63134, St. Louis, MO, US\n- **Organizer**: Liquid Assets Events\n- **Price**: 0.00 USD\n- **Status**: EventScheduled\n\nEnjoy a day of live DJs, a performing artist, and bubbly mimosas at the in-person Music \u0026 Mimosa Festival (Fall Edition).",
+      "links": [
+        "https://www.eventbrite.com/e/music-mimosa-festival-fall-edition-tickets-2004426596909"
+      ],
+      "records": [
+        {
+          "address": "9400 Natural Bridge Road, St. Louis, MO 63134, St. Louis, MO, US",
+          "currency": "USD",
+          "endDate": "2026-11-29T21:00:00-06:00",
+          "eventType": "Festival",
+          "name": "Music \u0026 Mimosa Festival (Fall Edition)",
+          "organizer": "Liquid Assets Events",
+          "price": "0.00",
+          "source": "eventbrite",
+          "startDate": "2026-11-29T14:00:00-06:00",
+          "status": "EventScheduled",
+          "url": "https://www.eventbrite.com/e/music-mimosa-festival-fall-edition-tickets-2004426596909",
+          "venue": "Crystal Venue"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "event-page-twin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Music \u0026 Mimosa Festival Fall Edition",
+      "description": "Outdoor acoustic stages and craft citrus tastings across waterfront pavilions.",
+      "publishedTime": "2026-11-29T18:00:00Z",
+      "markdown": "# Music \u0026 Mimosa Festival Fall Edition\n\n- **Event ID**: `2004426596909`\n- **Start**: 2026-11-29T18:00:00Z\n- **End**: 2026-11-29T22:00:00Z\n- **Venue**: Pier 62 Waterfront\n- **Organizer**: Harbor Sound Collective\n- **Status**: live\n- **Admission**: Free\n\nOutdoor acoustic stages and craft citrus tastings across waterfront pavilions.",
+      "links": [
+        "https://www.eventbrite.com/e/2004426596909"
+      ],
+      "records": [
+        {
+          "description": "Outdoor acoustic stages and craft citrus tastings across waterfront pavilions.",
+          "endDate": "2026-11-29T22:00:00Z",
+          "id": "2004426596909",
+          "isFree": true,
+          "name": "Music \u0026 Mimosa Festival Fall Edition",
+          "onlineEvent": false,
+          "organizer": "Harbor Sound Collective",
+          "source": "eventbrite",
+          "startDate": "2026-11-29T18:00:00Z",
+          "status": "live",
+          "url": "https://www.eventbrite.com/e/2004426596909",
+          "venue": "Pier 62 Waterfront"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

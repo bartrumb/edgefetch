@@ -146,7 +146,7 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 			t.Fatalf("yelp-fusion must ONLY claim api.yelp.com, got %q", d)
 		}
 	}
-	if m, ok := wave2dLocalTestResolveManifest(t, yf, "https://api.yelp.com/v3/businesses/search?term=coffee&location=SF"); !ok || m.ExtractMode() != "yelp_fusion_json" {
+	if m, ok := wave2dLocalTestResolveManifest(t, yf, "https://api.yelp.com/v3/businesses/search?term=coffee&location=SF"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("yelp-fusion route failed: ok=%v m=%+v", ok, m)
 	}
 	if _, ok := wave2dLocalTestResolveManifest(t, yf, "https://www.yelp.com/biz/gary-danko-san-francisco"); ok {

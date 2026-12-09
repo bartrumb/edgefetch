@@ -1,0 +1,13 @@
+{
+  "adapterId": "google-places",
+  "mode": "twin",
+  "inputUrl": "https://places.googleapis.com/v1/places:searchText?textQuery=coffee",
+  "expectedFetchUrl": "https://places.googleapis.com/v1/places:searchText?textQuery=coffee",
+  "mockPayload": "{\"places\":[{\"name\":\"places/ChIJ123abc\",\"displayName\":{\"text\":\"Olympia Coffee Roasting\"},\"formattedAddress\":\"600 4th Ave E, Olympia, WA 98501\",\"rating\":4.8,\"userRatingCount\":912,\"primaryType\":\"coffee_shop\",\"businessStatus\":\"OPERATIONAL\",\"websiteUri\":\"https://www.olympiacoffee.com/\"},{\"id\":\"ChIJ456def\",\"displayName\":{\"text\":\"Broadcast Coffee\"},\"formattedAddress\":\"1918 E Yesler Way, Seattle, WA 98122\",\"rating\":4.5,\"userRatingCount\":438,\"primaryType\":\"cafe\",\"googleMapsUri\":\"https://maps.google.com/?cid=99887766\"}]}",
+  "expectTitleIncludes": "Google Places Search (2 of 2)",
+  "expectMarkdownIncludes": [
+    "Olympia Coffee Roasting",
+    "Broadcast Coffee",
+    "600 4th Ave E, Olympia, WA 98501"
+  ]
+}

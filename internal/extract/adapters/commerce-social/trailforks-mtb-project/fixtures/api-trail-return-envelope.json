@@ -1,0 +1,13 @@
+{
+  "adapterId": "trailforks-mtb-project",
+  "mode": "twin",
+  "inputUrl": "https://www.trailforks.com/api/1/trail?id=40401",
+  "expectedFetchUrl": "https://www.trailforks.com/api/1/trail?id=40401",
+  "mockPayload": "{\"return\":{\"trailid\":\"40401\",\"title\":\"Hall Ranch Bitterbrush\",\"difficulty\":\"Black Diamond\",\"distance\":\"4.2 km\",\"climb\":\"265 m\",\"condition\":\"All Clear\",\"rating\":4.8,\"region\":\"Lyons, CO\",\"description\":\"Technical sandstone rock gardens climbing to Nelson Loop.\"}}",
+  "expectTitleIncludes": "Hall Ranch Bitterbrush",
+  "expectMarkdownIncludes": [
+    "Hall Ranch Bitterbrush",
+    "265 m",
+    "Lyons, CO"
+  ]
+}

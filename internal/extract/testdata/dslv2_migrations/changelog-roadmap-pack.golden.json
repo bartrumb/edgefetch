@@ -1,0 +1,105 @@
+[
+  {
+    "fixture": "changelog-releases.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Edge Platform Releases",
+      "markdown": "# Edge Platform Releases\n\n| Release | Category | Date |\n| --- | --- | --- |\n| Zero-Copy Streaming Parser | Performance | 2026-11-28T14:00:00Z |\n| Signed Pack Hot-Reload | Security | 2026-11-19 |",
+      "records": [
+        {
+          "category": "Performance",
+          "publishedAt": "2026-11-28T14:00:00Z",
+          "title": "Zero-Copy Streaming Parser"
+        },
+        {
+          "category": "Security",
+          "publishedAt": "2026-11-19",
+          "title": "Signed Pack Hot-Reload"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "changelog-releases.json",
+    "case": "negative:empty-releases-short-circuit",
+    "ok": false
+  },
+  {
+    "fixture": "changelog-releases.json",
+    "case": "negative:error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Canny Changelog",
+      "markdown": "# Canny Changelog\n\n## Custom Post Statuses\n\n- **Published**: 2026-11-14T16:30:00Z\n\nConfigure per-board workflow statuses and automatic Slack notifications.",
+      "records": [
+        {
+          "excerpt": "Configure per-board workflow statuses and automatic Slack notifications.",
+          "id": "65ab12cd34ef56",
+          "publishedAt": "2026-11-14T16:30:00Z",
+          "title": "Custom Post Statuses"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-200-beamer-empty-mockup-skeleton",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "updates-root-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "updates",
+      "markdown": "# updates\n\n| Release | Category | Date |\n| --- | --- | --- |\n| Webhook Retry Policies | Shipped | 2026-11-21T22:02:00Z |\n| Audit Log CSV Export | Enterprise | 2026-11-02T15:04:00Z |",
+      "records": [
+        {
+          "category": "Shipped",
+          "publishedAt": "2026-11-21T22:02:00Z",
+          "title": "Webhook Retry Policies"
+        },
+        {
+          "category": "Enterprise",
+          "publishedAt": "2026-11-02T15:04:00Z",
+          "title": "Audit Log CSV Export"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

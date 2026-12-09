@@ -17,6 +17,318 @@ exampleUrls:
   - "https://www.trailforks.com/api/1/trail?id=40401"
   - "https://www.mtbproject.com/trail/12376/buffehr-creek-trail"
 
+# Was legacy/trailforks_api_json across both twin routes (DSL v2 batch 29).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+        - { field: meta.responseCode, op: gte, num: 400 }
+        - all:
+            - { field: status, fieldTypes: [ number, string ], op: gte, num: 0 }
+            - { field: status, fieldTypes: [ number, string ], op: lte, num: 0 }
+    vars:
+      oneLit: { literal: "1" }
+      defSingleTitle: { literal: "Trailforks Trail" }
+      tId1: { paths: [ "items[0].trailid" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+      tId2: { paths: [ "items[0].id" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+      sId: { coalesceVars: [ tId1, tId2 ] }
+      tT1: { paths: [ "items[0].title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 256 } ] }
+      tT2: { paths: [ "items[0].name" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 256 } ] }
+      sRawTitle: { coalesceVars: [ tT1, tT2 ] }
+      sDocTitle: { coalesceVars: [ sRawTitle, defSingleTitle ] }
+      sDiff: { paths: [ "items[0].difficulty" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+      tSt1: { paths: [ "items[0].status" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+      tSt2: { paths: [ "items[0].condition" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+      sStat: { coalesceVars: [ tSt1, tSt2 ] }
+      tD1: { paths: [ "items[0].distance_km" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+      tD2: { paths: [ "items[0].distance" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+      tD3: { paths: [ "items[0].length" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+      sDist: { coalesceVars: [ tD1, tD2, tD3 ] }
+      tE1: { paths: [ "items[0].elevation_gain" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+      tE2: { paths: [ "items[0].climb" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+      sElev: { coalesceVars: [ tE1, tE2 ] }
+      sRat:
+        paths: [ "items[0].rating" ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: trim }
+          - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+          - { op: formatNumber, number: { decimals: 2 } }
+          - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+          - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+      tRg1: { paths: [ "items[0].region" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 128 } ] }
+      tRg2: { paths: [ "items[0].city" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 128 } ] }
+      sReg: { coalesceVars: [ tRg1, tRg2 ] }
+      sDesc: { paths: [ "items[0].description" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1000 } ] }
+      sMetaDesc: { coalesceVars: [ sDesc ], steps: [ { op: plainField, maxChars: 300 } ] }
+      sDirectUrl:
+        paths: [ "items[0].url" ]
+        pathTypes: [ string ]
+        steps:
+          - { op: resolveUrl }
+          - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+      sIdUrl:
+        template: "https://www.trailforks.com/trails/{sId}/"
+        whenVars: [ sId ]
+        steps: [ { op: resolveUrl } ]
+      sUrl: { coalesceVars: [ sDirectUrl, sIdUrl ] }
+      sIdCode: { template: "`{sId}`", safeMarkdownTpl: true, whenVars: [ sId ], markdownFormatted: true }
+      sLat1: { paths: [ "items[0].latitude" ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ] }
+      sLng1: { paths: [ "items[0].longitude" ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ] }
+      sNzLat1: { coalesceVars: [ sLat1 ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+      sNzLng1: { coalesceVars: [ sLng1 ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+      sNz1: { coalesceVars: [ sNzLat1, sNzLng1 ] }
+      sOk1: { template: "1", whenVars: [ sLat1, sLng1, sNz1 ] }
+      sLatP1: { coalesceVars: [ sLat1 ], steps: [ { op: when, when: { var: sOk1, op: exists } }, { op: math, fn: round, args: [ "." ], decimals: 6 } ] }
+      sLngP1: { coalesceVars: [ sLng1 ], steps: [ { op: when, when: { var: sOk1, op: exists } }, { op: math, fn: round, args: [ "." ], decimals: 6 } ] }
+      sLat2: { paths: [ "items[0].lat" ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ] }
+      sLng2: { paths: [ "items[0].lng" ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ] }
+      sNzLat2: { coalesceVars: [ sLat2 ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+      sNzLng2: { coalesceVars: [ sLng2 ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+      sNz2: { coalesceVars: [ sNzLat2, sNzLng2 ] }
+      sOk2: { template: "1", whenVars: [ sLat2, sLng2, sNz2 ] }
+      sLatP2: { coalesceVars: [ sLat2 ], steps: [ { op: when, when: { var: sOk1, not: true, op: exists } }, { op: when, when: { var: sOk2, op: exists } }, { op: math, fn: round, args: [ "." ], decimals: 6 } ] }
+      sLngP2: { coalesceVars: [ sLng2 ], steps: [ { op: when, when: { var: sOk1, not: true, op: exists } }, { op: when, when: { var: sOk2, op: exists } }, { op: math, fn: round, args: [ "." ], decimals: 6 } ] }
+      sLat: { coalesceVars: [ sLatP1, sLatP2 ] }
+      sLng: { coalesceVars: [ sLngP1, sLngP2 ] }
+    emit:
+      titleTemplate: "{sDocTitle}"
+      descriptionVar: sMetaDesc
+      bullets:
+        - { label: Trail ID, template: "{sIdCode}", whenVar: sIdCode }
+        - { label: Difficulty, template: "{sDiff}", whenVar: sDiff }
+        - { label: Distance, template: "{sDist}", whenVar: sDist }
+        - { label: Elevation Gain, template: "{sElev}", whenVar: sElev }
+        - { label: Status, template: "{sStat}", whenVar: sStat }
+        - { label: Rating, template: "{sRat}", whenVar: sRat }
+        - { label: Region, template: "{sReg}", whenVar: sReg }
+      sections:
+        - textVar: sDesc
+          whenVar: sDesc
+      linksVars: [ sUrl ]
+      recordFields:
+        source: trailforks
+        id: "{sId}"
+        trailid: "{sId}"
+        title: "{sRawTitle}"
+        difficulty: "{sDiff}"
+        status: "{sStat}"
+        distance: "{sDist}"
+        elevationGain: "{sElev}"
+        rating: "{sRat}"
+        region: "{sReg}"
+        latitude: "{sLat}"
+        longitude: "{sLng}"
+        description: "{sDesc}"
+        url: "{sUrl}"
+      recordTypes:
+        latitude: { type: number }
+        longitude: { type: number }
+      pagination:
+        totalVar: oneLit
+        returnedVar: oneLit
+
+  variants:
+    # 1. Single trail in `return` object (`len > 0`)
+    - when:
+        condition: { field: return, fieldTypes: [ object ], op: lenGte, num: 1 }
+      extract:
+        collections:
+          items: { arrayPath: return, asArray: true }
+
+    # 2. Single trail in `data` object (`len > 0`)
+    - when:
+        condition: { field: data, fieldTypes: [ object ], op: lenGte, num: 1 }
+      extract:
+        collections:
+          items: { arrayPath: data, asArray: true }
+
+    # 3. `data` array with >= 2 non-empty objects (falls back to single-trail layout when len == 1)
+    - when:
+        condition: { field: data, fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        defaults: {}
+        guard:
+          fallbackUnlessVars: [ isMulti ]
+        collections:
+          items:
+            arrayPath: data
+            filter:
+              all:
+                - { field: ".", fieldTypes: [ object ], op: lenGte, num: 1 }
+        vars:
+          itemCount: { lenOf: items }
+          isMulti:
+            coalesceVars: [ itemCount ]
+            steps: [ { op: when, when: { op: gte, num: 2 }, then: "1", else: "" } ]
+          shownCount:
+            coalesceVars: [ itemCount ]
+            steps: [ { op: math, fn: min, args: [ ".", "25" ] }, { op: toInt, mode: truncate } ]
+        emit:
+          titleTemplate: "Trailforks Trails"
+          descriptionVar: ""
+          bullets:
+            - { label: Returned, template: "{shownCount} of {itemCount}" }
+          linksVars: []
+          recordFields:
+            source: ""
+            id: ""
+            trailid: ""
+            title: ""
+            difficulty: ""
+            status: ""
+            distance: ""
+            elevationGain: ""
+            rating: ""
+            region: ""
+            latitude: ""
+            longitude: ""
+            description: ""
+            url: ""
+          sections:
+            - heading: Trails
+              arrayPath: items
+              limit: 25
+              collectLinkVars: [ rUrl ]
+              itemVars:
+                id1: { paths: [ trailid ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                id2: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                rId: { coalesceVars: [ id1, id2 ] }
+                t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 256 } ] }
+                t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 256 } ] }
+                rTitle: { coalesceVars: [ t1, t2 ] }
+                rDiff: { paths: [ difficulty ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                st1: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                st2: { paths: [ condition ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                rStat: { coalesceVars: [ st1, st2 ] }
+                d1: { paths: [ distance_km ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                d2: { paths: [ distance ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                d3: { paths: [ length ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                rDist: { coalesceVars: [ d1, d2, d3 ] }
+                e1: { paths: [ elevation_gain ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                e2: { paths: [ climb ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                rElev: { coalesceVars: [ e1, e2 ] }
+                rRat:
+                  paths: [ rating ]
+                  pathTypes: [ number, string ]
+                  steps:
+                    - { op: trim }
+                    - { op: when, when: { all: [ { op: gte, num: 1 }, { op: lte, num: 5 } ] } }
+                    - { op: formatNumber, number: { decimals: 2 } }
+                    - { op: regex, mode: replace, pattern: '\.00$', to: '' }
+                    - { op: regex, mode: replace, pattern: '(\.[1-9])0$', to: '${1}' }
+                rg1: { paths: [ region ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 128 } ] }
+                rg2: { paths: [ city ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 128 } ] }
+                rReg: { coalesceVars: [ rg1, rg2 ] }
+                rDesc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1000 } ] }
+                uDirect:
+                  paths: [ url ]
+                  pathTypes: [ string ]
+                  steps:
+                    - { op: resolveUrl }
+                    - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+                uFromId:
+                  template: "https://www.trailforks.com/trails/{rId}/"
+                  whenVars: [ rId ]
+                  steps: [ { op: resolveUrl } ]
+                rUrl: { coalesceVars: [ uDirect, uFromId ] }
+                lat1: { paths: [ latitude ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ] }
+                lng1: { paths: [ longitude ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ] }
+                nzLat1: { coalesceVars: [ lat1 ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+                nzLng1: { coalesceVars: [ lng1 ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+                nz1: { coalesceVars: [ nzLat1, nzLng1 ] }
+                ok1: { template: "1", whenVars: [ lat1, lng1, nz1 ] }
+                latP1: { coalesceVars: [ lat1 ], steps: [ { op: when, when: { var: ok1, op: exists } }, { op: math, fn: round, args: [ "." ], decimals: 6 } ] }
+                lngP1: { coalesceVars: [ lng1 ], steps: [ { op: when, when: { var: ok1, op: exists } }, { op: math, fn: round, args: [ "." ], decimals: 6 } ] }
+                lat2: { paths: [ lat ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ] }
+                lng2: { paths: [ lng ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ] }
+                nzLat2: { coalesceVars: [ lat2 ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+                nzLng2: { coalesceVars: [ lng2 ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+                nz2: { coalesceVars: [ nzLat2, nzLng2 ] }
+                ok2: { template: "1", whenVars: [ lat2, lng2, nz2 ] }
+                latP2: { coalesceVars: [ lat2 ], steps: [ { op: when, when: { var: ok1, not: true, op: exists } }, { op: when, when: { var: ok2, op: exists } }, { op: math, fn: round, args: [ "." ], decimals: 6 } ] }
+                lngP2: { coalesceVars: [ lng2 ], steps: [ { op: when, when: { var: ok1, not: true, op: exists } }, { op: when, when: { var: ok2, op: exists } }, { op: math, fn: round, args: [ "." ], decimals: 6 } ] }
+                rLat: { coalesceVars: [ latP1, latP2 ] }
+                rLng: { coalesceVars: [ lngP1, lngP2 ] }
+              columns:
+                - { header: Trail, template: "{rTitle}" }
+                - { header: Difficulty, template: "{rDiff}" }
+                - { header: Distance, template: "{rDist}" }
+                - { header: Status, template: "{rStat}" }
+                - { header: Region, template: "{rReg}" }
+              recordFields:
+                source: trailforks
+                id: "{rId}"
+                trailid: "{rId}"
+                title: "{rTitle}"
+                difficulty: "{rDiff}"
+                status: "{rStat}"
+                distance: "{rDist}"
+                elevationGain: "{rElev}"
+                rating: "{rRat}"
+                region: "{rReg}"
+                latitude: "{rLat}"
+                longitude: "{rLng}"
+                description: "{rDesc}"
+                url: "{rUrl}"
+              recordTypes:
+                latitude: { type: number }
+                longitude: { type: number }
+          pagination:
+            totalVar: itemCount
+            returnedVar: shownCount
+        # 1-element `data: [{...}]` array renders the single-trail detail layout (inherits defaults).
+        fallback:
+          guard:
+            requireVars: [ isSingle ]
+          collections:
+            items:
+              arrayPath: data
+              filter:
+                all:
+                  - { field: ".", fieldTypes: [ object ], op: lenGte, num: 1 }
+          vars:
+            fbLen: { lenOf: items }
+            isSingle:
+              coalesceVars: [ fbLen ]
+              steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ]
+
 routes:
   # Direct Trailforks API v1 trail endpoint (requires TRAILFORKS_API_KEY / Vault / caller apiKeys)
   - match:
@@ -34,8 +346,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/trailforks_api_json
-    justification: "Keyed Trailforks/MTB Project API missing live fixture on route[0]."
 
   # Trailforks public trail page -> authenticated API v1 twin (falls back to HTML when key is unconfigured)
   - match:
@@ -55,8 +365,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/trailforks_api_json
-    justification: "Keyed Trailforks/MTB Project API missing live fixture on route[0]."
 
 htmlRoutes:
   - id: trailforks-mtb-project

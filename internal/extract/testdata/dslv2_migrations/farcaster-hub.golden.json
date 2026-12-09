@@ -46,7 +46,22 @@
   {
     "fixture": "hubble-single-cast.json",
     "case": "positive",
-    "ok": false
+    "ok": true,
+    "doc": {
+      "title": "Farcaster FID 3",
+      "markdown": "# Farcaster FID 3\n\n| FID | Kind | Content | Timestamp |\n| --- | --- | --- | --- |\n| 3 | cast | Single Hubble cast lookup payload. | 2024-10-20T21:20:00Z |",
+      "records": [
+        {
+          "fid": "3",
+          "hash": "0x1111aaaa",
+          "kind": "cast",
+          "timestamp": "2024-10-20T21:20:00Z",
+          "type": "MESSAGE_TYPE_CAST_ADD",
+          "value": "Single Hubble cast lookup payload."
+        }
+      ],
+      "returned": 1
+    }
   },
   {
     "fixture": "neynar-casts-multi.json",

@@ -1,8 +1,8 @@
 {
   "adapterId": "farcaster-hub",
   "mode": "twin",
-  "inputUrl": "https://nemes.farcaster.xyz:2281/v1/castById?fid=3&hash=0x1111aaaa",
-  "expectedFetchUrl": "https://nemes.farcaster.xyz:2281/v1/castById?fid=3&hash=0x1111aaaa",
+  "inputUrl": "https://hub.example-hubble.org/v1/castById?fid=3&hash=0x1111aaaa",
+  "expectedFetchUrl": "https://hub.example-hubble.org/v1/castById?fid=3&hash=0x1111aaaa",
   "mockPayload": "{\"hash\": \"0x1111aaaa\", \"data\": {\"type\": \"MESSAGE_TYPE_CAST_ADD\", \"fid\": 3, \"timestamp\": 120000000, \"castAddBody\": {\"text\": \"Single Hubble cast lookup payload.\", \"embeds\": []}}}",
   "expectTitleIncludes": "Farcaster FID 3",
   "expectMarkdownIncludes": [

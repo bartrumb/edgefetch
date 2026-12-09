@@ -18,8 +18,6 @@ var (
 
 func formatWave2bStatusChangelogCMSJSONMode(mode string, parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
 	switch mode {
-	case "changelog_roadmap_json":
-		return formatChangelogRoadmapJSON(parsed, origURL)
 	case "hubspot_hubdb_json":
 		return formatHubSpotHubDBJSON(parsed, origURL)
 	default:
@@ -181,74 +179,6 @@ func runStatusPagePackHTML(ctx *htmlExtractContextDeclHTML, extractorID string) 
 // -----------------------------------------------------------------------------
 // #57 changelog-roadmap-pack (Canny, Productboard, Headway, Beamer, LaunchNotes)
 // -----------------------------------------------------------------------------
-
-func formatChangelogRoadmapJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var rawItems []any
-	title := ""
-	switch tv := parsed.(type) {
-	case []any:
-		rawItems = tv
-	case map[string]any:
-		if waveCommonIsJSONError(tv, &wave2bJSONErrorOpts) {
-			return nil, false
-		}
-		title = SanitizeSchemaPlainField(firstNonEmptyWave2a(jsonScalarToString(tv["title"]), jsonScalarToString(tv["name"])), 240)
-		for _, k := range []string{"releases", "updates", "entries", "items", "changelogEntries", "posts"} {
-			if arr, okA := tv[k].([]any); okA {
-				rawItems = arr
-				break
-			}
-		}
-	default:
-		return nil, false
-	}
-	if len(rawItems) == 0 {
-		return nil, false
-	}
-	var recs []map[string]any
-	var rows [][]string
-	total := 0
-	for _, item := range rawItems {
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		itTitle := SanitizeSchemaPlainField(firstNonEmptyWave2a(jsonScalarToString(m["title"]), jsonScalarToString(m["name"])), 220)
-		if itTitle == "" {
-			continue
-		}
-		total++
-		if len(recs) >= wave2bStatusCMSMaxRecords {
-			continue
-		}
-		pub := normalizeCommunityDate(firstNonEmptyWave2a(jsonScalarToString(m["publishedAt"]), jsonScalarToString(m["created"]), jsonScalarToString(m["date"])))
-		cat := SanitizeSchemaPlainField(firstNonEmptyWave2a(jsonScalarToString(m["category"]), jsonScalarToString(m["status"])), 80)
-		rec := map[string]any{"title": itTitle}
-		if pub != "" {
-			rec["publishedAt"] = pub
-		}
-		if cat != "" {
-			rec["category"] = cat
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{escapeMarkdownBracketsOnlyGo(itTitle), firstNonEmptyWave2a(cat, "-"), firstNonEmptyWave2a(pub, "-")})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	if title == "" {
-		title = firstNonEmptyWave2a(ExtractSlugTitleFromURL(origURL), "Changelog")
-	}
-	md := "# " + escapeMarkdownBracketsOnlyGo(title) + "\n\n" + formatMarkdownTable([]string{"Release", "Category", "Date"}, rows)
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md,
-		Records:   recs,
-		Total:     wave2aIntPtr(total),
-		Returned:  wave2aIntPtr(len(recs)),
-		Truncated: wave2aBoolPtr(total > len(recs)),
-	}, true
-}
 
 func formatChangelogBeamerHTML(rawBytes []byte, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
 	rawHTML := string(rawBytes)

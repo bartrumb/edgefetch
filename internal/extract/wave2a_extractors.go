@@ -202,7 +202,17 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 	case "aem_model":
 		return formatAEMModelJSON(parsed, origURL, nil)
 	case "arc_xp_ans":
-		return formatArcXPANSJSON(parsed, origURL, nil)
+		// DSL v2 batch 29: the arc-xp twin route, platform twin (`json:arc_xp_ans`), and `arc_xp_html` inline bridge share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("arc-xp", rawBytes, origURL)
+	case "changelog_roadmap_json":
+		// DSL v2 batch 29: changelog-roadmap-pack uses pure-data dslV2.
+		return formatAdapterDSLV2CompanionJSON("changelog-roadmap-pack", rawBytes, origURL)
+	case "dealer_locator_pack":
+		// DSL v2 batch 29: dealer-locator-pack and the platform twin (`json:dealer_locator_pack`) share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("dealer-locator-pack", rawBytes, origURL)
+	case "trailforks_api_json":
+		// DSL v2 batch 29: both trailforks-mtb-project twin routes share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("trailforks-mtb-project", rawBytes, origURL)
 	case "townnews_blox_json":
 		// DSL v2 batch 25: the BLOX twin route uses pure-data dslV2 (`urlSlugTitle`).
 		return formatAdapterDSLV2CompanionJSON("townnews-blox", rawBytes, origURL)
@@ -261,8 +271,6 @@ func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlTo
 	switch mode {
 	case "aem_model":
 		return formatAEMModelJSON(parsed, origURL, htmlToMD)
-	case "arc_xp_ans":
-		return formatArcXPANSJSON(parsed, origURL, htmlToMD)
 	default:
 		return formatWave2aJSONMode(mode, rawBytes, nil, origURL)
 	}
@@ -587,121 +595,6 @@ func formatAEMModelJSON(parsed any, origURL string, htmlToMD func(frag, base str
 	return outDoc, true
 }
 
-func formatArcXPANSJSON(parsed any, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	if gc, okGC := obj["globalContent"].(map[string]any); okGC {
-		obj = gc
-	}
-	hl, _ := obj["headlines"].(map[string]any)
-	subhl, _ := obj["subheadlines"].(map[string]any)
-	descObj, _ := obj["description"].(map[string]any)
-	title := firstNonEmptyWave2a(wave2aPlain(hl["basic"], 350), wave2aPlain(obj["title"], 350))
-	if title == "" {
-		return nil, false
-	}
-	desc := firstNonEmptyWave2a(wave2aPlain(subhl["basic"], 600), wave2aPlain(descObj["basic"], 600))
-	pubDate := firstNonEmptyWave2a(
-		normalizeISODateWave2a(jsonScalarToString(obj["publish_date"])),
-		normalizeISODateWave2a(jsonScalarToString(obj["display_date"])),
-	)
-	var authors []string
-	if credits, okCr := obj["credits"].(map[string]any); okCr {
-		if byArr, okBy := credits["by"].([]any); okBy {
-			for _, rb := range byArr {
-				if bm, okBM := rb.(map[string]any); okBM {
-					if nm := wave2aPlain(bm["name"], 120); nm != "" {
-						authors = append(authors, nm)
-					}
-				}
-			}
-		}
-	}
-	author := strings.Join(authors, ", ")
-
-	var bodyParts []string
-	var links []string
-	if elems, okEl := obj["content_elements"].([]any); okEl {
-		for _, re := range elems {
-			em, okEM := re.(map[string]any)
-			if !okEM {
-				continue
-			}
-			et := wave2aPlain(em["type"], 40)
-			content := jsonScalarToString(em["content"])
-			switch et {
-			case "header":
-				if txt := SanitizeSchemaPlainField(content, 400); txt != "" {
-					bodyParts = append(bodyParts, "## "+escapeDeclMarkdownBrackets(txt))
-				}
-			case "quote":
-				mdFrag, lks := wave2aHTMLToMD(content, origURL, htmlToMD)
-				if mdFrag != "" {
-					bodyParts = append(bodyParts, "> "+strings.ReplaceAll(mdFrag, "\n", "\n> "))
-				}
-				links = append(links, lks...)
-			case "list":
-				if items, okIt := em["items"].([]any); okIt {
-					var liLines []string
-					for _, ri := range items {
-						if im, okIM := ri.(map[string]any); okIM {
-							if txt := SanitizeSchemaPlainField(jsonScalarToString(im["content"]), 600); txt != "" {
-								liLines = append(liLines, "- "+txt)
-							}
-						}
-					}
-					if len(liLines) > 0 {
-						bodyParts = append(bodyParts, strings.Join(liLines, "\n"))
-					}
-				}
-			default:
-				if strings.TrimSpace(content) != "" {
-					mdFrag, lks := wave2aHTMLToMD(content, origURL, htmlToMD)
-					if mdFrag != "" {
-						bodyParts = append(bodyParts, mdFrag)
-					}
-					links = append(links, lks...)
-				}
-			}
-		}
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	if author != "" || pubDate != "" {
-		var meta []string
-		if author != "" {
-			meta = append(meta, "- **By**: "+escapeDeclMarkdownBrackets(author))
-		}
-		if pubDate != "" {
-			meta = append(meta, "- **Published**: "+pubDate)
-		}
-		blocks = append(blocks, strings.Join(meta, "\n"))
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	blocks = append(blocks, bodyParts...)
-	rec := map[string]any{"title": title}
-	if id := wave2aPlain(obj["_id"], 80); id != "" {
-		rec["id"] = id
-	}
-	if pubDate != "" {
-		rec["publishedTime"] = pubDate
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   desc,
-		Author:        author,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
-
 func runWave2aHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	if ctx == nil || ctx.rawHTML == "" {
 		return nil
@@ -717,18 +610,16 @@ func runWave2aHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID
 			tail := ctx.rawHTML[idx:]
 			if braceRel := strings.IndexByte(tail, '{'); braceRel >= 0 && braceRel <= 64 {
 				if rawJSON, _, ok := ExtractBalancedJSONAt(tail, braceRel, 512*1024); ok {
-					if parsed, okP := decodeJSONWithNumbers([]byte(rawJSON)); okP {
-						if doc, okF := formatArcXPANSJSON(parsed, ctx.baseURL, ctx.htmlToMD); okF && doc != nil {
-							return &DeclarativePostFetchResult{
-								ExtractorID:   extractorID,
-								Title:         doc.Title,
-								Description:   doc.Description,
-								Author:        doc.Author,
-								PublishedTime: doc.PublishedTime,
-								Markdown:      doc.Markdown,
-								Links:         doc.Links,
-								Records:       doc.Records,
-							}
+					if doc, okF := formatAdapterDSLV2CompanionJSON("arc-xp", []byte(rawJSON), ctx.baseURL); okF && doc != nil {
+						return &DeclarativePostFetchResult{
+							ExtractorID:   extractorID,
+							Title:         doc.Title,
+							Description:   doc.Description,
+							Author:        doc.Author,
+							PublishedTime: doc.PublishedTime,
+							Markdown:      doc.Markdown,
+							Links:         doc.Links,
+							Records:       doc.Records,
 						}
 					}
 				}

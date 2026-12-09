@@ -1,0 +1,108 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Foursquare Places (1 of 1)",
+      "markdown": "# Foursquare Places (1 of 1)\n\n| Place | Categories | Rating | Address | URL |\n| --- | --- | --- | --- | --- |\n| Victrola Coffee Roasters | Coffee Shop | 8.9 | 310 E Pike St, Seattle, WA 98122 | https://www.victrolacoffee.com/ |",
+      "links": [
+        "https://www.victrolacoffee.com/"
+      ],
+      "records": [
+        {
+          "address": "310 E Pike St, Seattle, WA 98122",
+          "categories": "Coffee Shop",
+          "distanceMeters": 240,
+          "fsqId": "4b86a9f7f964a520d69331e3",
+          "name": "Victrola Coffee Roasters",
+          "phone": "(206) 624-1725",
+          "rating": 8.9,
+          "source": "foursquare-places",
+          "website": "https://www.victrolacoffee.com/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-invalid-token",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-results-array",
+    "ok": false
+  },
+  {
+    "fixture": "place-detail.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Victrola Coffee Roasters",
+      "markdown": "# Victrola Coffee Roasters\n\n- **FSQ ID**: `4b86a9f7f964a520d69331e3`\n- **Categories**: Coffee Shop, Bakery\n- **Rating**: 8.9\n- **Address**: 310 E Pike St, Seattle, WA\n- **Phone**: (206) 624-1725\n- **Website**: https://www.victrolacoffee.com/",
+      "links": [
+        "https://www.victrolacoffee.com/"
+      ],
+      "records": [
+        {
+          "address": "310 E Pike St, Seattle, WA",
+          "categories": "Coffee Shop, Bakery",
+          "fsqId": "4b86a9f7f964a520d69331e3",
+          "name": "Victrola Coffee Roasters",
+          "phone": "(206) 624-1725",
+          "rating": 8.9,
+          "source": "foursquare-places",
+          "website": "https://www.victrolacoffee.com/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "place-tips-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Foursquare Place Tips (2 of 2)",
+      "markdown": "# Foursquare Place Tips (2 of 2)\n\n| ID | Created | Tip |\n| --- | --- | --- |\n| tip-901 | 2026-10-14T18:22:00Z | Single-origin Ethiopian pour-over on the patio. |\n| tip-902 | 2026-11-02 | Try the cardamom morning bun before 10am. |",
+      "records": [
+        {
+          "createdAt": "2026-10-14T18:22:00Z",
+          "id": "tip-901",
+          "source": "foursquare-places",
+          "text": "Single-origin Ethiopian pour-over on the patio."
+        },
+        {
+          "createdAt": "2026-11-02",
+          "id": "tip-902",
+          "source": "foursquare-places",
+          "text": "Try the cardamom morning bun before 10am."
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

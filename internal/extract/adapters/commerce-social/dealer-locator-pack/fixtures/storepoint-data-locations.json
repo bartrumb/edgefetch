@@ -1,0 +1,15 @@
+{
+  "adapterId": "dealer-locator-pack",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://api.storepoint.co/v1/169bd80d34b6b7/locations?all=true",
+  "expectedFetchUrl": "https://api.storepoint.co/v1/169bd80d34b6b7/locations?all=true",
+  "mockPayload": "{\"TotalResults\":5,\"data\":{\"locations\":[{\"id\":\"sp-101\",\"name\":\"Cascade Outdoor Flagship\",\"street\":\"1420 Ballard Ave NW\",\"city\":\"Seattle\",\"state\":\"WA\",\"postcode\":\"98107\",\"country\":\"US\",\"phone\":\"206-555-0191\",\"website\":\"https://cascade.example.com/ballard\",\"lat\":47.6681249,\"lng\":-122.3841192},{\"id\":\"sp-102\",\"store_name\":\"Portland Gear Depot\",\"address_line_1\":\"915 NW Flanders St\",\"city\":\"Portland\",\"region\":\"OR\",\"zip\":\"97209\",\"lat\":0,\"lng\":0}]}}",
+  "expectTitleIncludes": "Cascade Outdoor Flagship",
+  "expectMarkdownIncludes": [
+    "1420 Ballard Ave NW",
+    "Seattle, WA 98107",
+    "47.66813, -122.38412",
+    "Portland Gear Depot"
+  ]
+}

@@ -11,6 +11,297 @@ exampleUrls:
   - "https://api.foursquare.com/v3/places/search?query=coffee&near=Seattle"
   - "https://api.foursquare.com/v3/places/4b86a9f7f964a520d69331e3"
 
+# Was legacy/foursquare_places_json (DSL v2 batch 29 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+        - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
+        - { field: code, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:not_found|unauthorized)\s*$' }
+        - any:
+            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment)(?:\b|$)' }
+            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
+            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)^\s*(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
+        - all:
+            - { field: ".", fieldTypes: [ object ], op: lenLte, num: 3 }
+            - any:
+                - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
+                - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
+                - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
+
+  variants:
+    # 1. Root JSON array (`/v3/places/{id}/tips`)
+    - when:
+        condition: { field: ".", fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        source:
+          kind: json
+          json: { wrapRootArrayAs: _tips }
+        collections:
+          objs: { arrayPath: _tips }
+        vars:
+          rawLen: { lenOf: _tips, pathTypes: [ array ] }
+        emit:
+          titleTemplate: "Foursquare Place Tips ({_returned} of {_total})"
+          sections:
+            - arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              itemVars:
+                tId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                tTxt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 } ] }
+                rowOk: { template: "1", whenVars: [ tId, tTxt ] }
+                cRaw: { paths: [ created_at ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                cHasIso:
+                  coalesceVars: [ cRaw ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                cCalOk:
+                  coalesceVars: [ cRaw ]
+                  steps: [ { op: when, when: { var: cHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                cIso: { template: "{cRaw}", whenVars: [ cHasIso, cCalOk ] }
+                cUs:
+                  coalesceVars: [ cRaw ]
+                  steps: [ { op: when, when: { var: cHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1900-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                cRfc:
+                  coalesceVars: [ cRaw ]
+                  steps: [ { op: when, when: { var: cHasIso, not: true, op: exists } }, { op: when, when: { not: true, op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ rfc3339, rfc1123, rfc822 ], output: isoDateTime, onInvalid: empty } } ]
+                created: { coalesceVars: [ cIso, cUs, cRfc ] }
+              columns:
+                - { header: ID, template: "{tId}" }
+                - { header: Created, template: "{created}" }
+                - { header: Tip, template: "{tTxt}" }
+              recordFields:
+                source: foursquare-places
+                id: "{tId}"
+                text: "{tTxt}"
+                createdAt: "{created}"
+          pagination:
+            totalVar: rawLen
+            cursorMode: offset
+
+    # 2. Place Search (`results[]`)
+    - when:
+        condition: { field: results, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          objs: { arrayPath: results }
+        vars:
+          rawLen: { lenOf: results, pathTypes: [ array ] }
+        emit:
+          titleTemplate: "Foursquare Places ({_returned} of {_total})"
+          sections:
+            - arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              collectLinkVars: [ bestUrl ]
+              itemVars:
+                id1: { paths: [ fsq_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 96 } ] }
+                id2: { paths: [ fsq_place_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 96 } ] }
+                fsqId: { coalesceVars: [ id1, id2 ] }
+                pName0: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
+                pName:
+                  coalesceVars: [ pName0 ]
+                  steps:
+                    - op: when
+                      when:
+                        not: true
+                        any:
+                          - { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|not\s+found|error\s*404|access\s+denied|access\s+restricted|unauthorized|attention\s+required|just\s+a\s+moment|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)' }
+                          - { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|under\s+maintenance|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
+                          - { op: matches, value: '(?i)^\s*(?:(?:(?:400|401|403|404|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
+                rowOk: { template: "1", whenVars: [ fsqId, pName ] }
+                catStr:
+                  paths: [ categories ]
+                  pathTypes: [ array ]
+                  each:
+                    paths: [ name ]
+                    pathTypes: [ string, number, bool ]
+                    steps: [ { op: plainField, maxChars: 64 } ]
+                  join: ", "
+                hasLoc: { lenOf: location, pathTypes: [ object ] }
+                fmtAddr: { paths: [ location.formatted_address ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                la: { paths: [ location.address ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                ll: { paths: [ location.locality ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                lr: { paths: [ location.region ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+                joinedLoc: { template: "{la}, {ll}, {lr}", whenVars: [ hasLoc ] }
+                pAddr:
+                  coalesceVars: [ fmtAddr, joinedLoc ]
+                  steps: [ { op: regex, mode: replace, pattern: '^[ ,]+|[ ,]+$', to: '' } ]
+                pWeb:
+                  paths: [ website ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+                pLink:
+                  paths: [ link ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+                bestUrl: { coalesceVars: [ pWeb, pLink ] }
+                pTel: { paths: [ tel ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                pDist:
+                  paths: [ distance ]
+                  pathTypes: [ number, string ]
+                  steps: [ { op: trim }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+                pRat:
+                  paths: [ rating ]
+                  pathTypes: [ number, string ]
+                  steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 10 } ] } } ]
+                pRatCell:
+                  coalesceVars: [ pRat ]
+                  steps: [ { op: formatNumber, number: { decimals: 1, thousandsSep: "" } } ]
+              columns:
+                - { header: Place, template: "{pName}" }
+                - { header: Categories, template: "{catStr}" }
+                - { header: Rating, template: "{pRatCell}" }
+                - { header: Address, template: "{pAddr}" }
+                - { header: URL, template: "{bestUrl}" }
+              recordFields:
+                source: foursquare-places
+                fsqId: "{fsqId}"
+                name: "{pName}"
+                categories: "{catStr}"
+                address: "{pAddr}"
+                distanceMeters: "{pDist}"
+                rating: "{pRat}"
+                phone: "{pTel}"
+                website: "{pWeb}"
+                url: "{pLink}"
+              recordTypes:
+                distanceMeters: { type: int }
+                rating: { type: number }
+          pagination:
+            totalVar: rawLen
+            cursorMode: offset
+
+  # 3. Single Place Detail (`/v3/places/{id}`)
+  fallback:
+    guard:
+      requireWhen:
+        - { field: ".", fieldTypes: [ object ], op: truthy }
+        - { field: results, fieldTypes: [ array ], not: true, op: truthy }
+      requireVars: [ fsqId, pName ]
+    vars:
+      oneLit: { literal: "1" }
+      id1: { paths: [ fsq_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 96 } ] }
+      id2: { paths: [ fsq_place_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 96 } ] }
+      fsqId: { coalesceVars: [ id1, id2 ] }
+      fsqIdCode: { template: "`{fsqId}`", safeMarkdownTpl: true, whenVars: [ fsqId ], markdownFormatted: true }
+      pName0: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
+      pName:
+        coalesceVars: [ pName0 ]
+        steps:
+          - op: when
+            when:
+              not: true
+              any:
+                - { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|not\s+found|error\s*404|access\s+denied|access\s+restricted|unauthorized|attention\s+required|just\s+a\s+moment|missing\s+key|invalid\s+key|invalid\s+api\s+key)(?:\b|$)' }
+                - { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|service\s+unavailable|under\s+maintenance|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
+                - { op: matches, value: '(?i)^\s*(?:(?:(?:400|401|403|404|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
+      catStr:
+        paths: [ categories ]
+        pathTypes: [ array ]
+        each:
+          paths: [ name ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 64 } ]
+        join: ", "
+      hasLoc: { lenOf: location, pathTypes: [ object ] }
+      fmtAddr: { paths: [ location.formatted_address ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+      la: { paths: [ location.address ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+      ll: { paths: [ location.locality ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+      lr: { paths: [ location.region ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+      joinedLoc: { template: "{la}, {ll}, {lr}", whenVars: [ hasLoc ] }
+      pAddr:
+        coalesceVars: [ fmtAddr, joinedLoc ]
+        steps: [ { op: regex, mode: replace, pattern: '^[ ,]+|[ ,]+$', to: '' } ]
+      pWeb:
+        paths: [ website ]
+        pathTypes: [ string, number, bool ]
+        steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+      pLink:
+        paths: [ link ]
+        pathTypes: [ string, number, bool ]
+        steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+      bestUrl: { coalesceVars: [ pWeb, pLink ] }
+      pTel: { paths: [ tel ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+      pDist:
+        paths: [ distance ]
+        pathTypes: [ number, string ]
+        steps: [ { op: trim }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+      pRat:
+        paths: [ rating ]
+        pathTypes: [ number, string ]
+        steps: [ { op: trim }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 10 } ] } } ]
+      pRatFmt:
+        coalesceVars: [ pRat ]
+        steps: [ { op: formatNumber, number: { decimals: 1, thousandsSep: "" } } ]
+    emit:
+      titleTemplate: "{pName}"
+      bullets:
+        - { label: FSQ ID, template: "{fsqIdCode}", whenVar: fsqIdCode }
+        - { label: Categories, template: "{catStr}", whenVar: catStr }
+        - { label: Rating, template: "{pRatFmt}", whenVar: pRatFmt }
+        - { label: Address, template: "{pAddr}", whenVar: pAddr }
+        - { label: Phone, template: "{pTel}", whenVar: pTel }
+        - { label: Website, template: "{pWeb}", whenVar: pWeb }
+      linksVars: [ bestUrl ]
+      recordFields:
+        source: foursquare-places
+        fsqId: "{fsqId}"
+        name: "{pName}"
+        categories: "{catStr}"
+        address: "{pAddr}"
+        distanceMeters: "{pDist}"
+        rating: "{pRat}"
+        phone: "{pTel}"
+        website: "{pWeb}"
+        url: "{pLink}"
+      recordTypes:
+        distanceMeters: { type: int }
+        rating: { type: number }
+      pagination:
+        totalVar: oneLit
+        returnedVar: oneLit
+
 routes:
   - match:
       hosts:
@@ -25,5 +316,3 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/foursquare_places_json
-    justification: "Emits typed float64 rating and distanceMeters in records[] and joins nested location/category objects."

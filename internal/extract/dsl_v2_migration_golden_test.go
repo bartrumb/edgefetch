@@ -232,6 +232,16 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/status-page-pack",
 	"commerce-social/stamped-loox-junip",
 	"commerce-social/vanilla-forums",
+	// Batch 29: Wave 2A/2B & Wave 2D local/places/events/sports JSON twins (zero new primitives).
+	"developer/changelog-roadmap-pack",
+	"commerce-social/dealer-locator-pack",
+	"commerce-social/trailforks-mtb-project",
+	"commerce-social/arc-xp",
+	"commerce-social/strava-segments",
+	"commerce-social/eventbrite",
+	"commerce-social/google-places",
+	"commerce-social/foursquare-places",
+	"commerce-social/yelp-fusion",
 	// Batch 30: Wave 2D & Wave 2C JSON twins (ticketmaster_json, hud_user_json, fhfa_hpi_json, mlb_statsapi_json,
 	// bls_json, usda_fdc_json, rxnorm_json, fueleconomy_json, noaa_tides_json, nps_json; bls, usda-nass-fdc,
 	// noaa-tides-currents and nps are already listed above).

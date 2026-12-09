@@ -326,7 +326,36 @@ func TestNarrowOnlyPolicyGateRejectsAllFiveLoosenings(t *testing.T) {
 	t.Cleanup(ResetAdapterPackStateForTests)
 
 	now := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
-	_, baseBundle := loadEmbeddedBundleForPackTest(t)
+	_, fullBundle := loadEmbeddedBundleForPackTest(t)
+	var sample []DeclarativeAdapterManifest
+	var gotMinInt, gotMaxConc, gotStrict, gotPub, gotPageKey bool
+	for _, m := range fullBundle.Manifests {
+		take := false
+		if !gotMinInt && m.MinIntervalMs >= 1000 {
+			gotMinInt, take = true, true
+		}
+		if !gotMaxConc && m.MaxConcurrent == 1 {
+			gotMaxConc, take = true, true
+		}
+		if !gotStrict && m.StrictRobots {
+			gotStrict, take = true, true
+		}
+		if !gotPub && (m.AuthMode == "" || m.AuthMode == "pub") {
+			gotPub, take = true, true
+		}
+		if !gotPageKey && m.RequiresPageKeyOptIn {
+			gotPageKey, take = true, true
+		}
+		if take {
+			sample = append(sample, m)
+		}
+	}
+	baseBundle := compiledManifestBundle{Version: fullBundle.Version, Manifests: sample}
+	restoreBase, err := SetPackNarrowingBaselineForTests(baseBundle.Manifests)
+	if err != nil {
+		t.Fatalf("SetPackNarrowingBaselineForTests: %v", err)
+	}
+	t.Cleanup(restoreBase)
 
 	cloneManifests := func() []DeclarativeAdapterManifest {
 		b, _ := json.Marshal(baseBundle.Manifests)
@@ -482,7 +511,13 @@ func TestPromptInjectionAndLiteralCapsRejectedInPackTemplates(t *testing.T) {
 	t.Cleanup(ResetAdapterPackStateForTests)
 
 	now := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
-	_, baseBundle := loadEmbeddedBundleForPackTest(t)
+	_, fullBundle := loadEmbeddedBundleForPackTest(t)
+	baseBundle := compiledManifestBundle{Version: fullBundle.Version, Manifests: fullBundle.Manifests[:4]}
+	restoreBase, err := SetPackNarrowingBaselineForTests(baseBundle.Manifests)
+	if err != nil {
+		t.Fatalf("SetPackNarrowingBaselineForTests: %v", err)
+	}
+	t.Cleanup(restoreBase)
 
 	makeMaliciousManifest := func(specMod func(*dsl.Spec)) DeclarativeAdapterManifest {
 		spec := &dsl.Spec{
@@ -671,7 +706,13 @@ func TestMaliciousCrossDomainWildcardRegexAndFutureIssuedPacksRejected(t *testin
 	t.Cleanup(ResetAdapterPackStateForTests)
 
 	now := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
-	_, baseBundle := loadEmbeddedBundleForPackTest(t)
+	_, fullBundle := loadEmbeddedBundleForPackTest(t)
+	baseBundle := compiledManifestBundle{Version: fullBundle.Version, Manifests: fullBundle.Manifests[:4]}
+	restoreBase, err := SetPackNarrowingBaselineForTests(baseBundle.Manifests)
+	if err != nil {
+		t.Fatalf("SetPackNarrowingBaselineForTests: %v", err)
+	}
+	t.Cleanup(restoreBase)
 
 	// 1. Future issuedAt beyond 5m clock-skew -> rejected_not_yet_valid
 	{

@@ -16,6 +16,326 @@ requires_page_key_opt_in: true
 exampleUrls:
   - "https://api.storepoint.co/v1/169bd80d34b6b7/locations?all=true"
 
+# Was legacy/dealer_locator_pack across the twin route and platform_twins.go (DSL v2 batch 29).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+        - { field: meta.responseCode, op: gte, num: 400 }
+      requireVars: [ docTitle ]
+    collections:
+      validRows:
+        arrayPath: rows
+        filter:
+          any:
+            - all:
+                - { field: name, fieldTypes: [ string, number, bool ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
+                - { field: name, not: true, op: matches, value: '^(?:[\s\x00-\x1f\x7f\x{200b}-\x{200f}\x{feff}]|<[^>]*>|&#(?:820[3-7]|65279|x200[b-f]|xfeff);)*$' }
+            - all:
+                - { field: Name, fieldTypes: [ string, number, bool ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
+                - { field: Name, not: true, op: matches, value: '^(?:[\s\x00-\x1f\x7f\x{200b}-\x{200f}\x{feff}]|<[^>]*>|&#(?:820[3-7]|65279|x200[b-f]|xfeff);)*$' }
+            - all:
+                - { field: Title, fieldTypes: [ string, number, bool ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
+                - { field: Title, not: true, op: matches, value: '^(?:[\s\x00-\x1f\x7f\x{200b}-\x{200f}\x{feff}]|<[^>]*>|&#(?:820[3-7]|65279|x200[b-f]|xfeff);)*$' }
+            - all:
+                - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
+                - { field: title, not: true, op: matches, value: '^(?:[\s\x00-\x1f\x7f\x{200b}-\x{200f}\x{feff}]|<[^>]*>|&#(?:820[3-7]|65279|x200[b-f]|xfeff);)*$' }
+            - all:
+                - { field: store_name, fieldTypes: [ string, number, bool ], op: matches, value: '[^\s\x00-\x1f\x7f]' }
+                - { field: store_name, not: true, op: matches, value: '^(?:[\s\x00-\x1f\x7f\x{200b}-\x{200f}\x{feff}]|<[^>]*>|&#(?:820[3-7]|65279|x200[b-f]|xfeff);)*$' }
+    vars:
+      slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
+      fn1: { paths: [ "validRows[0].name" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+      fn2: { paths: [ "validRows[0].Name" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+      fn3: { paths: [ "validRows[0].Title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+      fn4: { paths: [ "validRows[0].title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+      fn5: { paths: [ "validRows[0].store_name" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+      firstName: { coalesceVars: [ fn1, fn2, fn3, fn4, fn5 ] }
+      docTitle: { coalesceVars: [ firstName, slugTitle ] }
+      zeroLit: { literal: "0" }
+      rawLen0: { lenOf: rawAll }
+      rawLen: { coalesceVars: [ rawLen0, zeroLit ] }
+      tr0:
+        paths: [ TotalResults ]
+        pathTypes: [ number ]
+        steps: [ { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+      trBase: { coalesceVars: [ tr0, rawLen ] }
+      totalHint:
+        coalesceVars: [ trBase ]
+        steps:
+          - { op: math, fn: max, args: [ ".", "{rawLen}" ] }
+          - { op: toInt, mode: truncate }
+      validLen0: { lenOf: validRows }
+      validLen: { coalesceVars: [ validLen0, zeroLit ] }
+      over25:
+        coalesceVars: [ validLen ]
+        steps: [ { op: when, when: { op: gte, num: 26 }, then: "1", else: "" } ]
+    emit:
+      titleTemplate: "{docTitle}"
+      bullets:
+        - { label: Locations, template: "{totalHint}" }
+      sections:
+        - heading: Locations
+          arrayPath: rows
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: lName
+          failIfEmptyRows: true
+          collectLinkVars: [ lUrl ]
+          itemVars:
+            id1: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+            id2: { paths: [ Id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+            id3: { paths: [ ID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+            lId: { coalesceVars: [ id1, id2, id3 ] }
+            n1: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            n2: { paths: [ Name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            n3: { paths: [ Title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            n4: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            n5: { paths: [ store_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            lName: { coalesceVars: [ n1, n2, n3, n4, n5 ] }
+            a1: { paths: [ address ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            a2: { paths: [ Address ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            a3: { paths: [ Address1 ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            a4: { paths: [ address1 ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            a5: { paths: [ address_line_1 ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            a6: { paths: [ street ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+            lAddr: { coalesceVars: [ a1, a2, a3, a4, a5, a6 ] }
+            c1: { paths: [ city ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
+            c2: { paths: [ City ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
+            lCity: { coalesceVars: [ c1, c2 ] }
+            s1: { paths: [ state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+            s2: { paths: [ State ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+            s3: { paths: [ region ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+            s4: { paths: [ province ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+            lState: { coalesceVars: [ s1, s2, s3, s4 ] }
+            p1: { paths: [ postal_code ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            p2: { paths: [ postalCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            p3: { paths: [ PostalCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            p4: { paths: [ PostCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            p5: { paths: [ postcode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            p6: { paths: [ postalcode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            p7: { paths: [ zip ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            lPost: { coalesceVars: [ p1, p2, p3, p4, p5, p6, p7 ] }
+            co1: { paths: [ country ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            co2: { paths: [ Country ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            co3: { paths: [ country_code ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            lCountry: { coalesceVars: [ co1, co2, co3 ] }
+            ph1: { paths: [ phone ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
+            ph2: { paths: [ Phone ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
+            ph3: { paths: [ PhoneNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
+            ph4: { paths: [ phone_number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ] }
+            lPhone: { coalesceVars: [ ph1, ph2, ph3, ph4 ] }
+            u1: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+            u2: { paths: [ URL ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+            u3: { paths: [ website ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+            u4: { paths: [ WebSite ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+            u5: { paths: [ websiteUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+            lUrl:
+              coalesceVars: [ u1, u2, u3, u4, u5 ]
+              steps:
+                - { op: resolveUrl }
+                - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+            latCand1: { paths: [ lat ], pathTypes: [ number, string ], steps: [ { op: trim } ] }
+            latCand2:
+              paths: [ latitude ]
+              pathTypes: [ number, string ]
+              steps:
+                - { op: when, when: { field: lat, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 } }
+                - { op: trim }
+            latCand3:
+              paths: [ Latitude ]
+              pathTypes: [ number, string ]
+              steps:
+                - { op: when, when: { field: lat, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 } }
+                - { op: when, when: { field: latitude, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 } }
+                - { op: trim }
+            latRaw:
+              coalesceVars: [ latCand1, latCand2, latCand3 ]
+              steps:
+                - { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } }
+            lngCand1: { paths: [ lng ], pathTypes: [ number, string ], steps: [ { op: trim } ] }
+            lngCand2:
+              paths: [ lon ]
+              pathTypes: [ number, string ]
+              steps:
+                - { op: when, when: { field: lng, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 } }
+                - { op: trim }
+            lngCand3:
+              paths: [ longitude ]
+              pathTypes: [ number, string ]
+              steps:
+                - { op: when, when: { field: lng, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 } }
+                - { op: when, when: { field: lon, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 } }
+                - { op: trim }
+            lngCand4:
+              paths: [ Longitude ]
+              pathTypes: [ number, string ]
+              steps:
+                - { op: when, when: { field: lng, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 } }
+                - { op: when, when: { field: lon, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 } }
+                - { op: when, when: { field: longitude, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 } }
+                - { op: trim }
+            lngRaw:
+              coalesceVars: [ lngCand1, lngCand2, lngCand3, lngCand4 ]
+              steps:
+                - { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } }
+            latNonZero: { coalesceVars: [ latRaw ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+            lngNonZero: { coalesceVars: [ lngRaw ], steps: [ { op: when, when: { any: [ { op: gt, num: 0 }, { op: lt, num: 0 } ] }, then: "1", else: "" } ] }
+            notOriginZero: { coalesceVars: [ latNonZero, lngNonZero ] }
+            hasCoords: { template: "1", whenVars: [ latRaw, lngRaw, notOriginZero ] }
+            lLat:
+              coalesceVars: [ latRaw ]
+              steps:
+                - { op: when, when: { var: hasCoords, op: exists } }
+                - { op: math, fn: round, args: [ "." ], decimals: 6 }
+            lLng:
+              coalesceVars: [ lngRaw ]
+              steps:
+                - { op: when, when: { var: hasCoords, op: exists } }
+                - { op: math, fn: round, args: [ "." ], decimals: 6 }
+            latCell:
+              coalesceVars: [ lLat ]
+              steps: [ { op: formatNumber, number: { decimals: 5, thousandsSep: "" } } ]
+            lngCell:
+              coalesceVars: [ lLng ]
+              steps: [ { op: formatNumber, number: { decimals: 5, thousandsSep: "" } } ]
+            coordStr: { template: "{latCell}, {lngCell}", whenVars: [ latCell, lngCell ] }
+            cityState:
+              template: "{lCity}, {lState} {lPost}"
+              steps:
+                - { op: regex, mode: replace, pattern: '^[ ,]+|[ ,]+$', to: '' }
+                - { op: trim }
+          columns:
+            - { header: Name, template: "{lName}" }
+            - { header: Address, template: "{lAddr}" }
+            - { header: "City / State / Postal", template: "{cityState}" }
+            - { header: Phone, template: "{lPhone}" }
+            - { header: Coordinates, template: "{coordStr}" }
+          recordFields:
+            name: "{lName}"
+            id: "{lId}"
+            address: "{lAddr}"
+            city: "{lCity}"
+            state: "{lState}"
+            postalCode: "{lPost}"
+            country: "{lCountry}"
+            phone: "{lPhone}"
+            url: "{lUrl}"
+            lat: "{lLat}"
+            lng: "{lLng}"
+          recordTypes:
+            lat: { type: number }
+            lng: { type: number }
+      pagination:
+        totalVar: totalHint
+        truncatedVar: over25
+        omitFalseTruncated: true
+        cursorMode: offset
+
+  variants:
+    - when:
+        condition: { field: ".", fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        source:
+          kind: json
+          json: { wrapRootArrayAs: _rootItems }
+        collections:
+          rows: { arrayPath: _rootItems }
+        vars:
+          rawLen0: { lenOf: _rootItems, pathTypes: [ array ] }
+          tr0: { literal: "" }
+    - when:
+        condition: { field: ResultList, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: ResultList }
+        vars:
+          rawLen0: { lenOf: ResultList, pathTypes: [ array ] }
+    - when:
+        condition: { field: Locations, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: Locations }
+        vars:
+          rawLen0: { lenOf: Locations, pathTypes: [ array ] }
+    - when:
+        condition: { field: data, fieldTypes: [ object ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: data.locations }
+        vars:
+          rawLen0: { lenOf: data.locations, pathTypes: [ array ] }
+    - when:
+        condition: { field: results, fieldTypes: [ object ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: results.locations }
+        vars:
+          rawLen0: { lenOf: results.locations, pathTypes: [ array ] }
+    - when:
+        condition: { field: results, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: results }
+        vars:
+          rawLen0: { lenOf: results, pathTypes: [ array ] }
+    - when:
+        condition: { field: response, fieldTypes: [ object ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: response.collection }
+        vars:
+          rawLen0: { lenOf: response.collection, pathTypes: [ array ] }
+    - when:
+        condition: { field: collection, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: collection }
+        vars:
+          rawLen0: { lenOf: collection, pathTypes: [ array ] }
+
+  fallback:
+    collections:
+      rows: { arrayPath: locations }
+    vars:
+      rawLen0: { lenOf: locations, pathTypes: [ array ] }
+
 routes:
   - match:
       anyOf:
@@ -61,8 +381,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    uses: legacy/dealer_locator_pack
-    justification: "Shared Go multi-vendor store-locator formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."
 
 htmlRoutes:
   - id: dealer-locator-pack

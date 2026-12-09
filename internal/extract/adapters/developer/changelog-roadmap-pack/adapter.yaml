@@ -18,6 +18,181 @@ exampleUrls:
   - "https://app.getbeamer.com/beamer/changelog"
   - "https://updates.launchnotes.io/"
 
+# Was legacy/changelog_roadmap_json (DSL v2 batch 29).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+        - { field: meta.responseCode, op: gte, num: 400 }
+    vars:
+      slugTitle: { template: "{requestUrl}", steps: [ { op: urlSlugTitle } ] }
+      t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+      t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+      topTitle: { coalesceVars: [ t1, t2 ], steps: [ { op: plainField, maxChars: 240 } ] }
+      defTitle: { literal: "Changelog" }
+      docTitle: { coalesceVars: [ topTitle, slugTitle, defTitle ] }
+    emit:
+      titleTemplate: "{docTitle}"
+      sections:
+        - arrayPath: rows
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: itTitle
+          failIfEmptyRows: true
+          itemVars:
+            it1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            it2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            itTitle: { coalesceVars: [ it1, it2 ], steps: [ { op: plainField, maxChars: 220 } ] }
+            c1: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            c2: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            itCat: { coalesceVars: [ c1, c2 ], steps: [ { op: plainField, maxChars: 80 } ] }
+            d1: { paths: [ publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            d2: { paths: [ created ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            d3: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            dRaw: { coalesceVars: [ d1, d2, d3 ], steps: [ { op: plainField, maxChars: 96 } ] }
+            dIso: { coalesceVars: [ dRaw ], steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ] }
+            dHc:
+              coalesceVars: [ dRaw ]
+              steps:
+                - { op: regex, mode: replace, pattern: '(?i)^(?:modified|last\s+modified|updated|published|last\s+updated)(?:\s+on)?\s*:\s*', to: '' }
+                - { op: regex, mode: replace, pattern: '(?i)\s+at\s+', to: ' ' }
+                - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
+                - { op: trim }
+                - { op: when, when: { op: contains, value: ":" } }
+                - op: formatDate
+                  date:
+                    inputLayouts:
+                      - "Mon, 2 Jan, 2006 3:04 PM"
+                      - "Mon, 2 Jan, 2006 3:04 pm"
+                      - "Mon, 2 Jan 2006 3:04 PM"
+                      - "2 Jan, 2006 3:04 PM"
+                      - "01/02/2006 3:04 pm"
+                      - "1/2/2006 3:04 pm"
+                      - "01/02/2006 3:04 PM"
+                      - "1/2/2006 3:04 PM"
+                    output: isoDateTime
+                    onInvalid: empty
+            dHcDay:
+              coalesceVars: [ dRaw ]
+              steps:
+                - { op: regex, mode: replace, pattern: '(?i)^(?:modified|last\s+modified|updated|published|last\s+updated)(?:\s+on)?\s*:\s*', to: '' }
+                - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
+                - { op: trim }
+                - { op: formatDate, date: { layouts: [ humanDate, mdy ], output: isoDate, onInvalid: empty } }
+            dOrd:
+              coalesceVars: [ dRaw ]
+              steps:
+                - { op: regex, mode: replace, pattern: '(?i)\b(\d{1,2})(?:st|nd|rd|th)\s+', to: '${1} ' }
+                - { op: regex, mode: replace, pattern: '\s+(?:EST|EDT|CST|CDT|MST|MDT|PST|PDT|UTC|GMT)$', to: '' }
+                - { op: trim }
+                - { op: when, when: { op: contains, value: ":" } }
+                - op: formatDate
+                  date:
+                    inputLayouts:
+                      - "2 January 2006, 15:04"
+                      - "2 January 2006, 3:04 PM"
+                      - "2 Jan 2006, 15:04"
+                      - "01-02-2006, 03:04 PM"
+                      - "1-2-2006, 3:04 PM"
+                      - "Mon Jan 2, 2006 3:04 pm"
+                      - "Mon Jan 02, 2006 3:04 pm"
+                      - "Mon Jan 2, 2006 3:04 PM"
+                      - "Jan 2, 2006 3:04 pm"
+                      - "Jan 2, 2006 3:04 PM"
+                      - "2006-01-02 15:04:05"
+                      - "2006-01-02 15:04"
+                    output: isoDateTime
+                    onInvalid: empty
+            itPub: { coalesceVars: [ dIso, dHc, dHcDay, dOrd ] }
+          columns:
+            - { header: Release, template: "{itTitle}" }
+            - { header: Category, template: "{itCat}" }
+            - { header: Date, template: "{itPub}" }
+          recordFields:
+            title: "{itTitle}"
+            publishedAt: "{itPub}"
+            category: "{itCat}"
+      pagination:
+        totalFromCollection: true
+
+  variants:
+    - when:
+        condition: { field: ".", fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        source:
+          kind: json
+          json: { wrapRootArrayAs: _rootItems }
+        collections:
+          rows: { arrayPath: _rootItems }
+        vars:
+          topTitle: { literal: "" }
+    - when:
+        condition: { field: releases, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: releases }
+    - when:
+        condition: { field: updates, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: updates }
+    - when:
+        condition: { field: entries, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: entries }
+    - when:
+        condition: { field: items, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: items }
+    - when:
+        condition: { field: changelogEntries, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: changelogEntries }
+    - when:
+        condition: { field: posts, fieldTypes: [ array ], op: truthy }
+      extract:
+        collections:
+          rows: { arrayPath: posts }
+
 routes:
   - match:
       pathEquals:
@@ -28,8 +203,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/changelog_roadmap_json
-    justification: "Unfixtured generic /changelog.json route supporting heterogeneous Canny/Productboard/Headway schemas (+365 YAML lines vs 80 Go lines)."
 
 htmlRoutes:
   - id: changelog-roadmap-pack

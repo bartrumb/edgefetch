@@ -210,6 +210,16 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"status_page_pack", "developer/status-page-pack", []string{"default.json", "betterstack-index.json", "cachet-incidents.json", "cachet-status.json", "instatus-summary.json", "statusio-status.json"}, formatWave2aJSONModeForTest},
 		{"stamped_loox_junip_reviews", "commerce-social/stamped-loox-junip", []string{"default.json", "junip-display-settings.json", "junip-product-reviews.json", "junip-product-summary.json", "loox-bottomline.json", "loox-product-reviews.json"}, formatWave2aJSONModeForTest},
 		{"vanilla_forums", "commerce-social/vanilla-forums", []string{"default.json", "discussion-direct-md.json", "discussions-list.json"}, formatWave2aJSONModeForTest},
+		// DSL v2 batch 29: Wave 2A/2B/2D pure-data twin migrations (zero new primitives).
+		{"changelog_roadmap_json", "developer/changelog-roadmap-pack", []string{"changelog-releases.json", "updates-root-array.json"}, formatWave2aJSONModeForTest},
+		{"dealer_locator_pack", "commerce-social/dealer-locator-pack", []string{"default.json", "metalocator-root-array.json", "storepoint-data-locations.json"}, formatWave2aJSONModeForTest},
+		{"trailforks_api_json", "commerce-social/trailforks-mtb-project", []string{"api-trail-return-envelope.json", "api-trails-list.json", "default.json"}, formatWave2aJSONModeForTest},
+		{"arc_xp_ans", "commerce-social/arc-xp", []string{"ans-content-fetch.json", "ans-global-content-wrap.json"}, formatWave2aJSONModeForTest},
+		{"strava_segments_json", "commerce-social/strava-segments", []string{"api-segment-detail.json"}, FormatWave2dSportsMiscJSONDoc},
+		{"eventbrite_json", "commerce-social/eventbrite", []string{"api-events-list.json", "event-page-twin.json"}, FormatWave2dLocalJSONDoc},
+		{"google_places_json", "commerce-social/google-places", []string{"default.json", "places-search-text.json"}, FormatWave2dLocalJSONDoc},
+		{"foursquare_places_json", "commerce-social/foursquare-places", []string{"default.json", "place-detail.json", "place-tips-array.json"}, FormatWave2dLocalJSONDoc},
+		{"yelp_fusion_json", "commerce-social/yelp-fusion", []string{"business-detail.json", "business-reviews.json", "default.json"}, FormatWave2dLocalJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

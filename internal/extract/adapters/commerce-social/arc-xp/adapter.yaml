@@ -11,6 +11,156 @@ auth_mode: pub
 exampleUrls:
   - "https://www.clickondetroit.com/news/local/2026/11/27/1-killed-in-shooting-in-downtown-birmingham/"
 
+# Was legacy/arc_xp_ans across the twin route, platform_twins.go, and arc_xp_html (DSL v2 batch 29).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      requireVars: [ docTitle ]
+    collections:
+      htmlElems:
+        arrayPath: content_elements
+        filter:
+          all:
+            - { field: type, not: true, op: matches, value: '^[\s\x00-\x1f\x7f]*(?:header|list)[\s\x00-\x1f\x7f]*$' }
+            - { field: content, fieldTypes: [ string ], op: contains, value: "<" }
+    vars:
+      hlBasic: { paths: [ headlines.basic ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 350 } ] }
+      topTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 350 } ] }
+      docTitle: { coalesceVars: [ hlBasic, topTitle ] }
+      subBasic: { paths: [ subheadlines.basic ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+      descBasic: { paths: [ description.basic ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+      desc: { coalesceVars: [ subBasic, descBasic ] }
+      pub1:
+        paths: [ publish_date ]
+        pathTypes: [ string, number, bool ]
+        steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+      pub2:
+        paths: [ display_date ]
+        pathTypes: [ string, number, bool ]
+        steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+      pubDate: { coalesceVars: [ pub1, pub2 ] }
+      author:
+        paths: [ credits.by ]
+        pathTypes: [ array ]
+        each:
+          paths: [ name ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 120 } ]
+        join: ", "
+      docId: { paths: [ _id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+      _elemHtmlJoin:
+        paths: [ htmlElems ]
+        each:
+          paths: [ content ]
+          pathTypes: [ string, number, bool ]
+        join: "\n"
+      _elemLinks:
+        coalesceVars: [ _elemHtmlJoin ]
+        collectLinks: true
+        steps:
+          - { op: htmlToMd }
+    emit:
+      titleTemplate: "{docTitle}"
+      descriptionVar: desc
+      authorVar: author
+      publishedTimeVar: pubDate
+      bullets:
+        - { label: By, template: "{author}", whenVar: author }
+        - { label: Published, template: "{pubDate}", whenVar: pubDate }
+      sections:
+        - textVar: desc
+          whenVar: desc
+        - arrayPath: content_elements
+          requireItemVar: elemOut
+          itemVars:
+            et: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+            hdrTxt:
+              paths: [ content ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: when, when: { var: et, op: equals, value: "header" } }
+                - { op: plainField, maxChars: 400 }
+            hdrOut:
+              template: "## {hdrTxt}"
+              safeMarkdownTpl: true
+              whenVars: [ hdrTxt ]
+              markdownFormatted: true
+            listItems:
+              paths: [ items ]
+              pathTypes: [ array ]
+              eachVars:
+                liTxt: { paths: [ content ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+              each:
+                template: "- {liTxt}"
+                whenVars: [ liTxt ]
+              join: "\n"
+            listOut:
+              coalesceVars: [ listItems ]
+              markdownFormatted: true
+              steps:
+                - { op: when, when: { var: et, op: equals, value: "list" } }
+            qHtml:
+              paths: [ content ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: when, when: { var: et, op: equals, value: "quote" } }
+                - { op: trim }
+                - { op: when, when: { op: contains, value: "<" } }
+                - { op: htmlToMd }
+            qPlain:
+              paths: [ content ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: when, when: { var: et, op: equals, value: "quote" } }
+                - { op: trim }
+                - { op: when, when: { not: true, op: contains, value: "<" } }
+                - { op: plainField, maxChars: 8000 }
+            qOut:
+              coalesceVars: [ qHtml, qPlain ]
+              markdownFormatted: true
+              steps:
+                - { op: replaceLiteral, from: "\n", to: "\n> " }
+                - { op: regex, mode: replace, pattern: '(?s)^(.+)$', to: '> ${1}' }
+            dHtml:
+              paths: [ content ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: when, when: { var: et, not: true, op: in, values: [ header, quote, list ] } }
+                - { op: trim }
+                - { op: when, when: { op: contains, value: "<" } }
+                - { op: htmlToMd }
+            dPlain:
+              paths: [ content ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: when, when: { var: et, not: true, op: in, values: [ header, quote, list ] } }
+                - { op: trim }
+                - { op: when, when: { not: true, op: contains, value: "<" } }
+                - { op: plainField, maxChars: 8000 }
+            dOut:
+              coalesceVars: [ dHtml, dPlain ]
+              markdownFormatted: true
+            elemOut:
+              coalesceVars: [ hdrOut, listOut, qOut, dOut ]
+              markdownFormatted: true
+          itemBlockTemplate: "{elemOut}"
+      recordFields:
+        title: "{docTitle}"
+        id: "{docId}"
+        publishedTime: "{pubDate}"
+
+  variants:
+    - when:
+        condition: { field: globalContent, fieldTypes: [ object ], op: truthy }
+      extract:
+        source:
+          kind: json
+          json: { rootPath: globalContent }
+
+  fallback: {}
+
 routes:
   - match:
       pathPrefix: /pf/api/v3/content/fetch/
@@ -18,12 +168,10 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/arc_xp_ans
-    justification: "Shared Go companion formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (0 Go LOC removable; no live fixture)."
 
 htmlRoutes:
   - id: arc-xp
     match:
       exactSegments: false
     uses: legacy/arc_xp_html
-    justification: "Unescapes Fusion.globalContent ANS story elements into full Markdown prose and bylines."
+    justification: "Extracts balanced Fusion.globalContent JSON from HTML scripts and delegates formatting to arc-xp's pure-data dslV2 spec."

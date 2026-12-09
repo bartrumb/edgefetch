@@ -13,6 +13,160 @@ exampleUrls:
   - "https://www.nps.gov/yell/index.htm"
   - "https://developer.nps.gov/api/v1/parks?parkCode=yell&limit=1"
 
+# Was legacy/nps_json across both twin routes (DSL v2 batch 30 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  source: { kind: json }
+  guard:
+    rejectWhen:
+      - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+      - any:
+          - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - any:
+          - { field: error_code, op: gte, num: 400 }
+          - { field: statusCode, op: gte, num: 400 }
+          - { field: code, op: gte, num: 400 }
+          - { field: status, op: gte, num: 400 }
+    requireWhen:
+      - { field: data, fieldTypes: [ array ], op: lenGte, num: 1 }
+  collections:
+    objs: { arrayPath: data }
+    validParks:
+      arrayPath: data
+      filter:
+        any:
+          - { field: fullName, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+          - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+          - { field: name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+          - { field: parkCode, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+      limit: 2
+  vars:
+    rawLen: { lenOf: data, pathTypes: [ array ] }
+    tRaw:
+      paths: [ total ]
+      pathTypes: [ number, string ]
+      steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+    totBase: { coalesceVars: [ tRaw, rawLen ] }
+    totalCount:
+      coalesceVars: [ totBase ]
+      steps: [ { op: math, fn: max, args: [ ".", "{rawLen}" ] }, { op: toInt, mode: truncate } ]
+    isDataLe3: { template: "1", whenVars: [ rawLen ], steps: [ { op: when, when: { var: rawLen, op: lte, num: 3 } } ] }
+    isDataEq1: { template: "1", whenVars: [ rawLen ], steps: [ { op: when, when: { var: rawLen, op: equals, value: "1" } } ] }
+    validCnt: { lenOf: validParks, pathTypes: [ array ] }
+    isSingleRec: { template: "1", whenVars: [ validCnt ], steps: [ { op: when, when: { var: validCnt, op: equals, value: "1" } } ] }
+    s0Full: { paths: [ validParks.0.fullName ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingleRec, op: exists } }, { op: plainField, maxChars: 200 } ] }
+    s0Tit: { paths: [ validParks.0.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingleRec, op: exists } }, { op: plainField, maxChars: 200 } ] }
+    s0Nam: { paths: [ validParks.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingleRec, op: exists } }, { op: plainField, maxChars: 200 } ] }
+    singleName: { coalesceVars: [ s0Full, s0Tit, s0Nam ] }
+    hasData0Obj: { lenOf: data.0, pathTypes: [ object ] }
+    singleDescRaw: { paths: [ data.0.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1200 } ] }
+    singleDesc: { template: "{singleDescRaw}", whenVars: [ isDataEq1, hasData0Obj, singleDescRaw ] }
+  emit:
+    titleTemplate: "{singleName}"
+    titleWhenVar: singleName
+    titleFallbackTemplate: "National Park Service Results"
+    bullets:
+      - { label: Returned, template: "{_returned} of {_total} records" }
+    sections:
+      - heading: "Parks & Records"
+        arrayPath: objs
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: rowOk
+        failIfEmptyRows: true
+        collectLinkVars: [ parkUrl ]
+        itemVars:
+          itemId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          parkCode: { paths: [ parkCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          n1: { paths: [ fullName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          n2: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          n3: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          name: { coalesceVars: [ n1, n2, n3 ] }
+          rowOk: { coalesceVars: [ name, parkCode ] }
+          d1: { paths: [ designation ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+          d2: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+          desig: { coalesceVars: [ d1, d2 ] }
+          states: { paths: [ states ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          descRaw:
+            paths: [ description ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 360 } ]
+          descRec: { template: "{descRaw}", whenVars: [ isDataLe3, descRaw ] }
+          latDirect:
+            paths: [ latitude ]
+            pathTypes: [ number, string ]
+            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ]
+          lonDirect:
+            paths: [ longitude ]
+            pathTypes: [ number, string ]
+            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ]
+          hasDirectPair: { template: "1", whenVars: [ latDirect, lonDirect ] }
+          lat1: { template: "{latDirect}", whenVars: [ hasDirectPair ] }
+          lon1: { template: "{lonDirect}", whenVars: [ hasDirectPair ] }
+          llPairLat:
+            paths: [ latLong ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: when, when: { var: hasDirectPair, not: true, op: exists } }
+              - { op: case, case: lower }
+              - { op: regex, mode: capture, pattern: 'lat\s*:\s*([+-]?\d+(?:\.\d+)?)\s*,\s*long(?:itude)?\s*:\s*([+-]?\d+(?:\.\d+)?)', group: 1 }
+              - { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } }
+          llPairLon:
+            paths: [ latLong ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: when, when: { var: hasDirectPair, not: true, op: exists } }
+              - { op: case, case: lower }
+              - { op: regex, mode: capture, pattern: 'lat\s*:\s*([+-]?\d+(?:\.\d+)?)\s*,\s*long(?:itude)?\s*:\s*([+-]?\d+(?:\.\d+)?)', group: 2 }
+              - { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } }
+          hasLlPair: { template: "1", whenVars: [ llPairLat, llPairLon ] }
+          lat2: { template: "{llPairLat}", whenVars: [ hasLlPair ] }
+          lon2: { template: "{llPairLon}", whenVars: [ hasLlPair ] }
+          latRec: { coalesceVars: [ lat1, lat2 ] }
+          lonRec: { coalesceVars: [ lon1, lon2 ] }
+          parkUrl:
+            paths: [ url ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: resolveUrl }
+              - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+        columns:
+          - { header: Park Code, template: "{parkCode}" }
+          - { header: Name, template: "{name}" }
+          - { header: Designation, template: "{desig}" }
+          - { header: States, template: "{states}" }
+        recordFields:
+          source: nps
+          id: "{itemId}"
+          parkCode: "{parkCode}"
+          name: "{name}"
+          designation: "{desig}"
+          states: "{states}"
+          description: "{descRec}"
+          lat: "{latRec}"
+          lon: "{lonRec}"
+          url: "{parkUrl}"
+        recordTypes:
+          lat: { type: number }
+          lon: { type: number }
+      - heading: Description
+        textVar: singleDesc
+        whenVar: singleDesc
+    pagination:
+      totalVar: totalCount
+      cursorMode: offset
+
 routes:
   - match:
       hosts:
@@ -24,8 +178,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    uses: legacy/nps_json
-    justification: "Requires api.nps.gov API key across parks/alerts/campgrounds endpoints; secondary route lacks a committed twin fixture."
 
   - match:
       hosts:
@@ -64,8 +216,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/nps_json
-    justification: "Requires api.nps.gov API key across parks/alerts/campgrounds endpoints; secondary route lacks a committed twin fixture."
 
 htmlRoutes:
   - id: nps

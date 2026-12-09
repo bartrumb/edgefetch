@@ -132,7 +132,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	}
 
 	// #193 mlb-statsapi
-	if m, ok := wave2dSportsTestResolveManifest(t, parsed["mlb-statsapi"], "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"); !ok || m.ExtractMode() != "mlb_statsapi_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, parsed["mlb-statsapi"], "https://statsapi.mlb.com/api/v1/schedule?sportId=1&date=2024-10-30"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("mlb-statsapi twin mismatch: ok=%v", ok)
 	}
 	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["mlb-statsapi"], "https://www.mlb.com/dodgers"); !ok || mode != "mlb_statsapi_html" {

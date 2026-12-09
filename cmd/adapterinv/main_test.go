@@ -130,8 +130,13 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// (2 routes), arc_xp_ans (1 route + arc_xp_html inline bridge), strava_segments_json (1 route), eventbrite_json
 	// (2 routes), google_places_json (2 routes), foursquare_places_json (1 route) and yelp_fusion_json (1 route) to
 	// dslV2 specs (423 -> 414).
-	if rep1.Summary.DistinctEntryPoints.Total < 414 {
-		t.Fatalf("expected >= 414 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 30 (zero new primitives; pure-data Wave 2D & Wave 2C housing, sports, labor, nutrition, clinical,
+	// fuel-economy, oceanographic & parks JSON twins) moved ticketmaster_json (2 routes), hud_user_json (1 route),
+	// fhfa_hpi_json (1 route), mlb_statsapi_json (1 route), bls_json (2 routes), usda_fdc_json (2 routes),
+	// rxnorm_json (1 route), fueleconomy_json (1 route), noaa_tides_json (3 routes) and nps_json (2 routes) to
+	// dslV2 specs (414 -> 404).
+	if rep1.Summary.DistinctEntryPoints.Total < 404 {
+		t.Fatalf("expected >= 404 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

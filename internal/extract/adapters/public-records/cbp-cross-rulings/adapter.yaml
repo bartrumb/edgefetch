@@ -21,8 +21,309 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/cbp_cross_json
-    justification: "Emits typed string-slice tariffs[] and multi-shape ruling search vs single-ruling metadata in wave3TradeFormatCBPCrossJSON."
+    # Was legacy/cbp_cross_json (DSL v2 batch 32).
+    dslV2:
+      defaults:
+        source: { kind: json }
+        guard:
+          rejectWhen:
+            - { field: err, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+            - any:
+                - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: error_code, op: gte, num: 400 }
+                - { field: statusCode, op: gte, num: 400 }
+                - { field: status_code, op: gte, num: 400 }
+                - { field: HTTP_status_code, op: gte, num: 400 }
+                - { field: status-code, op: gte, num: 400 }
+                - { field: status, op: gte, num: 400 }
+                - { field: code, op: gte, num: 400 }
+                - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
+            - all:
+                - { op: lenLte, num: 4 }
+                - any:
+                    - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|security parameters|subscription key)' }
+                    - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|security parameters|subscription key)' }
+                    - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|api key|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|security parameters|subscription key)' }
+      variants:
+        # 1. Root array of rulings.
+        - when: { checkRootArray: true }
+          extract:
+            source: { kind: json, json: { wrapRootArrayAs: rows } }
+            guard: {}
+            vars:
+              totalCount: { lenOf: rows, pathTypes: [ array ] }
+              term: { template: "{requestUrl}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?term=([^&#]*)' }, { op: urlDecode }, { op: plainField, maxChars: 80 } ] }
+            emit:
+              titleTemplate: "CBP CROSS Rulings: {term}"
+              titleWhenVar: term
+              titleFallbackTemplate: "CBP CROSS Customs Rulings"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total} rulings" }
+              sections:
+                - heading: Rulings
+                  arrayPath: rows
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: rowOk
+                  failIfEmptyRows: true
+                  collectLinkVars: [ rUrl ]
+                  itemVars:
+                    rn1: { paths: [ rulingNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                    rn2: { paths: [ ruling_number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                    rn3: { paths: [ number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                    rNum: { coalesceVars: [ rn1, rn2, rn3 ] }
+                    rNumEnc: { coalesceVars: [ rNum ], steps: [ { op: urlEncode, mode: path } ] }
+                    rUrl: { template: "https://rulings.cbp.gov/ruling/{rNumEnc}", whenVars: [ rNumEnc ] }
+                    sb1: { paths: [ subject ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                    sb2: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                    subj: { coalesceVars: [ sb1, sb2 ] }
+                    rowOk: { coalesceVars: [ rNum, subj ] }
+                    dt1: { paths: [ rulingDate ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+                    dt2: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+                    dtRaw: { coalesceVars: [ dt1, dt2 ], steps: [ { op: plainField, maxChars: 48 } ] }
+                    dtSlash:
+                      coalesceVars: [ dtRaw ]
+                      steps: [ { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2200-12-31", output: "2006-01-02", onInvalid: empty } } ]
+                    dtDash:
+                      coalesceVars: [ dtRaw ]
+                      steps: [ { op: when, when: { op: matches, value: '^.{4}-.{2}-.{2}' } }, { op: truncate, maxChars: 10 } ]
+                    rDate: { coalesceVars: [ dtSlash, dtDash, dtRaw ] }
+                    tariffsCsv:
+                      paths: [ tariffs ]
+                      pathTypes: [ array ]
+                      join: ", "
+                      limit: 4
+                      each:
+                        paths: [ _value ]
+                        pathTypes: [ string, number, bool ]
+                        steps: [ { op: plainField, maxChars: 32 } ]
+                    tariffsLines:
+                      paths: [ tariffs ]
+                      pathTypes: [ array ]
+                      join: "\n"
+                      limit: 4
+                      each:
+                        paths: [ _value ]
+                        pathTypes: [ string, number, bool ]
+                        steps: [ { op: plainField, maxChars: 32 } ]
+                  columns:
+                    - { header: Ruling, template: "{rNum}" }
+                    - { header: Date, template: "{rDate}" }
+                    - { header: Tariff, template: "{tariffsCsv}" }
+                    - { header: Subject, template: "{subj}" }
+                  recordFields:
+                    source: cbp-cross-rulings
+                    rulingNumber: "{rNum}"
+                    subject: "{subj}"
+                    rulingDate: "{rDate}"
+                    tariffs: "{tariffsLines}"
+                    url: "{rUrl}"
+                  recordTypes:
+                    tariffs: { type: array, sep: "\n" }
+              pagination:
+                totalVar: totalCount
+                cursorMode: offset
+
+        # 2. Envelope list (`rulings[]`, `results[]` or `items[]` non-empty).
+        - when:
+            condition:
+              any:
+                - { field: rulings, fieldTypes: [ array ], op: lenGte, num: 1 }
+                - { field: results, fieldTypes: [ array ], op: lenGte, num: 1 }
+                - { field: items, fieldTypes: [ array ], op: lenGte, num: 1 }
+          extract:
+            collections:
+              chosenRows:
+                arrayPaths: [ rulings, results, items ]
+            vars:
+              arrLen: { lenOf: chosenRows, pathTypes: [ array ] }
+              t1: { paths: [ total ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ] }
+              t2: { paths: [ totalCount ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ] }
+              t3: { paths: [ totalHits ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ] }
+              t4: { paths: [ count ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ] }
+              # First total key whose integer value exceeds len(arr), else len(arr).
+              t1Gt: { coalesceVars: [ t1 ], steps: [ { op: math, fn: sub, args: [ ".", "{arrLen}" ] }, { op: when, when: { op: gt, num: 0 }, then: "{t1}", else: "" } ] }
+              t2Gt: { coalesceVars: [ t2 ], steps: [ { op: math, fn: sub, args: [ ".", "{arrLen}" ] }, { op: when, when: { op: gt, num: 0 }, then: "{t2}", else: "" } ] }
+              t3Gt: { coalesceVars: [ t3 ], steps: [ { op: math, fn: sub, args: [ ".", "{arrLen}" ] }, { op: when, when: { op: gt, num: 0 }, then: "{t3}", else: "" } ] }
+              t4Gt: { coalesceVars: [ t4 ], steps: [ { op: math, fn: sub, args: [ ".", "{arrLen}" ] }, { op: when, when: { op: gt, num: 0 }, then: "{t4}", else: "" } ] }
+              totalCount: { coalesceVars: [ t1Gt, t2Gt, t3Gt, t4Gt, arrLen ] }
+              term: { template: "{requestUrl}", steps: [ { op: regex, mode: capture, group: 1, pattern: '^[^?#]*\?(?:[^#]*&)?term=([^&#]*)' }, { op: urlDecode }, { op: plainField, maxChars: 80 } ] }
+            emit:
+              titleTemplate: "CBP CROSS Rulings: {term}"
+              titleWhenVar: term
+              titleFallbackTemplate: "CBP CROSS Customs Rulings"
+              bullets:
+                - { label: Returned, template: "{_returned} of {_total} rulings" }
+              sections:
+                - heading: Rulings
+                  arrayPath: chosenRows
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: rowOk
+                  failIfEmptyRows: true
+                  collectLinkVars: [ rUrl ]
+                  itemVars:
+                    rn1: { paths: [ rulingNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                    rn2: { paths: [ ruling_number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                    rn3: { paths: [ number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                    rNum: { coalesceVars: [ rn1, rn2, rn3 ] }
+                    rNumEnc: { coalesceVars: [ rNum ], steps: [ { op: urlEncode, mode: path } ] }
+                    rUrl: { template: "https://rulings.cbp.gov/ruling/{rNumEnc}", whenVars: [ rNumEnc ] }
+                    sb1: { paths: [ subject ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                    sb2: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                    subj: { coalesceVars: [ sb1, sb2 ] }
+                    rowOk: { coalesceVars: [ rNum, subj ] }
+                    dt1: { paths: [ rulingDate ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+                    dt2: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+                    dtRaw: { coalesceVars: [ dt1, dt2 ], steps: [ { op: plainField, maxChars: 48 } ] }
+                    dtSlash:
+                      coalesceVars: [ dtRaw ]
+                      steps: [ { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2200-12-31", output: "2006-01-02", onInvalid: empty } } ]
+                    dtDash:
+                      coalesceVars: [ dtRaw ]
+                      steps: [ { op: when, when: { op: matches, value: '^.{4}-.{2}-.{2}' } }, { op: truncate, maxChars: 10 } ]
+                    rDate: { coalesceVars: [ dtSlash, dtDash, dtRaw ] }
+                    tariffsCsv:
+                      paths: [ tariffs ]
+                      pathTypes: [ array ]
+                      join: ", "
+                      limit: 4
+                      each:
+                        paths: [ _value ]
+                        pathTypes: [ string, number, bool ]
+                        steps: [ { op: plainField, maxChars: 32 } ]
+                    tariffsLines:
+                      paths: [ tariffs ]
+                      pathTypes: [ array ]
+                      join: "\n"
+                      limit: 4
+                      each:
+                        paths: [ _value ]
+                        pathTypes: [ string, number, bool ]
+                        steps: [ { op: plainField, maxChars: 32 } ]
+                  columns:
+                    - { header: Ruling, template: "{rNum}" }
+                    - { header: Date, template: "{rDate}" }
+                    - { header: Tariff, template: "{tariffsCsv}" }
+                    - { header: Subject, template: "{subj}" }
+                  recordFields:
+                    source: cbp-cross-rulings
+                    rulingNumber: "{rNum}"
+                    subject: "{subj}"
+                    rulingDate: "{rDate}"
+                    tariffs: "{tariffsLines}"
+                    url: "{rUrl}"
+                  recordTypes:
+                    tariffs: { type: array, sep: "\n" }
+              pagination:
+                totalVar: totalCount
+                cursorMode: offset
+
+        # 3. Single ruling detail `{ rulingNumber / ruling_number / number, subject / title, fullText / text / summary }`.
+        - when:
+            condition:
+              any:
+                - { field: rulingNumber, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+                - { field: ruling_number, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+                - { field: number, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+                - { field: subject, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+                - { field: title, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+          extract:
+            guard:
+              requireVars: [ hasIdOrSubj, hasTextOrSubj ]
+            vars:
+              one: { literal: "1" }
+              rn1: { paths: [ rulingNumber ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+              rn2: { paths: [ ruling_number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+              rn3: { paths: [ number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+              rulingNo: { coalesceVars: [ rn1, rn2, rn3 ] }
+              sb1: { paths: [ subject ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+              sb2: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+              subject: { coalesceVars: [ sb1, sb2 ] }
+              hasIdOrSubj: { coalesceVars: [ rulingNo, subject ] }
+              ft1: { paths: [ fullText ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+              ft2: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+              ft3: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 2000 } ] }
+              fullText: { coalesceVars: [ ft1, ft2, ft3 ] }
+              hasTextOrSubj: { coalesceVars: [ fullText, subject ] }
+              dt1: { paths: [ rulingDate ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+              dt2: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+              dt3: { paths: [ issuedDate ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+              dtRaw: { coalesceVars: [ dt1, dt2, dt3 ], steps: [ { op: plainField, maxChars: 48 } ] }
+              dtSlash:
+                coalesceVars: [ dtRaw ]
+                steps: [ { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2200-12-31", output: "2006-01-02", onInvalid: empty } } ]
+              dtDash:
+                coalesceVars: [ dtRaw ]
+                steps: [ { op: when, when: { op: matches, value: '^.{4}-.{2}-.{2}' } }, { op: truncate, maxChars: 10 } ]
+              rDate: { coalesceVars: [ dtSlash, dtDash, dtRaw ] }
+              c1: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              c2: { paths: [ collection ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              cat: { coalesceVars: [ c1, c2 ] }
+              tariffsCsv:
+                paths: [ tariffs ]
+                pathTypes: [ array ]
+                join: ", "
+                each:
+                  paths: [ _value ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: plainField, maxChars: 32 } ]
+              tariffsLines:
+                paths: [ tariffs ]
+                pathTypes: [ array ]
+                join: "\n"
+                each:
+                  paths: [ _value ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: plainField, maxChars: 32 } ]
+              bothTitle: { template: "{rulingNo} — {subject}", whenVars: [ rulingNo, subject ] }
+              docTitle: { coalesceVars: [ bothTitle, subject, rulingNo ] }
+            emit:
+              titleTemplate: "{docTitle}"
+              bullets:
+                - { label: Ruling Number, template: "`{rulingNo}`", whenVar: rulingNo }
+                - { label: Ruling Date, template: "{rDate}", whenVar: rDate }
+                - { label: Category, template: "{cat}", whenVar: cat }
+                - { label: Tariff Numbers, template: "{tariffsCsv}", whenVar: tariffsCsv }
+              sections:
+                - { heading: Ruling Text, textVar: fullText, whenVar: fullText }
+              linkTemplates: [ "{requestUrl}" ]
+              recordFields:
+                source: cbp-cross-rulings
+                title: "{docTitle}"
+                url: "{requestUrl}"
+                rulingNumber: "{rulingNo}"
+                rulingDate: "{rDate}"
+                tariffs: "{tariffsLines}"
+              recordTypes:
+                tariffs: { type: array, sep: "\n" }
+              pagination: { totalVar: one, returnedVar: one }
 
 htmlRoutes:
   - id: cbp-cross-rulings

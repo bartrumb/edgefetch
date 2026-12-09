@@ -5,7 +5,7 @@
     "ok": true,
     "doc": {
       "title": "Walmart Items (2 of 48)",
-      "markdown": "# Walmart Items (2 of 48)\n\n| Item ID | Name | Brand | Price | GTIN | Stock |\n| --- | --- | --- | --- | --- | --- |\n| 132000132 | Stainless Steel Thermal French Press 34oz | KitchenPro | 29.50 USD | 084116100132 | Available |\n| 132000133 | Ceramic Pour-Over Coffee Dripper | KitchenPro | 18.00 | - | Not available |",
+      "markdown": "# Walmart Items (2 of 48)\n\n| Item ID | Name | Brand | Price | GTIN | Stock |\n| --- | --- | --- | --- | --- | --- |\n| 132000132 | Stainless Steel Thermal French Press 34oz | KitchenPro | 29.50 USD | 084116100132 | Available |\n| 132000133 | Ceramic Pour-Over Coffee Dripper | KitchenPro | 18.00 USD | - | Not available |",
       "links": [
         "https://www.walmart.com/ip/132000132",
         "https://www.walmart.com/ip/132000133"
@@ -26,7 +26,7 @@
         },
         {
           "brand": "KitchenPro",
-          "currency": "",
+          "currency": "USD",
           "itemId": "132000133",
           "name": "Ceramic Pour-Over Coffee Dripper",
           "price": "18.00",

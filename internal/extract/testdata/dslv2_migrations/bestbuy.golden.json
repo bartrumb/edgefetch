@@ -5,7 +5,7 @@
     "ok": true,
     "doc": {
       "title": "Best Buy Products (2 of 120)",
-      "markdown": "# Best Buy Products (2 of 120)\n\n| SKU | Product | Manufacturer | Price | GTIN | Availability |\n| --- | --- | --- | --- | --- | --- |\n| 6500131 | ProView 32in 4K OLED Studio Monitor | ProView | 899.99 USD | 012345678905 | InStoreOnly |\n| 6500132 | ProView Ergonomic Monitor Arm | ProView | 129.00 | - | OutOfStock |",
+      "markdown": "# Best Buy Products (2 of 120)\n\n| SKU | Product | Manufacturer | Price | GTIN | Availability |\n| --- | --- | --- | --- | --- | --- |\n| 6500131 | ProView 32in 4K OLED Studio Monitor | ProView | 899.99 USD | 012345678905 | InStoreOnly |\n| 6500132 | ProView Ergonomic Monitor Arm | ProView | 129.00 USD | - | OutOfStock |",
       "links": [
         "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p"
       ],
@@ -26,7 +26,7 @@
         {
           "availability": "OutOfStock",
           "brand": "ProView",
-          "currency": "",
+          "currency": "USD",
           "name": "ProView Ergonomic Monitor Arm",
           "price": "129.00",
           "sku": "6500132",

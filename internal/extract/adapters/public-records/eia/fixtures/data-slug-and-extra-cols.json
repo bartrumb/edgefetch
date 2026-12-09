@@ -3,7 +3,7 @@
   "mode": "twin",
   "inputUrl": "https://api.eia.gov/v2/electricity/retail-sales/?frequency=monthly",
   "expectedFetchUrl": "https://api.eia.gov/v2/electricity/retail-sales/?frequency=monthly",
-  "mockPayload": "{\"response\":{\"total\":50,\"dateFormat\":\"YYYY-MM\",\"frequency\":\"monthly\",\"data\":[{\"period\":\"2026-08\",\"stateid\":\"CA\",\"sectorName\":\"residential\",\"price\":\"31.42\",\"sales\":\"8420\",\"customers\":\"14120000\",\"units\":\"cents per kilowatthour\",\"meta\":{\"raw\":true}},{\"period\":\"2026-08\",\"stateid\":\"TX\",\"sectorName\":\"residential\",\"price\":\"14.88\",\"sales\":\"18910\",\"customers\":\"12450000\",\"units\":\"cents per kilowatthour\"}]}}",
+  "mockPayload": "{\"response\":{\"total\":50,\"dateFormat\":\"YYYY-MM\",\"frequency\":\"monthly\",\"data\":[{\"period\":\"2026-08\",\"stateid\":\"CA\",\"sectorName\":\"residential\",\"price\":\"31.42\",\"sales\":\"8420\",\"customers\":\"14120000\",\"units\":\"cents per kilowatthour\"},{\"period\":\"2026-08\",\"stateid\":\"TX\",\"sectorName\":\"residential\",\"price\":\"14.88\",\"sales\":\"18910\",\"customers\":\"12450000\",\"units\":\"cents per kilowatthour\"}]}}",
   "expectTitleIncludes": "EIA: retail sales",
   "expectMarkdownIncludes": [
     "2026-08",

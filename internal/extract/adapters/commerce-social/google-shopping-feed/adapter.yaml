@@ -11,6 +11,354 @@ auth_mode: pub
 exampleUrls:
   - "https://raw.githubusercontent.com/web3at50/btr-feed/main/affiliate-feed.xml"
 
+# Was legacy/google_shopping_feed_xml (DSL v2 batch 32 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  defaults:
+    source:
+      kind: xml
+      xml:
+        requireAnyTags: [ rss, feed, "rdf:rdf" ]
+        mode: tree
+        tree:
+          maxBytes: 4194304
+          maxNodes: 50000
+          foldCase: true
+          namespaces:
+            g: "http://base.google.com/ns/1.0"
+            ghs: "https://base.google.com/ns/1.0"
+            gbare: "g"
+          alwaysArray: [ link ]
+          select:
+            atomEntries:
+              tags: [ entry ]
+              maxItems: 250
+            rssItems:
+              tags: [ item ]
+              maxItems: 250
+            badJobs:
+              tags: [ "g:employer", "ghs:employer", "gbare:employer", "g:job_title", "ghs:job_title", "gbare:job_title" ]
+              maxItems: 1
+            gMarkers:
+              tags:
+                - "g:id"
+                - "ghs:id"
+                - "gbare:id"
+                - "g:price"
+                - "ghs:price"
+                - "gbare:price"
+                - "g:gtin"
+                - "ghs:gtin"
+                - "gbare:gtin"
+                - "g:availability"
+                - "ghs:availability"
+                - "gbare:availability"
+                - "g:mpn"
+                - "ghs:mpn"
+                - "gbare:mpn"
+              maxItems: 1
+  variants:
+    - when: { probeContains: [ "base.google.com/ns/1.0", "<g:id", "<g:price", "<g:gtin", "<g:availability", "<g:mpn" ] }
+      extract:
+        guard:
+          rejectAnyProbe: [ "<!doctype html", "<html", "<g:employer>", "<g:job_title>" ]
+          rejectWhen:
+            - { field: html, op: truthy }
+            - { field: badJobs, op: lenGte, num: 1, fieldTypes: [ array ] }
+          requireVars: [ activeMode, feedTitleChk ]
+        collections:
+          chosenBlocks:
+            arrayPaths: [ atomChosen, rssChosen ]
+          atomChosen:
+            arrayPath: atomEntries
+            filter:
+              all:
+                - { var: isAtom, op: exists }
+          rssChosen:
+            arrayPath: rssItems
+            filter:
+              all:
+                - { var: isAtom, not: true, op: exists }
+                - { var: isRss, op: exists }
+        vars:
+          hasFeedRoot: { lenOf: feed, pathTypes: [ object, string ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          hasAtomEntries: { lenOf: atomEntries, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          isAtom: { template: "1", whenVars: [ hasFeedRoot, hasAtomEntries ] }
+          hasRssRoot1: { lenOf: rss, pathTypes: [ object, string ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          hasRssRoot2: { lenOf: rdf, pathTypes: [ object, string ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          hasRssRoot3: { lenOf: "rdf:rdf", pathTypes: [ object, string ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          hasRssRoot: { coalesceVars: [ hasRssRoot1, hasRssRoot2, hasRssRoot3 ] }
+          hasRssItems: { lenOf: rssItems, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          isRss: { template: "1", whenVars: [ hasRssRoot, hasRssItems ] }
+          activeMode: { coalesceVars: [ isAtom, isRss ] }
+          atomTitleRaw:
+            paths: [ "feed.title.#text", "feed.title", "feed.title[*].#text", "feed.title[*]" ]
+            pathTypes: [ string ]
+            steps: [ { op: when, when: { var: isAtom, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 1200 } ]
+          rssTitleRaw:
+            paths:
+              - "rss.channel.title.#text"
+              - "rss.channel.title"
+              - "rss.channel.title[*].#text"
+              - "rss.channel.title[*]"
+              - "rdf.channel.title.#text"
+              - "rdf.channel.title"
+              - "rdf.title.#text"
+              - "rdf.title"
+            pathTypes: [ string ]
+            steps: [ { op: when, when: { var: isAtom, not: true, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 1200 } ]
+          feedTitle:
+            coalesceVars: [ atomTitleRaw, rssTitleRaw ]
+            default: "Google Merchant Center Product Feed"
+          feedTitleChk:
+            coalesceVars: [ feedTitle ]
+            steps:
+              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized)(?:\b|$)', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?im)(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
+              - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
+          totalBlocks: { lenOf: chosenBlocks, pathTypes: [ array ] }
+          reqLink: { template: "{requestUrl}", steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          itemLinksRaw:
+            paths: [ chosenBlocks ]
+            pathTypes: [ array ]
+            join: "\n"
+            limit: 25
+            each:
+              template: "{eLink}"
+              whenVars: [ eTitleChk ]
+            eachVars:
+              eTitleRaw:
+                paths: [ "g:title.#text", "g:title", "ghs:title.#text", "ghs:title", "gbare:title.#text", "gbare:title", "title.#text", "title", "title[*].#text", "title[*]" ]
+                pathTypes: [ string ]
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ]
+              eTitleChk:
+                coalesceVars: [ eTitleRaw ]
+                steps:
+                  - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized)(?:\b|$)', not: true }, else: "" }
+                  - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
+                  - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
+                  - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$', not: true }, else: "" }
+                  - { op: when, when: { op: matches, value: '(?im)(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
+                  - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
+              eGLink:
+                paths: [ "g:link.#text", "g:link", "ghs:link.#text", "ghs:link", "gbare:link.#text", "gbare:link" ]
+                pathTypes: [ string ]
+                steps: [ { op: stripTags }, { op: plainField, maxChars: 1200 } ]
+              l0Pri:
+                paths: [ "link.0.@href", "link.0.#text", "link.0" ]
+                pathTypes: [ string ]
+                steps:
+                  - { op: stripTags }
+                  - { op: trim }
+                  - { op: when, when: { any: [ { field: "link.0.@rel", op: exists, not: true }, { field: "link.0.@rel", fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:|alternate)\s*$' } ] } }
+              l1Pri:
+                paths: [ "link.1.@href", "link.1.#text", "link.1" ]
+                pathTypes: [ string ]
+                steps:
+                  - { op: stripTags }
+                  - { op: trim }
+                  - { op: when, when: { any: [ { field: "link.1.@rel", op: exists, not: true }, { field: "link.1.@rel", fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:|alternate)\s*$' } ] } }
+              l2Pri:
+                paths: [ "link.2.@href", "link.2.#text", "link.2" ]
+                pathTypes: [ string ]
+                steps:
+                  - { op: stripTags }
+                  - { op: trim }
+                  - { op: when, when: { any: [ { field: "link.2.@rel", op: exists, not: true }, { field: "link.2.@rel", fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:|alternate)\s*$' } ] } }
+              lFb: { paths: [ "link.0.@href", "link.1.@href", "link.2.@href" ], pathTypes: [ string ], steps: [ { op: trim } ] }
+              eRawLink: { coalesceVars: [ eGLink, l0Pri, l1Pri, l2Pri, lFb ] }
+              eLinkClean: { coalesceVars: [ eRawLink ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+              eLink: { coalesceVars: [ eLinkClean ], default: "-" }
+        emit:
+          titleTemplate: "{feedTitle}"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} products" }
+          linksVars: [ reqLink, itemLinksRaw ]
+          sections:
+            - arrayPath: chosenBlocks
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: titleChk
+              failIfEmptyRows: true
+              itemVars:
+                gid:
+                  paths: [ "g:id.#text", "g:id", "ghs:id.#text", "ghs:id", "gbare:id.#text", "gbare:id", "id.#text", "id", "id[*].#text", "id[*]" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ]
+                titleRaw:
+                  paths: [ "g:title.#text", "g:title", "ghs:title.#text", "ghs:title", "gbare:title.#text", "gbare:title", "title.#text", "title", "title[*].#text", "title[*]" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ]
+                titleChk:
+                  coalesceVars: [ titleRaw ]
+                  steps:
+                    - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|we\s+couldn''?t\s+find\s+that(?:\s+page)?|we''?re\s+unable\s+to\s+find\s+the\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized)(?:\b|$)', not: true }, else: "" }
+                    - { op: when, when: { op: matches, value: '(?i)(?:^|\b)(?:attention\s+required|just\s+a\s+moment|human\s+verification|security\s+(?:check|verification|checkpoint)|verifying\s+your\s+browser|checking\s+your\s+browser|verify\s+you\s+are\s+human|vercel\s+security\s+checkpoint|making\s+sure\s+you(?:''|&#39;|&#x27;)?re\s+not\s+a\s+bot!?|cname\s+cross-user\s+banned|warning:\s*blocked)(?:\b|$)', not: true }, else: "" }
+                    - { op: when, when: { op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|site\s+(?:is\s+)?under\s+maintenance|site\s+maintenance|system\s+maintenance|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance)', not: true }, else: "" }
+                    - { op: when, when: { op: matches, value: '(?im)^(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|whitelabel\s+error\s+page|404\s+error\s+page|error\s+page|(?:400|401|402|403|404|406|410|429|500|502|503|http\s+\d{3})\s+error|error\s+(?:400|401|402|403|404|406|410|429|500|502|503)|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$', not: true }, else: "" }
+                    - { op: when, when: { op: matches, value: '(?im)(?:\||-|\x{2013}|\x{2014}|:)\s*error\s*$', not: true }, else: "" }
+                    - { op: when, when: { op: matches, value: '(?i)\b(?:missing\s+key|invalid\s+key|invalid\s+api\s+key)\b', not: true }, else: "" }
+                gLink:
+                  paths: [ "g:link.#text", "g:link", "ghs:link.#text", "ghs:link", "gbare:link.#text", "gbare:link" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 1200 } ]
+                atomPrimary:
+                  paths: [ link ]
+                  pathTypes: [ array ]
+                  limit: 1
+                  each:
+                    template: "{lChosen}"
+                    whenVars: [ lOk ]
+                  eachVars:
+                    lHref: { paths: [ "@href" ], pathTypes: [ string ], steps: [ { op: trim } ] }
+                    lRel: { paths: [ "@rel" ], pathTypes: [ string ], steps: [ { op: trim }, { op: case, case: lower } ] }
+                    lRelAlt: { coalesceVars: [ lRel ], default: "alternate", steps: [ { op: when, when: { op: equals, value: "alternate" } } ] }
+                    lHrefAlt: { template: "{lHref}", whenVars: [ lHref, lRelAlt ] }
+                    lBody: { paths: [ "#text", "_value" ], pathTypes: [ string ], steps: [ { op: when, when: { var: lHref, not: true, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 1200 } ] }
+                    lChosen: { coalesceVars: [ lHrefAlt, lBody ] }
+                    lOk: { coalesceVars: [ lChosen ] }
+                atomFallback:
+                  paths: [ link ]
+                  pathTypes: [ array ]
+                  limit: 1
+                  each:
+                    paths: [ "@href" ]
+                    pathTypes: [ string ]
+                    steps: [ { op: trim } ]
+                rawLink: { coalesceVars: [ gLink, atomPrimary, atomFallback ] }
+                itLink: { coalesceVars: [ rawLink ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+                priceRaw:
+                  paths: [ "g:price.#text", "g:price", "ghs:price.#text", "ghs:price", "gbare:price.#text", "gbare:price" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 1200 } ]
+                saleRaw:
+                  paths: [ "g:sale_price.#text", "g:sale_price", "ghs:sale_price.#text", "ghs:sale_price", "gbare:sale_price.#text", "gbare:sale_price" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 1200 } ]
+                pClean:
+                  coalesceVars: [ priceRaw ]
+                  steps:
+                    - { op: replaceLiteral, from: "$$", to: "$" }
+                    - { op: trim }
+                    - { op: when, when: { op: prefix, value: "-", not: true } }
+                pVal:
+                  coalesceVars: [ pClean ]
+                  steps:
+                    - { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { op: gt, num: 0 } }
+                    - { op: when, when: { op: lte, num: 1000000 } }
+                    - { op: math, fn: round, decimals: 2 }
+                pCurUsd: { coalesceVars: [ pClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:USD|\$)' }, then: "USD", else: "" } ] }
+                pCurCad: { coalesceVars: [ pClean ], steps: [ { op: when, when: { op: contains, value: "CAD", ignoreCase: true }, then: "CAD", else: "" } ] }
+                pCurEur: { coalesceVars: [ pClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:EUR|€)' }, then: "EUR", else: "" } ] }
+                pCurGbp: { coalesceVars: [ pClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:GBP|£)' }, then: "GBP", else: "" } ] }
+                pCurAud: { coalesceVars: [ pClean ], steps: [ { op: when, when: { op: contains, value: "AUD", ignoreCase: true }, then: "AUD", else: "" } ] }
+                pCurDet: { coalesceVars: [ pCurUsd, pCurCad, pCurEur, pCurGbp, pCurAud ], default: "USD" }
+                pCur: { template: "{pCurDet}", whenVars: [ pVal ] }
+                pCurDef: { coalesceVars: [ pCur ], default: "USD" }
+                priceRawFallback:
+                  coalesceVars: [ priceRaw ]
+                  steps:
+                    - { op: when, when: { var: pVal, not: true, op: exists } }
+                    - { op: plainField, maxChars: 40 }
+                sClean:
+                  coalesceVars: [ saleRaw ]
+                  steps:
+                    - { op: replaceLiteral, from: "$$", to: "$" }
+                    - { op: trim }
+                    - { op: when, when: { op: prefix, value: "-", not: true } }
+                sVal:
+                  coalesceVars: [ sClean ]
+                  steps:
+                    - { op: regex, mode: capture, pattern: '(?:USD|CAD|EUR|GBP|AUD|CHF|JPY|\$|€|£)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)', group: 1 }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { op: gt, num: 0 } }
+                    - { op: when, when: { op: lte, num: 1000000 } }
+                    - { op: math, fn: round, decimals: 2 }
+                sCurUsd: { coalesceVars: [ sClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:USD|\$)' }, then: "USD", else: "" } ] }
+                sCurCad: { coalesceVars: [ sClean ], steps: [ { op: when, when: { op: contains, value: "CAD", ignoreCase: true }, then: "CAD", else: "" } ] }
+                sCurEur: { coalesceVars: [ sClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:EUR|€)' }, then: "EUR", else: "" } ] }
+                sCurGbp: { coalesceVars: [ sClean ], steps: [ { op: when, when: { op: matches, value: '(?i)(?:GBP|£)' }, then: "GBP", else: "" } ] }
+                sCurAud: { coalesceVars: [ sClean ], steps: [ { op: when, when: { op: contains, value: "AUD", ignoreCase: true }, then: "AUD", else: "" } ] }
+                sCurDet: { coalesceVars: [ sCurUsd, sCurCad, sCurEur, sCurGbp, sCurAud, pCurDef ] }
+                sCur: { template: "{sCurDet}", whenVars: [ sVal ] }
+                saleCell: { template: "{sVal} {sCur}", whenVars: [ sVal ] }
+                regCell: { template: "{pVal} {pCur}", whenVars: [ pVal ] }
+                priceCell: { coalesceVars: [ saleCell, regCell, priceRawFallback ], default: "-" }
+                avail:
+                  paths: [ "g:availability.#text", "g:availability", "ghs:availability.#text", "ghs:availability", "gbare:availability.#text", "gbare:availability" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ]
+                brand:
+                  paths: [ "g:brand.#text", "g:brand", "ghs:brand.#text", "ghs:brand", "gbare:brand.#text", "gbare:brand" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 100 } ]
+                gtin:
+                  paths: [ "g:gtin.#text", "g:gtin", "ghs:gtin.#text", "ghs:gtin", "gbare:gtin.#text", "gbare:gtin" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: trim }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' } } ]
+                mpn:
+                  paths: [ "g:mpn.#text", "g:mpn", "ghs:mpn.#text", "ghs:mpn", "gbare:mpn.#text", "gbare:mpn" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ]
+                cond:
+                  paths: [ "g:condition.#text", "g:condition", "ghs:condition.#text", "ghs:condition", "gbare:condition.#text", "gbare:condition" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 40 } ]
+                imgLink:
+                  paths: [ "g:image_link.#text", "g:image_link", "ghs:image_link.#text", "ghs:image_link", "gbare:image_link.#text", "gbare:image_link" ]
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 1200 }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ]
+                desc:
+                  paths:
+                    - "g:description.#text"
+                    - "g:description"
+                    - "ghs:description.#text"
+                    - "ghs:description"
+                    - "gbare:description.#text"
+                    - "gbare:description"
+                    - "description.#text"
+                    - "description"
+                    - "description[*].#text"
+                    - "description[*]"
+                    - "summary.#text"
+                    - "summary"
+                    - "summary[*].#text"
+                    - "summary[*]"
+                  pathTypes: [ string ]
+                  steps: [ { op: stripTags }, { op: plainField, maxChars: 320 } ]
+              columns:
+                - { header: ID, template: "{gid}" }
+                - { header: Title, template: "{titleChk}" }
+                - { header: Brand, template: "{brand}" }
+                - { header: Price, template: "{priceCell}" }
+                - { header: Availability, template: "{avail}" }
+                - { header: GTIN, template: "{gtin}" }
+              recordFields:
+                source: google-shopping-feed
+                title: "{titleChk}"
+                id: "{gid}"
+                url: "{itLink}"
+                brand: "{brand}"
+                price: "{pVal}"
+                currency: "{pCur}"
+                priceRaw: "{priceRawFallback}"
+                salePrice: "{sVal}"
+                saleCurrency: "{sCur}"
+                availability: "{avail}"
+                gtin: "{gtin}"
+                mpn: "{mpn}"
+                condition: "{cond}"
+                image: "{imgLink}"
+                description: "{desc}"
+          pagination:
+            totalVar: totalBlocks
+            cursorMode: offset
+
 routes:
   - match:
       excludeHosts:
@@ -81,5 +429,3 @@ routes:
       kind: text
       accept: application/xml
       maxBytes: 4194304
-    uses: legacy/google_shopping_feed_xml
-    justification: "Validates strict GS1 mod-10 GTIN check digits via NormalizeStrictGTIN and parses multi-currency g:price/g:sale_price XML items."

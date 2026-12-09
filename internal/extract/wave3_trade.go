@@ -6,7 +6,6 @@ import (
 	"fmt"
 	stdhtml "html"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 )
@@ -59,12 +58,6 @@ var wave3TradeNegShellOpts = waveNegativeShellOpts{
 		"invalid subscription key", "scheduled maintenance",
 		"down for maintenance", "temporarily unavailable",
 	},
-}
-
-var wave3TradeJSONErrOpts = waveJSONErrorOpts{
-	CheckStatusFailWords:   true,
-	CheckMessageMaxKeys:    4,
-	ExtraMessageSubstrings: []string{"security parameters", "subscription key"},
 }
 
 var wave3TradeFinalizeOpts = waveFinalizeOpts{MaxRecords: wave3TradeMaxRecords}
@@ -300,28 +293,20 @@ func FormatWave3TradeJSONDoc(mode string, raw []byte, params map[string]string, 
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
-	if mode == "usitc_hts_json" {
+	switch mode {
+	case "usitc_hts_json":
 		// Migrated to the usitc-hts adapter's shared dslV2 spec (DSL v2 batch 21). The mode name stays so packs and
 		// manifests that still say `uses: legacy/usitc_hts_json` keep validating.
 		return formatAdapterDSLV2CompanionJSON("usitc-hts", trimmed, origURL)
-	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
 	case "cbp_cross_json":
-		doc, handled = wave3TradeFormatCBPCrossJSON(parsed, origURL)
+		// DSL v2 batch 32: public-records/cbp-cross-rulings twin route is pure-data dslV2.
+		return formatAdapterDSLV2CompanionJSON("cbp-cross-rulings", trimmed, origURL)
 	case "trade_gov_csl_json":
-		doc, handled = wave3TradeFormatTradeGovCSLJSON(parsed, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+		// DSL v2 batch 32: public-records/trade-gov-csl twin route is pure-data dslV2.
+		return formatAdapterDSLV2CompanionJSON("trade-gov-csl", trimmed, origURL)
+	default:
 		return nil, false
 	}
-	return waveCommonFinalizeDoc(doc, wave3TradeFinalizeOpts), true
 }
 
 // FormatWave3TradeJSONMode formats a Category J JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -471,37 +456,6 @@ func wave3TradeStringVal(v any) string {
 	}
 }
 
-func wave3TradeFloatVal(v any) (float64, bool) {
-	switch tv := v.(type) {
-	case float64:
-		if math.IsNaN(tv) || math.IsInf(tv, 0) {
-			return 0, false
-		}
-		return tv, true
-	case int:
-		return float64(tv), true
-	case int64:
-		return float64(tv), true
-	case json.Number:
-		f, err := tv.Float64()
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	case string:
-		s := strings.TrimSpace(strings.ReplaceAll(tv, ",", ""))
-		if s == "" {
-			return 0, false
-		}
-		f, err := strconv.ParseFloat(s, 64)
-		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
-			return 0, false
-		}
-		return f, true
-	default:
-		return 0, false
-	}
-}
 
 func wave3TradePlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(wave3TradeStringVal(v), maxLen)
@@ -657,227 +611,7 @@ func wave3TradeExtractUSITCHTSHTML(rawHTML, probeLower, baseURL, extractorID str
 	}
 }
 
-// ── #272 CBP CROSS Rulings JSON & HTML ───────────────────────────────────────────────────────────
-
-func wave3TradeFormatCBPCrossJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch pv := parsed.(type) {
-	case map[string]any:
-		if waveCommonIsJSONError(pv, &wave3TradeJSONErrOpts) {
-			return nil, false
-		}
-		// 1. Search response: {"rulings": [...]} or {"results": [...]} or {"items": [...]}
-		for _, k := range []string{"rulings", "results", "items"} {
-			if arr, ok := pv[k].([]any); ok && len(arr) > 0 {
-				totalCount := len(arr)
-				for _, tk := range []string{"total", "totalCount", "totalHits", "count"} {
-					if tf, okT := wave3TradeFloatVal(pv[tk]); okT && int(tf) > totalCount {
-						totalCount = int(tf)
-						break
-					}
-				}
-				return wave3TradeFormatCBPCrossList(arr, totalCount, origURL)
-			}
-		}
-		// 2. Single ruling detail: {"rulingNumber": "...", "subject": "...", ...}
-		rulingNo := wave3TradeFirstNonEmpty(
-			wave3TradePlain(pv["rulingNumber"], 48),
-			wave3TradePlain(pv["ruling_number"], 48),
-			wave3TradePlain(pv["number"], 48),
-		)
-		subject := wave3TradeFirstNonEmpty(
-			wave3TradePlain(pv["subject"], 300),
-			wave3TradePlain(pv["title"], 300),
-		)
-		if rulingNo == "" && subject == "" {
-			return nil, false
-		}
-		rDate := wave3TradeNormalizeDate(wave3TradeFirstNonEmpty(
-			wave3TradeStringVal(pv["rulingDate"]),
-			wave3TradeStringVal(pv["date"]),
-			wave3TradeStringVal(pv["issuedDate"]),
-		))
-		cat := wave3TradeFirstNonEmpty(
-			wave3TradePlain(pv["category"], 120),
-			wave3TradePlain(pv["collection"], 120),
-		)
-		var tariffs []string
-		if tArr, okT := pv["tariffs"].([]any); okT {
-			for _, tv := range tArr {
-				if ts := wave3TradePlain(tv, 32); ts != "" {
-					tariffs = append(tariffs, ts)
-				}
-			}
-		}
-		fullText := wave3TradeFirstNonEmpty(
-			wave3TradePlain(pv["fullText"], 4000),
-			wave3TradePlain(pv["text"], 4000),
-			wave3TradePlain(pv["summary"], 2000),
-		)
-		if fullText == "" && subject == "" {
-			return nil, false
-		}
-		title := rulingNo
-		if subject != "" && rulingNo != "" {
-			title = rulingNo + " — " + subject
-		} else if subject != "" {
-			title = subject
-		}
-		var bullets []string
-		if rulingNo != "" {
-			bullets = append(bullets, "- **Ruling Number**: `"+rulingNo+"`")
-		}
-		if rDate != "" {
-			bullets = append(bullets, "- **Ruling Date**: "+rDate)
-		}
-		if cat != "" {
-			bullets = append(bullets, "- **Category**: "+cat)
-		}
-		if len(tariffs) > 0 {
-			bullets = append(bullets, "- **Tariff Numbers**: "+strings.Join(tariffs, ", "))
-		}
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-		if len(bullets) > 0 {
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-		}
-		if fullText != "" {
-			blocks = append(blocks, "## Ruling Text\n\n"+escapeDeclMarkdownBlock(fullText))
-		}
-		rec := map[string]any{
-			"source": "cbp-cross-rulings",
-			"title":  title,
-			"url":    origURL,
-		}
-		if rulingNo != "" {
-			rec["rulingNumber"] = rulingNo
-		}
-		if rDate != "" {
-			rec["rulingDate"] = rDate
-		}
-		if len(tariffs) > 0 {
-			rec["tariffs"] = tariffs
-		}
-		return &DeclarativeFormattedDoc{
-			Title:     title,
-			Markdown:  strings.Join(blocks, "\n\n"),
-			Links:     []string{origURL},
-			Records:   []map[string]any{rec},
-			Total:     wave3TradeIntPtr(1),
-			Returned:  wave3TradeIntPtr(1),
-			Truncated: wave3TradeBoolPtr(false),
-		}, true
-	case []any:
-		return wave3TradeFormatCBPCrossList(pv, len(pv), origURL)
-	default:
-		return nil, false
-	}
-}
-
-func wave3TradeFormatCBPCrossList(arr []any, totalCount int, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if len(arr) == 0 {
-		return nil, false
-	}
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-	for _, it := range arr {
-		if len(recs) >= wave3TradeMaxRecords {
-			break
-		}
-		m, ok := it.(map[string]any)
-		if !ok {
-			continue
-		}
-		rNum := wave3TradeFirstNonEmpty(
-			wave3TradePlain(m["rulingNumber"], 48),
-			wave3TradePlain(m["ruling_number"], 48),
-			wave3TradePlain(m["number"], 48),
-		)
-		subj := wave3TradeFirstNonEmpty(
-			wave3TradePlain(m["subject"], 240),
-			wave3TradePlain(m["title"], 240),
-		)
-		if rNum == "" && subj == "" {
-			continue
-		}
-		rDate := wave3TradeNormalizeDate(wave3TradeFirstNonEmpty(
-			wave3TradeStringVal(m["rulingDate"]),
-			wave3TradeStringVal(m["date"]),
-		))
-		var tariffs []string
-		if tArr, okT := m["tariffs"].([]any); okT {
-			for _, tv := range tArr {
-				if ts := wave3TradePlain(tv, 32); ts != "" {
-					tariffs = append(tariffs, ts)
-				}
-				if len(tariffs) >= 4 {
-					break
-				}
-			}
-		}
-		rURL := ""
-		if rNum != "" {
-			rURL = "https://rulings.cbp.gov/ruling/" + url.PathEscape(rNum)
-			if !seen[rURL] {
-				seen[rURL] = true
-				links = append(links, rURL)
-			}
-		}
-		rec := map[string]any{
-			"source": "cbp-cross-rulings",
-		}
-		if rNum != "" {
-			rec["rulingNumber"] = rNum
-		}
-		if subj != "" {
-			rec["subject"] = subj
-		}
-		if rDate != "" {
-			rec["rulingDate"] = rDate
-		}
-		if len(tariffs) > 0 {
-			rec["tariffs"] = tariffs
-		}
-		if rURL != "" {
-			rec["url"] = rURL
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave3TradeFirstNonEmpty(rNum, "-"),
-			wave3TradeFirstNonEmpty(rDate, "-"),
-			wave3TradeFirstNonEmpty(strings.Join(tariffs, ", "), "-"),
-			wave3TradeFirstNonEmpty(subj, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := "CBP CROSS Customs Rulings"
-	if u, err := url.Parse(origURL); err == nil {
-		if term := SanitizeSchemaPlainField(u.Query().Get("term"), 80); term != "" {
-			title = fmt.Sprintf("CBP CROSS Rulings: %s", term)
-		}
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d rulings", len(recs), totalCount),
-		"## Rulings\n\n" + formatDeclarativeGFMTable([]string{"Ruling", "Date", "Tariff", "Subject"}, rows),
-	}
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave3TradeIntPtr(totalCount),
-		Returned:  wave3TradeIntPtr(len(recs)),
-		Truncated: wave3TradeBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
+// ── #272 CBP CROSS Rulings HTML (JSON: cbp-cross-rulings dslV2) ─────────────────────────────────
 
 func wave3TradeExtractCBPCrossHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3TradeMaxHTMLBytes)
@@ -1029,166 +763,6 @@ func wave3TradeExtractUSTR301HTML(rawHTML, baseURL, extractorID string) *Declara
 		Returned:  wave3TradeIntPtr(1),
 		Truncated: wave3TradeBoolPtr(false),
 	}
-}
-
-// ── #275 Trade.gov Consolidated Screening List JSON & HTML ───────────────────────────────────────
-
-func wave3TradeFormatTradeGovCSLJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3TradeJSONErrOpts) {
-		return nil, false
-	}
-	results, okRes := obj["results"].([]any)
-	if !okRes || len(results) == 0 {
-		return nil, false
-	}
-	totalCount := len(results)
-	if tf, okT := wave3TradeFloatVal(obj["total"]); okT && int(tf) > totalCount {
-		totalCount = int(tf)
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, it := range results {
-		if len(recs) >= wave3TradeMaxRecords {
-			break
-		}
-		m, okM := it.(map[string]any)
-		if !okM {
-			continue
-		}
-		name := wave3TradePlain(m["name"], 200)
-		src := wave3TradePlain(m["source"], 160)
-		entType := wave3TradePlain(m["type"], 64)
-		entNum := wave3TradeFirstNonEmpty(
-			wave3TradePlain(m["entity_number"], 64),
-			wave3TradePlain(m["id"], 64),
-		)
-		if name == "" && entNum == "" {
-			continue
-		}
-
-		var programs []string
-		if pArr, okP := m["programs"].([]any); okP {
-			for _, pv := range pArr {
-				if ps := wave3TradePlain(pv, 48); ps != "" {
-					programs = append(programs, ps)
-				}
-				if len(programs) >= 4 {
-					break
-				}
-			}
-		}
-
-		var altNames []string
-		if aArr, okA := m["alt_names"].([]any); okA {
-			for _, av := range aArr {
-				if as := wave3TradePlain(av, 120); as != "" {
-					altNames = append(altNames, as)
-				}
-				if len(altNames) >= 4 {
-					break
-				}
-			}
-		}
-
-		var countries []string
-		seenCountry := make(map[string]bool)
-		if addrArr, okAddr := m["addresses"].([]any); okAddr {
-			for _, adv := range addrArr {
-				am, okAM := adv.(map[string]any)
-				if !okAM {
-					continue
-				}
-				if c := wave3TradePlain(am["country"], 16); c != "" && !seenCountry[c] {
-					seenCountry[c] = true
-					countries = append(countries, c)
-				}
-			}
-		}
-
-		srcURL := SanitizeSchemaHTTPSURL(m["source_information_url"], origURL)
-		if srcURL == "" {
-			srcURL = SanitizeSchemaHTTPSURL(m["source_list_url"], origURL)
-		}
-		if srcURL != "" && !seen[srcURL] {
-			seen[srcURL] = true
-			links = append(links, srcURL)
-		}
-
-		rec := map[string]any{
-			"source": "trade-gov-csl",
-			"name":   name,
-		}
-		if src != "" {
-			rec["listSource"] = src
-		}
-		if entType != "" {
-			rec["type"] = entType
-		}
-		if entNum != "" {
-			rec["id"] = entNum
-		}
-		if len(programs) > 0 {
-			rec["programs"] = programs
-		}
-		if len(altNames) > 0 {
-			rec["altNames"] = altNames
-		}
-		if len(countries) > 0 {
-			rec["countries"] = countries
-		}
-		if srcURL != "" {
-			rec["url"] = srcURL
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave3TradeFirstNonEmpty(name, "-"),
-			wave3TradeFirstNonEmpty(src, "-"),
-			wave3TradeFirstNonEmpty(entType, "-"),
-			wave3TradeFirstNonEmpty(strings.Join(programs, ", "), "-"),
-			wave3TradeFirstNonEmpty(strings.Join(countries, ", "), "-"),
-			wave3TradeFirstNonEmpty(entNum, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "Trade.gov Consolidated Screening List"
-	if u, err := url.Parse(origURL); err == nil {
-		if q := SanitizeSchemaPlainField(u.Query().Get("q"), 80); q != "" {
-			title = fmt.Sprintf("Trade.gov CSL Search: %s", q)
-		} else if nm := SanitizeSchemaPlainField(u.Query().Get("name"), 80); nm != "" {
-			title = fmt.Sprintf("Trade.gov CSL Search: %s", nm)
-		}
-	}
-
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d matching entities", len(recs), totalCount),
-		"## Screening Matches\n\n" + formatDeclarativeGFMTable(
-			[]string{"Name", "List Source", "Type", "Programs", "Country", "ID"},
-			rows,
-		),
-	}
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave3TradeIntPtr(totalCount),
-		Returned:  wave3TradeIntPtr(len(recs)),
-		Truncated: wave3TradeBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── #276 OFAC SDN Bounded Streaming XML & HTML ───────────────────────────────────────────────────

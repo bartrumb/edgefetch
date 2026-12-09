@@ -371,7 +371,7 @@ func formatAdapterDSLV2PickRouteJSON(adapterID string, pick func(*DeclarativeRou
 		return nil, false
 	}
 	for i := range m.Routes {
-		spec := m.Routes[i].DSLV2.Spec()
+		spec := effectiveRouteDSLV2Spec(m, i)
 		if spec == nil || !pick(&m.Routes[i]) {
 			continue
 		}
@@ -403,7 +403,7 @@ func formatAdapterDSLV2AnyRouteJSON(adapterID string, rawBytes []byte, origURL s
 		return nil, false
 	}
 	for i := range m.Routes {
-		if spec := m.Routes[i].DSLV2.Spec(); spec != nil {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
 			if doc, ok := formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil); ok {
 				return doc, true
 			}

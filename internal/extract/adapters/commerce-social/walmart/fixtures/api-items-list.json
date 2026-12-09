@@ -3,7 +3,7 @@
   "mode": "twin",
   "inputUrl": "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/search?query=press",
   "expectedFetchUrl": "https://developer.api.walmart.com/api-proxy/service/affil/product/v2/search?query=press",
-  "mockPayload": "{\"totalResults\":48,\"items\":[{\"itemId\":132000132,\"name\":\"Stainless Steel Thermal French Press 34oz\",\"salePrice\":29.50,\"msrp\":39.99,\"upc\":\"084116100132\",\"brandName\":\"KitchenPro\",\"modelNumber\":\"KP-FP34\",\"availableOnline\":true,\"productUrl\":\"https://www.walmart.com/ip/132000132\"},{\"itemId\":132000133,\"name\":\"Ceramic Pour-Over Coffee Dripper\",\"msrp\":18.00,\"brandName\":\"KitchenPro\",\"availableOnline\":false,\"productUrl\":\"https://www.walmart.com/ip/132000133\"}]}",
+  "mockPayload": "{\"totalResults\":48,\"items\":[{\"itemId\":132000132,\"name\":\"Stainless Steel Thermal French Press 34oz\",\"salePrice\":29.50,\"msrp\":39.99,\"upc\":\"084116100132\",\"brandName\":\"KitchenPro\",\"modelNumber\":\"KP-FP34\",\"availableOnline\":true,\"productUrl\":\"https://www.walmart.com/ip/132000132\"},{\"itemId\":132000133,\"name\":\"Ceramic Pour-Over Coffee Dripper\",\"salePrice\":18.00,\"msrp\":18.00,\"brandName\":\"KitchenPro\",\"availableOnline\":false,\"productUrl\":\"https://www.walmart.com/ip/132000133\"}]}",
   "expectTitleIncludes": "Walmart Items (2 of 48)",
   "expectMarkdownIncludes": [
     "132000132",

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
-	stdhtml "html"
 	"io"
 	"math"
 	"net/url"
@@ -143,23 +142,15 @@ func FormatWave2cHealthTransportJSONDoc(mode string, raw []byte, params map[stri
 	case "fueleconomy_json":
 		// DSL v2 batch 30: public-records/epa-fueleconomy is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("epa-fueleconomy", []byte(trimmed), origURL)
-	}
-	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
 	case "cdc_healthdata_json":
-		doc, handled = wave2cHTFormatSocrataHealthTransportJSON(parsed, "cdc-wonder-healthdata", "CDC / HealthData.gov", origURL)
+		// DSL v2 batch 32: research-health/cdc-wonder-healthdata is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSON("cdc-wonder-healthdata", []byte(trimmed), origURL)
 	case "bts_transtats_json":
-		doc, handled = wave2cHTFormatSocrataHealthTransportJSON(parsed, "bts-transtats", "BTS Open Data", origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+		// DSL v2 batch 32: public-records/bts-transtats is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSON("bts-transtats", []byte(trimmed), origURL)
+	default:
 		return nil, false
 	}
-	return waveCommonFinalizeDoc(doc, wave2cHTFinalizeOpts), true
 }
 
 // FormatWave2cHealthTransportJSONMode formats a Group A JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -393,15 +384,6 @@ func wave2cHTValidateYear(v any) (int, bool) {
 	return yr, true
 }
 
-func wave2cHTStripInlineTags(raw string, maxLen int) string {
-	s := stripInvisibleAndNUL(raw)
-	if strings.IndexByte(s, '<') >= 0 {
-		s = stripDangerousHTMLSubtreesGo(s)
-		s = stripTagsInlineLinear(s)
-	}
-	return SanitizeSchemaPlainField(stdhtml.UnescapeString(s), maxLen)
-}
-
 func wave2cHTExtractQueryParam(rawURL string, keys ...string) string {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {
@@ -414,99 +396,6 @@ func wave2cHTExtractQueryParam(rawURL string, keys ...string) string {
 		}
 	}
 	return ""
-}
-
-func wave2cHTFormatFlatRowArray(source, title string, arr []any, totalCount int, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if len(arr) == 0 {
-		return nil, false
-	}
-	var colKeys []string
-	seenKey := make(map[string]bool)
-	for i := 0; i < len(arr) && i < 5; i++ {
-		m, okM := arr[i].(map[string]any)
-		if !okM {
-			continue
-		}
-		keys := make([]string, 0, len(m))
-		for k := range m {
-			if !strings.HasPrefix(k, ":@") {
-				keys = append(keys, k)
-			}
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			if !seenKey[k] && len(colKeys) < 6 {
-				seenKey[k] = true
-				colKeys = append(colKeys, k)
-			}
-		}
-	}
-	if len(colKeys) == 0 {
-		return nil, false
-	}
-	var recs []map[string]any
-	var tableRows [][]string
-	for _, item := range arr {
-		if len(recs) >= wave2cHTMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM || len(m) == 0 {
-			continue
-		}
-		rec := map[string]any{"source": source}
-		row := make([]string, len(colKeys))
-		allKeys := make([]string, 0, len(m))
-		for k := range m {
-			if !strings.HasPrefix(k, ":@") {
-				allKeys = append(allKeys, k)
-			}
-		}
-		sort.Strings(allKeys)
-		addedFields := 0
-		for _, k := range allKeys {
-			if addedFields >= 12 {
-				break
-			}
-			if val := wave2cHTPlain(m[k], 160); val != "" {
-				rec[k] = val
-				addedFields++
-			}
-		}
-		for ci, ck := range colKeys {
-			cell := wave2cHTPlain(m[ck], 100)
-			if cell == "" {
-				cell = "-"
-			}
-			row[ci] = cell
-		}
-		recs = append(recs, rec)
-		tableRows = append(tableRows, row)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	if totalCount < len(recs) {
-		totalCount = len(recs)
-	}
-	truncated := totalCount > len(recs)
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Rows**: %d returned of %d", len(recs), totalCount),
-		"## Records\n\n" + formatDeclarativeGFMTable(colKeys, tableRows),
-	}
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Records:   recs,
-		Total:     wave2cHTIntPtr(totalCount),
-		Returned:  wave2cHTIntPtr(len(recs)),
-		Truncated: wave2cHTBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── #97 DailyMed JSON & SPL XML ──────────────────────────────────────────────────────────────────
@@ -730,180 +619,6 @@ func wave2cHTFormatDailyMedSPLXML(rawXML string, params map[string]string, origU
 		Returned:      wave2cHTIntPtr(1),
 		Truncated:     wave2cHTBoolPtr(false),
 	}, true
-}
-
-// ── #100 CDC/HealthData & #117 BTS Socrata JSON ──────────────────────────────────────────────────
-
-func wave2cHTFormatSocrataHealthTransportJSON(parsed any, source, label, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch tv := parsed.(type) {
-	case []any:
-		if len(tv) == 0 {
-			return nil, false
-		}
-		return wave2cHTFormatFlatRowArray(source, label+" Dataset Rows", tv, len(tv), origURL)
-	case map[string]any:
-		if waveCommonIsJSONError(tv, &wave2cHTJSONErrorOpts) {
-			return nil, false
-		}
-		// 1. Socrata Catalog v1: {"results": [{"resource": {"id":..., "name":...}}], "resultSetSize": N}
-		if resArr, okRes := tv["results"].([]any); okRes {
-			if len(resArr) == 0 {
-				return nil, false
-			}
-			totalCount := len(resArr)
-			if rs, okRS := wave2cHTParseFloat(tv["resultSetSize"]); okRS && int(rs) > totalCount {
-				totalCount = int(rs)
-			}
-			var recs []map[string]any
-			var rows [][]string
-			var links []string
-			for _, item := range resArr {
-				if len(recs) >= wave2cHTMaxRecords {
-					break
-				}
-				m, okM := item.(map[string]any)
-				if !okM {
-					continue
-				}
-				resMap, okR := m["resource"].(map[string]any)
-				if !okR || resMap == nil {
-					resMap = m
-				}
-				id := wave2cHTPlain(resMap["id"], 64)
-				name := wave2cHTPlain(resMap["name"], 220)
-				if id == "" && name == "" {
-					continue
-				}
-				upd := wave2cHTNormalizeDate(jsonScalarToString(resMap["updatedAt"]))
-				link := SanitizeSchemaHTTPSURL(m["permalink"], origURL)
-				if link != "" {
-					links = append(links, link)
-				}
-				rec := map[string]any{
-					"source": source,
-					"id":     id,
-					"title":  name,
-				}
-				if upd != "" {
-					rec["updatedAt"] = upd
-				}
-				if link != "" {
-					rec["url"] = link
-				}
-				recs = append(recs, rec)
-				rows = append(rows, []string{wave2cHTFirstNonEmpty(id, "-"), wave2cHTFirstNonEmpty(name, "-"), wave2cHTFirstNonEmpty(upd, "-")})
-			}
-			if len(recs) == 0 {
-				return nil, false
-			}
-			title := label + " Catalog"
-			truncated := totalCount > len(recs)
-			doc := &DeclarativeFormattedDoc{
-				Title:     title,
-				Markdown:  "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"ID", "Title", "Updated"}, rows),
-				Links:     links,
-				Records:   recs,
-				Total:     wave2cHTIntPtr(totalCount),
-				Returned:  wave2cHTIntPtr(len(recs)),
-				Truncated: wave2cHTBoolPtr(truncated),
-			}
-			if truncated {
-				doc.NextCursor = strconv.Itoa(len(recs))
-			}
-			return doc, true
-		}
-
-		// 2. Socrata View metadata: /api/views/<4x4>.json
-		viewID := wave2cHTPlain(tv["id"], 32)
-		viewName := wave2cHTPlain(tv["name"], 240)
-		if viewID == "" || viewName == "" {
-			return nil, false
-		}
-		desc := wave2cHTStripInlineTags(jsonScalarToString(tv["description"]), 1500)
-		attr := wave2cHTPlain(tv["attribution"], 160)
-		cat := wave2cHTPlain(tv["category"], 120)
-		updated := ""
-		if ru, okRU := wave2cHTParseFloat(tv["rowsUpdatedAt"]); okRU && ru > 0 {
-			updated = time.Unix(int64(ru), 0).UTC().Format("2006-01-02")
-		}
-		var colRows [][]string
-		if cols, okC := tv["columns"].([]any); okC {
-			for _, cItem := range cols {
-				if len(colRows) >= 40 {
-					break
-				}
-				cm, okCM := cItem.(map[string]any)
-				if !okCM {
-					continue
-				}
-				fn := wave2cHTPlain(cm["fieldName"], 80)
-				if strings.HasPrefix(fn, ":@") || fn == "" {
-					continue
-				}
-				cn := wave2cHTPlain(cm["name"], 120)
-				dt := wave2cHTPlain(cm["dataTypeName"], 40)
-				colRows = append(colRows, []string{fn, wave2cHTFirstNonEmpty(cn, "-"), wave2cHTFirstNonEmpty(dt, "-")})
-			}
-		}
-
-		host := ""
-		if u, err := url.Parse(origURL); err == nil {
-			host = strings.ToLower(u.Hostname())
-		}
-		var links []string
-		if host != "" && isValidSocrata4x4Go(viewID) {
-			links = append(links, fmt.Sprintf("https://%s/resource/%s.json?$limit=25", host, viewID))
-		}
-		var bullets []string
-		bullets = append(bullets, "- **Dataset ID**: `"+viewID+"`")
-		if attr != "" {
-			bullets = append(bullets, "- **Attribution**: "+attr)
-		}
-		if cat != "" {
-			bullets = append(bullets, "- **Category**: "+cat)
-		}
-		if updated != "" {
-			bullets = append(bullets, "- **Rows Updated**: "+updated)
-		}
-		blocks := []string{
-			"# " + escapeDeclMarkdownBrackets(viewName),
-			strings.Join(bullets, "\n"),
-		}
-		if desc != "" {
-			blocks = append(blocks, "## Description\n\n"+escapeDeclMarkdownBrackets(desc))
-		}
-		if len(colRows) > 0 {
-			blocks = append(blocks, "## Schema\n\n"+formatDeclarativeGFMTable([]string{"Field Name", "Label", "Type"}, colRows))
-		}
-		rec := map[string]any{
-			"source": source,
-			"id":     viewID,
-			"title":  viewName,
-		}
-		if attr != "" {
-			rec["attribution"] = attr
-		}
-		if cat != "" {
-			rec["category"] = cat
-		}
-		if updated != "" {
-			rec["updatedAt"] = updated
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         viewName,
-			Description:   sliceRunesMax(desc, 260),
-			Author:        attr,
-			PublishedTime: updated,
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Links:         links,
-			Records:       []map[string]any{rec},
-			Total:         wave2cHTIntPtr(1),
-			Returned:      wave2cHTIntPtr(1),
-			Truncated:     wave2cHTBoolPtr(false),
-		}, true
-	default:
-		return nil, false
-	}
 }
 
 // ── HTML Fallback & Native HTML Extractors ───────────────────────────────────────────────────────

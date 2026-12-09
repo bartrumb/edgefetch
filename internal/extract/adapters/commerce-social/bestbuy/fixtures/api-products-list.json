@@ -3,7 +3,7 @@
   "mode": "twin",
   "inputUrl": "https://api.bestbuy.com/v1/products?format=json&pageSize=2",
   "expectedFetchUrl": "https://api.bestbuy.com/v1/products?format=json&pageSize=2",
-  "mockPayload": "{\"total\":120,\"products\":[{\"sku\":6500131,\"name\":\"ProView 32in 4K OLED Studio Monitor\",\"salePrice\":899.99,\"regularPrice\":999.99,\"upc\":\"012345678905\",\"modelNumber\":\"PV32OLED\",\"manufacturer\":\"ProView\",\"url\":\"https://www.bestbuy.com/site/demo-oled-monitor/6500131.p\",\"onlineAvailability\":false,\"inStoreAvailability\":true},{\"sku\":6500132,\"name\":\"ProView Ergonomic Monitor Arm\",\"regularPrice\":129.00,\"upc\":\"bad-upc\",\"manufacturer\":\"ProView\",\"onlineAvailability\":false,\"inStoreAvailability\":false}]}",
+  "mockPayload": "{\"total\":120,\"products\":[{\"sku\":6500131,\"name\":\"ProView 32in 4K OLED Studio Monitor\",\"salePrice\":899.99,\"regularPrice\":999.99,\"upc\":\"012345678905\",\"modelNumber\":\"PV32OLED\",\"manufacturer\":\"ProView\",\"url\":\"https://www.bestbuy.com/site/demo-oled-monitor/6500131.p\",\"onlineAvailability\":false,\"inStoreAvailability\":true},{\"sku\":6500132,\"name\":\"ProView Ergonomic Monitor Arm\",\"salePrice\":129.00,\"regularPrice\":129.00,\"upc\":\"bad-upc\",\"manufacturer\":\"ProView\",\"onlineAvailability\":false,\"inStoreAvailability\":false}]}",
   "expectTitleIncludes": "Best Buy Products (2 of 120)",
   "expectMarkdownIncludes": [
     "6500131",

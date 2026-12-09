@@ -178,14 +178,13 @@ jobs:
       # -race with -coverprofile forces covermode=atomic, which made them ~40x slower than plain -race (R9-H3: ~5ms ->
       # ~200ms, past 500ms on a busy runner), so they run in their own -race step below, uninstrumented for coverage.
       # Budgets are unchanged and no test is dropped: each runs in exactly one of the two steps.
-      # -timeout 20m: internal/extract under -race + atomic coverage swings 340-600s on hosted runners for the same code
-      # (main b8c79db7..bc6892d0 runs: 340, 359, 373, 426, 430, 448, 455, 459, 544, 569s; DSL v2 batch 8: 596s), so the
-      # 10m default fails on runner noise. Its heaviest tests (pack loader, manifest validation sweeps) re-decode and
-      # re-validate the whole compiled bundle, so the package grows roughly linearly with the adapter count.
+      # -timeout 30m: internal/extract under -race + atomic coverage validates and decodes the growing pure-data
+      # compiled bundle (631+ pure-data routes across 491 adapters) in pack-loader and manifest sweeps, taking 18-22m
+      # depending on hosted runner speed.
       - name: Run tests with ThreadSanitizer race detector (-race) & coverage
         env:
           CPU_BUDGET_TESTS: '^(TestR9H3Adversarial240KBPerformanceBudget|TestR8RedactEmbeddedURLsLinear1MiBUnder15ms|TestR9RedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestRound8H8LinearCPUBudgetsUnder40ms|TestWave3CommunityNegativeShellsAndPerfBudget|TestWave3CyclingComponentsM7PerfBudget|TestWave3CyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestWave3CyclingOEMsM7RegressionsAndPerfBudget|TestWave3DevInfraHTMLAndCWSScan|TestWave3DevM7StreamingAndLatencyFixes|TestWave3EduM7CanvasFalsePositiveAndEdlioLatency|TestWave3FinanceM7SECCompanyFactsStreamingLatency|TestWave3GovM7PreemptionsAndLatency|TestWave3JobsM7ParadoxOliviaLatency|TestWave3ResaleM7RegressionsAndPerfBudget|TestWave3SecurityIntelHTMLExtractorsAndFixtures|TestWave3SocialCreatorFixturesGoldenAndNegativeShells|TestWave3StoreAddonsPreemptionAnd2MBPerfBudget|TestM3MultiPassEntitySanitizeMarkdownAndPerf|TestM3Iteration7AmpChainAndCommentHardening|TestR6RobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestRound6YAMLAndSanitizerHardening|TestWave3CyclingComponentsETRTOAndAllNineHTMLExtractors|TestWave3CyclingOEMsFixturesGoldenAndNegative|TestWave3DevInfraJSONAndTextFormatters|TestWave3MediaLyricsFixturesGoldenAndNegativeShells|TestWave3ResaleFixturesGoldenAndNegativeShells|TestWave3ScholarlyHTMLExtractorsAndNegativeGuards|TestWave3SecM7StreamingAndLatencyFixes|TestWave3SecurityIntelJSONAndTextFormatters|TestWave3StoreAddonsNegativeShellsAndLatencyBudget|TestWave3TradeHTMLExtractorsAndGuardrails|TestWave3TradeJSONAndXMLFormatters)$'
-        run: go test -v -race -count=1 -timeout 20m -skip "$CPU_BUDGET_TESTS" -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -n 15
+        run: go test -v -race -count=1 -timeout 30m -skip "$CPU_BUDGET_TESTS" -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -n 15
 
       - name: Run CPU-budget tests with -race (no coverage instrumentation)
         env:

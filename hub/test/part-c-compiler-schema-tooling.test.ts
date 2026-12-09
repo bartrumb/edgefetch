@@ -140,7 +140,9 @@ test('Part C.3: all 491 generated adapter READMEs exist, Go #Lstart-Lend links c
     }
   }
 
-  assert.ok(verifiedGoLinks >= 400, `expected >= 400 verified Go #Lstart-Lend links across READMEs, got ${verifiedGoLinks}`);
+  // Floor, not target: DSL v2 migrations intentionally replace Go-backed routes with pure-data dslV2 specs and
+  // shrink this count (DSL v2 batch 34 reached 725/1,121 pure-data routes, lowering Go README #L links 410 -> 390).
+  assert.ok(verifiedGoLinks >= 390, `expected >= 390 verified Go #Lstart-Lend links across READMEs, got ${verifiedGoLinks}`);
   assert.ok(verifiedFixtureLinks >= 400, `expected >= 400 verified fixture links across READMEs, got ${verifiedFixtureLinks}`);
 
   // Verify `compile-manifests.mjs --check` fails in an isolated copy when any README.md is stale.

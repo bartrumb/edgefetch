@@ -344,9 +344,9 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		return nil, false
 	}
 	if mode == "coverart_archive_json" {
-		// Migrated to the musicbrainz-coverart adapter's dslV2 spec (PRIMITIVES-RFC P1). The mode name stays so
-		// packs and manifests that still say `uses: legacy/coverart_archive_json` (the frozen pack baseline) validate.
-		return formatAdapterDSLV2CompanionJSON("musicbrainz-coverart", trimmed, origURL)
+		// Migrated to the musicbrainz-coverart adapter's coverartarchive.org dslV2 route (PRIMITIVES-RFC P1). The mode
+		// name stays so packs and manifests that still say `uses: legacy/coverart_archive_json` (the frozen pack baseline) validate.
+		return formatAdapterDSLV2HostRouteJSON("musicbrainz-coverart", "coverartarchive.org", trimmed, origURL)
 	}
 	if mode == "spotify_api_json" {
 		// Migrated to the spotify-web-api adapter's api.spotify.com dslV2 route (DSL v2 batch 17); its guard mirrors
@@ -386,30 +386,19 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		// DSL v2 batch 31: commerce-social/tvmaze is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("tvmaze", trimmed, origURL)
 	}
-	if mode == "tmdb_json" {
+	switch mode {
+	case "tmdb_json":
 		// DSL v2 batch 33: both TMDB twin routes share the manifest's pure-data dslV2 spec; keep the legacy mode name
 		// compiled in for signed packs and older manifests.
 		return formatAdapterDSLV2CompanionJSON("tmdb", trimmed, origURL)
-	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	if obj, isObj := parsed.(map[string]any); isObj && waveCommonIsJSONError(obj, &wave3MediaJSONErrOpts) {
-		return nil, false
-	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
 	case "musicbrainz_json":
-		doc, handled = wave3MediaFormatMusicBrainzJSON(parsed, origURL)
+		// DSL v2 batch 34: musicbrainz-coverart's musicbrainz.org /ws/2/ route runs its pure-data dslV2 spec.
+		return formatAdapterDSLV2HostRouteJSON("musicbrainz-coverart", "musicbrainz.org", trimmed, origURL)
 	case "podcast_index_json":
-		doc, handled = wave3MediaFormatPodcastIndexJSON(parsed, origURL)
+		// DSL v2 batch 34: both podcast-index twin routes inherit the manifest's shared pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("podcast-index", trimmed, origURL)
 	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3MediaFinalizeOpts), true
+	return nil, false
 }
 
 // FormatWave3MediaLyricsJSONMode formats a Category R JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -1032,196 +1021,6 @@ func wave3MediaExtractIMDbDatasetsHTML(rawHTML, baseURL, extractorID string) *De
 
 // ── #378 MusicBrainz & Cover Art Archive ─────────────────────────────────────────────────────────
 
-func wave3MediaFormatMusicBrainzJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-
-	// Search wrapper (`artists`, `releases`, `recordings`, `release-groups`)
-	for _, listKey := range []string{"artists", "releases", "recordings", "release-groups"} {
-		if arr, okL := obj[listKey].([]any); okL {
-			if len(arr) == 0 {
-				return nil, false
-			}
-			var recs []map[string]any
-			var rows [][]string
-			for _, it := range arr {
-				if len(recs) >= wave3MediaMaxRecords {
-					break
-				}
-				m, okM := it.(map[string]any)
-				if !okM {
-					continue
-				}
-				name := wave3MediaFirstNonEmpty(wave3MediaPlain(m["title"], 200), wave3MediaPlain(m["name"], 200))
-				mbid := wave3MediaPlain(m["id"], 64)
-				if name == "" || mbid == "" {
-					continue
-				}
-				dateStr := wave3MediaPlain(m["date"], 32)
-				country := wave3MediaPlain(m["country"], 16)
-				rows = append(rows, []string{
-					escapeDeclMarkdownBrackets(name),
-					escapeDeclMarkdownBrackets(mbid),
-					wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(dateStr), "-"),
-					wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(country), "-"),
-				})
-				recs = append(recs, map[string]any{
-					"id":   mbid,
-					"name": name,
-				})
-			}
-			if len(recs) == 0 {
-				return nil, false
-			}
-			title := "MusicBrainz Search (" + listKey + ")"
-			md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Name", "MBID", "Date", "Country"}, rows)
-			return &DeclarativeFormattedDoc{
-				Title:    title,
-				Markdown: md,
-				Records:  recs,
-			}, true
-		}
-	}
-
-	mbid := wave3MediaPlain(obj["id"], 64)
-	title := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["title"], 240), wave3MediaPlain(obj["name"], 240))
-	if mbid == "" || title == "" {
-		return nil, false
-	}
-
-	entityType := wave3MediaPlain(obj["type"], 64)
-	country := wave3MediaPlain(obj["country"], 32)
-	date := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["date"], 32), wave3MediaPlain(obj["first-release-date"], 32))
-	status := wave3MediaPlain(obj["status"], 48)
-	barcode := wave3MediaPlain(obj["barcode"], 48)
-	disamb := wave3MediaPlain(obj["disambiguation"], 180)
-
-	var artists []string
-	if ac, okAC := obj["artist-credit"].([]any); okAC {
-		for _, el := range ac {
-			if am, okAM := el.(map[string]any); okAM {
-				if n := wave3MediaFirstNonEmpty(wave3MediaPlain(am["name"], 120), wave3MediaPlain(wave3MediaNestedMap(am, "artist")["name"], 120)); n != "" {
-					artists = append(artists, n)
-				}
-			}
-		}
-	}
-	var tags []string
-	for _, tk := range []string{"genres", "tags"} {
-		if tArr, okT := obj[tk].([]any); okT {
-			tags = append(tags, wave3MediaJoinNamesArray(tArr, "name", 10)...)
-		}
-	}
-	var lifeSpan string
-	if ls := wave3MediaNestedMap(obj, "life-span"); ls != nil {
-		beg := wave3MediaPlain(ls["begin"], 32)
-		end := wave3MediaPlain(ls["end"], 32)
-		if beg != "" || end != "" {
-			lifeSpan = wave3MediaFirstNonEmpty(beg, "?") + " - " + wave3MediaFirstNonEmpty(end, "present")
-		}
-	}
-	areaName := ""
-	if area := wave3MediaNestedMap(obj, "area"); area != nil {
-		areaName = wave3MediaPlain(area["name"], 100)
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **MBID**: "+escapeDeclMarkdownBrackets(mbid))
-	if len(artists) > 0 {
-		bullets = append(bullets, "- **Artist**: "+escapeDeclMarkdownBrackets(strings.Join(artists, ", ")))
-	}
-	if entityType != "" {
-		bullets = append(bullets, "- **Type**: "+escapeDeclMarkdownBrackets(entityType))
-	}
-	if date != "" {
-		bullets = append(bullets, "- **Date**: "+escapeDeclMarkdownBrackets(date))
-	}
-	if lifeSpan != "" {
-		bullets = append(bullets, "- **Active**: "+escapeDeclMarkdownBrackets(lifeSpan))
-	}
-	if country != "" {
-		bullets = append(bullets, "- **Country**: "+escapeDeclMarkdownBrackets(country))
-	}
-	if areaName != "" {
-		bullets = append(bullets, "- **Area**: "+escapeDeclMarkdownBrackets(areaName))
-	}
-	if status != "" {
-		bullets = append(bullets, "- **Status**: "+escapeDeclMarkdownBrackets(status))
-	}
-	if barcode != "" {
-		bullets = append(bullets, "- **Barcode**: "+escapeDeclMarkdownBrackets(barcode))
-	}
-	if disamb != "" {
-		bullets = append(bullets, "- **Disambiguation**: "+escapeDeclMarkdownBrackets(disamb))
-	}
-	if len(tags) > 0 {
-		bullets = append(bullets, "- **Tags / Genres**: "+escapeDeclMarkdownBrackets(strings.Join(tags, ", ")))
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-
-	if media, okM := obj["media"].([]any); okM && len(media) > 0 {
-		var rows [][]string
-		for _, rm := range media {
-			mm, okMM := rm.(map[string]any)
-			if !okMM {
-				continue
-			}
-			tracks, _ := mm["tracks"].([]any)
-			for _, rt := range tracks {
-				if len(rows) >= wave3MediaMaxRecords {
-					break
-				}
-				tm, okTM := rt.(map[string]any)
-				if !okTM {
-					continue
-				}
-				tNum := wave3MediaPlain(tm["number"], 12)
-				tTitle := wave3MediaPlain(tm["title"], 180)
-				if tTitle == "" {
-					continue
-				}
-				lenMs := ""
-				if f, okF := wave3MediaFloatVal(tm["length"]); okF && f > 0 {
-					sec := int(f / 1000)
-					lenMs = fmt.Sprintf("%d:%02d", sec/60, sec%60)
-				}
-				rows = append(rows, []string{wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(tNum), "-"), escapeDeclMarkdownBrackets(tTitle), wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(lenMs), "-")})
-			}
-		}
-		if len(rows) > 0 {
-			blocks = append(blocks, "## Tracklist\n\n"+formatDeclarativeGFMTable([]string{"#", "Track", "Length"}, rows))
-		}
-	}
-
-	rec := map[string]any{
-		"mbid":  mbid,
-		"title": title,
-	}
-	if len(artists) > 0 {
-		rec["artist"] = strings.Join(artists, ", ")
-	}
-	if date != "" {
-		rec["date"] = date
-	}
-	if country != "" {
-		rec["country"] = country
-	}
-	if barcode != "" {
-		rec["barcode"] = barcode
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Author:        strings.Join(artists, ", "),
-		PublishedTime: date,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Records:       []map[string]any{rec},
-	}, true
-}
-
 func wave3MediaExtractMusicBrainzHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3MediaMaxHTMLBytes)
 	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3MediaTitleOpts, true, false)
@@ -1326,141 +1125,6 @@ func wave3MediaExtractDiscogsHTML(rawHTML, baseURL, extractorID string) *Declara
 }
 
 // ── #380 Podcast Index (`podcast_index_json`, `podcast_index_html`) ──────────────────────────────
-
-func wave3MediaFormatPodcastIndexJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-
-	if feed := wave3MediaNestedMap(obj, "feed"); feed != nil {
-		title := wave3MediaPlain(feed["title"], 240)
-		idStr := wave3MediaPlain(feed["id"], 32)
-		if title == "" {
-			return nil, false
-		}
-		author := wave3MediaFirstNonEmpty(wave3MediaPlain(feed["author"], 160), wave3MediaPlain(feed["ownerName"], 160))
-		feedURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(feed["url"]), origURL)
-		siteURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(feed["link"]), origURL)
-		wave3MediaAddLink(&links, seen, feedURL, origURL)
-		wave3MediaAddLink(&links, seen, siteURL, origURL)
-		lang := wave3MediaPlain(feed["language"], 32)
-		epCount := wave3MediaPlain(feed["episodeCount"], 24)
-		itunesID := wave3MediaPlain(feed["itunesId"], 32)
-		desc := wave3MediaPlain(feed["description"], 1800)
-
-		var cats []string
-		if cm, okC := feed["categories"].(map[string]any); okC {
-			for _, v := range cm {
-				if c := wave3MediaPlain(v, 64); c != "" {
-					cats = append(cats, c)
-				}
-			}
-		}
-
-		var bullets []string
-		if idStr != "" {
-			bullets = append(bullets, "- **Podcast Index ID**: "+escapeDeclMarkdownBrackets(idStr))
-		}
-		if author != "" {
-			bullets = append(bullets, "- **Author**: "+escapeDeclMarkdownBrackets(author))
-		}
-		if lang != "" {
-			bullets = append(bullets, "- **Language**: "+escapeDeclMarkdownBrackets(lang))
-		}
-		if epCount != "" {
-			bullets = append(bullets, "- **Episodes**: "+escapeDeclMarkdownBrackets(epCount))
-		}
-		if itunesID != "" {
-			bullets = append(bullets, "- **iTunes ID**: "+escapeDeclMarkdownBrackets(itunesID))
-		}
-		if len(cats) > 0 {
-			bullets = append(bullets, "- **Categories**: "+escapeDeclMarkdownBrackets(strings.Join(cats, ", ")))
-		}
-		if feedURL != "" {
-			bullets = append(bullets, "- **RSS Feed**: "+feedURL)
-		}
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-		if desc != "" {
-			blocks = append(blocks, "## Description\n\n"+escapeDeclPlainTextPreservingNewlines(desc))
-		}
-		rec := map[string]any{"title": title}
-		if idStr != "" {
-			rec["id"] = idStr
-		}
-		if author != "" {
-			rec["author"] = author
-		}
-		if feedURL != "" {
-			rec["feedUrl"] = feedURL
-		}
-		return &DeclarativeFormattedDoc{
-			Title:       title,
-			Author:      author,
-			Description: sliceRunesMax(desc, 260),
-			Markdown:    strings.Join(blocks, "\n\n"),
-			Links:       links,
-			Records:     []map[string]any{rec},
-		}, true
-	}
-
-	// Feeds / Items list
-	for _, listKey := range []string{"feeds", "items"} {
-		if arr, okL := obj[listKey].([]any); okL {
-			if len(arr) == 0 {
-				return nil, false
-			}
-			var recs []map[string]any
-			var rows [][]string
-			for _, it := range arr {
-				if len(recs) >= wave3MediaMaxRecords {
-					break
-				}
-				m, okM := it.(map[string]any)
-				if !okM {
-					continue
-				}
-				t := wave3MediaPlain(m["title"], 200)
-				if t == "" {
-					continue
-				}
-				idStr := wave3MediaPlain(m["id"], 32)
-				auth := wave3MediaFirstNonEmpty(wave3MediaPlain(m["author"], 120), wave3MediaPlain(m["datePublishedPretty"], 48))
-				u := SanitizeSchemaHTTPSURL(wave3MediaFirstNonEmpty(wave3MediaStringVal(m["link"]), wave3MediaStringVal(m["enclosureUrl"]), wave3MediaStringVal(m["url"])), origURL)
-				wave3MediaAddLink(&links, seen, u, origURL)
-				rows = append(rows, []string{
-					escapeDeclMarkdownBrackets(t),
-					wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(idStr), "-"),
-					wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(auth), "-"),
-				})
-				rec := map[string]any{"title": t}
-				if idStr != "" {
-					rec["id"] = idStr
-				}
-				if u != "" {
-					rec["url"] = u
-				}
-				recs = append(recs, rec)
-			}
-			if len(recs) == 0 {
-				return nil, false
-			}
-			title := "Podcast Index " + strings.ToUpper(listKey[:1]) + listKey[1:]
-			md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"Title", "ID", "Author / Date"}, rows)
-			return &DeclarativeFormattedDoc{
-				Title:    title,
-				Markdown: md,
-				Links:    links,
-				Records:  recs,
-			}, true
-		}
-	}
-
-	return nil, false
-}
 
 // ── #381 Spotify (`spotify_api_json`, `spotify_html`) ───────────────────────────────────────────
 

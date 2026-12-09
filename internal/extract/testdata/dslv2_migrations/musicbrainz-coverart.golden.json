@@ -50,6 +50,82 @@
     "ok": false
   },
   {
+    "fixture": "mb-release-tracks.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Dummy",
+      "author": "Portishead",
+      "publishedTime": "1994-08-22",
+      "markdown": "# Dummy\n\n- **MBID**: 76df3287-6cda-33eb-8e9a-044b5e15ffdd\n- **Artist**: Portishead\n- **Date**: 1994-08-22\n- **Country**: GB\n- **Status**: Official\n- **Barcode**: 042282855329\n- **Tags / Genres**: trip hop\n\n## Tracklist\n\n| # | Track | Length |\n| --- | --- | --- |\n| 1 | Mysterons | 5:02 |\n| 2 | Sour Times | 4:11 |",
+      "records": [
+        {
+          "artist": "Portishead",
+          "barcode": "042282855329",
+          "country": "GB",
+          "date": "1994-08-22",
+          "mbid": "76df3287-6cda-33eb-8e9a-044b5e15ffdd",
+          "title": "Dummy"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "mb-release-tracks.json",
+    "case": "negative:not-found-404",
+    "ok": false
+  },
+  {
+    "fixture": "mb-release-tracks.json",
+    "case": "negative:empty-object",
+    "ok": false
+  },
+  {
+    "fixture": "mb-release-tracks.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "mb-release-tracks.json",
+    "case": "negative:rate-limit-503",
+    "ok": false
+  },
+  {
+    "fixture": "mb-search-artists.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MusicBrainz Search (artists)",
+      "markdown": "# MusicBrainz Search (artists)\n\n| Name | MBID | Date | Country |\n| --- | --- | --- | --- |\n| Nirvana | 5b11f4ce-a62d-471e-81fc-a69a8278c7da | 1987 | US |",
+      "records": [
+        {
+          "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+          "name": "Nirvana"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "mb-search-artists.json",
+    "case": "negative:empty-artists",
+    "ok": false
+  },
+  {
+    "fixture": "mb-search-artists.json",
+    "case": "negative:not-found-404",
+    "ok": false
+  },
+  {
+    "fixture": "mb-search-artists.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "mb-search-artists.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
     "fixture": "multi.json",
     "case": "positive",
     "ok": true,

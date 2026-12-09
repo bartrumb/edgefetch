@@ -1,0 +1,37 @@
+{
+  "adapterId": "sba-dsbs-loans",
+  "mode": "twin",
+  "inputUrl": "https://data.sba.gov/api/1/datastore/query/7a-504/0?limit=5",
+  "expectedFetchUrl": "https://data.sba.gov/api/1/datastore/query/7a-504/0?limit=5",
+  "mockPayload": "{\"results\":[{\"borrname\":\"ACME PRECISION TOOLING LLC\",\"borrcity\":\"CLEVELAND\",\"borrstate\":\"OH\",\"grossapproval\":\"350000\",\"program\":\"7A\"},{\"borrname\":\"GREAT LAKES BAKERY INC\",\"borrcity\":\"DETROIT\",\"borrstate\":\"MI\",\"grossapproval\":\"180000\",\"program\":\"504\"}],\"count\":2}",
+  "expectTitleIncludes": "SBA Open Data (DKAN) — Datastore Query",
+  "expectMarkdownIncludes": [
+    "ACME PRECISION TOOLING LLC",
+    "CLEVELAND",
+    "350000",
+    "GREAT LAKES BAKERY INC"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-results",
+      "status": 404,
+      "payload": "{\"results\":[],\"count\":0}"
+    },
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Resource not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.sba.gov/error",
+      "payload": "<!doctype html><html><head><title>Page not found | SBA open data</title></head><body><h1>Page not found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>503 Service Unavailable</title></head><body><p>Service temporarily unavailable.</p></body></html>"
+    }
+  ]
+}

@@ -62,8 +62,204 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 524288
-    uses: legacy/bosch_ebike_error_code_json
-    justification: "Emits typed boolean hidden field in records and decodes Bosch CMS structured error-code blocks."
+    # Was legacy/bosch_ebike_error_code_json (DSL v2 batch 34).
+    dslV2:
+      source: { kind: json }
+      guard:
+        requireVars: [ firstCode ]
+        requireWhen:
+          - { field: data, op: lenGte, num: 1, fieldTypes: [ array ] }
+        rejectWhen:
+          - all:
+              - { field: statusCode, op: matches, value: ".", fieldTypes: [ string, number, bool ] }
+              - { field: statusCode, op: notEquals, value: "200" }
+      vars:
+        codeFromUrl:
+          template: "{requestUrl}"
+          steps:
+            - { op: regex, mode: capture, pattern: '(?i)(?:/help-center/error/|/er/)([0-9a-f]{3,6})(?:[/?#]|$)', group: 1 }
+            - { op: case, case: upper }
+        codeParam:
+          template: "{code}"
+          steps:
+            - { op: trim }
+            - { op: case, case: upper }
+            - { op: regex, mode: match, pattern: '^[0-9A-F]{3,6}$' }
+        wantCode: { coalesceVars: [ codeFromUrl, codeParam ] }
+        selfUrl:
+          template: "{requestUrl}"
+          steps:
+            - { op: when, when: { op: prefix, value: "https://help.bosch-ebike.com/" } }
+            - { op: resolveUrl }
+          requireHttps: true
+        firstPacked:
+          paths: [ data ]
+          eachVars:
+            c:
+              paths: [ code ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: trim }
+                - { op: case, case: upper }
+                - { op: regex, mode: match, pattern: '^[0-9A-F]{3,6}$' }
+            codeOk:
+              coalesceVars: [ c ]
+              steps:
+                - { op: when, when: { any: [ { var: wantCode, op: exists, not: true }, { op: equals, valueVar: wantCode } ] } }
+            t: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+            d: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+            m: { paths: [ measures ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+            hasText: { coalesceVars: [ t, d, m ] }
+            dSrc: { coalesceVars: [ t, d ] }
+            dCut: { coalesceVars: [ dSrc ], sliceMax: 260 }
+            pk: { template: "{codeOk}\t{dCut}", whenVars: [ codeOk, hasText ] }
+          each: { coalesceVars: [ pk ] }
+        firstCode: { coalesceVars: [ firstPacked ], steps: [ { op: split, sep: "\t", index: 0 } ] }
+        firstDesc: { coalesceVars: [ firstPacked ], steps: [ { op: split, sep: "\t", index: 1 } ] }
+        keptOnes:
+          paths: [ data ]
+          limit: 16
+          join: ","
+          eachVars:
+            c:
+              paths: [ code ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: trim }
+                - { op: case, case: upper }
+                - { op: regex, mode: match, pattern: '^[0-9A-F]{3,6}$' }
+                - { op: when, when: { any: [ { var: wantCode, op: exists, not: true }, { op: equals, valueVar: wantCode } ] } }
+            t: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+            d: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+            m: { paths: [ measures ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+            hasText: { coalesceVars: [ t, d, m ] }
+          each: { template: "1", whenVars: [ c, hasText ] }
+        keptOnesJson: { template: "[{keptOnes}]", whenVars: [ keptOnes ] }
+        retCount:
+          coalesceVars: [ keptOnesJson ]
+          steps: [ { op: parseJson }, { op: count } ]
+          default: "0"
+      emit:
+        titleTemplate: "Bosch eBike error code {firstCode}"
+        descriptionVar: firstDesc
+        linksVars: [ selfUrl ]
+        sections:
+          - arrayPath: data
+            limit: 16
+            limitAfterRequire: true
+            requireItemVar: rowOk
+            failIfEmptyRows: true
+            keepEmptyRecordFields: true
+            itemVars:
+              entryCode:
+                paths: [ code ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: trim }
+                  - { op: case, case: upper }
+                  - { op: regex, mode: match, pattern: '^[0-9A-F]{3,6}$' }
+                  - { op: when, when: { any: [ { var: wantCode, op: exists, not: true }, { op: equals, valueVar: wantCode } ] } }
+              gen: { paths: [ generation ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              genMapped:
+                coalesceVars: [ gen ]
+                steps:
+                  - op: lookup
+                    ignoreCase: true
+                    map:
+                      BES3: "BES3 (smart system)"
+                      BES2: "BES2 (eBike Connect / Gen 2-4)"
+              genLabel: { coalesceVars: [ genMapped, gen ] }
+              ver: { paths: [ version ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              sev: { paths: [ severity ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              comp: { paths: [ component_name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              ttl: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              dsc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              rem: { paths: [ measures ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              rel: { paths: [ target_release ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              isHidden: { paths: [ hidden ], pathTypes: [ bool ], steps: [ { op: when, when: { op: equals, value: "true" }, then: "true", else: "" } ] }
+              hidBool: { coalesceVars: [ isHidden ], default: "false" }
+              sevInact: { template: "{sev} (inactive)", whenVars: [ isHidden ], steps: [ { op: trim } ] }
+              sevDisp: { coalesceVars: [ sevInact, sev ] }
+              hasText: { coalesceVars: [ ttl, dsc, rem ] }
+              rowOk: { template: "1", whenVars: [ entryCode, hasText ] }
+            columns:
+              - { header: Generation, template: "{genLabel}", emptyValue: "-" }
+              - { header: Code, template: "{entryCode}", emptyValue: "-" }
+              - { header: Severity, template: "{sevDisp}", emptyValue: "-" }
+              - { header: Component, template: "{comp}", emptyValue: "-" }
+              - { header: Description, template: "{dsc}", emptyValue: "-" }
+              - { header: Remedy, template: "{rem}", emptyValue: "-" }
+            recordFields:
+              code: "{entryCode}"
+              generation: "{gen}"
+              severity: "{sev}"
+              title: "{ttl}"
+              description: "{dsc}"
+              remedy: "{rem}"
+              hidden: "{hidBool}"
+              component: "{comp}"
+              version: "{ver}"
+              targetRelease: "{rel}"
+            recordTypes:
+              hidden: bool
+              component: { omitEmpty: true }
+              version: { omitEmpty: true }
+              targetRelease: { omitEmpty: true }
+          - arrayPath: data
+            limit: 16
+            limitAfterRequire: true
+            requireItemVar: rowOk
+            itemBlockTemplate: "{block}"
+            itemVars:
+              entryCode:
+                paths: [ code ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: trim }
+                  - { op: case, case: upper }
+                  - { op: regex, mode: match, pattern: '^[0-9A-F]{3,6}$' }
+                  - { op: when, when: { any: [ { var: wantCode, op: exists, not: true }, { op: equals, valueVar: wantCode } ] } }
+              gen: { paths: [ generation ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              genMapped:
+                coalesceVars: [ gen ]
+                steps:
+                  - op: lookup
+                    ignoreCase: true
+                    map:
+                      BES3: "BES3 (smart system)"
+                      BES2: "BES2 (eBike Connect / Gen 2-4)"
+              genLabel: { coalesceVars: [ genMapped, gen ] }
+              sev: { paths: [ severity ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              comp: { paths: [ component_name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              ttl: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              dsc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              rem: { paths: [ measures ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              rel: { paths: [ target_release ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim }, { op: truncate, maxChars: 4000 } ] }
+              isHidden: { paths: [ hidden ], pathTypes: [ bool ], steps: [ { op: when, when: { op: equals, value: "true" }, then: "true", else: "" } ] }
+              sevInact: { template: "{sev} (inactive)", whenVars: [ isHidden ], steps: [ { op: trim } ] }
+              sevDisp: { coalesceVars: [ sevInact, sev ] }
+              hasText: { coalesceVars: [ ttl, dsc, rem ] }
+              rowOk: { template: "1", whenVars: [ entryCode, hasText ] }
+              genEsc: { coalesceVars: [ genLabel ], steps: [ { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" } ] }
+              ttlEsc: { coalesceVars: [ ttl ], steps: [ { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" } ] }
+              sevEsc: { coalesceVars: [ sevDisp ], steps: [ { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" } ] }
+              compEsc: { coalesceVars: [ comp ], steps: [ { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" } ] }
+              relEsc: { coalesceVars: [ rel ], steps: [ { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" } ] }
+              dscEsc: { coalesceVars: [ dsc ], steps: [ { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" } ] }
+              remEsc: { coalesceVars: [ rem ], steps: [ { op: replaceLiteral, from: "[", to: "\\[" }, { op: replaceLiteral, from: "]", to: "\\]" } ] }
+              ttlPart: { template: ": {ttlEsc}", whenVars: [ ttlEsc ] }
+              headLine: { template: "## {genEsc}{ttlPart}", markdownFormatted: true }
+              fCode: { template: "- **Code**: {entryCode}" }
+              fSev: { template: "- **Severity**: {sevEsc}", whenVars: [ sevEsc ] }
+              fComp: { template: "- **Component**: {compEsc}", whenVars: [ compEsc ] }
+              fRel: { template: "- **Release**: {relEsc}", whenVars: [ relEsc ] }
+              factsBlock: { steps: [ { op: joinNonEmpty, values: [ "{fCode}", "{fSev}", "{fComp}", "{fRel}" ], sep: "\n" } ], markdownFormatted: true }
+              dscBlock: { template: "**Description**: {dscEsc}", whenVars: [ dscEsc ], markdownFormatted: true }
+              remBlock: { template: "**Solution steps**: {remEsc}", whenVars: [ remEsc ], markdownFormatted: true }
+              block: { steps: [ { op: joinNonEmpty, values: [ "{headLine}", "{factsBlock}", "{dscBlock}", "{remBlock}" ], sep: "\n\n" } ], markdownFormatted: true }
+        pagination:
+          returnedVar: retCount
+          omitTruncated: true
 
 htmlRoutes:
   - id: bosch-ebike-help

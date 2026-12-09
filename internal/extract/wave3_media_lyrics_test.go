@@ -130,7 +130,7 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("coverartarchive route failed: ok=%v tm=%+v", okCAA, tmCAA)
 	}
 	tmMBWS, okMBWS := wave3MediaResolveManifest(t, mb, "https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da")
-	if !okMBWS || !strings.Contains(tmMBWS.FetchURL, "fmt=json") || tmMBWS.ExtractMode() != "musicbrainz_json" {
+	if !okMBWS || !strings.Contains(tmMBWS.FetchURL, "fmt=json") || tmMBWS.route.DSLV2 == nil {
 		t.Fatalf("musicbrainz ws/2 route failed: ok=%v tm=%+v", okMBWS, tmMBWS)
 	}
 	// musicbrainz.org/release/<mbid> must NOT cross-domain twin to coverartarchive.org

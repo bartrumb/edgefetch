@@ -109,17 +109,14 @@ func TestWave3RegulatorsManifestsOnDisk(t *testing.T) {
 			t.Fatalf("fcc-uls.yaml must NOT claim %q", d)
 		}
 	}
-	// The Socrata /resource/ rows route is dsl: 2; the catalog, views and
-	// license-view routes stay on the legacy fcc_uls_json formatter.
-	if tm, ok := wave3K1ResolveManifest(t, uls, "https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=2"); !ok || tm.route.DSLV2 == nil {
-		t.Fatalf("fcc-uls /resource/ route must resolve to a dslV2 spec: ok=%v tm=%+v", ok, tm)
-	}
+	// DSL v2 batch 34: all four FCC ULS twin routes inherit the manifest's shared pure-data dslV2 spec.
 	for _, u := range []string{
+		"https://opendata.fcc.gov/resource/dpvg-tvcx.json?$limit=2",
 		"https://opendata.fcc.gov/api/catalog/v1?q=ULS&limit=3",
 		"https://opendata.fcc.gov/api/views/dpvg-tvcx.json",
 		"https://data.fcc.gov/api/license-view/basicSearch/getLicenses?searchValue=Verizon&format=json",
 	} {
-		if tm, ok := wave3K1ResolveManifest(t, uls, u); !ok || tm.ExtractMode() != "fcc_uls_json" {
+		if tm, ok := wave3K1ResolveManifest(t, uls, u); !ok || tm.route.DSLV2 == nil {
 			t.Fatalf("fcc-uls route mismatch for %s: ok=%v tm=%+v", u, ok, tm)
 		}
 	}

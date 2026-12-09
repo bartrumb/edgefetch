@@ -163,7 +163,7 @@ func TestWave3SecurityIntelManifestsAndConflictBoundaries(t *testing.T) {
 
 	// #319 cve-org zero cross-domain twin
 	cve := byID["cve-org"]
-	if tm, ok := wave3SecResolveManifest(t, cve, "https://cveawg.mitre.org/api/cve/CVE-2024-3094"); !ok || tm.ExtractMode() != "cve_org_json" {
+	if tm, ok := wave3SecResolveManifest(t, cve, "https://cveawg.mitre.org/api/cve/CVE-2024-3094"); !ok || tm.route.DSLV2 == nil {
 		t.Fatalf("cve-org API route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SecResolveManifest(t, cve, "https://www.cve.org/CVERecord?id=CVE-2024-3094"); ok || tm != nil {

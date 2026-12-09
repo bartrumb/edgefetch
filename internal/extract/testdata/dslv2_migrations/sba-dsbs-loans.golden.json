@@ -1,5 +1,53 @@
 [
   {
+    "fixture": "api-datastore.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SBA Open Data (DKAN) — Datastore Query",
+      "markdown": "# SBA Open Data (DKAN) — Datastore Query\n\n- **Total Matching Rows**: 2\n\n| borrcity | borrname | borrstate | grossapproval | program |\n| --- | --- | --- | --- | --- |\n| CLEVELAND | ACME PRECISION TOOLING LLC | OH | 350000 | 7A |\n| DETROIT | GREAT LAKES BAKERY INC | MI | 180000 | 504 |",
+      "records": [
+        {
+          "borrcity": "CLEVELAND",
+          "borrname": "ACME PRECISION TOOLING LLC",
+          "borrstate": "OH",
+          "grossapproval": "350000",
+          "program": "7A"
+        },
+        {
+          "borrcity": "DETROIT",
+          "borrname": "GREAT LAKES BAKERY INC",
+          "borrstate": "MI",
+          "grossapproval": "180000",
+          "program": "504"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-datastore.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "api-datastore.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-datastore.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "api-datastore.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
     "fixture": "dataset-page-html.json",
     "case": "positive",
     "ok": true,

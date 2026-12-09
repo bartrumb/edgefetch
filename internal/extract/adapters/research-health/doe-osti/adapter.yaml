@@ -14,6 +14,386 @@ exampleUrls:
   - "https://www.osti.gov/api/v1/records?q=solar&rows=2"
   - "https://www.osti.gov/biblio/1800000"
 
+# Was legacy/doe_osti_json across both twin routes (DSL v2 batch 34).
+dsl: 2
+dslV2:
+  source:
+    kind: json
+    json:
+      wrapRootArrayAs: rootArr
+  guard:
+    requireVars: [ validCountPos ]
+    rejectWhen:
+      - any:
+          - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - any:
+          - { field: developer-message, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - any:
+          - { field: error_code, op: gte, num: 400 }
+          - { field: statusCode, op: gte, num: 400 }
+          - { field: status_code, op: gte, num: 400 }
+          - { field: HTTP_status_code, op: gte, num: 400 }
+          - { field: status-code, op: gte, num: 400 }
+          - { field: status, op: gte, num: 400 }
+          - { field: code, op: gte, num: 400 }
+      - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+      - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+      - any:
+          - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+          - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+          - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+      - all:
+          - { field: ".", op: lenLte, num: 4 }
+          - any:
+              - { field: message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
+              - { field: message, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
+              - { field: detail, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
+              - { field: detail, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
+              - { field: Message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
+              - { field: Message, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
+  collections:
+    itemObjs:
+      arrayPaths: [ rootArr, records, "." ]
+      asArray: true
+    validItems:
+      arrayPath: itemObjs
+      filter:
+        all:
+          - { field: title, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+  vars:
+    validOnes:
+      paths: [ itemObjs ]
+      join: ","
+      eachVars:
+        t: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 280 } ] }
+      each: { template: "1", whenVars: [ t ] }
+    validOnesJson: { template: "[{validOnes}]", whenVars: [ validOnes ] }
+    validCount:
+      coalesceVars: [ validOnesJson ]
+      steps: [ { op: parseJson }, { op: count } ]
+      default: "0"
+    validCountPos: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+    isSingle: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+    isMulti: { coalesceVars: [ validCount ], steps: [ { op: when, when: { op: gt, num: 1 }, then: "1", else: "" } ] }
+    retCount: { coalesceVars: [ validCount ], steps: [ { op: math, fn: min, args: [ ".", "25" ] }, { op: toInt, mode: truncate } ] }
+    # Single-record metadata (when validCount == 1)
+    sTitle: { paths: [ validItems.0.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 280 } ] }
+    sOstiId: { paths: [ validItems.0.osti_id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 24 } ] }
+    sDoiRaw: { paths: [ validItems.0.doi ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: trim } ] }
+    sDoi:
+      coalesceVars: [ sDoiRaw ]
+      steps:
+        - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
+        - { op: trim }
+        - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
+    sPdRaw: { paths: [ validItems.0.publication_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: trim } ] }
+    sPubDate:
+      coalesceVars: [ sPdRaw ]
+      steps:
+        - { op: plainField, maxChars: 48 }
+        - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/0?([1-9])$', to: '${1}-0${2}-0${3}' }
+        - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/([12]\d|3[01])$', to: '${1}-0${2}-${3}' }
+        - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/0?([1-9])$', to: '${1}-${2}-0${3}' }
+        - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/([12]\d|3[01])$', to: '${1}-${2}-${3}' }
+        - { op: regex, mode: replace, pattern: '^0?([1-9])/0?([1-9])/(\d{4})$', to: '${3}-0${1}-0${2}' }
+        - { op: regex, mode: replace, pattern: '^0?([1-9])/([12]\d|3[01])/(\d{4})$', to: '${3}-0${1}-${2}' }
+        - { op: regex, mode: replace, pattern: '^(1[0-2])/0?([1-9])/(\d{4})$', to: '${3}-${1}-0${2}' }
+        - { op: regex, mode: replace, pattern: '^(1[0-2])/([12]\d|3[01])/(\d{4})$', to: '${3}-${1}-${2}' }
+        - { op: regex, mode: replace, pattern: '(?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$', to: '${1}' }
+    sProdType: { paths: [ validItems.0.product_type ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 64 } ] }
+    sJournal: { paths: [ validItems.0.journal_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 140 } ] }
+    sPublisher: { paths: [ validItems.0.publisher ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 140 } ] }
+    sDesc: { paths: [ validItems.0.description ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 3500 } ] }
+    sHasAuth: { lenOf: validItems.0.authors, pathTypes: [ array ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+    sAuthorsDisp:
+      paths: [ validItems.0.authors ]
+      limit: 12
+      join: "; "
+      eachVars:
+        v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: sHasAuth, op: exists } }, { op: plainField, maxChars: 180 } ] }
+      each: { coalesceVars: [ v ] }
+    sAuthorsTop4:
+      paths: [ validItems.0.authors ]
+      limit: 4
+      join: "; "
+      eachVars:
+        v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: sHasAuth, op: exists } }, { op: plainField, maxChars: 180 } ] }
+      each: { coalesceVars: [ v ] }
+    sHasRo: { lenOf: validItems.0.research_orgs, pathTypes: [ array ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+    sResearchOrgs:
+      paths: [ validItems.0.research_orgs ]
+      limit: 6
+      join: "; "
+      eachVars:
+        v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: sHasRo, op: exists } }, { op: plainField, maxChars: 180 } ] }
+      each: { coalesceVars: [ v ] }
+    sHasSo: { lenOf: validItems.0.sponsor_orgs, pathTypes: [ array ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+    sSponsorOrgs:
+      paths: [ validItems.0.sponsor_orgs ]
+      limit: 6
+      join: "; "
+      eachVars:
+        v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: sHasSo, op: exists } }, { op: plainField, maxChars: 180 } ] }
+      each: { coalesceVars: [ v ] }
+    sDescCut: { coalesceVars: [ sDesc ], sliceMax: 260 }
+    sDescCutT: { coalesceVars: [ sDescCut ], steps: [ { op: trim } ] }
+    sDescShort: { literal: "-", steps: [ { op: when, when: { var: sDescCut, op: equals, valueVar: sDesc }, then: "{sDesc}", else: "{sDescCutT}..." } ] }
+    sAuthorsMd: { coalesceVars: [ sAuthorsDisp ], markdownFormatted: true }
+    sProdTypeMd: { coalesceVars: [ sProdType ], markdownFormatted: true }
+    sJournalMd: { coalesceVars: [ sJournal ], markdownFormatted: true }
+    sPublisherMd: { coalesceVars: [ sPublisher ], markdownFormatted: true }
+    sPubDateMd: { coalesceVars: [ sPubDate ], markdownFormatted: true }
+    sRoMd: { coalesceVars: [ sResearchOrgs ], markdownFormatted: true }
+    sSoMd: { coalesceVars: [ sSponsorOrgs ], markdownFormatted: true }
+    sDescMd: { coalesceVars: [ sDesc ], markdownFormatted: true }
+    multiTitle: { literal: "DOE OSTI Records", steps: [ { op: when, when: { var: isMulti, op: exists } } ] }
+    docTitle: { coalesceVars: [ multiTitle, sTitle ] }
+  emit:
+    titleTemplate: "{docTitle}"
+    descriptionVar: sDescShort
+    authorVar: sAuthorsTop4
+    publishedTimeVar: sPubDate
+    bullets:
+      - { label: "OSTI ID", template: "`{sOstiId}`", whenVar: sOstiId }
+      - { label: Authors, template: "{sAuthorsMd}", whenVar: sAuthorsDisp }
+      - { label: "Product Type", template: "{sProdTypeMd}", whenVar: sProdType }
+      - { label: Journal, template: "{sJournalMd}", whenVar: sJournal }
+      - { label: Publisher, template: "{sPublisherMd}", whenVar: sPublisher }
+      - { label: Published, template: "{sPubDateMd}", whenVar: sPubDate }
+      - { label: DOI, template: "`{sDoi}`", whenVar: sDoi }
+      - { label: "Research Organizations", template: "{sRoMd}", whenVar: sResearchOrgs }
+      - { label: "Sponsoring Organizations", template: "{sSoMd}", whenVar: sSponsorOrgs }
+    sections:
+      - whenVar: isSingle
+        arrayPath: itemObjs
+        limit: 1
+        limitAfterRequire: true
+        requireItemVar: title
+        itemBlockTemplate: "{_none}"
+        collectLinkVars: [ biblioLink, itemLinks, doiUrl ]
+        itemVars:
+          _none: { literal: "" }
+          hasLinks: { lenOf: links, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          itemLinks:
+            paths: [ links ]
+            join: "\n"
+            eachVars:
+              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasLinks, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              u: { paths: [ href ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: when, when: { var: isObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+            each: { coalesceVars: [ u ] }
+          title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 280 } ] }
+          ostiId: { paths: [ osti_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+          doiRaw: { paths: [ doi ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+          doi:
+            coalesceVars: [ doiRaw ]
+            steps:
+              - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
+              - { op: trim }
+              - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
+          pdRaw: { paths: [ publication_date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+          pubDate:
+            coalesceVars: [ pdRaw ]
+            steps:
+              - { op: plainField, maxChars: 48 }
+              - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/0?([1-9])$', to: '${1}-0${2}-0${3}' }
+              - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/([12]\d|3[01])$', to: '${1}-0${2}-${3}' }
+              - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/0?([1-9])$', to: '${1}-${2}-0${3}' }
+              - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/([12]\d|3[01])$', to: '${1}-${2}-${3}' }
+              - { op: regex, mode: replace, pattern: '^0?([1-9])/0?([1-9])/(\d{4})$', to: '${3}-0${1}-0${2}' }
+              - { op: regex, mode: replace, pattern: '^0?([1-9])/([12]\d|3[01])/(\d{4})$', to: '${3}-0${1}-${2}' }
+              - { op: regex, mode: replace, pattern: '^(1[0-2])/0?([1-9])/(\d{4})$', to: '${3}-${1}-0${2}' }
+              - { op: regex, mode: replace, pattern: '^(1[0-2])/([12]\d|3[01])/(\d{4})$', to: '${3}-${1}-${2}' }
+              - { op: regex, mode: replace, pattern: '(?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$', to: '${1}' }
+          prodType: { paths: [ product_type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          journal: { paths: [ journal_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
+          publisher: { paths: [ publisher ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
+          desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 3500 } ] }
+          hasAuth: { lenOf: authors, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          authorsNl:
+            paths: [ authors ]
+            limit: 12
+            join: "\n"
+            eachVars:
+              v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasAuth, op: exists } }, { op: plainField, maxChars: 180 } ] }
+            each: { coalesceVars: [ v ] }
+          hasRo: { lenOf: research_orgs, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          roNl:
+            paths: [ research_orgs ]
+            limit: 6
+            join: "\n"
+            eachVars:
+              v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasRo, op: exists } }, { op: plainField, maxChars: 180 } ] }
+            each: { coalesceVars: [ v ] }
+          hasSo: { lenOf: sponsor_orgs, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          soNl:
+            paths: [ sponsor_orgs ]
+            limit: 6
+            join: "\n"
+            eachVars:
+              v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSo, op: exists } }, { op: plainField, maxChars: 180 } ] }
+            each: { coalesceVars: [ v ] }
+          hasSubj: { lenOf: subjects, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          subjNl:
+            paths: [ subjects ]
+            limit: 6
+            join: "\n"
+            eachVars:
+              v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSubj, op: exists } }, { op: plainField, maxChars: 180 } ] }
+            each: { coalesceVars: [ v ] }
+          biblioUrl: { template: "https://www.osti.gov/biblio/{ostiId}", whenVars: [ ostiId ] }
+          biblioLink: { coalesceVars: [ biblioUrl ], steps: [ { op: replaceLiteral, from: " ", to: "%20" }, { op: resolveUrl } ], requireHttps: true }
+          doiUrl: { template: "https://doi.org/{doi}", whenVars: [ doi ], steps: [ { op: resolveUrl } ], requireHttps: true }
+        recordFields:
+          source: "doe-osti"
+          title: "{title}"
+          ostiId: "{ostiId}"
+          doi: "{doi}"
+          publicationDate: "{pubDate}"
+          productType: "{prodType}"
+          journalName: "{journal}"
+          publisher: "{publisher}"
+          authors: "{authorsNl}"
+          researchOrgs: "{roNl}"
+          sponsorOrgs: "{soNl}"
+          subjects: "{subjNl}"
+          description: "{desc}"
+          url: "{biblioUrl}"
+        recordTypes:
+          authors: { type: array, sep: "\n" }
+          researchOrgs: { type: array, sep: "\n" }
+          sponsorOrgs: { type: array, sep: "\n" }
+          subjects: { type: array, sep: "\n" }
+      - heading: Abstract
+        whenVar: sDesc
+        textVar: sDescMd
+      - whenVar: isMulti
+        arrayPath: itemObjs
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: title
+        failIfEmptyRows: true
+        collectLinkVars: [ biblioLink, itemLinks, doiUrl ]
+        itemVars:
+          hasLinks: { lenOf: links, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          itemLinks:
+            paths: [ links ]
+            join: "\n"
+            eachVars:
+              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasLinks, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              u: { paths: [ href ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: when, when: { var: isObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+            each: { coalesceVars: [ u ] }
+          title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 280 } ] }
+          ostiId: { paths: [ osti_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+          doiRaw: { paths: [ doi ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+          doi:
+            coalesceVars: [ doiRaw ]
+            steps:
+              - { op: regex, mode: replace, pattern: '^(?:[hH][tT][tT][pP][sS]?://(?:[dD][xX]\.)?[dD][oO][iI]\.[oO][rR][gG]/|[dD][oO][iI]:)', to: "" }
+              - { op: trim }
+              - { op: regex, mode: match, pattern: '^10\.\d{4,9}/\S+$' }
+          pdRaw: { paths: [ publication_date ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+          pubDate:
+            coalesceVars: [ pdRaw ]
+            steps:
+              - { op: plainField, maxChars: 48 }
+              - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/0?([1-9])$', to: '${1}-0${2}-0${3}' }
+              - { op: regex, mode: replace, pattern: '^(\d{4})/0?([1-9])/([12]\d|3[01])$', to: '${1}-0${2}-${3}' }
+              - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/0?([1-9])$', to: '${1}-${2}-0${3}' }
+              - { op: regex, mode: replace, pattern: '^(\d{4})/(1[0-2])/([12]\d|3[01])$', to: '${1}-${2}-${3}' }
+              - { op: regex, mode: replace, pattern: '^0?([1-9])/0?([1-9])/(\d{4})$', to: '${3}-0${1}-0${2}' }
+              - { op: regex, mode: replace, pattern: '^0?([1-9])/([12]\d|3[01])/(\d{4})$', to: '${3}-0${1}-${2}' }
+              - { op: regex, mode: replace, pattern: '^(1[0-2])/0?([1-9])/(\d{4})$', to: '${3}-${1}-0${2}' }
+              - { op: regex, mode: replace, pattern: '^(1[0-2])/([12]\d|3[01])/(\d{4})$', to: '${3}-${1}-${2}' }
+              - { op: regex, mode: replace, pattern: '(?s)^(\d{4}-\d{2}-\d{2}|\d{4}-\d{2}|\d{4}).*$', to: '${1}' }
+          prodType: { paths: [ product_type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          journal: { paths: [ journal_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
+          publisher: { paths: [ publisher ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
+          desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 3500 } ] }
+          hasAuth: { lenOf: authors, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          authorsNl:
+            paths: [ authors ]
+            limit: 12
+            join: "\n"
+            eachVars:
+              v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasAuth, op: exists } }, { op: plainField, maxChars: 180 } ] }
+            each: { coalesceVars: [ v ] }
+          hasRo: { lenOf: research_orgs, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          roNl:
+            paths: [ research_orgs ]
+            limit: 6
+            join: "\n"
+            eachVars:
+              v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasRo, op: exists } }, { op: plainField, maxChars: 180 } ] }
+            each: { coalesceVars: [ v ] }
+          hasSo: { lenOf: sponsor_orgs, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          soNl:
+            paths: [ sponsor_orgs ]
+            limit: 6
+            join: "\n"
+            eachVars:
+              v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSo, op: exists } }, { op: plainField, maxChars: 180 } ] }
+            each: { coalesceVars: [ v ] }
+          hasSubj: { lenOf: subjects, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          subjNl:
+            paths: [ subjects ]
+            limit: 6
+            join: "\n"
+            eachVars:
+              v: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSubj, op: exists } }, { op: plainField, maxChars: 180 } ] }
+            each: { coalesceVars: [ v ] }
+          biblioUrl: { template: "https://www.osti.gov/biblio/{ostiId}", whenVars: [ ostiId ] }
+          biblioLink: { coalesceVars: [ biblioUrl ], steps: [ { op: replaceLiteral, from: " ", to: "%20" }, { op: resolveUrl } ], requireHttps: true }
+          doiUrl: { template: "https://doi.org/{doi}", whenVars: [ doi ], steps: [ { op: resolveUrl } ], requireHttps: true }
+        columns:
+          - { header: "OSTI ID", template: "{ostiId}", emptyValue: "-" }
+          - { header: Title, template: "{title}", emptyValue: "-" }
+          - { header: Type, template: "{prodType}", emptyValue: "-" }
+          - { header: Published, template: "{pubDate}", emptyValue: "-" }
+          - { header: DOI, template: "{doi}", emptyValue: "-" }
+        recordFields:
+          source: "doe-osti"
+          title: "{title}"
+          ostiId: "{ostiId}"
+          doi: "{doi}"
+          publicationDate: "{pubDate}"
+          productType: "{prodType}"
+          journalName: "{journal}"
+          publisher: "{publisher}"
+          authors: "{authorsNl}"
+          researchOrgs: "{roNl}"
+          sponsorOrgs: "{soNl}"
+          subjects: "{subjNl}"
+          description: "{desc}"
+          url: "{biblioUrl}"
+        recordTypes:
+          authors: { type: array, sep: "\n" }
+          researchOrgs: { type: array, sep: "\n" }
+          sponsorOrgs: { type: array, sep: "\n" }
+          subjects: { type: array, sep: "\n" }
+    pagination:
+      totalVar: retCount
+      omitTruncated: true
+
 routes:
   - match:
       hosts:
@@ -25,8 +405,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/doe_osti_json
-    justification: "retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing"
 
   - match:
       hosts:
@@ -44,8 +422,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/doe_osti_json
-    justification: "retained on Go: WASM p50 extraction exceeded the 2.0x Part A gate (2.04x) on dual top-level object/array OSTI record parsing"
 
 htmlRoutes:
   - id: doe-osti

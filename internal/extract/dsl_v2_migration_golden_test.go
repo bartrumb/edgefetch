@@ -286,6 +286,19 @@ var dslV2MigrationGoldenAdapters = []string{
 	"research-health/nasa-ads",
 	"commerce-social/gs1-us-datahub",
 	"commerce-social/upcitemdb-barcodelookup",
+	// Batch 34: Wave 3 regulators, scholarly, GTIN, media, security & developer JSON twins (fcc_uls_json,
+	// medicaid_nadac_json, sba_dkan_json, ror_json, nih_reporter_json, doe_osti_json, wikidata_gtin_sparql_json,
+	// fcc_test_report_json, musicbrainz_json, podcast_index_json, cve_org_json, bosch_ebike_error_code_json;
+	// medicaid-nadac, sba-dsbs-loans, open-product-wikidata-gtin and musicbrainz-coverart are already listed above;
+	// zero new primitives, 20 twin routes across 12 adapters).
+	"public-records/fcc-uls",
+	"research-health/ror",
+	"research-health/nih-reporter",
+	"research-health/doe-osti",
+	"public-records/fcc-test-report",
+	"commerce-social/podcast-index",
+	"developer/cve-org",
+	"developer/bosch-ebike-help",
 }
 
 type dslV2MigrationGoldenCase struct {

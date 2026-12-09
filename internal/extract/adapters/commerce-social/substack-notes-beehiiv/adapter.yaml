@@ -15,6 +15,268 @@ exampleUrls:
   - "https://substack.com/@hamish"
   - "https://api.beehiiv.com/v2/publications/pub_00000000-0000-0000-0000-000000000000/posts"
 
+# Was legacy/beehiiv_api_json on the api.beehiiv.com twin route (DSL v2 batch 31 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      requireWhen:
+        - any:
+            - { field: data, fieldTypes: [ array ], op: lenGte, num: 1 }
+            - { field: data, fieldTypes: [ object ], op: lenGte, num: 1 }
+      rejectWhen:
+        - { field: ".", op: lenLte, num: 0 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: status, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [ string ] }
+        - { field: errCode, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+        - { field: meta.status, op: gte, num: 400 }
+        - any:
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+    collections:
+      items: { arrayPath: data, asArray: true }
+
+  # 1. Single-post Beehiiv layout (`len(recs) == 1`)
+  collections:
+    validItems:
+      arrayPath: items
+      filter:
+        any:
+          - { field: id, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+          - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+          - { field: name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+  vars:
+    totalResults:
+      paths: [ total_results ]
+      pathTypes: [ number, string ]
+      steps:
+        - { op: trim }
+        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
+        - { op: toInt, mode: truncate }
+        - { op: when, when: { op: gte, num: 0 } }
+    onesCsv:
+      paths: [ validItems ]
+      limit: 2
+      join: ","
+      eachVars:
+        id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+        t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
+        t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
+        ok: { coalesceVars: [ t1, t2, id ] }
+      each:
+        template: "1"
+        whenVars: [ ok ]
+    onesJson: { template: "[{onesCsv}]", whenVars: [ onesCsv ] }
+    validCnt: { coalesceVars: [ onesJson ], steps: [ { op: parseJson }, { op: count } ], default: "0" }
+    isSingle: { coalesceVars: [ validCnt ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+    it0T1: { paths: [ items.0.title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
+    it0T2: { paths: [ items.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
+    it0Id: { paths: [ items.0.id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+    singleDocTitle: { coalesceVars: [ it0T1, it0T2, it0Id ] }
+    it0Sub: { paths: [ items.0.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 400 } ] }
+    hasContObj: { lenOf: items.0.content, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+    hasFreeObj: { lenOf: items.0.content.free, pathTypes: [ object ], steps: [ { op: when, when: { var: hasContObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+    fw1: { paths: [ items.0.content.free.web ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasFreeObj, op: exists } }, { op: trim } ] }
+    fw2: { paths: [ items.0.content.free.email ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasFreeObj, op: exists } }, { op: trim } ] }
+    freeBody: { coalesceVars: [ fw1, fw2 ], steps: [ { op: sanitizeUntrusted }, { op: truncate, maxChars: 3000 } ] }
+    contentBody: { coalesceVars: [ freeBody, it0Sub ] }
+    descBase: { coalesceVars: [ it0Sub, contentBody ] }
+    descShort: { coalesceVars: [ descBase ], steps: [ { op: truncate, maxChars: 260 } ] }
+    recId: { paths: [ validItems.0.id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+    rT1: { paths: [ validItems.0.title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
+    rT2: { paths: [ validItems.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
+    recTitle: { coalesceVars: [ rT1, rT2, recId ] }
+    recSub: { paths: [ validItems.0.subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 400 } ] }
+    recStatus: { paths: [ validItems.0.status ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+    recUrl: { paths: [ validItems.0.web_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+    hasPdInt:
+      paths: [ validItems.0.publish_date ]
+      pathTypes: [ number, string ]
+      steps:
+        - { op: trim }
+        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' }, then: "1", else: "" }
+    pdFmt:
+      paths: [ validItems.0.publish_date ]
+      pathTypes: [ number, string ]
+      steps:
+        - { op: trim }
+        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
+        - { op: toInt, mode: truncate }
+        - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
+        - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
+    cdFmt:
+      paths: [ validItems.0.created ]
+      pathTypes: [ number, string ]
+      steps:
+        - { op: when, when: { var: hasPdInt, not: true, op: exists } }
+        - { op: trim }
+        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
+        - { op: toInt, mode: truncate }
+        - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
+        - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
+    recPubDate: { coalesceVars: [ pdFmt, cdFmt ] }
+    hasAuthArr: { lenOf: validItems.0.authors, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+    authorsNl:
+      paths: [ validItems.0.authors ]
+      join: "\n"
+      each:
+        paths: [ _value ]
+        pathTypes: [ string, number, bool ]
+        steps:
+          - { op: when, when: { var: hasAuthArr, op: exists } }
+          - { op: stripTags }
+          - { op: plainField, maxChars: 80 }
+    authorsComma:
+      coalesceVars: [ authorsNl ]
+      steps: [ { op: replaceLiteral, from: "\n", to: ", " } ]
+    oneLit: { literal: "1" }
+    singleReady: { template: "1", whenVars: [ isSingle, recTitle, singleDocTitle ] }
+  guard:
+    requireVars: [ validCnt ]
+    fallbackUnlessVars: [ singleReady ]
+  emit:
+    titleTemplate: "{singleDocTitle}"
+    descriptionVar: descShort
+    authorVar: authorsComma
+    publishedTimeVar: recPubDate
+    bullets:
+      - { label: ID, template: "{recId}", whenVar: recId }
+      - { label: Authors, template: "{authorsComma}", whenVar: authorsComma }
+      - { label: Published, template: "{recPubDate}", whenVar: recPubDate }
+      - { label: Status, template: "{recStatus}", whenVar: recStatus }
+      - { label: URL, template: "{recUrl}", whenVar: recUrl }
+    bodyVar: contentBody
+    linksVars: [ recUrl ]
+    recordFields:
+      title: "{recTitle}"
+      id: "{recId}"
+      subtitle: "{recSub}"
+      status: "{recStatus}"
+      publishDate: "{recPubDate}"
+      authors: "{authorsNl}"
+      url: "{recUrl}"
+    recordTypes:
+      authors: { type: array, sep: "\n" }
+    pagination:
+      totalVar: totalResults
+      returnedVar: oneLit
+      omitTruncated: true
+
+  # 2. Multi-post Beehiiv table layout (`len(recs) >= 2`)
+  fallback:
+    vars:
+      totalResults:
+        paths: [ total_results ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: trim }
+          - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
+          - { op: toInt, mode: truncate }
+          - { op: when, when: { op: gte, num: 0 } }
+    emit:
+      titleTemplate: "Beehiiv Publication Posts"
+      sections:
+        - arrayPath: items
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: recTitle
+          failIfEmptyRows: true
+          collectLinkVars: [ webUrl ]
+          itemVars:
+            id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+            t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
+            t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 220 } ] }
+            recTitle: { coalesceVars: [ t1, t2, id ] }
+            titleCell: { coalesceVars: [ recTitle ], steps: [ { op: sanitizeUntrusted }, { op: truncate, maxChars: 100 }, { op: replaceLiteral, from: "|", to: "\\|" } ] }
+            subtitle: { paths: [ subtitle ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 400 } ] }
+            status: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+            webUrl: { paths: [ web_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+            hasPdInt:
+              paths: [ publish_date ]
+              pathTypes: [ number, string ]
+              steps:
+                - { op: trim }
+                - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' }, then: "1", else: "" }
+            pdFmt:
+              paths: [ publish_date ]
+              pathTypes: [ number, string ]
+              steps:
+                - { op: trim }
+                - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
+                - { op: toInt, mode: truncate }
+                - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
+                - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
+            cdFmt:
+              paths: [ created ]
+              pathTypes: [ number, string ]
+              steps:
+                - { op: when, when: { var: hasPdInt, not: true, op: exists } }
+                - { op: trim }
+                - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
+                - { op: toInt, mode: truncate }
+                - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 4102444800 } ] } }
+                - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
+            pubDate: { coalesceVars: [ pdFmt, cdFmt ] }
+            hasAuthArr: { lenOf: authors, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+            authorsNl:
+              paths: [ authors ]
+              join: "\n"
+              each:
+                paths: [ _value ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: when, when: { var: hasAuthArr, op: exists } }
+                  - { op: stripTags }
+                  - { op: plainField, maxChars: 80 }
+            authorsComma:
+              coalesceVars: [ authorsNl ]
+              steps: [ { op: replaceLiteral, from: "\n", to: ", " } ]
+          columns:
+            - { header: Title, template: "{titleCell}" }
+            - { header: Authors, template: "{authorsComma}" }
+            - { header: Status, template: "{status}" }
+            - { header: Published, template: "{pubDate}" }
+          recordFields:
+            title: "{recTitle}"
+            id: "{id}"
+            subtitle: "{subtitle}"
+            status: "{status}"
+            publishDate: "{pubDate}"
+            authors: "{authorsNl}"
+            url: "{webUrl}"
+          recordTypes:
+            authors: { type: array, sep: "\n" }
+      pagination:
+        totalVar: totalResults
+        omitTruncated: true
+
 routes:
   - match:
       hosts:
@@ -26,8 +288,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/beehiiv_api_json
-    justification: "Keyed Bearer API (BEEHIIV_API_KEY) without committed live fixture."
 
 htmlRoutes:
   - id: substack-notes-beehiiv

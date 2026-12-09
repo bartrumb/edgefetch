@@ -1,0 +1,126 @@
+[
+  {
+    "fixture": "blm-query-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Corona Arch Trailhead",
+      "markdown": "# Corona Arch Trailhead\n\n- **Returned**: 1 of 1 features\n\n## Features\n\n| ID | Name | Type / Activities | Admin / State | Surface / Length |\n| --- | --- | --- | --- | --- |\n| BLM-UT-401 | Corona Arch Trailhead | Hiking, Photography | UT | Day Use |",
+      "records": [
+        {
+          "admin": "UT",
+          "classification": "Hiking, Photography",
+          "id": "BLM-UT-401",
+          "kind": "feature",
+          "lat": 38.5794,
+          "lengthMiles": 1.5,
+          "lon": -109.6201,
+          "name": "Corona Arch Trailhead",
+          "source": "usfs-blm-trails",
+          "surface": "Day Use"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "PACIFIC CREST NATIONAL SCENIC TRAIL",
+      "markdown": "# PACIFIC CREST NATIONAL SCENIC TRAIL\n\n- **Returned**: 1 of 1 features\n\n## Features\n\n| ID | Name | Type / Activities | Admin / State | Surface / Length |\n| --- | --- | --- | --- | --- |\n| 2000 | PACIFIC CREST NATIONAL SCENIC TRAIL | TERRA | 0516 | NATIVE |",
+      "records": [
+        {
+          "admin": "0516",
+          "classification": "TERRA",
+          "id": "2000",
+          "kind": "feature",
+          "lengthMiles": 2.45,
+          "name": "PACIFIC CREST NATIONAL SCENIC TRAIL",
+          "source": "usfs-blm-trails",
+          "surface": "NATIVE"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:arcgis-service-not-found-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-features",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "layer-fields.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BLM Recreation Sites",
+      "markdown": "# BLM Recreation Sites\n\n- **Geometry Type**: `esriGeometryPoint`\n- **Attribution**: Bureau of Land Management\n- **Max Record Count**: 2000\n\n## Layer Fields\n\n| Field | Alias | Type |\n| --- | --- | --- |\n| `OBJECTID` | Object ID | OID |\n| `RecAreaName` | Recreation Area Name | String |",
+      "records": [
+        {
+          "alias": "Object ID",
+          "kind": "field",
+          "name": "OBJECTID",
+          "source": "usfs-blm-trails",
+          "type": "OID"
+        },
+        {
+          "alias": "Recreation Area Name",
+          "kind": "field",
+          "name": "RecAreaName",
+          "source": "usfs-blm-trails",
+          "type": "String"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "service-layers.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "National Forest System Trails",
+      "markdown": "# National Forest System Trails\n\n- **Attribution**: USDA Forest Service\n- **Max Record Count**: 1000\n\n## Sublayers\n\n| ID | Layer |\n| --- | --- |\n| 0 | TrailNFS_Publish |\n| 1 | TrailHeads_Publish |",
+      "records": [
+        {
+          "id": "0",
+          "kind": "layer",
+          "name": "TrailNFS_Publish",
+          "source": "usfs-blm-trails"
+        },
+        {
+          "id": "1",
+          "kind": "layer",
+          "name": "TrailHeads_Publish",
+          "source": "usfs-blm-trails"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

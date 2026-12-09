@@ -117,7 +117,8 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		"https://www.googleapis.com/youtube/v3/search?part=snippet&q=go",
 	} {
 		tm, ok := wave3SocialResolveManifest(t, yt, goodYT)
-		if !ok || tm == nil || tm.AuthMode != "key" || tm.ExtractMode() != "youtube_data_api_json" {
+		// DSL v2 batch 31: youtube-data-api inherits the manifest's pure-data dslV2 spec instead of legacy/youtube_data_api_json.
+		if !ok || tm == nil || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
 			t.Fatalf("youtube-data-api failed to match %s: ok=%v tm=%+v", goodYT, ok, tm)
 		}
 		tmVal, okVal := ResolveTwinOnManifest(yt, goodYT)
@@ -146,8 +147,9 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	}
 
 	// #395 tumblr: api.tumblr.com + www.tumblr.com ONLY (NO *.tumblr.com), /dashboard excluded
+	// DSL v2 batch 31: tumblr's api.tumblr.com twin route inherits the manifest's pure-data dslV2 spec instead of legacy/tumblr_api_json.
 	tb := byID["tumblr"]
-	if tm, ok := wave3SocialResolveManifest(t, tb, "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "tumblr_api_json" {
+	if tm, ok := wave3SocialResolveManifest(t, tb, "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
 		t.Fatalf("tumblr API route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SocialResolveManifest(t, tb, "https://staff.tumblr.com/"); ok || tm != nil {
@@ -203,8 +205,9 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	}
 
 	// #399 substack-notes-beehiiv: api.beehiiv.com (key) + substack.com htmlRoutes (no /notes/post/*, no *.beehiiv.com)
+	// DSL v2 batch 31: substack-notes-beehiiv's api.beehiiv.com twin route inherits the manifest's pure-data dslV2 spec instead of legacy/beehiiv_api_json.
 	sb := byID["substack-notes-beehiiv"]
-	if tm, ok := wave3SocialResolveManifest(t, sb, "https://api.beehiiv.com/v2/publications/pub_123/posts"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "beehiiv_api_json" {
+	if tm, ok := wave3SocialResolveManifest(t, sb, "https://api.beehiiv.com/v2/publications/pub_123/posts"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" {
 		t.Fatalf("substack-notes-beehiiv Beehiiv route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SocialResolveManifest(t, sb, "https://rss.beehiiv.com/feeds/abc.xml"); ok || tm != nil {
@@ -446,11 +449,19 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: FetchURL=%q, want %q", id, tm.FetchURL, fx.ExpectedFetchURL)
 			}
-			doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
-			if !okDoc || doc == nil {
-				t.Fatalf("%s: FormatWave3SocialCreatorJSONDoc(%s) failed", id, tm.ExtractMode())
+			if tm.ExtractMode() != "" && IsWave3SocialCreatorJSONMode(tm.ExtractMode()) {
+				doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.ExtractMode(), []byte(fx.MockPayload), tm.params, fx.InputURL)
+				if !okDoc || doc == nil {
+					t.Fatalf("%s: FormatWave3SocialCreatorJSONDoc(%s) failed", id, tm.ExtractMode())
+				}
+				gotTitle, gotMD = doc.Title, doc.Markdown
+			} else {
+				doc, okDoc := tm.Format(fx.MockPayload)
+				if !okDoc || doc == nil {
+					t.Fatalf("%s: tm.Format failed", id)
+				}
+				gotTitle, gotMD = doc.Title, doc.Markdown
 			}
-			gotTitle, gotMD = doc.Title, doc.Markdown
 		} else {
 			if len(m.HTMLRoutes) == 0 {
 				t.Fatalf("%s: expected htmlRoutes", id)
@@ -510,9 +521,15 @@ func TestWave3SocialCreatorFixturesGoldenAndNegativeShells(t *testing.T) {
 					t.Fatalf("%s:%s: HTML mode unexpectedly extracted content on negative case", id, nc.Name)
 				}
 			}
-			if tm, ok := wave3SocialResolveManifest(t, m, negURL); ok && tm != nil && tm.ExtractMode() != "" {
-				if doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
-					t.Fatalf("%s:%s: JSON mode unexpectedly formatted negative payload", id, nc.Name)
+			if tm, ok := wave3SocialResolveManifest(t, m, negURL); ok && tm != nil {
+				if tm.ExtractMode() != "" {
+					if doc, okDoc := FormatWave3SocialCreatorJSONDoc(tm.ExtractMode(), []byte(nc.Payload), tm.params, negURL); okDoc && doc != nil {
+						t.Fatalf("%s:%s: JSON mode unexpectedly formatted negative payload", id, nc.Name)
+					}
+				} else if tm.route.DSLV2 != nil {
+					if doc, okDoc := tm.Format(nc.Payload); okDoc && doc != nil {
+						t.Fatalf("%s:%s: dslV2 twin route unexpectedly formatted negative payload", id, nc.Name)
+					}
 				}
 			}
 			st := nc.Status

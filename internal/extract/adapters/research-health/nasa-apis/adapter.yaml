@@ -11,6 +11,449 @@ exampleUrls:
   - https://api.nasa.gov/neo/rest/v1/feed/today?detailed=false
   - https://api.nasa.gov/planetary/apod?date=2024-07-04
   - https://images-api.nasa.gov/search?q=apollo+11&page_size=2
+
+# Was legacy/nasa_apis_json across both twin routes (DSL v2 batch 31 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+
+  variants:
+    # 1. Top-level array (EPIC or APOD range)
+    - when: { checkRootArray: true }
+      extract:
+        source:
+          kind: json
+          json: { wrapRootArrayAs: items }
+        collections:
+          objs:
+            arrayPath: items
+            filter:
+              all:
+                - not: true
+                  any:
+                    - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+                    - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+                    - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                    - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+                    - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                    - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+                    - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                    - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+                    - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                    - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
+                    - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                    - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
+                    - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - not: true
+                  any:
+                    - { field: error_code, op: gte, num: 400 }
+                    - { field: statusCode, op: gte, num: 400 }
+                    - { field: code, op: gte, num: 400 }
+                    - { field: status, op: gte, num: 400 }
+        vars:
+          rawLen: { lenOf: items, pathTypes: [ array ] }
+          firstKinds:
+            paths: [ objs ]
+            limit: 25
+            join: ","
+            eachVars:
+              id1: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: id1, not: true, op: exists } }, { op: plainField, maxChars: 200 } ] }
+              ok: { coalesceVars: [ id1, t1 ] }
+              ke: { template: "epic", whenVars: [ id1 ] }
+              ka: { literal: "apod" }
+              k: { coalesceVars: [ ke, ka ] }
+            each:
+              template: "{k}"
+              whenVars: [ ok ]
+          firstIsEpic:
+            coalesceVars: [ firstKinds ]
+            steps: [ { op: when, when: { op: prefix, value: "epic" }, then: "1", else: "" } ]
+        guard:
+          requireWhen:
+            - { field: items, fieldTypes: [ array ], op: lenGte, num: 1 }
+        emit:
+          titleTemplate: "NASA EPIC Earth Polychromatic Imagery"
+          titleWhenVar: firstIsEpic
+          titleFallbackTemplate: "NASA API Imagery"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} items" }
+          sections:
+            # EPIC table headers (`Identifier | Date | Image | Caption`)
+            - heading: Items
+              whenVar: firstIsEpic
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              collectLinkVars: [ apodLink ]
+              itemVars:
+                ident: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                apTitleRaw: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, not: true, op: exists } }, { op: plainField, maxChars: 200 } ] }
+                rowOk: { coalesceVars: [ ident, apTitleRaw ] }
+                kindEpic: { template: "epic", whenVars: [ ident ] }
+                kindApod: { literal: "apod" }
+                kind: { coalesceVars: [ kindEpic, kindApod ] }
+                capRec: { paths: [ caption ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, op: exists } }, { op: plainField, maxChars: 200 } ] }
+                imgRec: { paths: [ image ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, op: exists } }, { op: plainField, maxChars: 120 } ] }
+                mtRec: { paths: [ media_type ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, not: true, op: exists } }, { op: plainField, maxChars: 32 } ] }
+                apodLink: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, not: true, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                dtRaw: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                dtHasIso:
+                  coalesceVars: [ dtRaw ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                dtCalOk:
+                  coalesceVars: [ dtRaw ]
+                  steps: [ { op: when, when: { var: dtHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                dtIso: { template: "{dtRaw}", whenVars: [ dtHasIso, dtCalOk ] }
+                dtUs:
+                  coalesceVars: [ dtRaw ]
+                  steps: [ { op: when, when: { var: dtHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                dt: { coalesceVars: [ dtIso, dtUs ] }
+                c1: { coalesceVars: [ ident, dt ] }
+                c2Epic: { template: "{dt}", whenVars: [ ident ] }
+                c2: { coalesceVars: [ c2Epic, apTitleRaw ] }
+                c3: { coalesceVars: [ imgRec, mtRec ] }
+              columns:
+                - { header: Identifier, template: "{c1}" }
+                - { header: Date, template: "{c2}" }
+                - { header: Image, template: "{c3}" }
+                - { header: Caption, template: "{capRec}" }
+              recordFields:
+                source: nasa-apis
+                kind: "{kind}"
+                identifier: "{ident}"
+                title: "{apTitleRaw}"
+                caption: "{capRec}"
+                image: "{imgRec}"
+                date: "{dt}"
+                mediaType: "{mtRec}"
+                url: "{apodLink}"
+
+            # APOD range table headers (`Date | Title | Media Type`)
+            - heading: Items
+              unlessVar: firstIsEpic
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              collectLinkVars: [ apodLink ]
+              itemVars:
+                ident: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                apTitleRaw: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, not: true, op: exists } }, { op: plainField, maxChars: 200 } ] }
+                rowOk: { coalesceVars: [ ident, apTitleRaw ] }
+                kindEpic: { template: "epic", whenVars: [ ident ] }
+                kindApod: { literal: "apod" }
+                kind: { coalesceVars: [ kindEpic, kindApod ] }
+                capRec: { paths: [ caption ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, op: exists } }, { op: plainField, maxChars: 200 } ] }
+                imgRec: { paths: [ image ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, op: exists } }, { op: plainField, maxChars: 120 } ] }
+                mtRec: { paths: [ media_type ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, not: true, op: exists } }, { op: plainField, maxChars: 32 } ] }
+                apodLink: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: ident, not: true, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                dtRaw: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                dtHasIso:
+                  coalesceVars: [ dtRaw ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                dtCalOk:
+                  coalesceVars: [ dtRaw ]
+                  steps: [ { op: when, when: { var: dtHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                dtIso: { template: "{dtRaw}", whenVars: [ dtHasIso, dtCalOk ] }
+                dtUs:
+                  coalesceVars: [ dtRaw ]
+                  steps: [ { op: when, when: { var: dtHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                dt: { coalesceVars: [ dtIso, dtUs ] }
+                c1: { coalesceVars: [ ident, dt ] }
+                c2Epic: { template: "{dt}", whenVars: [ ident ] }
+                c2: { coalesceVars: [ c2Epic, apTitleRaw ] }
+                c3: { coalesceVars: [ imgRec, mtRec ] }
+              columns:
+                - { header: Date, template: "{c1}" }
+                - { header: Title, template: "{c2}" }
+                - { header: Media Type, template: "{c3}" }
+              recordFields:
+                source: nasa-apis
+                kind: "{kind}"
+                identifier: "{ident}"
+                title: "{apTitleRaw}"
+                caption: "{capRec}"
+                image: "{imgRec}"
+                date: "{dt}"
+                mediaType: "{mtRec}"
+                url: "{apodLink}"
+          pagination:
+            totalVar: rawLen
+            cursorMode: offset
+
+    # 2. APOD single object (`title` non-empty plainField && (`explanation != nil` || `media_type != nil`))
+    - when:
+        condition:
+          all:
+            - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+            - any:
+                - { field: explanation, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+                - { field: media_type, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+      extract:
+        vars:
+          apTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          dtRaw: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          dtHasIso:
+            coalesceVars: [ dtRaw ]
+            steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+          dtCalOk:
+            coalesceVars: [ dtRaw ]
+            steps: [ { op: when, when: { var: dtHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+          dtIso: { template: "{dtRaw}", whenVars: [ dtHasIso, dtCalOk ] }
+          dtUs:
+            coalesceVars: [ dtRaw ]
+            steps: [ { op: when, when: { var: dtHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+          dt: { coalesceVars: [ dtIso, dtUs ] }
+          expl: { paths: [ explanation ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 2500 } ] }
+          descShort: { coalesceVars: [ expl ], steps: [ { op: truncate, maxChars: 260 } ] }
+          mediaType: { paths: [ media_type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          mtCode: { template: "`{mediaType}`", safeMarkdownTpl: true, whenVars: [ mediaType ], markdownFormatted: true }
+          copyright: { paths: [ copyright ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          uHttps: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+          hdHttps: { paths: [ hdurl ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+          oneLit: { literal: "1" }
+        guard:
+          requireVars: [ apTitle ]
+        emit:
+          titleTemplate: "{apTitle}"
+          descriptionVar: descShort
+          authorVar: copyright
+          publishedTimeVar: dt
+          bullets:
+            - { label: Date, template: "{dt}", whenVar: dt }
+            - { label: Media Type, template: "{mtCode}", whenVar: mtCode }
+            - { label: Copyright, template: "{copyright}", whenVar: copyright }
+            - { label: URL, template: "{uHttps}", whenVar: uHttps }
+            - { label: HD URL, template: "{hdHttps}", whenVar: hdHttps }
+          sections:
+            - { heading: Explanation, textVar: expl, whenVar: expl }
+          linksVars: [ uHttps, hdHttps ]
+          recordFields:
+            source: nasa-apis
+            kind: apod
+            title: "{apTitle}"
+            date: "{dt}"
+            mediaType: "{mediaType}"
+            url: "{uHttps}"
+          pagination:
+            totalVar: oneLit
+            returnedVar: oneLit
+
+    # 3. NeoWs (`/neo/rest/v1/feed/...` -> `near_earth_objects` non-empty map of date arrays)
+    - when:
+        condition: { field: near_earth_objects, fieldTypes: [ object ], op: lenGte, num: 1 }
+      extract:
+        collections:
+          rootRow: { arrayPath: ".", asArray: true }
+          neos:
+            arrayPath: rootRow
+            unnest:
+              - { childPath: near_earth_objects, keyField: _neoDate }
+        vars:
+          counted: { lenOf: neos, pathTypes: [ array ] }
+          ecRaw:
+            paths: [ element_count ]
+            pathTypes: [ number, string ]
+            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ]
+          totBase: { coalesceVars: [ ecRaw, counted ] }
+          totalCount:
+            coalesceVars: [ totBase ]
+            steps: [ { op: math, fn: max, args: [ ".", "{counted}" ] }, { op: toInt, mode: truncate } ]
+        emit:
+          titleTemplate: "NASA Near-Earth Objects (NeoWs)"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} objects" }
+          sections:
+            - heading: Close Approaches
+              arrayPath: neos
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              keepEmptyRecordFields: true
+              collectLinkVars: [ jplUrl ]
+              itemVars:
+                nid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                rowOk: { coalesceVars: [ nid, name ] }
+                objCell: { coalesceVars: [ name, nid ] }
+                hazBool: { paths: [ is_potentially_hazardous_asteroid ], pathTypes: [ bool ] }
+                falseLit: { literal: "false" }
+                hazRec: { coalesceVars: [ hazBool, falseLit ] }
+                hazStr:
+                  coalesceVars: [ hazRec ]
+                  steps: [ { op: lookup, map: { "true": "Yes", "false": "No" }, default: "No" } ]
+                magH:
+                  paths: [ absolute_magnitude_h ]
+                  pathTypes: [ number, string ]
+                  steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: formatNumber, number: { decimals: 2, thousandsSep: "", onInvalid: empty } } ]
+                dkRaw: { paths: [ _neoDate ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 64 } ] }
+                dkHasIso:
+                  coalesceVars: [ dkRaw ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                dkCalOk:
+                  coalesceVars: [ dkRaw ]
+                  steps: [ { op: when, when: { var: dkHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                dkIso: { template: "{dkRaw}", whenVars: [ dkHasIso, dkCalOk ] }
+                dkUs:
+                  coalesceVars: [ dkRaw ]
+                  steps: [ { op: when, when: { var: dkHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                dkNorm: { coalesceVars: [ dkIso, dkUs ] }
+                hasCa0: { lenOf: close_approach_data.0, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                adRaw: { paths: [ close_approach_data.0.close_approach_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCa0, op: exists } }, { op: plainField, maxChars: 64 } ] }
+                adHasIso:
+                  coalesceVars: [ adRaw ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                adCalOk:
+                  coalesceVars: [ adRaw ]
+                  steps: [ { op: when, when: { var: adHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                adIso: { template: "{adRaw}", whenVars: [ adHasIso, adCalOk ] }
+                adUs:
+                  coalesceVars: [ adRaw ]
+                  steps: [ { op: when, when: { var: adHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                adNorm: { coalesceVars: [ adIso, adUs ] }
+                appDate: { coalesceVars: [ adNorm, dkNorm ] }
+                hasMd0: { lenOf: close_approach_data.0.miss_distance, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                missKm:
+                  paths: [ close_approach_data.0.miss_distance.kilometers ]
+                  pathTypes: [ number, string ]
+                  steps:
+                    - { op: when, when: { var: hasCa0, op: exists } }
+                    - { op: when, when: { var: hasMd0, op: exists } }
+                    - { op: trim }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { op: gte, num: 0 } }
+                    - { op: formatNumber, number: { decimals: 0, thousandsSep: "", suffix: " km", onInvalid: empty } }
+                jplUrl: { paths: [ nasa_jpl_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+              columns:
+                - { header: Object, template: "{objCell}" }
+                - { header: Approach Date, template: "{appDate}" }
+                - { header: "Abs Mag (H)", template: "{magH}" }
+                - { header: Miss Distance, template: "{missKm}" }
+                - { header: Hazardous, template: "{hazStr}" }
+              recordFields:
+                source: nasa-apis
+                kind: neo
+                id: "{nid}"
+                name: "{name}"
+                hazardous: "{hazRec}"
+                closeApproachDate: "{appDate}"
+                absoluteMagnitudeH: "{magH}"
+                missDistance: "{missKm}"
+                url: "{jplUrl}"
+              recordTypes:
+                hazardous: { type: bool }
+                closeApproachDate: { type: string, omitEmpty: true }
+                absoluteMagnitudeH: { type: string, omitEmpty: true }
+                missDistance: { type: string, omitEmpty: true }
+                url: { type: string, omitEmpty: true }
+          pagination:
+            totalVar: totalCount
+            cursorMode: offset
+
+    # 4. NASA Images API (`collection.items[]`)
+    - when:
+        condition: { field: collection.items, fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        collections:
+          objs: { arrayPath: collection.items }
+        vars:
+          rawLen: { lenOf: collection.items, pathTypes: [ array ] }
+          hasMetaObj: { lenOf: collection.metadata, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          thRaw:
+            paths: [ collection.metadata.total_hits ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: when, when: { var: hasMetaObj, op: exists } }
+              - { op: trim }
+              - { op: replaceLiteral, from: ",", to: "" }
+              - { op: toInt, mode: truncate }
+              - { op: when, when: { op: gt, num: 0 } }
+          totBase: { coalesceVars: [ thRaw, rawLen ] }
+          totalCount:
+            coalesceVars: [ totBase ]
+            steps: [ { op: math, fn: max, args: [ ".", "{rawLen}" ] }, { op: toInt, mode: truncate } ]
+        guard:
+          requireWhen:
+            - { field: collection, fieldTypes: [ object ], op: lenGte, num: 1 }
+        emit:
+          titleTemplate: "NASA Image & Video Library Search"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} results" }
+          sections:
+            - heading: Media Items
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              collectLinkVars: [ assetUrl ]
+              itemVars:
+                hasDataArr: { lenOf: data, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                hasD0: { lenOf: data.0, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                nasaId: { paths: [ data.0.nasa_id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDataArr, op: exists } }, { op: when, when: { var: hasD0, op: exists } }, { op: plainField, maxChars: 80 } ] }
+                itTitle: { paths: [ data.0.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDataArr, op: exists } }, { op: when, when: { var: hasD0, op: exists } }, { op: plainField, maxChars: 200 } ] }
+                rowOk: { coalesceVars: [ nasaId, itTitle ] }
+                mediaType: { paths: [ data.0.media_type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                center: { paths: [ data.0.center ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                dtRaw: { paths: [ data.0.date_created ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                dtHasIso:
+                  coalesceVars: [ dtRaw ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                dtCalOk:
+                  coalesceVars: [ dtRaw ]
+                  steps: [ { op: when, when: { var: dtHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                dtIso: { template: "{dtRaw}", whenVars: [ dtHasIso, dtCalOk ] }
+                dtUs:
+                  coalesceVars: [ dtRaw ]
+                  steps: [ { op: when, when: { var: dtHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                created: { coalesceVars: [ dtIso, dtUs ] }
+                assetUrl: { paths: [ href ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+              columns:
+                - { header: NASA ID, template: "{nasaId}" }
+                - { header: Title, template: "{itTitle}" }
+                - { header: Type, template: "{mediaType}" }
+                - { header: Center, template: "{center}" }
+                - { header: Date, template: "{created}" }
+              recordFields:
+                source: nasa-apis
+                kind: image-library
+                nasaId: "{nasaId}"
+                title: "{itTitle}"
+                mediaType: "{mediaType}"
+                center: "{center}"
+                dateCreated: "{created}"
+                assetCollectionUrl: "{assetUrl}"
+          pagination:
+            totalVar: totalCount
+            cursorMode: offset
+
 routes:
   - match:
       hosts:
@@ -25,8 +468,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    uses: legacy/nasa_apis_json
-    justification: "Held on Go: keyed NASA Open APIs (NASA_API_KEY across APOD/NeoWs/DONKI) with unfixtured secondary routes."
   - match:
       hosts:
         - images-api.nasa.gov
@@ -40,5 +481,3 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 4194304
-    uses: legacy/nasa_apis_json
-    justification: "Held on Go: keyed NASA Open APIs (NASA_API_KEY across APOD/NeoWs/DONKI) with unfixtured secondary routes."

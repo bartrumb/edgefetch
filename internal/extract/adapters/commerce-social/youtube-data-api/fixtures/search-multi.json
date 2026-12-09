@@ -1,0 +1,13 @@
+{
+  "adapterId": "youtube-data-api",
+  "mode": "twin",
+  "inputUrl": "https://www.googleapis.com/youtube/v3/search?part=snippet&q=edge+computing&maxResults=3",
+  "expectedFetchUrl": "https://www.googleapis.com/youtube/v3/search?part=snippet&q=edge+computing&maxResults=3",
+  "mockPayload": "{\"kind\":\"youtube#searchListResponse\",\"nextPageToken\":\"CAUQAA\",\"pageInfo\":{\"totalResults\":150,\"resultsPerPage\":3},\"items\":[{\"kind\":\"youtube#searchResult\",\"id\":{\"kind\":\"youtube#video\",\"videoId\":\"vid_edge_01\"},\"snippet\":{\"title\":\"Edge Workers Deep Dive\",\"channelId\":\"UC_chan_1\",\"channelTitle\":\"Cloud Systems\",\"publishedAt\":\"2026-10-12T15:00:00Z\"}},{\"kind\":\"youtube#searchResult\",\"id\":{\"kind\":\"youtube#channel\",\"channelId\":\"UC_chan_1\"},\"snippet\":{\"title\":\"Cloud Systems\",\"channelId\":\"UC_chan_1\",\"channelTitle\":\"Cloud Systems\",\"publishedAt\":\"2020-04-01T00:00:00Z\"}},{\"kind\":\"youtube#searchResult\",\"id\":{\"kind\":\"youtube#playlist\",\"playlistId\":\"PL_edge_99\"},\"snippet\":{\"title\":\"Distributed Runtime Series\",\"channelId\":\"UC_chan_1\",\"channelTitle\":\"Cloud Systems\",\"publishedAt\":\"2025-09-01T12:00:00Z\"}}]}",
+  "expectTitleIncludes": "YouTube Search Results",
+  "expectMarkdownIncludes": [
+    "Edge Workers Deep Dive",
+    "Distributed Runtime Series"
+  ],
+  "negativeCases": []
+}

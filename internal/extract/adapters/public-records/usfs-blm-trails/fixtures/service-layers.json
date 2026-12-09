@@ -1,0 +1,13 @@
+{
+  "adapterId": "usfs-blm-trails",
+  "mode": "twin",
+  "inputUrl": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer?f=json",
+  "expectedFetchUrl": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer?f=json",
+  "mockPayload": "{\"mapName\":\"National Forest System Trails\",\"copyrightText\":\"USDA Forest Service\",\"maxRecordCount\":1000,\"layers\":[{\"id\":0,\"name\":\"TrailNFS_Publish\"},{\"id\":1,\"name\":\"TrailHeads_Publish\"}]}",
+  "expectTitleIncludes": "National Forest System Trails",
+  "expectMarkdownIncludes": [
+    "TrailNFS_Publish",
+    "TrailHeads_Publish"
+  ],
+  "negativeCases": []
+}

@@ -1,0 +1,13 @@
+{
+  "adapterId": "usfs-blm-trails",
+  "mode": "twin",
+  "inputUrl": "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recreation_Offline/FeatureServer/0/query?where=1%3D1&outFields=*&resultRecordCount=1&f=json",
+  "expectedFetchUrl": "https://gis.blm.gov/arcgis/rest/services/recreation/BLM_Natl_Recreation_Offline/FeatureServer/0/query?f=json&outFields=%2A&resultRecordCount=1&returnGeometry=false&where=1%3D1",
+  "mockPayload": "{\"features\":[{\"attributes\":{\"RecAreaName\":\"Corona Arch Trailhead\",\"RecAreaID\":\"BLM-UT-401\",\"ActivityNames\":\"Hiking, Photography\",\"State\":\"UT\",\"StayLimit\":\"Day Use\",\"segment_length\":1.5},\"geometry\":{\"x\":-109.6201,\"y\":38.5794}}]}",
+  "expectTitleIncludes": "Corona Arch Trailhead",
+  "expectMarkdownIncludes": [
+    "BLM-UT-401",
+    "Corona Arch Trailhead"
+  ],
+  "negativeCases": []
+}

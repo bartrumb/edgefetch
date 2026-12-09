@@ -1,0 +1,77 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OpenFEMA — DisasterDeclarationsSummaries",
+      "markdown": "# OpenFEMA — DisasterDeclarationsSummaries\n\n- **Returned**: 1 of 1 records\n\n## Records\n\n| Declaration | State | Incident | Title | Date |\n| --- | --- | --- | --- | --- |\n| FM-5679-CA | CA | Fire | NORTE FIRE | 2026-10-16T00:00:00.000Z |",
+      "records": [
+        {
+          "declaration": "FM-5679-CA",
+          "declarationDate": "2026-10-16T00:00:00.000Z",
+          "designatedArea": "Orange (County)",
+          "entity": "DisasterDeclarationsSummaries",
+          "incidentType": "Fire",
+          "source": "fema-openfema",
+          "state": "CA",
+          "title": "NORTE FIRE"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:openfema-error-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-entity-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "generic-dataset.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OpenFEMA — HazardMitigationAssistanceProjects",
+      "markdown": "# OpenFEMA — HazardMitigationAssistanceProjects\n\n- **Returned**: 2 of 14 records\n\n## Records\n\n| ID | Title | State | Date |\n| --- | --- | --- | --- |\n| hma-101 | Coastal Floodwall Upgrade | FL | 2026-11-15T10:00:00.000Z |\n| hma-102 | Stormwater Pump Retrofit | LA | 2026-11-10 |",
+      "records": [
+        {
+          "date": "2026-11-15T10:00:00.000Z",
+          "entity": "HazardMitigationAssistanceProjects",
+          "id": "hma-101",
+          "source": "fema-openfema",
+          "state": "FL",
+          "title": "Coastal Floodwall Upgrade"
+        },
+        {
+          "date": "2026-11-10",
+          "entity": "HazardMitigationAssistanceProjects",
+          "id": "hma-102",
+          "source": "fema-openfema",
+          "state": "LA",
+          "title": "Stormwater Pump Retrofit"
+        }
+      ],
+      "total": 14,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  }
+]

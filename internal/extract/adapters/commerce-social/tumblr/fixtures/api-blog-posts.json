@@ -1,0 +1,19 @@
+{
+  "adapterId": "tumblr",
+  "mode": "twin",
+  "inputUrl": "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts",
+  "expectedFetchUrl": "https://api.tumblr.com/v2/blog/staff.tumblr.com/posts",
+  "mockPayload": "{\"meta\":{\"status\":200,\"msg\":\"OK\"},\"response\":{\"blog\":{\"title\":\"Tumblr Staff\",\"name\":\"staff\",\"description\":\"Official updates from Tumblr engineering and community.\",\"url\":\"https://staff.tumblr.com/\",\"posts\":412},\"total_posts\":412,\"posts\":[{\"id_string\":\"7650001001\",\"type\":\"text\",\"blog_name\":\"staff\",\"date\":\"2026-11-18 16:00:00 GMT\",\"post_url\":\"https://www.tumblr.com/staff/7650001001/winter-release\",\"title\":\"Winter Release Notes\",\"body\":\"<p>Faster media uploads and improved community feeds.</p>\",\"note_count\":128,\"tags\":[\"updates\",\"engineering\"]},{\"id\":7650001002,\"type\":\"photo\",\"blog_name\":\"staff\",\"timestamp\":1763400000,\"post_url\":\"https://www.tumblr.com/staff/7650001002/studio-snapshot\",\"caption\":\"<p>Behind the scenes at the design sprint.</p>\",\"note_count\":64,\"tags\":[\"design\"]}]}}",
+  "expectTitleIncludes": "Tumblr Staff",
+  "expectMarkdownIncludes": [
+    "Winter Release Notes",
+    "design sprint"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"meta\":{\"status\":404,\"msg\":\"Not Found\"},\"response\":[]}"
+    }
+  ]
+}

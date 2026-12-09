@@ -45,6 +45,83 @@
     "ok": false
   },
   {
+    "fixture": "echo-facilities.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EPA ECHO Facility Report",
+      "markdown": "# EPA ECHO Facility Report\n\n## Facilities\n\n| Registry ID | Facility | City | State | ZIP |\n| --- | --- | --- | --- | --- |\n| 110000350174 | POTOMAC WATER WORKS | WASHINGTON | DC | 20007 |\n| DC0021199 | ANACOSTIA PUMP STATION | WASHINGTON | DC | 20003 |",
+      "records": [
+        {
+          "city": "WASHINGTON",
+          "facilityName": "POTOMAC WATER WORKS",
+          "registryId": "110000350174",
+          "source": "epa-envirofacts-echo",
+          "state": "DC",
+          "zip": "20007"
+        },
+        {
+          "city": "WASHINGTON",
+          "facilityName": "ANACOSTIA PUMP STATION",
+          "registryId": "DC0021199",
+          "source": "epa-envirofacts-echo",
+          "state": "DC",
+          "zip": "20003"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "echo-facility-info.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DC WATER BLUE PLAINS — EPA ECHO",
+      "markdown": "# DC WATER BLUE PLAINS — EPA ECHO\n\n## Facilities\n\n| Registry ID | Facility | City | State | ZIP |\n| --- | --- | --- | --- | --- |\n| 110000350174 | DC WATER BLUE PLAINS | WASHINGTON | DC | 20032 |",
+      "records": [
+        {
+          "city": "WASHINGTON",
+          "facilityName": "DC WATER BLUE PLAINS",
+          "registryId": "110000350174",
+          "source": "epa-envirofacts-echo",
+          "state": "DC",
+          "zip": "20032"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "enviro-efservice.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EPA Envirofacts Facilities",
+      "markdown": "# EPA Envirofacts Facilities\n\n- **Returned**: 1 of 1 facilities\n\n## Facilities\n\n| Facility ID | Facility Name | City | State | ZIP |\n| --- | --- | --- | --- | --- |\n| 110000350174 | ALEXANDRIA RENEW ENTERPRISES | ALEXANDRIA | VA | 22314 |",
+      "records": [
+        {
+          "city": "ALEXANDRIA",
+          "facilityId": "110000350174",
+          "facilityName": "ALEXANDRIA RENEW ENTERPRISES",
+          "lat": 38.7985,
+          "lon": -77.0612,
+          "source": "epa-envirofacts-echo",
+          "state": "VA",
+          "streetAddress": "1800 LIMERICK ST",
+          "zip": "22314"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "html-page.json",
     "case": "positive",
     "ok": true,

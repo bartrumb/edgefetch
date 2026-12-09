@@ -1,0 +1,14 @@
+{
+  "adapterId": "epa-envirofacts-echo",
+  "mode": "twin",
+  "inputUrl": "https://echodata.epa.gov/echo/echo_rest_services.get_facilities?output=JSON&p_st=DC",
+  "expectedFetchUrl": "https://echodata.epa.gov/echo/echo_rest_services.get_facilities?output=JSON&p_st=DC",
+  "mockPayload": "{\"Results\":{\"Facilities\":[{\"RegistryID\":\"110000350174\",\"FacName\":\"POTOMAC WATER WORKS\",\"FacCity\":\"WASHINGTON\",\"FacState\":\"DC\",\"FacZip\":\"20007\"},{\"SourceID\":\"DC0021199\",\"FacName\":\"ANACOSTIA PUMP STATION\",\"FacCity\":\"WASHINGTON\",\"FacState\":\"DC\",\"FacZip\":\"20003\"}]}}",
+  "expectTitleIncludes": "EPA ECHO Facility Report",
+  "expectMarkdownIncludes": [
+    "110000350174",
+    "POTOMAC WATER WORKS",
+    "ANACOSTIA PUMP STATION"
+  ],
+  "negativeCases": []
+}

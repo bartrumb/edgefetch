@@ -1,0 +1,14 @@
+{
+  "adapterId": "fema-openfema",
+  "mode": "twin",
+  "inputUrl": "https://www.fema.gov/api/open/v2/HazardMitigationAssistanceProjects?%24top=2",
+  "expectedFetchUrl": "https://www.fema.gov/api/open/v2/HazardMitigationAssistanceProjects?%24top=2",
+  "mockPayload": "{\"metadata\":{\"entityname\":\"HazardMitigationAssistanceProjects\",\"count\":14},\"HazardMitigationAssistanceProjects\":[{\"id\":\"hma-101\",\"projectTitle\":\"Coastal Floodwall Upgrade\",\"state\":\"FL\",\"lastRefresh\":\"2026-11-15T10:00:00.000Z\"},{\"id\":\"hma-102\",\"projectTitle\":\"Stormwater Pump Retrofit\",\"stateCode\":\"LA\",\"lastRefresh\":\"11/10/2026\"}]}",
+  "expectTitleIncludes": "HazardMitigationAssistanceProjects",
+  "expectMarkdownIncludes": [
+    "hma-101",
+    "Coastal Floodwall Upgrade",
+    "2 of 14 records"
+  ],
+  "negativeCases": []
+}

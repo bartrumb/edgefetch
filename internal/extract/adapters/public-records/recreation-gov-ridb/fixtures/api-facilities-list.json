@@ -1,0 +1,14 @@
+{
+  "adapterId": "recreation-gov-ridb",
+  "mode": "twin",
+  "inputUrl": "https://ridb.recreation.gov/api/v1/facilities?state=CA&limit=2",
+  "expectedFetchUrl": "https://ridb.recreation.gov/api/v1/facilities?state=CA&limit=2",
+  "mockPayload": "{\"METADATA\":{\"RESULTS\":{\"TOTAL_COUNT\":42,\"CURRENT_COUNT\":2}},\"RECDATA\":[{\"FacilityID\":\"232447\",\"FacilityName\":\"UPPER PINES\",\"FacilityTypeDescription\":\"Campground\",\"Reservable\":true,\"FacilityLatitude\":37.7369,\"FacilityLongitude\":-119.5638},{\"RecAreaID\":\"2991\",\"RecAreaName\":\"Yosemite National Park\",\"Reservable\":false,\"RecAreaLatitude\":37.8651,\"RecAreaLongitude\":-119.5383}]}",
+  "expectTitleIncludes": "Recreation.gov RIDB Facilities",
+  "expectMarkdownIncludes": [
+    "232447",
+    "UPPER PINES",
+    "2 of 42 records"
+  ],
+  "negativeCases": []
+}

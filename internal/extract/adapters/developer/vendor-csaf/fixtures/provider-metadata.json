@@ -1,0 +1,13 @@
+{
+  "adapterId": "vendor-csaf",
+  "mode": "twin",
+  "inputUrl": "https://security.access.redhat.com/data/csaf/v2/provider-metadata.json",
+  "expectedFetchUrl": "https://security.access.redhat.com/data/csaf/v2/provider-metadata.json",
+  "mockPayload": "{\"canonical_url\":\"https://security.access.redhat.com/data/csaf/v2/provider-metadata.json\",\"metadata_version\":\"2.0\",\"role\":\"csaf_trusted_provider\",\"last_updated\":\"2026-11-30T12:00:00Z\",\"publisher\":{\"name\":\"Red Hat Product Security\",\"namespace\":\"https://www.redhat.com\",\"contact_details\":\"secalert@redhat.com\"},\"distributions\":[{\"directory_url\":\"https://security.access.redhat.com/data/csaf/v2/advisories/\",\"rolie\":{\"feeds\":[{\"summary\":\"All Advisories\",\"url\":\"https://security.access.redhat.com/data/csaf/v2/advisories/csaf-feed-tlp-white.json\"}]}}]}",
+  "expectTitleIncludes": "Red Hat Product Security",
+  "expectMarkdownIncludes": [
+    "csaf_trusted_provider",
+    "Distributions"
+  ],
+  "negativeCases": []
+}

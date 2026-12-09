@@ -110,9 +110,10 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("imdb-datasets route failed: ok=%v tm=%+v", okImdb, tmImdb)
 	}
 
-	// #377 tvmaze: show slug resolves to api.tvmaze.com; reserved subpaths like /episodes do not rewrite
+	// #377 tvmaze: show slug resolves to api.tvmaze.com; reserved subpaths like /episodes do not rewrite.
+	// DSL v2 batch 31: both TVmaze twin routes inherit the manifest's shared dslV2 spec instead of legacy/tvmaze_json.
 	tmTV, okTV := wave3MediaResolveManifest(t, byID["tvmaze"], "https://www.tvmaze.com/shows/1/under-the-dome")
-	if !okTV || tmTV.FetchURL != "https://api.tvmaze.com/shows/1?embed=episodes" || tmTV.ExtractMode() != "tvmaze_json" {
+	if !okTV || tmTV.FetchURL != "https://api.tvmaze.com/shows/1?embed=episodes" || tmTV.route.DSLV2 == nil {
 		t.Fatalf("tvmaze show route failed: ok=%v tm=%+v", okTV, tmTV)
 	}
 	if tmTVEp, okTVEp := wave3MediaResolveManifest(t, byID["tvmaze"], "https://www.tvmaze.com/shows/1/episodes"); okTVEp || tmTVEp != nil {

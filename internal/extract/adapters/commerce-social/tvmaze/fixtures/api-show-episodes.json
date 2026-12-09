@@ -1,0 +1,14 @@
+{
+  "adapterId": "tvmaze",
+  "mode": "twin",
+  "inputUrl": "https://api.tvmaze.com/shows/1?embed=episodes",
+  "expectedFetchUrl": "https://api.tvmaze.com/shows/1?embed=episodes",
+  "mockPayload": "{\"id\":1,\"url\":\"https://www.tvmaze.com/shows/1/under-the-dome\",\"name\":\"Under the Dome\",\"type\":\"Scripted\",\"language\":\"English\",\"genres\":[\"Drama\",\"Science-Fiction\",\"Thriller\"],\"status\":\"Ended\",\"runtime\":60,\"premiered\":\"2013-06-24\",\"ended\":\"2015-09-10\",\"rating\":{\"average\":6.5},\"network\":{\"name\":\"CBS\"},\"externals\":{\"imdb\":\"tt1553656\"},\"summary\":\"<p>An invisible force field descends upon a small town in Maine.</p>\",\"_embedded\":{\"episodes\":[{\"id\":1,\"name\":\"Pilot\",\"season\":1,\"number\":1,\"airdate\":\"2013-06-24\"},{\"id\":2,\"name\":\"The Fire\",\"season\":1,\"number\":2,\"airdate\":\"2013-07-01\"}]}}",
+  "expectTitleIncludes": "Under the Dome",
+  "expectMarkdownIncludes": [
+    "S1E1",
+    "Pilot",
+    "tt1553656"
+  ],
+  "negativeCases": []
+}

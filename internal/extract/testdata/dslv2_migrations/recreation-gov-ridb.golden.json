@@ -1,0 +1,85 @@
+[
+  {
+    "fixture": "api-facilities-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Recreation.gov RIDB Facilities",
+      "markdown": "# Recreation.gov RIDB Facilities\n\n- **Returned**: 2 of 42 records\n\n## Facilities\n\n| ID | Name | Type | Reservable |\n| --- | --- | --- | --- |\n| 232447 | UPPER PINES | Campground | Yes |\n| 2991 | Yosemite National Park | Recreation Area | No |",
+      "links": [
+        "https://www.recreation.gov/camping/campgrounds/232447"
+      ],
+      "records": [
+        {
+          "id": "232447",
+          "lat": 37.7369,
+          "lon": -119.5638,
+          "name": "UPPER PINES",
+          "reservable": true,
+          "source": "recreation-gov-ridb",
+          "type": "Campground"
+        },
+        {
+          "id": "2991",
+          "lat": 37.8651,
+          "lon": -119.5383,
+          "name": "Yosemite National Park",
+          "reservable": false,
+          "source": "recreation-gov-ridb",
+          "type": "Recreation Area"
+        }
+      ],
+      "total": 42,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Upper Pines Campground",
+      "markdown": "# Upper Pines Campground\n\n- **Returned**: 1 of 1 records\n\n## Facilities\n\n| ID | Name | Type | Reservable |\n| --- | --- | --- | --- |\n| 232447 | Upper Pines Campground | Campground | Yes |\n\n## Description\n\nUpper Pines Campground is located in Yosemite Valley.",
+      "links": [
+        "https://www.recreation.gov/camping/campgrounds/232447"
+      ],
+      "records": [
+        {
+          "description": "Upper Pines Campground is located in Yosemite Valley.",
+          "id": "232447",
+          "lat": 37.737,
+          "lon": -119.566,
+          "name": "Upper Pines Campground",
+          "reservable": true,
+          "source": "recreation-gov-ridb",
+          "type": "Campground"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-recdata",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-recapp-spa-shell",
+    "ok": false
+  }
+]

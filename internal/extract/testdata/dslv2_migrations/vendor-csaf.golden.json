@@ -1,0 +1,92 @@
+[
+  {
+    "fixture": "advisory-no-vulns.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "SSA-100001 — Industrial Network Hardening Guidance",
+      "description": "Defense-in-depth recommendations for industrial Ethernet deployments.",
+      "publishedTime": "2026-11-20",
+      "markdown": "# SSA-100001 — Industrial Network Hardening Guidance\n\n- **Publisher**: Siemens ProductCERT\n- **Tracking ID**: `SSA-100001`\n- **CSAF Version**: `2.0`\n- **Category**: `csaf_informational_advisory`\n- **Status**: `final`\n- **Release Date**: 2026-11-20\n\n## Summary\n\nDefense-in-depth recommendations for industrial Ethernet deployments.",
+      "links": [
+        "https://cert-portal.siemens.com/productcert/html/ssa-100001.html"
+      ],
+      "records": [
+        {
+          "publisher": "Siemens ProductCERT",
+          "title": "Industrial Network Hardening Guidance",
+          "trackingId": "SSA-100001"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RHSA-2026:88339 — Red Hat Security Advisory: openssl security update",
+      "description": "An update for openssl is now available for Red Hat Enterprise Linux 9.",
+      "publishedTime": "2026-11-20",
+      "markdown": "# RHSA-2026:88339 — Red Hat Security Advisory: openssl security update\n\n- **Publisher**: Red Hat Product Security\n- **Tracking ID**: `RHSA-2026:88339`\n- **CSAF Version**: `2.0`\n- **Category**: `csaf_security_advisory`\n- **Status**: `final`\n- **Aggregate Severity**: Important\n- **Release Date**: 2026-11-20\n\n## Summary\n\nAn update for openssl is now available for Red Hat Enterprise Linux 9.\n\n## Vulnerabilities\n\n| CVE | CVSS | CWE | Title |\n| --- | --- | --- | --- |\n| CVE-2026-10001 | 7.5 | CWE-125 | openssl: buffer overread in TLS handshake |",
+      "records": [
+        {
+          "cve": "CVE-2026-10001",
+          "cvssScore": "7.5",
+          "cwe": "CWE-125",
+          "title": "openssl: buffer overread in TLS handshake"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:okta-auth-error-html",
+    "ok": false
+  },
+  {
+    "fixture": "provider-metadata.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CSAF Provider Metadata — Red Hat Product Security",
+      "publishedTime": "2026-11-30",
+      "markdown": "# CSAF Provider Metadata — Red Hat Product Security\n\n- **Metadata Version**: `2.0`\n- **Role**: csaf_trusted_provider\n- **Last Updated**: 2026-11-30\n- **Contact**: secalert@redhat.com\n- **Canonical URL**: https://security.access.redhat.com/data/csaf/v2/provider-metadata.json\n\n## Distributions\n\n| Directory URL | ROLIE Feeds |\n| --- | --- |\n| https://security.access.redhat.com/data/csaf/v2/advisories/ | 1 |",
+      "links": [
+        "https://security.access.redhat.com/data/csaf/v2/provider-metadata.json",
+        "https://www.redhat.com/",
+        "https://security.access.redhat.com/data/csaf/v2/advisories/",
+        "https://security.access.redhat.com/data/csaf/v2/advisories/csaf-feed-tlp-white.json"
+      ],
+      "records": [
+        {
+          "directoryUrl": "https://security.access.redhat.com/data/csaf/v2/advisories/",
+          "rolieFeeds": 1
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  }
+]

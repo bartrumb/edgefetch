@@ -231,6 +231,17 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"fueleconomy_json", "public-records/epa-fueleconomy", []string{"default.json", "menu-array.json", "menu-single.json"}, FormatWave2cHealthTransportJSONDoc},
 		{"noaa_tides_json", "research-health/noaa-tides-currents", []string{"datagetter-predictions.json", "default.json", "mdapi-station.json", "stationhome-stations.json"}, FormatWave2cScienceJSONDoc},
 		{"nps_json", "public-records/nps", []string{"api-parks-multi.json", "default.json"}, FormatWave2cScienceJSONDoc},
+		// DSL v2 batch 31: Wave 2C & Wave 3 JSON twins (zero new primitives; 9 more adapters 100% pure-data).
+		{"epa_envirofacts_json", "research-health/epa-envirofacts-echo", []string{"default.json", "echo-facilities.json", "echo-facility-info.json", "enviro-efservice.json"}, FormatWave2cScienceJSONDoc},
+		{"fema_openfema_json", "public-records/fema-openfema", []string{"default.json", "generic-dataset.json"}, FormatWave2cScienceJSONDoc},
+		{"ridb_json", "public-records/recreation-gov-ridb", []string{"api-facilities-list.json", "default.json"}, FormatWave2cScienceJSONDoc},
+		{"usfs_blm_trails_json", "public-records/usfs-blm-trails", []string{"blm-query-single.json", "default.json", "layer-fields.json", "service-layers.json"}, FormatWave2cScienceJSONDoc},
+		{"nasa_apis_json", "research-health/nasa-apis", []string{"apod-array.json", "apod-single.json", "default.json", "epic-array.json", "images-search.json"}, FormatWave2cScienceJSONDoc},
+		{"vendor_csaf_json", "developer/vendor-csaf", []string{"advisory-no-vulns.json", "default.json", "provider-metadata.json"}, FormatWave3SecurityIntelJSONDoc},
+		{"tvmaze_json", "commerce-social/tvmaze", []string{"api-search-shows.json", "api-show-episodes.json", "default.json"}, FormatWave3MediaLyricsJSONDoc},
+		{"youtube_data_api_json", "commerce-social/youtube-data-api", []string{"channel-single.json", "default.json", "search-multi.json"}, FormatWave3SocialCreatorJSONDoc},
+		{"tumblr_api_json", "commerce-social/tumblr", []string{"api-blog-posts.json", "api-single-npf.json"}, FormatWave3SocialCreatorJSONDoc},
+		{"beehiiv_api_json", "commerce-social/substack-notes-beehiiv", []string{"beehiiv-post.json", "beehiiv-posts.json"}, FormatWave3SocialCreatorJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

@@ -1,0 +1,138 @@
+[
+  {
+    "fixture": "api-blog-posts.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Tumblr Staff",
+      "description": "Official updates from Tumblr engineering and community.",
+      "author": "Tumblr Staff",
+      "markdown": "# Tumblr Staff\n\n- **Blog Name**: staff\n- **URL**: https://staff.tumblr.com/\n- **Description**: Official updates from Tumblr engineering and community.\n\n## Posts\n\n| Post | Type | Date | Notes |\n| --- | --- | --- | --- |\n| Winter Release Notes | text | 2026-11-18 16:00:00 GMT | 128 |\n| Behind the scenes at the design sprint. | photo | 2025-11-17T17:20:00Z | 64 |",
+      "links": [
+        "https://staff.tumblr.com/",
+        "https://www.tumblr.com/staff/7650001001/winter-release",
+        "https://www.tumblr.com/staff/7650001002/studio-snapshot"
+      ],
+      "records": [
+        {
+          "blog": "staff",
+          "date": "2026-11-18 16:00:00 GMT",
+          "id": "7650001001",
+          "noteCount": "128",
+          "tags": [
+            "updates",
+            "engineering"
+          ],
+          "title": "Winter Release Notes",
+          "type": "text",
+          "url": "https://www.tumblr.com/staff/7650001001/winter-release"
+        },
+        {
+          "blog": "staff",
+          "date": "2025-11-17T17:20:00Z",
+          "id": "7650001002",
+          "noteCount": "64",
+          "tags": [
+            "design"
+          ],
+          "title": "Behind the scenes at the design sprint.",
+          "type": "photo",
+          "url": "https://www.tumblr.com/staff/7650001002/studio-snapshot"
+        }
+      ],
+      "total": 412,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "api-blog-posts.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-single-npf.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Architecture Deep Dive",
+      "description": "First NPF paragraph on feed indexing. Second NPF paragraph on caching.",
+      "author": "Tumblr Staff",
+      "publishedTime": "2026-11-25 18:30:00 GMT",
+      "markdown": "# Architecture Deep Dive\n\n- **Blog**: Tumblr Staff\n- **Published**: 2026-11-25 18:30:00 GMT\n- **Notes**: 256\n\nFirst NPF paragraph on feed indexing.\n\nSecond NPF paragraph on caching.",
+      "links": [
+        "https://staff.tumblr.com/",
+        "https://www.tumblr.com/staff/7650001099/npf-post"
+      ],
+      "records": [
+        {
+          "blog": "staff",
+          "date": "2026-11-25 18:30:00 GMT",
+          "id": "7650001099",
+          "noteCount": "256",
+          "tags": [
+            "architecture"
+          ],
+          "title": "Architecture Deep Dive",
+          "type": "blocks",
+          "url": "https://www.tumblr.com/staff/7650001099/npf-post"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Tumblr Staff",
+      "description": "Official announcements and product updates from Tumblr.",
+      "author": "staff",
+      "markdown": "# Tumblr Staff\n\n- **Blog**: staff\n\nOfficial announcements and product updates from Tumblr.\n\n## Posts\n\n| Post | Date |\n| --- | --- |\n| Premium features update for creators | 2026-11-20 14:30:00 GMT |",
+      "links": [
+        "https://www.tumblr.com/staff",
+        "https://www.tumblr.com/staff/828009069026721792/premium-just-got-better"
+      ],
+      "records": [
+        {
+          "date": "2026-11-20 14:30:00 GMT",
+          "id": "828009069026721792",
+          "title": "Premium features update for creators",
+          "url": "https://www.tumblr.com/staff/828009069026721792/premium-just-got-better"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:pow-hashcash-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-unauthorized-401",
+    "ok": false
+  }
+]

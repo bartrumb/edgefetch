@@ -250,6 +250,19 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/mlb-statsapi",
 	"research-health/rxnorm-rxnav",
 	"public-records/epa-fueleconomy",
+	// Batch 31: Wave 2C & Wave 3 JSON twins (epa_envirofacts_json, fema_openfema_json, ridb_json,
+	// usfs_blm_trails_json, nasa_apis_json, vendor_csaf_json, tvmaze_json, youtube_data_api_json,
+	// tumblr_api_json, beehiiv_api_json; zero new primitives, 9 adapters -> 100% pure-data).
+	"research-health/epa-envirofacts-echo",
+	"public-records/fema-openfema",
+	"public-records/recreation-gov-ridb",
+	"public-records/usfs-blm-trails",
+	"research-health/nasa-apis",
+	"developer/vendor-csaf",
+	"commerce-social/tvmaze",
+	"commerce-social/youtube-data-api",
+	"commerce-social/tumblr",
+	"commerce-social/substack-notes-beehiiv",
 }
 
 type dslV2MigrationGoldenCase struct {

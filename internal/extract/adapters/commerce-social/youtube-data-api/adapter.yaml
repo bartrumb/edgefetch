@@ -14,6 +14,327 @@ exampleUrls:
   - "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=UC_x5XG1OV2P6uZZ5FSM9Ttw"
   - "https://www.googleapis.com/youtube/v3/search?part=snippet&q=edge+computing&type=video&maxResults=5"
 
+# Was legacy/youtube_data_api_json (DSL v2 batch 31 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      requireWhen:
+        - { field: items, fieldTypes: [ array ], op: lenGte, num: 1 }
+      rejectWhen:
+        - { field: ".", op: lenLte, num: 0 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: status, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [ string ] }
+        - { field: errCode, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+        - { field: meta.status, op: gte, num: 400 }
+        - any:
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - all:
+            - { field: ".", op: lenLte, num: 3 }
+            - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+            - { field: name, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
+            - { field: name, fieldTypes: [ number, bool ], not: true, op: exists }
+            - { field: data, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
+            - { field: data, fieldTypes: [ number, bool ], not: true, op: exists }
+    collections:
+      objs: { arrayPath: items }
+
+  # 1. Single-item YouTube response (`len(parsedItems) == 1`)
+  collections:
+    validItems:
+      arrayPath: items
+      filter:
+        any:
+          - { field: snippet.title, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+          - { field: id, fieldTypes: [ string ], op: matches, value: '\S' }
+          - { field: id.videoId, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+          - { field: id.channelId, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+          - { field: id.playlistId, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+  vars:
+    rootKind: { paths: [ kind ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+    hasPageObj: { lenOf: pageInfo, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+    pageTotal:
+      paths: [ pageInfo.totalResults ]
+      pathTypes: [ number, string ]
+      steps:
+        - { op: when, when: { var: hasPageObj, op: exists } }
+        - { op: trim }
+        - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
+        - { op: toInt, mode: truncate }
+        - { op: when, when: { op: gte, num: 0 } }
+    onesCsv:
+      paths: [ validItems ]
+      limit: 2
+      join: ","
+      eachVars:
+        hasSnip: { lenOf: snippet, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+        st: { paths: [ snippet.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnip, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 240 } ] }
+        idS: { paths: [ id ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 } ] }
+        hasIdO: { lenOf: id, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+        vId: { paths: [ id.videoId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasIdO, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+        cId: { paths: [ id.channelId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasIdO, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+        pId: { paths: [ id.playlistId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasIdO, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+        ok: { coalesceVars: [ st, idS, vId, cId, pId ] }
+      each:
+        template: "1"
+        whenVars: [ ok ]
+    onesJson: { template: "[{onesCsv}]", whenVars: [ onesCsv ] }
+    validCnt: { coalesceVars: [ onesJson ], steps: [ { op: parseJson }, { op: count } ], default: "0" }
+    isSingle: { coalesceVars: [ validCnt ], steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ] }
+    # Pick the single plainField-valid item index via `preferWhere`? Even simpler: `validItems` filtered out empty scalars; if item 0 had `&#8203;`, skip it by checking `validItems.0` vs `validItems.1`!
+    v0HasSnip: { lenOf: validItems.0.snippet, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+    v0St: { paths: [ validItems.0.snippet.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: v0HasSnip, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 240 } ] }
+    v0IdS: { paths: [ validItems.0.id ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 } ] }
+    v0HasIdO: { lenOf: validItems.0.id, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+    v0Vid: { paths: [ validItems.0.id.videoId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: v0HasIdO, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+    v0Cid: { paths: [ validItems.0.id.channelId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: v0HasIdO, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+    v0Pid: { paths: [ validItems.0.id.playlistId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: v0HasIdO, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+    v0Ok: { coalesceVars: [ v0St, v0IdS, v0Vid, v0Cid, v0Pid ] }
+    itemKind: { paths: [ validItems.0.kind ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+    idStrDirect: { coalesceVars: [ v0IdS ] }
+    hasIdObj: { lenOf: validItems.0.id, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+    srKind: { paths: [ validItems.0.id.kind ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasIdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+    vidObj: { coalesceVars: [ v0Vid ] }
+    cidObj: { coalesceVars: [ v0Cid ] }
+    pidObj: { coalesceVars: [ v0Pid ] }
+    cidOnly: { template: "{cidObj}", whenVars: [ cidObj ], steps: [ { op: when, when: { var: vidObj, not: true, op: exists } } ] }
+    pidOnly: { template: "{pidObj}", whenVars: [ pidObj ], steps: [ { op: when, when: { var: vidObj, not: true, op: exists } }, { op: when, when: { var: cidObj, not: true, op: exists } } ] }
+    srKindOnly: { template: "{srKind}", whenVars: [ srKind ], steps: [ { op: when, when: { var: vidObj, not: true, op: exists } }, { op: when, when: { var: cidObj, not: true, op: exists } }, { op: when, when: { var: pidObj, not: true, op: exists } } ] }
+    itemId: { coalesceVars: [ idStrDirect, vidObj, cidOnly, pidOnly ] }
+    tFromVid: { template: "video", whenVars: [ vidObj ] }
+    tFromCid: { template: "channel", whenVars: [ cidOnly ] }
+    tFromPid: { template: "playlist", whenVars: [ pidOnly ] }
+    tObj: { coalesceVars: [ tFromVid, tFromCid, tFromPid, srKindOnly ] }
+    bothKinds: { template: "{itemKind} {rootKind}" }
+    isChKind: { coalesceVars: [ bothKinds ], steps: [ { op: when, when: { op: contains, value: channel }, then: "channel", else: "" } ] }
+    isPlKind: { coalesceVars: [ bothKinds ], steps: [ { op: when, when: { var: isChKind, not: true, op: exists } }, { op: when, when: { op: contains, value: playlist }, then: "playlist", else: "" } ] }
+    vidDef: { literal: "video" }
+    tFallback: { coalesceVars: [ isChKind, isPlKind, vidDef ] }
+    itemType: { coalesceVars: [ tObj, tFallback ] }
+    idQueryEsc: { coalesceVars: [ itemId ], steps: [ { op: urlEncode, mode: query } ] }
+    idPathEsc: { coalesceVars: [ itemId ], steps: [ { op: urlEncode, mode: path } ] }
+    uFromVidObj: { template: "https://www.youtube.com/watch?v={idQueryEsc}", whenVars: [ vidObj ] }
+    uFromCidObj: { template: "https://www.youtube.com/channel/{idPathEsc}", whenVars: [ cidOnly ] }
+    uFromPidObj: { template: "https://www.youtube.com/playlist?list={idQueryEsc}", whenVars: [ pidOnly ] }
+    noTObj: { literal: "1", steps: [ { op: when, when: { var: tObj, not: true, op: exists } } ] }
+    uFbCh: { template: "https://www.youtube.com/channel/{idPathEsc}", whenVars: [ noTObj, isChKind, itemId ] }
+    uFbPl: { template: "https://www.youtube.com/playlist?list={idQueryEsc}", whenVars: [ noTObj, isPlKind, itemId ] }
+    uFbVid: { template: "https://www.youtube.com/watch?v={idQueryEsc}", whenVars: [ noTObj, itemId ], steps: [ { op: when, when: { var: isChKind, not: true, op: exists } }, { op: when, when: { var: isPlKind, not: true, op: exists } } ] }
+    canonUrl: { coalesceVars: [ uFromVidObj, uFromCidObj, uFromPidObj, uFbCh, uFbPl, uFbVid ] }
+    hasSnipObj: { coalesceVars: [ v0HasSnip ] }
+    hasStatsObj: { lenOf: validItems.0.statistics, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+    hasCdObj: { lenOf: validItems.0.contentDetails, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+    snipTitle: { coalesceVars: [ v0St ] }
+    docTitle: { coalesceVars: [ snipTitle, itemId ] }
+    chTitle: { paths: [ validItems.0.snippet.channelTitle ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 120 } ] }
+    chId: { paths: [ validItems.0.snippet.channelId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+    pub: { paths: [ validItems.0.snippet.publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
+    desc: { paths: [ validItems.0.snippet.description ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 2000 } ] }
+    descShort: { coalesceVars: [ desc ], steps: [ { op: truncate, maxChars: 260 } ] }
+    customUrl: { paths: [ validItems.0.snippet.customUrl ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+    durRaw: { paths: [ validItems.0.contentDetails.duration ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+    durIsoOk:
+      coalesceVars: [ durRaw ]
+      steps:
+        - { op: when, when: { op: matches, value: '^P(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$' } }
+        - { op: formatDuration, duration: { inputUnit: iso, style: clock, onInvalid: empty } }
+        - { op: regex, mode: replace, pattern: '^0([0-9]:[0-9]{2})$', to: '$1' }
+    durFmt: { template: "{durIsoOk} ({durRaw})", whenVars: [ durIsoOk ] }
+    durBullet: { coalesceVars: [ durFmt, durRaw ] }
+    views: { paths: [ validItems.0.statistics.viewCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasStatsObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+    likes: { paths: [ validItems.0.statistics.likeCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasStatsObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+    comments: { paths: [ validItems.0.statistics.commentCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasStatsObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+    subs: { paths: [ validItems.0.statistics.subscriberCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasStatsObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+    vidCount: { paths: [ validItems.0.statistics.videoCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasStatsObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+    itemCount: { paths: [ validItems.0.contentDetails.itemCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+    hasTagsArr: { lenOf: validItems.0.snippet.tags, pathTypes: [ array ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+    tagsComma:
+      paths: [ validItems.0.snippet.tags ]
+      limit: 12
+      join: ", "
+      each:
+        paths: [ _value ]
+        pathTypes: [ string, number, bool ]
+        steps:
+          - { op: when, when: { var: hasTagsArr, op: exists } }
+          - { op: stripTags }
+          - { op: plainField, maxChars: 48 }
+    oneLit: { literal: "1" }
+    singleAndV0: { template: "1", whenVars: [ isSingle, v0Ok ] }
+  guard:
+    requireVars: [ validCnt ]
+    fallbackUnlessVars: [ singleAndV0 ]
+  emit:
+    titleTemplate: "{docTitle}"
+    descriptionVar: descShort
+    authorVar: chTitle
+    publishedTimeVar: pub
+    bullets:
+      - { label: ID, template: "{itemId}", whenVar: itemId }
+      - { label: Type, template: "{itemType}", whenVar: itemType }
+      - { label: Channel, template: "{chTitle}", whenVar: chTitle }
+      - { label: Handle, template: "{customUrl}", whenVar: customUrl }
+      - { label: Published, template: "{pub}", whenVar: pub }
+      - { label: Duration, template: "{durBullet}", whenVar: durBullet }
+      - { label: Views, template: "{views}", whenVar: views }
+      - { label: Likes, template: "{likes}", whenVar: likes }
+      - { label: Comments, template: "{comments}", whenVar: comments }
+      - { label: Subscribers, template: "{subs}", whenVar: subs }
+      - { label: Videos, template: "{vidCount}", whenVar: vidCount }
+      - { label: Items, template: "{itemCount}", whenVar: itemCount }
+      - { label: Tags, template: "{tagsComma}", whenVar: tagsComma }
+      - { label: URL, template: "{canonUrl}", whenVar: canonUrl }
+    sections:
+      - { heading: Description, textVar: desc, whenVar: desc }
+    linksVars: [ canonUrl ]
+    recordFields:
+      type: "{itemType}"
+      title: "{docTitle}"
+      id: "{itemId}"
+      channelTitle: "{chTitle}"
+      channelId: "{chId}"
+      publishedAt: "{pub}"
+      duration: "{durRaw}"
+      viewCount: "{views}"
+      likeCount: "{likes}"
+      subscriberCount: "{subs}"
+      url: "{canonUrl}"
+    pagination:
+      totalVar: pageTotal
+      returnedVar: oneLit
+      omitTruncated: true
+      nextCursorPath: nextPageToken
+
+  # 2. Multi-item YouTube response (`len(parsedItems) >= 2`, or single item after a `&#8203;`-only stub)
+  fallback:
+    vars:
+      rootKind: { paths: [ kind ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+      tSearch: { coalesceVars: [ rootKind ], steps: [ { op: when, when: { op: contains, value: search }, then: "YouTube Search Results", else: "" } ] }
+      tChan: { coalesceVars: [ rootKind ], steps: [ { op: when, when: { var: tSearch, not: true, op: exists } }, { op: when, when: { op: contains, value: channel }, then: "YouTube Channels", else: "" } ] }
+      tPlay: { coalesceVars: [ rootKind ], steps: [ { op: when, when: { var: tSearch, not: true, op: exists } }, { op: when, when: { var: tChan, not: true, op: exists } }, { op: when, when: { op: contains, value: playlist }, then: "YouTube Playlists", else: "" } ] }
+      tDef: { literal: "YouTube Data API Results" }
+      docTitle: { coalesceVars: [ tSearch, tChan, tPlay, tDef ] }
+      hasPageObj: { lenOf: pageInfo, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+      pageTotal:
+        paths: [ pageInfo.totalResults ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: when, when: { var: hasPageObj, op: exists } }
+          - { op: trim }
+          - { op: when, when: { op: matches, value: '^-?\d+(?:\.\d+)?$' } }
+          - { op: toInt, mode: truncate }
+          - { op: when, when: { op: gte, num: 0 } }
+    emit:
+      titleTemplate: "{docTitle}"
+      sections:
+        - arrayPath: objs
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: rowTitle
+          failIfEmptyRows: true
+          collectLinkVars: [ canonUrl ]
+          itemVars:
+            itemKind: { paths: [ kind ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+            idStrDirect: { paths: [ id ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 80 } ] }
+            hasIdObj: { lenOf: id, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+            srKind: { paths: [ id.kind ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasIdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+            vidObj: { paths: [ id.videoId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasIdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+            cidObj: { paths: [ id.channelId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasIdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+            pidObj: { paths: [ id.playlistId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasIdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+            cidOnly: { template: "{cidObj}", whenVars: [ cidObj ], steps: [ { op: when, when: { var: vidObj, not: true, op: exists } } ] }
+            pidOnly: { template: "{pidObj}", whenVars: [ pidObj ], steps: [ { op: when, when: { var: vidObj, not: true, op: exists } }, { op: when, when: { var: cidObj, not: true, op: exists } } ] }
+            srKindOnly: { template: "{srKind}", whenVars: [ srKind ], steps: [ { op: when, when: { var: vidObj, not: true, op: exists } }, { op: when, when: { var: cidObj, not: true, op: exists } }, { op: when, when: { var: pidObj, not: true, op: exists } } ] }
+            itemId: { coalesceVars: [ idStrDirect, vidObj, cidOnly, pidOnly ] }
+            tFromVid: { template: "video", whenVars: [ vidObj ] }
+            tFromCid: { template: "channel", whenVars: [ cidOnly ] }
+            tFromPid: { template: "playlist", whenVars: [ pidOnly ] }
+            tObj: { coalesceVars: [ tFromVid, tFromCid, tFromPid, srKindOnly ] }
+            bothKinds: { template: "{itemKind} {rootKind}" }
+            isChKind: { coalesceVars: [ bothKinds ], steps: [ { op: when, when: { op: contains, value: channel }, then: "channel", else: "" } ] }
+            isPlKind: { coalesceVars: [ bothKinds ], steps: [ { op: when, when: { var: isChKind, not: true, op: exists } }, { op: when, when: { op: contains, value: playlist }, then: "playlist", else: "" } ] }
+            vidDef: { literal: "video" }
+            tFallback: { coalesceVars: [ isChKind, isPlKind, vidDef ] }
+            itemType: { coalesceVars: [ tObj, tFallback ] }
+            idQueryEsc: { coalesceVars: [ itemId ], steps: [ { op: urlEncode, mode: query } ] }
+            idPathEsc: { coalesceVars: [ itemId ], steps: [ { op: urlEncode, mode: path } ] }
+            uFromVidObj: { template: "https://www.youtube.com/watch?v={idQueryEsc}", whenVars: [ vidObj ] }
+            uFromCidObj: { template: "https://www.youtube.com/channel/{idPathEsc}", whenVars: [ cidOnly ] }
+            uFromPidObj: { template: "https://www.youtube.com/playlist?list={idQueryEsc}", whenVars: [ pidOnly ] }
+            noTObj: { literal: "1", steps: [ { op: when, when: { var: tObj, not: true, op: exists } } ] }
+            uFbCh: { template: "https://www.youtube.com/channel/{idPathEsc}", whenVars: [ noTObj, isChKind, itemId ] }
+            uFbPl: { template: "https://www.youtube.com/playlist?list={idQueryEsc}", whenVars: [ noTObj, isPlKind, itemId ] }
+            uFbVid: { template: "https://www.youtube.com/watch?v={idQueryEsc}", whenVars: [ noTObj, itemId ], steps: [ { op: when, when: { var: isChKind, not: true, op: exists } }, { op: when, when: { var: isPlKind, not: true, op: exists } } ] }
+            canonUrl: { coalesceVars: [ uFromVidObj, uFromCidObj, uFromPidObj, uFbCh, uFbPl, uFbVid ] }
+            hasSnipObj: { lenOf: snippet, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+            hasStatsObj: { lenOf: statistics, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+            hasCdObj: { lenOf: contentDetails, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+            snipTitle: { paths: [ snippet.title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 240 } ] }
+            rowTitle: { coalesceVars: [ snipTitle, itemId ] }
+            titleCell: { coalesceVars: [ rowTitle ], steps: [ { op: sanitizeUntrusted }, { op: truncate, maxChars: 100 }, { op: replaceLiteral, from: "|", to: "\\|" } ] }
+            chTitle: { paths: [ snippet.channelTitle ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 120 } ] }
+            chCell: { coalesceVars: [ chTitle ], steps: [ { op: sanitizeUntrusted }, { op: truncate, maxChars: 60 }, { op: replaceLiteral, from: "|", to: "\\|" } ] }
+            chId: { paths: [ snippet.channelId ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+            pub: { paths: [ snippet.publishedAt ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasSnipObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 48 } ] }
+            durRaw: { paths: [ contentDetails.duration ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+            views: { paths: [ statistics.viewCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasStatsObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+            likes: { paths: [ statistics.likeCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasStatsObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+            subs: { paths: [ statistics.subscriberCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasStatsObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+            itemCount: { paths: [ contentDetails.itemCount ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+            mViews: { template: "{views} views", whenVars: [ views ] }
+            mSubs: { template: "{subs} subscribers", whenVars: [ subs ] }
+            mItems: { template: "{itemCount} items", whenVars: [ itemCount ] }
+            metric: { coalesceVars: [ mViews, mSubs, mItems ] }
+          columns:
+            - { header: Title, template: "{titleCell}" }
+            - { header: Type, template: "{itemType}" }
+            - { header: Channel, template: "{chCell}" }
+            - { header: Published, template: "{pub}" }
+            - { header: Stats, template: "{metric}" }
+          recordFields:
+            type: "{itemType}"
+            title: "{rowTitle}"
+            id: "{itemId}"
+            channelTitle: "{chTitle}"
+            channelId: "{chId}"
+            publishedAt: "{pub}"
+            duration: "{durRaw}"
+            viewCount: "{views}"
+            likeCount: "{likes}"
+            subscriberCount: "{subs}"
+            url: "{canonUrl}"
+      pagination:
+        totalVar: pageTotal
+        omitTruncated: true
+        nextCursorPath: nextPageToken
+
 routes:
   - match:
       hosts:
@@ -34,5 +355,3 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/youtube_data_api_json
-    justification: "Multi-entity YouTube Data API v3 formatter synthesizing per-kind watch/channel/playlist URLs and nil truncated pointer on partial pages."

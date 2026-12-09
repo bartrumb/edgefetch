@@ -1,0 +1,13 @@
+{
+  "adapterId": "nasa-apis",
+  "mode": "twin",
+  "inputUrl": "https://api.nasa.gov/planetary/apod?start_date=2026-07-01&end_date=2026-07-02",
+  "expectedFetchUrl": "https://api.nasa.gov/planetary/apod?start_date=2026-07-01&end_date=2026-07-02",
+  "mockPayload": "[{\"date\":\"2026-07-01\",\"title\":\"Aurora Over Iceland\",\"media_type\":\"image\",\"url\":\"https://apod.nasa.gov/apod/image/2607/aurora_1024.jpg\"},{\"date\":\"2026-07-02\",\"title\":\"Solar Prominence Timelapse\",\"media_type\":\"video\",\"url\":\"https://www.youtube.com/embed/dQw4w9WgXcQ\"}]",
+  "expectTitleIncludes": "NASA API Imagery",
+  "expectMarkdownIncludes": [
+    "Aurora Over Iceland",
+    "Solar Prominence Timelapse"
+  ],
+  "negativeCases": []
+}

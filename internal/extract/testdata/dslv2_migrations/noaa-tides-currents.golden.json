@@ -1,5 +1,33 @@
 [
   {
+    "fixture": "datagetter-predictions.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NOAA CO-OPS Tide Predictions",
+      "markdown": "# NOAA CO-OPS Tide Predictions\n\n- **Readings**: 2 of 2\n\n## Observations\n\n| Time | Value | Type | Quality |\n| --- | --- | --- | --- |\n| 2026-11-28 02:18 | 4.812 | H | - |\n| 2026-11-28 08:42 | 0.214 | L | - |",
+      "records": [
+        {
+          "numericValue": 4.812,
+          "source": "noaa-tides-currents",
+          "tideType": "H",
+          "time": "2026-11-28 02:18",
+          "value": "4.812"
+        },
+        {
+          "numericValue": 0.214,
+          "source": "noaa-tides-currents",
+          "tideType": "L",
+          "time": "2026-11-28 08:42",
+          "value": "0.214"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -81,5 +109,70 @@
     "fixture": "html-page.json",
     "case": "negative:no-desc-no-paras-no-table",
     "ok": false
+  },
+  {
+    "fixture": "mdapi-station.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NOAA Station The Battery (8518750)",
+      "markdown": "# NOAA Station The Battery (8518750)\n\n- **Stations**: 1 of 1\n\n## Stations\n\n| ID | Station | State | Coordinates | SHEF |\n| --- | --- | --- | --- | --- |\n| 8518750 | The Battery | NY | 40.7006, -74.0142 | BATN6 |",
+      "links": [
+        "https://tidesandcurrents.noaa.gov/stationhome.html?id=8518750"
+      ],
+      "records": [
+        {
+          "kind": "station",
+          "lat": 40.700554,
+          "lon": -74.01417,
+          "name": "The Battery",
+          "shefcode": "BATN6",
+          "source": "noaa-tides-currents",
+          "state": "NY",
+          "stationId": "8518750"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "stationhome-stations.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NOAA CO-OPS Tide \u0026 Current Stations",
+      "markdown": "# NOAA CO-OPS Tide \u0026 Current Stations\n\n- **Stations**: 2 of 2\n\n## Stations\n\n| ID | Station | State | Coordinates | SHEF |\n| --- | --- | --- | --- | --- |\n| 9414290 | San Francisco | CA | 37.8063, -122.4659 | SFOC1 |\n| 9414750 | Alameda | CA | 37.7717, -122.2983 | ALAC1 |",
+      "links": [
+        "https://tidesandcurrents.noaa.gov/stationhome.html?id=9414290",
+        "https://tidesandcurrents.noaa.gov/stationhome.html?id=9414750"
+      ],
+      "records": [
+        {
+          "kind": "station",
+          "lat": 37.8063,
+          "lon": -122.4659,
+          "name": "San Francisco",
+          "shefcode": "SFOC1",
+          "source": "noaa-tides-currents",
+          "state": "CA",
+          "stationId": "9414290"
+        },
+        {
+          "kind": "station",
+          "lat": 37.7717,
+          "lon": -122.2983,
+          "name": "Alameda",
+          "shefcode": "ALAC1",
+          "source": "noaa-tides-currents",
+          "state": "CA",
+          "stationId": "9414750"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
   }
 ]

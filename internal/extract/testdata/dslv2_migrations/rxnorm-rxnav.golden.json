@@ -1,0 +1,128 @@
+[
+  {
+    "fixture": "approximate-term.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RxNorm Approximate Matches",
+      "markdown": "# RxNorm Approximate Matches\n\n| RxCUI | Name | Score |\n| --- | --- | --- |\n| 153165 | Lipitor | 100 |\n| 617314 | atorvastatin 10 MG [Lipitor] | 75 |",
+      "records": [
+        {
+          "name": "Lipitor",
+          "rxcui": "153165",
+          "score": "100",
+          "source": "rxnorm-rxnav"
+        },
+        {
+          "name": "atorvastatin 10 MG [Lipitor]",
+          "rxcui": "617314",
+          "score": "75",
+          "source": "rxnorm-rxnav"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lipitor (RxCUI 153165)",
+      "markdown": "# Lipitor (RxCUI 153165)\n\n- **RxCUI**: `153165`\n- **Term Type (TTY)**: `BN`\n- **Language**: ENG\n- **Suppress**: N\n- **UMLS CUI**: `C0591731`",
+      "links": [
+        "https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json"
+      ],
+      "records": [
+        {
+          "name": "Lipitor",
+          "rxcui": "153165",
+          "source": "rxnorm-rxnav",
+          "tty": "BN",
+          "umlscui": "C0591731"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-id-group",
+    "ok": false
+  },
+  {
+    "fixture": "drugs-group.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RxNorm Drugs: acetaminophen",
+      "markdown": "# RxNorm Drugs: acetaminophen\n\n- **Concepts**: 2 returned of 2\n\n| RxCUI | TTY | Name |\n| --- | --- | --- |\n| 198440 | SCD | acetaminophen 500 MG Oral Tablet |\n| 313782 | SCD | acetaminophen 325 MG Oral Tablet |",
+      "links": [
+        "https://rxnav.nlm.nih.gov/REST/rxcui/198440/properties.json",
+        "https://rxnav.nlm.nih.gov/REST/rxcui/313782/properties.json"
+      ],
+      "records": [
+        {
+          "name": "acetaminophen 500 MG Oral Tablet",
+          "rxcui": "198440",
+          "source": "rxnorm-rxnav",
+          "synonym": "APAP 500 MG Oral Tablet",
+          "tty": "SCD",
+          "url": "https://rxnav.nlm.nih.gov/REST/rxcui/198440/properties.json"
+        },
+        {
+          "name": "acetaminophen 325 MG Oral Tablet",
+          "rxcui": "313782",
+          "source": "rxnorm-rxnav",
+          "tty": "SCD",
+          "url": "https://rxnav.nlm.nih.gov/REST/rxcui/313782/properties.json"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "rxcui-lookup.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RxNorm Lookup: lipitor",
+      "markdown": "# RxNorm Lookup: lipitor\n\n| RxCUI | Name | Properties URL |\n| --- | --- | --- |\n| 153165 | lipitor | https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json |",
+      "links": [
+        "https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json"
+      ],
+      "records": [
+        {
+          "queryName": "lipitor",
+          "rxcui": "153165",
+          "source": "rxnorm-rxnav",
+          "url": "https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

@@ -1,0 +1,198 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FHFA House Price Index CSV (4 of 4)",
+      "markdown": "# FHFA House Price Index CSV (4 of 4)\n\n| Place | Place ID | Year | Period | Index NSA | Index SA |\n| --- | --- | --- | --- | --- | --- |\n| AK | AK | 1975 | 1 | 69.39 | - |\n| AK | AK | 1975 | 2 | 69.41 | - |\n| CA | CA | 2026 | 1 | 412.85 | - |\n| TX | TX | 2026 | 1 | 338.12 | - |",
+      "links": [
+        "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv"
+      ],
+      "records": [
+        {
+          "indexNsa": 69.39,
+          "period": "1",
+          "placeId": "AK",
+          "source": "hud-fhfa",
+          "year": "1975"
+        },
+        {
+          "indexNsa": 69.41,
+          "period": "2",
+          "placeId": "AK",
+          "source": "hud-fhfa",
+          "year": "1975"
+        },
+        {
+          "indexNsa": 412.85,
+          "period": "1",
+          "placeId": "CA",
+          "source": "hud-fhfa",
+          "year": "2026"
+        },
+        {
+          "indexNsa": 338.12,
+          "period": "1",
+          "placeId": "TX",
+          "source": "hud-fhfa",
+          "year": "2026"
+        }
+      ],
+      "total": 4,
+      "returned": 4,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:aws-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-csv",
+    "ok": false
+  },
+  {
+    "fixture": "fhfa-hpi-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FHFA House Price Index (2 of 2)",
+      "markdown": "# FHFA House Price Index (2 of 2)\n\n| Place | Place ID | Year | Period | Index NSA | Index SA |\n| --- | --- | --- | --- | --- | --- |\n| Pacific Division | DV_PAC | 2026 | 1 | 438.25 | 441.10 |\n| California | CA | 2026 | 1 | 412.85 | - |",
+      "links": [
+        "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_master.json"
+      ],
+      "records": [
+        {
+          "frequency": "quarterly",
+          "hpiFlavor": "purchase-only",
+          "hpiType": "traditional",
+          "indexNsa": 438.25,
+          "indexSa": 441.1,
+          "period": "1",
+          "placeId": "DV_PAC",
+          "placeName": "Pacific Division",
+          "source": "hud-fhfa",
+          "year": "2026"
+        },
+        {
+          "frequency": "quarterly",
+          "hpiFlavor": "all-transactions",
+          "hpiType": "traditional",
+          "indexNsa": 412.85,
+          "period": "1",
+          "placeId": "CA",
+          "placeName": "California",
+          "source": "hud-fhfa",
+          "year": "2026"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "hud-fmr-basicdata.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HUD Fair Market Rents — San Francisco-Oakland-Hayward, CA HUD Metro FMR Area",
+      "markdown": "# HUD Fair Market Rents — San Francisco-Oakland-Hayward, CA HUD Metro FMR Area\n\n| Area | Efficiency | 1-BR | 2-BR | 3-BR | 4-BR |\n| --- | --- | --- | --- | --- | --- |\n| 94102 | 2190.00 | 2680.00 | 3270.00 | 4120.00 | 4480.00 |\n| 94107 | 2510.00 | 3080.00 | 3750.00 | 4730.00 | 5140.00 |",
+      "links": [
+        "https://www.huduser.gov/hudapi/public/fmr/data/METRO41860MM7360"
+      ],
+      "records": [
+        {
+          "area": "94102",
+          "efficiency": "2190.00",
+          "fourBedroom": "4480.00",
+          "oneBedroom": "2680.00",
+          "source": "hud-fhfa",
+          "threeBedroom": "4120.00",
+          "twoBedroom": "3270.00"
+        },
+        {
+          "area": "94107",
+          "efficiency": "2510.00",
+          "fipsCode": "0607599999",
+          "fourBedroom": "5140.00",
+          "oneBedroom": "3080.00",
+          "source": "hud-fhfa",
+          "threeBedroom": "4730.00",
+          "twoBedroom": "3750.00"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "hud-fmr-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HUD Fair Market Rents — San Francisco County",
+      "markdown": "# HUD Fair Market Rents — San Francisco County\n\n- **Year**: 2026\n- **Efficiency**: 2190.00 USD\n- **1-Bedroom**: 2680.00 USD\n- **2-Bedroom**: 3270.00 USD\n- **3-Bedroom**: 4120.00 USD\n- **4-Bedroom**: 4480.00 USD",
+      "links": [
+        "https://huduser.gov/hudapi/public/fmr/data/0607599999"
+      ],
+      "records": [
+        {
+          "area": "San Francisco County",
+          "efficiency": "2190.00",
+          "fourBedroom": "4480.00",
+          "oneBedroom": "2680.00",
+          "source": "hud-fhfa",
+          "threeBedroom": "4120.00",
+          "twoBedroom": "3270.00",
+          "year": "2026"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "hud-states.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "HUD User States (2 of 2)",
+      "markdown": "# HUD User States (2 of 2)\n\n| State Code | State Name | State Num | Category |\n| --- | --- | --- | --- |\n| CA | California | 6.0 | State |\n| WA | Washington | 53.0 | State |",
+      "records": [
+        {
+          "category": "State",
+          "source": "hud-fhfa",
+          "stateCode": "CA",
+          "stateName": "California",
+          "stateNum": "6.0"
+        },
+        {
+          "category": "State",
+          "source": "hud-fhfa",
+          "stateCode": "WA",
+          "stateName": "Washington",
+          "stateNum": "53.0"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

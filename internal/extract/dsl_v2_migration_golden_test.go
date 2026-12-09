@@ -232,6 +232,14 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/status-page-pack",
 	"commerce-social/stamped-loox-junip",
 	"commerce-social/vanilla-forums",
+	// Batch 30: Wave 2D & Wave 2C JSON twins (ticketmaster_json, hud_user_json, fhfa_hpi_json, mlb_statsapi_json,
+	// bls_json, usda_fdc_json, rxnorm_json, fueleconomy_json, noaa_tides_json, nps_json; bls, usda-nass-fdc,
+	// noaa-tides-currents and nps are already listed above).
+	"commerce-social/ticketmaster-discovery",
+	"public-records/hud-fhfa",
+	"commerce-social/mlb-statsapi",
+	"research-health/rxnorm-rxnav",
+	"public-records/epa-fueleconomy",
 }
 
 type dslV2MigrationGoldenCase struct {

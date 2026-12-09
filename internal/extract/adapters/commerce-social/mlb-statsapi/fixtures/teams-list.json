@@ -1,0 +1,13 @@
+{
+  "adapterId": "mlb-statsapi",
+  "mode": "twin",
+  "inputUrl": "https://statsapi.mlb.com/api/v1/teams?sportId=1",
+  "expectedFetchUrl": "https://statsapi.mlb.com/api/v1/teams?sportId=1",
+  "mockPayload": "{\"teams\":[{\"id\":119,\"name\":\"Los Angeles Dodgers\",\"abbreviation\":\"LAD\",\"firstYearOfPlay\":\"1884\",\"venue\":{\"name\":\"Dodger Stadium\"},\"league\":{\"name\":\"National League\"},\"division\":{\"name\":\"National League West\"}},{\"id\":147,\"name\":\"New York Yankees\",\"abbreviation\":\"NYY\",\"firstYearOfPlay\":\"1903\",\"venue\":{\"name\":\"Yankee Stadium\"},\"league\":{\"name\":\"American League\"},\"division\":{\"name\":\"American League East\"}}]}",
+  "expectTitleIncludes": "MLB Teams",
+  "expectMarkdownIncludes": [
+    "Los Angeles Dodgers",
+    "Dodger Stadium",
+    "National League West"
+  ]
+}

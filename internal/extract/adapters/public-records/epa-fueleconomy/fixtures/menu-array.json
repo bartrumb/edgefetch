@@ -1,0 +1,12 @@
+{
+  "adapterId": "epa-fueleconomy",
+  "mode": "twin",
+  "inputUrl": "https://www.fueleconomy.gov/ws/rest/vehicle/menu/make?year=2024",
+  "expectedFetchUrl": "https://www.fueleconomy.gov/ws/rest/vehicle/menu/make?year=2024",
+  "mockPayload": "{\"menuItem\":[{\"text\":\"Ford\",\"value\":\"Ford\"},{\"text\":\"Toyota\",\"value\":\"Toyota\"}]}",
+  "expectTitleIncludes": "EPA Fuel Economy Menu Options",
+  "expectMarkdownIncludes": [
+    "Ford",
+    "Toyota"
+  ]
+}

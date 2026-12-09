@@ -1,0 +1,13 @@
+{
+  "adapterId": "noaa-tides-currents",
+  "mode": "twin",
+  "inputUrl": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=today&datum=MLLW&product=predictions&station=8518750&time_zone=gmt&units=english",
+  "expectedFetchUrl": "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=today&datum=MLLW&format=json&product=predictions&station=8518750&time_zone=gmt&units=english",
+  "mockPayload": "{\"predictions\":[{\"t\":\"2026-11-28 02:18\",\"v\":\"4.812\",\"type\":\"H\"},{\"t\":\"2026-11-28 08:42\",\"v\":\"0.214\",\"type\":\"L\"}]}",
+  "expectTitleIncludes": "NOAA CO-OPS Tide Predictions",
+  "expectMarkdownIncludes": [
+    "4.812",
+    "Type",
+    "2026-11-28 02:18"
+  ]
+}

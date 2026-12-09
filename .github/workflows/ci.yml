@@ -114,7 +114,7 @@ jobs:
           go-version: '1.27.x'
           cache: true
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -165,7 +165,7 @@ jobs:
 
       - name: Adapter inventory pure-data ratchet
         # Runs on the regenerated inventory, so it checks the ratchet, not whether the branch committed fresh files.
-        run: go run ./cmd/adapterinv --check --min-pure-data-pct=56.2
+        run: go run ./cmd/adapterinv --check --min-pure-data-pct=57.7
 
       - name: Run staticcheck & govulncheck (pinned Go 1.27-compatible versions)
         run: |
@@ -220,7 +220,7 @@ jobs:
           go-version: '1.27.x'
           cache: true
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -285,7 +285,7 @@ jobs:
         with:
           go-version: '1.27.x'
           cache: true
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
@@ -384,7 +384,7 @@ jobs:
         with:
           go-version: '1.27.x'
           cache: true
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'

@@ -81,6 +81,12 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 			return doc, true
 		}
 		return formatAdapterDSLV2HostRouteJSON("usgs-water", "waterservices.usgs.gov", []byte(trimmed), origURL)
+	case "noaa_tides_json":
+		// DSL v2 batch 30: research-health/noaa-tides-currents is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSON("noaa-tides-currents", []byte(trimmed), origURL)
+	case "nps_json":
+		// DSL v2 batch 30: public-records/nps is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSON("nps", []byte(trimmed), origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
@@ -91,16 +97,12 @@ func FormatWave2cScienceJSONDoc(mode string, raw []byte, params map[string]strin
 	switch mode {
 	case "weather_gov_json":
 		doc, handled = wave2cScienceFormatWeatherGovJSON(parsed, origURL)
-	case "noaa_tides_json":
-		doc, handled = wave2cScienceFormatNoaaTidesJSON(parsed, origURL)
 	case "nasa_apis_json":
 		doc, handled = wave2cScienceFormatNasaApisJSON(parsed, origURL)
 	case "epa_envirofacts_json":
 		doc, handled = wave2cScienceFormatEpaEnvirofactsJSON(parsed, origURL)
 	case "fema_openfema_json":
 		doc, handled = wave2cScienceFormatFemaOpenFemaJSON(parsed, origURL)
-	case "nps_json":
-		doc, handled = wave2cScienceFormatNpsJSON(parsed, origURL)
 	case "ridb_json":
 		doc, handled = wave2cScienceFormatRidbJSON(parsed, origURL)
 	case "usfs_blm_trails_json":
@@ -726,223 +728,6 @@ func wave2cScienceFormatWeatherGovJSON(parsed any, origURL string) (*Declarative
 }
 
 // ── #103 NOAA NCEI CDO v2 JSON Formatter ──────────────────────────────────────────────────────────
-
-// ── #104 NOAA Tides & Currents (CO-OPS) JSON Formatter ────────────────────────────────────────────
-
-func wave2cScienceFormatNoaaTidesJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cScienceIsGenericError(obj) {
-		return nil, false
-	}
-
-	// 1. Metadata API (/mdapi/prod/webapi/stations/{id}.json)
-	if stations, hasSt := obj["stations"].([]any); hasSt && len(stations) > 0 {
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seen := make(map[string]bool)
-		for _, item := range stations {
-			if len(recs) >= wave2cScienceMaxRecords {
-				break
-			}
-			sm, okSM := item.(map[string]any)
-			if !okSM {
-				continue
-			}
-			sid := wave2cSciencePlain(sm["id"], 32)
-			name := wave2cSciencePlain(sm["name"], 160)
-			state := wave2cSciencePlain(sm["state"], 32)
-			shef := wave2cSciencePlain(sm["shefcode"], 32)
-			if sid == "" && name == "" {
-				continue
-			}
-			rec := map[string]any{
-				"source": "noaa-tides-currents",
-				"kind":   "station",
-			}
-			if sid != "" {
-				rec["stationId"] = sid
-				wave2cScienceAddLink(&links, seen, "https://tidesandcurrents.noaa.gov/stationhome.html?id="+url.QueryEscape(sid), origURL)
-			}
-			if name != "" {
-				rec["name"] = name
-			}
-			if state != "" {
-				rec["state"] = state
-			}
-			if shef != "" {
-				rec["shefcode"] = shef
-			}
-			coordStr := "-"
-			if lat, lon, okC := wave2cScienceValidateCoords(sm["lat"], sm["lng"]); okC {
-				rec["lat"] = lat
-				rec["lon"] = lon
-				coordStr = fmt.Sprintf("%s, %s", wave2cScienceFormatCoord(lat), wave2cScienceFormatCoord(lon))
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{
-				wave2cScienceFirstNonEmpty(sid, "-"),
-				wave2cScienceFirstNonEmpty(name, "-"),
-				wave2cScienceFirstNonEmpty(state, "-"),
-				coordStr,
-				wave2cScienceFirstNonEmpty(shef, "-"),
-			})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		title := "NOAA CO-OPS Tide & Current Stations"
-		if len(recs) == 1 {
-			if n, _ := recs[0]["name"].(string); n != "" {
-				sid, _ := recs[0]["stationId"].(string)
-				title = fmt.Sprintf("NOAA Station %s (%s)", n, sid)
-			}
-		}
-		blocks := []string{
-			"# " + escapeDeclMarkdownBrackets(title),
-			fmt.Sprintf("- **Stations**: %d of %d", len(recs), len(stations)),
-			"## Stations\n\n" + formatDeclarativeGFMTable([]string{"ID", "Station", "State", "Coordinates", "SHEF"}, rows),
-		}
-		truncated := len(stations) > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:     title,
-			Markdown:  strings.Join(blocks, "\n\n"),
-			Links:     links,
-			Records:   recs,
-			Total:     wave2cScienceIntPtr(len(stations)),
-			Returned:  wave2cScienceIntPtr(len(recs)),
-			Truncated: wave2cScienceBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	// 2. DataGetter API (/api/prod/datagetter)
-	var dataArr []any
-	isPredictions := false
-	if d, okD := obj["data"].([]any); okD && len(d) > 0 {
-		dataArr = d
-	} else if p, okP := obj["predictions"].([]any); okP && len(p) > 0 {
-		dataArr = p
-		isPredictions = true
-	}
-	if len(dataArr) == 0 {
-		return nil, false
-	}
-
-	stationID := ""
-	stationName := ""
-	coordStr := ""
-	if meta, okM := obj["metadata"].(map[string]any); okM {
-		stationID = wave2cSciencePlain(meta["id"], 32)
-		stationName = wave2cSciencePlain(meta["name"], 160)
-		if lat, lon, okC := wave2cScienceValidateCoords(meta["lat"], meta["lon"]); okC {
-			coordStr = fmt.Sprintf("%s, %s", wave2cScienceFormatCoord(lat), wave2cScienceFormatCoord(lon))
-		}
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	for _, item := range dataArr {
-		if len(recs) >= wave2cScienceMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		ts := wave2cScienceNormalizeDate(jsonScalarToString(m["t"]))
-		if ts == "" {
-			ts = wave2cSciencePlain(m["t"], 32)
-		}
-		valNum, okVal := wave2cScienceParseFloat(m["v"])
-		valStr := wave2cSciencePlain(m["v"], 32)
-		if ts == "" || valStr == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "noaa-tides-currents",
-			"time":   ts,
-			"value":  valStr,
-		}
-		if okVal {
-			rec["numericValue"] = valNum
-		}
-		if stationID != "" {
-			rec["stationId"] = stationID
-		}
-		sigmaOrType := wave2cScienceFirstNonEmpty(wave2cSciencePlain(m["type"], 16), wave2cSciencePlain(m["s"], 16))
-		qual := wave2cSciencePlain(m["q"], 16)
-		if sigmaOrType != "" {
-			if isPredictions {
-				rec["tideType"] = sigmaOrType
-			} else {
-				rec["sigma"] = sigmaOrType
-			}
-		}
-		if qual != "" {
-			rec["quality"] = qual
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			ts,
-			valStr,
-			wave2cScienceFirstNonEmpty(sigmaOrType, "-"),
-			wave2cScienceFirstNonEmpty(qual, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "NOAA CO-OPS Water Levels"
-	if isPredictions {
-		title = "NOAA CO-OPS Tide Predictions"
-	}
-	if stationName != "" && stationID != "" {
-		title = fmt.Sprintf("%s — %s (%s)", title, stationName, stationID)
-	}
-	var bullets []string
-	if stationID != "" {
-		bullets = append(bullets, "- **Station ID**: `"+stationID+"`")
-	}
-	if stationName != "" {
-		bullets = append(bullets, "- **Station Name**: "+stationName)
-	}
-	if coordStr != "" {
-		bullets = append(bullets, "- **Coordinates**: "+coordStr)
-	}
-	bullets = append(bullets, fmt.Sprintf("- **Readings**: %d of %d", len(recs), len(dataArr)))
-	col3 := "Sigma"
-	if isPredictions {
-		col3 = "Type"
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		strings.Join(bullets, "\n"),
-		"## Observations\n\n" + formatDeclarativeGFMTable([]string{"Time", "Value", col3, "Quality"}, rows),
-	}
-	var links []string
-	if stationID != "" {
-		links = append(links, "https://tidesandcurrents.noaa.gov/stationhome.html?id="+url.QueryEscape(stationID))
-	}
-	truncated := len(dataArr) > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2cScienceIntPtr(len(dataArr)),
-		Returned:  wave2cScienceIntPtr(len(recs)),
-		Truncated: wave2cScienceBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 // ── #105 USGS Water RDB Formatter ─────────────────────────────────────────────────────────────────
 
@@ -1816,130 +1601,6 @@ func wave2cScienceFormatFemaOpenFemaJSON(parsed any, origURL string) (*Declarati
 	doc := &DeclarativeFormattedDoc{
 		Title:     title,
 		Markdown:  strings.Join(blocks, "\n\n"),
-		Records:   recs,
-		Total:     wave2cScienceIntPtr(totalCount),
-		Returned:  wave2cScienceIntPtr(len(recs)),
-		Truncated: wave2cScienceBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
-// ── #111 National Park Service (NPS) v1 JSON Formatter ────────────────────────────────────────────
-
-func wave2cScienceFormatNpsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || wave2cScienceIsGenericError(obj) {
-		return nil, false
-	}
-	dataArr, okData := obj["data"].([]any)
-	if !okData || len(dataArr) == 0 {
-		return nil, false
-	}
-	totalCount := len(dataArr)
-	if t, okT := wave2cScienceParseFloat(obj["total"]); okT && int(t) > totalCount {
-		totalCount = int(t)
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-
-	for _, item := range dataArr {
-		if len(recs) >= wave2cScienceMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		parkCode := wave2cSciencePlain(m["parkCode"], 16)
-		name := wave2cScienceFirstNonEmpty(
-			wave2cSciencePlain(m["fullName"], 200),
-			wave2cSciencePlain(m["title"], 200),
-			wave2cSciencePlain(m["name"], 200),
-		)
-		desig := wave2cScienceFirstNonEmpty(wave2cSciencePlain(m["designation"], 80), wave2cSciencePlain(m["category"], 80))
-		states := wave2cSciencePlain(m["states"], 48)
-		desc := wave2cSciencePlain(m["description"], 360)
-		itemID := wave2cSciencePlain(m["id"], 64)
-		if name == "" && parkCode == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "nps",
-		}
-		if itemID != "" {
-			rec["id"] = itemID
-		}
-		if parkCode != "" {
-			rec["parkCode"] = parkCode
-		}
-		if name != "" {
-			rec["name"] = name
-		}
-		if desig != "" {
-			rec["designation"] = desig
-		}
-		if states != "" {
-			rec["states"] = states
-		}
-		if desc != "" && len(dataArr) <= 3 {
-			rec["description"] = desc
-		}
-		if lat, lon, okC := wave2cScienceValidateCoords(m["latitude"], m["longitude"]); okC {
-			rec["lat"] = lat
-			rec["lon"] = lon
-		} else if ll := strings.ToLower(jsonScalarToString(m["latLong"])); ll != "" {
-			if match := wave2cScienceRxLatLonPair.FindStringSubmatch(ll); len(match) == 3 {
-				if lat, lon, okC2 := wave2cScienceValidateCoords(match[1], match[2]); okC2 {
-					rec["lat"] = lat
-					rec["lon"] = lon
-				}
-			}
-		}
-		if u := SanitizeSchemaHTTPSURL(jsonScalarToString(m["url"]), origURL); u != "" {
-			rec["url"] = u
-			wave2cScienceAddLink(&links, seen, u, origURL)
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave2cScienceFirstNonEmpty(parkCode, "-"),
-			wave2cScienceFirstNonEmpty(name, "-"),
-			wave2cScienceFirstNonEmpty(desig, "-"),
-			wave2cScienceFirstNonEmpty(states, "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "National Park Service Results"
-	if len(recs) == 1 {
-		if n, _ := recs[0]["name"].(string); n != "" {
-			title = n
-		}
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d records", len(recs), totalCount),
-		"## Parks & Records\n\n" + formatDeclarativeGFMTable([]string{"Park Code", "Name", "Designation", "States"}, rows),
-	}
-	if len(dataArr) == 1 {
-		if m0, ok0 := dataArr[0].(map[string]any); ok0 {
-			if desc := wave2cSciencePlain(m0["description"], 1200); desc != "" {
-				blocks = append(blocks, "## Description\n\n"+escapeDeclMarkdownBrackets(desc))
-			}
-		}
-	}
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
 		Records:   recs,
 		Total:     wave2cScienceIntPtr(totalCount),
 		Returned:  wave2cScienceIntPtr(len(recs)),

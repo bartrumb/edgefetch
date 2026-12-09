@@ -57,6 +57,76 @@
     "ok": false
   },
   {
+    "fixture": "fdc-list-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USDA FoodData Central Search",
+      "markdown": "# USDA FoodData Central Search\n\n- **Returned**: 2 of 2 foods\n\n## Foods\n\n| FDC ID | Description | Data Type | Brand | Published |\n| --- | --- | --- | --- | --- |\n| 167512 | Pillsbury Golden Layer Buttermilk Biscuits | SR Legacy | - | 2019-04-01 |\n| 173410 | Butter, salted | Foundation | - | 2020-10-30 |",
+      "links": [
+        "https://fdc.nal.usda.gov/food-details/167512/nutrients",
+        "https://fdc.nal.usda.gov/food-details/173410/nutrients"
+      ],
+      "records": [
+        {
+          "dataType": "SR Legacy",
+          "description": "Pillsbury Golden Layer Buttermilk Biscuits",
+          "fdcId": "167512",
+          "publicationDate": "2019-04-01",
+          "source": "usda-fdc",
+          "url": "https://fdc.nal.usda.gov/food-details/167512/nutrients"
+        },
+        {
+          "dataType": "Foundation",
+          "description": "Butter, salted",
+          "fdcId": "173410",
+          "publicationDate": "2020-10-30",
+          "source": "usda-fdc",
+          "url": "https://fdc.nal.usda.gov/food-details/173410/nutrients"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "fdc-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USDA FoodData Central: avocado",
+      "markdown": "# USDA FoodData Central: avocado\n\n- **Returned**: 2 of 148 foods\n\n## Foods\n\n| FDC ID | Description | Data Type | Brand | Published |\n| --- | --- | --- | --- | --- |\n| 171705 | Avocados, raw, all commercial varieties | SR Legacy | - | 2019-04-01 |\n| 2344719 | AVOCADO OIL | Branded | Chosen Foods | 2022-10-28 |",
+      "links": [
+        "https://fdc.nal.usda.gov/food-details/171705/nutrients",
+        "https://fdc.nal.usda.gov/food-details/2344719/nutrients"
+      ],
+      "records": [
+        {
+          "dataType": "SR Legacy",
+          "description": "Avocados, raw, all commercial varieties",
+          "fdcId": "171705",
+          "publicationDate": "2019-04-01",
+          "source": "usda-fdc",
+          "url": "https://fdc.nal.usda.gov/food-details/171705/nutrients"
+        },
+        {
+          "brand": "Chosen Foods",
+          "dataType": "Branded",
+          "description": "AVOCADO OIL",
+          "fdcId": "2344719",
+          "publicationDate": "2022-10-28",
+          "source": "usda-fdc",
+          "url": "https://fdc.nal.usda.gov/food-details/2344719/nutrients"
+        }
+      ],
+      "total": 148,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
     "fixture": "html-page.json",
     "case": "positive",
     "ok": true,

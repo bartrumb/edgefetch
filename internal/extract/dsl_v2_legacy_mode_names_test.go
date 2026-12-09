@@ -220,6 +220,17 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"google_places_json", "commerce-social/google-places", []string{"default.json", "places-search-text.json"}, FormatWave2dLocalJSONDoc},
 		{"foursquare_places_json", "commerce-social/foursquare-places", []string{"default.json", "place-detail.json", "place-tips-array.json"}, FormatWave2dLocalJSONDoc},
 		{"yelp_fusion_json", "commerce-social/yelp-fusion", []string{"business-detail.json", "business-reviews.json", "default.json"}, FormatWave2dLocalJSONDoc},
+		// DSL v2 batch 30: Wave 2D & Wave 2C JSON twins (zero new primitives; 6 more adapters 100% pure-data).
+		{"ticketmaster_json", "commerce-social/ticketmaster-discovery", []string{"attractions-list.json", "default.json", "event-single.json", "venues-list.json"}, FormatWave2dLocalJSONDoc},
+		{"hud_user_json", "public-records/hud-fhfa", []string{"hud-fmr-basicdata.json", "hud-fmr-single.json", "hud-states.json"}, FormatWave2dLocalJSONDoc},
+		{"fhfa_hpi_json", "public-records/hud-fhfa", []string{"fhfa-hpi-json.json"}, FormatWave2dLocalJSONDoc},
+		{"mlb_statsapi_json", "commerce-social/mlb-statsapi", []string{"default.json", "game-linescore.json", "player-single.json", "standings.json", "teams-list.json"}, FormatWave2dSportsMiscJSONDoc},
+		{"bls_json", "public-records/bls", []string{"default.json", "v2-catalog-multi.json"}, wave2cEconFormatJSONDoc},
+		{"usda_fdc_json", "research-health/usda-nass-fdc", []string{"default.json", "fdc-list-array.json", "fdc-search.json"}, wave2cEconFormatJSONDoc},
+		{"rxnorm_json", "research-health/rxnorm-rxnav", []string{"approximate-term.json", "default.json", "drugs-group.json", "rxcui-lookup.json"}, FormatWave2cHealthTransportJSONDoc},
+		{"fueleconomy_json", "public-records/epa-fueleconomy", []string{"default.json", "menu-array.json", "menu-single.json"}, FormatWave2cHealthTransportJSONDoc},
+		{"noaa_tides_json", "research-health/noaa-tides-currents", []string{"datagetter-predictions.json", "default.json", "mdapi-station.json", "stationhome-stations.json"}, FormatWave2cScienceJSONDoc},
+		{"nps_json", "public-records/nps", []string{"api-parks-multi.json", "default.json"}, FormatWave2cScienceJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

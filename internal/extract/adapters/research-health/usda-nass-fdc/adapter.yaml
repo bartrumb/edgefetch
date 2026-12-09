@@ -13,6 +13,328 @@ exampleUrls:
   - https://api.nal.usda.gov/fdc/v1/food/171705
   - https://api.nal.usda.gov/fdc/v1/foods/search?query=avocado&pageSize=3
   - https://quickstats.nass.usda.gov/api/api_GET/?commodity_desc=CORN&year=2023&state_alpha=IA
+
+# Default twin dslV2 handles USDA FoodData Central (`usda_fdc_json`, DSL v2 batch 30 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+
+  variants:
+    # 1. Root array (`/fdc/v1/foods/list`)
+    - when: { checkRootArray: true }
+      extract:
+        source:
+          kind: json
+          json: { wrapRootArrayAs: foods }
+        collections:
+          objs: { arrayPath: foods }
+        vars:
+          rawLen: { lenOf: foods, pathTypes: [ array ] }
+          qParam: { queryParams: [ query, q ], steps: [ { op: plainField, maxChars: 160 } ] }
+        guard:
+          requireWhen:
+            - { field: foods, fieldTypes: [ array ], op: lenGte, num: 1 }
+        emit:
+          titleTemplate: "USDA FoodData Central: {qParam}"
+          titleWhenVar: qParam
+          titleFallbackTemplate: "USDA FoodData Central Search"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} foods" }
+          sections:
+            - heading: Foods
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              keepEmptyRecordFields: true
+              collectLinkVars: [ foodUrl ]
+              itemVars:
+                fidRaw: { paths: [ fdcId ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
+                fid:
+                  coalesceVars: [ fidRaw ]
+                  steps: [ { op: math, fn: round, args: [ "." ], decimals: 0 } ]
+                desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                rowOk: { coalesceVars: [ fid, desc ] }
+                dt: { paths: [ dataType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                b1: { paths: [ brandOwner ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
+                b2: { paths: [ brandName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
+                brand: { coalesceVars: [ b1, b2 ] }
+                pRaw: { paths: [ publicationDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                pHasIso:
+                  coalesceVars: [ pRaw ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)$' }, then: "1", else: "" } ]
+                pCalOk:
+                  coalesceVars: [ pRaw ]
+                  steps: [ { op: when, when: { var: pHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                pIso: { template: "{pRaw}", whenVars: [ pHasIso, pCalOk ] }
+                pUs:
+                  coalesceVars: [ pRaw ]
+                  steps: [ { op: when, when: { var: pHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                pub: { coalesceVars: [ pIso, pUs ] }
+                foodUrl: { template: "https://fdc.nal.usda.gov/food-details/{fid}/nutrients", whenVars: [ fid ] }
+              columns:
+                - { header: FDC ID, template: "{fid}" }
+                - { header: Description, template: "{desc}" }
+                - { header: Data Type, template: "{dt}" }
+                - { header: Brand, template: "{brand}" }
+                - { header: Published, template: "{pub}" }
+              recordFields:
+                source: usda-fdc
+                fdcId: "{fid}"
+                description: "{desc}"
+                dataType: "{dt}"
+                brand: "{brand}"
+                publicationDate: "{pub}"
+                url: "{foodUrl}"
+              recordTypes:
+                brand: { type: string, omitEmpty: true }
+                publicationDate: { type: string, omitEmpty: true }
+                url: { type: string, omitEmpty: true }
+          pagination:
+            totalVar: rawLen
+            cursorMode: offset
+
+    # 2. Search results (`foods[]` — blocks fallthrough even when empty!)
+    - when:
+        condition: { field: foods, fieldTypes: [ array ], op: lenGte, num: 0 }
+      extract:
+        collections:
+          objs: { arrayPath: foods }
+        vars:
+          rawLen: { lenOf: foods, pathTypes: [ array ] }
+          thRaw:
+            paths: [ totalHits ]
+            pathTypes: [ number, string ]
+            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { op: gte, num: 0 } }, { op: toInt, mode: truncate } ]
+          totBase: { coalesceVars: [ thRaw, rawLen ] }
+          totalHits:
+            coalesceVars: [ totBase ]
+            steps: [ { op: math, fn: max, args: [ ".", "{rawLen}" ] }, { op: toInt, mode: truncate } ]
+          qParam: { queryParams: [ query, q ], steps: [ { op: plainField, maxChars: 160 } ] }
+        guard:
+          requireWhen:
+            - { field: foods, fieldTypes: [ array ], op: lenGte, num: 1 }
+        emit:
+          titleTemplate: "USDA FoodData Central: {qParam}"
+          titleWhenVar: qParam
+          titleFallbackTemplate: "USDA FoodData Central Search"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} foods" }
+          sections:
+            - heading: Foods
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              keepEmptyRecordFields: true
+              collectLinkVars: [ foodUrl ]
+              itemVars:
+                fidRaw: { paths: [ fdcId ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
+                fid:
+                  coalesceVars: [ fidRaw ]
+                  steps: [ { op: math, fn: round, args: [ "." ], decimals: 0 } ]
+                desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                rowOk: { coalesceVars: [ fid, desc ] }
+                dt: { paths: [ dataType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                b1: { paths: [ brandOwner ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
+                b2: { paths: [ brandName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
+                brand: { coalesceVars: [ b1, b2 ] }
+                pRaw: { paths: [ publicationDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                pHasIso:
+                  coalesceVars: [ pRaw ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)$' }, then: "1", else: "" } ]
+                pCalOk:
+                  coalesceVars: [ pRaw ]
+                  steps: [ { op: when, when: { var: pHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                pIso: { template: "{pRaw}", whenVars: [ pHasIso, pCalOk ] }
+                pUs:
+                  coalesceVars: [ pRaw ]
+                  steps: [ { op: when, when: { var: pHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                pub: { coalesceVars: [ pIso, pUs ] }
+                foodUrl: { template: "https://fdc.nal.usda.gov/food-details/{fid}/nutrients", whenVars: [ fid ] }
+              columns:
+                - { header: FDC ID, template: "{fid}" }
+                - { header: Description, template: "{desc}" }
+                - { header: Data Type, template: "{dt}" }
+                - { header: Brand, template: "{brand}" }
+                - { header: Published, template: "{pub}" }
+              recordFields:
+                source: usda-fdc
+                fdcId: "{fid}"
+                description: "{desc}"
+                dataType: "{dt}"
+                brand: "{brand}"
+                publicationDate: "{pub}"
+                url: "{foodUrl}"
+              recordTypes:
+                brand: { type: string, omitEmpty: true }
+                publicationDate: { type: string, omitEmpty: true }
+                url: { type: string, omitEmpty: true }
+          pagination:
+            totalVar: totalHits
+            cursorMode: offset
+
+  # 3. Single food (`/fdc/v1/food/{fdcId}`)
+  fallback:
+    guard:
+      requireWhen:
+        - { field: foods, fieldTypes: [ array ], not: true, op: lenGte, num: 0 }
+      requireVars: [ hasFoodIdOrDesc ]
+    collections:
+      nutObjs: { arrayPath: foodNutrients }
+      validNuts:
+        arrayPath: foodNutrients
+        filter:
+          any:
+            - all:
+                - { field: nutrient, fieldTypes: [ object ], op: lenGte, num: 0 }
+                - { field: nutrient.name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+            - all:
+                - { field: nutrient, fieldTypes: [ object ], not: true, op: lenGte, num: 0 }
+                - { field: nutrientName, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+        limit: 25
+    vars:
+      fidRaw: { paths: [ fdcId ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
+      fdcId:
+        coalesceVars: [ fidRaw ]
+        steps: [ { op: math, fn: round, args: [ "." ], decimals: 0 } ]
+      fdcIdCode: { template: "`{fdcId}`", safeMarkdownTpl: true, whenVars: [ fdcId ], markdownFormatted: true }
+      desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+      hasFoodIdOrDesc: { coalesceVars: [ fdcId, desc ] }
+      dataType: { paths: [ dataType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+      b1: { paths: [ brandOwner ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+      b2: { paths: [ brandName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+      brandOwner: { coalesceVars: [ b1, b2 ] }
+      pRaw: { paths: [ publicationDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+      pHasIso:
+        coalesceVars: [ pRaw ]
+        steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)$' }, then: "1", else: "" } ]
+      pCalOk:
+        coalesceVars: [ pRaw ]
+        steps: [ { op: when, when: { var: pHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+      pIso: { template: "{pRaw}", whenVars: [ pHasIso, pCalOk ] }
+      pUs:
+        coalesceVars: [ pRaw ]
+        steps: [ { op: when, when: { var: pHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+      pubDate: { coalesceVars: [ pIso, pUs ] }
+      ssNum:
+        paths: [ servingSize ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: trim }
+          - { op: replaceLiteral, from: ",", to: "" }
+          - { op: when, when: { op: gt, num: 0 } }
+          - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
+          - { op: regex, mode: replace, pattern: '\.?0+$', to: "" }
+      ssUnit: { paths: [ servingSizeUnit ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+      ssWithUnit: { template: "{ssNum} {ssUnit}", whenVars: [ ssNum, ssUnit ] }
+      serving: { coalesceVars: [ ssWithUnit, ssNum ] }
+      foodUrl: { template: "https://fdc.nal.usda.gov/food-details/{fdcId}/nutrients", whenVars: [ fdcId ] }
+      nutRawLen: { lenOf: foodNutrients, pathTypes: [ array ] }
+      validNutLen: { lenOf: validNuts, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+      oneLit: { literal: "1" }
+      returnedCount: { coalesceVars: [ validNutLen, oneLit ] }
+      zeroLit: { literal: "0" }
+      nutBase: { coalesceVars: [ nutRawLen, zeroLit ] }
+      totalCount:
+        coalesceVars: [ nutBase ]
+        steps: [ { op: math, fn: max, args: [ ".", "{returnedCount}" ] }, { op: toInt, mode: truncate } ]
+    emit:
+      titleTemplate: "{desc}"
+      titleWhenVar: desc
+      titleFallbackTemplate: "USDA FoodData Central #{fdcId}"
+      publishedTimeVar: pubDate
+      bullets:
+        - { label: FDC ID, template: "{fdcIdCode}", whenVar: fdcIdCode }
+        - { label: Data Type, template: "{dataType}", whenVar: dataType }
+        - { label: Brand, template: "{brandOwner}", whenVar: brandOwner }
+        - { label: Published, template: "{pubDate}", whenVar: pubDate }
+        - { label: Serving Size, template: "{serving}", whenVar: serving }
+      sections:
+        - heading: Nutrients
+          arrayPath: nutObjs
+          limit: 25
+          limitAfterRequire: true
+          requireItemVar: nName
+          keepEmptyRecordFields: true
+          itemVars:
+            hasNested: { literal: "1", steps: [ { op: when, when: { field: nutrient, fieldTypes: [ object ], op: lenGte, num: 0 } } ] }
+            nNested: { paths: [ nutrient.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNested, op: exists } }, { op: plainField, maxChars: 120 } ] }
+            nFlat:
+              paths: [ nutrientName ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: when, when: { var: hasNested, not: true, op: exists } }, { op: plainField, maxChars: 120 } ]
+            nName: { coalesceVars: [ nNested, nFlat ] }
+            uNested: { paths: [ nutrient.unitName ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasNested, op: exists } }, { op: plainField, maxChars: 32 } ] }
+            uFlat:
+              paths: [ unitName ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: when, when: { var: hasNested, not: true, op: exists } }, { op: plainField, maxChars: 32 } ]
+            nUnit: { coalesceVars: [ uNested, uFlat ] }
+            a1: { paths: [ amount ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            a2: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: trim } ] }
+            amt: { coalesceVars: [ a1, a2 ], steps: [ { op: plainField, maxChars: 32 } ] }
+          columns:
+            - { header: Nutrient, template: "{nName}" }
+            - { header: Amount, template: "{amt}" }
+            - { header: Unit, template: "{nUnit}" }
+          recordFields:
+            source: usda-fdc
+            fdcId: "{fdcId}"
+            nutrient: "{nName}"
+            amount: "{amt}"
+            unit: "{nUnit}"
+          emptyRecordFields:
+            source: usda-fdc
+            fdcId: "{fdcId}"
+            description: "{desc}"
+            dataType: "{dataType}"
+            publicationDate: "{pubDate}"
+      linksVars: [ foodUrl ]
+      pagination:
+        totalVar: totalCount
+        returnedVar: returnedCount
+        cursorMode: offset
+
 routes:
   - match:
       hosts:
@@ -32,8 +354,6 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/usda_fdc_json
-    justification: "Held on Go: keyed USDA FoodData Central / NASS QuickStats APIs (USDA_FDC_API_KEY / USDA_NASS_API_KEY)."
   - match:
       hosts:
         - api.nal.usda.gov
@@ -45,8 +365,6 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/usda_fdc_json
-    justification: "Held on Go: keyed USDA FoodData Central / NASS QuickStats APIs (USDA_FDC_API_KEY / USDA_NASS_API_KEY)."
   - match:
       hosts:
         - quickstats.nass.usda.gov

@@ -149,6 +149,14 @@ func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, 
 		// and manifests that still say `uses: legacy/usda_nass_json` (the frozen pack baseline) keep validating.
 		return formatAdapterDSLV2HostRouteJSON("usda-nass-fdc", "quickstats.nass.usda.gov", []byte(trimmed), origURL)
 	}
+	if mode == "bls_json" {
+		// DSL v2 batch 30: public-records/bls is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSON("bls", []byte(trimmed), origURL)
+	}
+	if mode == "usda_fdc_json" {
+		// DSL v2 batch 30: research-health/usda-nass-fdc is 100% pure-data dslV2; the kept legacy mode name dispatches to FDC.
+		return formatAdapterDSLV2HostRouteJSON("usda-nass-fdc", "api.nal.usda.gov", []byte(trimmed), origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
 		return nil, false
@@ -156,14 +164,10 @@ func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, 
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "bls_json":
-		doc, handled = wave2cEconFormatBlsJSON(parsed, origURL)
 	case "census_json":
 		doc, handled = wave2cEconFormatCensusJSON(parsed, origURL)
 	case "eia_json":
 		doc, handled = wave2cEconFormatEiaJSON(parsed, origURL)
-	case "usda_fdc_json":
-		doc, handled = wave2cEconFormatUsdaFdcJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -232,14 +236,6 @@ func wave2cEconParseFloat(v any) (float64, bool) {
 	return f, true
 }
 
-func wave2cEconFormatInt(v any) string {
-	f, ok := wave2cEconParseFloat(v)
-	if !ok {
-		return ""
-	}
-	return strconv.FormatInt(int64(math.Round(f)), 10)
-}
-
 func wave2cEconNormalizeDate(raw string) string {
 	s := SanitizeSchemaPlainField(raw, 64)
 	if s == "" {
@@ -263,136 +259,6 @@ func wave2cEconNormalizeDate(raw string) string {
 		}
 	}
 	return ""
-}
-
-func wave2cEconExtractQueryParam(rawURL string, keys ...string) string {
-	u, err := url.Parse(strings.TrimSpace(rawURL))
-	if err != nil {
-		return ""
-	}
-	q := u.Query()
-	for _, k := range keys {
-		if val := SanitizeSchemaPlainField(q.Get(k), 160); val != "" {
-			return val
-		}
-	}
-	return ""
-}
-
-// ── #88 BLS JSON Formatter ────────────────────────────────────────────────────────────────────────
-
-func wave2cEconFormatBlsJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
-		return nil, false
-	}
-	status := strings.TrimSpace(jsonScalarToString(obj["status"]))
-	if !strings.EqualFold(status, "REQUEST_SUCCEEDED") {
-		return nil, false
-	}
-	resultsObj, okRes := obj["Results"].(map[string]any)
-	if !okRes || resultsObj == nil {
-		return nil, false
-	}
-	seriesArr, okSer := resultsObj["series"].([]any)
-	if !okSer || len(seriesArr) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var seriesIDs []string
-	var catalogBullets []string
-	totalObs := 0
-
-	for _, sItem := range seriesArr {
-		sm, okSM := sItem.(map[string]any)
-		if !okSM {
-			continue
-		}
-		sid := wave2cEconPlain(sm["seriesID"], 64)
-		if sid != "" {
-			seriesIDs = append(seriesIDs, sid)
-		}
-		if cat, okCat := sm["catalog"].(map[string]any); okCat && len(cat) > 0 {
-			sTitle := wave2cEconPlain(cat["series_title"], 200)
-			survey := wave2cEconPlain(cat["survey_name"], 120)
-			area := wave2cEconPlain(cat["area"], 120)
-			if sTitle != "" {
-				catalogBullets = append(catalogBullets, fmt.Sprintf("- **%s**: %s (%s)", sid, sTitle, wave2cEconFirstNonEmpty(area, survey, "BLS")))
-			}
-		}
-		dataArr, _ := sm["data"].([]any)
-		totalObs += len(dataArr)
-		for _, dItem := range dataArr {
-			if len(recs) >= wave2cEconMaxRecords {
-				continue
-			}
-			dm, okDM := dItem.(map[string]any)
-			if !okDM {
-				continue
-			}
-			yr := wave2cEconPlain(dm["year"], 16)
-			per := wave2cEconPlain(dm["period"], 16)
-			perName := wave2cEconPlain(dm["periodName"], 48)
-			val := wave2cEconPlain(dm["value"], 64)
-			latest := wave2cEconPlain(dm["latest"], 16)
-			if yr == "" && val == "" {
-				continue
-			}
-			rec := map[string]any{
-				"source":   "bls",
-				"seriesId": sid,
-				"year":     yr,
-				"period":   per,
-				"value":    val,
-			}
-			if perName != "" {
-				rec["periodName"] = perName
-			}
-			if latest == "true" {
-				rec["latest"] = true
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{sid, yr, wave2cEconFirstNonEmpty(perName, per), val, latest})
-		}
-	}
-
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := "BLS Time Series Data"
-	if len(seriesIDs) == 1 {
-		title = fmt.Sprintf("BLS Series %s", seriesIDs[0])
-	} else if len(seriesIDs) > 1 {
-		title = fmt.Sprintf("BLS Series (%d series)", len(seriesIDs))
-	}
-
-	var blocks []string
-	blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	var bullets []string
-	bullets = append(bullets, "- **Status**: `"+status+"`")
-	if len(seriesIDs) > 0 {
-		bullets = append(bullets, "- **Series**: `"+strings.Join(seriesIDs, "`, `")+"`")
-	}
-	bullets = append(bullets, fmt.Sprintf("- **Observations**: %d returned of %d", len(recs), totalObs))
-	bullets = append(bullets, catalogBullets...)
-	blocks = append(blocks, strings.Join(bullets, "\n"))
-	blocks = append(blocks, "## Observations\n\n"+formatDeclarativeGFMTable([]string{"Series ID", "Year", "Period", "Value", "Latest"}, rows))
-
-	truncated := totalObs > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Records:   recs,
-		Total:     wave2cEconIntPtr(totalObs),
-		Returned:  wave2cEconIntPtr(len(recs)),
-		Truncated: wave2cEconBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── #90 Census JSON Formatter ─────────────────────────────────────────────────────────────────────
@@ -810,210 +676,6 @@ func wave2cEconFormatEiaJSON(parsed any, origURL string) (*DeclarativeFormattedD
 	}
 
 	return nil, false
-}
-
-// ── #92 USDA FoodData Central & NASS QuickStats JSON Formatters ──────────────────────────────────
-
-func wave2cEconFormatUsdaFdcJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	// Root array response (/fdc/v1/foods/list)
-	if arr, isArr := parsed.([]any); isArr {
-		return wave2cEconFormatUsdaFdcList(arr, len(arr), origURL)
-	}
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
-		return nil, false
-	}
-
-	// 1. Search results (/fdc/v1/foods/search)
-	if foodsArr, hasFoods := obj["foods"].([]any); hasFoods {
-		totalHits := len(foodsArr)
-		if th, okTH := wave2cEconParseFloat(obj["totalHits"]); okTH && int(th) > totalHits {
-			totalHits = int(th)
-		}
-		return wave2cEconFormatUsdaFdcList(foodsArr, totalHits, origURL)
-	}
-
-	// 2. Single food (/fdc/v1/food/{fdcId})
-	fdcID := wave2cEconFormatInt(obj["fdcId"])
-	desc := wave2cEconPlain(obj["description"], 240)
-	if fdcID == "" && desc == "" {
-		return nil, false
-	}
-	dataType := wave2cEconPlain(obj["dataType"], 64)
-	brandOwner := wave2cEconFirstNonEmpty(wave2cEconPlain(obj["brandOwner"], 120), wave2cEconPlain(obj["brandName"], 120))
-	pubDate := wave2cEconNormalizeDate(jsonScalarToString(obj["publicationDate"]))
-	serving := ""
-	if ss, okSS := wave2cEconParseFloat(obj["servingSize"]); okSS && ss > 0 {
-		serving = strings.TrimRight(strings.TrimRight(strconv.FormatFloat(ss, 'f', 2, 64), "0"), ".")
-		if su := wave2cEconPlain(obj["servingSizeUnit"], 32); su != "" {
-			serving += " " + su
-		}
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	nutrientsArr, _ := obj["foodNutrients"].([]any)
-	for _, nItem := range nutrientsArr {
-		if len(recs) >= wave2cEconMaxRecords {
-			break
-		}
-		nm, okNM := nItem.(map[string]any)
-		if !okNM {
-			continue
-		}
-		var nName, nUnit string
-		if nested, okNested := nm["nutrient"].(map[string]any); okNested && nested != nil {
-			nName = wave2cEconPlain(nested["name"], 120)
-			nUnit = wave2cEconPlain(nested["unitName"], 32)
-		} else {
-			nName = wave2cEconPlain(nm["nutrientName"], 120)
-			nUnit = wave2cEconPlain(nm["unitName"], 32)
-		}
-		amt := wave2cEconPlain(wave2cEconFirstNonEmpty(jsonScalarToString(nm["amount"]), jsonScalarToString(nm["value"])), 32)
-		if nName == "" {
-			continue
-		}
-		recs = append(recs, map[string]any{
-			"source":   "usda-fdc",
-			"fdcId":    fdcID,
-			"nutrient": nName,
-			"amount":   amt,
-			"unit":     nUnit,
-		})
-		rows = append(rows, []string{nName, amt, nUnit})
-	}
-	if len(recs) == 0 {
-		recs = append(recs, map[string]any{
-			"source":          "usda-fdc",
-			"fdcId":           fdcID,
-			"description":     desc,
-			"dataType":        dataType,
-			"publicationDate": pubDate,
-		})
-	}
-
-	title := wave2cEconFirstNonEmpty(desc, "USDA FoodData Central #"+fdcID)
-	var bullets []string
-	if fdcID != "" {
-		bullets = append(bullets, "- **FDC ID**: `"+fdcID+"`")
-	}
-	if dataType != "" {
-		bullets = append(bullets, "- **Data Type**: "+dataType)
-	}
-	if brandOwner != "" {
-		bullets = append(bullets, "- **Brand**: "+brandOwner)
-	}
-	if pubDate != "" {
-		bullets = append(bullets, "- **Published**: "+pubDate)
-	}
-	if serving != "" {
-		bullets = append(bullets, "- **Serving Size**: "+serving)
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		strings.Join(bullets, "\n"),
-	}
-	if len(rows) > 0 {
-		blocks = append(blocks, "## Nutrients\n\n"+formatDeclarativeGFMTable([]string{"Nutrient", "Amount", "Unit"}, rows))
-	}
-	var links []string
-	if fdcID != "" {
-		links = append(links, "https://fdc.nal.usda.gov/food-details/"+fdcID+"/nutrients")
-	}
-	totalCount := len(nutrientsArr)
-	if totalCount < len(recs) {
-		totalCount = len(recs)
-	}
-	truncated := totalCount > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:         title,
-		PublishedTime: pubDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       recs,
-		Total:         wave2cEconIntPtr(totalCount),
-		Returned:      wave2cEconIntPtr(len(recs)),
-		Truncated:     wave2cEconBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
-
-func wave2cEconFormatUsdaFdcList(foodsArr []any, totalHits int, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if len(foodsArr) == 0 {
-		return nil, false
-	}
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seen := make(map[string]bool)
-	for _, item := range foodsArr {
-		if len(recs) >= wave2cEconMaxRecords {
-			break
-		}
-		m, okM := item.(map[string]any)
-		if !okM {
-			continue
-		}
-		fid := wave2cEconFormatInt(m["fdcId"])
-		desc := wave2cEconPlain(m["description"], 200)
-		dt := wave2cEconPlain(m["dataType"], 64)
-		brand := wave2cEconFirstNonEmpty(wave2cEconPlain(m["brandOwner"], 100), wave2cEconPlain(m["brandName"], 100))
-		pub := wave2cEconNormalizeDate(jsonScalarToString(m["publicationDate"]))
-		if fid == "" && desc == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source":      "usda-fdc",
-			"fdcId":       fid,
-			"description": desc,
-			"dataType":    dt,
-		}
-		if brand != "" {
-			rec["brand"] = brand
-		}
-		if pub != "" {
-			rec["publicationDate"] = pub
-		}
-		if fid != "" {
-			u := "https://fdc.nal.usda.gov/food-details/" + fid + "/nutrients"
-			rec["url"] = u
-			if !seen[u] {
-				seen[u] = true
-				links = append(links, u)
-			}
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{fid, desc, dt, brand, pub})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	title := "USDA FoodData Central Search"
-	if q := wave2cEconExtractQueryParam(origURL, "query", "q"); q != "" {
-		title = "USDA FoodData Central: " + q
-	}
-	blocks := []string{
-		"# " + escapeDeclMarkdownBrackets(title),
-		fmt.Sprintf("- **Returned**: %d of %d foods", len(recs), totalHits),
-		"## Foods\n\n" + formatDeclarativeGFMTable([]string{"FDC ID", "Description", "Data Type", "Brand", "Published"}, rows),
-	}
-	truncated := totalHits > len(recs)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  strings.Join(blocks, "\n\n"),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2cEconIntPtr(totalHits),
-		Returned:  wave2cEconIntPtr(len(recs)),
-		Truncated: wave2cEconBoolPtr(truncated),
-	}
-	if truncated {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── Category K HTML Fallback Extractors & Negative Guards ─────────────────────────────────────────

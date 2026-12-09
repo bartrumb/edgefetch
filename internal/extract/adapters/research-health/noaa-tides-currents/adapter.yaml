@@ -11,6 +11,300 @@ exampleUrls:
   - https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?date=latest&station=8518750&product=water_level&datum=MLLW&time_zone=gmt&units=english&format=json
   - https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/8518750.json
   - https://tidesandcurrents.noaa.gov/stationhome.html?id=8518750
+
+# Was legacy/noaa_tides_json across all 3 twin routes (DSL v2 batch 30 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+
+  variants:
+    # 1. Metadata API (`/mdapi/prod/webapi/stations/{id}.json` -> `len(stations) > 0`)
+    - when:
+        condition: { field: stations, fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        collections:
+          objs: { arrayPath: stations }
+          validStations:
+            arrayPath: stations
+            filter:
+              any:
+                - { field: id, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+                - { field: name, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+            limit: 2
+        vars:
+          rawLen: { lenOf: stations, pathTypes: [ array ] }
+          validCnt: { lenOf: validStations, pathTypes: [ array ] }
+          isSingle: { template: "1", whenVars: [ validCnt ], steps: [ { op: when, when: { var: validCnt, op: equals, value: "1" } } ] }
+          s0Name: { paths: [ validStations.0.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 160 } ] }
+          s0Id: { paths: [ validStations.0.id ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isSingle, op: exists } }, { op: plainField, maxChars: 32 } ] }
+          singleTitle: { template: "NOAA Station {s0Name} ({s0Id})", whenVars: [ isSingle, s0Name ] }
+        emit:
+          titleTemplate: "{singleTitle}"
+          titleWhenVar: singleTitle
+          titleFallbackTemplate: "NOAA CO-OPS Tide & Current Stations"
+          bullets:
+            - { label: Stations, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Stations
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              collectLinkVars: [ stUrl ]
+              itemVars:
+                sid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                rowOk: { coalesceVars: [ sid, name ] }
+                state: { paths: [ state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                shef: { paths: [ shefcode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                sidQ: { coalesceVars: [ sid ], steps: [ { op: urlEncode, mode: query } ] }
+                stUrl: { template: "https://tidesandcurrents.noaa.gov/stationhome.html?id={sidQ}", whenVars: [ sid ] }
+                latOk:
+                  paths: [ lat ]
+                  pathTypes: [ number, string ]
+                  steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ]
+                lonOk:
+                  paths: [ lng ]
+                  pathTypes: [ number, string ]
+                  steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ]
+                lat4:
+                  template: "{latOk}"
+                  whenVars: [ latOk, lonOk ]
+                  steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
+                lon4:
+                  template: "{lonOk}"
+                  whenVars: [ latOk, lonOk ]
+                  steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
+                coordStr: { template: "{lat4}, {lon4}", whenVars: [ lat4, lon4 ] }
+                latRec: { template: "{latOk}", whenVars: [ lat4, lon4 ] }
+                lonRec: { template: "{lonOk}", whenVars: [ lat4, lon4 ] }
+              columns:
+                - { header: ID, template: "{sid}" }
+                - { header: Station, template: "{name}" }
+                - { header: State, template: "{state}" }
+                - { header: Coordinates, template: "{coordStr}" }
+                - { header: SHEF, template: "{shef}" }
+              recordFields:
+                source: noaa-tides-currents
+                kind: station
+                stationId: "{sid}"
+                name: "{name}"
+                state: "{state}"
+                shefcode: "{shef}"
+                lat: "{latRec}"
+                lon: "{lonRec}"
+              recordTypes:
+                lat: { type: number }
+                lon: { type: number }
+          pagination:
+            totalVar: rawLen
+            cursorMode: offset
+
+    # 2a. DataGetter Water Levels (`len(data) > 0`)
+    - when:
+        condition: { field: data, fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        collections:
+          objs: { arrayPath: data }
+        vars:
+          rawLen: { lenOf: data, pathTypes: [ array ] }
+          hasMeta: { lenOf: metadata, pathTypes: [ object ] }
+          stationID: { paths: [ metadata.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          stationIDCode: { template: "`{stationID}`", safeMarkdownTpl: true, whenVars: [ stationID ], markdownFormatted: true }
+          stationIDQ: { coalesceVars: [ stationID ], steps: [ { op: urlEncode, mode: query } ] }
+          stUrl: { template: "https://tidesandcurrents.noaa.gov/stationhome.html?id={stationIDQ}", whenVars: [ stationID ] }
+          stationName: { paths: [ metadata.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          mLatOk:
+            paths: [ metadata.lat ]
+            pathTypes: [ number, string ]
+            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ]
+          mLonOk:
+            paths: [ metadata.lon ]
+            pathTypes: [ number, string ]
+            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ]
+          mLat4:
+            template: "{mLatOk}"
+            whenVars: [ mLatOk, mLonOk ]
+            steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
+          mLon4:
+            template: "{mLonOk}"
+            whenVars: [ mLatOk, mLonOk ]
+            steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
+          coordStr: { template: "{mLat4}, {mLon4}", whenVars: [ mLat4, mLon4 ] }
+          hasBothMeta: { template: "1", whenVars: [ stationName, stationID ] }
+        emit:
+          titleTemplate: "NOAA CO-OPS Water Levels — {stationName} ({stationID})"
+          titleWhenVar: hasBothMeta
+          titleFallbackTemplate: "NOAA CO-OPS Water Levels"
+          bullets:
+            - { label: Station ID, template: "{stationIDCode}", whenVar: stationIDCode }
+            - { label: Station Name, template: "{stationName}", whenVar: stationName }
+            - { label: Coordinates, template: "{coordStr}", whenVar: coordStr }
+            - { label: Readings, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Observations
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              itemVars:
+                tRaw64: { paths: [ t ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                tRaw32: { paths: [ t ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                tHasIso:
+                  coalesceVars: [ tRaw64 ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                tCalOk:
+                  coalesceVars: [ tRaw64 ]
+                  steps: [ { op: when, when: { var: tHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                tIso: { template: "{tRaw64}", whenVars: [ tHasIso, tCalOk ] }
+                tUs:
+                  coalesceVars: [ tRaw64 ]
+                  steps: [ { op: when, when: { var: tHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                ts: { coalesceVars: [ tIso, tUs, tRaw32 ] }
+                valStr: { paths: [ v ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                rowOk: { template: "1", whenVars: [ ts, valStr ] }
+                valNumRaw: { paths: [ v ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
+                valNumChk: { coalesceVars: [ valNumRaw ], steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: "" } } ] }
+                valNum: { template: "{valNumRaw}", whenVars: [ valNumChk ] }
+                ty1: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                ty2: { paths: [ s ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                sigmaOrType: { coalesceVars: [ ty1, ty2 ] }
+                qual: { paths: [ q ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+              columns:
+                - { header: Time, template: "{ts}" }
+                - { header: Value, template: "{valStr}" }
+                - { header: Sigma, template: "{sigmaOrType}" }
+                - { header: Quality, template: "{qual}" }
+              recordFields:
+                source: noaa-tides-currents
+                time: "{ts}"
+                value: "{valStr}"
+                numericValue: "{valNum}"
+                stationId: "{stationID}"
+                sigma: "{sigmaOrType}"
+                quality: "{qual}"
+              recordTypes:
+                numericValue: { type: number }
+          linksVars: [ stUrl ]
+          pagination:
+            totalVar: rawLen
+            cursorMode: offset
+
+    # 2b. DataGetter Tide Predictions (`len(predictions) > 0` when `len(data) == 0`)
+    - when:
+        condition: { field: predictions, fieldTypes: [ array ], op: lenGte, num: 1 }
+      extract:
+        collections:
+          objs: { arrayPath: predictions }
+        vars:
+          rawLen: { lenOf: predictions, pathTypes: [ array ] }
+          hasMeta: { lenOf: metadata, pathTypes: [ object ] }
+          stationID: { paths: [ metadata.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          stationIDCode: { template: "`{stationID}`", safeMarkdownTpl: true, whenVars: [ stationID ], markdownFormatted: true }
+          stationIDQ: { coalesceVars: [ stationID ], steps: [ { op: urlEncode, mode: query } ] }
+          stUrl: { template: "https://tidesandcurrents.noaa.gov/stationhome.html?id={stationIDQ}", whenVars: [ stationID ] }
+          stationName: { paths: [ metadata.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          mLatOk:
+            paths: [ metadata.lat ]
+            pathTypes: [ number, string ]
+            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -90 }, { op: lte, num: 90 } ] } } ]
+          mLonOk:
+            paths: [ metadata.lon ]
+            pathTypes: [ number, string ]
+            steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: -180 }, { op: lte, num: 180 } ] } } ]
+          mLat4:
+            template: "{mLatOk}"
+            whenVars: [ mLatOk, mLonOk ]
+            steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
+          mLon4:
+            template: "{mLonOk}"
+            whenVars: [ mLatOk, mLonOk ]
+            steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ]
+          coordStr: { template: "{mLat4}, {mLon4}", whenVars: [ mLat4, mLon4 ] }
+          hasBothMeta: { template: "1", whenVars: [ stationName, stationID ] }
+        emit:
+          titleTemplate: "NOAA CO-OPS Tide Predictions — {stationName} ({stationID})"
+          titleWhenVar: hasBothMeta
+          titleFallbackTemplate: "NOAA CO-OPS Tide Predictions"
+          bullets:
+            - { label: Station ID, template: "{stationIDCode}", whenVar: stationIDCode }
+            - { label: Station Name, template: "{stationName}", whenVar: stationName }
+            - { label: Coordinates, template: "{coordStr}", whenVar: coordStr }
+            - { label: Readings, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Observations
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              itemVars:
+                tRaw64: { paths: [ t ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                tRaw32: { paths: [ t ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                tHasIso:
+                  coalesceVars: [ tRaw64 ]
+                  steps: [ { op: when, when: { op: matches, value: '^(?:\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?$)' }, then: "1", else: "" } ]
+                tCalOk:
+                  coalesceVars: [ tRaw64 ]
+                  steps: [ { op: when, when: { var: tHasIso, op: exists } }, { op: regex, mode: capture, pattern: '^(\d{4}-\d{2}-\d{2})', group: 1 }, { op: formatDate, date: { inputLayouts: [ "2006-01-02" ], output: "2006-01-02", onInvalid: empty } } ]
+                tIso: { template: "{tRaw64}", whenVars: [ tHasIso, tCalOk ] }
+                tUs:
+                  coalesceVars: [ tRaw64 ]
+                  steps: [ { op: when, when: { var: tHasIso, not: true, op: exists } }, { op: when, when: { op: matches, value: '^\d{1,2}/\d{1,2}/\d{4}$' } }, { op: formatDate, date: { layouts: [ mdy ], min: "1700-01-01", max: "2100-12-31", output: isoDate, onInvalid: empty } } ]
+                ts: { coalesceVars: [ tIso, tUs, tRaw32 ] }
+                valStr: { paths: [ v ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                rowOk: { template: "1", whenVars: [ ts, valStr ] }
+                valNumRaw: { paths: [ v ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
+                valNumChk: { coalesceVars: [ valNumRaw ], steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: "" } } ] }
+                valNum: { template: "{valNumRaw}", whenVars: [ valNumChk ] }
+                ty1: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                ty2: { paths: [ s ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                sigmaOrType: { coalesceVars: [ ty1, ty2 ] }
+                qual: { paths: [ q ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+              columns:
+                - { header: Time, template: "{ts}" }
+                - { header: Value, template: "{valStr}" }
+                - { header: Type, template: "{sigmaOrType}" }
+                - { header: Quality, template: "{qual}" }
+              recordFields:
+                source: noaa-tides-currents
+                time: "{ts}"
+                value: "{valStr}"
+                numericValue: "{valNum}"
+                stationId: "{stationID}"
+                tideType: "{sigmaOrType}"
+                quality: "{qual}"
+              recordTypes:
+                numericValue: { type: number }
+          linksVars: [ stUrl ]
+          pagination:
+            totalVar: rawLen
+            cursorMode: offset
+
 routes:
   - match:
       hosts:
@@ -24,8 +318,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/noaa_tides_json
-    justification: "Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes."
   - match:
       hosts:
         - api.tidesandcurrents.noaa.gov
@@ -35,8 +327,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/noaa_tides_json
-    justification: "Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes."
   - match:
       hosts:
         - tidesandcurrents.noaa.gov
@@ -53,8 +343,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/noaa_tides_json
-    justification: "Held on Go: multi-product NOAA CO-OPS water-level/predictions formatter with unfixtured secondary/HTML routes."
 htmlRoutes:
   - id: noaa-tides-currents
     match:

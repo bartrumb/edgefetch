@@ -1,0 +1,13 @@
+{
+  "adapterId": "noaa-tides-currents",
+  "mode": "twin",
+  "inputUrl": "https://tidesandcurrents.noaa.gov/stationhome.html?id=9414290",
+  "expectedFetchUrl": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/9414290.json",
+  "mockPayload": "{\"count\":2,\"stations\":[{\"id\":\"9414290\",\"name\":\"San Francisco\",\"state\":\"CA\",\"lat\":37.8063,\"lng\":-122.4659,\"shefcode\":\"SFOC1\"},{\"id\":\"9414750\",\"name\":\"Alameda\",\"state\":\"CA\",\"lat\":37.7717,\"lng\":-122.2983,\"shefcode\":\"ALAC1\"}]}",
+  "expectTitleIncludes": "NOAA CO-OPS Tide & Current Stations",
+  "expectMarkdownIncludes": [
+    "9414290",
+    "San Francisco",
+    "Alameda"
+  ]
+}

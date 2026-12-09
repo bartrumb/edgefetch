@@ -1,0 +1,12 @@
+{
+  "adapterId": "usda-nass-fdc",
+  "mode": "twin",
+  "inputUrl": "https://api.nal.usda.gov/fdc/v1/foods/list?pageSize=2",
+  "expectedFetchUrl": "https://api.nal.usda.gov/fdc/v1/foods/list?pageSize=2",
+  "mockPayload": "[{\"fdcId\":167512,\"description\":\"Pillsbury Golden Layer Buttermilk Biscuits\",\"dataType\":\"SR Legacy\",\"publicationDate\":\"2019-04-01\"},{\"fdcId\":173410,\"description\":\"Butter, salted\",\"dataType\":\"Foundation\",\"publicationDate\":\"2020-10-30\"}]",
+  "expectTitleIncludes": "USDA FoodData Central Search",
+  "expectMarkdownIncludes": [
+    "167512",
+    "Butter, salted"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "adapterId": "hud-fhfa",
+  "mode": "twin",
+  "inputUrl": "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_master.json",
+  "expectedFetchUrl": "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_master.json",
+  "mockPayload": "{\"data\":[{\"hpi_type\":\"traditional\",\"hpi_flavor\":\"purchase-only\",\"frequency\":\"quarterly\",\"place_name\":\"Pacific Division\",\"place_id\":\"DV_PAC\",\"yr\":2026,\"period\":1,\"index_nsa\":438.25,\"index_sa\":441.1},{\"hpi_type\":\"traditional\",\"hpi_flavor\":\"all-transactions\",\"frequency\":\"quarterly\",\"place_name\":\"California\",\"place_id\":\"CA\",\"yr\":2026,\"period\":1,\"index_nsa\":412.85}]}",
+  "expectTitleIncludes": "FHFA House Price Index (2 of 2)",
+  "expectMarkdownIncludes": [
+    "Pacific Division",
+    "DV_PAC",
+    "438.25",
+    "441.10"
+  ]
+}

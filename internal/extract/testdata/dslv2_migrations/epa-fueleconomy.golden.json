@@ -1,0 +1,97 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "2019 Nissan Leaf (62 kW-hr battery pack) (EPA #41276)",
+      "markdown": "# 2019 Nissan Leaf (62 kW-hr battery pack) (EPA #41276)\n\n- **Vehicle ID**: `41276`\n- **Year**: 2019\n- **Make / Model**: Nissan Leaf (62 kW-hr battery pack)\n- **Class**: Midsize Cars\n- **Fuel Type**: Electricity\n- **Drivetrain**: Front-Wheel Drive\n- **City MPG/MPGe**: 118\n- **Highway MPG/MPGe**: 97\n- **Combined MPG/MPGe**: 108\n- **Range**: 226 mi\n- **Tailpipe CO2**: 0 g/mi",
+      "links": [
+        "https://www.fueleconomy.gov/feg/Find.do?action=sbs\u0026id=41276"
+      ],
+      "records": [
+        {
+          "cityMpg": 118,
+          "co2GramsPerMile": 0,
+          "combinedMpg": 108,
+          "drive": "Front-Wheel Drive",
+          "fuelType": "Electricity",
+          "highwayMpg": 97,
+          "id": "41276",
+          "make": "Nissan",
+          "model": "Leaf (62 kW-hr battery pack)",
+          "rangeMiles": 226,
+          "source": "epa-fueleconomy",
+          "vehicleClass": "Midsize Cars",
+          "year": 2019
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "menu-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EPA Fuel Economy Menu Options",
+      "markdown": "# EPA Fuel Economy Menu Options\n\n| Option | Value |\n| --- | --- |\n| Ford | Ford |\n| Toyota | Toyota |",
+      "records": [
+        {
+          "source": "epa-fueleconomy",
+          "text": "Ford",
+          "value": "Ford"
+        },
+        {
+          "source": "epa-fueleconomy",
+          "text": "Toyota",
+          "value": "Toyota"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "menu-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EPA Fuel Economy Menu Options",
+      "markdown": "# EPA Fuel Economy Menu Options\n\n| Option | Value |\n| --- | --- |\n| Auto (A1), Electricity | 47192 |",
+      "records": [
+        {
+          "source": "epa-fueleconomy",
+          "text": "Auto (A1), Electricity",
+          "value": "47192"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

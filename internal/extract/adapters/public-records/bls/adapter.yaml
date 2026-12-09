@@ -15,6 +15,179 @@ exampleUrls:
   - "https://www.bls.gov/cpi/"
   - "https://www.bls.gov/ooh/"
 
+# Was legacy/bls_json across both twin routes (DSL v2 batch 30 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  source: { kind: json }
+  guard:
+    rejectWhen:
+      - any:
+          - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+          - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - any:
+          - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+          - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - any:
+          - { field: error_code, op: gte, num: 400 }
+          - { field: statusCode, op: gte, num: 400 }
+          - { field: status_code, op: gte, num: 400 }
+          - { field: HTTP_status_code, op: gte, num: 400 }
+          - { field: status-code, op: gte, num: 400 }
+          - { field: status, op: gte, num: 400 }
+          - { field: code, op: gte, num: 400 }
+      - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+      - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+    requireWhen:
+      - { field: status, fieldTypes: [ string, number, bool ], op: equals, value: REQUEST_SUCCEEDED, ignoreCase: true }
+      - { field: Results, fieldTypes: [ object ], op: lenGte, num: 1 }
+      - { field: Results.series, fieldTypes: [ array ], op: lenGte, num: 1 }
+  collections:
+    seriesObjs:
+      arrayPath: Results.series
+    obsRows:
+      arrayPath: Results.series
+      unnest:
+        - childPath: data
+          parentFields: { _seriesID: seriesID }
+  vars:
+    statusTrim:
+      paths: [ status ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: trim } ]
+    statusCode: { template: "`{statusTrim}`", safeMarkdownTpl: true, whenVars: [ statusTrim ], markdownFormatted: true }
+    seriesIdsCode:
+      paths: [ seriesObjs ]
+      pathTypes: [ array ]
+      each:
+        paths: [ seriesID ]
+        pathTypes: [ string, number, bool ]
+        steps: [ { op: plainField, maxChars: 64 } ]
+      itemWrap: "`"
+      join: ", "
+      markdownFormatted: true
+    seriesIdCount:
+      paths: [ seriesObjs ]
+      pathTypes: [ array ]
+      each:
+        paths: [ seriesID ]
+        pathTypes: [ string, number, bool ]
+        steps: [ { op: plainField, maxChars: 64 } ]
+      join: "\n"
+      steps:
+        - { op: when, when: { op: truthy } }
+        - { op: split, sep: "\n" }
+        - { op: count }
+    isSingleSeries: { template: "1", whenVars: [ seriesIdCount ], steps: [ { op: when, when: { var: seriesIdCount, op: equals, value: "1" } } ] }
+    isMultiSeries: { template: "1", whenVars: [ seriesIdCount ], steps: [ { op: when, when: { var: seriesIdCount, op: gt, num: 1 } } ] }
+    firstSeriesId:
+      paths: [ seriesObjs ]
+      pathTypes: [ array ]
+      each:
+        paths: [ seriesID ]
+        pathTypes: [ string, number, bool ]
+        steps: [ { op: plainField, maxChars: 64 } ]
+      limit: 1
+      join: ""
+    tSingle: { template: "BLS Series {firstSeriesId}", whenVars: [ isSingleSeries, firstSeriesId ] }
+    tMulti: { template: "BLS Series ({seriesIdCount} series)", whenVars: [ isMultiSeries ] }
+    tDef: { literal: "BLS Time Series Data" }
+    docTitle: { coalesceVars: [ tSingle, tMulti, tDef ] }
+    totalObs:
+      paths: [ seriesObjs ]
+      pathTypes: [ array ]
+      eachVars:
+        dLen: { lenOf: data, pathTypes: [ array ] }
+        z: { literal: "0" }
+      each:
+        coalesceVars: [ dLen, z ]
+      join: ","
+      steps:
+        - { op: split, sep: "," }
+        - { op: sum }
+        - { op: toInt, mode: truncate }
+    catalogBullets:
+      paths: [ seriesObjs ]
+      pathTypes: [ array ]
+      eachVars:
+        hasCat: { lenOf: catalog, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+        sid: { paths: [ seriesID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+        sTitle: { paths: [ catalog.series_title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCat, op: exists } }, { op: plainField, maxChars: 200 } ] }
+        survey: { paths: [ catalog.survey_name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCat, op: exists } }, { op: plainField, maxChars: 120 } ] }
+        area: { paths: [ catalog.area ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCat, op: exists } }, { op: plainField, maxChars: 120 } ] }
+        blsLit: { literal: "BLS" }
+        loc: { coalesceVars: [ area, survey, blsLit ] }
+      each:
+        template: "**{sid}**: {sTitle} ({loc})"
+        whenVars: [ sTitle ]
+        safeMarkdownTpl: true
+      join: "\n- "
+      markdownFormatted: true
+  emit:
+    titleTemplate: "{docTitle}"
+    bullets:
+      - { label: Status, template: "{statusCode}", whenVar: statusCode }
+      - { label: Series, template: "{seriesIdsCode}", whenVar: seriesIdsCode }
+      - { label: Observations, template: "{_returned} returned of {_total}" }
+      - { template: "{catalogBullets}", whenVar: catalogBullets }
+    sections:
+      - heading: Observations
+        arrayPath: obsRows
+        limit: 25
+        limitAfterRequire: true
+        requireItemVar: rowOk
+        failIfEmptyRows: true
+        keepEmptyRecordFields: true
+        itemVars:
+          sid: { paths: [ _seriesID ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          yr: { paths: [ year ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          per: { paths: [ period ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          perName: { paths: [ periodName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          perCell: { coalesceVars: [ perName, per ] }
+          val: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          latest: { paths: [ latest ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          latestTrue:
+            coalesceVars: [ latest ]
+            steps: [ { op: when, when: { op: equals, value: "true" }, then: "true", else: "" } ]
+          rowOk: { coalesceVars: [ yr, val ] }
+        columns:
+          - { header: Series ID, template: "{sid}" }
+          - { header: Year, template: "{yr}" }
+          - { header: Period, template: "{perCell}" }
+          - { header: Value, template: "{val}" }
+          - { header: Latest, template: "{latest}" }
+        recordFields:
+          source: bls
+          seriesId: "{sid}"
+          year: "{yr}"
+          period: "{per}"
+          value: "{val}"
+          periodName: "{perName}"
+          latest: "{latestTrue}"
+        recordTypes:
+          periodName: { type: string, omitEmpty: true }
+          latest: { type: bool, omitEmpty: true }
+    pagination:
+      totalVar: totalObs
+      cursorMode: offset
+
 routes:
   - match:
       hosts:
@@ -27,8 +200,6 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: pub
-    uses: legacy/bls_json
-    justification: "Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads."
 
   - match:
       hosts:
@@ -41,8 +212,6 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    uses: legacy/bls_json
-    justification: "Performs multi-series chronological sorting, period-name synthesis, and footnote joining across POST/GET BLS v2 timeseries payloads."
 
 htmlRoutes:
   - id: bls

@@ -12,6 +12,206 @@ exampleUrls:
   - "https://www.fueleconomy.gov/ws/rest/vehicle/41276"
   - "https://www.fueleconomy.gov/ws/rest/vehicle/menu/make?year=2024"
 
+# Was legacy/fueleconomy_json (DSL v2 batch 30 — adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - any:
+            - { field: Errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: Errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+        - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
+        - { field: code, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:not_found|unauthorized)\s*$' }
+
+  variants:
+    # 1. `/ws/rest/vehicle/menu/...` (`menuItem` non-nil -> blocks fallthrough; NOTE: no NextCursor set in Go!)
+    - when:
+        condition: { field: menuItem, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+      extract:
+        collections:
+          items:
+            arrayPath: menuItem
+            asArray: true
+        vars:
+          arrLen: { lenOf: menuItem, pathTypes: [ array ] }
+          objOne: { literal: "1", steps: [ { op: when, when: { field: menuItem, fieldTypes: [ object ], op: lenGte, num: 0 } } ] }
+          rawLen: { coalesceVars: [ arrLen, objOne ] }
+        guard:
+          requireVars: [ rawLen ]
+        emit:
+          titleTemplate: "EPA Fuel Economy Menu Options"
+          sections:
+            - arrayPath: items
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              keepEmptyRecordFields: true
+              itemVars:
+                txt: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                val: { paths: [ value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                rowOk: { coalesceVars: [ txt, val ] }
+              columns:
+                - { header: Option, template: "{txt}" }
+                - { header: Value, template: "{val}" }
+              recordFields:
+                source: epa-fueleconomy
+                text: "{txt}"
+                value: "{val}"
+          pagination:
+            totalVar: rawLen
+
+  # 2. `/ws/rest/vehicle/{id}`
+  fallback:
+    guard:
+      requireWhen:
+        - { field: menuItem, fieldTypes: [ string, number, bool, array, object ], not: true, op: lenGte, num: 0 }
+      requireVars: [ vehId, makeStr, modelStr ]
+    vars:
+      oneLit: { literal: "1" }
+      vehId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+      vehIdCode: { template: "`{vehId}`", safeMarkdownTpl: true, whenVars: [ vehId ], markdownFormatted: true }
+      vehIdQ: { coalesceVars: [ vehId ], steps: [ { op: urlEncode, mode: query } ] }
+      fegUrl: { template: "https://www.fueleconomy.gov/feg/Find.do?action=sbs&id={vehIdQ}", whenVars: [ vehIdQ ] }
+      makeStr: { paths: [ make ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+      modelStr: { paths: [ model ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+      yr:
+        paths: [ year ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: trim }
+          - { op: trimPrefix, prefix: "$" }
+          - { op: replaceLiteral, from: ",", to: "" }
+          - { op: math, fn: round, args: [ "." ], decimals: 0 }
+          - { op: when, when: { all: [ { op: gte, num: 1950 }, { op: lte, num: 2030 } ] } }
+      vclass: { paths: [ VClass ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+      fuel: { paths: [ fuelType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+      drive: { paths: [ drive ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+      trany: { paths: [ trany ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+      cityMpg:
+        paths: [ city08 ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: trim }
+          - { op: trimPrefix, prefix: "$" }
+          - { op: replaceLiteral, from: ",", to: "" }
+          - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 300 } ] } }
+          - { op: math, fn: round, args: [ "." ], decimals: 0 }
+      hwyMpg:
+        paths: [ highway08 ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: trim }
+          - { op: trimPrefix, prefix: "$" }
+          - { op: replaceLiteral, from: ",", to: "" }
+          - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 300 } ] } }
+          - { op: math, fn: round, args: [ "." ], decimals: 0 }
+      combMpg:
+        paths: [ comb08 ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: trim }
+          - { op: trimPrefix, prefix: "$" }
+          - { op: replaceLiteral, from: ",", to: "" }
+          - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 300 } ] } }
+          - { op: math, fn: round, args: [ "." ], decimals: 0 }
+      rangeMi:
+        paths: [ range ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: trim }
+          - { op: trimPrefix, prefix: "$" }
+          - { op: replaceLiteral, from: ",", to: "" }
+          - { op: when, when: { all: [ { op: gt, num: 0 }, { op: lte, num: 2000 } ] } }
+          - { op: math, fn: round, args: [ "." ], decimals: 0 }
+      co2Gpm:
+        paths: [ co2 ]
+        pathTypes: [ number, string ]
+        steps:
+          - { op: trim }
+          - { op: trimPrefix, prefix: "$" }
+          - { op: replaceLiteral, from: ",", to: "" }
+          - { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 2000 } ] } }
+          - { op: math, fn: round, args: [ "." ], decimals: 0 }
+    emit:
+      titleTemplate: "{yr} {makeStr} {modelStr} (EPA #{vehId})"
+      titleWhenVar: yr
+      titleFallbackTemplate: "{makeStr} {modelStr} (EPA #{vehId})"
+      bullets:
+        - { label: Vehicle ID, template: "{vehIdCode}", whenVar: vehIdCode }
+        - { label: Year, template: "{yr}", whenVar: yr }
+        - { label: "Make / Model", template: "{makeStr} {modelStr}" }
+        - { label: Class, template: "{vclass}", whenVar: vclass }
+        - { label: Fuel Type, template: "{fuel}", whenVar: fuel }
+        - { label: Drivetrain, template: "{drive}", whenVar: drive }
+        - { label: Transmission, template: "{trany}", whenVar: trany }
+        - { label: "City MPG/MPGe", template: "{cityMpg}", whenVar: cityMpg }
+        - { label: "Highway MPG/MPGe", template: "{hwyMpg}", whenVar: hwyMpg }
+        - { label: "Combined MPG/MPGe", template: "{combMpg}", whenVar: combMpg }
+        - { label: Range, template: "{rangeMi} mi", whenVar: rangeMi }
+        - { label: Tailpipe CO2, template: "{co2Gpm} g/mi", whenVar: co2Gpm }
+      linksVars: [ fegUrl ]
+      recordFields:
+        source: epa-fueleconomy
+        id: "{vehId}"
+        make: "{makeStr}"
+        model: "{modelStr}"
+        year: "{yr}"
+        vehicleClass: "{vclass}"
+        fuelType: "{fuel}"
+        drive: "{drive}"
+        transmission: "{trany}"
+        cityMpg: "{cityMpg}"
+        highwayMpg: "{hwyMpg}"
+        combinedMpg: "{combMpg}"
+        rangeMiles: "{rangeMi}"
+        co2GramsPerMile: "{co2Gpm}"
+      recordTypes:
+        year: { type: int }
+        cityMpg: { type: int }
+        highwayMpg: { type: int }
+        combinedMpg: { type: int }
+        rangeMiles: { type: int }
+        co2GramsPerMile: { type: int }
+      pagination:
+        totalVar: oneLit
+        returnedVar: oneLit
+
 routes:
   - match:
       pathPrefix: /ws/rest/
@@ -20,5 +220,3 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/fueleconomy_json
-    justification: "Emits typed numeric MPG, cylinder, displacement, and fuel-cost fields (comb08, city08, highway08) in wave2cHTFormatFuelEconomyJSON."

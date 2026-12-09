@@ -242,6 +242,14 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/google-places",
 	"commerce-social/foursquare-places",
 	"commerce-social/yelp-fusion",
+	// Batch 30: Wave 2D & Wave 2C JSON twins (ticketmaster_json, hud_user_json, fhfa_hpi_json, mlb_statsapi_json,
+	// bls_json, usda_fdc_json, rxnorm_json, fueleconomy_json, noaa_tides_json, nps_json; bls, usda-nass-fdc,
+	// noaa-tides-currents and nps are already listed above).
+	"commerce-social/ticketmaster-discovery",
+	"public-records/hud-fhfa",
+	"commerce-social/mlb-statsapi",
+	"research-health/rxnorm-rxnav",
+	"public-records/epa-fueleconomy",
 	// Batch 31: Wave 2C & Wave 3 JSON twins (epa_envirofacts_json, fema_openfema_json, ridb_json,
 	// usfs_blm_trails_json, nasa_apis_json, vendor_csaf_json, tvmaze_json, youtube_data_api_json,
 	// tumblr_api_json, beehiiv_api_json; zero new primitives, 9 adapters -> 100% pure-data).

@@ -1,0 +1,150 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EdgeFetch CLI",
+      "description": "Fast web extraction for AI agents",
+      "publishedTime": "2026-11-28T08:00:00Z",
+      "markdown": "# EdgeFetch CLI\n\n- **Tagline**: Fast web extraction for AI agents\n- **Votes**: 642\n- **Comments**: 48\n- **Launched**: 2026-11-28T08:00:00Z\n- **Makers**: Alex Rivera\n- **Topics**: Developer Tools\n\n## Description\n\nConvert public pages and APIs into clean Markdown and structured records.",
+      "links": [
+        "https://www.producthunt.com/posts/edgefetch-cli",
+        "https://edgefetch.dev/"
+      ],
+      "records": [
+        {
+          "commentsCount": "48",
+          "createdAt": "2026-11-28T08:00:00Z",
+          "description": "Convert public pages and APIs into clean Markdown and structured records.",
+          "id": "482910",
+          "makers": [
+            "Alex Rivera"
+          ],
+          "name": "EdgeFetch CLI",
+          "tagline": "Fast web extraction for AI agents",
+          "topics": [
+            "Developer Tools"
+          ],
+          "url": "https://www.producthunt.com/posts/edgefetch-cli",
+          "votesCount": "642",
+          "website": "https://edgefetch.dev/"
+        }
+      ],
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-invalid-token",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-posts-edges",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-challenge-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "posts-multi-nodes.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Product Hunt Launches",
+      "markdown": "# Product Hunt Launches\n\n| Product | Tagline | Votes | Topics |\n| --- | --- | --- | --- |\n| VectorForge | Sub-millisecond WASM search engine | 640 | Developer Tools, Search |\n| TraceLens | OpenTelemetry flamegraphs in the terminal | 412 | Monitoring |",
+      "links": [
+        "https://www.producthunt.com/posts/vectorforge",
+        "https://vectorforge.example.com/",
+        "https://www.producthunt.com/posts/tracelens"
+      ],
+      "records": [
+        {
+          "commentsCount": "84",
+          "createdAt": "2026-10-12T07:01:00Z",
+          "description": "Embedded vector and lexical search compiled to WebAssembly.",
+          "id": "501",
+          "makers": [
+            "Ada Lin"
+          ],
+          "name": "VectorForge",
+          "tagline": "Sub-millisecond WASM search engine",
+          "topics": [
+            "Developer Tools",
+            "Search"
+          ],
+          "url": "https://www.producthunt.com/posts/vectorforge",
+          "votesCount": "640",
+          "website": "https://vectorforge.example.com/"
+        },
+        {
+          "id": "502",
+          "makers": [
+            "devkai"
+          ],
+          "name": "TraceLens",
+          "tagline": "OpenTelemetry flamegraphs in the terminal",
+          "topics": [
+            "Monitoring"
+          ],
+          "url": "https://www.producthunt.com/posts/tracelens",
+          "votesCount": "412"
+        }
+      ],
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "single-post-direct.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EdgeSchema",
+      "description": "Declarative data extraction specs",
+      "publishedTime": "2026-11-01T08:00:00Z",
+      "markdown": "# EdgeSchema\n\n- **Tagline**: Declarative data extraction specs\n- **Votes**: 528\n- **Comments**: 41\n- **Launched**: 2026-11-01T08:00:00Z\n- **Makers**: Maya Chen\n- **Topics**: APIs\n\n## Description\n\nCompile YAML manifests into deterministic extraction pipelines.",
+      "links": [
+        "https://www.producthunt.com/posts/edgeschema",
+        "https://edgeschema.example.com/"
+      ],
+      "records": [
+        {
+          "commentsCount": "41",
+          "createdAt": "2026-11-01T08:00:00Z",
+          "description": "Compile YAML manifests into deterministic extraction pipelines.",
+          "id": "777",
+          "makers": [
+            "Maya Chen"
+          ],
+          "name": "EdgeSchema",
+          "tagline": "Declarative data extraction specs",
+          "topics": [
+            "APIs"
+          ],
+          "url": "https://www.producthunt.com/posts/edgeschema",
+          "votesCount": "528",
+          "website": "https://edgeschema.example.com/"
+        }
+      ],
+      "returned": 1
+    }
+  }
+]

@@ -1,0 +1,126 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Highly accurate protein structure prediction with AlphaFold",
+      "author": "Author One, Author Two",
+      "publishedTime": "2021-07-15",
+      "markdown": "# Highly accurate protein structure prediction with AlphaFold\n\n- **DOI**: `10.1038/s41586-021-03819-2`\n- **Open Access**: true\n- **OA Status**: hybrid\n- **Authors**: Author One, Author Two\n- **Journal**: Nature\n- **Publisher**: Springer Science and Business Media LLC\n- **Published**: 2021-07-15\n- **Type**: journal-article\n- **Best OA PDF**: https://www.nature.com/articles/s41586-021-03819-2.pdf\n- **Best OA Landing URL**: https://www.nature.com/articles/s41586-021-03819-2\n- **License**: cc-by\n- **Host Type**: publisher\n- **Version**: publishedVersion\n\n## Open Access Locations\n\n| Host Type | Version | License | URL |\n| --- | --- | --- | --- |\n| publisher | publishedVersion | cc-by | https://www.nature.com/articles/s41586-021-03819-2.pdf |",
+      "links": [
+        "https://doi.org/10.1038/s41586-021-03819-2",
+        "https://www.nature.com/articles/s41586-021-03819-2.pdf",
+        "https://www.nature.com/articles/s41586-021-03819-2"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Author One",
+            "Author Two"
+          ],
+          "bestOaPdf": "https://www.nature.com/articles/s41586-021-03819-2.pdf",
+          "bestOaUrl": "https://www.nature.com/articles/s41586-021-03819-2",
+          "doi": "10.1038/s41586-021-03819-2",
+          "isOa": true,
+          "journalName": "Nature",
+          "license": "cc-by",
+          "oaStatus": "hybrid",
+          "publishedDate": "2021-07-15",
+          "source": "unpaywall",
+          "title": "Highly accurate protein structure prediction with AlphaFold"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "doi-oa-locations.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Highly accurate protein structure prediction with AlphaFold",
+      "author": "John Jumper, Demis Hassabis",
+      "publishedTime": "2021-07-15",
+      "markdown": "# Highly accurate protein structure prediction with AlphaFold\n\n- **DOI**: `10.1038/s41586-021-03819-2`\n- **Open Access**: true\n- **OA Status**: gold\n- **Authors**: John Jumper, Demis Hassabis\n- **Journal**: Nature\n- **Publisher**: Springer Science and Business Media LLC\n- **Published**: 2021-07-15\n- **Type**: journal-article\n- **Best OA PDF**: https://www.nature.com/articles/s41586-021-03819-2.pdf\n- **Best OA Landing URL**: https://doi.org/10.1038/s41586-021-03819-2\n- **License**: cc-by\n- **Host Type**: publisher\n- **Version**: publishedVersion\n\n## Open Access Locations\n\n| Host Type | Version | License | URL |\n| --- | --- | --- | --- |\n| publisher | publishedVersion | cc-by | https://www.nature.com/articles/s41586-021-03819-2.pdf |\n| repository | acceptedVersion | - | https://europepmc.org/articles/PMC8371605 |",
+      "links": [
+        "https://doi.org/10.1038/s41586-021-03819-2",
+        "https://www.nature.com/articles/s41586-021-03819-2.pdf"
+      ],
+      "records": [
+        {
+          "authors": [
+            "John Jumper",
+            "Demis Hassabis"
+          ],
+          "bestOaPdf": "https://www.nature.com/articles/s41586-021-03819-2.pdf",
+          "bestOaUrl": "https://doi.org/10.1038/s41586-021-03819-2",
+          "doi": "10.1038/s41586-021-03819-2",
+          "isOa": true,
+          "journalName": "Nature",
+          "license": "cc-by",
+          "oaStatus": "gold",
+          "publishedDate": "2021-07-15",
+          "source": "unpaywall",
+          "title": "Highly accurate protein structure prediction with AlphaFold"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "search-results.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Unpaywall Search Results",
+      "markdown": "# Unpaywall Search Results\n\n| Title | DOI | OA Status | Journal |\n| --- | --- | --- | --- |\n| Highly accurate protein structure prediction with AlphaFold | 10.1038/s41586-021-03819-2 | gold | Nature |\n| Accurate prediction of protein structures and interactions | 10.1126/science.abj8754 | green | Science |",
+      "links": [
+        "https://www.nature.com/articles/s41586-021-03819-2.pdf",
+        "https://doi.org/10.1038/s41586-021-03819-2",
+        "https://doi.org/10.1126/science.abj8754"
+      ],
+      "records": [
+        {
+          "bestOaUrl": "https://www.nature.com/articles/s41586-021-03819-2.pdf",
+          "doi": "10.1038/s41586-021-03819-2",
+          "journal": "Nature",
+          "oaStatus": "gold",
+          "source": "unpaywall",
+          "title": "Highly accurate protein structure prediction with AlphaFold"
+        },
+        {
+          "doi": "10.1126/science.abj8754",
+          "journal": "Science",
+          "oaStatus": "green",
+          "source": "unpaywall",
+          "title": "Accurate prediction of protein structures and interactions"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  }
+]

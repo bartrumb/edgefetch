@@ -28,8 +28,334 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/gs1_us_json
-    justification: "Validates strict GS1 mod-10 GTIN check digits via NormalizeStrictGTIN across heterogeneous brand/packaging payloads."
+    # Was legacy/gs1_us_json (DSL v2 batch 33).
+    dslV2:
+      defaults:
+        source: { kind: json }
+        guard:
+          rejectWhen:
+            - any:
+                - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: error_code, op: gte, num: 400 }
+                - { field: statusCode, op: gte, num: 400 }
+                - { field: status_code, op: gte, num: 400 }
+                - { field: HTTP_status_code, op: gte, num: 400 }
+                - { field: status-code, op: gte, num: 400 }
+                - { field: status, op: gte, num: 400 }
+                - { field: code, op: gte, num: 400 }
+            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            - all:
+                - { field: ".", op: lenLte, num: 4 }
+                - any:
+                    - { field: message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: message, op: contains, value: "access denied", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+            - all:
+                - { field: ".", op: lenLte, num: 4 }
+                - any:
+                    - { field: detail, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: contains, value: "access denied", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+            - all:
+                - { field: ".", op: lenLte, num: 4 }
+                - any:
+                    - { field: Message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "invalid", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "access token", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "rate limit", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "no http resource", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "notauthenticated", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "login required", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "authentication", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "missing", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                    - { field: Message, op: contains, value: "access denied", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+        vars:
+          isRootObj: { literal: "1" }
+          rawLen: { lenOf: rawItems, pathTypes: [ array ], default: "1" }
+          reqP: { template: "{gtin}" }
+          reqQ: { queryParams: [ gtin, GTIN ] }
+          reqGtin:
+            coalesceVars: [ reqP, reqQ ]
+            steps:
+              - { op: trim }
+              - { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" }
+          validTuples:
+            paths: [ rawItems ]
+            pathTypes: [ array ]
+            join: "\n"
+            eachVars:
+              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+              g1: { paths: [ gtin, "gtin[*]" ], pathTypes: [ string, number ], format: raw_scalar, join: "\n", steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?m)^[\t ]+|[\t ]+$', to: "" }, { op: regex, mode: replace, pattern: '(?m)^(?:.{33,}|.*[^0-9 \-\n].*)$', to: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: regex, mode: capture, group: 1, pattern: '(?m)^([0-9]{8}|[0-9]{12,14})$' } ] }
+              g2: { paths: [ gtin14, "gtin14[*]" ], pathTypes: [ string, number ], format: raw_scalar, join: "\n", steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?m)^[\t ]+|[\t ]+$', to: "" }, { op: regex, mode: replace, pattern: '(?m)^(?:.{33,}|.*[^0-9 \-\n].*)$', to: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: regex, mode: capture, group: 1, pattern: '(?m)^([0-9]{8}|[0-9]{12,14})$' } ] }
+              g3: { paths: [ gtin13, "gtin13[*]" ], pathTypes: [ string, number ], format: raw_scalar, join: "\n", steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?m)^[\t ]+|[\t ]+$', to: "" }, { op: regex, mode: replace, pattern: '(?m)^(?:.{33,}|.*[^0-9 \-\n].*)$', to: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: regex, mode: capture, group: 1, pattern: '(?m)^([0-9]{8}|[0-9]{12,14})$' } ] }
+              g4: { paths: [ gtin12, "gtin12[*]" ], pathTypes: [ string, number ], format: raw_scalar, join: "\n", steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?m)^[\t ]+|[\t ]+$', to: "" }, { op: regex, mode: replace, pattern: '(?m)^(?:.{33,}|.*[^0-9 \-\n].*)$', to: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: regex, mode: capture, group: 1, pattern: '(?m)^([0-9]{8}|[0-9]{12,14})$' } ] }
+              g5: { paths: [ gtin8, "gtin8[*]" ], pathTypes: [ string, number ], format: raw_scalar, join: "\n", steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?m)^[\t ]+|[\t ]+$', to: "" }, { op: regex, mode: replace, pattern: '(?m)^(?:.{33,}|.*[^0-9 \-\n].*)$', to: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: regex, mode: capture, group: 1, pattern: '(?m)^([0-9]{8}|[0-9]{12,14})$' } ] }
+              g6: { paths: [ upc, "upc[*]" ], pathTypes: [ string, number ], format: raw_scalar, join: "\n", steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?m)^[\t ]+|[\t ]+$', to: "" }, { op: regex, mode: replace, pattern: '(?m)^(?:.{33,}|.*[^0-9 \-\n].*)$', to: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: regex, mode: capture, group: 1, pattern: '(?m)^([0-9]{8}|[0-9]{12,14})$' } ] }
+              g7: { paths: [ ean, "ean[*]" ], pathTypes: [ string, number ], format: raw_scalar, join: "\n", steps: [ { op: trim }, { op: regex, mode: replace, pattern: '(?m)^[\t ]+|[\t ]+$', to: "" }, { op: regex, mode: replace, pattern: '(?m)^(?:.{33,}|.*[^0-9 \-\n].*)$', to: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: regex, mode: capture, group: 1, pattern: '(?m)^([0-9]{8}|[0-9]{12,14})$' } ] }
+              gtin: { coalesceVars: [ g1, g2, g3, g4, g5, g6, g7, reqGtin ], steps: [ { op: when, when: { var: isObj, op: exists } } ] }
+              company: { paths: [ companyName, licenseeName, brandOwner, partyName, licensee.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+              gln: { paths: [ gln, informationProviderGln ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }
+              prefix: { paths: [ gs1CompanyPrefix, companyPrefix ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 40 } ] }
+              brand: { paths: [ brandName, brand ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 140 } ] }
+              desc: { paths: [ productDescription, gtinName, description, title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 260 } ] }
+              status: { paths: [ gtinStatus, status ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 64 } ] }
+              gpc: { paths: [ gpcCategoryName, gpcCategoryCode ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 120 } ] }
+            each:
+              template: "1\t{gtin}\t{company}\t{brand}\t{gln}\t{prefix}\t{status}\t{gpc}\t{desc}"
+              whenAnyVars: [ gtin, company, gln, desc ]
+          firstTuple: { coalesceVars: [ validTuples ], steps: [ { op: split, sep: "\n", index: 0 } ] }
+          hasSecondValid: { coalesceVars: [ validTuples ], steps: [ { op: split, sep: "\n", index: 1 } ] }
+          fGtin: { coalesceVars: [ firstTuple ], steps: [ { op: split, sep: "\t", index: 1 } ] }
+          fCompany: { coalesceVars: [ firstTuple ], steps: [ { op: split, sep: "\t", index: 2 } ] }
+          fBrand: { coalesceVars: [ firstTuple ], steps: [ { op: split, sep: "\t", index: 3 } ] }
+          fGln: { coalesceVars: [ firstTuple ], steps: [ { op: split, sep: "\t", index: 4 } ] }
+          fPrefix: { coalesceVars: [ firstTuple ], steps: [ { op: split, sep: "\t", index: 5 } ] }
+          fPrefixCode: { coalesceVars: [ fPrefix ], markdownFormatted: true, steps: [ { op: regex, mode: replace, pattern: '`', to: "'" }, { op: regex, mode: replace, pattern: '\|', to: "&#124;" } ] }
+          fStatus: { coalesceVars: [ firstTuple ], steps: [ { op: split, sep: "\t", index: 6 } ] }
+          fGpc: { coalesceVars: [ firstTuple ], steps: [ { op: split, sep: "\t", index: 7 } ] }
+          fDesc: { coalesceVars: [ firstTuple ], steps: [ { op: split, sep: "\t", index: 8 } ] }
+          rootRawGt1:
+            coalesceVars: [ rawLen ]
+            steps: [ { op: when, when: { var: isRootObj, op: exists } }, { op: when, when: { op: gt, num: 1 }, then: "1", else: "" } ]
+          showTable: { coalesceVars: [ hasSecondValid, rootRawGt1 ] }
+          showSingleDesc: { coalesceVars: [ fDesc ], steps: [ { op: when, when: { var: showTable, not: true, op: exists } } ] }
+          showSingleRec: { coalesceVars: [ firstTuple ], steps: [ { op: when, when: { var: showTable, not: true, op: exists } }, { op: when, when: { op: matches, value: '\S' }, then: "1", else: "" } ] }
+          tByGtin: { template: "GS1 US Data Hub: GTIN {fGtin}", whenVars: [ fGtin ] }
+          tByComp: { template: "GS1 US Data Hub: {fCompany}", whenVars: [ fCompany ] }
+          tDefault: { literal: "GS1 US Data Hub" }
+          docTitle: { coalesceVars: [ tByGtin, tByComp, tDefault ] }
+        emit:
+          titleTemplate: "{docTitle}"
+          descriptionVar: fDesc
+          bullets:
+            - { label: GTIN, template: "`{fGtin}`", whenVar: fGtin }
+            - { label: "Company / Licensee", template: "{fCompany}", whenVar: fCompany }
+            - { label: Brand, template: "{fBrand}", whenVar: fBrand }
+            - { label: GLN, template: "`{fGln}`", whenVar: fGln }
+            - { label: GS1 Company Prefix, template: "`{fPrefixCode}`", whenVar: fPrefix }
+            - { label: Status, template: "{fStatus}", whenVar: fStatus }
+            - { label: GPC Category, template: "{fGpc}", whenVar: fGpc }
+          sections:
+            - whenVar: showSingleRec
+              arrayPath: rawItems
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              itemBlockTemplate: "{_none}"
+              itemVars:
+                _none: { literal: "" }
+                g1: { paths: [ gtin ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g2: { paths: [ gtin14 ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g3: { paths: [ gtin13 ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g4: { paths: [ gtin12 ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g5: { paths: [ gtin8 ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g6: { paths: [ upc ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g7: { paths: [ ean ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                gField0: { coalesceVars: [ g1, g2, g3, g4, g5, g6, g7 ], steps: [ { op: split, sep: "\n", index: 0 } ] }
+                gtin: { coalesceVars: [ gField0, reqGtin ] }
+                c1: { paths: [ companyName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+                c2: { paths: [ licenseeName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+                c3: { paths: [ brandOwner ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+                c4: { paths: [ partyName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+                hasLicObj: { lenOf: licensee, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                c5: { paths: [ licensee.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: when, when: { var: hasLicObj, op: exists } }, { op: plainField, maxChars: 180 } ] }
+                company: { coalesceVars: [ c1, c2, c3, c4, c5 ] }
+                gl1: { paths: [ gln ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                gl2: { paths: [ informationProviderGln ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                gln: { coalesceVars: [ gl1, gl2 ], steps: [ { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }
+                p1: { paths: [ gs1CompanyPrefix ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                p2: { paths: [ companyPrefix ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                prefix: { coalesceVars: [ p1, p2 ], steps: [ { op: plainField, maxChars: 40 } ] }
+                b1: { paths: [ brandName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                b2: { paths: [ brand ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                brand: { coalesceVars: [ b1, b2 ], steps: [ { op: plainField, maxChars: 140 } ] }
+                d1: { paths: [ productDescription ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                d2: { paths: [ gtinName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                d3: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                d4: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                desc: { coalesceVars: [ d1, d2, d3, d4 ], steps: [ { op: plainField, maxChars: 260 } ] }
+                s1: { paths: [ gtinStatus ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                s2: { paths: [ status ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                status: { coalesceVars: [ s1, s2 ], steps: [ { op: plainField, maxChars: 64 } ] }
+                gp1: { paths: [ gpcCategoryName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                gp2: { paths: [ gpcCategoryCode ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                gpc: { coalesceVars: [ gp1, gp2 ], steps: [ { op: plainField, maxChars: 120 } ] }
+                ct1: { paths: [ targetMarket ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                ct2: { paths: [ countryCode ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                country: { coalesceVars: [ ct1, ct2 ], steps: [ { op: plainField, maxChars: 48 } ] }
+                rowOk: { coalesceVars: [ gtin, company, gln, desc ] }
+              recordFields:
+                gtin: "{gtin}"
+                companyName: "{company}"
+                brand: "{brand}"
+                gln: "{gln}"
+                companyPrefix: "{prefix}"
+                status: "{status}"
+                gpcCategory: "{gpc}"
+                description: "{desc}"
+                country: "{country}"
+            - { heading: Product Description, textVar: showSingleDesc, whenVar: showSingleDesc }
+            - heading: GS1 Records
+              whenVar: showTable
+              arrayPath: rawItems
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              itemVars:
+                g1: { paths: [ gtin ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g2: { paths: [ gtin14 ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g3: { paths: [ gtin13 ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g4: { paths: [ gtin12 ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g5: { paths: [ gtin8 ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g6: { paths: [ upc ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                g7: { paths: [ ean ], pathTypes: [ string, number, array ], each: { paths: [ _value ], pathTypes: [ string, number ], format: raw_scalar, steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[0-9 -]{1,32}$' }, else: "" }, { op: regex, mode: replace, pattern: '[ -]', to: "" }, { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }, join: "\n" }
+                gField0: { coalesceVars: [ g1, g2, g3, g4, g5, g6, g7 ], steps: [ { op: split, sep: "\n", index: 0 } ] }
+                gtin: { coalesceVars: [ gField0, reqGtin ] }
+                c1: { paths: [ companyName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+                c2: { paths: [ licenseeName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+                c3: { paths: [ brandOwner ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+                c4: { paths: [ partyName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: plainField, maxChars: 180 } ] }
+                hasLicObj: { lenOf: licensee, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                c5: { paths: [ licensee.name ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: when, when: { var: hasLicObj, op: exists } }, { op: plainField, maxChars: 180 } ] }
+                company: { coalesceVars: [ c1, c2, c3, c4, c5 ] }
+                gl1: { paths: [ gln ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                gl2: { paths: [ informationProviderGln ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                gln: { coalesceVars: [ gl1, gl2 ], steps: [ { op: when, when: { op: matches, value: '^(?:[0-9]{8}|[0-9]{12,14})$' }, else: "" } ] }
+                p1: { paths: [ gs1CompanyPrefix ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                p2: { paths: [ companyPrefix ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                prefix: { coalesceVars: [ p1, p2 ], steps: [ { op: plainField, maxChars: 40 } ] }
+                b1: { paths: [ brandName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                b2: { paths: [ brand ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                brand: { coalesceVars: [ b1, b2 ], steps: [ { op: plainField, maxChars: 140 } ] }
+                d1: { paths: [ productDescription ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                d2: { paths: [ gtinName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                d3: { paths: [ description ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                d4: { paths: [ title ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                desc: { coalesceVars: [ d1, d2, d3, d4 ], steps: [ { op: plainField, maxChars: 260 } ] }
+                s1: { paths: [ gtinStatus ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                s2: { paths: [ status ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                status: { coalesceVars: [ s1, s2 ], steps: [ { op: plainField, maxChars: 64 } ] }
+                gp1: { paths: [ gpcCategoryName ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                gp2: { paths: [ gpcCategoryCode ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                gpc: { coalesceVars: [ gp1, gp2 ], steps: [ { op: plainField, maxChars: 120 } ] }
+                ct1: { paths: [ targetMarket ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                ct2: { paths: [ countryCode ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                country: { coalesceVars: [ ct1, ct2 ], steps: [ { op: plainField, maxChars: 48 } ] }
+                descOrGpc: { coalesceVars: [ desc, gpc ] }
+                rowOk: { coalesceVars: [ gtin, company, gln, desc ] }
+              columns:
+                - { header: GTIN, template: "{gtin}", emptyValue: "-" }
+                - { header: Licensee, template: "{company}", emptyValue: "-" }
+                - { header: Brand, template: "{brand}", emptyValue: "-" }
+                - { header: Status, template: "{status}", emptyValue: "-" }
+                - { header: Description, template: "{descOrGpc}", emptyValue: "-" }
+              recordFields:
+                gtin: "{gtin}"
+                companyName: "{company}"
+                brand: "{brand}"
+                gln: "{gln}"
+                companyPrefix: "{prefix}"
+                status: "{status}"
+                gpcCategory: "{gpc}"
+                description: "{desc}"
+                country: "{country}"
+      variants:
+        - when: { checkRootArray: true }
+          extract:
+            source: { kind: json, json: { wrapRootArrayAs: rawItems } }
+            guard:
+              rejectWhen: []
+              requireVars: [ firstTuple ]
+            vars:
+              isRootObj: { literal: "" }
+        - when:
+            condition: { field: gtins, op: lenGte, num: 1, fieldTypes: [ array ] }
+          extract:
+            guard: { requireVars: [ firstTuple ] }
+            collections: { rawItems: { arrayPath: gtins } }
+            vars: { rawLen: { lenOf: gtins, pathTypes: [ array ] } }
+        - when:
+            condition: { field: items, op: lenGte, num: 1, fieldTypes: [ array ] }
+          extract:
+            guard: { requireVars: [ firstTuple ] }
+            collections: { rawItems: { arrayPath: items } }
+            vars: { rawLen: { lenOf: items, pathTypes: [ array ] } }
+        - when:
+            condition: { field: results, op: lenGte, num: 1, fieldTypes: [ array ] }
+          extract:
+            guard: { requireVars: [ firstTuple ] }
+            collections: { rawItems: { arrayPath: results } }
+            vars: { rawLen: { lenOf: results, pathTypes: [ array ] } }
+        - when:
+            condition: { field: data, op: lenGte, num: 1, fieldTypes: [ array ] }
+          extract:
+            guard: { requireVars: [ firstTuple ] }
+            collections: { rawItems: { arrayPath: data } }
+            vars: { rawLen: { lenOf: data, pathTypes: [ array ] } }
+        - when:
+            condition: { field: records, op: lenGte, num: 1, fieldTypes: [ array ] }
+          extract:
+            guard: { requireVars: [ firstTuple ] }
+            collections: { rawItems: { arrayPath: records } }
+            vars: { rawLen: { lenOf: records, pathTypes: [ array ] } }
+      fallback:
+        guard:
+          requireVars: [ firstTuple ]
+        collections:
+          rawItems: { arrayPath: ".", asArray: true }
+        vars:
+          rawLen: { literal: "1" }
 
 htmlRoutes:
   - id: gs1-us-datahub

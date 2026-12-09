@@ -16,6 +16,293 @@ exampleUrls:
   - "https://farcaster.xyz/dwr"
   - "https://hub-api.neynar.com/v1/castsByFid?fid=3&pageSize=5"
 
+# Was legacy/farcaster_hub_json across all 3 twin routes (DSL v2 batch 33).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: ".", op: lenLte, num: 0 }
+        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
+        - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [ string ] }
+        - { field: errCode, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+        - { field: meta.status, op: gte, num: 400 }
+        - any:
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - all:
+            - { field: items, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
+            - { field: items, fieldTypes: [ number, bool ], not: true, op: exists }
+            - { field: data, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
+            - { field: data, fieldTypes: [ number, bool ], not: true, op: exists }
+            - any:
+                - { field: error, fieldTypes: [ string, array, object ], op: lenGte, num: 0 }
+                - { field: error, fieldTypes: [ number, bool ], op: exists }
+                - { field: errors, fieldTypes: [ array ], op: lenGte, num: 1 }
+        - all:
+            - { field: ".", op: lenLte, num: 3 }
+            - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '\S' }
+            - { field: name, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
+            - { field: name, fieldTypes: [ number, bool ], not: true, op: exists }
+            - { field: data, fieldTypes: [ string, array, object ], not: true, op: lenGte, num: 0 }
+            - { field: data, fieldTypes: [ number, bool ], not: true, op: exists }
+  variants:
+    # 1. fnames.farcaster.xyz/transfers
+    - when: { isArray: transfers }
+      extract:
+        collections:
+          trObjs: { arrayPath: transfers }
+        emit:
+          titleTemplate: "Farcaster Name Transfers"
+          sections:
+            - arrayPath: trObjs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              keepEmptyRecordFields: true
+              itemVars:
+                uname: { paths: [ username ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+                owner: { paths: [ owner ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+                toFid: { paths: [ to ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+                idStr: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+                rowOk: { coalesceVars: [ uname, toFid ] }
+                tsNum: { paths: [ timestamp ], pathTypes: [ number ], steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }, { op: toInt, mode: truncate } ] }
+                tsStr: { paths: [ timestamp ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[+-]?\d+$' } }, { op: toInt, mode: truncate } ] }
+                tsInt: { coalesceVars: [ tsNum, tsStr ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                tsSmall: { coalesceVars: [ tsInt ], steps: [ { op: when, when: { op: lt, num: 1000000000 } }, { op: math, fn: add, args: [ ".", "1609459200" ] }, { op: toInt, mode: truncate } ] }
+                tsLarge: { coalesceVars: [ tsInt ], steps: [ { op: when, when: { op: gte, num: 1000000000 } } ] }
+                ts:
+                  coalesceVars: [ tsSmall, tsLarge ]
+                  steps:
+                    - { op: when, when: { op: lte, num: 4102444800 } }
+                    - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
+              columns:
+                - { header: Username, template: "{uname}", emptyValue: "-" }
+                - { header: FID, template: "{toFid}", emptyValue: "-" }
+                - { header: Owner, template: "{owner}", emptyValue: "-" }
+                - { header: Timestamp, template: "{ts}", emptyValue: "-" }
+              recordFields:
+                username: "{uname}"
+                id: "{idStr}"
+                fid: "{toFid}"
+                owner: "{owner}"
+                timestamp: "{ts}"
+              recordTypes:
+                id: { omitEmpty: true }
+                fid: { omitEmpty: true }
+                owner: { omitEmpty: true }
+                timestamp: { omitEmpty: true }
+          pagination: {}
+    # 2a. Hubble / Neynar `messages[]`
+    - when: { isArray: messages }
+      extract:
+        collections:
+          msgObjs: { arrayPath: messages }
+        vars:
+          validOnes:
+            paths: [ msgObjs ]
+            limit: 2000
+            join: ","
+            eachVars:
+              hasDataObj: { lenOf: data, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+              hash: { paths: [ hash ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+              hasCastObj: { lenOf: data.castAddBody, pathTypes: [ object ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              hasUdObj: { lenOf: data.userDataBody, pathTypes: [ object ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: when, when: { var: hasCastObj, not: true, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              tCast: { paths: [ data.castAddBody.text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCastObj, op: exists } }, { op: sanitizeUntrusted }, { op: trim } ], sliceMax: 600 }
+              tUd: { paths: [ data.userDataBody.value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasUdObj, op: exists } }, { op: sanitizeUntrusted }, { op: trim } ], sliceMax: 600 }
+              rowOk: { coalesceVars: [ tCast, tUd, hash ] }
+            each: { template: "1", whenVars: [ rowOk ] }
+          validOnesJson: { template: "[{validOnes}]", whenVars: [ validOnes ] }
+          validCount:
+            coalesceVars: [ validOnesJson ]
+            steps: [ { op: parseJson }, { op: count } ]
+            default: "0"
+          isSingleMsg:
+            coalesceVars: [ validCount ]
+            steps: [ { op: when, when: { op: equals, value: "1" }, then: "1", else: "" } ]
+          singleFid:
+            paths: [ msgObjs ]
+            join: ""
+            eachVars:
+              hasDataObj: { lenOf: data, pathTypes: [ object ], steps: [ { op: when, when: { var: isSingleMsg, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              fid: { paths: [ data.fid ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+              hash: { paths: [ hash ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+              hasCastObj: { lenOf: data.castAddBody, pathTypes: [ object ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              hasUdObj: { lenOf: data.userDataBody, pathTypes: [ object ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: when, when: { var: hasCastObj, not: true, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              tCast: { paths: [ data.castAddBody.text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCastObj, op: exists } }, { op: sanitizeUntrusted }, { op: trim } ], sliceMax: 600 }
+              tUd: { paths: [ data.userDataBody.value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasUdObj, op: exists } }, { op: sanitizeUntrusted }, { op: trim } ], sliceMax: 600 }
+              rowOk: { coalesceVars: [ tCast, tUd, hash ] }
+            each: { template: "{fid}", whenVars: [ rowOk ] }
+          nextCur: { paths: [ nextPageToken ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 160 } ] }
+        emit:
+          titleTemplate: "Farcaster FID {singleFid}"
+          titleWhenVar: singleFid
+          titleFallbackTemplate: "Farcaster Hub Messages"
+          sections:
+            - arrayPath: msgObjs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              keepEmptyRecordFields: true
+              collectLinkVars: [ embedUrls ]
+              itemVars:
+                hasDataObj: { lenOf: data, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+                hash: { paths: [ hash ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+                fid: { paths: [ data.fid ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+                msgType: { paths: [ data.type ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+                tsNum: { paths: [ data.timestamp ], pathTypes: [ number ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: trim }, { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }, { op: toInt, mode: truncate } ] }
+                tsStr: { paths: [ data.timestamp ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: trim }, { op: when, when: { op: matches, value: '^[+-]?\d+$' } }, { op: toInt, mode: truncate } ] }
+                tsInt: { coalesceVars: [ tsNum, tsStr ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+                tsSmall: { coalesceVars: [ tsInt ], steps: [ { op: when, when: { op: lt, num: 1000000000 } }, { op: math, fn: add, args: [ ".", "1609459200" ] }, { op: toInt, mode: truncate } ] }
+                tsLarge: { coalesceVars: [ tsInt ], steps: [ { op: when, when: { op: gte, num: 1000000000 } } ] }
+                ts:
+                  coalesceVars: [ tsSmall, tsLarge ]
+                  steps:
+                    - { op: when, when: { op: lte, num: 4102444800 } }
+                    - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
+                hasCastObj: { lenOf: data.castAddBody, pathTypes: [ object ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+                hasUdObj: { lenOf: data.userDataBody, pathTypes: [ object ], steps: [ { op: when, when: { var: hasDataObj, op: exists } }, { op: when, when: { var: hasCastObj, not: true, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+                kindCast: { literal: "cast", steps: [ { op: when, when: { var: hasCastObj, op: exists } } ] }
+                kindUd: { paths: [ data.userDataBody.type ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasUdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+                fieldType: { coalesceVars: [ kindCast, kindUd ] }
+                kindDisp: { coalesceVars: [ fieldType, msgType ], default: "-" }
+                tCast: { paths: [ data.castAddBody.text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCastObj, op: exists } }, { op: sanitizeUntrusted }, { op: trim } ], sliceMax: 600 }
+                tUd: { paths: [ data.userDataBody.value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasUdObj, op: exists } }, { op: sanitizeUntrusted }, { op: trim } ], sliceMax: 600 }
+                text: { coalesceVars: [ tCast, tUd ] }
+                textCell: { coalesceVars: [ text ], steps: [ { op: plainField, maxChars: 160 } ] }
+                rowOk: { coalesceVars: [ text, hash ] }
+                hasEmbedsArr: { lenOf: data.castAddBody.embeds, pathTypes: [ array ], steps: [ { op: when, when: { var: hasCastObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+                embedUrls:
+                  paths: [ data.castAddBody.embeds ]
+                  join: "\n"
+                  eachVars:
+                    isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasEmbedsArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+                    u: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                  each: { coalesceVars: [ u ] }
+              columns:
+                - { header: FID, template: "{fid}", emptyValue: "-" }
+                - { header: Kind, template: "{kindDisp}" }
+                - { header: Content, template: "{textCell}", emptyValue: "-" }
+                - { header: Timestamp, template: "{ts}", emptyValue: "-" }
+              recordFields:
+                fid: "{fid}"
+                hash: "{hash}"
+                type: "{msgType}"
+                kind: "{fieldType}"
+                value: "{text}"
+                timestamp: "{ts}"
+              recordTypes:
+                hash: { omitEmpty: true }
+                type: { omitEmpty: true }
+                kind: { omitEmpty: true }
+                value: { omitEmpty: true }
+                timestamp: { omitEmpty: true }
+          pagination:
+            nextCursorPath: nextPageToken
+  # 2b. Single Hubble Message object (`data` is object)
+  fallback:
+    guard:
+      requireWhen:
+        - { field: data, op: lenGte, num: 0, fieldTypes: [ object ] }
+    collections:
+      msgObjs: { arrayPath: ".", asArray: true }
+    vars:
+      singleFid: { paths: [ data.fid ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+    emit:
+      titleTemplate: "Farcaster FID {singleFid}"
+      titleWhenVar: singleFid
+      titleFallbackTemplate: "Farcaster Hub Messages"
+      sections:
+        - arrayPath: msgObjs
+          limit: 1
+          limitAfterRequire: true
+          requireItemVar: rowOk
+          failIfEmptyRows: true
+          keepEmptyRecordFields: true
+          collectLinkVars: [ embedUrls ]
+          itemVars:
+            hash: { paths: [ hash ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+            fid: { paths: [ data.fid ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 32 } ] }
+            msgType: { paths: [ data.type ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+            tsNum: { paths: [ data.timestamp ], pathTypes: [ number ], steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }, { op: toInt, mode: truncate } ] }
+            tsStr: { paths: [ data.timestamp ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: matches, value: '^[+-]?\d+$' } }, { op: toInt, mode: truncate } ] }
+            tsInt: { coalesceVars: [ tsNum, tsStr ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+            tsSmall: { coalesceVars: [ tsInt ], steps: [ { op: when, when: { op: lt, num: 1000000000 } }, { op: math, fn: add, args: [ ".", "1609459200" ] }, { op: toInt, mode: truncate } ] }
+            tsLarge: { coalesceVars: [ tsInt ], steps: [ { op: when, when: { op: gte, num: 1000000000 } } ] }
+            ts:
+              coalesceVars: [ tsSmall, tsLarge ]
+              steps:
+                - { op: when, when: { op: lte, num: 4102444800 } }
+                - { op: formatDate, date: { epochUnit: s, output: isoDateTime, onInvalid: empty } }
+            hasCastObj: { lenOf: data.castAddBody, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+            hasUdObj: { lenOf: data.userDataBody, pathTypes: [ object ], steps: [ { op: when, when: { var: hasCastObj, not: true, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+            kindCast: { literal: "cast", steps: [ { op: when, when: { var: hasCastObj, op: exists } } ] }
+            kindUd: { paths: [ data.userDataBody.type ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasUdObj, op: exists } }, { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+            fieldType: { coalesceVars: [ kindCast, kindUd ] }
+            kindDisp: { coalesceVars: [ fieldType, msgType ], default: "-" }
+            tCast: { paths: [ data.castAddBody.text ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasCastObj, op: exists } }, { op: sanitizeUntrusted }, { op: trim } ], sliceMax: 600 }
+            tUd: { paths: [ data.userDataBody.value ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasUdObj, op: exists } }, { op: sanitizeUntrusted }, { op: trim } ], sliceMax: 600 }
+            text: { coalesceVars: [ tCast, tUd ] }
+            textCell: { coalesceVars: [ text ], steps: [ { op: plainField, maxChars: 160 } ] }
+            rowOk: { coalesceVars: [ text, hash ] }
+            hasEmbedsArr: { lenOf: data.castAddBody.embeds, pathTypes: [ array ], steps: [ { op: when, when: { var: hasCastObj, op: exists } }, { op: when, when: { op: gt, num: 0 } } ] }
+            embedUrls:
+              paths: [ data.castAddBody.embeds ]
+              join: "\n"
+              eachVars:
+                isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasEmbedsArr, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+                u: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+              each: { coalesceVars: [ u ] }
+          columns:
+            - { header: FID, template: "{fid}", emptyValue: "-" }
+            - { header: Kind, template: "{kindDisp}" }
+            - { header: Content, template: "{textCell}", emptyValue: "-" }
+            - { header: Timestamp, template: "{ts}", emptyValue: "-" }
+          recordFields:
+            fid: "{fid}"
+            hash: "{hash}"
+            type: "{msgType}"
+            kind: "{fieldType}"
+            value: "{text}"
+            timestamp: "{ts}"
+          recordTypes:
+            hash: { omitEmpty: true }
+            type: { omitEmpty: true }
+            kind: { omitEmpty: true }
+            value: { omitEmpty: true }
+            timestamp: { omitEmpty: true }
+      pagination:
+        nextCursorPath: nextPageToken
+
 routes:
   - match:
       hosts:
@@ -27,8 +314,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/farcaster_hub_json
-    justification: "Keyed Neynar Hub API (NEYNAR_API_KEY) missing live fixtures on routes[0,2]."
 
   - match:
       hosts:
@@ -40,8 +325,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/farcaster_hub_json
-    justification: "Keyed Neynar Hub API (NEYNAR_API_KEY) missing live fixtures on routes[0,2]."
 
   - match:
       excludeHosts:
@@ -59,8 +342,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    uses: legacy/farcaster_hub_json
-    justification: "Keyed Neynar Hub API (NEYNAR_API_KEY) missing live fixtures on routes[0,2]."
 
 htmlRoutes:
   - id: farcaster-hub

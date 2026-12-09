@@ -1,0 +1,14 @@
+{
+  "adapterId": "farcaster-hub",
+  "mode": "twin",
+  "inputUrl": "https://hub-api.neynar.com/v1/castsByFid?fid=3&pageSize=2",
+  "expectedFetchUrl": "https://hub-api.neynar.com/v1/castsByFid?fid=3&pageSize=2",
+  "mockPayload": "{\"messages\": [{\"hash\": \"0x1111aaaa\", \"data\": {\"type\": \"MESSAGE_TYPE_CAST_ADD\", \"fid\": 3, \"timestamp\": 120000000, \"castAddBody\": {\"text\": \"Shipping decentralized social feeds on Hubble.\", \"embeds\": [{\"url\": \"https://farcaster.xyz/docs\"}]}}}, {\"hash\": \"0x2222bbbb\", \"data\": {\"type\": \"MESSAGE_TYPE_USER_DATA_ADD\", \"fid\": 3, \"timestamp\": 1730500000, \"userDataBody\": {\"type\": \"USER_DATA_TYPE_BIO\", \"value\": \"Protocol builder\"}}}], \"nextPageToken\": \"eyJcursorIjoiMiJ9\"}",
+  "expectTitleIncludes": "Farcaster Hub Messages",
+  "expectMarkdownIncludes": [
+    "Shipping decentralized social feeds",
+    "USER_DATA_TYPE_BIO",
+    "Protocol builder"
+  ],
+  "negativeCases": []
+}

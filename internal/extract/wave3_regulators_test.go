@@ -129,7 +129,7 @@ func TestWave3RegulatorsManifestsOnDisk(t *testing.T) {
 	if dol.AuthMode != "key" {
 		t.Fatalf("dol-enforcement.yaml auth_mode=%q want key", dol.AuthMode)
 	}
-	if tm, ok := wave3K1ResolveManifest(t, dol, "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "dol_enforcement_json" {
+	if tm, ok := wave3K1ResolveManifest(t, dol, "https://apiprod.dol.gov/v4/get/WHD/whd_enforcement/json?limit=2"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("dol-enforcement API route mismatch: ok=%v tm=%+v", ok, tm)
 	}
 

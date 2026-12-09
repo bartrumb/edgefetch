@@ -386,6 +386,11 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		// DSL v2 batch 31: commerce-social/tvmaze is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("tvmaze", trimmed, origURL)
 	}
+	if mode == "tmdb_json" {
+		// DSL v2 batch 33: both TMDB twin routes share the manifest's pure-data dslV2 spec; keep the legacy mode name
+		// compiled in for signed packs and older manifests.
+		return formatAdapterDSLV2CompanionJSON("tmdb", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -396,8 +401,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "tmdb_json":
-		doc, handled = wave3MediaFormatTMDBJSON(parsed, origURL)
 	case "musicbrainz_json":
 		doc, handled = wave3MediaFormatMusicBrainzJSON(parsed, origURL)
 	case "podcast_index_json":
@@ -721,205 +724,7 @@ func wave3MediaJoinNamesArray(arr []any, key string, limit int) []string {
 	return out
 }
 
-// ── #375 TMDB (`tmdb_json`, `tmdb_html`) ─────────────────────────────────────────────────────────
-
-func wave3MediaFormatTMDBJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-
-	// Search / list results (`results[]`)
-	if results, hasRes := obj["results"].([]any); hasRes {
-		if len(results) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		for _, item := range results {
-			if len(recs) >= wave3MediaMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			name := wave3MediaFirstNonEmpty(wave3MediaPlain(m["title"], 200), wave3MediaPlain(m["name"], 200))
-			if name == "" {
-				continue
-			}
-			idStr := wave3MediaPlain(m["id"], 24)
-			mediaType := wave3MediaFirstNonEmpty(wave3MediaPlain(m["media_type"], 32), "item")
-			relDate := wave3MediaFirstNonEmpty(wave3MediaPlain(m["release_date"], 32), wave3MediaPlain(m["first_air_date"], 32))
-			vote := wave3MediaPlain(m["vote_average"], 16)
-			rows = append(rows, []string{
-				escapeDeclMarkdownBrackets(name),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(idStr), "-"),
-				escapeDeclMarkdownBrackets(mediaType),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(relDate), "-"),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(vote), "-"),
-			})
-			rec := map[string]any{"title": name}
-			if idStr != "" {
-				rec["id"] = idStr
-			}
-			if relDate != "" {
-				rec["releaseDate"] = relDate
-			}
-			if vote != "" {
-				rec["voteAverage"] = vote
-			}
-			recs = append(recs, rec)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		title := "TMDB Search Results"
-		md := "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Title", "ID", "Type", "Date", "Rating"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Records:  recs,
-		}, true
-	}
-
-	title := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["title"], 240), wave3MediaPlain(obj["name"], 240))
-	idStr := wave3MediaPlain(obj["id"], 24)
-	if title == "" || idStr == "" {
-		return nil, false
-	}
-	origTitle := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["original_title"], 240), wave3MediaPlain(obj["original_name"], 240))
-	tagline := wave3MediaPlain(obj["tagline"], 240)
-	relDate := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["release_date"], 32), wave3MediaPlain(obj["first_air_date"], 32), wave3MediaPlain(obj["birthday"], 32))
-	status := wave3MediaPlain(obj["status"], 64)
-	runtime := wave3MediaPlain(obj["runtime"], 24)
-	if runtime == "" {
-		if ert, okE := obj["episode_run_time"].([]any); okE && len(ert) > 0 {
-			runtime = wave3MediaPlain(ert[0], 24)
-		}
-	}
-	seasons := wave3MediaPlain(obj["number_of_seasons"], 16)
-	episodes := wave3MediaPlain(obj["number_of_episodes"], 16)
-	voteAvg := wave3MediaPlain(obj["vote_average"], 16)
-	voteCnt := wave3MediaPlain(obj["vote_count"], 16)
-	imdbID := wave3MediaPlain(obj["imdb_id"], 32)
-	knownFor := wave3MediaPlain(obj["known_for_department"], 80)
-	placeOfBirth := wave3MediaPlain(obj["place_of_birth"], 140)
-	overview := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["overview"], 2000), wave3MediaPlain(obj["biography"], 2000))
-
-	var genres []string
-	if gArr, okG := obj["genres"].([]any); okG {
-		genres = wave3MediaJoinNamesArray(gArr, "name", 10)
-	}
-	var networks []string
-	if nArr, okN := obj["networks"].([]any); okN {
-		networks = wave3MediaJoinNamesArray(nArr, "name", 8)
-	}
-
-	var bullets []string
-	bullets = append(bullets, "- **TMDB ID**: "+escapeDeclMarkdownBrackets(idStr))
-	if origTitle != "" && origTitle != title {
-		bullets = append(bullets, "- **Original Title**: "+escapeDeclMarkdownBrackets(origTitle))
-	}
-	if tagline != "" {
-		bullets = append(bullets, "- **Tagline**: "+escapeDeclMarkdownBrackets(tagline))
-	}
-	if relDate != "" {
-		bullets = append(bullets, "- **Date**: "+escapeDeclMarkdownBrackets(relDate))
-	}
-	if runtime != "" {
-		bullets = append(bullets, "- **Runtime**: "+escapeDeclMarkdownBrackets(runtime)+" min")
-	}
-	if seasons != "" {
-		bullets = append(bullets, "- **Seasons / Episodes**: "+escapeDeclMarkdownBrackets(seasons)+" / "+wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(episodes), "-"))
-	}
-	if len(genres) > 0 {
-		bullets = append(bullets, "- **Genres**: "+escapeDeclMarkdownBrackets(strings.Join(genres, ", ")))
-	}
-	if len(networks) > 0 {
-		bullets = append(bullets, "- **Networks**: "+escapeDeclMarkdownBrackets(strings.Join(networks, ", ")))
-	}
-	if voteAvg != "" {
-		ratingDisp := voteAvg
-		if voteCnt != "" {
-			ratingDisp += fmt.Sprintf(" (%s votes)", voteCnt)
-		}
-		bullets = append(bullets, "- **Rating**: "+escapeDeclMarkdownBrackets(ratingDisp))
-	}
-	if status != "" {
-		bullets = append(bullets, "- **Status**: "+escapeDeclMarkdownBrackets(status))
-	}
-	if imdbID != "" {
-		bullets = append(bullets, "- **IMDb ID**: "+escapeDeclMarkdownBrackets(imdbID))
-	}
-	if knownFor != "" {
-		bullets = append(bullets, "- **Known For**: "+escapeDeclMarkdownBrackets(knownFor))
-	}
-	if placeOfBirth != "" {
-		bullets = append(bullets, "- **Place of Birth**: "+escapeDeclMarkdownBrackets(placeOfBirth))
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	if hp := SanitizeSchemaHTTPSURL(wave3MediaStringVal(obj["homepage"]), origURL); hp != "" {
-		wave3MediaAddLink(&links, seen, hp, origURL)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title), strings.Join(bullets, "\n")}
-	if overview != "" {
-		blocks = append(blocks, "## Overview\n\n"+escapeDeclPlainTextPreservingNewlines(overview))
-	}
-	if parts, okP := obj["parts"].([]any); okP && len(parts) > 0 {
-		var rows [][]string
-		for _, rp := range parts {
-			if len(rows) >= wave3MediaMaxRecords {
-				break
-			}
-			if pm, okPM := rp.(map[string]any); okPM {
-				pt := wave3MediaPlain(pm["title"], 180)
-				if pt != "" {
-					rows = append(rows, []string{
-						escapeDeclMarkdownBrackets(pt),
-						wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(wave3MediaPlain(pm["release_date"], 24)), "-"),
-						wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(wave3MediaPlain(pm["vote_average"], 16)), "-"),
-					})
-				}
-			}
-		}
-		if len(rows) > 0 {
-			blocks = append(blocks, "## Parts\n\n"+formatDeclarativeGFMTable([]string{"Title", "Release Date", "Rating"}, rows))
-		}
-	}
-
-	rec := map[string]any{
-		"id":    idStr,
-		"title": title,
-	}
-	if relDate != "" {
-		rec["releaseDate"] = relDate
-	}
-	if len(genres) > 0 {
-		rec["genres"] = genres
-	}
-	if voteAvg != "" {
-		rec["voteAverage"] = voteAvg
-	}
-	if imdbID != "" {
-		rec["imdbId"] = imdbID
-	}
-	if status != "" {
-		rec["status"] = status
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(overview, 260),
-		PublishedTime: relDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
+// ── #375 TMDB (`tmdb_html`; `tmdb_json` migrated to pure-data dslV2 in batch 33) ─────────────────
 
 func wave3MediaExtractTMDBHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)

@@ -104,7 +104,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// #368 gs1-us-datahub
 	gs1 := byID["gs1-us-datahub"]
-	if tmGS1, okGS1 := wave3GTINResolveManifest(t, gs1, "https://api.gs1us.org/gtins/0012000161155"); !okGS1 || tmGS1.route.Twin.AuthMode != "key" || tmGS1.ExtractMode() != "gs1_us_json" {
+	if tmGS1, okGS1 := wave3GTINResolveManifest(t, gs1, "https://api.gs1us.org/gtins/0012000161155"); !okGS1 || tmGS1.route.DSLV2 == nil || tmGS1.route.Twin.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("gs1-us-datahub route failed: ok=%v tm=%+v", okGS1, tmGS1)
 	}
 
@@ -126,13 +126,13 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 
 	// #370 upcitemdb-barcodelookup: trial=pub, v1=key, barcodelookup=key, strict GTIN
 	upc := byID["upcitemdb-barcodelookup"]
-	if tmTrial, okTrial := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155"); !okTrial || tmTrial.route.Twin.AuthMode != "pub" || tmTrial.ExtractMode() != "upcitemdb_json" {
+	if tmTrial, okTrial := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=012000161155"); !okTrial || tmTrial.route.Twin.AuthMode != "pub" || tmTrial.route.DSLV2 == nil {
 		t.Fatalf("upcitemdb trial failed: ok=%v tm=%+v", okTrial, tmTrial)
 	}
-	if tmV1, okV1 := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/v1/lookup?upc=012000161155"); !okV1 || tmV1.route.Twin.AuthMode != "key" || tmV1.ExtractMode() != "upcitemdb_json" {
+	if tmV1, okV1 := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/v1/lookup?upc=012000161155"); !okV1 || tmV1.route.DSLV2 == nil || tmV1.route.Twin.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("upcitemdb v1 failed: ok=%v tm=%+v", okV1, tmV1)
 	}
-	if tmBL, okBL := wave3GTINResolveManifest(t, upc, "https://api.barcodelookup.com/v3/products?barcode=012000161155"); !okBL || tmBL.route.Twin.AuthMode != "key" || tmBL.ExtractMode() != "barcodelookup_json" {
+	if tmBL, okBL := wave3GTINResolveManifest(t, upc, "https://api.barcodelookup.com/v3/products?barcode=012000161155"); !okBL || tmBL.route.DSLV2 == nil || tmBL.route.Twin.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("barcodelookup v3 failed: ok=%v tm=%+v", okBL, tmBL)
 	}
 	if tmBad, okBad := wave3GTINResolveManifest(t, upc, "https://api.upcitemdb.com/prod/trial/lookup?upc=0140328726"); okBad || tmBad != nil {

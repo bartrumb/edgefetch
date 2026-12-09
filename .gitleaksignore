@@ -9,3 +9,11 @@ ab1c18c60084677bba774e6bd26082d611468f01:.gitleaksignore:generic-api-key:4
 e64608d9b0579b3cbe01714d5b6c9839871296d3:internal/extract/wave3_media_lyrics_test.go:generic-api-key:154
 # A Go auth-mode comparison on line 170 matched generic-api-key in batch 29 commit 1cf57506 (#434); the line now carries a gitleaks:allow marker.
 1cf57506f42deb6bb2c42ad64bac288c48564efc:internal/extract/wave2d_sports_misc_test.go:generic-api-key:170
+# Go auth-mode/nil comparisons matched generic-api-key in batch 33 commit 0a514c1e (#438); those lines are reordered and carry gitleaks:allow markers.
+0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_regulators_test.go:generic-api-key:132
+0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_social_creator_test.go:generic-api-key:164
+0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_social_creator_test.go:generic-api-key:203
+0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_gtin_identity_test.go:generic-api-key:107
+0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_media_lyrics_test.go:generic-api-key:102
+0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_gtin_identity_test.go:generic-api-key:132
+0a514c1e30a01c90daebb5de758be324fbe26539:internal/extract/wave3_gtin_identity_test.go:generic-api-key:135

@@ -1,0 +1,134 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Attention Is All You Need",
+      "description": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.",
+      "author": "Example, Author, Sample, Author, Placeholder, Author",
+      "publishedTime": "2017-06-00",
+      "markdown": "# Attention Is All You Need\n\n- **Bibcode**: `2017arXiv170603762V`\n- **Authors**: Example, Author, Sample, Author, Placeholder, Author\n- **Publication**: arXiv e-prints\n- **Published**: 2017-06-00\n- **DOI**: `10.48550/arXiv.1706.03762`\n- **Citations**: 95000\n\n## Abstract\n\nThe dominant sequence transduction models are based on complex recurrent or convolutional neural networks.",
+      "links": [
+        "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract",
+        "https://doi.org/10.48550/arXiv.1706.03762"
+      ],
+      "records": [
+        {
+          "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.",
+          "authors": [
+            "Example, Author",
+            "Sample, Author",
+            "Placeholder, Author"
+          ],
+          "bibcode": "2017arXiv170603762V",
+          "citationCount": "95000",
+          "doi": "10.48550/arXiv.1706.03762",
+          "publication": "arXiv e-prints",
+          "publishedDate": "2017-06-00",
+          "source": "nasa-ads",
+          "title": "Attention Is All You Need",
+          "url": "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:missing-authorization-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:aws-waf-202-empty-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NASA ADS Search Results",
+      "markdown": "# NASA ADS Search Results\n\n| Bibcode | Title | Date | Citations | DOI |\n| --- | --- | --- | --- | --- |\n| 2019AJ....158...25K | Transmission Spectroscopy of Temperate Sub-Neptunes | 2019-07-00 | 145 | 10.3847/1538-3881/ab21d4 |\n| 2022ApJ...930..112L | JWST Transit Photometry Calibration | 2022 | 88 | - |",
+      "links": [
+        "https://ui.adsabs.harvard.edu/abs/2019AJ....158...25K/abstract",
+        "https://doi.org/10.3847/1538-3881/ab21d4",
+        "https://ui.adsabs.harvard.edu/abs/2022ApJ...930..112L/abstract"
+      ],
+      "records": [
+        {
+          "bibcode": "2019AJ....158...25K",
+          "citationCount": "145",
+          "doi": "10.3847/1538-3881/ab21d4",
+          "publishedDate": "2019-07-00",
+          "source": "nasa-ads",
+          "title": "Transmission Spectroscopy of Temperate Sub-Neptunes",
+          "url": "https://ui.adsabs.harvard.edu/abs/2019AJ....158...25K/abstract"
+        },
+        {
+          "bibcode": "2022ApJ...930..112L",
+          "citationCount": "88",
+          "publishedDate": "2022",
+          "source": "nasa-ads",
+          "title": "JWST Transit Photometry Calibration",
+          "url": "https://ui.adsabs.harvard.edu/abs/2022ApJ...930..112L/abstract"
+        }
+      ],
+      "total": 50,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "ui-abs-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Attention Is All You Need",
+      "description": "Sequence transduction with multi-head self-attention.",
+      "author": "Vaswani, Ashish, Shazeer, Noam",
+      "publishedTime": "2017-06-00",
+      "markdown": "# Attention Is All You Need\n\n- **Bibcode**: `2017arXiv170603762V`\n- **Authors**: Vaswani, Ashish, Shazeer, Noam\n- **Publication**: arXiv e-prints\n- **Published**: 2017-06-00\n- **DOI**: `10.48550/arXiv.1706.03762`\n- **Citations**: 125000\n\n## Abstract\n\nSequence transduction with multi-head self-attention.",
+      "links": [
+        "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract",
+        "https://doi.org/10.48550/arXiv.1706.03762"
+      ],
+      "records": [
+        {
+          "abstract": "Sequence transduction with multi-head self-attention.",
+          "authors": [
+            "Vaswani, Ashish",
+            "Shazeer, Noam"
+          ],
+          "bibcode": "2017arXiv170603762V",
+          "citationCount": "125000",
+          "doi": "10.48550/arXiv.1706.03762",
+          "publication": "arXiv e-prints",
+          "publishedDate": "2017-06-00",
+          "source": "nasa-ads",
+          "title": "Attention Is All You Need",
+          "url": "https://ui.adsabs.harvard.edu/abs/2017arXiv170603762V/abstract"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  }
+]

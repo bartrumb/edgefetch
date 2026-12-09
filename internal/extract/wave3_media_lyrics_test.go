@@ -99,7 +99,7 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 	// #375 tmdb: keyed API + movie/tv slug twin
 	tmTmdb, okTmdb := wave3MediaResolveManifest(t, byID["tmdb"], "https://www.themoviedb.org/movie/550-fight-club")
 	if !okTmdb || tmTmdb.FetchURL != "https://api.themoviedb.org/3/movie/550" ||
-		tmTmdb.AuthMode != "key" || tmTmdb.ExtractMode() != "tmdb_json" {
+		tmTmdb.route.DSLV2 == nil || tmTmdb.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("tmdb route failed: ok=%v tm=%+v", okTmdb, tmTmdb)
 	}
 

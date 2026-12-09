@@ -1,0 +1,14 @@
+{
+  "adapterId": "nasa-ads",
+  "mode": "twin",
+  "inputUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=exoplanet&rows=2",
+  "expectedFetchUrl": "https://api.adsabs.harvard.edu/v1/search/query?q=exoplanet&rows=2",
+  "mockPayload": "{\"response\": {\"numFound\": 50, \"docs\": [{\"bibcode\": \"2019AJ....158...25K\", \"title\": [\"Transmission Spectroscopy of Temperate Sub-Neptunes\"], \"pubdate\": \"2019-07-00\", \"citation_count\": 145, \"doi\": [\"10.3847/1538-3881/ab21d4\"]}, {\"bibcode\": \"2022ApJ...930..112L\", \"title\": [\"JWST Transit Photometry Calibration\"], \"year\": \"2022\", \"citation_count\": 88}]}}",
+  "expectTitleIncludes": "NASA ADS Search Results",
+  "expectMarkdownIncludes": [
+    "2019AJ....158...25K",
+    "2019-07-00",
+    "10.3847/1538-3881/ab21d4"
+  ],
+  "negativeCases": []
+}

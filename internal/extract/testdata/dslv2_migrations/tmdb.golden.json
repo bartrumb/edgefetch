@@ -1,0 +1,105 @@
+[
+  {
+    "fixture": "api-search-results.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "TMDB Search Results",
+      "markdown": "# TMDB Search Results\n\n| Title | ID | Type | Date | Rating |\n| --- | --- | --- | --- | --- |\n| The Matrix | 603 | movie | 1999-03-30 | 8.2 |\n| Matrix Chronicles | 2345 | item | 2004-10-01 | 7.4 |",
+      "records": [
+        {
+          "id": "603",
+          "releaseDate": "1999-03-30",
+          "title": "The Matrix",
+          "voteAverage": "8.2"
+        },
+        {
+          "id": "2345",
+          "releaseDate": "2004-10-01",
+          "title": "Matrix Chronicles",
+          "voteAverage": "7.4"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-tv-collection-parts.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Galaxy Saga Collection",
+      "description": "An epic multi-era space chronicle across three seasons.",
+      "publishedTime": "1977-05-25",
+      "markdown": "# Galaxy Saga Collection\n\n- **TMDB ID**: 10\n- **Original Title**: La Saga Galactique\n- **Tagline**: Across every star system.\n- **Date**: 1977-05-25\n- **Runtime**: 45 min\n- **Seasons / Episodes**: 3 / 24\n- **Genres**: Science Fiction, Adventure\n- **Networks**: Orbital Network\n- **Rating**: 8.6 (19400 votes)\n- **Status**: Ended\n\n## Overview\n\nAn epic multi-era space chronicle across three seasons.\n\n## Parts\n\n| Title | Release Date | Rating |\n| --- | --- | --- |\n| Chapter I: Dawn | 1977-05-25 | 8.6 |\n| Chapter II: Zenith | 1980-05-17 | 8.8 |",
+      "links": [
+        "https://example.com/galaxy-saga"
+      ],
+      "records": [
+        {
+          "genres": [
+            "Science Fiction",
+            "Adventure"
+          ],
+          "id": "10",
+          "releaseDate": "1977-05-25",
+          "status": "Ended",
+          "title": "Galaxy Saga Collection",
+          "voteAverage": "8.6"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Fight Club",
+      "description": "A ticking-time-bomb insomniac and a slippery soap salesman channel primal male aggression into a shocking new form of therapy.",
+      "publishedTime": "1999-10-15",
+      "markdown": "# Fight Club\n\n- **TMDB ID**: 550\n- **Tagline**: Mischief. Mayhem. Soap.\n- **Date**: 1999-10-15\n- **Runtime**: 139 min\n- **Genres**: Drama, Thriller\n- **Rating**: 8.438 (29120 votes)\n- **Status**: Released\n- **IMDb ID**: tt0137523\n\n## Overview\n\nA ticking-time-bomb insomniac and a slippery soap salesman channel primal male aggression into a shocking new form of therapy.",
+      "links": [
+        "https://www.foxmovies.com/movies/fight-club"
+      ],
+      "records": [
+        {
+          "genres": [
+            "Drama",
+            "Thriller"
+          ],
+          "id": "550",
+          "imdbId": "tt0137523",
+          "releaseDate": "1999-10-15",
+          "status": "Released",
+          "title": "Fight Club",
+          "voteAverage": "8.438"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:invalid-api-key-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

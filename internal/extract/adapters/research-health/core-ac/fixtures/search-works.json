@@ -1,0 +1,14 @@
+{
+  "adapterId": "core-ac",
+  "mode": "twin",
+  "inputUrl": "https://api.core.ac.uk/v3/search/works?q=solar&limit=2",
+  "expectedFetchUrl": "https://api.core.ac.uk/v3/search/works?q=solar&limit=2",
+  "mockPayload": "{\"totalHits\": 48, \"results\": [{\"id\": 11689643, \"title\": \"Grid-Tied Photovoltaic Inverter Control\", \"yearPublished\": 2021, \"doi\": \"10.1016/j.solener.2021.01.005\", \"downloadUrl\": \"https://core.ac.uk/download/pdf/11689643.pdf\"}, {\"id\": 11689644, \"title\": \"Perovskite Tandem Efficiency Benchmarks\", \"yearPublished\": 2023}]}",
+  "expectTitleIncludes": "CORE Scholarly Works Search",
+  "expectMarkdownIncludes": [
+    "11689643",
+    "Grid-Tied Photovoltaic Inverter Control",
+    "10.1016/j.solener.2021.01.005"
+  ],
+  "negativeCases": []
+}

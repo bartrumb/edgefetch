@@ -255,6 +255,18 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"opendatasoft_dataset_json", "public-records/opendatasoft", []string{"api-dataset-direct.json", "catalog-datasets-list.json", "default.json"}, FormatRound2JSONDoc},
 		{"cbp_cross_json", "public-records/cbp-cross-rulings", []string{"default.json", "root-array.json", "search-rulings-list.json"}, FormatWave3TradeJSONDoc},
 		{"trade_gov_csl_json", "public-records/trade-gov-csl", []string{"default.json", "search-by-name-multi.json"}, FormatWave3TradeJSONDoc},
+		// DSL v2 batch 33: Wave 3 regulators, media, social, scholarly & GTIN JSON twins (20 twin routes across 10 adapters).
+		{"dol_enforcement_json", "public-records/dol-enforcement", []string{"default.json", "osha-multi-penalties.json", "root-array.json"}, FormatWave3RegulatorsJSONDoc},
+		{"tmdb_json", "commerce-social/tmdb", []string{"api-search-results.json", "api-tv-collection-parts.json", "default.json"}, FormatWave3MediaLyricsJSONDoc},
+		{"farcaster_hub_json", "commerce-social/farcaster-hub", []string{"default.json", "hubble-single-cast.json", "neynar-casts-multi.json"}, FormatWave3SocialCreatorJSONDoc},
+		{"product_hunt_json", "commerce-social/product-hunt", []string{"default.json", "posts-multi-nodes.json", "single-post-direct.json"}, FormatWave3SocialCreatorJSONDoc},
+		{"semantic_scholar_json", "research-health/semantic-scholar", []string{"default.json", "paper-search-list.json", "www-author-profile.json", "www-paper-detail.json"}, FormatWave3ScholarlyJSONDoc},
+		{"unpaywall_json", "research-health/unpaywall", []string{"default.json", "doi-oa-locations.json", "search-results.json"}, FormatWave3ScholarlyJSONDoc},
+		{"core_ac_json", "research-health/core-ac", []string{"default.json", "search-works.json", "works-page-fulltext.json"}, FormatWave3ScholarlyJSONDoc},
+		{"nasa_ads_json", "research-health/nasa-ads", []string{"default.json", "search-multi.json", "ui-abs-single.json"}, FormatWave3ScholarlyJSONDoc},
+		{"gs1_us_json", "commerce-social/gs1-us-datahub", []string{"company-only.json", "default.json", "gtins-multi-list.json"}, FormatWave3GTINIdentityJSONDoc},
+		{"upcitemdb_json", "commerce-social/upcitemdb-barcodelookup", []string{"default.json", "upcitemdb-v1-single-bound.json"}, FormatWave3GTINIdentityJSONDoc},
+		{"barcodelookup_json", "commerce-social/upcitemdb-barcodelookup", []string{"barcodelookup-products.json"}, FormatWave3GTINIdentityJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

@@ -1,0 +1,16 @@
+{
+  "adapterId": "upcitemdb-barcodelookup",
+  "mode": "twin",
+  "inputUrl": "https://api.barcodelookup.com/v3/products?barcode=012000161155",
+  "expectedFetchUrl": "https://api.barcodelookup.com/v3/products?barcode=012000161155",
+  "mockPayload": "{\"products\": [{\"barcode_number\": \"012000161155\", \"barcode_formats\": \"UPC-A 012000161155, EAN-13 0012000161155\", \"mpn\": \"LW-700ML\", \"model\": \"700mL\", \"title\": \"LIFEWTR Purified Water 23.7 Fl Oz\", \"category\": \"Food, Beverages & Tobacco > Beverages > Water\", \"manufacturer\": \"PepsiCo\", \"brand\": \"LIFEWTR\", \"description\": \"pH balanced purified water with electrolytes added for taste.\", \"stores\": [{\"name\": \"FreshDirect Demo\", \"price\": \"1.99\", \"currency\": \"USD\", \"link\": \"https://example.com/freshdirect/012000161155\"}, {\"store_name\": \"Neighborhood Market\", \"store_price\": \"2.29\", \"currency_symbol\": \"USD\", \"link\": \"https://example.com/market/012000161155\"}]}]}",
+  "expectTitleIncludes": "LIFEWTR Purified Water 23.7 Fl Oz",
+  "expectMarkdownIncludes": [
+    "UPC-A 012000161155",
+    "LW-700ML",
+    "## Store Pricing",
+    "FreshDirect Demo",
+    "1.99 USD"
+  ],
+  "negativeCases": []
+}

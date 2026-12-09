@@ -1,0 +1,97 @@
+[
+  {
+    "fixture": "company-only.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GS1 US Data Hub: Acme Beverage Holdings",
+      "markdown": "# GS1 US Data Hub: Acme Beverage Holdings\n\n- **Company / Licensee**: Acme Beverage Holdings\n- **GLN**: `0012000000010`\n- **GS1 Company Prefix**: `0012000`\n- **Status**: ACTIVE",
+      "records": [
+        {
+          "companyName": "Acme Beverage Holdings",
+          "companyPrefix": "0012000",
+          "gln": "0012000000010",
+          "status": "ACTIVE"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GS1 US Data Hub: GTIN 0012000161155",
+      "description": "LIFEWTR Purified Water 700mL Bottle",
+      "markdown": "# GS1 US Data Hub: GTIN 0012000161155\n\n- **GTIN**: `0012000161155`\n- **Company / Licensee**: PepsiCo, Inc.\n- **Brand**: LIFEWTR\n- **GLN**: `0012000000008`\n- **GS1 Company Prefix**: `0012000`\n- **Status**: ACTIVE\n- **GPC Category**: Bottled Water\n\n## Product Description\n\nLIFEWTR Purified Water 700mL Bottle",
+      "records": [
+        {
+          "brand": "LIFEWTR",
+          "companyName": "PepsiCo, Inc.",
+          "companyPrefix": "0012000",
+          "country": "US",
+          "description": "LIFEWTR Purified Water 700mL Bottle",
+          "gln": "0012000000008",
+          "gpcCategory": "Bottled Water",
+          "gtin": "0012000161155",
+          "status": "ACTIVE"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unauthorized-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "gtins-multi-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "GS1 US Data Hub: GTIN 00012000161155",
+      "description": "LIFEWTR Purified Water 700mL",
+      "markdown": "# GS1 US Data Hub: GTIN 00012000161155\n\n- **GTIN**: `00012000161155`\n- **Company / Licensee**: Pepsi-Cola North America\n- **Brand**: LIFEWTR\n- **GLN**: `0012000000010`\n- **GS1 Company Prefix**: `0012000`\n- **Status**: ACTIVE\n- **GPC Category**: Water (Still/Sparkling)\n\n## GS1 Records\n\n| GTIN | Licensee | Brand | Status | Description |\n| --- | --- | --- | --- | --- |\n| 00012000161155 | Pepsi-Cola North America | LIFEWTR | ACTIVE | LIFEWTR Purified Water 700mL |\n| 012000161162 | Pepsi-Cola North America | LIFEWTR | ACTIVE | 10000232 |",
+      "records": [
+        {
+          "brand": "LIFEWTR",
+          "companyName": "Pepsi-Cola North America",
+          "companyPrefix": "0012000",
+          "country": "US",
+          "description": "LIFEWTR Purified Water 700mL",
+          "gln": "0012000000010",
+          "gpcCategory": "Water (Still/Sparkling)",
+          "gtin": "00012000161155",
+          "status": "ACTIVE"
+        },
+        {
+          "brand": "LIFEWTR",
+          "companyName": "Pepsi-Cola North America",
+          "gpcCategory": "10000232",
+          "gtin": "012000161162",
+          "status": "ACTIVE"
+        }
+      ]
+    }
+  }
+]

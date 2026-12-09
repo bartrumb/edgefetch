@@ -110,7 +110,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 	// #301 semantic-scholar
 	s2 := byID["semantic-scholar"]
 	if tm, ok := wave3ScholarlyResolveManifest(t, s2, "https://www.semanticscholar.org/paper/Attention-is-All-you-Need-Vaswani-Shazeer/204e3073870fae3d05bcbc2f6a8e263d9b72e776"); !ok ||
-		tm.ExtractMode() != "semantic_scholar_json" ||
+		tm.route.DSLV2 == nil ||
 		!strings.HasPrefix(tm.FetchURL, "https://api.semanticscholar.org/graph/v1/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776") {
 		t.Fatalf("semantic-scholar paper twin failed: ok=%v tm=%+v", ok, tm)
 	}
@@ -122,7 +122,7 @@ func TestWave3ScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		"https://api.unpaywall.org/v2/10.1038/s41586-021-03819-2?email=personal.user@gmail.com",
 	} {
 		tm, ok := wave3ScholarlyResolveManifest(t, upw, u)
-		if !ok || tm.ExtractMode() != "unpaywall_json" {
+		if !ok || tm.route.DSLV2 == nil {
 			t.Fatalf("unpaywall resolve failed for %s: ok=%v tm=%+v", u, ok, tm)
 		}
 		if !strings.Contains(tm.FetchURL, "email=bot%40edgefetch.dev") || strings.Contains(tm.FetchURL, "gmail.com") {

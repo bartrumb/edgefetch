@@ -1,0 +1,14 @@
+{
+  "adapterId": "upcitemdb-barcodelookup",
+  "mode": "twin",
+  "inputUrl": "https://api.upcitemdb.com/prod/v1/lookup?upc=012000161155",
+  "expectedFetchUrl": "https://api.upcitemdb.com/prod/v1/lookup?upc=012000161155",
+  "mockPayload": "{\"code\": \"OK\", \"total\": 2, \"items\": [{\"upc\": \"012000161155\", \"title\": \"LIFEWTR Purified Water 23.7oz Bottle\", \"brand\": \"LIFEWTR\", \"model\": \"LW-700\", \"category\": \"Beverages > Water\", \"asin\": \"B01N6E5C8J\", \"description\": \"Purified water enhanced with electrolytes for a clean taste.\", \"lowest_recorded_price\": 1.79, \"highest_recorded_price\": 1.79, \"offers\": [{\"merchant\": \"Corner Pantry\", \"price\": 1.79, \"currency\": \"USD\", \"condition\": \"New\", \"link\": \"https://example.com/pantry/012000161155\"}]}, {\"ean\": \"0012000161162\", \"title\": \"LIFEWTR Purified Water 1L\", \"brand\": \"LIFEWTR\"}]}",
+  "expectTitleIncludes": "LIFEWTR Purified Water 23.7oz Bottle",
+  "expectMarkdownIncludes": [
+    "Lowest Recorded Price",
+    "$1.79",
+    "Corner Pantry"
+  ],
+  "negativeCases": []
+}

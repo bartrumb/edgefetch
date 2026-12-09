@@ -26,8 +26,115 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/eia_json
-    justification: "Dynamically selects and sorts up to 6 arbitrary observation column keys from response.data[0] in wave2cEconFormatEiaJSON."
+    # Was legacy/eia_json (DSL v2 batch 32 — adapter is now 100% pure-data).
+    dslV2:
+      defaults:
+        source: { kind: json }
+        guard:
+          requireWhen:
+            - { field: response, fieldTypes: [ object ], op: lenGte, num: 1 }
+          rejectWhen:
+            - { field: err, fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 }
+            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+            - any:
+                - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: error_code, op: gte, num: 400 }
+                - { field: statusCode, op: gte, num: 400 }
+                - { field: code, op: gte, num: 400 }
+                - { field: status, op: gte, num: 400 }
+      variants:
+        # 1. /v2/.../data -> response.data[] observations table.
+        - when: { nonEmptyArray: response.data }
+          extract:
+            vars:
+              arrLen: { lenOf: response.data, pathTypes: [ array ] }
+              totRaw:
+                paths: [ response.total ]
+                pathTypes: [ number, string ]
+                steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" }, { op: toInt, mode: truncate }, { op: when, when: { op: gt, num: 0 } } ]
+              totBase: { coalesceVars: [ totRaw, arrLen ] }
+              totalCount: { coalesceVars: [ totBase ], steps: [ { op: math, fn: max, args: [ ".", "{arrLen}" ] }, { op: toInt, mode: truncate } ] }
+              freq: { paths: [ response.frequency ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+              dateFmt: { paths: [ response.dateFormat ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+              slugRaw:
+                template: "{requestUrl}"
+                steps:
+                  - { op: urlSlugTitle }
+                  - { op: when, when: { op: notEquals, value: "data" } }
+            emit:
+              titleTemplate: "EIA: {slugRaw}"
+              titleWhenVar: slugRaw
+              titleFallbackTemplate: "EIA Energy Data"
+              bullets:
+                - { label: Frequency, template: "{freq}", whenVar: freq }
+                - { label: Date Format, template: "{dateFmt}", whenVar: dateFmt }
+                - { label: Records, template: "{_returned} returned of {_total}" }
+              sections:
+                - heading: Observations
+                  arrayPath: response.data
+                  limit: 25
+                  failIfEmptyRows: true
+                  autoColumns:
+                    from: firstRowKeys
+                    pinFirst: [ period, series-description, product-name, area-name, process-name, duoarea, value, units ]
+                    maxCols: 6
+                    cellMaxChars: 160
+                    skipEmptyRows: true
+                    records: { keys: columns, maxChars: 160 }
+                  recordFields: { source: eia }
+              pagination:
+                totalVar: totalCount
+                cursorMode: offset
+
+        # 2. Metadata route listing -> response.routes[].
+        - when: { nonEmptyArray: response.routes }
+          extract:
+            vars:
+              routesLen: { lenOf: response.routes, pathTypes: [ array ] }
+              rName: { paths: [ response.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+              rTitle: { coalesceVars: [ rName ], default: "EIA API v2 Routes" }
+              rDesc: { paths: [ response.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 } ] }
+            emit:
+              titleTemplate: "{rTitle}"
+              descriptionVar: rDesc
+              introVar: rDesc
+              sections:
+                - heading: Routes
+                  arrayPath: response.routes
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: rowOk
+                  failIfEmptyRows: true
+                  keepEmptyRecordFields: true
+                  itemVars:
+                    id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                    name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                    desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    rowOk: { coalesceVars: [ id, name ] }
+                  columns:
+                    - { header: ID, template: "{id}" }
+                    - { header: Name, template: "{name}" }
+                    - { header: Description, template: "{desc}" }
+                  recordFields:
+                    source: eia
+                    id: "{id}"
+                    name: "{name}"
+                    description: "{desc}"
+              pagination:
+                totalVar: routesLen
+                cursorMode: offset
 
 htmlRoutes:
   - id: eia

@@ -18,6 +18,182 @@ exampleUrls:
   - "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=3&select=name,stusab,region,division"
   - "https://data.townofcary.org/api/explore/v2.1/catalog/datasets?limit=3"
 
+# Was legacy/opendatasoft_dataset_json (DSL v2 batch 32 — shared by routes[1..3] via P35; adapter is now 100% pure-data).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: errors, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+        - { field: error_code, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+        - all:
+            - { field: message, op: lenGte, num: 1, fieldTypes: [ string ] }
+            - { op: lenLte, num: 3 }
+  variants:
+    # 1. Single dataset detail: `{ dataset_id, metas: { default: {...} }, fields?: [...] }`.
+    - when:
+        condition:
+          all:
+            - { field: dataset_id, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+            - { field: metas.default, fieldTypes: [ object ], op: lenGte, num: 0 }
+      extract:
+        guard:
+          requireVars: [ dsId ]
+        collections:
+          validFields:
+            arrayPath: fields
+            filter:
+              all:
+                - { field: name, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+                - { field: name, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$' }
+            limit: 60
+        vars:
+          one: { literal: "1" }
+          hostLow: { template: "{host}", steps: [ { op: case, case: lower }, { op: trim } ] }
+          dsId: { paths: [ dataset_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          dsIdEnc: { coalesceVars: [ dsId ], steps: [ { op: urlEncode, mode: path } ] }
+          titleRaw: { paths: [ metas.default.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+          title: { coalesceVars: [ titleRaw, dsId ] }
+          desc: { paths: [ metas.default.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          descShort: { coalesceVars: [ desc ], sliceMax: 300 }
+          pub: { paths: [ metas.default.publisher ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          lic: { paths: [ metas.default.license ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          mod: { paths: [ metas.default.modified ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+          recCnt:
+            paths: [ metas.default.records_count ]
+            pathTypes: [ number, string ]
+            steps: [ { op: toInt, mode: truncate } ]
+          thArr:
+            paths: [ metas.default.theme ]
+            pathTypes: [ array ]
+            join: ", "
+            limit: 10
+            each:
+              paths: [ _value ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: plainField, maxChars: 120 } ]
+          thStr: { paths: [ metas.default.theme ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+          themes: { coalesceVars: [ thArr, thStr ] }
+          kwArr:
+            paths: [ metas.default.keyword ]
+            pathTypes: [ array ]
+            join: ", "
+            limit: 15
+            each:
+              paths: [ _value ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: plainField, maxChars: 120 } ]
+          kwStr: { paths: [ metas.default.keyword ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
+          keywords: { coalesceVars: [ kwArr, kwStr ] }
+          recordsUrl: { template: "https://{hostLow}/api/explore/v2.1/catalog/datasets/{dsIdEnc}/records?limit=20" }
+          exportUrl: { template: "https://{hostLow}/api/explore/v2.1/catalog/datasets/{dsIdEnc}/exports/csv" }
+          portalLabel: { template: "`{hostLow}` (Opendatasoft)", markdownFormatted: true }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: descShort
+          authorVar: pub
+          publishedTimeVar: mod
+          bullets:
+            - { label: Portal, template: "{portalLabel}" }
+            - { label: Dataset ID, template: "`{dsId}`" }
+            - { label: Publisher, template: "{pub}", whenVar: pub }
+            - { label: License, template: "{lic}", whenVar: lic }
+            - { label: Modified, template: "{mod}", whenVar: mod }
+            - { label: Records, template: "{recCnt}", whenVar: recCnt }
+            - { label: Themes, template: "{themes}", whenVar: themes }
+            - { label: Keywords, template: "{keywords}", whenVar: keywords }
+            - { label: Records API, template: "`{recordsUrl}`" }
+            - { label: CSV Export, template: "`{exportUrl}`" }
+          sections:
+            - { heading: Description, textVar: desc, whenVar: desc }
+            - heading: Fields
+              arrayPath: validFields
+              limit: 60
+              itemVars:
+                fName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                fNameCode: { template: "`{fName}`", markdownFormatted: true }
+                fLabel: { paths: [ label ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                fType: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+                fDesc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+              columns:
+                - { header: Name, template: "{fNameCode}" }
+                - { header: Label, template: "{fLabel}" }
+                - { header: Type, template: "{fType}" }
+                - { header: Description, template: "{fDesc}" }
+          linksVars: [ recordsUrl, exportUrl ]
+          recordFields:
+            datasetId: "{dsId}"
+            title: "{title}"
+            recordsUrl: "{recordsUrl}"
+            publisher: "{pub}"
+            modified: "{mod}"
+          recordTypes:
+            fields:
+              type: objects
+              path: validFields
+              keepEmpty: true
+              maxItems: 60
+              fields:
+                name: { path: name }
+                label: { path: label }
+                type: { path: type }
+          pagination:
+            totalVar: one
+            returnedVar: one
+            omitTruncated: true
+
+    # 2. Catalog dataset listing: `{ results: [{ dataset_id, metas: { default: {...} } }], total_count }`.
+    - when: { nonEmptyArray: results }
+      extract:
+        collections:
+          validResults:
+            arrayPath: results
+            filter:
+              all:
+                - { field: dataset_id, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+                - { field: metas.default, fieldTypes: [ object ], op: lenGte, num: 0 }
+            limit: 50
+        vars:
+          hostLow: { template: "{host}", steps: [ { op: case, case: lower }, { op: trim } ] }
+          portalLabel: { template: "`{hostLow}` (Opendatasoft)", markdownFormatted: true }
+          rowCount: { lenOf: results, pathTypes: [ array ] }
+          totRaw: { paths: [ total_count ], pathTypes: [ number, string ], steps: [ { op: toInt, mode: truncate } ] }
+          totBase: { coalesceVars: [ totRaw, rowCount ] }
+          total: { coalesceVars: [ totBase ], steps: [ { op: math, fn: max, args: [ ".", "{rowCount}" ] }, { op: toInt, mode: truncate } ] }
+          shown: { coalesceVars: [ rowCount ], steps: [ { op: math, fn: min, args: [ ".", "50" ] }, { op: toInt, mode: truncate } ] }
+        emit:
+          titleTemplate: "{hostLow} Opendatasoft catalog"
+          bullets:
+            - { label: Portal, template: "{portalLabel}" }
+            - { label: Datasets, template: "{total} total (showing {shown})" }
+          sections:
+            - arrayPath: validResults
+              limit: 50
+              recordLimit: 25
+              requireItemVar: did
+              failIfEmptyRows: true
+              itemVars:
+                did: { paths: [ dataset_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                didCode: { template: "`{did}`", markdownFormatted: true }
+                dtRaw: { paths: [ metas.default.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                dt: { coalesceVars: [ dtRaw, did ] }
+                dp: { paths: [ metas.default.publisher ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                dmMod: { paths: [ metas.default.modified ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+                dmModShort: { coalesceVars: [ dmMod ], sliceMax: 10 }
+              columns:
+                - { header: Dataset, template: "{dt}" }
+                - { header: Dataset ID, template: "{didCode}" }
+                - { header: Publisher, template: "{dp}" }
+                - { header: Modified, template: "{dmModShort}" }
+              recordFields:
+                datasetId: "{did}"
+                title: "{dt}"
+                publisher: "{dp}"
+                modified: "{dmMod}"
+          pagination:
+            totalVar: total
+
 routes:
   - match:
       exactSegments: true
@@ -105,8 +281,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/opendatasoft_dataset_json
-    justification: "Unifies OpenDataSoft v2.1 catalog list and v1.0 dataset schemas with typed metas; 2 of 3 routes lack committed fixtures."
 
   - match:
       exactSegments: true
@@ -125,8 +299,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/opendatasoft_dataset_json
-    justification: "Unifies OpenDataSoft v2.1 catalog list and v1.0 dataset schemas with typed metas; 2 of 3 routes lack committed fixtures."
 
   - match:
       exactSegments: false
@@ -142,5 +314,3 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/opendatasoft_dataset_json
-    justification: "Unifies OpenDataSoft v2.1 catalog list and v1.0 dataset schemas with typed metas; 2 of 3 routes lack committed fixtures."

@@ -242,6 +242,19 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"youtube_data_api_json", "commerce-social/youtube-data-api", []string{"channel-single.json", "default.json", "search-multi.json"}, FormatWave3SocialCreatorJSONDoc},
 		{"tumblr_api_json", "commerce-social/tumblr", []string{"api-blog-posts.json", "api-single-npf.json"}, FormatWave3SocialCreatorJSONDoc},
 		{"beehiiv_api_json", "commerce-social/substack-notes-beehiiv", []string{"beehiiv-post.json", "beehiiv-posts.json"}, FormatWave3SocialCreatorJSONDoc},
+		// DSL v2 batch 32: Wave 2D retail JSON + Google Shopping XML, Socrata (BTS/CDC), EIA, Opendatasoft dataset, and Wave 3 trade twins (zero new primitives; 10 more adapters 100% pure-data).
+		{"google_shopping_feed_xml", "commerce-social/google-shopping-feed", []string{"atom-feed-sale.json", "default.json"}, textModeForTest(FormatWave2dRetailTextDoc)},
+		{"bestbuy_json", "commerce-social/bestbuy", []string{"api-products-list.json", "default.json", "simple-envelope.json"}, FormatWave2dRetailJSONDoc},
+		{"walmart_json", "commerce-social/walmart", []string{"api-items-list.json", "default.json"}, FormatWave2dRetailJSONDoc},
+		{"ebay_json", "commerce-social/ebay", []string{"api-search-summaries.json", "default.json"}, FormatWave2dRetailJSONDoc},
+		{"etsy_json", "commerce-social/etsy", []string{"api-listings-list.json", "default.json"}, FormatWave2dRetailJSONDoc},
+		{"kroger_json", "commerce-social/kroger", []string{"api-products-list.json", "api-products-single-in-array.json", "default.json"}, FormatWave2dRetailJSONDoc},
+		{"bts_transtats_json", "public-records/bts-transtats", []string{"catalog-v1.json", "d-view-route.json", "default.json", "resource-rows.json"}, FormatWave2cHealthTransportJSONDoc},
+		{"cdc_healthdata_json", "research-health/cdc-wonder-healthdata", []string{"catalog-v1.json", "d-view-route.json", "default.json", "resource-rows.json"}, FormatWave2cHealthTransportJSONDoc},
+		{"eia_json", "public-records/eia", []string{"data-slug-and-extra-cols.json", "default.json", "routes-list.json"}, wave2cEconFormatJSONDoc},
+		{"opendatasoft_dataset_json", "public-records/opendatasoft", []string{"api-dataset-direct.json", "catalog-datasets-list.json", "default.json"}, FormatRound2JSONDoc},
+		{"cbp_cross_json", "public-records/cbp-cross-rulings", []string{"default.json", "root-array.json", "search-rulings-list.json"}, FormatWave3TradeJSONDoc},
+		{"trade_gov_csl_json", "public-records/trade-gov-csl", []string{"default.json", "search-by-name-multi.json"}, FormatWave3TradeJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

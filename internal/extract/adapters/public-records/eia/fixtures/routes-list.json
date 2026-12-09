@@ -1,0 +1,43 @@
+{
+  "adapterId": "eia",
+  "mode": "twin",
+  "inputUrl": "https://api.eia.gov/v2/petroleum/",
+  "expectedFetchUrl": "https://api.eia.gov/v2/petroleum/",
+  "mockPayload": "{\"response\":{\"id\":\"petroleum\",\"name\":\"Petroleum\",\"description\":\"EIA petroleum supply, disposition, and price series.\",\"routes\":[{\"id\":\"pri\",\"name\":\"Prices\",\"description\":\"Crude oil and petroleum product prices.\"},{\"id\":\"sum\",\"name\":\"Summary\",\"description\":\"\"}]}}",
+  "expectTitleIncludes": "Petroleum",
+  "expectMarkdownIncludes": [
+    "EIA petroleum supply",
+    "pri",
+    "Prices"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Route not found\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.eia.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>EIA Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-routes",
+      "payload": "{\"response\":{\"routes\":[]}}"
+    }
+  ]
+}

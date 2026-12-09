@@ -1,5 +1,111 @@
 [
   {
+    "fixture": "catalog-v1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BTS Open Data Catalog",
+      "markdown": "# BTS Open Data Catalog\n\n| ID | Title | Updated |\n| --- | --- | --- |\n| crem-w557 | Monthly Transportation Statistics | 2026-10-15 |\n| 8ect-6jqj | Border Crossing Entry Data | 2026-09-30 |",
+      "links": [
+        "https://data.bts.gov/d/crem-w557",
+        "https://data.bts.gov/d/8ect-6jqj"
+      ],
+      "records": [
+        {
+          "id": "crem-w557",
+          "source": "bts-transtats",
+          "title": "Monthly Transportation Statistics",
+          "updatedAt": "2026-10-15",
+          "url": "https://data.bts.gov/d/crem-w557"
+        },
+        {
+          "id": "8ect-6jqj",
+          "source": "bts-transtats",
+          "title": "Border Crossing Entry Data",
+          "updatedAt": "2026-09-30",
+          "url": "https://data.bts.gov/d/8ect-6jqj"
+        }
+      ],
+      "total": 95,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Monthly Transportation Statistics",
+      "description": "Monthly Transportation Statistics compiled by BTS.",
+      "author": "Bureau of Transportation Statistics",
+      "publishedTime": "2023-11-14",
+      "markdown": "# Monthly Transportation Statistics\n\n- **Dataset ID**: `crem-w557`\n- **Attribution**: Bureau of Transportation Statistics\n- **Category**: Transportation\n- **Rows Updated**: 2023-11-14\n\n## Description\n\nMonthly Transportation Statistics compiled by BTS.\n\n## Schema\n\n| Field Name | Label | Type |\n| --- | --- | --- |\n| date | Date | calendar_date |\n| freight_tsi | Freight TSI | number |",
+      "links": [
+        "https://data.bts.gov/resource/crem-w557.json?$limit=25"
+      ],
+      "records": [
+        {
+          "attribution": "Bureau of Transportation Statistics",
+          "category": "Transportation",
+          "id": "crem-w557",
+          "source": "bts-transtats",
+          "title": "Monthly Transportation Statistics",
+          "updatedAt": "2023-11-14"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "negative:transtats-error-page",
+    "ok": false
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -83,6 +189,52 @@
   {
     "fixture": "html-page.json",
     "case": "negative:transtats-error-page",
+    "ok": false
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BTS Open Data Dataset Rows",
+      "markdown": "# BTS Open Data Dataset Rows\n\n- **Rows**: 2 returned of 2\n\n## Records\n\n| auto_sales | date | freight_tsi | passenger_tsi |\n| --- | --- | --- | --- |\n| 15200000 | 2026-09-01T00:00:00.000 | 138.4 | - |\n| 15450000 | 2026-10-01T00:00:00.000 | - | 124.1 |",
+      "records": [
+        {
+          "auto_sales": "15200000",
+          "date": "2026-09-01T00:00:00.000",
+          "freight_tsi": "138.4",
+          "source": "bts-transtats"
+        },
+        {
+          "auto_sales": "15450000",
+          "date": "2026-10-01T00:00:00.000",
+          "passenger_tsi": "124.1",
+          "source": "bts-transtats"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "negative:empty-spa-shell",
     "ok": false
   }
 ]

@@ -1,0 +1,36 @@
+{
+  "adapterId": "cbp-cross-rulings",
+  "mode": "twin",
+  "inputUrl": "https://rulings.cbp.gov/api/rulings",
+  "expectedFetchUrl": "https://rulings.cbp.gov/api/rulings",
+  "mockPayload": "[{\"number\":\"N310001\",\"rulingDate\":\"2020-03-11\",\"tariffs\":[\"8712.00.2500\"],\"subject\":\"Classification of juvenile bicycles\"}]",
+  "expectTitleIncludes": "CBP CROSS Customs Rulings",
+  "expectMarkdownIncludes": [
+    "1 of 1 rulings",
+    "N310001",
+    "8712.00.2500"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://rulings.cbp.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    }
+  ]
+}

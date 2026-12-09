@@ -1,0 +1,135 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Trade.gov CSL Search: example",
+      "markdown": "# Trade.gov CSL Search: example\n\n- **Returned**: 1 of 1 matching entities\n\n## Screening Matches\n\n| Name | List Source | Type | Programs | Country | ID |\n| --- | --- | --- | --- | --- | --- |\n| EXAMPLE MICROELECTRONICS CORP. | Entity List (EL) - Bureau of Industry and Security | Entity | EAR | CN | 10023 |",
+      "links": [
+        "https://www.bis.gov/regulations/ear/744"
+      ],
+      "records": [
+        {
+          "altNames": [
+            "Example Electronics Co."
+          ],
+          "countries": [
+            "CN"
+          ],
+          "id": "10023",
+          "listSource": "Entity List (EL) - Bureau of Industry and Security",
+          "name": "EXAMPLE MICROELECTRONICS CORP.",
+          "programs": [
+            "EAR"
+          ],
+          "source": "trade-gov-csl",
+          "type": "Entity",
+          "url": "https://www.bis.gov/regulations/ear/744"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:missing-subscription-key-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search-by-name-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Trade.gov CSL Search: acme",
+      "markdown": "# Trade.gov CSL Search: acme\n\n- **Returned**: 2 of 60 matching entities\n\n## Screening Matches\n\n| Name | List Source | Type | Programs | Country | ID |\n| --- | --- | --- | --- | --- | --- |\n| ACME LOGISTICS LTD | Specially Designated Nationals (SDN) - Treasury Department | Entity | SDGT, NPWMD, IFSR, IRAN | AE, TR | 901 |\n| - | Unverified List (UVL) | Entity | - | - | uvl-404 |",
+      "links": [
+        "https://ofac.treasury.gov/specially-designated-nationals-and-blocked-persons-list-sdn-human-readable-lists"
+      ],
+      "records": [
+        {
+          "altNames": [
+            "Acme Shipping",
+            "Acme Marine",
+            "Acme Freight",
+            "Acme Cargo"
+          ],
+          "countries": [
+            "AE",
+            "TR"
+          ],
+          "id": "901",
+          "listSource": "Specially Designated Nationals (SDN) - Treasury Department",
+          "name": "ACME LOGISTICS LTD",
+          "programs": [
+            "SDGT",
+            "NPWMD",
+            "IFSR",
+            "IRAN"
+          ],
+          "source": "trade-gov-csl",
+          "type": "Entity",
+          "url": "https://ofac.treasury.gov/specially-designated-nationals-and-blocked-persons-list-sdn-human-readable-lists"
+        },
+        {
+          "id": "uvl-404",
+          "listSource": "Unverified List (UVL)",
+          "name": "",
+          "source": "trade-gov-csl",
+          "type": "Entity"
+        }
+      ],
+      "total": 60,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "search-by-name-multi.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "search-by-name-multi.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "search-by-name-multi.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "search-by-name-multi.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search-by-name-multi.json",
+    "case": "negative:empty-results",
+    "ok": false
+  }
+]

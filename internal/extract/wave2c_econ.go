@@ -157,6 +157,10 @@ func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, 
 		// DSL v2 batch 30: research-health/usda-nass-fdc is 100% pure-data dslV2; the kept legacy mode name dispatches to FDC.
 		return formatAdapterDSLV2HostRouteJSON("usda-nass-fdc", "api.nal.usda.gov", []byte(trimmed), origURL)
 	}
+	if mode == "eia_json" {
+		// DSL v2 batch 32: public-records/eia is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSON("eia", []byte(trimmed), origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
 	if !ok || parsed == nil {
 		return nil, false
@@ -166,8 +170,6 @@ func wave2cEconFormatJSONDoc(mode string, raw []byte, params map[string]string, 
 	switch mode {
 	case "census_json":
 		doc, handled = wave2cEconFormatCensusJSON(parsed, origURL)
-	case "eia_json":
-		doc, handled = wave2cEconFormatEiaJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -492,182 +494,6 @@ func wave2cEconFormatCensusJSON(parsed any, origURL string) (*DeclarativeFormatt
 			Total:     wave2cEconIntPtr(len(keys)),
 			Returned:  wave2cEconIntPtr(len(recs)),
 			Truncated: wave2cEconBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	return nil, false
-}
-
-// ── #91 EIA JSON Formatter ────────────────────────────────────────────────────────────────────────
-
-func wave2cEconFormatEiaJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave2cEconJSONErrorOpts) {
-		return nil, false
-	}
-	resp, okResp := obj["response"].(map[string]any)
-	if !okResp || resp == nil {
-		return nil, false
-	}
-
-	// 1. /v2/.../data -> response.data[]
-	if dataArr, okData := resp["data"].([]any); okData && len(dataArr) > 0 {
-		totalCount := len(dataArr)
-		if t, okT := wave2cEconParseFloat(resp["total"]); okT && int(t) > totalCount {
-			totalCount = int(t)
-		}
-		freq := wave2cEconPlain(resp["frequency"], 48)
-		dateFmt := wave2cEconPlain(resp["dateFormat"], 48)
-
-		preferredCols := []string{"period", "series-description", "product-name", "area-name", "process-name", "duoarea", "value", "units"}
-		var headers []string
-		seenCol := make(map[string]bool)
-		if firstRow, okFirst := dataArr[0].(map[string]any); okFirst {
-			for _, pk := range preferredCols {
-				if _, exists := firstRow[pk]; exists {
-					headers = append(headers, pk)
-					seenCol[pk] = true
-					if len(headers) >= 6 {
-						break
-					}
-				}
-			}
-			if len(headers) < 6 {
-				var extraKeys []string
-				for k, v := range firstRow {
-					if !seenCol[k] && v != nil {
-						switch v.(type) {
-						case map[string]any, []any:
-							continue
-						}
-						extraKeys = append(extraKeys, k)
-					}
-				}
-				sort.Strings(extraKeys)
-				for _, k := range extraKeys {
-					headers = append(headers, k)
-					if len(headers) >= 6 {
-						break
-					}
-				}
-			}
-		}
-		if len(headers) == 0 {
-			return nil, false
-		}
-
-		var recs []map[string]any
-		var rows [][]string
-		for _, item := range dataArr {
-			if len(recs) >= wave2cEconMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			rec := map[string]any{"source": "eia"}
-			tRow := make([]string, len(headers))
-			nonEmpty := false
-			for idx, h := range headers {
-				val := wave2cEconPlain(m[h], 160)
-				if val != "" {
-					nonEmpty = true
-					rec[h] = val
-				}
-				tRow[idx] = val
-			}
-			if !nonEmpty {
-				continue
-			}
-			recs = append(recs, rec)
-			rows = append(rows, tRow)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-
-		title := "EIA Energy Data"
-		if slug := ExtractSlugTitleFromURL(origURL); slug != "" && slug != "data" {
-			title = "EIA: " + slug
-		}
-		var bullets []string
-		if freq != "" {
-			bullets = append(bullets, "- **Frequency**: "+freq)
-		}
-		if dateFmt != "" {
-			bullets = append(bullets, "- **Date Format**: "+dateFmt)
-		}
-		bullets = append(bullets, fmt.Sprintf("- **Records**: %d returned of %d", len(recs), totalCount))
-		blocks := []string{
-			"# " + escapeDeclMarkdownBrackets(title),
-			strings.Join(bullets, "\n"),
-			"## Observations\n\n" + formatDeclarativeGFMTable(headers, rows),
-		}
-		truncated := totalCount > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:     title,
-			Markdown:  strings.Join(blocks, "\n\n"),
-			Records:   recs,
-			Total:     wave2cEconIntPtr(totalCount),
-			Returned:  wave2cEconIntPtr(len(recs)),
-			Truncated: wave2cEconBoolPtr(truncated),
-		}
-		if truncated {
-			doc.NextCursor = strconv.Itoa(len(recs))
-		}
-		return doc, true
-	}
-
-	// 2. Metadata route listing -> response.routes[]
-	if routesArr, okRoutes := resp["routes"].([]any); okRoutes && len(routesArr) > 0 {
-		rTitle := wave2cEconFirstNonEmpty(wave2cEconPlain(resp["name"], 200), "EIA API v2 Routes")
-		rDesc := wave2cEconPlain(resp["description"], 600)
-		var recs []map[string]any
-		var rows [][]string
-		for _, item := range routesArr {
-			if len(recs) >= wave2cEconMaxRecords {
-				break
-			}
-			m, okM := item.(map[string]any)
-			if !okM {
-				continue
-			}
-			id := wave2cEconPlain(m["id"], 64)
-			name := wave2cEconPlain(m["name"], 160)
-			desc := wave2cEconPlain(m["description"], 200)
-			if id == "" && name == "" {
-				continue
-			}
-			recs = append(recs, map[string]any{
-				"source":      "eia",
-				"id":          id,
-				"name":        name,
-				"description": desc,
-			})
-			rows = append(rows, []string{id, name, desc})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(rTitle)}
-		if rDesc != "" {
-			blocks = append(blocks, rDesc)
-		}
-		blocks = append(blocks, "## Routes\n\n"+formatDeclarativeGFMTable([]string{"ID", "Name", "Description"}, rows))
-		truncated := len(routesArr) > len(recs)
-		doc := &DeclarativeFormattedDoc{
-			Title:       rTitle,
-			Description: rDesc,
-			Markdown:    strings.Join(blocks, "\n\n"),
-			Records:     recs,
-			Total:       wave2cEconIntPtr(len(routesArr)),
-			Returned:    wave2cEconIntPtr(len(recs)),
-			Truncated:   wave2cEconBoolPtr(truncated),
 		}
 		if truncated {
 			doc.NextCursor = strconv.Itoa(len(recs))

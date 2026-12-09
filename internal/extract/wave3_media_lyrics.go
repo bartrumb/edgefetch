@@ -382,6 +382,10 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 		// manifests that still say `uses: legacy/igdb_json`.
 		return formatAdapterDSLV2CompanionJSON("igdb", trimmed, origURL)
 	}
+	if mode == "tvmaze_json" {
+		// DSL v2 batch 31: commerce-social/tvmaze is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
+		return formatAdapterDSLV2CompanionJSON("tvmaze", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -394,8 +398,6 @@ func FormatWave3MediaLyricsJSONDoc(mode string, raw []byte, params map[string]st
 	switch mode {
 	case "tmdb_json":
 		doc, handled = wave3MediaFormatTMDBJSON(parsed, origURL)
-	case "tvmaze_json":
-		doc, handled = wave3MediaFormatTVmazeJSON(parsed, origURL)
 	case "musicbrainz_json":
 		doc, handled = wave3MediaFormatMusicBrainzJSON(parsed, origURL)
 	case "podcast_index_json":
@@ -1221,206 +1223,6 @@ func wave3MediaExtractIMDbDatasetsHTML(rawHTML, baseURL, extractorID string) *De
 		Links:       links,
 		Records:     recs,
 	}
-}
-
-// ── #377 TVmaze (`tvmaze_json`) ──────────────────────────────────────────────────────────────────
-
-func wave3MediaFormatTVmazeJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	if arr, isArr := parsed.([]any); isArr {
-		if len(arr) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seen := make(map[string]bool)
-		for _, el := range arr {
-			if len(recs) >= wave3MediaMaxRecords {
-				break
-			}
-			m, okM := el.(map[string]any)
-			if !okM {
-				continue
-			}
-			target := m
-			if showMap := wave3MediaNestedMap(m, "show"); showMap != nil {
-				target = showMap
-			}
-			name := wave3MediaPlain(target["name"], 200)
-			if name == "" {
-				continue
-			}
-			idStr := wave3MediaPlain(target["id"], 24)
-			premiered := wave3MediaFirstNonEmpty(wave3MediaPlain(target["premiered"], 32), wave3MediaPlain(target["airdate"], 32))
-			status := wave3MediaPlain(target["status"], 48)
-			itemURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(target["url"]), origURL)
-			wave3MediaAddLink(&links, seen, itemURL, origURL)
-			rows = append(rows, []string{
-				escapeDeclMarkdownBrackets(name),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(idStr), "-"),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(premiered), "-"),
-				wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(status), "-"),
-			})
-			rec := map[string]any{"title": name}
-			if idStr != "" {
-				rec["id"] = idStr
-			}
-			if premiered != "" {
-				rec["premiered"] = premiered
-			}
-			if itemURL != "" {
-				rec["url"] = itemURL
-			}
-			recs = append(recs, rec)
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		title := "TVmaze Results"
-		md := "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Name", "ID", "Date", "Status"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Links:    links,
-			Records:  recs,
-		}, true
-	}
-
-	obj, ok := parsed.(map[string]any)
-	if !ok || obj == nil {
-		return nil, false
-	}
-	name := wave3MediaPlain(obj["name"], 240)
-	idStr := wave3MediaPlain(obj["id"], 24)
-	if name == "" || idStr == "" {
-		return nil, false
-	}
-
-	showType := wave3MediaPlain(obj["type"], 64)
-	lang := wave3MediaPlain(obj["language"], 48)
-	status := wave3MediaPlain(obj["status"], 64)
-	runtime := wave3MediaPlain(obj["runtime"], 24)
-	premiered := wave3MediaFirstNonEmpty(wave3MediaPlain(obj["premiered"], 32), wave3MediaPlain(obj["airdate"], 32))
-	ended := wave3MediaPlain(obj["ended"], 32)
-	summary := wave3MediaPlain(obj["summary"], 1800)
-	var genres []string
-	if gArr, okG := obj["genres"].([]any); okG {
-		genres = wave3MediaJoinNamesArray(gArr, "name", 10)
-	}
-	rating := ""
-	if rm := wave3MediaNestedMap(obj, "rating"); rm != nil {
-		rating = wave3MediaPlain(rm["average"], 16)
-	}
-	network := ""
-	if nm := wave3MediaNestedMap(obj, "network"); nm != nil {
-		network = wave3MediaPlain(nm["name"], 100)
-	} else if wc := wave3MediaNestedMap(obj, "webChannel"); wc != nil {
-		network = wave3MediaPlain(wc["name"], 100)
-	}
-	imdbID := ""
-	if ext := wave3MediaNestedMap(obj, "externals"); ext != nil {
-		imdbID = wave3MediaPlain(ext["imdb"], 32)
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	pageURL := SanitizeSchemaHTTPSURL(wave3MediaStringVal(obj["url"]), origURL)
-	wave3MediaAddLink(&links, seen, pageURL, origURL)
-
-	var bullets []string
-	bullets = append(bullets, "- **TVmaze ID**: "+escapeDeclMarkdownBrackets(idStr))
-	if showType != "" {
-		bullets = append(bullets, "- **Type**: "+escapeDeclMarkdownBrackets(showType))
-	}
-	if lang != "" {
-		bullets = append(bullets, "- **Language**: "+escapeDeclMarkdownBrackets(lang))
-	}
-	if status != "" {
-		bullets = append(bullets, "- **Status**: "+escapeDeclMarkdownBrackets(status))
-	}
-	if premiered != "" {
-		bullets = append(bullets, "- **Premiered / Airdate**: "+escapeDeclMarkdownBrackets(premiered))
-	}
-	if ended != "" {
-		bullets = append(bullets, "- **Ended**: "+escapeDeclMarkdownBrackets(ended))
-	}
-	if runtime != "" {
-		bullets = append(bullets, "- **Runtime**: "+escapeDeclMarkdownBrackets(runtime)+" min")
-	}
-	if len(genres) > 0 {
-		bullets = append(bullets, "- **Genres**: "+escapeDeclMarkdownBrackets(strings.Join(genres, ", ")))
-	}
-	if rating != "" {
-		bullets = append(bullets, "- **Rating**: "+escapeDeclMarkdownBrackets(rating))
-	}
-	if network != "" {
-		bullets = append(bullets, "- **Network**: "+escapeDeclMarkdownBrackets(network))
-	}
-	if imdbID != "" {
-		bullets = append(bullets, "- **IMDb**: "+escapeDeclMarkdownBrackets(imdbID))
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(name), strings.Join(bullets, "\n")}
-	if summary != "" {
-		blocks = append(blocks, "## Summary\n\n"+escapeDeclPlainTextPreservingNewlines(summary))
-	}
-
-	rec := map[string]any{
-		"id":    idStr,
-		"title": name,
-	}
-	if premiered != "" {
-		rec["premiered"] = premiered
-	}
-	if status != "" {
-		rec["status"] = status
-	}
-	if len(genres) > 0 {
-		rec["genres"] = genres
-	}
-	if network != "" {
-		rec["network"] = network
-	}
-	if imdbID != "" {
-		rec["imdbId"] = imdbID
-	}
-	if pageURL != "" {
-		rec["url"] = pageURL
-	}
-
-	if emb := wave3MediaNestedMap(obj, "_embedded"); emb != nil {
-		if eps, okE := emb["episodes"].([]any); okE && len(eps) > 0 {
-			var rows [][]string
-			for _, re := range eps {
-				if len(rows) >= wave3MediaMaxRecords {
-					break
-				}
-				if em, okEM := re.(map[string]any); okEM {
-					epName := wave3MediaPlain(em["name"], 160)
-					if epName == "" {
-						continue
-					}
-					sNum := wave3MediaPlain(em["season"], 8)
-					eNum := wave3MediaPlain(em["number"], 8)
-					air := wave3MediaPlain(em["airdate"], 24)
-					code := fmt.Sprintf("S%sE%s", wave3MediaFirstNonEmpty(sNum, "?"), wave3MediaFirstNonEmpty(eNum, "?"))
-					rows = append(rows, []string{escapeDeclMarkdownBrackets(code), escapeDeclMarkdownBrackets(epName), wave3MediaFirstNonEmpty(escapeDeclMarkdownBrackets(air), "-")})
-				}
-			}
-			if len(rows) > 0 {
-				blocks = append(blocks, "## Episodes\n\n"+formatDeclarativeGFMTable([]string{"Episode", "Title", "Airdate"}, rows))
-			}
-		}
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:         name,
-		Description:   sliceRunesMax(summary, 260),
-		PublishedTime: premiered,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
 }
 
 // ── #378 MusicBrainz & Cover Art Archive ─────────────────────────────────────────────────────────

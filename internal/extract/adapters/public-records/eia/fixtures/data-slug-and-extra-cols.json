@@ -1,0 +1,43 @@
+{
+  "adapterId": "eia",
+  "mode": "twin",
+  "inputUrl": "https://api.eia.gov/v2/electricity/retail-sales/?frequency=monthly",
+  "expectedFetchUrl": "https://api.eia.gov/v2/electricity/retail-sales/?frequency=monthly",
+  "mockPayload": "{\"response\":{\"total\":50,\"dateFormat\":\"YYYY-MM\",\"frequency\":\"monthly\",\"data\":[{\"period\":\"2026-08\",\"stateid\":\"CA\",\"sectorName\":\"residential\",\"price\":\"31.42\",\"sales\":\"8420\",\"customers\":\"14120000\",\"units\":\"cents per kilowatthour\",\"meta\":{\"raw\":true}},{\"period\":\"2026-08\",\"stateid\":\"TX\",\"sectorName\":\"residential\",\"price\":\"14.88\",\"sales\":\"18910\",\"customers\":\"12450000\",\"units\":\"cents per kilowatthour\"}]}}",
+  "expectTitleIncludes": "EIA: retail sales",
+  "expectMarkdownIncludes": [
+    "2026-08",
+    "2 returned of 50",
+    "cents per kilowatthour"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":{\"code\":\"NOT_FOUND\",\"message\":\"Route not found\"}}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.eia.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>EIA Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Maintenance</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-data",
+      "payload": "{\"response\":{\"total\":0,\"data\":[]}}"
+    }
+  ]
+}

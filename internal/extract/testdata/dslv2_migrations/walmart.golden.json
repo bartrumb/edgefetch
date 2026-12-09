@@ -1,0 +1,125 @@
+[
+  {
+    "fixture": "api-items-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Walmart Items (2 of 48)",
+      "markdown": "# Walmart Items (2 of 48)\n\n| Item ID | Name | Brand | Price | GTIN | Stock |\n| --- | --- | --- | --- | --- | --- |\n| 132000132 | Stainless Steel Thermal French Press 34oz | KitchenPro | 29.50 USD | 084116100132 | Available |\n| 132000133 | Ceramic Pour-Over Coffee Dripper | KitchenPro | 18.00 | - | Not available |",
+      "links": [
+        "https://www.walmart.com/ip/132000132",
+        "https://www.walmart.com/ip/132000133"
+      ],
+      "records": [
+        {
+          "brand": "KitchenPro",
+          "currency": "USD",
+          "gtin": "084116100132",
+          "itemId": "132000132",
+          "modelNumber": "KP-FP34",
+          "msrp": "39.99",
+          "name": "Stainless Steel Thermal French Press 34oz",
+          "price": "29.50",
+          "source": "walmart",
+          "stock": "Available",
+          "url": "https://www.walmart.com/ip/132000132"
+        },
+        {
+          "brand": "KitchenPro",
+          "currency": "",
+          "itemId": "132000133",
+          "name": "Ceramic Pour-Over Coffee Dripper",
+          "price": "18.00",
+          "source": "walmart",
+          "stock": "Not available",
+          "url": "https://www.walmart.com/ip/132000133"
+        }
+      ],
+      "total": 48,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "api-items-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-items-list.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "api-items-list.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "api-items-list.json",
+    "case": "negative:empty-items",
+    "ok": false
+  },
+  {
+    "fixture": "api-items-list.json",
+    "case": "negative:empty-items-with-total",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Stainless Steel Thermal French Press 34oz",
+      "description": "Double-wall insulated stainless steel French press coffee maker.",
+      "markdown": "# Stainless Steel Thermal French Press 34oz\n\n- **Item ID**: `132000132`\n- **Brand**: KitchenPro\n- **GTIN**: `084116100132`\n- **Price**: 29.50 USD\n- **Stock**: Available\n\nDouble-wall insulated stainless steel French press coffee maker.",
+      "links": [
+        "https://www.walmart.com/ip/132000132"
+      ],
+      "records": [
+        {
+          "brand": "KitchenPro",
+          "currency": "USD",
+          "description": "Double-wall insulated stainless steel French press coffee maker.",
+          "gtin": "084116100132",
+          "itemId": "132000132",
+          "msrp": "39.99",
+          "name": "Stainless Steel Thermal French Press 34oz",
+          "price": "29.50",
+          "source": "walmart",
+          "stock": "Available",
+          "url": "https://www.walmart.com/ip/132000132"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-items-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

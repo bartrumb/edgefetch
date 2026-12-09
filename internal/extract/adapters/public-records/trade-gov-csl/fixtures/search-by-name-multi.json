@@ -1,0 +1,44 @@
+{
+  "adapterId": "trade-gov-csl",
+  "mode": "twin",
+  "inputUrl": "https://api.trade.gov/consolidated_screening_list/v1/search?name=acme",
+  "expectedFetchUrl": "https://api.trade.gov/consolidated_screening_list/v1/search?name=acme",
+  "mockPayload": "{\"total\":60,\"results\":[{\"id\":\"sdn-901\",\"entity_number\":\"901\",\"name\":\"ACME LOGISTICS LTD\",\"type\":\"Entity\",\"source\":\"Specially Designated Nationals (SDN) - Treasury Department\",\"programs\":[\"SDGT\",\"NPWMD\",\"IFSR\",\"IRAN\",\"EXTRA\"],\"alt_names\":[\"Acme Shipping\",\"Acme Marine\",\"Acme Freight\",\"Acme Cargo\",\"Acme Extra\"],\"addresses\":[{\"country\":\"AE\"},{\"country\":\"TR\"},{\"country\":\"AE\"}],\"source_list_url\":\"https://ofac.treasury.gov/specially-designated-nationals-and-blocked-persons-list-sdn-human-readable-lists\"},{\"id\":\"uvl-404\",\"name\":\"\",\"type\":\"Entity\",\"source\":\"Unverified List (UVL)\"}]}",
+  "expectTitleIncludes": "Trade.gov CSL Search: acme",
+  "expectMarkdownIncludes": [
+    "2 of 60 matching entities",
+    "ACME LOGISTICS LTD",
+    "SDGT, NPWMD, IFSR, IRAN",
+    "AE, TR",
+    "uvl-404"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"statusCode\":404,\"message\":\"Resource not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.trade.gov/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><p>Maintenance.</p></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-results",
+      "payload": "{\"total\":0,\"results\":[]}"
+    }
+  ]
+}

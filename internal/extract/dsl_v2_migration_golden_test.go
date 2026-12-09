@@ -250,6 +250,16 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/mlb-statsapi",
 	"research-health/rxnorm-rxnav",
 	"public-records/epa-fueleconomy",
+	// Batch 32: Wave 2D retail/Merchant XML, Wave 2C Socrata/EIA, Round 2 Opendatasoft dataset & Wave 3 trade twins
+	// (bts-transtats, cdc-wonder-healthdata, eia and opendatasoft are already listed above; zero new primitives).
+	"commerce-social/google-shopping-feed",
+	"commerce-social/bestbuy",
+	"commerce-social/walmart",
+	"commerce-social/ebay",
+	"commerce-social/etsy",
+	"commerce-social/kroger",
+	"public-records/cbp-cross-rulings",
+	"public-records/trade-gov-csl",
 }
 
 type dslV2MigrationGoldenCase struct {

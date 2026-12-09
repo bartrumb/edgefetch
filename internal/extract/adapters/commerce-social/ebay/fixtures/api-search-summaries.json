@@ -1,0 +1,42 @@
+{
+  "adapterId": "ebay",
+  "mode": "twin",
+  "inputUrl": "https://api.ebay.com/buy/browse/v1/item_summary/search?q=derailleur&limit=2",
+  "expectedFetchUrl": "https://api.ebay.com/buy/browse/v1/item_summary/search?q=derailleur&limit=2",
+  "mockPayload": "{\"total\":85,\"itemSummaries\":[{\"itemId\":\"v1|133000133001|0\",\"title\":\"Shimano Deore XT RD-M8100-SGS 12-Speed Rear Derailleur\",\"price\":{\"value\":\"94.50\",\"currency\":\"EUR\"},\"gtin\":\"4550170443696\",\"condition\":\"New\",\"itemWebUrl\":\"https://www.ebay.com/itm/133000133001\"},{\"itemId\":\"v1|133000133002|0\",\"title\":\"Shimano SLX RD-M7100 Pulley Wheel Set\",\"price\":{\"value\":\"18.25\",\"currency\":\"invalid\"},\"condition\":\"Open box\",\"itemWebUrl\":\"https://www.ebay.com/itm/133000133002\"}]}",
+  "expectTitleIncludes": "eBay Browse Results (2 of 85)",
+  "expectMarkdownIncludes": [
+    "94.50 EUR",
+    "18.25 USD",
+    "4550170443696"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errors\":[{\"errorId\":11001,\"message\":\"Not found\"}]}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://api.ebay.com/error",
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-summaries",
+      "payload": "{\"total\":0,\"itemSummaries\":[]}"
+    }
+  ]
+}

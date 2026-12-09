@@ -1,0 +1,182 @@
+[
+  {
+    "fixture": "api-products-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Best Buy Products (2 of 120)",
+      "markdown": "# Best Buy Products (2 of 120)\n\n| SKU | Product | Manufacturer | Price | GTIN | Availability |\n| --- | --- | --- | --- | --- | --- |\n| 6500131 | ProView 32in 4K OLED Studio Monitor | ProView | 899.99 USD | 012345678905 | InStoreOnly |\n| 6500132 | ProView Ergonomic Monitor Arm | ProView | 129.00 | - | OutOfStock |",
+      "links": [
+        "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p"
+      ],
+      "records": [
+        {
+          "availability": "InStoreOnly",
+          "brand": "ProView",
+          "currency": "USD",
+          "gtin": "012345678905",
+          "modelNumber": "PV32OLED",
+          "name": "ProView 32in 4K OLED Studio Monitor",
+          "price": "899.99",
+          "regularPrice": "999.99",
+          "sku": "6500131",
+          "source": "bestbuy",
+          "url": "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p"
+        },
+        {
+          "availability": "OutOfStock",
+          "brand": "ProView",
+          "currency": "",
+          "name": "ProView Ergonomic Monitor Arm",
+          "price": "129.00",
+          "sku": "6500132",
+          "source": "bestbuy"
+        }
+      ],
+      "total": 120,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "api-products-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-list.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-list.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-list.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-list.json",
+    "case": "negative:empty-products",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ProView 32in 4K OLED Studio Monitor",
+      "description": "32-inch 4K UHD OLED reference monitor with USB-C power delivery.",
+      "markdown": "# ProView 32in 4K OLED Studio Monitor\n\n- **SKU**: `6500131`\n- **Manufacturer**: ProView\n- **Model**: `PV32OLED`\n- **GTIN**: `012345678905`\n- **Price**: 899.99 USD\n- **Availability**: InStock\n\n32-inch 4K UHD OLED reference monitor with USB-C power delivery.",
+      "links": [
+        "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p"
+      ],
+      "records": [
+        {
+          "availability": "InStock",
+          "brand": "ProView",
+          "currency": "USD",
+          "description": "32-inch 4K UHD OLED reference monitor with USB-C power delivery.",
+          "gtin": "012345678905",
+          "modelNumber": "PV32OLED",
+          "name": "ProView 32in 4K OLED Studio Monitor",
+          "price": "899.99",
+          "regularPrice": "999.99",
+          "sku": "6500131",
+          "source": "bestbuy",
+          "url": "https://www.bestbuy.com/site/demo-oled-monitor/6500131.p"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-products-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "simple-envelope.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Computers \u0026 Tablets",
+      "description": "Desktops, laptops, monitors, and accessories.",
+      "publishedTime": "2026-10-15T12:00:00Z",
+      "markdown": "# Computers \u0026 Tablets\n\n- **ID**: `abcat0500000`\n\n- **Updated**: 2026-10-15T12:00:00Z\n\nDesktops, laptops, monitors, and accessories.",
+      "links": [
+        "https://api.bestbuy.com/v1/products/categories/cat001.json",
+        "https://www.bestbuy.com/site/electronics/computers-pcs/abcat0500000.c"
+      ],
+      "records": [
+        {
+          "id": "abcat0500000",
+          "source": "bestbuy",
+          "summary": "Desktops, laptops, monitors, and accessories.",
+          "title": "Computers \u0026 Tablets",
+          "updatedAt": "2026-10-15T12:00:00Z",
+          "url": "https://www.bestbuy.com/site/electronics/computers-pcs/abcat0500000.c"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "simple-envelope.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "simple-envelope.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "simple-envelope.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "simple-envelope.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "simple-envelope.json",
+    "case": "negative:empty-products-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "simple-envelope.json",
+    "case": "negative:invalid-api-key-title",
+    "ok": false
+  }
+]

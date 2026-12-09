@@ -1,5 +1,103 @@
 [
   {
+    "fixture": "api-dataset-direct.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "building-permits",
+      "description": "Active residential and commercial building permits.",
+      "author": "Town of Cary",
+      "publishedTime": "2026-10-20T15:30:00+00:00",
+      "markdown": "# building-permits\n\n- **Portal**: `data.townofcary.org` (Opendatasoft)\n- **Dataset ID**: `building-permits`\n- **Publisher**: Town of Cary\n- **License**: CC BY 4.0\n- **Modified**: 2026-10-20T15:30:00+00:00\n- **Records**: 18420\n- **Themes**: Housing, Planning\n- **Keywords**: permits, construction\n- **Records API**: `https://data.townofcary.org/api/explore/v2.1/catalog/datasets/building-permits/records?limit=20`\n- **CSV Export**: `https://data.townofcary.org/api/explore/v2.1/catalog/datasets/building-permits/exports/csv`\n\n## Description\n\nActive residential and commercial building permits.",
+      "links": [
+        "https://data.townofcary.org/api/explore/v2.1/catalog/datasets/building-permits/records?limit=20",
+        "https://data.townofcary.org/api/explore/v2.1/catalog/datasets/building-permits/exports/csv"
+      ],
+      "records": [
+        {
+          "datasetId": "building-permits",
+          "fields": null,
+          "modified": "2026-10-20T15:30:00+00:00",
+          "publisher": "Town of Cary",
+          "recordsUrl": "https://data.townofcary.org/api/explore/v2.1/catalog/datasets/building-permits/records?limit=20",
+          "title": "building-permits"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "api-dataset-direct.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-dataset-direct.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "api-dataset-direct.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "api-dataset-direct.json",
+    "case": "negative:error-code-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-datasets-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "data.townofcary.org Opendatasoft catalog",
+      "markdown": "# data.townofcary.org Opendatasoft catalog\n\n- **Portal**: `data.townofcary.org` (Opendatasoft)\n- **Datasets**: 120 total (showing 2)\n\n| Dataset | Dataset ID | Publisher | Modified |\n| --- | --- | --- | --- |\n| Building Permits | `building-permits` | Town of Cary | 2026-10-20 |\n| parks-and-greenways | `parks-and-greenways` | - | 2026-09-01 |",
+      "records": [
+        {
+          "datasetId": "building-permits",
+          "modified": "2026-10-20T15:30:00+00:00",
+          "publisher": "Town of Cary",
+          "title": "Building Permits"
+        },
+        {
+          "datasetId": "parks-and-greenways",
+          "modified": "2026-09-01",
+          "title": "parks-and-greenways"
+        }
+      ],
+      "total": 120,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "catalog-datasets-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-datasets-list.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-datasets-list.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-datasets-list.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-datasets-list.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

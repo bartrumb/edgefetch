@@ -161,7 +161,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	if !fc.UniversalEngine {
 		t.Fatalf("farcaster-hub must set universalEngine: true")
 	}
-	if tm, ok := wave3SocialResolveManifest(t, fc, "https://hub-api.neynar.com/v1/castsByFid?fid=3"); !ok || tm.AuthMode != "key" || tm.route.DSLV2 == nil {
+	if tm, ok := wave3SocialResolveManifest(t, fc, "https://hub-api.neynar.com/v1/castsByFid?fid=3"); !ok || tm.route.DSLV2 == nil || tm.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("farcaster-hub Neynar route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SocialResolveManifest(t, fc, "https://fnames.farcaster.xyz/transfers?fid=3"); !ok || tm.AuthMode != "pub" || tm.route.DSLV2 == nil {
@@ -200,7 +200,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 
 	// #398 product-hunt: POST /v2/api/graphql
 	ph := byID["product-hunt"]
-	if tm, ok := wave3SocialResolveManifest(t, ph, "https://api.producthunt.com/v2/api/graphql"); !ok || tm.Method != "POST" || tm.AuthMode != "key" || tm.route.DSLV2 == nil {
+	if tm, ok := wave3SocialResolveManifest(t, ph, "https://api.producthunt.com/v2/api/graphql"); !ok || tm.Method != "POST" || tm.route.DSLV2 == nil || tm.AuthMode != "key" { // gitleaks:allow
 		t.Fatalf("product-hunt GraphQL route failed: ok=%v tm=%+v", ok, tm)
 	}
 

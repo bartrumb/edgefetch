@@ -1,0 +1,161 @@
+[
+  {
+    "fixture": "api-products-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Kroger Products (2 of 35)",
+      "markdown": "# Kroger Products (2 of 35)\n\n| Product ID | Description | Brand | Size | Price | GTIN |\n| --- | --- | --- | --- | --- | --- |\n| 0001111085135 | Simple Truth Organic Rolled Oats 32oz | Simple Truth | 32 oz | 3.99 USD | 0001111085135 |\n| 0001111085142 | Kroger Steel Cut Oats 24oz | Kroger | 24 oz | 3.49 USD | 0001111085142 |",
+      "links": [
+        "https://api.kroger.com/v1/products?filter.term=oats"
+      ],
+      "records": [
+        {
+          "brand": "Simple Truth",
+          "currency": "USD",
+          "description": "Simple Truth Organic Rolled Oats 32oz",
+          "gtin": "0001111085135",
+          "price": "3.99",
+          "productId": "0001111085135",
+          "regularPrice": "4.49",
+          "size": "32 oz",
+          "source": "kroger"
+        },
+        {
+          "brand": "Kroger",
+          "currency": "USD",
+          "description": "Kroger Steel Cut Oats 24oz",
+          "gtin": "0001111085142",
+          "price": "3.49",
+          "productId": "0001111085142",
+          "size": "24 oz",
+          "source": "kroger"
+        }
+      ],
+      "total": 35,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "api-products-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-list.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-list.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-list.json",
+    "case": "negative:empty-data",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-single-in-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Simple Truth Organic Rolled Oats 32oz",
+      "markdown": "# Simple Truth Organic Rolled Oats 32oz\n\n| Product ID | Description | Brand | Size | Price | GTIN |\n| --- | --- | --- | --- | --- | --- |\n| 0001111085135 | Simple Truth Organic Rolled Oats 32oz | Simple Truth | 32 oz | 4.49 USD | 0001111085135 |",
+      "links": [
+        "https://api.kroger.com/v1/products?filter.productId=0001111085135"
+      ],
+      "records": [
+        {
+          "brand": "Simple Truth",
+          "currency": "USD",
+          "description": "Simple Truth Organic Rolled Oats 32oz",
+          "gtin": "0001111085135",
+          "price": "4.49",
+          "productId": "0001111085135",
+          "size": "32 oz",
+          "source": "kroger"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-products-single-in-array.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-single-in-array.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-single-in-array.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "api-products-single-in-array.json",
+    "case": "negative:empty-data",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Simple Truth Organic Rolled Oats 32oz",
+      "markdown": "# Simple Truth Organic Rolled Oats 32oz\n\n- **Product ID**: `0001111085135`\n- **Brand**: Simple Truth\n- **Size**: 32 oz\n- **GTIN**: `0001111085135`\n- **Price**: 3.99 USD",
+      "links": [
+        "https://www.kroger.com/p/organic-rolled-oats/0001111085135"
+      ],
+      "records": [
+        {
+          "brand": "Simple Truth",
+          "currency": "USD",
+          "description": "Simple Truth Organic Rolled Oats 32oz",
+          "gtin": "0001111085135",
+          "price": "3.99",
+          "productId": "0001111085135",
+          "regularPrice": "4.49",
+          "size": "32 oz",
+          "source": "kroger"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-data-array",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

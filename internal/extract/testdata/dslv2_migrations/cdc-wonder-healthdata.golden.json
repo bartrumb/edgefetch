@@ -1,5 +1,111 @@
 [
   {
+    "fixture": "catalog-v1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CDC / HealthData.gov Catalog",
+      "markdown": "# CDC / HealthData.gov Catalog\n\n| ID | Title | Updated |\n| --- | --- | --- |\n| j8mb-icvb | COVID-19 Diagnostic Laboratory Testing Time Series | 2026-10-12 |\n| g62h-syeh | COVID-19 Reported Patient Impact and Hospital Capacity | 2026-10-11 |",
+      "links": [
+        "https://healthdata.gov/d/j8mb-icvb",
+        "https://healthdata.gov/d/g62h-syeh"
+      ],
+      "records": [
+        {
+          "id": "j8mb-icvb",
+          "source": "cdc-wonder-healthdata",
+          "title": "COVID-19 Diagnostic Laboratory Testing Time Series",
+          "updatedAt": "2026-10-12",
+          "url": "https://healthdata.gov/d/j8mb-icvb"
+        },
+        {
+          "id": "g62h-syeh",
+          "source": "cdc-wonder-healthdata",
+          "title": "COVID-19 Reported Patient Impact and Hospital Capacity",
+          "updatedAt": "2026-10-11",
+          "url": "https://healthdata.gov/d/g62h-syeh"
+        }
+      ],
+      "total": 140,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "COVID-19 Diagnostic Laboratory Testing Time Series",
+      "description": "State-level diagnostic laboratory testing counts and positivity metrics.",
+      "author": "HHS Protect",
+      "publishedTime": "2023-11-14",
+      "markdown": "# COVID-19 Diagnostic Laboratory Testing Time Series\n\n- **Dataset ID**: `j8mb-icvb`\n- **Attribution**: HHS Protect\n- **Category**: Health\n- **Rows Updated**: 2023-11-14\n\n## Description\n\nState-level diagnostic laboratory testing counts and positivity metrics.\n\n## Schema\n\n| Field Name | Label | Type |\n| --- | --- | --- |\n| state | State | text |\n| total_results_reported | Total Results Reported | number |",
+      "links": [
+        "https://healthdata.gov/resource/j8mb-icvb.json?$limit=25"
+      ],
+      "records": [
+        {
+          "attribution": "HHS Protect",
+          "category": "Health",
+          "id": "j8mb-icvb",
+          "source": "cdc-wonder-healthdata",
+          "title": "COVID-19 Diagnostic Laboratory Testing Time Series",
+          "updatedAt": "2023-11-14"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "d-view-route.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -88,6 +194,52 @@
   {
     "fixture": "html-page.json",
     "case": "negative:spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CDC / HealthData.gov Dataset Rows",
+      "markdown": "# CDC / HealthData.gov Dataset Rows\n\n- **Rows**: 2 returned of 2\n\n## Records\n\n| age_group | covid_19_deaths | state |\n| --- | --- | --- |\n| All Ages | 1148200 | United States |\n| 65-74 years | 22410 | California |",
+      "records": [
+        {
+          "age_group": "All Ages",
+          "covid_19_deaths": "1148200",
+          "source": "cdc-wonder-healthdata",
+          "state": "United States"
+        },
+        {
+          "age_group": "65-74 years",
+          "covid_19_deaths": "22410",
+          "source": "cdc-wonder-healthdata",
+          "state": "California"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "resource-rows.json",
+    "case": "negative:empty-spa-shell",
     "ok": false
   }
 ]

@@ -113,7 +113,7 @@ func TestWave3GovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 	if tm, ok := wave3GovResolveManifest(t, ods, "https://public.opendatasoft.com/explore/assets/geonames-all-cities-with-a-population-1000/"); ok || tm != nil {
 		t.Fatalf("opendatasoft must NOT rewrite HTML /explore/assets/ to /api/: %+v", tm)
 	}
-	if tm, ok := wave3GovResolveManifest(t, ods, "https://data.townofcary.org/api/explore/v2.1/catalog/datasets?limit=3"); !ok || tm.ExtractMode() != "opendatasoft_dataset_json" {
+	if tm, ok := wave3GovResolveManifest(t, ods, "https://data.townofcary.org/api/explore/v2.1/catalog/datasets?limit=3"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("opendatasoft direct API route failed: ok=%v tm=%+v", ok, tm)
 	}
 

@@ -1,0 +1,36 @@
+{
+  "adapterId": "opendatasoft",
+  "mode": "twin",
+  "inputUrl": "https://data.townofcary.org/api/explore/v2.1/catalog/datasets/building-permits",
+  "expectedFetchUrl": "https://data.townofcary.org/api/explore/v2.1/catalog/datasets/building-permits",
+  "mockPayload": "{\"dataset_id\":\"building-permits\",\"metas\":{\"default\":{\"title\":\"\",\"description\":\"Active residential and commercial building permits.\",\"publisher\":\"Town of Cary\",\"license\":\"CC BY 4.0\",\"modified\":\"2026-10-20T15:30:00+00:00\",\"records_count\":18420,\"theme\":[\"Housing\",\"Planning\"],\"keyword\":[\"permits\",\"construction\"]}}}",
+  "expectTitleIncludes": "building-permits",
+  "expectMarkdownIncludes": [
+    "`data.townofcary.org` (Opendatasoft)",
+    "18420",
+    "Housing, Planning"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Dataset not found\",\"status\":404}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://data.townofcary.org/error",
+      "payload": "<!doctype html><html><head><title>404 Page Not Found</title></head><body><h1>Page Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<html><head><title>Scheduled Maintenance</title></head><body><h1>Service Unavailable</h1></body></html>"
+    },
+    {
+      "name": "error-code-envelope",
+      "status": 200,
+      "payload": "{\"error_code\":\"DatasetNotFound\",\"message\":\"Dataset not found\"}"
+    }
+  ]
+}

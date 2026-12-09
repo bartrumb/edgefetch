@@ -55,9 +55,13 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 		return formatAdapterDSLV2CompanionJSONParams("laserfiche-weblink", payload, origURL, params)
 	}
 	if mode == "opendatasoft_records_json" {
-		// Migrated to the opendatasoft adapter's dslV2 records spec (DSL v2 batch 18; its only dslV2 route); the
+		// Migrated to the opendatasoft adapter's dslV2 records spec (DSL v2 batch 18; routes[0] inline dslV2); the
 		// route's `datasetId` param feeds the title. The mode name stays for `uses: legacy/opendatasoft_records_json`.
 		return formatAdapterDSLV2CompanionJSONParams("opendatasoft", payload, origURL, params)
+	}
+	if mode == "opendatasoft_dataset_json" {
+		// DSL v2 batch 32: routes[1..3] inherit the opendatasoft top-level dslV2 dataset/catalog spec (P35).
+		return formatAdapterDSLV2PickRouteJSON("opendatasoft", dslV2RouteHasPathEquals("/api/explore/v2.1/catalog/datasets"), payload, origURL, params)
 	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
@@ -70,8 +74,6 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 		doc = round2FormatDKANMetastore(parsed, host)
 	case "dkan_datastore_json":
 		doc = round2FormatDKANDatastore(parsed, payload, host, params)
-	case "opendatasoft_dataset_json":
-		doc = round2FormatODSDataset(parsed, host)
 	case "shopify_storefront_graphql_json":
 		doc = round2FormatShopifyStorefront(parsed, host)
 	case "laserfiche_folder_json":

@@ -1,0 +1,133 @@
+[
+  {
+    "fixture": "atom-feed-sale.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BTR Atom Catalog",
+      "markdown": "# BTR Atom Catalog\n\n- **Returned**: 2 of 2 products\n\n| ID | Title | Brand | Price | Availability | GTIN |\n| --- | --- | --- | --- | --- | --- |\n| ATOM-101 | Reflective Running Vest | BTR Sports | 21.50 USD | in stock | 012345678905 |\n| ATOM-102 | Helmet Rain Cover | BTR | Call for quote | preorder | - |",
+      "links": [
+        "https://btrsports.co.uk/feeds/products.atom",
+        "https://btrsports.co.uk/products/reflective-running-vest",
+        "https://btrsports.co.uk/products/helmet-rain-cover"
+      ],
+      "records": [
+        {
+          "availability": "in stock",
+          "brand": "BTR Sports",
+          "condition": "new",
+          "currency": "USD",
+          "description": "High-visibility lightweight running vest.",
+          "gtin": "012345678905",
+          "id": "ATOM-101",
+          "mpn": "RV-101",
+          "price": "29.99",
+          "saleCurrency": "USD",
+          "salePrice": "21.50",
+          "source": "google-shopping-feed",
+          "title": "Reflective Running Vest",
+          "url": "https://btrsports.co.uk/products/reflective-running-vest"
+        },
+        {
+          "availability": "preorder",
+          "brand": "BTR",
+          "id": "ATOM-102",
+          "priceRaw": "Call for quote",
+          "source": "google-shopping-feed",
+          "title": "Helmet Rain Cover",
+          "url": "https://btrsports.co.uk/products/helmet-rain-cover"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "atom-feed-sale.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "atom-feed-sale.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "atom-feed-sale.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "atom-feed-sale.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "atom-feed-sale.json",
+    "case": "negative:empty-atom-feed",
+    "ok": false
+  },
+  {
+    "fixture": "atom-feed-sale.json",
+    "case": "negative:sap-rmk-job-feed-rejected",
+    "ok": false
+  },
+  {
+    "fixture": "atom-feed-sale.json",
+    "case": "negative:plain-rss-without-google-ns",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BTR Sports — Active Product Feed",
+      "markdown": "# BTR Sports — Active Product Feed\n\n- **Returned**: 1 of 1 products\n\n| ID | Title | Brand | Price | Availability | GTIN |\n| --- | --- | --- | --- | --- | --- |\n| BTR172 | BTR Waterproof Hi Vis Backpack \u0026 Rucksack Cover | BTR Sports | 11.99 GBP | in stock | 0123456789012 |",
+      "links": [
+        "https://raw.githubusercontent.com/web3at50/btr-feed/main/affiliate-feed.xml",
+        "https://btrsports.co.uk/products/high-visibility-reflective-100-waterproof-backpack-cover"
+      ],
+      "records": [
+        {
+          "availability": "in stock",
+          "brand": "BTR Sports",
+          "condition": "new",
+          "currency": "GBP",
+          "description": "This waterproof backpack cover slips over your rucksack in seconds and keeps everything inside completely dry.",
+          "gtin": "0123456789012",
+          "id": "BTR172",
+          "image": "https://cdn.shopify.com/s/files/1/2318/5147/files/btr-waterproof-yellow-backpack-cover.png?v=1773650308\u0026width=800",
+          "price": "11.99",
+          "source": "google-shopping-feed",
+          "title": "BTR Waterproof Hi Vis Backpack \u0026 Rucksack Cover",
+          "url": "https://btrsports.co.uk/products/high-visibility-reflective-100-waterproof-backpack-cover"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-rss-channel",
+    "ok": false
+  }
+]

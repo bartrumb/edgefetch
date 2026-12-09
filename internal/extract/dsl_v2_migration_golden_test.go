@@ -263,6 +263,16 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/youtube-data-api",
 	"commerce-social/tumblr",
 	"commerce-social/substack-notes-beehiiv",
+	// Batch 32: Wave 2D retail/Merchant XML, Wave 2C Socrata/EIA, Round 2 Opendatasoft dataset & Wave 3 trade twins
+	// (bts-transtats, cdc-wonder-healthdata, eia and opendatasoft are already listed above; zero new primitives).
+	"commerce-social/google-shopping-feed",
+	"commerce-social/bestbuy",
+	"commerce-social/walmart",
+	"commerce-social/ebay",
+	"commerce-social/etsy",
+	"commerce-social/kroger",
+	"public-records/cbp-cross-rulings",
+	"public-records/trade-gov-csl",
 	// Batch 33: Wave 3 regulators, media, social, scholarly & GTIN JSON twins (dol_enforcement_json, tmdb_json,
 	// farcaster_hub_json, product_hunt_json, semantic_scholar_json, unpaywall_json, core_ac_json, nasa_ads_json,
 	// gs1_us_json, upcitemdb_json, barcodelookup_json; zero new primitives, 20 twin routes across 10 adapters).

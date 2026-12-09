@@ -1,5 +1,63 @@
 [
   {
+    "fixture": "data-slug-and-extra-cols.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "EIA: retail sales",
+      "markdown": "# EIA: retail sales\n\n- **Frequency**: monthly\n- **Date Format**: YYYY-MM\n- **Records**: 2 returned of 50\n\n## Observations\n\n| period | units | customers | price | sales | sectorName |\n| --- | --- | --- | --- | --- | --- |\n| 2026-08 | cents per kilowatthour | 14120000 | 31.42 | 8420 | residential |\n| 2026-08 | cents per kilowatthour | 12450000 | 14.88 | 18910 | residential |",
+      "records": [
+        {
+          "customers": "14120000",
+          "period": "2026-08",
+          "price": "31.42",
+          "sales": "8420",
+          "sectorName": "residential",
+          "source": "eia",
+          "units": "cents per kilowatthour"
+        },
+        {
+          "customers": "12450000",
+          "period": "2026-08",
+          "price": "14.88",
+          "sales": "18910",
+          "sectorName": "residential",
+          "source": "eia",
+          "units": "cents per kilowatthour"
+        }
+      ],
+      "total": 50,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "data-slug-and-extra-cols.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "data-slug-and-extra-cols.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "data-slug-and-extra-cols.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "data-slug-and-extra-cols.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "data-slug-and-extra-cols.json",
+    "case": "negative:empty-data",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -82,6 +140,58 @@
   {
     "fixture": "html-page.json",
     "case": "negative:missing-key-title",
+    "ok": false
+  },
+  {
+    "fixture": "routes-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Petroleum",
+      "description": "EIA petroleum supply, disposition, and price series.",
+      "markdown": "# Petroleum\n\nEIA petroleum supply, disposition, and price series.\n\n## Routes\n\n| ID | Name | Description |\n| --- | --- | --- |\n| pri | Prices | Crude oil and petroleum product prices. |\n| sum | Summary | - |",
+      "records": [
+        {
+          "description": "Crude oil and petroleum product prices.",
+          "id": "pri",
+          "name": "Prices",
+          "source": "eia"
+        },
+        {
+          "description": "",
+          "id": "sum",
+          "name": "Summary",
+          "source": "eia"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "routes-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "routes-list.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "routes-list.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "routes-list.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "routes-list.json",
+    "case": "negative:empty-routes",
     "ok": false
   }
 ]

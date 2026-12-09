@@ -107,7 +107,7 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 
 	// #272 cbp-cross-rulings routes
 	cbp := byID["cbp-cross-rulings"]
-	if tm, ok := wave3TradeResolveManifest(t, cbp, "https://rulings.cbp.gov/api/ruling/N328640"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.ExtractMode() != "cbp_cross_json" {
+	if tm, ok := wave3TradeResolveManifest(t, cbp, "https://rulings.cbp.gov/api/ruling/N328640"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("cbp-cross-rulings API route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3TradeResolveManifest(t, cbp, "https://rulings.cbp.gov/search?term=bicycle"); ok || tm != nil {
@@ -122,7 +122,7 @@ func TestWave3TradeManifestsAndDisjointDomains(t *testing.T) {
 
 	// #275 trade-gov-csl keyed API + HTML fallback
 	csl := byID["trade-gov-csl"]
-	if tm, ok := wave3TradeResolveManifest(t, csl, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"); !ok || tm.route.Twin.AuthMode != "key" || tm.ExtractMode() != "trade_gov_csl_json" {
+	if tm, ok := wave3TradeResolveManifest(t, csl, "https://data.trade.gov/consolidated_screening_list/v1/search?q=example"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" || tm.route.Twin.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("trade-gov-csl API route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3TradeResolveManifest(t, csl, "https://www.trade.gov/consolidated-screening-list"); ok || tm != nil {

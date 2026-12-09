@@ -1,0 +1,37 @@
+{
+  "adapterId": "cdc-wonder-healthdata",
+  "mode": "twin",
+  "inputUrl": "https://data.cdc.gov/resource/9bhg-hcku.json?$limit=2",
+  "expectedFetchUrl": "https://data.cdc.gov/resource/9bhg-hcku.json?$limit=2",
+  "mockPayload": "[{\"state\":\"United States\",\"age_group\":\"All Ages\",\"covid_19_deaths\":\"1148200\",\":@computed_region_x\":\"1\"},{\"state\":\"California\",\"age_group\":\"65-74 years\",\"covid_19_deaths\":\"22410\"}]",
+  "expectTitleIncludes": "CDC / HealthData.gov Dataset Rows",
+  "expectMarkdownIncludes": [
+    "2 returned of 2",
+    "1148200",
+    "California"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"code\":\"not_found\",\"error\":true,\"message\":\"Not found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://wonder.cdc.gov/error",
+      "expectRedirectRejected": true,
+      "payload": "<html><head><title>Error</title></head><body><h1>Error</h1></body></html>"
+    },
+    {
+      "name": "empty-array",
+      "status": 200,
+      "payload": "[]"
+    },
+    {
+      "name": "empty-spa-shell",
+      "status": 200,
+      "payload": "<!doctype html><html><head><title>HealthData</title></head><body><div id=\"root\"></div></body></html>"
+    }
+  ]
+}

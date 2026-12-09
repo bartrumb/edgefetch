@@ -1,0 +1,169 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "N328640 — The tariff classification of bicycle frame assemblies from Taiwan",
+      "markdown": "# N328640 — The tariff classification of bicycle frame assemblies from Taiwan\n\n- **Ruling Number**: `N328640`\n- **Ruling Date**: 2022-10-18\n- **Category**: Classification\n- **Tariff Numbers**: 8712.00.1500, 8714.99.8000\n\n## Ruling Text\n\nDear Import Specialist: In your letter dated October 3, 2022, you requested a tariff classification ruling on aluminum bicycle frame assemblies classified under subheading 8712.00.1500, Harmonized Tariff Schedule of the United States (HTSUS).",
+      "links": [
+        "https://rulings.cbp.gov/api/ruling/N328640"
+      ],
+      "records": [
+        {
+          "rulingDate": "2022-10-18",
+          "rulingNumber": "N328640",
+          "source": "cbp-cross-rulings",
+          "tariffs": [
+            "8712.00.1500",
+            "8714.99.8000"
+          ],
+          "title": "N328640 — The tariff classification of bicycle frame assemblies from Taiwan",
+          "url": "https://rulings.cbp.gov/api/ruling/N328640"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:security-params-missing-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-angular-app-root",
+    "ok": false
+  },
+  {
+    "fixture": "root-array.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CBP CROSS Customs Rulings",
+      "markdown": "# CBP CROSS Customs Rulings\n\n- **Returned**: 1 of 1 rulings\n\n## Rulings\n\n| Ruling | Date | Tariff | Subject |\n| --- | --- | --- | --- |\n| N310001 | 2020-03-11 | 8712.00.2500 | Classification of juvenile bicycles |",
+      "links": [
+        "https://rulings.cbp.gov/ruling/N310001"
+      ],
+      "records": [
+        {
+          "rulingDate": "2020-03-11",
+          "rulingNumber": "N310001",
+          "source": "cbp-cross-rulings",
+          "subject": "Classification of juvenile bicycles",
+          "tariffs": [
+            "8712.00.2500"
+          ],
+          "url": "https://rulings.cbp.gov/ruling/N310001"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "root-array.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "root-array.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "root-array.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "root-array.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "search-rulings-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CBP CROSS Rulings: bicycle",
+      "markdown": "# CBP CROSS Rulings: bicycle\n\n- **Returned**: 2 of 84 rulings\n\n## Rulings\n\n| Ruling | Date | Tariff | Subject |\n| --- | --- | --- | --- |\n| N328640 | 2022-10-18 | 8712.00.1500, 8714.99.8000, 8714.91.3000, 8714.92.1000 | The tariff classification of bicycle frame assemblies from Taiwan |\n| HQ H311492 | 2023-05-04 | 8501.31.4000 | Country of origin of electric bicycle drive units |",
+      "links": [
+        "https://rulings.cbp.gov/ruling/N328640",
+        "https://rulings.cbp.gov/ruling/HQ%20H311492"
+      ],
+      "records": [
+        {
+          "rulingDate": "2022-10-18",
+          "rulingNumber": "N328640",
+          "source": "cbp-cross-rulings",
+          "subject": "The tariff classification of bicycle frame assemblies from Taiwan",
+          "tariffs": [
+            "8712.00.1500",
+            "8714.99.8000",
+            "8714.91.3000",
+            "8714.92.1000"
+          ],
+          "url": "https://rulings.cbp.gov/ruling/N328640"
+        },
+        {
+          "rulingDate": "2023-05-04",
+          "rulingNumber": "HQ H311492",
+          "source": "cbp-cross-rulings",
+          "subject": "Country of origin of electric bicycle drive units",
+          "tariffs": [
+            "8501.31.4000"
+          ],
+          "url": "https://rulings.cbp.gov/ruling/HQ%20H311492"
+        }
+      ],
+      "total": 84,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "search-rulings-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "search-rulings-list.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "search-rulings-list.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "search-rulings-list.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "search-rulings-list.json",
+    "case": "negative:empty-rulings",
+    "ok": false
+  }
+]

@@ -1,0 +1,162 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "California Digital Library",
+      "markdown": "# California Digital Library\n\n- **ROR ID**: `03yrm5c26`\n- **ROR URL**: https://ror.org/03yrm5c26\n- **Status**: active\n- **Types**: archive, funder\n- **Established**: 1997\n- **Location**: Oakland, California, United States\n- **Domains**: cdlib.org\n- **Other Names**: CDL\n- **External IDs**: grid: grid.463323.3",
+      "links": [
+        "https://ror.org/03yrm5c26",
+        "https://cdlib.org/"
+      ],
+      "records": [
+        {
+          "domains": [
+            "cdlib.org"
+          ],
+          "established": "1997",
+          "locations": [
+            "Oakland, California, United States"
+          ],
+          "name": "California Digital Library",
+          "rorId": "03yrm5c26",
+          "source": "ror",
+          "status": "active",
+          "types": [
+            "archive",
+            "funder"
+          ],
+          "url": "https://ror.org/03yrm5c26"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:vercel-security-checkpoint",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "page-twin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "California Digital Library",
+      "markdown": "# California Digital Library\n\n- **ROR ID**: `03yrm5c26`\n- **ROR URL**: https://ror.org/03yrm5c26\n- **Status**: active\n- **Types**: archive\n- **Established**: 1997\n- **Location**: Oakland, California, United States\n- **Domains**: cdlib.org\n- **Other Names**: CDL\n- **External IDs**: grid: grid.463323.3; isni: 0000 0001 1957 5136; wikidata: Q5020447",
+      "links": [
+        "https://ror.org/03yrm5c26",
+        "https://cdlib.org/",
+        "https://en.wikipedia.org/wiki/California_Digital_Library"
+      ],
+      "records": [
+        {
+          "domains": [
+            "cdlib.org"
+          ],
+          "established": "1997",
+          "locations": [
+            "Oakland, California, United States"
+          ],
+          "name": "California Digital Library",
+          "rorId": "03yrm5c26",
+          "source": "ror",
+          "status": "active",
+          "types": [
+            "archive"
+          ],
+          "url": "https://ror.org/03yrm5c26"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "page-twin.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "page-twin.json",
+    "case": "negative:api-error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "page-twin.json",
+    "case": "negative:soft-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "page-twin.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "search-items.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ROR Organization Search",
+      "markdown": "# ROR Organization Search\n\n| ROR ID | Name | Types | Country | Status |\n| --- | --- | --- | --- | --- |\n| 042nb2s44 | Massachusetts Institute of Technology | education, funder | United States | active |",
+      "links": [
+        "https://ror.org/042nb2s44"
+      ],
+      "records": [
+        {
+          "country": "United States",
+          "name": "Massachusetts Institute of Technology",
+          "rorId": "042nb2s44",
+          "source": "ror",
+          "status": "active",
+          "url": "https://ror.org/042nb2s44"
+        }
+      ],
+      "total": 12,
+      "returned": 1,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "search-items.json",
+    "case": "negative:empty-items",
+    "ok": false
+  },
+  {
+    "fixture": "search-items.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "search-items.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "search-items.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

@@ -1,0 +1,132 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Podcasting 2.0",
+      "description": "Keeping podcasting open and independent.",
+      "author": "Adam Curry \u0026 Dave Jones",
+      "markdown": "# Podcasting 2.0\n\n- **Podcast Index ID**: 920666\n- **Author**: Adam Curry \u0026 Dave Jones\n- **Language**: en\n- **Episodes**: 195\n- **iTunes ID**: 1533880442\n- **Categories**: Technology, News\n- **RSS Feed**: https://mp3s.nashownotes.com/pc20rss.xml\n\n## Description\n\nKeeping podcasting open and independent.",
+      "links": [
+        "https://mp3s.nashownotes.com/pc20rss.xml",
+        "https://podcastindex.org/"
+      ],
+      "records": [
+        {
+          "author": "Adam Curry \u0026 Dave Jones",
+          "feedUrl": "https://mp3s.nashownotes.com/pc20rss.xml",
+          "id": "920666",
+          "title": "Podcasting 2.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:missing-auth-401",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "episodes-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Podcast Index Items",
+      "markdown": "# Podcast Index Items\n\n| Title | ID | Author / Date |\n| --- | --- | --- |\n| Episode 195: Value4Value Boosts | 16795090 | November 15, 2026 |",
+      "links": [
+        "https://podcastindex.org/podcast/920666?episode=16795090"
+      ],
+      "records": [
+        {
+          "id": "16795090",
+          "title": "Episode 195: Value4Value Boosts",
+          "url": "https://podcastindex.org/podcast/920666?episode=16795090"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "episodes-list.json",
+    "case": "negative:empty-items",
+    "ok": false
+  },
+  {
+    "fixture": "episodes-list.json",
+    "case": "negative:missing-auth-401",
+    "ok": false
+  },
+  {
+    "fixture": "episodes-list.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "episodes-list.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "podcast-page-twin.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Podcasting 2.0",
+      "description": "Keeping podcasting open and independent.",
+      "author": "Adam Curry \u0026 Dave Jones",
+      "markdown": "# Podcasting 2.0\n\n- **Podcast Index ID**: 920666\n- **Author**: Adam Curry \u0026 Dave Jones\n- **Language**: en\n- **Episodes**: 195\n- **iTunes ID**: 1533880442\n- **Categories**: Technology, News\n- **RSS Feed**: https://mp3s.nashownotes.com/pc20rss.xml\n\n## Description\n\nKeeping podcasting open and independent.",
+      "links": [
+        "https://mp3s.nashownotes.com/pc20rss.xml",
+        "https://podcastindex.org/"
+      ],
+      "records": [
+        {
+          "author": "Adam Curry \u0026 Dave Jones",
+          "feedUrl": "https://mp3s.nashownotes.com/pc20rss.xml",
+          "id": "920666",
+          "title": "Podcasting 2.0"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "podcast-page-twin.json",
+    "case": "negative:empty-object",
+    "ok": false
+  },
+  {
+    "fixture": "podcast-page-twin.json",
+    "case": "negative:missing-auth-401",
+    "ok": false
+  },
+  {
+    "fixture": "podcast-page-twin.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "podcast-page-twin.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

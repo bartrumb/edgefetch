@@ -267,7 +267,7 @@ func FormatWave3GTINIdentityJSONDoc(mode string, raw []byte, params map[string]s
 		// list. The mode name stays for packs and manifests that still say `uses: legacy/open_icecat_json`.
 		return formatAdapterDSLV2CompanionJSONParams("open-icecat", trimmed, origURL, params)
 	}
-	// DSL v2 batch 33: gs1-us-datahub and upcitemdb-barcodelookup JSON twins run pure-data dslV2 specs; keep the legacy
+	// DSL v2 batches 33-34: all Category Q JSON twins run pure-data dslV2 specs; keep the legacy
 	// mode names compiled in (with caller/route params forwarded) for signed packs and older manifests.
 	switch mode {
 	case "gs1_us_json":
@@ -283,24 +283,12 @@ func FormatWave3GTINIdentityJSONDoc(mode string, raw []byte, params map[string]s
 			}
 			return false
 		}, trimmed, origURL, params)
-	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
 	case "wikidata_gtin_sparql_json":
-		doc, handled = wave3GTINFormatWikidataSPARQLJSON(parsed, origURL)
+		return formatAdapterDSLV2HostRouteJSON("open-product-wikidata-gtin", "query.wikidata.org", trimmed, origURL)
 	case "fcc_test_report_json":
-		doc, handled = wave3GTINFormatFCCTestReportJSON(parsed, origURL)
+		return formatAdapterDSLV2CompanionJSON("fcc-test-report", trimmed, origURL)
 	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3GTINFinalizeOpts), true
+	return nil, false
 }
 
 // FormatWave3GTINIdentityJSONMode formats a Category Q JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -886,101 +874,6 @@ func wave3GTINExtractUPCItemDBBarcodeLookupHTML(rawHTML, baseURL, extractorID st
 
 // ── #371 Open Product Data & Wikidata GTIN (`opengtindb_text`, `wikidata_gtin_sparql_json`, HTML) ─
 
-func wave3GTINFormatWikidataSPARQLJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3GTINJSONErrorOpts) {
-		return nil, false
-	}
-	resObj := wave3GTINNestedMap(obj, "results")
-	if resObj == nil {
-		return nil, false
-	}
-	bindings, okB := resObj["bindings"].([]any)
-	if !okB || len(bindings) == 0 {
-		return nil, false
-	}
-
-	readBindingVal := func(b map[string]any, keys ...string) string {
-		for _, k := range keys {
-			if cell, okC := b[k].(map[string]any); okC {
-				if v := wave3GTINPlain(cell["value"], 240); v != "" {
-					return v
-				}
-			}
-		}
-		return ""
-	}
-
-	var records []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, bAny := range bindings {
-		if len(records) >= wave3GTINMaxRecords {
-			break
-		}
-		b, okMap := bAny.(map[string]any)
-		if !okMap {
-			continue
-		}
-		itemURI := readBindingVal(b, "item", "entity", "product")
-		label := readBindingVal(b, "itemLabel", "label", "productLabel", "name")
-		gtin := wave3GTINValidStrictFormatted(readBindingVal(b, "gtin", "ean", "upc", "p3962"))
-		brand := readBindingVal(b, "brandLabel", "manufacturerLabel", "brand")
-		desc := readBindingVal(b, "itemDescription", "description")
-
-		if label == "" && gtin == "" && itemURI == "" {
-			continue
-		}
-		if itemURI != "" {
-			wave3GTINAddLink(&links, seenLinks, itemURI, origURL)
-		}
-
-		rec := map[string]any{}
-		if label != "" {
-			rec["title"] = label
-		}
-		if gtin != "" {
-			rec["gtin"] = gtin
-		}
-		if brand != "" {
-			rec["brand"] = brand
-		}
-		if itemURI != "" {
-			rec["url"] = itemURI
-		}
-		if desc != "" {
-			rec["description"] = desc
-		}
-		records = append(records, rec)
-		rows = append(rows, []string{
-			escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(label, itemURI, "-")),
-			wave3GTINFirstNonEmpty(gtin, "-"),
-			escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(brand, "-")),
-			escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(desc, "-")),
-		})
-	}
-
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	title := "Wikidata GTIN Query Results"
-	if len(records) == 1 {
-		if l := wave3GTINStringVal(records[0]["title"]); l != "" {
-			title = l + " — Wikidata GTIN"
-		}
-	}
-	md := fmt.Sprintf("# %s\n\n%s", escapeDeclMarkdownBrackets(title), formatDeclarativeGFMTable([]string{"Item", "GTIN", "Brand", "Description"}, rows))
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Links:    links,
-		Records:  records,
-	}, true
-}
-
 func wave3GTINExtractOpenProductWikidataHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	doc := ParseHTMLDoc(rawHTML, wave3GTINMaxHTMLBytes)
 	title := waveCommonExtractDocTitle(doc, rawHTML, &wave3GTINTitleOpts, true, false)
@@ -1108,101 +1001,6 @@ func wave3GTINExtractEnergyStarHTML(rawHTML, probeLower, baseURL, extractorID st
 }
 
 // ── #373 FCC Test Report & FCC ID (`fcc_test_report_json`, `fcc_test_report_html`, `fcc_id_html`) ─
-
-func wave3GTINFormatFCCTestReportJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var rawItems []any
-	switch t := parsed.(type) {
-	case map[string]any:
-		if waveCommonIsJSONError(t, &wave3GTINJSONErrorOpts) {
-			return nil, false
-		}
-		for _, k := range []string{"results", "grants", "applications", "exhibits", "items"} {
-			if arr, ok := t[k].([]any); ok && len(arr) > 0 {
-				rawItems = arr
-				break
-			}
-		}
-		if len(rawItems) == 0 {
-			rawItems = []any{t}
-		}
-	case []any:
-		if len(t) == 0 {
-			return nil, false
-		}
-		rawItems = t
-	default:
-		return nil, false
-	}
-
-	var records []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, item := range rawItems {
-		if len(records) >= wave3GTINMaxRecords {
-			break
-		}
-		m, ok := item.(map[string]any)
-		if !ok {
-			continue
-		}
-		fccID := wave3GTINPlain(wave3GTINFirstNonEmpty(wave3GTINStringVal(m["fcc_id"]), wave3GTINStringVal(m["fccId"])), 64)
-		applicant := wave3GTINPlain(wave3GTINFirstNonEmpty(wave3GTINStringVal(m["applicant"]), wave3GTINStringVal(m["grantee_name"]), wave3GTINStringVal(m["granteeName"])), 160)
-		eqClass := wave3GTINPlain(wave3GTINFirstNonEmpty(wave3GTINStringVal(m["equipment_class"]), wave3GTINStringVal(m["equipmentClass"])), 64)
-		grantDate := wave3GTINPlain(wave3GTINFirstNonEmpty(wave3GTINStringVal(m["grant_date"]), wave3GTINStringVal(m["grantDate"])), 32)
-		freq := wave3GTINPlain(wave3GTINFirstNonEmpty(wave3GTINStringVal(m["frequency_range"]), wave3GTINStringVal(m["frequencyRange"])), 80)
-		if fccID == "" && applicant == "" {
-			continue
-		}
-		rec := map[string]any{}
-		if fccID != "" {
-			rec["fccId"] = fccID
-		}
-		if applicant != "" {
-			rec["applicant"] = applicant
-		}
-		if eqClass != "" {
-			rec["equipmentClass"] = eqClass
-		}
-		if grantDate != "" {
-			rec["grantDate"] = grantDate
-		}
-		if freq != "" {
-			rec["frequencyRange"] = freq
-		}
-		if exArr, okEx := m["exhibits"].([]any); okEx {
-			for _, exAny := range exArr {
-				if exM, okM := exAny.(map[string]any); okM {
-					wave3GTINAddLink(&links, seenLinks, wave3GTINStringVal(exM["url"]), origURL)
-				}
-			}
-		}
-		records = append(records, rec)
-		rows = append(rows, []string{
-			escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(fccID, "-")),
-			escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(applicant, "-")),
-			escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(eqClass, "-")),
-			escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(freq, "-")),
-			escapeDeclMarkdownBrackets(wave3GTINFirstNonEmpty(grantDate, "-")),
-		})
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-
-	title := "FCC OET Equipment Authorization"
-	if f := wave3GTINStringVal(records[0]["fccId"]); f != "" {
-		title = "FCC OET Equipment Authorization: " + f
-	}
-	md := fmt.Sprintf("# %s\n\n%s", escapeDeclMarkdownBrackets(title), formatDeclarativeGFMTable([]string{"FCC ID", "Applicant", "Class", "Frequency", "Grant Date"}, rows))
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Links:    links,
-		Records:  records,
-	}, true
-}
 
 func wave3GTINIsFCCExhibitLink(href, label string) bool {
 	lh := strings.ToLower(href)

@@ -267,6 +267,19 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"gs1_us_json", "commerce-social/gs1-us-datahub", []string{"company-only.json", "default.json", "gtins-multi-list.json"}, FormatWave3GTINIdentityJSONDoc},
 		{"upcitemdb_json", "commerce-social/upcitemdb-barcodelookup", []string{"default.json", "upcitemdb-v1-single-bound.json"}, FormatWave3GTINIdentityJSONDoc},
 		{"barcodelookup_json", "commerce-social/upcitemdb-barcodelookup", []string{"barcodelookup-products.json"}, FormatWave3GTINIdentityJSONDoc},
+		// DSL v2 batch 34: Wave 3 regulators, health, scholarly, GTIN, media, security & developer JSON twins (20 twin routes across 12 adapters).
+		{"fcc_uls_json", "public-records/fcc-uls", []string{"catalog-v1.json", "default.json", "license-view.json", "multi.json", "plain-fields.json", "view-metadata.json"}, FormatWave3RegulatorsJSONDoc},
+		{"medicaid_nadac_json", "research-health/medicaid-nadac", []string{"api-datastore-nadac.json", "api-datastore.json", "api-metastore.json", "default.json"}, FormatWave3RegulatorsHealthJSONDoc},
+		{"sba_dkan_json", "finance/sba-dsbs-loans", []string{"api-datastore.json", "default.json"}, FormatWave3RegulatorsHealthJSONDoc},
+		{"ror_json", "research-health/ror", []string{"default.json", "page-twin.json", "search-items.json"}, FormatWave3ScholarlyJSONDoc},
+		{"nih_reporter_json", "research-health/nih-reporter", []string{"api-search.json", "default.json"}, FormatWave3ScholarlyJSONDoc},
+		{"doe_osti_json", "research-health/doe-osti", []string{"api-record.json", "api-search-multi.json", "default.json"}, FormatWave3ScholarlyJSONDoc},
+		{"wikidata_gtin_sparql_json", "commerce-social/open-product-wikidata-gtin", []string{"sparql-bindings.json", "sparql-single.json"}, FormatWave3GTINIdentityJSONDoc},
+		{"fcc_test_report_json", "public-records/fcc-test-report", []string{"eas-grants.json", "eas-single.json"}, FormatWave3GTINIdentityJSONDoc},
+		{"musicbrainz_json", "commerce-social/musicbrainz-coverart", []string{"mb-release-tracks.json", "mb-search-artists.json"}, FormatWave3MediaLyricsJSONDoc},
+		{"podcast_index_json", "commerce-social/podcast-index", []string{"default.json", "episodes-list.json", "podcast-page-twin.json"}, FormatWave3MediaLyricsJSONDoc},
+		{"cve_org_json", "developer/cve-org", []string{"default.json"}, FormatWave3SecurityIntelJSONDoc},
+		{"bosch_ebike_error_code_json", "developer/bosch-ebike-help", []string{"default.json"}, FormatBoschEbikeErrorCodeJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

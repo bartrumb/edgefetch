@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -167,31 +166,19 @@ func FormatWave3RegulatorsHealthJSONDoc(mode string, raw []byte, params map[stri
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
-	// Migrated to dslV2 routes (DSL v2 batch 5). The mode names stay so packs and manifests that still say
+	// Migrated to dslV2 routes (DSL v2 batches 5 & 34). The mode names stay so packs and manifests that still say
 	// `uses: legacy/<mode>` (the frozen pack baseline) validate; every route of each adapter runs the same spec.
 	switch mode {
 	case "healthcare_marketplace_json":
 		return formatAdapterDSLV2CompanionJSON("healthcare-gov-marketplace", trimmed, origURL)
 	case "carrier_tracking_json":
 		return formatAdapterDSLV2CompanionJSON("carrier-tracking-official", trimmed, origURL)
-	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
 	case "medicaid_nadac_json":
-		doc, handled = wave3K2FormatMedicaidDKANJSON(parsed, origURL, "Medicaid NADAC Data")
+		return formatAdapterDSLV2CompanionJSON("medicaid-nadac", trimmed, origURL)
 	case "sba_dkan_json":
-		doc, handled = wave3K2FormatMedicaidDKANJSON(parsed, origURL, "SBA Open Data (DKAN)")
+		return formatAdapterDSLV2CompanionJSON("sba-dsbs-loans", trimmed, origURL)
 	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3K2FinalizeOpts), true
+	return nil, false
 }
 
 // FormatWave3RegulatorsHealthJSONMode formats a Category K Part 2 JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -928,180 +915,6 @@ func wave3K2FormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeFormattedDoc, 
 		}, true
 	}
 
-	return nil, false
-}
-
-// ── #297 Medicaid NADAC & #300 SBA DKAN ─────────────────────────────────────────────────────────
-
-func wave3K2FormatMedicaidDKANJSON(parsed any, origURL, fallbackTitle string) (*DeclarativeFormattedDoc, bool) {
-	switch tv := parsed.(type) {
-	case map[string]any:
-		if waveCommonIsJSONError(tv, &wave3K2JSONErrOpts) {
-			return nil, false
-		}
-		// DKAN Datastore query response (`{"results":[...], "count":..., "schema":...}`)
-		if rawResults := wave3K2Slice(tv["results"]); rawResults != nil {
-			if len(rawResults) == 0 {
-				return nil, false
-			}
-			firstRow := waveCommonAsMap(rawResults[0])
-			if firstRow == nil {
-				return nil, false
-			}
-			isNADAC := firstRow["ndc_description"] != nil || firstRow["nadac_per_unit"] != nil
-			var headers []string
-			var keys []string
-			if isNADAC {
-				headers = []string{"NDC Description", "NDC", "NADAC / Unit", "Unit", "Effective Date"}
-				keys = []string{"ndc_description", "ndc", "nadac_per_unit", "pricing_unit", "effective_date"}
-			} else {
-				for k := range firstRow {
-					keys = append(keys, k)
-				}
-				sort.Strings(keys)
-				if len(keys) > 5 {
-					keys = keys[:5]
-				}
-				headers = append(headers, keys...)
-			}
-			var rows [][]string
-			var records []map[string]any
-			for _, el := range rawResults {
-				if len(records) >= wave3K2MaxRecords {
-					break
-				}
-				rm := waveCommonAsMap(el)
-				if rm == nil {
-					continue
-				}
-				records = append(records, rm)
-				rowCells := make([]string, len(keys))
-				for i, k := range keys {
-					rowCells[i] = escapeDeclMarkdownBrackets(wave3K2Plain(rm[k], 120))
-				}
-				rows = append(rows, rowCells)
-			}
-			if len(records) == 0 {
-				return nil, false
-			}
-			title := fallbackTitle + " — Datastore Query"
-			if isNADAC {
-				title = "Medicaid NADAC Drug Pricing Query"
-			}
-			total := len(rawResults)
-			if cnt, okC := wave3K2FloatVal(tv["count"]); okC && int(cnt) > total {
-				total = int(cnt)
-			}
-			return &DeclarativeFormattedDoc{
-				Title:     title,
-				Markdown:  "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + fmt.Sprintf("- **Total Matching Rows**: %d\n\n", total) + formatDeclarativeGFMTable(headers, rows),
-				Records:   records,
-				Total:     wave3K2IntPtr(total),
-				Returned:  wave3K2IntPtr(len(records)),
-				Truncated: wave3K2BoolPtr(total > len(records)),
-			}, true
-		}
-
-		// DKAN Metastore single dataset
-		title := wave3K2Plain(tv["title"], 280)
-		ident := wave3K2Plain(tv["identifier"], 80)
-		if title == "" && ident == "" {
-			return nil, false
-		}
-		desc := wave3K2Plain(tv["description"], 1600)
-		modified := wave3K2Plain(tv["modified"], 64)
-		pubName := ""
-		if pub := waveCommonAsMap(tv["publisher"]); pub != nil {
-			if pd := waveCommonAsMap(pub["data"]); pd != nil {
-				pubName = wave3K2Plain(pd["name"], 120)
-			} else {
-				pubName = wave3K2Plain(pub["name"], 120)
-			}
-		}
-		var links []string
-		seen := make(map[string]bool)
-		var distRows [][]string
-		for _, d := range wave3K2Slice(tv["distribution"]) {
-			dm := waveCommonAsMap(d)
-			if dm == nil {
-				continue
-			}
-			inner := dm
-			if dd := waveCommonAsMap(dm["data"]); dd != nil {
-				inner = dd
-			}
-			dl := SanitizeSchemaHTTPSURL(firstNonNilSchemaGo(inner["downloadURL"], inner["accessURL"]), origURL)
-			fm := wave3K2Plain(firstNonNilSchemaGo(inner["format"], inner["mediaType"]), 40)
-			if dl != "" {
-				wave3K2AddLink(&links, seen, dl, origURL)
-				distRows = append(distRows, []string{wave3K2FirstNonEmpty(fm, "Data"), "[Download](" + dl + ")"})
-			}
-		}
-		var bullets []string
-		if ident != "" {
-			bullets = append(bullets, "- **Identifier**: `"+sanitizeDeclInlineCodeVal(ident)+"`")
-		}
-		if pubName != "" {
-			bullets = append(bullets, "- **Publisher**: "+escapeDeclMarkdownBrackets(pubName))
-		}
-		if modified != "" {
-			bullets = append(bullets, "- **Modified**: "+escapeDeclMarkdownBrackets(modified))
-		}
-		var md []string
-		md = append(md, "# "+escapeDeclMarkdownBrackets(wave3K2FirstNonEmpty(title, ident)))
-		if len(bullets) > 0 {
-			md = append(md, wave3K2JoinBullets(bullets))
-		}
-		if desc != "" {
-			md = append(md, escapeDeclMarkdownBlock(desc))
-		}
-		if len(distRows) > 0 {
-			md = append(md, "## Distributions\n\n"+formatDeclarativeGFMTable([]string{"Format", "URL"}, distRows))
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         wave3K2FirstNonEmpty(title, ident),
-			Description:   sliceRunesMax(desc, 500),
-			PublishedTime: modified,
-			Markdown:      strings.Join(md, "\n\n"),
-			Links:         links,
-			Records:       []map[string]any{{"identifier": ident, "title": title, "modified": modified, "publisher": pubName}},
-		}, true
-
-	case []any:
-		if len(tv) == 0 {
-			return nil, false
-		}
-		var rows [][]string
-		var records []map[string]any
-		for _, el := range tv {
-			if len(records) >= wave3K2MaxRecords {
-				break
-			}
-			dm := waveCommonAsMap(el)
-			if dm == nil {
-				continue
-			}
-			title := wave3K2Plain(dm["title"], 240)
-			ident := wave3K2Plain(dm["identifier"], 80)
-			mod := wave3K2Plain(dm["modified"], 48)
-			if title == "" && ident == "" {
-				continue
-			}
-			records = append(records, map[string]any{"identifier": ident, "title": title, "modified": mod})
-			rows = append(rows, []string{"`" + sanitizeDeclInlineCodeVal(ident) + "`", escapeDeclMarkdownBrackets(title), mod})
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		return &DeclarativeFormattedDoc{
-			Title:     fallbackTitle + " Catalog",
-			Markdown:  "# " + escapeDeclMarkdownBrackets(fallbackTitle+" Catalog") + "\n\n" + formatDeclarativeGFMTable([]string{"Identifier", "Title", "Modified"}, rows),
-			Records:   records,
-			Total:     wave3K2IntPtr(len(tv)),
-			Returned:  wave3K2IntPtr(len(records)),
-			Truncated: wave3K2BoolPtr(len(tv) > len(records)),
-		}, true
-	}
 	return nil, false
 }
 

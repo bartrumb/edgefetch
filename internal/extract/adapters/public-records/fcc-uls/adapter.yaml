@@ -15,6 +15,340 @@ exampleUrls:
   - "https://opendata.fcc.gov/api/catalog/v1?q=ULS&limit=3"
   - "https://opendata.fcc.gov/api/views/dpvg-tvcx.json"
 
+# Was legacy/fcc_uls_json across all 4 twin routes (DSL v2 batch 34).
+dsl: 2
+dslV2:
+  defaults:
+    guard:
+      rejectWhen:
+        - any:
+            - { field: Errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: Errors, op: lenGte, num: 1, fieldTypes: [ array ] }
+            - { field: Errors.Err, op: truthy, fieldTypes: [ string ] }
+            - { field: Errors.Err, op: lenGte, num: 0, fieldTypes: [ array, object, number, bool ] }
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+        - any:
+            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[eE][rR][rR][oO][rR]|[eE][rR][rR]|[fF][aA][iI\x{130}][lL]|[fF][aA][iI\x{130}][lL][eE][dD]|[nN][oO][tT]_[fF][oO][uU][nN][dD]|[pP][eE][rR][mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][oO][nN]_[dD][eE][nN][iI\x{130}][eE][dD]|[uU][nN][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]_[aA][rR][gG][uU][mM][eE][nN][tT]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*(?:[nN][oO][tT]_[fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD])[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$' }
+        - all:
+            - { field: ".", op: lenLte, num: 3 }
+            - any:
+                - { field: message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
+                - { field: message, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN])', fieldTypes: [ string, number, bool ] }
+                - { field: Message, op: matches, value: '(?:[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG])', fieldTypes: [ string, number, bool ] }
+  variants:
+    # Format 1: Socrata /resource/*.json root row array.
+    - when: { checkRootArray: true }
+      extract:
+        source: { kind: json, json: { wrapRootArrayAs: rows } }
+        vars:
+          allDates:
+            paths: [ rows ]
+            join: "\n"
+            eachVars:
+              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+              d1: { paths: [ u_status_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
+              d2: { paths: [ grant_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
+              d3: { paths: [ expired_date ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: trim } ] }
+              dRaw: { coalesceVars: [ d1, d2, d3 ] }
+              dIso: { coalesceVars: [ dRaw ], steps: [ { op: regex, mode: capture, pattern: '(\d{4}-\d{2}-\d{2})', group: 1 } ] }
+            each: { coalesceVars: [ dIso ] }
+          latest:
+            coalesceVars: [ allDates ]
+            steps: [ { op: split, sep: "\n" }, { op: max, type: str } ]
+        emit:
+          titleTemplate: "FCC ULS Licensing Records"
+          descriptionTemplate: "FCC ULS licensing & dataset records ({_returned} shown)."
+          publishedTimeVar: latest
+          bullets:
+            - { label: Source, template: "FCC Universal Licensing System / Open Data (`{host}`)" }
+            - { label: Latest Date, template: "{latest}", whenVar: latest }
+          sections:
+            - arrayPath: rows
+              limit: 25
+              requireItemVar: hasKey
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              tableSeparator: compact
+              itemVars:
+                callSign: { paths: [ u_call_sign, call_sign, callsign ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                licensee: { paths: [ u_license_name, license_name, lic_name, entity_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
+                frn: { paths: [ u_frns, frn ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                hasKey: { coalesceVars: [ callSign, licensee, frn ] }
+                status: { paths: [ u_application_status, status_desc, license_status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                city: { paths: [ u_location_city, city ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                state: { paths: [ u_location_state, state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                location: { template: "{city}, {state}", whenAnyVars: [ city, state ], steps: [ { op: trimPrefix, prefix: ", " }, { op: trimSuffix, suffix: ", " } ] }
+                date: { paths: [ u_status_date, grant_date, expired_date ], pathTypes: [ string, number, bool ], steps: [ { op: regex, mode: capture, pattern: '(\d{4}-\d{2}-\d{2})', group: 1 } ] }
+                callCell: { coalesceVars: [ callSign ], default: "-" }
+              columns:
+                - { header: Call Sign, template: "`{callCell}`" }
+                - { header: Licensee, template: "{licensee}", emptyValue: "-" }
+                - { header: FRN, template: "{frn}", emptyValue: "-" }
+                - { header: Status, template: "{status}", emptyValue: "-" }
+                - { header: Service / Location, template: "{location}", emptyValue: "-" }
+              recordFields:
+                source: "fcc-uls"
+                callSign: "{callSign}"
+                licensee: "{licensee}"
+                frn: "{frn}"
+                status: "{status}"
+                location: "{location}"
+                date: "{date}"
+          pagination:
+            totalFromCollection: true
+            omitFalseTruncated: true
+
+    # Format 2a: Legacy data.fcc.gov License View (`Licenses.License[]` or single `Licenses.License` object).
+    - when: { condition: { field: Licenses, op: lenGte, num: 1, fieldTypes: [ object ] } }
+      extract:
+        source: { kind: json }
+        collections:
+          lics: { arrayPaths: [ Licenses.License ], asArray: true }
+        vars:
+          apiTot:
+            paths: [ Licenses.totalRows ]
+            pathTypes: [ string, number ]
+            steps:
+              - { op: trim }
+              - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
+              - { op: when, when: { op: gt, num: 0 } }
+              - { op: toInt, mode: truncate }
+        emit:
+          titleTemplate: "FCC ULS Licensing Records"
+          descriptionTemplate: "FCC ULS licensing & dataset records ({_returned} shown)."
+          bullets:
+            - { label: Source, template: "FCC Universal Licensing System / Open Data (`{host}`)" }
+          sections:
+            - arrayPath: lics
+              limit: 25
+              requireItemVar: hasKey
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              tableSeparator: compact
+              collectLinkVars: [ detailUrl ]
+              keepEmptyRecordFields: true
+              itemVars:
+                callSign: { paths: [ callsign ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                licensee: { paths: [ licName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
+                hasKey: { coalesceVars: [ callSign, licensee ] }
+                frn: { paths: [ frn ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                service: { paths: [ serviceDesc ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                status: { paths: [ statusDesc ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                expDate: { paths: [ expiredDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                rawDetail: { paths: [ licDetailURL ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                absDetail: { coalesceVars: [ rawDetail ], steps: [ { op: when, when: { op: matches, value: '^[a-zA-Z][a-zA-Z0-9+.-]*:' } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                relDetailPart: { coalesceVars: [ rawDetail ], steps: [ { op: when, when: { op: matches, value: '^[^/]*:', not: true } }, { op: trimPrefix, prefix: "/" } ] }
+                relDetail: { template: "https://wireless2.fcc.gov/{relDetailPart}", whenVars: [ rawDetail ], steps: [ { op: when, when: { var: rawDetail, op: matches, value: '^[^/]*:', not: true } }, { op: replaceLiteral, from: " ", to: "%20" }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                detailUrl: { coalesceVars: [ absDetail, relDetail ] }
+                callCell: { coalesceVars: [ callSign ], default: "-" }
+              columns:
+                - { header: Call Sign, template: "`{callCell}`" }
+                - { header: Licensee, template: "{licensee}", emptyValue: "-" }
+                - { header: FRN, template: "{frn}", emptyValue: "-" }
+                - { header: Status, template: "{status}", emptyValue: "-" }
+                - { header: Service / Location, template: "{service}", emptyValue: "-" }
+              recordFields:
+                source: "fcc-uls"
+                callSign: "{callSign}"
+                licensee: "{licensee}"
+                frn: "{frn}"
+                service: "{service}"
+                status: "{status}"
+                expiredDate: "{expDate}"
+                url: "{detailUrl}"
+              recordTypes:
+                frn: { omitEmpty: true }
+                service: { omitEmpty: true }
+                status: { omitEmpty: true }
+                expiredDate: { omitEmpty: true }
+                url: { omitEmpty: true }
+          pagination:
+            totalVar: apiTot
+            totalFromCollection: true
+            omitFalseTruncated: true
+
+    # Format 2b: Socrata Catalog API (`/api/catalog/v1`, `results[]`).
+    - when: { condition: { field: results, op: lenGte, num: 1, fieldTypes: [ array ] } }
+      extract:
+        source: { kind: json }
+        collections:
+          validRes:
+            arrayPath: results
+            filter:
+              all:
+                - { field: resource, op: lenGte, num: 1, fieldTypes: [ object ] }
+              any:
+                - { field: resource.id, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+                - { field: resource.name, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+        vars:
+          allUpds:
+            paths: [ results ]
+            join: "\n"
+            eachVars:
+              hasRes: { lenOf: resource, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+              u: { paths: [ resource.updatedAt ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasRes, op: exists } }, { op: regex, mode: capture, pattern: '(\d{4}-\d{2}-\d{2})', group: 1 } ] }
+            each: { coalesceVars: [ u ] }
+          latest:
+            coalesceVars: [ allUpds ]
+            steps: [ { op: split, sep: "\n" }, { op: max, type: str } ]
+          apiTot:
+            paths: [ resultSetSize ]
+            pathTypes: [ string, number ]
+            steps:
+              - { op: trim }
+              - { op: when, when: { op: matches, value: '^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$' } }
+              - { op: when, when: { op: gt, num: 0 } }
+              - { op: toInt, mode: truncate }
+        emit:
+          titleTemplate: "FCC Open Data Catalog (ULS)"
+          descriptionTemplate: "FCC ULS licensing & dataset records ({_returned} shown)."
+          publishedTimeVar: latest
+          bullets:
+            - { label: Source, template: "FCC Universal Licensing System / Open Data (`{host}`)" }
+            - { label: Latest Date, template: "{latest}", whenVar: latest }
+          sections:
+            - arrayPath: validRes
+              limit: 25
+              requireItemVar: hasKey
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              tableSeparator: compact
+              collectLinkVars: [ dsUrl ]
+              keepEmptyRecordFields: true
+              itemVars:
+                datasetId: { paths: [ resource.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+                name: { paths: [ resource.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                hasKey: { coalesceVars: [ datasetId, name ] }
+                desc: { paths: [ resource.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                upd: { paths: [ resource.updatedAt ], pathTypes: [ string, number, bool ], steps: [ { op: regex, mode: capture, pattern: '(\d{4}-\d{2}-\d{2})', group: 1 } ] }
+                rawLink: { paths: [ link ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: trim } ] }
+                absLink: { coalesceVars: [ rawLink ], steps: [ { op: when, when: { op: matches, value: '^[a-zA-Z][a-zA-Z0-9+.-]*:' } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                relLinkPart: { coalesceVars: [ rawLink ], steps: [ { op: when, when: { op: matches, value: '^[^/]*:', not: true } }, { op: trimPrefix, prefix: "/" } ] }
+                relLink: { template: "https://opendata.fcc.gov/{relLinkPart}", whenVars: [ rawLink ], steps: [ { op: when, when: { var: rawLink, op: matches, value: '^[^/]*:', not: true } }, { op: replaceLiteral, from: " ", to: "%20" }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                directUrl: { coalesceVars: [ absLink, relLink ] }
+                fallbackUrl: { template: "https://opendata.fcc.gov/resource/{datasetId}.json", whenVars: [ datasetId ] }
+                dsUrl: { coalesceVars: [ directUrl, fallbackUrl ] }
+              columns:
+                - { header: ID, template: "`{datasetId}`" }
+                - { header: "Name / Field", template: "{name}", emptyValue: "-" }
+                - { header: Detail, template: "{desc}", emptyValue: "-" }
+                - { header: URL, template: "{dsUrl}", emptyValue: "-" }
+              recordFields:
+                source: "fcc-uls"
+                datasetId: "{datasetId}"
+                name: "{name}"
+                description: "{desc}"
+                updatedAt: "{upd}"
+                url: "{dsUrl}"
+          pagination:
+            totalVar: apiTot
+            totalFromCollection: true
+            omitFalseTruncated: true
+
+    # Format 2c: Socrata View Metadata (`/api/views/<id>.json`).
+    - when:
+        condition:
+          all:
+            - { field: id, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+            - { field: name, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+      extract:
+        guard:
+          requireVars: [ viewId, viewName ]
+        source: { kind: json }
+        collections:
+          validCols:
+            arrayPath: columns
+            filter:
+              all:
+                - { field: fieldName, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+                - { field: fieldName, op: notPrefix, value: ":@" }
+        vars:
+          viewId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+          viewName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          viewDesc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+          firstCol: { paths: [ validCols.0.fieldName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+        emit:
+          titleTemplate: "{viewName} (FCC Open Data)"
+          descriptionTemplate: "FCC ULS licensing & dataset records ({_returned} shown)."
+          bullets:
+            - { label: Source, template: "FCC Universal Licensing System / Open Data (`{host}`)" }
+          sections:
+            - arrayPath: validCols
+              whenVar: firstCol
+              limit: 25
+              requireItemVar: fieldName
+              limitAfterRequire: true
+              tableSeparator: compact
+              keepEmptyRecordFields: true
+              itemVars:
+                fieldName: { paths: [ fieldName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 }, { op: when, when: { op: notPrefix, value: ":@" } } ] }
+                dataType: { paths: [ dataTypeName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+              columns:
+                - { header: ID, template: "`{viewId}`" }
+                - { header: "Name / Field", template: "{fieldName}", emptyValue: "-" }
+                - { header: Detail, template: "{dataType}", emptyValue: "-" }
+                - { header: URL, template: "-" }
+              recordFields:
+                source: "fcc-uls"
+                datasetId: "{viewId}"
+                fieldName: "{fieldName}"
+                dataType: "{dataType}"
+            - singleObjectPath: "."
+              unlessVar: firstCol
+              tableSeparator: compact
+              keepEmptyRecordFields: true
+              columns:
+                - { header: ID, template: "`{viewId}`" }
+                - { header: "Name / Field", template: "{viewName}", emptyValue: "-" }
+                - { header: Detail, template: "{viewDesc}", emptyValue: "-" }
+                - { header: URL, template: "-" }
+              recordFields:
+                source: "fcc-uls"
+                datasetId: "{viewId}"
+                name: "{viewName}"
+                description: "{viewDesc}"
+          pagination:
+            totalFromCollection: true
+            omitFalseTruncated: true
+
 routes:
   - match:
       hosts:
@@ -26,76 +360,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    dslV2:
-      guard:
-        rejectJsonError: true
-      # Socrata /resource/ endpoints return a root row array.
-      source: { kind: json, json: { wrapRootArrayAs: rows } }
-      collections:
-        # Newest row per date-field family (ULS application rows use u_status_date; license datasets grant/expired dates).
-        newestStatus: { arrayPath: rows, sort: [ { field: u_status_date, dir: desc, type: date } ] }
-        newestGrant: { arrayPath: rows, sort: [ { field: grant_date, dir: desc, type: date } ] }
-        newestExpired: { arrayPath: rows, sort: [ { field: expired_date, dir: desc, type: date } ] }
-      vars:
-        latest:
-          paths: [ newestStatus.0.u_status_date, newestGrant.0.grant_date, newestExpired.0.expired_date ]
-          steps: [ { op: formatDate, date: { output: isoDate } } ]
-      emit:
-        titleTemplate: "FCC ULS Licensing Records"
-        descriptionTemplate: "FCC ULS licensing & dataset records ({_returned} shown)."
-        publishedTimeVar: latest
-        bullets:
-          - label: Source
-            template: "FCC Universal Licensing System / Open Data (`{host}`)"
-          - label: Latest Date
-            template: "{latest}"
-            whenVar: latest
-        sections:
-          - arrayPath: rows
-            # Rows need a call sign, licensee or FRN.
-            filter:
-              any:
-                - { field: u_call_sign, op: truthy }
-                - { field: call_sign, op: truthy }
-                - { field: callsign, op: truthy }
-                - { field: u_license_name, op: truthy }
-                - { field: license_name, op: truthy }
-                - { field: lic_name, op: truthy }
-                - { field: entity_name, op: truthy }
-                - { field: u_frns, op: truthy }
-                - { field: frn, op: truthy }
-            limit: 25
-            requireItemVar: hasKey
-            failIfEmptyRows: true
-            tableSeparator: compact
-            itemVars:
-              callSign: { paths: [ u_call_sign, call_sign, callsign ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-              licensee: { paths: [ u_license_name, license_name, lic_name, entity_name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 140 }
-              frn: { paths: [ u_frns, frn ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-              hasKey: { coalesceVars: [ callSign, licensee, frn ] }
-              status: { paths: [ u_application_status, status_desc, license_status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
-              city: { paths: [ u_location_city, city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-              state: { paths: [ u_location_state, state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
-              location: { template: "{city}, {state}", whenAnyVars: [ city, state ], steps: [ { op: trimPrefix, prefix: ", " }, { op: trimSuffix, suffix: ", " } ] }
-              date: { paths: [ u_status_date, grant_date, expired_date ], steps: [ { op: formatDate, date: { output: isoDate } } ] }
-              callCell: { coalesceVars: [ callSign ], default: "-" }
-            columns:
-              - { header: Call Sign, template: "`{callCell}`" }
-              - { header: Licensee, template: "{licensee}", emptyValue: "-" }
-              - { header: FRN, template: "{frn}", emptyValue: "-" }
-              - { header: Status, template: "{status}", emptyValue: "-" }
-              - { header: Service / Location, template: "{location}", emptyValue: "-" }
-            recordFields:
-              source: "fcc-uls"
-              callSign: "{callSign}"
-              licensee: "{licensee}"
-              frn: "{frn}"
-              status: "{status}"
-              location: "{location}"
-              date: "{date}"
-        pagination:
-          totalFromCollection: true
-          omitFalseTruncated: true
 
   - match:
       hosts:
@@ -107,8 +371,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/fcc_uls_json
-    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
 
   - match:
       hosts:
@@ -119,8 +381,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/fcc_uls_json
-    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
 
   - match:
       hosts:
@@ -131,8 +391,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/fcc_uls_json
-    justification: "Unifies Socrata resource/catalog/view schemas with legacy data.fcc.gov LicenseView JSON (live endpoint HTTP 403 on route 3)."
 
 htmlRoutes:
   - id: fcc-uls

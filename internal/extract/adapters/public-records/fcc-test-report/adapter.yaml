@@ -22,8 +22,112 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/fcc_test_report_json
-    justification: "No public keyless FCC OET JSON twin fixture available; parses multi-table exhibit metadata in wave3GTINFormatFCCTestReportJSON."
+    # Was legacy/fcc_test_report_json (DSL v2 batch 34).
+    dslV2:
+      source:
+        kind: json
+        json:
+          wrapRootArrayAs: rootArr
+      guard:
+        rejectWhen:
+          - any:
+              - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+              - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - any:
+              - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+              - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+              - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - any:
+              - { field: error_code, op: gte, num: 400 }
+              - { field: statusCode, op: gte, num: 400 }
+              - { field: status_code, op: gte, num: 400 }
+              - { field: HTTP_status_code, op: gte, num: 400 }
+              - { field: status-code, op: gte, num: 400 }
+              - { field: status, op: gte, num: 400 }
+              - { field: code, op: gte, num: 400 }
+          - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+          - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+          - all:
+              - { field: ".", op: lenLte, num: 4 }
+              - any:
+                  - { field: message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT])', fieldTypes: [ string, number, bool ] }
+                  - { field: message, op: matches, value: '(?:[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [dD][eE][nN][iI\x{130}][eE][dD])', fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT])', fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: matches, value: '(?:[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [dD][eE][nN][iI\x{130}][eE][dD])', fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [tT][oO][kK\x{212A}][eE][nN]|[rR][aA][tT][eE] [lL][iI\x{130}][mM][iI\x{130}][tT])', fieldTypes: [ string, number, bool ] }
+                  - { field: Message, op: matches, value: '(?:[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT]|[nN][oO] [hH][tT][tT][pP] [rR][eE][sS\x{17F}][oO][uU][rR][cC][eE]|[nN][oO][tT][aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE][dD]|[lL][oO][gG][iI\x{130}][nN] [rR][eE][qQ][uU][iI\x{130}][rR][eE][dD]|[aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][iI\x{130}][oO][nN]|[mM][iI\x{130}][sS\x{17F}][sS\x{17F}][iI\x{130}][nN][gG]|[aA][cC][cC][eE][sS\x{17F}][sS\x{17F}] [dD][eE][nN][iI\x{130}][eE][dD])', fieldTypes: [ string, number, bool ] }
+      collections:
+        grantRows:
+          arrayPaths: [ rootArr, results, grants, applications, exhibits, items, "." ]
+          asArray: true
+      vars:
+        firstFccId:
+          paths: [ grantRows ]
+          eachVars:
+            fid: { paths: [ fcc_id, fccId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+            app: { paths: [ applicant, grantee_name, granteeName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+            ok: { coalesceVars: [ fid, app ] }
+            firstTag: { coalesceVars: [ fid ], default: "__NO_FCC_ID__" }
+          each: { template: "{firstTag}", whenVars: [ firstTag, ok ] }
+        titleFccId:
+          coalesceVars: [ firstFccId ]
+          steps: [ { op: when, when: { op: notEquals, value: "__NO_FCC_ID__" } } ]
+        withIdTitle: { template: "FCC OET Equipment Authorization: {titleFccId}", whenVars: [ titleFccId ] }
+      emit:
+        titleTemplate: "{withIdTitle}"
+        titleWhenVar: withIdTitle
+        titleFallbackTemplate: "FCC OET Equipment Authorization"
+        sections:
+          - arrayPath: grantRows
+            limit: 25
+            limitAfterRequire: true
+            requireItemVar: hasRow
+            failIfEmptyRows: true
+            collectLinkVars: [ exLinks ]
+            itemVars:
+              fccId: { paths: [ fcc_id, fccId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              applicant: { paths: [ applicant, grantee_name, granteeName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              eqClass: { paths: [ equipment_class, equipmentClass ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              grantDate: { paths: [ grant_date, grantDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+              freq: { paths: [ frequency_range, frequencyRange ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+              hasRow: { coalesceVars: [ fccId, applicant ] }
+              hasEx: { lenOf: exhibits, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+              exLinks:
+                paths: [ exhibits ]
+                join: "\n"
+                eachVars:
+                  isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasEx, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+                  u: { paths: [ url ], pathTypes: [ string, number, bool ], format: raw_scalar, steps: [ { op: when, when: { var: isObj, op: exists } }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)(\?|#|$)', to: '$1/$2' } ], requireHttps: true }
+                each: { coalesceVars: [ u ] }
+            columns:
+              - { header: "FCC ID", template: "{fccId}", emptyValue: "-" }
+              - { header: Applicant, template: "{applicant}", emptyValue: "-" }
+              - { header: Class, template: "{eqClass}", emptyValue: "-" }
+              - { header: Frequency, template: "{freq}", emptyValue: "-" }
+              - { header: "Grant Date", template: "{grantDate}", emptyValue: "-" }
+            recordFields:
+              fccId: "{fccId}"
+              applicant: "{applicant}"
+              equipmentClass: "{eqClass}"
+              grantDate: "{grantDate}"
+              frequencyRange: "{freq}"
 
 htmlRoutes:
   - id: fcc-test-report

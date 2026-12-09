@@ -292,6 +292,9 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 	case "vendor_csaf_json":
 		// DSL v2 batch 31: developer/vendor-csaf is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSON("vendor-csaf", trimmed, origURL)
+	case "cve_org_json":
+		// DSL v2 batch 34: cve-org's cveawg.mitre.org /api/cve/{cveId} route runs its pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("cve-org", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
@@ -301,8 +304,6 @@ func FormatWave3SecurityIntelJSONDoc(mode string, raw []byte, params map[string]
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "cve_org_json":
-		doc, handled = wave3SecFormatCVEOrgJSON(parsed, origURL)
 	case "rdap_bootstrap_json":
 		doc, handled = wave3SecFormatRDAPBootstrapJSON(parsed, origURL)
 	case "rdap_json":
@@ -1152,199 +1153,6 @@ func wave3SecExtractMitreCWECAPECHTML(rawHTML, probeLower, baseURL, urlLower, ex
 }
 
 // ── #319 CVE.org (CVE JSON 5.x + Vue CSR Shell Guard) ────────────────────────────────────────────
-
-func wave3SecFormatCVEOrgJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || waveCommonIsJSONError(obj, &wave3SecJSONErrOpts) {
-		return nil, false
-	}
-	meta, okM := obj["cveMetadata"].(map[string]any)
-	if !okM {
-		return nil, false
-	}
-	cveID := strings.ToUpper(wave3SecPlain(meta["cveId"], 32))
-	if !isValidCVEIDGo(cveID) {
-		return nil, false
-	}
-	state := wave3SecPlain(meta["state"], 32)
-	assigner := wave3SecPlain(meta["assignerShortName"], 64)
-	datePub := wave3SecNormalizeDate(wave3SecStringVal(meta["datePublished"]))
-	dateUpd := wave3SecNormalizeDate(wave3SecStringVal(meta["dateUpdated"]))
-
-	containers, _ := obj["containers"].(map[string]any)
-	cna, _ := containers["cna"].(map[string]any)
-	cnaTitle := wave3SecPlain(cna["title"], 220)
-
-	desc := ""
-	if descs, okD := cna["descriptions"].([]any); okD {
-		for _, rd := range descs {
-			dm, okDM := rd.(map[string]any)
-			if !okDM {
-				continue
-			}
-			val := wave3SecPlain(dm["value"], 2000)
-			if val == "" {
-				continue
-			}
-			lang := strings.ToLower(wave3SecPlain(dm["lang"], 16))
-			if desc == "" || strings.HasPrefix(lang, "en") {
-				desc = val
-				if strings.HasPrefix(lang, "en") {
-					break
-				}
-			}
-		}
-	}
-
-	var cvssScore, cvssSev, cvssVec string
-	extractMetrics := func(metricsAny any) {
-		mArr, okMA := metricsAny.([]any)
-		if !okMA {
-			return
-		}
-		for _, rm := range mArr {
-			mm, okMM := rm.(map[string]any)
-			if !okMM {
-				continue
-			}
-			for _, key := range []string{"cvssV4_0", "cvssV3_1", "cvssV3_0"} {
-				if cm, okCM := mm[key].(map[string]any); okCM && cvssScore == "" {
-					cvssScore = wave3SecPlain(cm["baseScore"], 16)
-					cvssSev = wave3SecPlain(cm["baseSeverity"], 24)
-					cvssVec = wave3SecPlain(cm["vectorString"], 128)
-				}
-			}
-		}
-	}
-	extractMetrics(cna["metrics"])
-	if adpArr, okADP := containers["adp"].([]any); okADP && cvssScore == "" {
-		for _, ra := range adpArr {
-			if am, okAM := ra.(map[string]any); okAM {
-				extractMetrics(am["metrics"])
-			}
-		}
-	}
-
-	var cwes []string
-	if ptArr, okPT := cna["problemTypes"].([]any); okPT {
-		for _, rpt := range ptArr {
-			pm, okPM := rpt.(map[string]any)
-			if !okPM {
-				continue
-			}
-			if descs, okPD := pm["descriptions"].([]any); okPD {
-				for _, rd := range descs {
-					if dm, okDM := rd.(map[string]any); okDM {
-						cwe := wave3SecFirstNonEmpty(wave3SecPlain(dm["cweId"], 32), wave3SecPlain(dm["description"], 120))
-						if cwe != "" && len(cwes) < 8 {
-							cwes = append(cwes, cwe)
-						}
-					}
-				}
-			}
-		}
-	}
-
-	var affRows [][]string
-	if affArr, okAF := cna["affected"].([]any); okAF {
-		for _, raf := range affArr {
-			if len(affRows) >= 20 {
-				break
-			}
-			am, okAM := raf.(map[string]any)
-			if !okAM {
-				continue
-			}
-			vendor := wave3SecFirstNonEmpty(wave3SecPlain(am["vendor"], 80), "-")
-			product := wave3SecFirstNonEmpty(wave3SecPlain(am["product"], 80), "-")
-			var vers []string
-			if vArr, okVA := am["versions"].([]any); okVA {
-				for _, rv := range vArr {
-					if vm, okVM := rv.(map[string]any); okVM && len(vers) < 5 {
-						v := wave3SecPlain(vm["version"], 48)
-						st := wave3SecPlain(vm["status"], 24)
-						if v != "" {
-							if st != "" {
-								vers = append(vers, v+" ("+st+")")
-							} else {
-								vers = append(vers, v)
-							}
-						}
-					}
-				}
-			}
-			affRows = append(affRows, []string{vendor, product, wave3SecFirstNonEmpty(strings.Join(vers, ", "), "-")})
-		}
-	}
-
-	var links []string
-	seen := make(map[string]bool)
-	if refArr, okRF := cna["references"].([]any); okRF {
-		for _, rrf := range refArr {
-			if rm, okRM := rrf.(map[string]any); okRM && len(links) < 20 {
-				wave3SecAddLink(&links, seen, wave3SecStringVal(rm["url"]), origURL)
-			}
-		}
-	}
-
-	title := cveID
-	if cnaTitle != "" {
-		title = fmt.Sprintf("%s — %s", cveID, cnaTitle)
-	}
-	var md strings.Builder
-	md.WriteString("# " + escapeDeclMarkdownBrackets(title) + "\n\n")
-	if state != "" {
-		md.WriteString("- **State**: `" + state + "`\n")
-	}
-	if assigner != "" {
-		md.WriteString("- **CNA**: " + assigner + "\n")
-	}
-	if datePub != "" {
-		md.WriteString("- **Published**: " + datePub + "\n")
-	}
-	if dateUpd != "" {
-		md.WriteString("- **Updated**: " + dateUpd + "\n")
-	}
-	if cvssScore != "" {
-		md.WriteString("- **CVSS**: **" + cvssScore + "**")
-		if cvssSev != "" {
-			md.WriteString(" (" + cvssSev + ")")
-		}
-		if cvssVec != "" {
-			md.WriteString(" — `" + cvssVec + "`")
-		}
-		md.WriteString("\n")
-	}
-	if len(cwes) > 0 {
-		md.WriteString("- **CWEs**: " + strings.Join(cwes, ", ") + "\n")
-	}
-	if desc != "" {
-		md.WriteString("\n## Description\n\n" + desc + "\n")
-	}
-	if len(affRows) > 0 {
-		md.WriteString("\n## Affected Products\n\n" + formatDeclarativeGFMTable([]string{"Vendor", "Product", "Versions"}, affRows))
-	}
-
-	rec := map[string]any{
-		"cveId":    cveID,
-		"state":    state,
-		"assigner": assigner,
-	}
-	if cvssScore != "" {
-		rec["cvssScore"] = cvssScore
-		rec["cvssSeverity"] = cvssSev
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   SanitizeSchemaPlainField(desc, 300),
-		PublishedTime: datePub,
-		Markdown:      md.String(),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave3SecIntPtr(1),
-		Returned:      wave3SecIntPtr(1),
-	}, true
-}
 
 func wave3SecExtractCVEOrgHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	// Strictly reject Vue CSR SPA shell (<div id="app"></div> + <h1 hidden>)

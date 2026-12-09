@@ -1,0 +1,198 @@
+[
+  {
+    "fixture": "api-record.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Thermal and Quantum Melting Phase Diagrams for a Magnetic-Field-Induced Wigner Solid",
+      "description": "A sufficiently large perpendicular magnetic field quenches the kinetic (Fermi) energy of an interacting two-dimensional (2D) system of fermions, making them susceptible to the formation of a Wigner solid (WS) phase in which the charged carriers organize themse...",
+      "author": "Example, Author A. [Princeton Univ., NJ (United States); OSTI] (ORCID:0000000000000001); Sample, B. C. [Princeton Univ., NJ (United States)]; Placeholder, D. [Princeton Univ., NJ (United States)]; Synthetic, E. F. [Princeton Univ., NJ (United States)]",
+      "publishedTime": "2020-07-14",
+      "markdown": "# Thermal and Quantum Melting Phase Diagrams for a Magnetic-Field-Induced Wigner Solid\n\n- **OSTI ID**: `1800000`\n- **Authors**: Example, Author A. [Princeton Univ., NJ (United States); OSTI] (ORCID:0000000000000001); Sample, B. C. [Princeton Univ., NJ (United States)]; Placeholder, D. [Princeton Univ., NJ (United States)]; Synthetic, E. F. [Princeton Univ., NJ (United States)]; Fixture, G. H. [Princeton Univ., NJ (United States)] (ORCID:0000000000000002); Specimen, I. J. [Princeton Univ., NJ (United States)]; Mock, K. L. [Princeton Univ., NJ (United States)]; Dummy, M. [Northern Illinois Univ., DeKalb, IL (United States)]; Template, N. [Princeton Univ., NJ (United States)]\n- **Product Type**: Journal Article\n- **Journal**: Physical Review Letters\n- **Publisher**: American Physical Society (APS)\n- **Published**: 2020-07-14\n- **DOI**: `10.1103/physrevlett.125.036601`\n- **Research Organizations**: Princeton Univ., NJ (United States)\n- **Sponsoring Organizations**: Gordon and Betty Moore Foundation; National Science Foundation (NSF); USDOE Office of Science (SC), Basic Energy Sciences (BES)\n\n## Abstract\n\nA sufficiently large perpendicular magnetic field quenches the kinetic (Fermi) energy of an interacting two-dimensional (2D) system of fermions, making them susceptible to the formation of a Wigner solid (WS) phase in which the charged carriers organize themselves in a periodic array in order to minimize their Coulomb repulsion energy. In low-disorder 2D electron systems confined to modulation-doped GaAs heterostructures, signatures of a magnetic-field-induced WS appear at low temperatures and very small Landau level filling factors ($\\textit{ν}$ ≃ 1/5). In dilute GaAs 2D hole systems, on the other hand, thanks to the larger hole effective mass and the ensuing Landau level mixing, the WS forms at relatively higher fillings ($\\textit{ν}$ ≃ 1/3). Here we report our measurements of the fundamental temperature vs filling phase diagram for the 2D holes’ WS-liquid thermal melting. Moreover, via changing the 2D hole density, we also probe their Landau level mixing vs filling WS-liquid quantum melting phase diagram. In this work, we find our data to be in good agreement with the results of very recent calculations, although intriguing subtleties remain.",
+      "links": [
+        "https://www.osti.gov/biblio/1800000",
+        "https://www.osti.gov/servlets/purl/1800000",
+        "https://www.osti.gov/pages/biblio/1800000",
+        "https://doi.org/10.1103/physrevlett.125.036601"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Example, Author A. [Princeton Univ., NJ (United States); OSTI] (ORCID:0000000000000001)",
+            "Sample, B. C. [Princeton Univ., NJ (United States)]",
+            "Placeholder, D. [Princeton Univ., NJ (United States)]",
+            "Synthetic, E. F. [Princeton Univ., NJ (United States)]",
+            "Fixture, G. H. [Princeton Univ., NJ (United States)] (ORCID:0000000000000002)",
+            "Specimen, I. J. [Princeton Univ., NJ (United States)]",
+            "Mock, K. L. [Princeton Univ., NJ (United States)]",
+            "Dummy, M. [Northern Illinois Univ., DeKalb, IL (United States)]",
+            "Template, N. [Princeton Univ., NJ (United States)]"
+          ],
+          "description": "A sufficiently large perpendicular magnetic field quenches the kinetic (Fermi) energy of an interacting two-dimensional (2D) system of fermions, making them susceptible to the formation of a Wigner solid (WS) phase in which the charged carriers organize themselves in a periodic array in order to minimize their Coulomb repulsion energy. In low-disorder 2D electron systems confined to modulation-doped GaAs heterostructures, signatures of a magnetic-field-induced WS appear at low temperatures and very small Landau level filling factors ($\\textit{ν}$ ≃ 1/5). In dilute GaAs 2D hole systems, on the other hand, thanks to the larger hole effective mass and the ensuing Landau level mixing, the WS forms at relatively higher fillings ($\\textit{ν}$ ≃ 1/3). Here we report our measurements of the fundamental temperature vs filling phase diagram for the 2D holes’ WS-liquid thermal melting. Moreover, via changing the 2D hole density, we also probe their Landau level mixing vs filling WS-liquid quantum melting phase diagram. In this work, we find our data to be in good agreement with the results of very recent calculations, although intriguing subtleties remain.",
+          "doi": "10.1103/physrevlett.125.036601",
+          "journalName": "Physical Review Letters",
+          "ostiId": "1800000",
+          "productType": "Journal Article",
+          "publicationDate": "2020-07-14",
+          "publisher": "American Physical Society (APS)",
+          "researchOrgs": [
+            "Princeton Univ., NJ (United States)"
+          ],
+          "source": "doe-osti",
+          "sponsorOrgs": [
+            "Gordon and Betty Moore Foundation",
+            "National Science Foundation (NSF)",
+            "USDOE Office of Science (SC), Basic Energy Sciences (BES)"
+          ],
+          "subjects": [
+            "75 CONDENSED MATTER PHYSICS, SUPERCONDUCTIVITY AND SUPERFLUIDITY",
+            "Physics"
+          ],
+          "title": "Thermal and Quantum Melting Phase Diagrams for a Magnetic-Field-Induced Wigner Solid",
+          "url": "https://www.osti.gov/biblio/1800000"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "api-record.json",
+    "case": "negative:empty-json-object",
+    "ok": false
+  },
+  {
+    "fixture": "api-record.json",
+    "case": "negative:api-error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "api-record.json",
+    "case": "negative:soft-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "api-record.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "api-search-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "DOE OSTI Records",
+      "markdown": "# DOE OSTI Records\n\n| OSTI ID | Title | Type | Published | DOI |\n| --- | --- | --- | --- | --- |\n| 1900001 | Perovskite Tandem Photovoltaic Stability | Journal Article | 2026-05-12 | 10.1038/s41560-026-01001-1 |\n| 1900002 | Grid-Scale Solar Inverter Control | Technical Report | 2026-06-01 | 10.1109/tpwrs.2026.20002 |",
+      "links": [
+        "https://www.osti.gov/biblio/1900001",
+        "https://doi.org/10.1038/s41560-026-01001-1",
+        "https://www.osti.gov/biblio/1900002",
+        "https://doi.org/10.1109/tpwrs.2026.20002"
+      ],
+      "records": [
+        {
+          "doi": "10.1038/s41560-026-01001-1",
+          "ostiId": "1900001",
+          "productType": "Journal Article",
+          "publicationDate": "2026-05-12",
+          "source": "doe-osti",
+          "title": "Perovskite Tandem Photovoltaic Stability",
+          "url": "https://www.osti.gov/biblio/1900001"
+        },
+        {
+          "doi": "10.1109/tpwrs.2026.20002",
+          "ostiId": "1900002",
+          "productType": "Technical Report",
+          "publicationDate": "2026-06-01",
+          "source": "doe-osti",
+          "title": "Grid-Scale Solar Inverter Control",
+          "url": "https://www.osti.gov/biblio/1900002"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "api-search-multi.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "api-search-multi.json",
+    "case": "negative:api-error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "api-search-multi.json",
+    "case": "negative:soft-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "api-search-multi.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Thermal and Quantum Melting Phase Diagrams for a Magnetic-Field-Induced Wigner Solid",
+      "description": "Measurements of the temperature vs filling phase diagram for two-dimensional hole Wigner solid melting.",
+      "author": "Example, Author A. [Princeton Univ., NJ (United States)]; Template, N. [Princeton Univ., NJ (United States)]",
+      "publishedTime": "2020-07-14",
+      "markdown": "# Thermal and Quantum Melting Phase Diagrams for a Magnetic-Field-Induced Wigner Solid\n\n- **OSTI ID**: `1800000`\n- **Authors**: Example, Author A. [Princeton Univ., NJ (United States)]; Template, N. [Princeton Univ., NJ (United States)]\n- **Product Type**: Journal Article\n- **Journal**: Physical Review Letters\n- **Publisher**: American Physical Society (APS)\n- **Published**: 2020-07-14\n- **DOI**: `10.1103/physrevlett.125.036601`\n- **Research Organizations**: Princeton Univ., NJ (United States)\n- **Sponsoring Organizations**: USDOE Office of Science (SC)\n\n## Abstract\n\nMeasurements of the temperature vs filling phase diagram for two-dimensional hole Wigner solid melting.",
+      "links": [
+        "https://www.osti.gov/biblio/1800000",
+        "https://doi.org/10.1103/physrevlett.125.036601"
+      ],
+      "records": [
+        {
+          "authors": [
+            "Example, Author A. [Princeton Univ., NJ (United States)]",
+            "Template, N. [Princeton Univ., NJ (United States)]"
+          ],
+          "description": "Measurements of the temperature vs filling phase diagram for two-dimensional hole Wigner solid melting.",
+          "doi": "10.1103/physrevlett.125.036601",
+          "journalName": "Physical Review Letters",
+          "ostiId": "1800000",
+          "productType": "Journal Article",
+          "publicationDate": "2020-07-14",
+          "publisher": "American Physical Society (APS)",
+          "researchOrgs": [
+            "Princeton Univ., NJ (United States)"
+          ],
+          "source": "doe-osti",
+          "sponsorOrgs": [
+            "USDOE Office of Science (SC)"
+          ],
+          "title": "Thermal and Quantum Melting Phase Diagrams for a Magnetic-Field-Induced Wigner Solid",
+          "url": "https://www.osti.gov/biblio/1800000"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

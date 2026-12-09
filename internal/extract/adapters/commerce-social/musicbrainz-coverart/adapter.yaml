@@ -29,8 +29,302 @@ routes:
       setQueryParams:
         fmt: json
       maxBytes: 2097152
-    uses: legacy/musicbrainz_json
-    justification: "Disallowed by musicbrainz.org/robots.txt (Disallow: /ws/2/) so live fixture cannot be politely recorded; emits typed []string tags in records."
+    # Was legacy/musicbrainz_json (DSL v2 batch 34).
+    dslV2:
+      defaults:
+        source: { kind: json }
+        guard:
+          rejectWhen:
+            - any:
+                - { field: error, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errors, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_message, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_description, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: fault, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: error_code, op: gte, num: 400 }
+                - { field: statusCode, op: gte, num: 400 }
+                - { field: status_code, op: gte, num: 400 }
+                - { field: HTTP_status_code, op: gte, num: 400 }
+                - { field: status-code, op: gte, num: 400 }
+                - { field: status, op: gte, num: 400 }
+                - { field: code, op: gte, num: 400 }
+            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            - all:
+                - { field: success, op: gte, num: 0 }
+                - { field: success, op: lte, num: 0 }
+            - { field: status, op: equals, value: "false", fieldTypes: [ bool ] }
+            - { field: status, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*[fF][aA][lL][sS\x{17F}][eE][\t\n\v\f\r \x{85}\x{A0}\p{Z}]*$', fieldTypes: [ string ] }
+            - any:
+                - all: [ { field: status_code, op: gte, num: 6 }, { field: status_code, op: lt, num: 7 } ]
+                - all: [ { field: status_code, op: gte, num: 7 }, { field: status_code, op: lt, num: 8 } ]
+                - all: [ { field: status_code, op: gte, num: 34 }, { field: status_code, op: lt, num: 35 } ]
+            - all:
+                - { field: ".", op: lenLte, num: 5 }
+                - any:
+                    - { field: message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS\x{17F}][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT])', fieldTypes: [ string, number, bool ] }
+                    - { field: status_message, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS\x{17F}][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT])', fieldTypes: [ string, number, bool ] }
+                    - { field: detail, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS\x{17F}][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT])', fieldTypes: [ string, number, bool ] }
+                    - { field: description, op: matches, value: '(?:[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS\x{17F}][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS\x{17F}] [nN][oO][tT] [eE][xX][iI\x{130}][sS\x{17F}][tT])', fieldTypes: [ string, number, bool ] }
+      variants:
+        # 1a..1d. Search wrappers (`artists`, `releases`, `recordings`, `release-groups`)
+        - when: { condition: { field: artists, op: lenGte, num: 0, fieldTypes: [ array ] } }
+          extract:
+            guard: { requireWhen: [ { field: artists, op: lenGte, num: 1, fieldTypes: [ array ] } ] }
+            emit:
+              titleTemplate: "MusicBrainz Search (artists)"
+              sections:
+                - arrayPath: artists
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: hasRow
+                  failIfEmptyRows: true
+                  itemVars:
+                    t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    name: { coalesceVars: [ t1, t2 ] }
+                    mbid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                    hasRow: { template: "1", whenVars: [ name, mbid ] }
+                    dateStr: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    country: { paths: [ country ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                  columns:
+                    - { header: Name, template: "{name}" }
+                    - { header: MBID, template: "{mbid}" }
+                    - { header: Date, template: "{dateStr}", emptyValue: "-" }
+                    - { header: Country, template: "{country}", emptyValue: "-" }
+                  recordFields:
+                    id: "{mbid}"
+                    name: "{name}"
+        - when: { condition: { field: releases, op: lenGte, num: 0, fieldTypes: [ array ] } }
+          extract:
+            guard: { requireWhen: [ { field: releases, op: lenGte, num: 1, fieldTypes: [ array ] } ] }
+            emit:
+              titleTemplate: "MusicBrainz Search (releases)"
+              sections:
+                - arrayPath: releases
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: hasRow
+                  failIfEmptyRows: true
+                  itemVars:
+                    t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    name: { coalesceVars: [ t1, t2 ] }
+                    mbid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                    hasRow: { template: "1", whenVars: [ name, mbid ] }
+                    dateStr: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    country: { paths: [ country ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                  columns:
+                    - { header: Name, template: "{name}" }
+                    - { header: MBID, template: "{mbid}" }
+                    - { header: Date, template: "{dateStr}", emptyValue: "-" }
+                    - { header: Country, template: "{country}", emptyValue: "-" }
+                  recordFields:
+                    id: "{mbid}"
+                    name: "{name}"
+        - when: { condition: { field: recordings, op: lenGte, num: 0, fieldTypes: [ array ] } }
+          extract:
+            guard: { requireWhen: [ { field: recordings, op: lenGte, num: 1, fieldTypes: [ array ] } ] }
+            emit:
+              titleTemplate: "MusicBrainz Search (recordings)"
+              sections:
+                - arrayPath: recordings
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: hasRow
+                  failIfEmptyRows: true
+                  itemVars:
+                    t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    name: { coalesceVars: [ t1, t2 ] }
+                    mbid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                    hasRow: { template: "1", whenVars: [ name, mbid ] }
+                    dateStr: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    country: { paths: [ country ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                  columns:
+                    - { header: Name, template: "{name}" }
+                    - { header: MBID, template: "{mbid}" }
+                    - { header: Date, template: "{dateStr}", emptyValue: "-" }
+                    - { header: Country, template: "{country}", emptyValue: "-" }
+                  recordFields:
+                    id: "{mbid}"
+                    name: "{name}"
+        - when: { condition: { field: release-groups, op: lenGte, num: 0, fieldTypes: [ array ] } }
+          extract:
+            guard: { requireWhen: [ { field: release-groups, op: lenGte, num: 1, fieldTypes: [ array ] } ] }
+            emit:
+              titleTemplate: "MusicBrainz Search (release-groups)"
+              sections:
+                - arrayPath: release-groups
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: hasRow
+                  failIfEmptyRows: true
+                  itemVars:
+                    t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                    name: { coalesceVars: [ t1, t2 ] }
+                    mbid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                    hasRow: { template: "1", whenVars: [ name, mbid ] }
+                    dateStr: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    country: { paths: [ country ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                  columns:
+                    - { header: Name, template: "{name}" }
+                    - { header: MBID, template: "{mbid}" }
+                    - { header: Date, template: "{dateStr}", emptyValue: "-" }
+                    - { header: Country, template: "{country}", emptyValue: "-" }
+                  recordFields:
+                    id: "{mbid}"
+                    name: "{name}"
+
+      # 2. Single MusicBrainz entity (`id` + `title`/`name`)
+      fallback:
+        guard:
+          requireVars: [ mbid, title ]
+        collections:
+          allTracks:
+            arrayPath: media
+            unnest:
+              - { childPath: tracks }
+        vars:
+          mbid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          t1: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          t2: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          title: { coalesceVars: [ t1, t2 ] }
+          entityType: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          country: { paths: [ country ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          d1: { paths: [ date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          d2: { paths: [ first-release-date ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          date: { coalesceVars: [ d1, d2 ] }
+          status: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          barcode: { paths: [ barcode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          disamb: { paths: [ disambiguation ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+          hasAc: { lenOf: artist-credit, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          artists:
+            paths: [ artist-credit ]
+            join: ", "
+            eachVars:
+              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasAc, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              n1: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 120 } ] }
+              hasArtObj: { lenOf: artist, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+              n2: { paths: [ artist.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasArtObj, op: exists } }, { op: plainField, maxChars: 120 } ] }
+              nm: { coalesceVars: [ n1, n2 ] }
+            each: { coalesceVars: [ nm ] }
+          hasGenres: { lenOf: genres, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          genresStr:
+            paths: [ genres ]
+            dedupe: {}
+            limit: 10
+            join: ", "
+            eachVars:
+              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasGenres, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              nmObj: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 100 } ] }
+              nmStr: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasGenres, op: exists } }, { op: plainField, maxChars: 100 } ] }
+              nm: { coalesceVars: [ nmObj, nmStr ] }
+            each: { coalesceVars: [ nm ] }
+          hasTags: { lenOf: tags, pathTypes: [ array ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          tagsStr:
+            paths: [ tags ]
+            dedupe: {}
+            limit: 10
+            join: ", "
+            eachVars:
+              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { var: hasTags, op: exists } }, { op: when, when: { op: gte, num: 0 } } ] }
+              nmObj: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 100 } ] }
+              nmStr: { paths: [ _value ], pathTypes: [ string ], steps: [ { op: when, when: { var: hasTags, op: exists } }, { op: plainField, maxChars: 100 } ] }
+              nm: { coalesceVars: [ nmObj, nmStr ] }
+            each: { coalesceVars: [ nm ] }
+          allTags: { steps: [ { op: joinNonEmpty, values: [ "{genresStr}", "{tagsStr}" ], sep: ", " } ] }
+          hasLs: { lenOf: life-span, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          lsBeg: { paths: [ life-span.begin ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasLs, op: exists } }, { op: plainField, maxChars: 32 } ] }
+          lsEnd: { paths: [ life-span.end ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasLs, op: exists } }, { op: plainField, maxChars: 32 } ] }
+          lsBegDisp: { coalesceVars: [ lsBeg ], default: "?" }
+          lsEndDisp: { coalesceVars: [ lsEnd ], default: "present" }
+          lifeSpan: { template: "{lsBegDisp} - {lsEndDisp}", whenAnyVars: [ lsBeg, lsEnd ] }
+          hasArea: { lenOf: area, pathTypes: [ object ], steps: [ { op: when, when: { op: gt, num: 0 } } ] }
+          areaName: { paths: [ area.name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: hasArea, op: exists } }, { op: plainField, maxChars: 100 } ] }
+        emit:
+          titleTemplate: "{title}"
+          authorVar: artists
+          publishedTimeVar: date
+          bullets:
+            - { label: MBID, template: "{mbid}" }
+            - { label: Artist, template: "{artists}", whenVar: artists }
+            - { label: Type, template: "{entityType}", whenVar: entityType }
+            - { label: Date, template: "{date}", whenVar: date }
+            - { label: Active, template: "{lifeSpan}", whenVar: lifeSpan }
+            - { label: Country, template: "{country}", whenVar: country }
+            - { label: Area, template: "{areaName}", whenVar: areaName }
+            - { label: Status, template: "{status}", whenVar: status }
+            - { label: Barcode, template: "{barcode}", whenVar: barcode }
+            - { label: Disambiguation, template: "{disamb}", whenVar: disamb }
+            - { label: "Tags / Genres", template: "{allTags}", whenVar: allTags }
+          sections:
+            - heading: Tracklist
+              arrayPath: allTracks
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: tTitle
+              itemVars:
+                tNum: { paths: [ number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
+                tTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+                lenPos:
+                  paths: [ length ]
+                  pathTypes: [ string, number ]
+                  steps:
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: trim }
+                    - { op: when, when: { op: gt, num: 0 } }
+                secInt:
+                  coalesceVars: [ lenPos ]
+                  steps:
+                    - { op: math, fn: div, args: [ ".", "1000" ] }
+                    - { op: toInt, mode: truncate }
+                minsInt:
+                  coalesceVars: [ secInt ]
+                  steps:
+                    - { op: math, fn: div, args: [ ".", "60" ] }
+                    - { op: toInt, mode: truncate }
+                mins60:
+                  coalesceVars: [ minsInt ]
+                  steps: [ { op: math, fn: mul, args: [ ".", "60" ], decimals: 0 } ]
+                remInt:
+                  coalesceVars: [ secInt ]
+                  steps: [ { op: math, fn: sub, args: [ "{secInt}", "{mins60}" ], decimals: 0 } ]
+                remPad:
+                  coalesceVars: [ remInt ]
+                  steps: [ { op: when, when: { op: lt, num: 10 }, then: "0{remInt}", else: "{remInt}" } ]
+                lenFmt: { template: "{minsInt}:{remPad}", whenVars: [ lenPos ] }
+              columns:
+                - { header: "#", template: "{tNum}", emptyValue: "-" }
+                - { header: Track, template: "{tTitle}" }
+                - { header: Length, template: "{lenFmt}", emptyValue: "-" }
+          recordFields:
+            mbid: "{mbid}"
+            title: "{title}"
+            artist: "{artists}"
+            date: "{date}"
+            country: "{country}"
+            barcode: "{barcode}"
 
   - match:
       hosts:

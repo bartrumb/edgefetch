@@ -1,5 +1,46 @@
 [
   {
+    "fixture": "api-datastore-nadac.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Medicaid NADAC Drug Pricing Query",
+      "markdown": "# Medicaid NADAC Drug Pricing Query\n\n- **Total Matching Rows**: 1\n\n| NDC Description | NDC | NADAC / Unit | Unit | Effective Date |\n| --- | --- | --- | --- | --- |\n| ATORVASTATIN 20 MG TABLET | 00093505798 | 0.04123 | EA | 2026-11-18 |",
+      "records": [
+        {
+          "effective_date": "2026-11-18",
+          "nadac_per_unit": "0.04123",
+          "ndc": "00093505798",
+          "ndc_description": "ATORVASTATIN 20 MG TABLET",
+          "pricing_unit": "EA"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-datastore-nadac.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "api-datastore-nadac.json",
+    "case": "negative:api-error-envelope",
+    "ok": false
+  },
+  {
+    "fixture": "api-datastore-nadac.json",
+    "case": "negative:soft-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "api-datastore-nadac.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
     "fixture": "api-datastore.json",
     "case": "positive",
     "ok": true,

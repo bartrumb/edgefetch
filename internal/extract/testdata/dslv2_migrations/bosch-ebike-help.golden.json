@@ -1,0 +1,63 @@
+[
+  {
+    "fixture": "bosch-ebike-help-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Error 503",
+      "markdown": "# Error 503\n\n- **Breadcrumbs**: Help Center\n- **Models**: bdu37yy\n\nCheck speed sensor alignment.\n\n[Sensor PDF](https://help.bosch-ebike.com/files/sensor.pdf)\n\n## PDF Manuals\n\n- [https://help.bosch-ebike.com/files/sensor.pdf](https://help.bosch-ebike.com/files/sensor.pdf)",
+      "links": [
+        "https://help.bosch-ebike.com/files/sensor.pdf"
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bosch eBike error code 6A0004",
+      "description": "Temperature error. Undertemperature detected.",
+      "markdown": "# Bosch eBike error code 6A0004\n\n| Generation | Code | Severity | Component | Description | Remedy |\n| --- | --- | --- | --- | --- | --- |\n| BES2 (eBike Connect / Gen 2-4) | 6A0004 | ERROR | - | Temperature error. Undertemperature detected. | Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Ser… |\n| BES3 (smart system) | 6A0004 | CRITICAL_ERROR | Battery | Your eBike is not designed for operation with a PowerMore battery. | Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer. |\n\n## BES2 (eBike Connect / Gen 2-4): Temperature error. Undertemperature detected.\n\n- **Code**: 6A0004\n- **Severity**: ERROR\n- **Release**: BES2\n\n**Description**: Temperature error. Undertemperature detected.\n\n**Solution steps**: Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Service hotline and send a report from the DiagnosticTool in advance.\n\n## BES3 (smart system): Your eBike is not PowerMore-ready.\n\n- **Code**: 6A0004\n- **Severity**: CRITICAL_ERROR\n- **Component**: Battery\n- **Release**: MY24.0\n\n**Description**: Your eBike is not designed for operation with a PowerMore battery.\n\n**Solution steps**: Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer.",
+      "links": [
+        "https://help.bosch-ebike.com/en/help-center/error/6A0004"
+      ],
+      "records": [
+        {
+          "code": "6A0004",
+          "description": "Temperature error. Undertemperature detected.",
+          "generation": "BES2",
+          "hidden": false,
+          "remedy": "Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Service hotline and send a report from the DiagnosticTool in advance.",
+          "severity": "ERROR",
+          "targetRelease": "BES2",
+          "title": "Temperature error. Undertemperature detected.",
+          "version": "8.1.6.1"
+        },
+        {
+          "code": "6A0004",
+          "component": "Battery",
+          "description": "Your eBike is not designed for operation with a PowerMore battery.",
+          "generation": "BES3",
+          "hidden": false,
+          "remedy": "Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer.",
+          "severity": "CRITICAL_ERROR",
+          "targetRelease": "MY24.0",
+          "title": "Your eBike is not PowerMore-ready.",
+          "version": "21.4.0"
+        }
+      ],
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unknown-code-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:malformed-id-400",
+    "ok": false
+  }
+]

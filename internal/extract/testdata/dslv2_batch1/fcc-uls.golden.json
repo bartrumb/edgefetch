@@ -1,5 +1,61 @@
 [
   {
+    "fixture": "catalog-v1.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC Open Data Catalog (ULS)",
+      "description": "FCC ULS licensing \u0026 dataset records (2 shown).",
+      "publishedTime": "2026-10-15",
+      "markdown": "# FCC Open Data Catalog (ULS)\n\n- **Source**: FCC Universal Licensing System / Open Data (`opendata.fcc.gov`)\n- **Latest Date**: 2026-10-15\n\n| ID | Name / Field | Detail | URL |\n|---|---|---|---|\n| `dpvg-tvcx` | ULS Amateur Radio Licenses | Amateur radio license records. | https://opendata.fcc.gov/d/dpvg-tvcx |\n| `9abc-def0` | ULS Microwave Applications | Part 101 microwave filings. | https://opendata.fcc.gov/resource/9abc-def0.json |",
+      "links": [
+        "https://opendata.fcc.gov/d/dpvg-tvcx",
+        "https://opendata.fcc.gov/resource/9abc-def0.json"
+      ],
+      "records": [
+        {
+          "datasetId": "dpvg-tvcx",
+          "description": "Amateur radio license records.",
+          "name": "ULS Amateur Radio Licenses",
+          "source": "fcc-uls",
+          "updatedAt": "2026-10-15",
+          "url": "https://opendata.fcc.gov/d/dpvg-tvcx"
+        },
+        {
+          "datasetId": "9abc-def0",
+          "description": "Part 101 microwave filings.",
+          "name": "ULS Microwave Applications",
+          "source": "fcc-uls",
+          "updatedAt": "2026-09-01",
+          "url": "https://opendata.fcc.gov/resource/9abc-def0.json"
+        }
+      ],
+      "total": 42,
+      "returned": 2,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:empty-results",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "catalog-v1.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -41,6 +97,53 @@
   {
     "fixture": "default.json",
     "case": "negative:empty-socrata-array",
+    "ok": false
+  },
+  {
+    "fixture": "license-view.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FCC ULS Licensing Records",
+      "description": "FCC ULS licensing \u0026 dataset records (1 shown).",
+      "markdown": "# FCC ULS Licensing Records\n\n- **Source**: FCC Universal Licensing System / Open Data (`data.fcc.gov`)\n\n| Call Sign | Licensee | FRN | Status | Service / Location |\n|---|---|---|---|---|\n| `W1AW` | ARRL INC | 0003738424 | Active | Amateur |",
+      "links": [
+        "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=12345"
+      ],
+      "records": [
+        {
+          "callSign": "W1AW",
+          "expiredDate": "03/11/2031",
+          "frn": "0003738424",
+          "licensee": "ARRL INC",
+          "service": "Amateur",
+          "source": "fcc-uls",
+          "status": "Active",
+          "url": "https://wireless2.fcc.gov/UlsApp/UlsSearch/license.jsp?licKey=12345"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "license-view.json",
+    "case": "negative:uls-errors-err",
+    "ok": false
+  },
+  {
+    "fixture": "license-view.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "license-view.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "license-view.json",
+    "case": "negative:maintenance",
     "ok": false
   },
   {
@@ -124,5 +227,51 @@
       "total": 3,
       "returned": 3
     }
+  },
+  {
+    "fixture": "view-metadata.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ULS Amateur Radio Licenses (FCC Open Data)",
+      "description": "FCC ULS licensing \u0026 dataset records (2 shown).",
+      "markdown": "# ULS Amateur Radio Licenses (FCC Open Data)\n\n- **Source**: FCC Universal Licensing System / Open Data (`opendata.fcc.gov`)\n\n| ID | Name / Field | Detail | URL |\n|---|---|---|---|\n| `dpvg-tvcx` | u_call_sign | text | - |\n| `dpvg-tvcx` | u_license_name | text | - |",
+      "records": [
+        {
+          "dataType": "text",
+          "datasetId": "dpvg-tvcx",
+          "fieldName": "u_call_sign",
+          "source": "fcc-uls"
+        },
+        {
+          "dataType": "text",
+          "datasetId": "dpvg-tvcx",
+          "fieldName": "u_license_name",
+          "source": "fcc-uls"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "view-metadata.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "view-metadata.json",
+    "case": "negative:empty-object",
+    "ok": false
+  },
+  {
+    "fixture": "view-metadata.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "view-metadata.json",
+    "case": "negative:maintenance",
+    "ok": false
   }
 ]

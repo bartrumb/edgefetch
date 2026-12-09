@@ -1,0 +1,37 @@
+{
+  "adapterId": "musicbrainz-coverart",
+  "mode": "twin",
+  "inputUrl": "https://musicbrainz.org/ws/2/artist?fmt=json",
+  "expectedFetchUrl": "https://musicbrainz.org/ws/2/artist?fmt=json",
+  "mockPayload": "{\"artists\":[{\"id\":\"5b11f4ce-a62d-471e-81fc-a69a8278c7da\",\"name\":\"Nirvana\",\"country\":\"US\",\"date\":\"1987\"}]}",
+  "expectTitleIncludes": "MusicBrainz Search (artists)",
+  "expectMarkdownIncludes": [
+    "Nirvana",
+    "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+    "US",
+    "1987"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-artists",
+      "status": 404,
+      "payload": "{\"artists\":[]}"
+    },
+    {
+      "name": "not-found-404",
+      "status": 404,
+      "payload": "{\"error\":\"Not Found\"}"
+    },
+    {
+      "name": "redirect-to-error",
+      "status": 200,
+      "finalUrl": "https://musicbrainz.org/error",
+      "payload": "<!doctype html><html><head><title>404 Not Found</title></head><body><h1>Not Found</h1></body></html>"
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "payload": "<!doctype html><html><head><title>Scheduled Maintenance</title></head><body><h1>Temporarily Unavailable</h1></body></html>"
+    }
+  ]
+}

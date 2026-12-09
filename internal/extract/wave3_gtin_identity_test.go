@@ -144,7 +144,7 @@ func TestWave3GTINManifestsAndRouting(t *testing.T) {
 	if tmOG, okOG := wave3GTINResolveManifest(t, opw, "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000"); !okOG || tmOG.route.DSLV2 == nil {
 		t.Fatalf("opengtindb route failed: ok=%v tm=%+v", okOG, tmOG)
 	}
-	if tmWD, okWD := wave3GTINResolveManifest(t, opw, "https://query.wikidata.org/sparql?query=SELECT"); !okWD || tmWD.ExtractMode() != "wikidata_gtin_sparql_json" {
+	if tmWD, okWD := wave3GTINResolveManifest(t, opw, "https://query.wikidata.org/sparql?query=SELECT"); !okWD || tmWD.route.DSLV2 == nil {
 		t.Fatalf("query.wikidata.org/sparql route failed: ok=%v tm=%+v", okWD, tmWD)
 	}
 

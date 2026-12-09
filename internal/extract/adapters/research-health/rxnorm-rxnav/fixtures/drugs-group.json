@@ -1,0 +1,13 @@
+{
+  "adapterId": "rxnorm-rxnav",
+  "mode": "twin",
+  "inputUrl": "https://rxnav.nlm.nih.gov/REST/drugs.json?name=acetaminophen",
+  "expectedFetchUrl": "https://rxnav.nlm.nih.gov/REST/drugs.json?name=acetaminophen",
+  "mockPayload": "{\"drugGroup\":{\"name\":\"acetaminophen\",\"conceptGroup\":[{\"tty\":\"IN\"},{\"tty\":\"SCD\",\"conceptProperties\":[{\"rxcui\":\"198440\",\"name\":\"acetaminophen 500 MG Oral Tablet\",\"synonym\":\"APAP 500 MG Oral Tablet\",\"tty\":\"SCD\",\"language\":\"ENG\"},{\"rxcui\":\"313782\",\"name\":\"acetaminophen 325 MG Oral Tablet\",\"synonym\":\"\",\"tty\":\"SCD\"}]}]}}",
+  "expectTitleIncludes": "RxNorm Drugs: acetaminophen",
+  "expectMarkdownIncludes": [
+    "2 returned of 2",
+    "198440",
+    "acetaminophen 500 MG Oral Tablet"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "adapterId": "rxnorm-rxnav",
+  "mode": "twin",
+  "inputUrl": "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lipitor",
+  "expectedFetchUrl": "https://rxnav.nlm.nih.gov/REST/rxcui.json?name=lipitor",
+  "mockPayload": "{\"idGroup\":{\"name\":\"lipitor\",\"rxnormId\":[\"153165\"]}}",
+  "expectTitleIncludes": "RxNorm Lookup: lipitor",
+  "expectMarkdownIncludes": [
+    "153165",
+    "https://rxnav.nlm.nih.gov/REST/rxcui/153165/properties.json"
+  ]
+}

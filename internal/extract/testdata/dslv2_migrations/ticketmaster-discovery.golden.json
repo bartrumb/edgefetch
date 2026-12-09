@@ -1,0 +1,143 @@
+[
+  {
+    "fixture": "attractions-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ticketmaster Attractions (1 of 1)",
+      "markdown": "# Ticketmaster Attractions (1 of 1)\n\n| Name | Start | Venue / Location | Price Range | Status |\n| --- | --- | --- | --- | --- |\n| Pacific Symphony | - | - | - | - |",
+      "links": [
+        "https://www.ticketmaster.com/pacific-symphony-tickets/artist/806848"
+      ],
+      "records": [
+        {
+          "id": "K8vZ9171oZ7",
+          "name": "Pacific Symphony",
+          "source": "ticketmaster-discovery",
+          "url": "https://www.ticketmaster.com/pacific-symphony-tickets/artist/806848"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ticketmaster Events (1 of 1)",
+      "markdown": "# Ticketmaster Events (1 of 1)\n\n| Name | Start | Venue / Location | Price Range | Status |\n| --- | --- | --- | --- | --- |\n| Pacific Symphony Winter Gala | 2026-12-12T03:00:00Z | Segerstrom Center for the Arts (Costa Mesa, CA) | 45.00-185.00 USD | onsale |",
+      "links": [
+        "https://www.ticketmaster.com/pacific-symphony-winter-gala-costa-mesa-california/event/3C006457CF441F75"
+      ],
+      "records": [
+        {
+          "currency": "USD",
+          "id": "3C006457CF441F75",
+          "location": "Costa Mesa, CA",
+          "maxPrice": "185.00",
+          "minPrice": "45.00",
+          "name": "Pacific Symphony Winter Gala",
+          "source": "ticketmaster-discovery",
+          "startDate": "2026-12-12T03:00:00Z",
+          "status": "onsale",
+          "url": "https://www.ticketmaster.com/pacific-symphony-winter-gala-costa-mesa-california/event/3C006457CF441F75",
+          "venue": "Segerstrom Center for the Arts"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-invalid-apikey",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-events",
+    "ok": false
+  },
+  {
+    "fixture": "event-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Pacific Symphony Winter Gala",
+      "publishedTime": "2026-12-12T03:00:00Z",
+      "markdown": "# Pacific Symphony Winter Gala\n\n- **Ticketmaster ID**: `3C006457CF441F75`\n- **Start**: 2026-12-12T03:00:00Z\n- **Price Range**: 45.00 - 185.00 CAD\n- **Status**: onsale",
+      "links": [
+        "https://www.ticketmaster.com/pacific-symphony-winter-gala-costa-mesa-california/event/3C006457CF441F75"
+      ],
+      "records": [
+        {
+          "currency": "CAD",
+          "id": "3C006457CF441F75",
+          "maxPrice": "185.00",
+          "minPrice": "45.00",
+          "name": "Pacific Symphony Winter Gala",
+          "source": "ticketmaster-discovery",
+          "startDate": "2026-12-12T03:00:00Z",
+          "status": "onsale",
+          "url": "https://www.ticketmaster.com/pacific-symphony-winter-gala-costa-mesa-california/event/3C006457CF441F75"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "venues-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ticketmaster Venues (2 of 42)",
+      "markdown": "# Ticketmaster Venues (2 of 42)\n\n| Name | Start | Venue / Location | Price Range | Status |\n| --- | --- | --- | --- | --- |\n| Kia Forum | - | Inglewood, California | - | - |\n| Crypto.com Arena | 2026-11-20 | - | 29.50 USD | active |",
+      "links": [
+        "https://www.ticketmaster.com/kia-forum-tickets-inglewood/venue/229431"
+      ],
+      "records": [
+        {
+          "id": "KovZpZA7AAEA",
+          "location": "Inglewood, California",
+          "name": "Kia Forum",
+          "source": "ticketmaster-discovery",
+          "url": "https://www.ticketmaster.com/kia-forum-tickets-inglewood/venue/229431"
+        },
+        {
+          "currency": "USD",
+          "id": "KovZpZAE6e1A",
+          "minPrice": "29.50",
+          "name": "Crypto.com Arena",
+          "source": "ticketmaster-discovery",
+          "startDate": "2026-11-20",
+          "status": "active"
+        }
+      ],
+      "total": 42,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  }
+]

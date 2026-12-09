@@ -1,0 +1,168 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MLB Schedule — 2024-10-30",
+      "markdown": "# MLB Schedule — 2024-10-30\n\n| Date | Matchup | Score | Status | Venue |\n| --- | --- | --- | --- | --- |\n| 2024-10-30 | Los Angeles Dodgers @ New York Yankees | 7 - 6 | Final | Yankee Stadium |",
+      "records": [
+        {
+          "awayScore": "7",
+          "awayTeam": "Los Angeles Dodgers",
+          "date": "2024-10-30",
+          "gamePk": "775296",
+          "homeScore": "6",
+          "homeTeam": "New York Yankees",
+          "matchup": "Los Angeles Dodgers @ New York Yankees",
+          "source": "mlb-statsapi",
+          "status": "Final",
+          "venue": "Yankee Stadium"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-messageNumber-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-dates-json",
+    "ok": false
+  },
+  {
+    "fixture": "game-linescore.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MLB Game Linescore",
+      "markdown": "# MLB Game Linescore\n\n- **Status**: Final 9th\n- **Totals**: Away 7 R / 7 H / 2 E — Home 6 R / 6 H / 3 E\n\n| Inning | Away | Home |\n| --- | --- | --- |\n| 1 | 0 | 4 |\n| 5 | 5 | 0 |\n| 8 | 2 | 0 |",
+      "records": [
+        {
+          "away": "0",
+          "home": "4",
+          "inning": "1",
+          "source": "mlb-statsapi"
+        },
+        {
+          "away": "5",
+          "home": "0",
+          "inning": "5",
+          "source": "mlb-statsapi"
+        },
+        {
+          "away": "2",
+          "home": "0",
+          "inning": "8",
+          "source": "mlb-statsapi"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "player-single.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Shohei Ohtani",
+      "markdown": "# Shohei Ohtani\n\n| Player | # | Pos | Team |\n| --- | --- | --- | --- |\n| Shohei Ohtani | 17 | TWP | Los Angeles Dodgers |",
+      "records": [
+        {
+          "birthDate": "1994-07-05",
+          "name": "Shohei Ohtani",
+          "number": "17",
+          "position": "TWP",
+          "source": "mlb-statsapi",
+          "team": "Los Angeles Dodgers"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "standings.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MLB Standings",
+      "markdown": "# MLB Standings\n\n| Team | Division | W | L | PCT | GB |\n| --- | --- | --- | --- | --- | --- |\n| Los Angeles Dodgers | National League West | 98 | 64 | .605 | - |\n| San Diego Padres | National League West | 93 | 69 | .574 | 5.0 |",
+      "records": [
+        {
+          "division": "National League West",
+          "gamesBack": "-",
+          "losses": "64",
+          "pct": ".605",
+          "source": "mlb-statsapi",
+          "team": "Los Angeles Dodgers",
+          "wins": "98"
+        },
+        {
+          "division": "National League West",
+          "gamesBack": "5.0",
+          "losses": "69",
+          "pct": ".574",
+          "source": "mlb-statsapi",
+          "team": "San Diego Padres",
+          "wins": "93"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "teams-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MLB Teams",
+      "markdown": "# MLB Teams\n\n| Team | Abbr | Division | Venue | Est. |\n| --- | --- | --- | --- | --- |\n| Los Angeles Dodgers | LAD | National League West | Dodger Stadium | 1884 |\n| New York Yankees | NYY | American League East | Yankee Stadium | 1903 |",
+      "records": [
+        {
+          "abbreviation": "LAD",
+          "division": "National League West",
+          "firstYearOfPlay": "1884",
+          "id": "119",
+          "league": "National League",
+          "name": "Los Angeles Dodgers",
+          "source": "mlb-statsapi",
+          "venue": "Dodger Stadium"
+        },
+        {
+          "abbreviation": "NYY",
+          "division": "American League East",
+          "firstYearOfPlay": "1903",
+          "id": "147",
+          "league": "American League",
+          "name": "New York Yankees",
+          "source": "mlb-statsapi",
+          "venue": "Yankee Stadium"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  }
+]

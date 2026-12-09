@@ -1,0 +1,13 @@
+{
+  "adapterId": "nps",
+  "mode": "twin",
+  "inputUrl": "https://developer.nps.gov/api/v1/parks?stateCode=UT&limit=5",
+  "expectedFetchUrl": "https://developer.nps.gov/api/v1/parks?stateCode=UT&limit=5",
+  "mockPayload": "{\"total\":\"5\",\"limit\":\"5\",\"start\":\"0\",\"data\":[{\"id\":\"1\",\"url\":\"https://www.nps.gov/arch/index.htm\",\"fullName\":\"Arches National Park\",\"parkCode\":\"arch\",\"description\":\"Arches description\",\"latLong\":\"lat:38.72261844, long:-109.5863666\",\"states\":\"UT\",\"designation\":\"National Park\"},{\"id\":\"2\",\"url\":\"https://www.nps.gov/brca/index.htm\",\"fullName\":\"Bryce Canyon National Park\",\"parkCode\":\"brca\",\"description\":\"Bryce description\",\"states\":\"UT\",\"designation\":\"National Park\"},{\"id\":\"3\",\"url\":\"https://www.nps.gov/cany/index.htm\",\"fullName\":\"Canyonlands National Park\",\"parkCode\":\"cany\",\"description\":\"Canyonlands description\",\"states\":\"UT\",\"designation\":\"National Park\"},{\"id\":\"4\",\"url\":\"https://www.nps.gov/care/index.htm\",\"fullName\":\"Capitol Reef National Park\",\"parkCode\":\"care\",\"description\":\"Capitol Reef description\",\"states\":\"UT\",\"designation\":\"National Park\"}]}",
+  "expectTitleIncludes": "National Park Service Results",
+  "expectMarkdownIncludes": [
+    "4 of 5 records",
+    "Arches National Park",
+    "Capitol Reef National Park"
+  ]
+}

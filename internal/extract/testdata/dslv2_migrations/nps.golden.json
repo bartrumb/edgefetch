@@ -1,5 +1,64 @@
 [
   {
+    "fixture": "api-parks-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "National Park Service Results",
+      "markdown": "# National Park Service Results\n\n- **Returned**: 4 of 5 records\n\n## Parks \u0026 Records\n\n| Park Code | Name | Designation | States |\n| --- | --- | --- | --- |\n| arch | Arches National Park | National Park | UT |\n| brca | Bryce Canyon National Park | National Park | UT |\n| cany | Canyonlands National Park | National Park | UT |\n| care | Capitol Reef National Park | National Park | UT |",
+      "links": [
+        "https://www.nps.gov/arch/index.htm",
+        "https://www.nps.gov/brca/index.htm",
+        "https://www.nps.gov/cany/index.htm",
+        "https://www.nps.gov/care/index.htm"
+      ],
+      "records": [
+        {
+          "designation": "National Park",
+          "id": "1",
+          "lat": 38.72261844,
+          "lon": -109.5863666,
+          "name": "Arches National Park",
+          "parkCode": "arch",
+          "source": "nps",
+          "states": "UT",
+          "url": "https://www.nps.gov/arch/index.htm"
+        },
+        {
+          "designation": "National Park",
+          "id": "2",
+          "name": "Bryce Canyon National Park",
+          "parkCode": "brca",
+          "source": "nps",
+          "states": "UT",
+          "url": "https://www.nps.gov/brca/index.htm"
+        },
+        {
+          "designation": "National Park",
+          "id": "3",
+          "name": "Canyonlands National Park",
+          "parkCode": "cany",
+          "source": "nps",
+          "states": "UT",
+          "url": "https://www.nps.gov/cany/index.htm"
+        },
+        {
+          "designation": "National Park",
+          "id": "4",
+          "name": "Capitol Reef National Park",
+          "parkCode": "care",
+          "source": "nps",
+          "states": "UT",
+          "url": "https://www.nps.gov/care/index.htm"
+        }
+      ],
+      "total": 5,
+      "returned": 4,
+      "truncated": true,
+      "nextCursor": "4"
+    }
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

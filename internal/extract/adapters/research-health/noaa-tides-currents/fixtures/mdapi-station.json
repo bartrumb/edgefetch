@@ -1,0 +1,14 @@
+{
+  "adapterId": "noaa-tides-currents",
+  "mode": "twin",
+  "inputUrl": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/8518750.json",
+  "expectedFetchUrl": "https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations/8518750.json",
+  "mockPayload": "{\"count\":1,\"units\":null,\"stations\":[{\"id\":\"8518750\",\"name\":\"The Battery\",\"state\":\"NY\",\"lat\":40.700554,\"lng\":-74.01417,\"shefcode\":\"BATN6\"}]}",
+  "expectTitleIncludes": "NOAA Station The Battery (8518750)",
+  "expectMarkdownIncludes": [
+    "8518750",
+    "The Battery",
+    "NY",
+    "BATN6"
+  ]
+}

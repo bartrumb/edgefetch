@@ -97,5 +97,36 @@
     "fixture": "html-page.json",
     "case": "negative:invalid-api-key",
     "ok": false
+  },
+  {
+    "fixture": "v2-catalog-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BLS Series (2 series)",
+      "markdown": "# BLS Series (2 series)\n\n- **Status**: `REQUEST_SUCCEEDED`\n- **Series**: `CUUR0000SA0`, `LNS14000000`\n- **Observations**: 2 returned of 2\n- **CUUR0000SA0**: All items in U.S. city average, all urban consumers, not seasonally adjusted (U.S. city average)\n- **LNS14000000**: Unemployment Rate (Labor Force Statistics from the Current Population Survey)\n\n## Observations\n\n| Series ID | Year | Period | Value | Latest |\n| --- | --- | --- | --- | --- |\n| CUUR0000SA0 | 2026 | October | 337.511 | true |\n| LNS14000000 | 2026 | October | 4.1 | - |",
+      "records": [
+        {
+          "latest": true,
+          "period": "M10",
+          "periodName": "October",
+          "seriesId": "CUUR0000SA0",
+          "source": "bls",
+          "value": "337.511",
+          "year": "2026"
+        },
+        {
+          "period": "M10",
+          "periodName": "October",
+          "seriesId": "LNS14000000",
+          "source": "bls",
+          "value": "4.1",
+          "year": "2026"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
   }
 ]

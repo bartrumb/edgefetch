@@ -1,0 +1,11 @@
+{
+  "adapterId": "ticketmaster-discovery",
+  "mode": "twin",
+  "inputUrl": "https://app.ticketmaster.com/discovery/v2/attractions.json?keyword=symphony",
+  "expectedFetchUrl": "https://app.ticketmaster.com/discovery/v2/attractions.json?keyword=symphony",
+  "mockPayload": "{\"_embedded\":{\"events\":[],\"venues\":[],\"attractions\":[{\"id\":\"K8vZ9171oZ7\",\"name\":\"Pacific Symphony\",\"url\":\"https://www.ticketmaster.com/pacific-symphony-tickets/artist/806848\"}]},\"page\":{\"totalElements\":1}}",
+  "expectTitleIncludes": "Ticketmaster Attractions (1 of 1)",
+  "expectMarkdownIncludes": [
+    "Pacific Symphony"
+  ]
+}

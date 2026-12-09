@@ -9,9 +9,6 @@ domains:
   - www.huduser.gov
   - fhfa.gov
   - www.fhfa.gov
-# The HUD User /hudapi/ route needs a HUD_API_KEY bearer token (official-API key registry provider `hud-fhfa`), so
-# the adapter is declared `key` like other mixed adapters (census, nasa-apis). Each twin keeps its own auth_mode:
-# the huduser.gov route is `key`, while the fhfa.gov HPI JSON/CSV download routes stay public (`pub`).
 auth_mode: key
 exampleUrls:
   - "https://www.huduser.gov/hudapi/public/fmr/listStates"
@@ -19,6 +16,7 @@ exampleUrls:
   - "https://www.fhfa.gov/data/hpi"
 
 routes:
+  # 1. HUD User API JSON (`hud_user_json`, DSL v2 batch 30)
   - match:
       hosts:
         - huduser.gov
@@ -30,9 +28,419 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/hud_user_json
-    justification: "Requires HUD User Bearer API token for FMR/IL datasets; route has no committed twin fixture."
+    dslV2:
+      defaults:
+        source: { kind: json }
+        guard:
+          rejectWhen:
+            - any:
+                - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: error_code, op: gte, num: 400 }
+                - { field: statusCode, op: gte, num: 400 }
+                - { field: status_code, op: gte, num: 400 }
+                - { field: HTTP_status_code, op: gte, num: 400 }
+                - { field: status-code, op: gte, num: 400 }
+                - { field: status, op: gte, num: 400 }
+                - { field: code, op: gte, num: 400 }
+            - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
+            - { field: code, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:not_found|unauthorized)\s*$' }
+            - any:
+                - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment)(?:\b|$)' }
+                - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
+                - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)^\s*(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
+            - all:
+                - { field: ".", fieldTypes: [ object ], op: lenLte, num: 3 }
+                - any:
+                    - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
+                    - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
+                    - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
 
+      variants:
+        # 1a. Root array (`listStates`)
+        - when: { checkRootArray: true }
+          extract:
+            source:
+              kind: json
+              json: { wrapRootArrayAs: items }
+            collections:
+              objs: { arrayPath: items }
+            vars:
+              rawLen: { lenOf: items, pathTypes: [ array ] }
+            guard:
+              requireWhen:
+                - { field: items, fieldTypes: [ array ], op: lenGte, num: 1 }
+            emit:
+              titleTemplate: "HUD User States ({_returned} of {_total})"
+              sections:
+                - arrayPath: objs
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: rowOk
+                  failIfEmptyRows: true
+                  itemVars:
+                    stateName: { paths: [ state_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                    stateCode: { paths: [ state_code ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                    stateNum: { paths: [ state_num ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                    category: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                    rowOk: { coalesceVars: [ stateName, stateCode ] }
+                  columns:
+                    - { header: State Code, template: "{stateCode}" }
+                    - { header: State Name, template: "{stateName}" }
+                    - { header: State Num, template: "{stateNum}" }
+                    - { header: Category, template: "{category}" }
+                  recordFields:
+                    source: hud-fhfa
+                    stateCode: "{stateCode}"
+                    stateName: "{stateName}"
+                    stateNum: "{stateNum}"
+                    category: "{category}"
+              pagination:
+                totalVar: rawLen
+                cursorMode: offset
+
+        # 1b. `data` object with non-empty `data.basicdata[]` (FMR series; does NOT fall through when `data` is an object)
+        - when:
+            condition:
+              all:
+                - { field: data, fieldTypes: [ object ], op: lenGte, num: 0 }
+                - { field: data.basicdata, fieldTypes: [ array ], op: lenGte, num: 1 }
+          extract:
+            collections:
+              objs: { arrayPath: data.basicdata }
+            vars:
+              rawLen: { lenOf: data.basicdata, pathTypes: [ array ] }
+              pMetro: { paths: [ data.metro_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              pArea: { paths: [ data.area_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              pCounty: { paths: [ data.county_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              pState: { paths: [ data.state_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              areaTitle: { coalesceVars: [ pMetro, pArea, pCounty, pState ] }
+            emit:
+              titleTemplate: "HUD Fair Market Rents — {areaTitle}"
+              titleWhenVar: areaTitle
+              titleFallbackTemplate: "HUD User Dataset"
+              sections:
+                - arrayPath: objs
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: rowOk
+                  failIfEmptyRows: true
+                  itemVars:
+                    nCounty: { paths: [ county_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                    nTown: { paths: [ town_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                    nMetro: { paths: [ metro_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                    nZip: { paths: [ zip_code ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    name: { coalesceVars: [ nCounty, nTown, nMetro, nZip, areaTitle ] }
+                    fips: { paths: [ fips_code ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    effN: { paths: [ Efficiency ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    effS: { paths: [ Efficiency ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    eff: { coalesceVars: [ effN, effS ] }
+                    oneN: { paths: [ "One-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    oneS: { paths: [ "One-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    one: { coalesceVars: [ oneN, oneS ] }
+                    twoN: { paths: [ "Two-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    twoS: { paths: [ "Two-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    two: { coalesceVars: [ twoN, twoS ] }
+                    thrN: { paths: [ "Three-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    thrS: { paths: [ "Three-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    three: { coalesceVars: [ thrN, thrS ] }
+                    fouN: { paths: [ "Four-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    fouS: { paths: [ "Four-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    four: { coalesceVars: [ fouN, fouS ] }
+                    rowOk: { coalesceVars: [ name, two, one ] }
+                  columns:
+                    - { header: Area, template: "{name}" }
+                    - { header: Efficiency, template: "{eff}" }
+                    - { header: 1-BR, template: "{one}" }
+                    - { header: 2-BR, template: "{two}" }
+                    - { header: 3-BR, template: "{three}" }
+                    - { header: 4-BR, template: "{four}" }
+                  keepEmptyRecordFields: true
+                  recordFields:
+                    source: hud-fhfa
+                    area: "{name}"
+                    fipsCode: "{fips}"
+                    efficiency: "{eff}"
+                    oneBedroom: "{one}"
+                    twoBedroom: "{two}"
+                    threeBedroom: "{three}"
+                    fourBedroom: "{four}"
+                  recordTypes:
+                    fipsCode: { type: string, omitEmpty: true }
+                    efficiency: { type: string, omitEmpty: true }
+                    oneBedroom: { type: string, omitEmpty: true }
+                    twoBedroom: { type: string, omitEmpty: true }
+                    threeBedroom: { type: string, omitEmpty: true }
+                    fourBedroom: { type: string, omitEmpty: true }
+              linkTemplates: [ "{requestUrl}" ]
+              pagination:
+                totalVar: rawLen
+                cursorMode: offset
+
+        # 1c. `data` object without non-empty `basicdata[]` (single FMR area object)
+        - when:
+            condition: { field: data, fieldTypes: [ object ], op: lenGte, num: 0 }
+          extract:
+            guard:
+              requireVars: [ areaName, anyBullet ]
+            vars:
+              oneLit: { literal: "1" }
+              pMetro: { paths: [ data.metro_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+              pArea: { paths: [ data.area_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+              pCounty: { paths: [ data.county_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+              pState: { paths: [ data.state_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              areaName: { coalesceVars: [ pMetro, pArea, pCounty, pState ] }
+              year: { paths: [ data.year ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+              e0N: { paths: [ data.Efficiency ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              e0S: { paths: [ data.Efficiency ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              e1N: { paths: [ data.fmr_0 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              e1S: { paths: [ data.fmr_0 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              eff: { coalesceVars: [ e0N, e0S, e1N, e1S ] }
+              e0Cur: { paths: [ data.Efficiency ], pathTypes: [ string ], steps: [ { op: when, when: { var: e0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              e1Cur: { paths: [ data.fmr_0 ], pathTypes: [ string ], steps: [ { op: when, when: { var: e1S, op: exists } }, { op: when, when: { var: e0N, not: true, op: exists } }, { op: when, when: { var: e0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              usdLit: { literal: "USD" }
+              effCur: { coalesceVars: [ e0Cur, e1Cur, usdLit ] }
+              o0N: { paths: [ "data.One-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              o0S: { paths: [ "data.One-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              o1N: { paths: [ data.fmr_1 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              o1S: { paths: [ data.fmr_1 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              one: { coalesceVars: [ o0N, o0S, o1N, o1S ] }
+              o0Cur: { paths: [ "data.One-Bedroom" ], pathTypes: [ string ], steps: [ { op: when, when: { var: o0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              o1Cur: { paths: [ data.fmr_1 ], pathTypes: [ string ], steps: [ { op: when, when: { var: o1S, op: exists } }, { op: when, when: { var: o0N, not: true, op: exists } }, { op: when, when: { var: o0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              oneCur: { coalesceVars: [ o0Cur, o1Cur, usdLit ] }
+              t0N: { paths: [ "data.Two-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              t0S: { paths: [ "data.Two-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              t1N: { paths: [ data.fmr_2 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              t1S: { paths: [ data.fmr_2 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              two: { coalesceVars: [ t0N, t0S, t1N, t1S ] }
+              t0Cur: { paths: [ "data.Two-Bedroom" ], pathTypes: [ string ], steps: [ { op: when, when: { var: t0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              t1Cur: { paths: [ data.fmr_2 ], pathTypes: [ string ], steps: [ { op: when, when: { var: t1S, op: exists } }, { op: when, when: { var: t0N, not: true, op: exists } }, { op: when, when: { var: t0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              twoCur: { coalesceVars: [ t0Cur, t1Cur, usdLit ] }
+              r0N: { paths: [ "data.Three-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              r0S: { paths: [ "data.Three-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              r1N: { paths: [ data.fmr_3 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              r1S: { paths: [ data.fmr_3 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              three: { coalesceVars: [ r0N, r0S, r1N, r1S ] }
+              r0Cur: { paths: [ "data.Three-Bedroom" ], pathTypes: [ string ], steps: [ { op: when, when: { var: r0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              r1Cur: { paths: [ data.fmr_3 ], pathTypes: [ string ], steps: [ { op: when, when: { var: r1S, op: exists } }, { op: when, when: { var: r0N, not: true, op: exists } }, { op: when, when: { var: r0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              threeCur: { coalesceVars: [ r0Cur, r1Cur, usdLit ] }
+              f0N: { paths: [ "data.Four-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              f0S: { paths: [ "data.Four-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              f1N: { paths: [ data.fmr_4 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              f1S: { paths: [ data.fmr_4 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+              four: { coalesceVars: [ f0N, f0S, f1N, f1S ] }
+              f0Cur: { paths: [ "data.Four-Bedroom" ], pathTypes: [ string ], steps: [ { op: when, when: { var: f0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              f1Cur: { paths: [ data.fmr_4 ], pathTypes: [ string ], steps: [ { op: when, when: { var: f1S, op: exists } }, { op: when, when: { var: f0N, not: true, op: exists } }, { op: when, when: { var: f0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+              fourCur: { coalesceVars: [ f0Cur, f1Cur, usdLit ] }
+              anyBullet: { coalesceVars: [ year, eff, one, two, three, four ] }
+            emit:
+              titleTemplate: "HUD Fair Market Rents — {areaName}"
+              bullets:
+                - { label: Year, template: "{year}", whenVar: year }
+                - { label: Efficiency, template: "{eff} {effCur}", whenVar: eff }
+                - { label: 1-Bedroom, template: "{one} {oneCur}", whenVar: one }
+                - { label: 2-Bedroom, template: "{two} {twoCur}", whenVar: two }
+                - { label: 3-Bedroom, template: "{three} {threeCur}", whenVar: three }
+                - { label: 4-Bedroom, template: "{four} {fourCur}", whenVar: four }
+              linkTemplates: [ "{requestUrl}" ]
+              recordFields:
+                source: hud-fhfa
+                area: "{areaName}"
+                year: "{year}"
+                efficiency: "{eff}"
+                oneBedroom: "{one}"
+                twoBedroom: "{two}"
+                threeBedroom: "{three}"
+                fourBedroom: "{four}"
+              pagination:
+                totalVar: oneLit
+                returnedVar: oneLit
+
+        # 1d. `data` array (`len(data) > 0` -> FMR series)
+        - when:
+            condition: { field: data, fieldTypes: [ array ], op: lenGte, num: 1 }
+          extract:
+            collections:
+              objs: { arrayPath: data }
+            vars:
+              rawLen: { lenOf: data, pathTypes: [ array ] }
+              pMetro: { paths: [ metro_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              pArea: { paths: [ area_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              pCounty: { paths: [ county_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              pState: { paths: [ state_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              areaTitle: { coalesceVars: [ pMetro, pArea, pCounty, pState ] }
+            emit:
+              titleTemplate: "HUD Fair Market Rents — {areaTitle}"
+              titleWhenVar: areaTitle
+              titleFallbackTemplate: "HUD User Dataset"
+              sections:
+                - arrayPath: objs
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: rowOk
+                  failIfEmptyRows: true
+                  itemVars:
+                    nCounty: { paths: [ county_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                    nTown: { paths: [ town_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                    nMetro: { paths: [ metro_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                    nZip: { paths: [ zip_code ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    name: { coalesceVars: [ nCounty, nTown, nMetro, nZip, areaTitle ] }
+                    fips: { paths: [ fips_code ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                    effN: { paths: [ Efficiency ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    effS: { paths: [ Efficiency ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    eff: { coalesceVars: [ effN, effS ] }
+                    oneN: { paths: [ "One-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    oneS: { paths: [ "One-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    one: { coalesceVars: [ oneN, oneS ] }
+                    twoN: { paths: [ "Two-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    twoS: { paths: [ "Two-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    two: { coalesceVars: [ twoN, twoS ] }
+                    thrN: { paths: [ "Three-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    thrS: { paths: [ "Three-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    three: { coalesceVars: [ thrN, thrS ] }
+                    fouN: { paths: [ "Four-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    fouS: { paths: [ "Four-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                    four: { coalesceVars: [ fouN, fouS ] }
+                    rowOk: { coalesceVars: [ name, two, one ] }
+                  columns:
+                    - { header: Area, template: "{name}" }
+                    - { header: Efficiency, template: "{eff}" }
+                    - { header: 1-BR, template: "{one}" }
+                    - { header: 2-BR, template: "{two}" }
+                    - { header: 3-BR, template: "{three}" }
+                    - { header: 4-BR, template: "{four}" }
+                  keepEmptyRecordFields: true
+                  recordFields:
+                    source: hud-fhfa
+                    area: "{name}"
+                    fipsCode: "{fips}"
+                    efficiency: "{eff}"
+                    oneBedroom: "{one}"
+                    twoBedroom: "{two}"
+                    threeBedroom: "{three}"
+                    fourBedroom: "{four}"
+                  recordTypes:
+                    fipsCode: { type: string, omitEmpty: true }
+                    efficiency: { type: string, omitEmpty: true }
+                    oneBedroom: { type: string, omitEmpty: true }
+                    twoBedroom: { type: string, omitEmpty: true }
+                    threeBedroom: { type: string, omitEmpty: true }
+                    fourBedroom: { type: string, omitEmpty: true }
+              linkTemplates: [ "{requestUrl}" ]
+              pagination:
+                totalVar: rawLen
+                cursorMode: offset
+
+      # 1e. Root object carrying `Two-Bedroom` key (even null/empty, when `data` is not an object or non-empty array)
+      fallback:
+        guard:
+          requireWhen:
+            - { field: data, fieldTypes: [ object ], not: true, op: lenGte, num: 0 }
+            - { field: data, fieldTypes: [ array ], not: true, op: lenGte, num: 1 }
+          requireVars: [ hasTwoBrKey, areaName, anyBullet ]
+        vars:
+          oneLit: { literal: "1" }
+          # Key-presence check for `_, hasFMR := obj["Two-Bedroom"]` (including `null` via field: Two-Bedroom or we check both non-null and null? Wait: in Go map `_, has := obj["Two-Bedroom"]` is true even if value is nil, though if nil it still formats if another bedroom or year is present!)
+          hasTwoBrNonNull:
+            literal: "1"
+            steps: [ { op: when, when: { field: "Two-Bedroom", fieldTypes: [ string, number, bool, array, object ], op: lenGte, num: 0 } } ]
+          hasTwoBrKey: { coalesceVars: [ hasTwoBrNonNull ] }
+          pMetro: { paths: [ metro_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+          pArea: { paths: [ area_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+          pCounty: { paths: [ county_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+          pState: { paths: [ state_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          areaName: { coalesceVars: [ pMetro, pArea, pCounty, pState ] }
+          year: { paths: [ year ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          e0N: { paths: [ Efficiency ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          e0S: { paths: [ Efficiency ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          e1N: { paths: [ fmr_0 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          e1S: { paths: [ fmr_0 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          eff: { coalesceVars: [ e0N, e0S, e1N, e1S ] }
+          usdLit: { literal: "USD" }
+          e0Cur: { paths: [ Efficiency ], pathTypes: [ string ], steps: [ { op: when, when: { var: e0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          e1Cur: { paths: [ fmr_0 ], pathTypes: [ string ], steps: [ { op: when, when: { var: e1S, op: exists } }, { op: when, when: { var: e0N, not: true, op: exists } }, { op: when, when: { var: e0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          effCur: { coalesceVars: [ e0Cur, e1Cur, usdLit ] }
+          o0N: { paths: [ "One-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          o0S: { paths: [ "One-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          o1N: { paths: [ fmr_1 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          o1S: { paths: [ fmr_1 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          one: { coalesceVars: [ o0N, o0S, o1N, o1S ] }
+          o0Cur: { paths: [ "One-Bedroom" ], pathTypes: [ string ], steps: [ { op: when, when: { var: o0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          o1Cur: { paths: [ fmr_1 ], pathTypes: [ string ], steps: [ { op: when, when: { var: o1S, op: exists } }, { op: when, when: { var: o0N, not: true, op: exists } }, { op: when, when: { var: o0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          oneCur: { coalesceVars: [ o0Cur, o1Cur, usdLit ] }
+          t0N: { paths: [ "Two-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          t0S: { paths: [ "Two-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          t1N: { paths: [ fmr_2 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          t1S: { paths: [ fmr_2 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          two: { coalesceVars: [ t0N, t0S, t1N, t1S ] }
+          t0Cur: { paths: [ "Two-Bedroom" ], pathTypes: [ string ], steps: [ { op: when, when: { var: t0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          t1Cur: { paths: [ fmr_2 ], pathTypes: [ string ], steps: [ { op: when, when: { var: t1S, op: exists } }, { op: when, when: { var: t0N, not: true, op: exists } }, { op: when, when: { var: t0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          twoCur: { coalesceVars: [ t0Cur, t1Cur, usdLit ] }
+          r0N: { paths: [ "Three-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          r0S: { paths: [ "Three-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          r1N: { paths: [ fmr_3 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          r1S: { paths: [ fmr_3 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          three: { coalesceVars: [ r0N, r0S, r1N, r1S ] }
+          r0Cur: { paths: [ "Three-Bedroom" ], pathTypes: [ string ], steps: [ { op: when, when: { var: r0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          r1Cur: { paths: [ fmr_3 ], pathTypes: [ string ], steps: [ { op: when, when: { var: r1S, op: exists } }, { op: when, when: { var: r0N, not: true, op: exists } }, { op: when, when: { var: r0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          threeCur: { coalesceVars: [ r0Cur, r1Cur, usdLit ] }
+          f0N: { paths: [ "Four-Bedroom" ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          f0S: { paths: [ "Four-Bedroom" ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          f1N: { paths: [ fmr_4 ], pathTypes: [ number ], steps: [ { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          f1S: { paths: [ fmr_4 ], pathTypes: [ string ], steps: [ { op: trim }, { op: when, when: { op: notPrefix, value: "-" } }, { op: regex, mode: capture, pattern: '([0-9][0-9,]*(?:\.[0-9]+)?)', group: 1 }, { op: replaceLiteral, from: ",", to: "" }, { op: when, when: { all: [ { op: gte, num: 0 }, { op: lte, num: 100000000 } ] } }, { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+          four: { coalesceVars: [ f0N, f0S, f1N, f1S ] }
+          f0Cur: { paths: [ "Four-Bedroom" ], pathTypes: [ string ], steps: [ { op: when, when: { var: f0S, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          f1Cur: { paths: [ fmr_4 ], pathTypes: [ string ], steps: [ { op: when, when: { var: f1S, op: exists } }, { op: when, when: { var: f0N, not: true, op: exists } }, { op: when, when: { var: f0S, not: true, op: exists } }, { op: case, case: upper }, { op: replaceLiteral, from: "€", to: " EUR " }, { op: replaceLiteral, from: "£", to: " GBP " }, { op: replaceLiteral, from: "$", to: " USD " }, { op: regex, mode: capture, pattern: '(USD|CAD|EUR|GBP|AUD)', group: 1 } ] }
+          fourCur: { coalesceVars: [ f0Cur, f1Cur, usdLit ] }
+          anyBullet: { coalesceVars: [ year, eff, one, two, three, four ] }
+        emit:
+          titleTemplate: "HUD Fair Market Rents — {areaName}"
+          bullets:
+            - { label: Year, template: "{year}", whenVar: year }
+            - { label: Efficiency, template: "{eff} {effCur}", whenVar: eff }
+            - { label: 1-Bedroom, template: "{one} {oneCur}", whenVar: one }
+            - { label: 2-Bedroom, template: "{two} {twoCur}", whenVar: two }
+            - { label: 3-Bedroom, template: "{three} {threeCur}", whenVar: three }
+            - { label: 4-Bedroom, template: "{four} {fourCur}", whenVar: four }
+          linkTemplates: [ "{requestUrl}" ]
+          recordFields:
+            source: hud-fhfa
+            area: "{areaName}"
+            year: "{year}"
+            efficiency: "{eff}"
+            oneBedroom: "{one}"
+            twoBedroom: "{two}"
+            threeBedroom: "{three}"
+            fourBedroom: "{four}"
+          pagination:
+            totalVar: oneLit
+            returnedVar: oneLit
+
+  # 2. FHFA HPI JSON (`fhfa_hpi_json`, DSL v2 batch 30)
   - match:
       hosts:
         - fhfa.gov
@@ -45,8 +453,122 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: pub
-    uses: legacy/fhfa_hpi_json
-    justification: "Formats FHFA HPI JSON series with numeric index fields; route lacks a committed twin fixture."
+    dslV2:
+      defaults:
+        source: { kind: json }
+        guard:
+          rejectWhen:
+            - any:
+                - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessages, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: error-code, op: truthy, fieldTypes: [ string, bool, number ] }
+                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: error_description, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: developer-message, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+                - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - any:
+                - { field: error_code, op: gte, num: 400 }
+                - { field: statusCode, op: gte, num: 400 }
+                - { field: status_code, op: gte, num: 400 }
+                - { field: HTTP_status_code, op: gte, num: 400 }
+                - { field: status-code, op: gte, num: 400 }
+                - { field: status, op: gte, num: 400 }
+                - { field: code, op: gte, num: 400 }
+            - { field: success, op: equals, value: 'false', fieldTypes: [ bool ] }
+            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_' }
+            - { field: status, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$' }
+            - { field: code, fieldTypes: [ string ], op: matches, value: '(?i)^\s*(?:not_found|unauthorized)\s*$' }
+            - any:
+                - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:^|\b)(?:404|410|403\s+forbidden|403\s+error|error\s+403|page\s+not\s+found|page\s+cannot\s+be\s+found|not\s+found|error\s*404|404\s+error\s+page|access\s+denied|access\s+restricted|request\s+(?:rejected|blocked|unsuccessful)|could\s+not\s+be\s+satisfied|unauthorized|attention\s+required|just\s+a\s+moment)(?:\b|$)' }
+                - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:scheduled\s+maintenance|temporarily\s+unavailable|temporarily\s+down|service\s+unavailable|under\s+maintenance|502\s+bad\s+gateway|503\s+service|down\s+for\s+maintenance|[|\-\x{2013}\x{2014}:]\s*error\s*$)' }
+                - { field: title, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)^\s*(?:(?:(?:400|401|402|403|404|406|410|429|500|502|503)\s+)?(?:internal\s+)?server\s+error|runtime\s+error|application\s+error|system\s+error|unexpected\s+error|error\s+page|error)(?:\s*[|\-\x{2013}\x{2014}:]\s*.*)?$' }
+            - all:
+                - { field: ".", fieldTypes: [ object ], op: lenLte, num: 3 }
+                - any:
+                    - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
+                    - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
+                    - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing|error)' }
+          requireWhen:
+            - { field: data, fieldTypes: [ array ], op: lenGte, num: 1 }
+        collections:
+          objs: { arrayPath: data }
+        vars:
+          rawLen: { lenOf: data, pathTypes: [ array ] }
+        emit:
+          titleTemplate: "FHFA House Price Index ({_returned} of {_total})"
+          sections:
+            - arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rowOk
+              failIfEmptyRows: true
+              itemVars:
+                placeId: { paths: [ place_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                placeName: { paths: [ place_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                placeCell: { coalesceVars: [ placeName, placeId ] }
+                rowOk: { coalesceVars: [ placeId, placeName ] }
+                yr: { paths: [ yr ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
+                period: { paths: [ period ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
+                hpiType: { paths: [ hpi_type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                hpiFlavor: { paths: [ hpi_flavor ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                frequency: { paths: [ frequency ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                nsaRaw: { paths: [ index_nsa ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
+                nsaCell: { coalesceVars: [ nsaRaw ], steps: [ { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                nsaVal: { template: "{nsaRaw}", whenVars: [ nsaCell ] }
+                saRaw: { paths: [ index_sa ], pathTypes: [ number, string ], steps: [ { op: trim }, { op: replaceLiteral, from: ",", to: "" } ] }
+                saCell: { coalesceVars: [ saRaw ], steps: [ { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ] }
+                saVal: { template: "{saRaw}", whenVars: [ saCell ] }
+              columns:
+                - { header: Place, template: "{placeCell}" }
+                - { header: Place ID, template: "{placeId}" }
+                - { header: Year, template: "{yr}" }
+                - { header: Period, template: "{period}" }
+                - { header: Index NSA, template: "{nsaCell}" }
+                - { header: Index SA, template: "{saCell}" }
+              recordFields:
+                source: hud-fhfa
+                placeId: "{placeId}"
+                placeName: "{placeName}"
+                year: "{yr}"
+                period: "{period}"
+                hpiType: "{hpiType}"
+                hpiFlavor: "{hpiFlavor}"
+                frequency: "{frequency}"
+                indexNsa: "{nsaVal}"
+                indexSa: "{saVal}"
+              recordTypes:
+                indexNsa: { type: number }
+                indexSa: { type: number }
+          linkTemplates: [ "{requestUrl}" ]
+          pagination:
+            totalVar: rawLen
+            cursorMode: offset
+      variants:
+        - when: { checkRootArray: true }
+          extract:
+            source:
+              kind: json
+              json: { wrapRootArrayAs: data }
+            guard:
+              requireWhen:
+                - { field: data, fieldTypes: [ array ], op: lenGte, num: 1 }
+      fallback: {}
 
   - match:
       hosts:
@@ -61,7 +583,7 @@ routes:
       maxBytes: 4194304
       auth_mode: pub
     uses: legacy/fhfa_hpi_csv
-    justification: "Streams FHFA HPI CSV datasets with typed numeric index values alongside unfixtured HUD User / FHFA JSON sibling routes."
+    justification: "Streams both headered and headerless 4-column FHFA HPI CSV datasets with typed numeric index values."
 
 htmlRoutes:
   - id: hud-fhfa

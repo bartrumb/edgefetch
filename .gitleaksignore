@@ -7,3 +7,5 @@
 ab1c18c60084677bba774e6bd26082d611468f01:.gitleaksignore:generic-api-key:4
 # A Go auth-mode comparison on line 154 matched generic-api-key in batch 17 commit e64608d9 (#407); the line now carries a gitleaks:allow marker.
 e64608d9b0579b3cbe01714d5b6c9839871296d3:internal/extract/wave3_media_lyrics_test.go:generic-api-key:154
+# A Go auth-mode comparison on line 170 matched generic-api-key in batch 29 commit 1cf57506 (#434); the line now carries a gitleaks:allow marker.
+1cf57506f42deb6bb2c42ad64bac288c48564efc:internal/extract/wave2d_sports_misc_test.go:generic-api-key:170

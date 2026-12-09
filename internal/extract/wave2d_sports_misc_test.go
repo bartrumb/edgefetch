@@ -167,7 +167,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if strava.AuthMode != "key" || !strava.StrictRobots {
 		t.Fatalf("strava-segments policy mismatch: %+v", strava)
 	}
-	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/api/v3/segments/229781"); !ok || m.AuthMode != "key" || m.route.DSLV2 == nil || m.ExtractMode() != "" {
+	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/api/v3/segments/229781"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" || m.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("strava-segments key twin mismatch: ok=%v m=%+v", ok, m)
 	}
 	if m, ok := wave2dSportsTestResolveManifest(t, strava, "https://www.strava.com/segments/229781"); ok || m != nil {

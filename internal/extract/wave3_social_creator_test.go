@@ -161,10 +161,10 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 	if !fc.UniversalEngine {
 		t.Fatalf("farcaster-hub must set universalEngine: true")
 	}
-	if tm, ok := wave3SocialResolveManifest(t, fc, "https://hub-api.neynar.com/v1/castsByFid?fid=3"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "farcaster_hub_json" {
+	if tm, ok := wave3SocialResolveManifest(t, fc, "https://hub-api.neynar.com/v1/castsByFid?fid=3"); !ok || tm.AuthMode != "key" || tm.route.DSLV2 == nil {
 		t.Fatalf("farcaster-hub Neynar route failed: ok=%v tm=%+v", ok, tm)
 	}
-	if tm, ok := wave3SocialResolveManifest(t, fc, "https://fnames.farcaster.xyz/transfers?fid=3"); !ok || tm.AuthMode != "pub" || tm.ExtractMode() != "farcaster_hub_json" {
+	if tm, ok := wave3SocialResolveManifest(t, fc, "https://fnames.farcaster.xyz/transfers?fid=3"); !ok || tm.AuthMode != "pub" || tm.route.DSLV2 == nil {
 		t.Fatalf("farcaster-hub fnames route failed: ok=%v tm=%+v", ok, tm)
 	}
 	for _, univURL := range []string{
@@ -172,7 +172,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		"https://hub.example-hubble.org/v1/castById?fid=3&hash=0x123",
 		"https://hub.example-hubble.org/v1/userDataByFid?fid=3",
 	} {
-		if tm, ok := wave3SocialResolveManifest(t, fc, univURL); !ok || tm.AuthMode != "pub" || tm.ExtractMode() != "farcaster_hub_json" {
+		if tm, ok := wave3SocialResolveManifest(t, fc, univURL); !ok || tm.AuthMode != "pub" || tm.route.DSLV2 == nil {
 			t.Fatalf("farcaster-hub universal route failed for %s: ok=%v tm=%+v", univURL, ok, tm)
 		}
 	}
@@ -200,7 +200,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 
 	// #398 product-hunt: POST /v2/api/graphql
 	ph := byID["product-hunt"]
-	if tm, ok := wave3SocialResolveManifest(t, ph, "https://api.producthunt.com/v2/api/graphql"); !ok || tm.Method != "POST" || tm.AuthMode != "key" || tm.ExtractMode() != "product_hunt_json" {
+	if tm, ok := wave3SocialResolveManifest(t, ph, "https://api.producthunt.com/v2/api/graphql"); !ok || tm.Method != "POST" || tm.AuthMode != "key" || tm.route.DSLV2 == nil {
 		t.Fatalf("product-hunt GraphQL route failed: ok=%v tm=%+v", ok, tm)
 	}
 

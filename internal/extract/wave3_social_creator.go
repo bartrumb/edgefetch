@@ -308,8 +308,8 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, false
 	}
-	// DSL v2 batch 31: these three social/creator adapters are now 100% pure-data dslV2; keep the legacy mode names
-	// compiled in so signed packs and older manifests that say `uses: legacy/<mode>` keep validating.
+	// DSL v2 batches 31 & 33: these five social/creator twin modes run their adapters' pure-data dslV2 specs; keep the
+	// legacy mode names compiled in so signed packs and older manifests that say `uses: legacy/<mode>` keep validating.
 	switch mode {
 	case "youtube_data_api_json":
 		return formatAdapterDSLV2CompanionJSON("youtube-data-api", trimmed, origURL)
@@ -317,6 +317,10 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 		return formatAdapterDSLV2CompanionJSON("tumblr", trimmed, origURL)
 	case "beehiiv_api_json":
 		return formatAdapterDSLV2CompanionJSON("substack-notes-beehiiv", trimmed, origURL)
+	case "farcaster_hub_json":
+		return formatAdapterDSLV2CompanionJSON("farcaster-hub", trimmed, origURL)
+	case "product_hunt_json":
+		return formatAdapterDSLV2CompanionJSON("product-hunt", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
@@ -332,12 +336,8 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 	switch mode {
 	case "threads_api_json":
 		doc, handled = wave3SocialFormatThreadsJSON(obj, origURL)
-	case "farcaster_hub_json":
-		doc, handled = wave3SocialFormatFarcasterJSON(obj, origURL)
 	case "nostr_relay_json":
 		doc, handled = wave3SocialFormatNostrJSON(obj, origURL)
-	case "product_hunt_json":
-		doc, handled = wave3SocialFormatProductHuntJSON(obj, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -794,173 +794,6 @@ func wave3SocialExtractThreadsHTML(rawHTML, baseURL, extractorID string) *Declar
 
 // ── #396 Farcaster Hub & HTML (`farcaster_hub_json` / `farcaster_html`) ──────────────────────────
 
-func wave3SocialFormatFarcasterTS(raw any) string {
-	v, ok := wave3SocialToInt(raw)
-	if !ok || v <= 0 {
-		return ""
-	}
-	// Hubble timestamps use Farcaster epoch (seconds since 2021-01-01T00:00:00Z = 1609459200).
-	// Fnames / Unix timestamps are already >= 1500000000.
-	if v < 1_000_000_000 {
-		v += 1609459200
-	}
-	return wave3SocialFormatEpochUTC(v)
-}
-
-func wave3SocialFormatFarcasterJSON(obj map[string]any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	// 1. fnames.farcaster.xyz/transfers
-	if transfers, ok := obj["transfers"].([]any); ok {
-		if len(transfers) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		for _, rawTr := range transfers {
-			if len(recs) >= wave3SocialMaxRecords {
-				break
-			}
-			tr, ok := rawTr.(map[string]any)
-			if !ok {
-				continue
-			}
-			uname := wave3SocialPlain(tr["username"], 80)
-			owner := wave3SocialPlain(tr["owner"], 64)
-			toFid := wave3SocialPlain(tr["to"], 32)
-			ts := wave3SocialFormatFarcasterTS(tr["timestamp"])
-			id := wave3SocialPlain(tr["id"], 32)
-			if uname == "" && toFid == "" {
-				continue
-			}
-			rec := map[string]any{"username": uname}
-			if id != "" {
-				rec["id"] = id
-			}
-			if toFid != "" {
-				rec["fid"] = toFid
-			}
-			if owner != "" {
-				rec["owner"] = owner
-			}
-			if ts != "" {
-				rec["timestamp"] = ts
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(uname), "-"),
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(toFid), "-"),
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(owner), "-"),
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(ts), "-"),
-			})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		title := "Farcaster Name Transfers"
-		md := "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Username", "FID", "Owner", "Timestamp"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Records:  recs,
-		}, true
-	}
-
-	// 2. Hubble messages[] or single Message object (data + hash)
-	var messages []any
-	if arr, ok := obj["messages"].([]any); ok {
-		messages = arr
-	} else if _, hasData := obj["data"].(map[string]any); hasData {
-		messages = []any{obj}
-	}
-	if len(messages) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, rawMsg := range messages {
-		if len(recs) >= wave3SocialMaxRecords {
-			break
-		}
-		msg, ok := rawMsg.(map[string]any)
-		if !ok {
-			continue
-		}
-		data, _ := msg["data"].(map[string]any)
-		if data == nil {
-			continue
-		}
-		hash := wave3SocialPlain(msg["hash"], 80)
-		fid := wave3SocialPlain(data["fid"], 32)
-		msgType := wave3SocialPlain(data["type"], 64)
-		ts := wave3SocialFormatFarcasterTS(data["timestamp"])
-
-		var text, fieldType string
-		if castBody, ok := data["castAddBody"].(map[string]any); ok {
-			text = wave3SocialSanitizeUntrustedContent(jsonScalarToString(castBody["text"]), 600)
-			fieldType = "cast"
-			if embeds, ok := castBody["embeds"].([]any); ok {
-				for _, e := range embeds {
-					if em, ok := e.(map[string]any); ok {
-						if eu := SanitizeSchemaHTTPSURL(jsonScalarToString(em["url"]), origURL); eu != "" {
-							wave3SocialAddLink(&links, seenLinks, eu, origURL)
-						}
-					}
-				}
-			}
-		} else if udBody, ok := data["userDataBody"].(map[string]any); ok {
-			fieldType = wave3SocialPlain(udBody["type"], 64)
-			text = wave3SocialSanitizeUntrustedContent(jsonScalarToString(udBody["value"]), 600)
-		}
-		if text == "" && hash == "" {
-			continue
-		}
-		rec := map[string]any{"fid": fid}
-		if hash != "" {
-			rec["hash"] = hash
-		}
-		if msgType != "" {
-			rec["type"] = msgType
-		}
-		if fieldType != "" {
-			rec["kind"] = fieldType
-		}
-		if text != "" {
-			rec["value"] = text
-		}
-		if ts != "" {
-			rec["timestamp"] = ts
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(fid), "-"),
-			wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(fieldType), escapeDeclMarkdownBrackets(msgType), "-"),
-			wave3SocialFirstNonEmpty(wave3SocialTableCell(text, 160), "-"),
-			wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(ts), "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	nextCur := wave3SocialPlain(obj["nextPageToken"], 160)
-	title := "Farcaster Hub Messages"
-	if len(recs) == 1 {
-		if fid, _ := recs[0]["fid"].(string); fid != "" {
-			title = "Farcaster FID " + fid
-		}
-	}
-	md := "# " + escapeDeclMarkdownBrackets(title) + "\n\n" + formatDeclarativeGFMTable([]string{"FID", "Kind", "Content", "Timestamp"}, rows)
-	return &DeclarativeFormattedDoc{
-		Title:      title,
-		Markdown:   md,
-		Links:      links,
-		Records:    recs,
-		NextCursor: nextCur,
-	}, true
-}
-
 func wave3SocialExtractFarcasterHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ogTitle := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:title"), 240)
 	ogDesc := SanitizeSchemaPlainField(waveCommonExtractMetaBounded(rawHTML, "og:description"), 1600)
@@ -1416,187 +1249,6 @@ func wave3SocialFormatNostrJSON(obj map[string]any, origURL string) (*Declarativ
 }
 
 // ── #398 Product Hunt GraphQL & HTML (`product_hunt_json` / `product_hunt_html`) ─────────────────
-
-func wave3SocialFormatProductHuntJSON(obj map[string]any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	data, ok := obj["data"].(map[string]any)
-	if !ok || len(data) == 0 {
-		return nil, false
-	}
-
-	var nodes []map[string]any
-	if post, ok := data["post"].(map[string]any); ok {
-		nodes = append(nodes, post)
-	} else if posts, ok := data["posts"].(map[string]any); ok {
-		if edges, ok := posts["edges"].([]any); ok {
-			for _, re := range edges {
-				if em, ok := re.(map[string]any); ok {
-					if node, ok := em["node"].(map[string]any); ok {
-						nodes = append(nodes, node)
-					}
-				}
-			}
-		} else if nl, ok := posts["nodes"].([]any); ok {
-			for _, rn := range nl {
-				if nm, ok := rn.(map[string]any); ok {
-					nodes = append(nodes, nm)
-				}
-			}
-		}
-	}
-	if len(nodes) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var rows [][]string
-	var links []string
-	seenLinks := make(map[string]bool)
-
-	for _, n := range nodes {
-		if len(recs) >= wave3SocialMaxRecords {
-			break
-		}
-		id := wave3SocialPlain(n["id"], 48)
-		name := wave3SocialPlain(n["name"], 200)
-		tagline := wave3SocialPlain(n["tagline"], 280)
-		desc := wave3SocialPlain(n["description"], 1800)
-		votes := wave3SocialPlain(n["votesCount"], 24)
-		comments := wave3SocialPlain(n["commentsCount"], 24)
-		createdAt := wave3SocialPlain(n["createdAt"], 48)
-		phURL := SanitizeSchemaHTTPSURL(jsonScalarToString(n["url"]), origURL)
-		siteURL := SanitizeSchemaHTTPSURL(jsonScalarToString(n["website"]), origURL)
-		if name == "" {
-			continue
-		}
-		if phURL != "" {
-			wave3SocialAddLink(&links, seenLinks, phURL, origURL)
-		}
-		if siteURL != "" {
-			wave3SocialAddLink(&links, seenLinks, siteURL, origURL)
-		}
-
-		var topics []string
-		if topMap, ok := n["topics"].(map[string]any); ok {
-			if edges, ok := topMap["edges"].([]any); ok {
-				for _, te := range edges {
-					if tem, ok := te.(map[string]any); ok {
-						if tn, ok := tem["node"].(map[string]any); ok {
-							if nm := wave3SocialPlain(tn["name"], 60); nm != "" {
-								topics = append(topics, nm)
-							}
-						}
-					}
-				}
-			}
-		}
-		var makers []string
-		if rawMakers, ok := n["makers"].([]any); ok {
-			for _, rm := range rawMakers {
-				if mm, ok := rm.(map[string]any); ok {
-					if mn := wave3SocialFirstNonEmpty(wave3SocialPlain(mm["name"], 80), wave3SocialPlain(mm["username"], 80)); mn != "" {
-						makers = append(makers, mn)
-					}
-				}
-			}
-		}
-
-		rec := map[string]any{"name": name}
-		if id != "" {
-			rec["id"] = id
-		}
-		if tagline != "" {
-			rec["tagline"] = tagline
-		}
-		if desc != "" {
-			rec["description"] = sliceRunesMax(desc, 400)
-		}
-		if votes != "" {
-			rec["votesCount"] = votes
-		}
-		if comments != "" {
-			rec["commentsCount"] = comments
-		}
-		if createdAt != "" {
-			rec["createdAt"] = createdAt
-		}
-		if phURL != "" {
-			rec["url"] = phURL
-		}
-		if siteURL != "" {
-			rec["website"] = siteURL
-		}
-		if len(topics) > 0 {
-			rec["topics"] = topics
-		}
-		if len(makers) > 0 {
-			rec["makers"] = makers
-		}
-		recs = append(recs, rec)
-		rows = append(rows, []string{
-			wave3SocialTableCell(name, 80),
-			wave3SocialFirstNonEmpty(wave3SocialTableCell(tagline, 120), "-"),
-			wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(votes), "-"),
-			wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(strings.Join(topics, ", ")), "-"),
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	if len(recs) == 1 {
-		n := nodes[0]
-		name := wave3SocialPlain(n["name"], 200)
-		tagline := wave3SocialPlain(n["tagline"], 280)
-		desc := wave3SocialPlain(n["description"], 1800)
-		votes := wave3SocialPlain(n["votesCount"], 24)
-		comments := wave3SocialPlain(n["commentsCount"], 24)
-		createdAt := wave3SocialPlain(n["createdAt"], 48)
-
-		var bullets []string
-		if tagline != "" {
-			bullets = append(bullets, "- **Tagline**: "+escapeDeclMarkdownBrackets(tagline))
-		}
-		if votes != "" {
-			bullets = append(bullets, "- **Votes**: "+escapeDeclMarkdownBrackets(votes))
-		}
-		if comments != "" {
-			bullets = append(bullets, "- **Comments**: "+escapeDeclMarkdownBrackets(comments))
-		}
-		if createdAt != "" {
-			bullets = append(bullets, "- **Launched**: "+escapeDeclMarkdownBrackets(createdAt))
-		}
-		if makers, ok := recs[0]["makers"].([]string); ok && len(makers) > 0 {
-			bullets = append(bullets, "- **Makers**: "+escapeDeclMarkdownBrackets(strings.Join(makers, ", ")))
-		}
-		if topics, ok := recs[0]["topics"].([]string); ok && len(topics) > 0 {
-			bullets = append(bullets, "- **Topics**: "+escapeDeclMarkdownBrackets(strings.Join(topics, ", ")))
-		}
-		blocks := []string{"# " + escapeDeclMarkdownBrackets(name)}
-		if len(bullets) > 0 {
-			blocks = append(blocks, strings.Join(bullets, "\n"))
-		}
-		if desc != "" {
-			blocks = append(blocks, "## Description\n\n"+escapeDeclPlainTextPreservingNewlines(desc))
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         name,
-			Description:   sliceRunesMax(wave3SocialFirstNonEmpty(tagline, desc), 260),
-			PublishedTime: createdAt,
-			Markdown:      strings.Join(blocks, "\n\n"),
-			Links:         links,
-			Records:       recs,
-		}, true
-	}
-
-	title := "Product Hunt Launches"
-	md := "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Product", "Tagline", "Votes", "Topics"}, rows)
-	return &DeclarativeFormattedDoc{
-		Title:    title,
-		Markdown: md,
-		Links:    links,
-		Records:  recs,
-	}, true
-}
 
 func wave3SocialExtractProductHuntHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)

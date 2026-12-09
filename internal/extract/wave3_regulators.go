@@ -164,6 +164,11 @@ func FormatWave3RegulatorsJSONDoc(mode string, raw []byte, params map[string]str
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	if mode == "dol_enforcement_json" {
+		// DSL v2 batch 33: dol-enforcement's apiprod.dol.gov twin route runs its pure-data dslV2 spec; keep the legacy
+		// mode name compiled in for signed packs and older manifests.
+		return formatAdapterDSLV2CompanionJSON("dol-enforcement", trimmed, origURL)
+	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
 		return nil, false
@@ -172,8 +177,6 @@ func FormatWave3RegulatorsJSONDoc(mode string, raw []byte, params map[string]str
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "dol_enforcement_json":
-		doc, handled = wave3K1FormatDOLJSON(parsed, origURL)
 	case "fcc_uls_json":
 		doc, handled = wave3K1FormatFCCULSJSON(parsed, origURL)
 	}
@@ -658,167 +661,6 @@ func wave3K1ExtractTables(frag, baseURL, source string, maxRows int) ([]map[stri
 }
 
 // ── #279 DOL Enforcement JSON & HTML ─────────────────────────────────────────────────────────────
-
-func wave3K1FormatDOLJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	var rawItems []any
-	totalCount := 0
-	if obj := waveCommonAsMap(parsed); obj != nil {
-		if waveCommonIsJSONError(obj, &wave3K1JSONErrOpts) {
-			return nil, false
-		}
-		if d := wave3K1Slice(obj["data"]); d != nil {
-			rawItems = d
-		} else if r := wave3K1Slice(obj["results"]); r != nil {
-			rawItems = r
-		} else if len(obj) > 0 {
-			rawItems = []any{obj}
-		}
-		if t, ok := wave3K1FloatVal(obj["count"]); ok && t > 0 {
-			totalCount = int(t)
-		} else if t, ok := wave3K1FloatVal(obj["total"]); ok && t > 0 {
-			totalCount = int(t)
-		}
-	} else if arr := wave3K1Slice(parsed); arr != nil {
-		rawItems = arr
-	}
-	if len(rawItems) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var latestDate string
-	isOSHA := strings.Contains(strings.ToLower(origURL), "/osha/")
-
-	for _, el := range rawItems {
-		m := waveCommonAsMap(el)
-		if m == nil {
-			continue
-		}
-		caseID := wave3K1Plain(wave3K1FirstNonEmpty(
-			wave3K1StringVal(m["case_id"]),
-			wave3K1StringVal(m["activity_nr"]),
-			wave3K1StringVal(m["inspection_nr"]),
-			wave3K1StringVal(m["id"]),
-		), 48)
-		entity := wave3K1Plain(wave3K1FirstNonEmpty(
-			wave3K1StringVal(m["trade_nm"]),
-			wave3K1StringVal(m["legal_name"]),
-			wave3K1StringVal(m["estab_name"]),
-			wave3K1StringVal(m["establishment_name"]),
-			wave3K1StringVal(m["name"]),
-		), 140)
-		city := wave3K1Plain(wave3K1FirstNonEmpty(wave3K1StringVal(m["city_nm"]), wave3K1StringVal(m["site_city"]), wave3K1StringVal(m["city"])), 64)
-		state := wave3K1Plain(wave3K1FirstNonEmpty(wave3K1StringVal(m["st_cd"]), wave3K1StringVal(m["site_state"]), wave3K1StringVal(m["state"])), 16)
-		naics := wave3K1Plain(wave3K1FirstNonEmpty(wave3K1StringVal(m["naics_code_description"]), wave3K1StringVal(m["naics_cd"]), wave3K1StringVal(m["naics_code"])), 120)
-		dateStr := wave3K1PickISODate(wave3K1FirstNonEmpty(
-			wave3K1StringVal(m["findings_end_date"]),
-			wave3K1StringVal(m["findings_start_date"]),
-			wave3K1StringVal(m["close_case_date"]),
-			wave3K1StringVal(m["open_date"]),
-			wave3K1StringVal(m["load_dt"]),
-		))
-		if dateStr != "" && dateStr > latestDate {
-			latestDate = dateStr
-		}
-		if caseID == "" && entity == "" {
-			continue
-		}
-		rec := map[string]any{
-			"source": "dol-enforcement",
-		}
-		if caseID != "" {
-			rec["caseId"] = caseID
-		}
-		if entity != "" {
-			rec["entity"] = entity
-		}
-		if city != "" || state != "" {
-			rec["location"] = strings.Trim(city+", "+state, ", ")
-		}
-		if naics != "" {
-			rec["industry"] = naics
-		}
-		if dateStr != "" {
-			rec["date"] = dateStr
-		}
-		if amt, ok := wave3K1FloatVal(m["bw_atp_amt"]); ok {
-			rec["backWagesUsd"] = amt
-		}
-		if cmp, ok := wave3K1FloatVal(m["cmp_assd_cnt"]); ok {
-			rec["civilPenaltyUsd"] = cmp
-		}
-		if pen, ok := wave3K1FloatVal(m["total_current_penalty"]); ok {
-			rec["currentPenaltyUsd"] = pen
-		}
-		if vcnt, ok := wave3K1FloatVal(m["flsa_violtn_cnt"]); ok {
-			rec["flsaViolations"] = int(vcnt)
-		}
-		if inst, ok := wave3K1FloatVal(m["nr_instances"]); ok {
-			rec["instances"] = int(inst)
-		}
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	if totalCount < len(recs) {
-		totalCount = len(recs)
-	}
-	capped, totalPtr, retPtr, truncPtr := wave3K1CapRecords(recs, totalCount)
-
-	title := "DOL WHD Enforcement Records"
-	if isOSHA {
-		title = "DOL OSHA Inspection Records"
-	}
-	if len(capped) == 1 {
-		if ent := wave3K1StringVal(capped[0]["entity"]); ent != "" {
-			title += ": " + ent
-		}
-	}
-
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n- **Source**: U.S. Department of Labor Open Data API (`apiprod.dol.gov`)\n")
-	if latestDate != "" {
-		md.WriteString("- **Latest Record Date**: ")
-		md.WriteString(latestDate)
-		md.WriteByte('\n')
-	}
-	md.WriteString("\n| Case / Activity | Entity | Location | Date | Penalty / Back Wages |\n|---|---|---|---|---|\n")
-	for _, r := range capped {
-		amt := "-"
-		if bw, ok := wave3K1FloatVal(r["backWagesUsd"]); ok {
-			amt = "$" + strconv.FormatFloat(bw, 'f', 2, 64) + " back wages"
-		} else if pen, ok := wave3K1FloatVal(r["currentPenaltyUsd"]); ok {
-			amt = "$" + strconv.FormatFloat(pen, 'f', 2, 64) + " penalty"
-		} else if cmp, ok := wave3K1FloatVal(r["civilPenaltyUsd"]); ok {
-			amt = "$" + strconv.FormatFloat(cmp, 'f', 2, 64) + " CMP"
-		}
-		md.WriteString("| `")
-		md.WriteString(wave3K1MDCell(wave3K1FirstNonEmpty(wave3K1StringVal(r["caseId"]), "-")))
-		md.WriteString("` | ")
-		md.WriteString(wave3K1MDCell(wave3K1FirstNonEmpty(wave3K1StringVal(r["entity"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3K1MDCell(wave3K1FirstNonEmpty(wave3K1StringVal(r["location"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3K1MDCell(wave3K1FirstNonEmpty(wave3K1StringVal(r["date"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3K1MDCell(amt))
-		md.WriteString(" |\n")
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   "U.S. Department of Labor enforcement records (" + strconv.Itoa(len(capped)) + " shown).",
-		PublishedTime: latestDate,
-		Markdown:      md.String(),
-		Records:       capped,
-		Total:         totalPtr,
-		Returned:      retPtr,
-		Truncated:     truncPtr,
-	}, true
-}
 
 func wave3K1ExtractDOLHTML(rawHTML, probeLower, baseURL, extractorID string) *DeclarativePostFetchResult {
 	// Reject empty React shell on data.dol.gov

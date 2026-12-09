@@ -249,7 +249,6 @@ func wave2dRetailFirstNonEmpty(vals ...string) string {
 	return ""
 }
 
-
 func wave2dRetailNormalizeCurrency(raw any, fallback string) string {
 	s := strings.ToUpper(strings.TrimSpace(jsonScalarToString(raw)))
 	if waveCommonIsCurrency3(s, false) {
@@ -294,7 +293,6 @@ func wave2dRetailFormatPrice(raw any, defaultCurrency string) (string, string) {
 	}
 	return strconv.FormatFloat(val, 'f', 2, 64), cur
 }
-
 
 // ── Shared HTML Product JSON-LD Helpers ───────────────────────────────────────────────────────────
 

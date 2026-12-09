@@ -456,7 +456,6 @@ func wave3TradeStringVal(v any) string {
 	}
 }
 
-
 func wave3TradePlain(v any, maxLen int) string {
 	return SanitizeSchemaPlainField(wave3TradeStringVal(v), maxLen)
 }

@@ -43,7 +43,7 @@ var (
 	frozenBatch32TradeFinalizeOpts = waveFinalizeOpts{MaxRecords: 25}
 )
 
-func frozenBatch32IntPtr(n int) *int   { v := n; return &v }
+func frozenBatch32IntPtr(n int) *int    { v := n; return &v }
 func frozenBatch32BoolPtr(b bool) *bool { v := b; return &v }
 
 func frozenBatch32Plain(v any, maxLen int) string {
@@ -521,7 +521,7 @@ func frozenBatch32FormatMarketplaceJSON(mode string, parsed any, origURL string)
 	case "bestbuy_json":
 		spec = frozenBatch32MarketplaceSpec{
 			listKey: "products", totalKey: "total", listTitleFmt: "Best Buy Products (%d of %d)",
-			headers: []string{"SKU", "Product", "Manufacturer", "Price", "GTIN", "Availability"},
+			headers:        []string{"SKU", "Product", "Manufacturer", "Price", "GTIN", "Availability"},
 			fallbackSource: "bestbuy", titleKey: "name", recordFn: frozenBatch32BestBuyProductRecord,
 			bullets: []frozenBatch32BulletField{
 				{key: "sku", label: "SKU", codeWrap: true}, {key: "brand", label: "Manufacturer"},
@@ -532,7 +532,7 @@ func frozenBatch32FormatMarketplaceJSON(mode string, parsed any, origURL string)
 	case "walmart_json":
 		spec = frozenBatch32MarketplaceSpec{
 			listKey: "items", totalKey: "totalResults", listTitleFmt: "Walmart Items (%d of %d)",
-			headers: []string{"Item ID", "Name", "Brand", "Price", "GTIN", "Stock"},
+			headers:        []string{"Item ID", "Name", "Brand", "Price", "GTIN", "Stock"},
 			fallbackSource: "walmart", titleKey: "name", recordFn: frozenBatch32WalmartItemRecord,
 			bullets: []frozenBatch32BulletField{
 				{key: "itemId", label: "Item ID", codeWrap: true}, {key: "brand", label: "Brand"},
@@ -543,7 +543,7 @@ func frozenBatch32FormatMarketplaceJSON(mode string, parsed any, origURL string)
 	case "ebay_json":
 		spec = frozenBatch32MarketplaceSpec{
 			listKey: "itemSummaries", totalKey: "total", listTitleFmt: "eBay Browse Results (%d of %d)",
-			headers: []string{"Item ID", "Title", "Price", "Condition", "GTIN"},
+			headers:        []string{"Item ID", "Title", "Price", "Condition", "GTIN"},
 			fallbackSource: "ebay", titleKey: "title", recordFn: frozenBatch32EbayItemRecord,
 			bullets: []frozenBatch32BulletField{
 				{key: "itemId", label: "Item ID", codeWrap: true}, {key: "brand", label: "Brand"},
@@ -554,7 +554,7 @@ func frozenBatch32FormatMarketplaceJSON(mode string, parsed any, origURL string)
 	case "etsy_json":
 		spec = frozenBatch32MarketplaceSpec{
 			listKey: "results", totalKey: "count", listTitleFmt: "Etsy Listings (%d of %d)",
-			headers: []string{"Listing ID", "Title", "Price", "SKU", "State"},
+			headers:        []string{"Listing ID", "Title", "Price", "SKU", "State"},
 			fallbackSource: "etsy", titleKey: "title", recordFn: frozenBatch32EtsyListingRecord,
 			bullets: []frozenBatch32BulletField{
 				{key: "listingId", label: "Listing ID", codeWrap: true}, {key: "price", label: "Price", isPrice: true},

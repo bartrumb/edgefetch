@@ -110,16 +110,31 @@ func TestBaselineRegistryLoadDecodesNoDSLV2Specs(t *testing.T) {
 func TestParseDeclarativeManifestDSLV2ErrorsStayEager(t *testing.T) {
 	const base = `{"id":"x-test","name":"X","category":"developer","description":"d","domains":["example.com"],"dsl":2,` +
 		`"routes":[{"match":{"pathPrefix":"/a"},"twin":{"id":"a","fetchUrl":"https://example.com/a","kind":"json"},"dslV2":%s}]}`
-	for _, tc := range []struct{ spec, want string }{
-		{`"str"`, `manifest.routes[0].dslV2: expected JSON object`},
-		{`{"source":{"kind":5}}`, `json: cannot unmarshal number into Go struct field plain.source.kind of type string`},
-		{`{"defaults":{"bogus":{}}}`, `manifest.routes[0].dslV2.defaults: unknown or case-mismatched JSON key "bogus"`},
-		{`{"defaults":5}`, `manifest.routes[0].dslV2.defaults: expected JSON object`},
-		{`{"emit":{"sections":"x"}}`, `manifest.routes[0].dslV2.emit.sections: expected JSON array`},
+	for _, tc := range []struct {
+		spec string
+		want []string
+	}{
+		{`"str"`, []string{`manifest.routes[0].dslV2: expected JSON object`}},
+		{`{"source":{"kind":5}}`, []string{
+			`json: cannot unmarshal number into Go struct field plain.source.kind of type string`,
+			`json: cannot unmarshal number into Go struct field SourceSpec.source.kind of type string`,
+		}},
+		{`{"defaults":{"bogus":{}}}`, []string{`manifest.routes[0].dslV2.defaults: unknown or case-mismatched JSON key "bogus"`}},
+		{`{"defaults":5}`, []string{`manifest.routes[0].dslV2.defaults: expected JSON object`}},
+		{`{"emit":{"sections":"x"}}`, []string{`manifest.routes[0].dslV2.emit.sections: expected JSON array`}},
 	} {
 		_, err := ParseDeclarativeManifest([]byte(fmt.Sprintf(base, tc.spec)))
-		if err == nil || err.Error() != tc.want {
-			t.Errorf("dslV2 %s: err = %v, want %q", tc.spec, err, tc.want)
+		matched := false
+		if err != nil {
+			for _, w := range tc.want {
+				if err.Error() == w {
+					matched = true
+					break
+				}
+			}
+		}
+		if !matched {
+			t.Errorf("dslV2 %s: err = %v, want one of %q", tc.spec, err, tc.want)
 		}
 	}
 }

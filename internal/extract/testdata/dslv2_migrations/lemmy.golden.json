@@ -1,0 +1,137 @@
+[
+  {
+    "fixture": "api-community.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Linux Kernel \u0026 Distros",
+      "markdown": "# Linux Kernel \u0026 Distros\n\n- **Platform**: Lemmy Community\n- **Handle**: `!linux`\n- **Subscribers**: 64200\n- **Posts**: 12300\n- **Source**: https://lemmy.world/api/v3/community?name=linux\n\nNews, kernel releases, and open-source discussion.\n\nBe civil and cite upstream patches.",
+      "records": [
+        {
+          "name": "linux",
+          "title": "Linux Kernel \u0026 Distros"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-community.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "api-post.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Rust \u0026 Go WASM Benchmarks",
+      "author": "Alice [Maintainer]",
+      "publishedTime": "2026-11-28",
+      "markdown": "# Rust \u0026 Go WASM Benchmarks\n\n- **Platform**: Lemmy\n- **Community**: `!programming`\n- **Author**: Alice \\[Maintainer\\]\n- **Published**: 2026-11-28\n- **Engagement**: score 88, 14 comments\n- **External Link**: https://example.org/wasm-bench\n- **Source**: https://lemmy.world/api/v3/post?id=54926010\n\nFirst paragraph of post.\n\nSecond paragraph with details.",
+      "links": [
+        "https://example.org/wasm-bench"
+      ],
+      "records": [
+        {
+          "author": "Alice [Maintainer]",
+          "community": "programming",
+          "published": "2026-11-28",
+          "title": "Rust \u0026 Go WASM Benchmarks"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "api-post.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "comments-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Rust \u0026 Go WASM Benchmarks",
+      "markdown": "# Rust \u0026 Go WASM Benchmarks\n\n- **Platform**: Lemmy Comments\n- **Source**: https://lemmy.world/api/v3/comment/list?post_id=54926010\n\n### bob_ops (2026-11-28)\n\nGreat write-up!\n\nDid you test with CGO_ENABLED=0 and WASI reactor builds?\n\n### user (2026-11-28)\n\nSingle-line follow-up reply.",
+      "records": [
+        {
+          "author": "bob_ops",
+          "content": "Great write-up!\n\nDid you test with CGO_ENABLED=0 and WASI reactor builds?",
+          "published": "2026-11-28"
+        },
+        {
+          "author": "",
+          "content": "Single-line follow-up reply.",
+          "published": "2026-11-28"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "comments-list.json",
+    "case": "negative:empty-comments",
+    "ok": false
+  },
+  {
+    "fixture": "community-view.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Linux Kernel \u0026 Distros",
+      "markdown": "# Linux Kernel \u0026 Distros\n\n- **Platform**: Lemmy Community\n- **Handle**: `!linux`\n- **Subscribers**: 64200\n- **Posts**: 12300\n- **Source**: https://lemmy.world/c/linux\n\nNews, kernel releases, and open-source discussion.\n\nBe civil and cite upstream patches.",
+      "records": [
+        {
+          "name": "linux",
+          "title": "Linux Kernel \u0026 Distros"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "community-view.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lost Art [PizzaCake]",
+      "author": "Gormadt",
+      "publishedTime": "2026-11-27",
+      "markdown": "# Lost Art \\[PizzaCake\\]\n\n- **Platform**: Lemmy\n- **Community**: `!comics`\n- **Author**: Gormadt\n- **Published**: 2026-11-27\n- **Engagement**: score 142, 19 comments\n- **External Link**: https://example.org/art.webp\n- **Source**: https://lemmy.world/post/54926010\n\nSource link inside post body.",
+      "links": [
+        "https://example.org/art.webp"
+      ],
+      "records": [
+        {
+          "author": "Gormadt",
+          "community": "comics",
+          "published": "2026-11-27",
+          "title": "Lost Art [PizzaCake]"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-comments-json",
+    "ok": false
+  }
+]

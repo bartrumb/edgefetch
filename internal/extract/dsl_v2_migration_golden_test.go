@@ -299,6 +299,16 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/podcast-index",
 	"developer/cve-org",
 	"developer/bosch-ebike-help",
+	// Batch 35: delimited document column order, section listStyle, and multiline record strings (public_share_csv,
+	// usgs_water_rdb, ifixit_json, threads_api_json, lemmy_json, fpds_atom_xml, dailymed_spl_xml, fhfa_hpi_csv,
+	// openstreetmap_json, weather_gov_json, nhl_api_json, shopify_storefront_graphql_json; usgs-water, threads-api,
+	// fpds-sam-contract-awards, dailymed, hud-fhfa and openstreetmap are already listed above).
+	"commerce-social/public-share-links",
+	"developer/ifixit",
+	"commerce-social/lemmy",
+	"research-health/weather-gov",
+	"commerce-social/nhl-api",
+	"commerce-social/shopify-storefront-graphql",
 }
 
 type dslV2MigrationGoldenCase struct {

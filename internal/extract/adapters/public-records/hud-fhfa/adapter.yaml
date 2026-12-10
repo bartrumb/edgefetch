@@ -582,8 +582,108 @@ routes:
       accept: text/plain
       maxBytes: 4194304
       auth_mode: pub
-    uses: legacy/fhfa_hpi_csv
-    justification: "Streams both headered and headerless 4-column FHFA HPI CSV datasets with typed numeric index values."
+    # Was legacy/fhfa_hpi_csv (DSL v2 batch 35): headered 10-col hpi_master.csv and headerless 4-col hpi_at_state.csv.
+    dslV2:
+      defaults:
+        emit:
+          titleTemplate: "FHFA House Price Index CSV ({_returned} of {_total})"
+          sections:
+            - arrayPath: rows
+              limit: 25
+              failIfEmptyRows: true
+              itemVars:
+                placeId: { paths: [ place_id ], steps: [ { op: plainField, maxChars: 160 } ] }
+                placeName: { paths: [ place_name ], steps: [ { op: plainField, maxChars: 160 } ] }
+                placeCell: { coalesceVars: [ placeName, placeId ] }
+                yr: { paths: [ yr ], steps: [ { op: plainField, maxChars: 160 } ] }
+                period: { paths: [ period ], steps: [ { op: plainField, maxChars: 160 } ] }
+                hpiType: { paths: [ hpi_type ], steps: [ { op: plainField, maxChars: 160 } ] }
+                hpiFlavor: { paths: [ hpi_flavor ], steps: [ { op: plainField, maxChars: 160 } ] }
+                frequency: { paths: [ frequency ], steps: [ { op: plainField, maxChars: 160 } ] }
+                nsaRaw:
+                  paths: [ index_nsa ]
+                  steps:
+                    - { op: plainField, maxChars: 160 }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+                nsaCell:
+                  coalesceVars: [ nsaRaw ]
+                  steps: [ { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ]
+                saRaw:
+                  paths: [ index_sa ]
+                  steps:
+                    - { op: plainField, maxChars: 160 }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+                saCell:
+                  coalesceVars: [ saRaw ]
+                  steps: [ { op: formatNumber, number: { decimals: 2, thousandsSep: "" } } ]
+              columns:
+                - { header: Place, template: "{placeCell}" }
+                - { header: Place ID, template: "{placeId}" }
+                - { header: Year, template: "{yr}" }
+                - { header: Period, template: "{period}" }
+                - { header: Index NSA, template: "{nsaCell}" }
+                - { header: Index SA, template: "{saCell}" }
+              recordFields:
+                source: hud-fhfa
+                placeId: "{placeId}"
+                placeName: "{placeName}"
+                year: "{yr}"
+                period: "{period}"
+                hpiType: "{hpiType}"
+                hpiFlavor: "{hpiFlavor}"
+                frequency: "{frequency}"
+                indexNsa: "{nsaRaw}"
+                indexSa: "{saRaw}"
+              recordTypes:
+                indexNsa: { type: number }
+                indexSa: { type: number }
+          linkTemplates: [ "{requestUrl}" ]
+          pagination:
+            totalPath: matchedRows
+            cursorMode: offset
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe: [ "<!doctype html", "<html" ]
+        requireWhen:
+          - { field: "headers.0", op: in, values: [ hpi_type, place_id, state, yr ] }
+          - { field: rowCount, op: gte, num: 1 }
+      source:
+        kind: delimited
+        delimited:
+          sep: ","
+          header: true
+          headerCase: lower
+          minColumns: 4
+          maxRows: 25
+          where:
+            all:
+              - { field: ".", op: lenGte, num: 4 }
+              - any:
+                  - { field: place_id, op: matches, value: '\S' }
+                  - { field: place_name, op: matches, value: '\S' }
+              - { field: yr, op: matches, value: '^[+-]?[0-9]+$' }
+      fallback:
+        guard:
+          rejectNegativeShell: true
+          rejectAnyProbe: [ "<!doctype html", "<html" ]
+          rejectWhen:
+            - { field: "rows.0.place_id", op: matches, value: '^(?i:<|hpi_type$|place_id$|state$|yr$)' }
+          requireWhen:
+            - { field: rowCount, op: gte, num: 1 }
+        source:
+          kind: delimited
+          delimited:
+            sep: ","
+            header: false
+            columns: [ place_id, yr, period, index_nsa ]
+            maxRows: 25
+            where:
+              all:
+                - { field: ".", op: lenGte, num: 4 }
+                - { field: place_id, op: matches, value: '\S' }
+                - { field: yr, op: matches, value: '^[+-]?[0-9]+$' }
 
 htmlRoutes:
   - id: hud-fhfa

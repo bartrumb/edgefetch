@@ -14,6 +14,363 @@ strict_robots: true
 exampleUrls:
   - https://forecast.weather.gov/MapClick.php?lat=39.7456&lon=-97.0892
   - https://forecast.weather.gov/MapClick.php?lat=40.7128&lon=-74.0060
+
+# Was legacy/weather_gov_json across NWS GeoJSON alerts, gridpoint forecasts, points, and observations (DSL v2 batch 35).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+        - { field: type, op: contains, value: "/problems/", caseInsensitive: true, fieldTypes: [ string, number, bool ] }
+        - all:
+            - { field: correlationId, op: exists }
+            - { field: properties, op: exists, not: true }
+  variants:
+    # 1. GeoJSON FeatureCollection (/alerts/active, /alerts)
+    - when: { isArray: features }
+      extract:
+        collections:
+          alertObjs:
+            arrayPath: features
+            filter:
+              all:
+                - { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }
+                - { field: properties, op: lenGte, num: 0, fieldTypes: [ object ] }
+        vars:
+          featTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+          docTitle: { coalesceVars: [ featTitle ], default: "NWS Active Weather Alerts" }
+          updated:
+            paths: [ updated ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
+              - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+          hasKeptAlerts:
+            paths: [ alertObjs ]
+            limit: 1
+            eachVars:
+              ev: { paths: [ properties.event ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              hl: { paths: [ properties.headline ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+            each: { coalesceVars: [ ev, hl ] }
+          hasAlertsOrTitle: { coalesceVars: [ hasKeptAlerts, featTitle ] }
+          emptyMsg: { literal: "No active weather alerts reported for this query." }
+        guard:
+          requireVars: [ hasAlertsOrTitle ]
+        emit:
+          titleTemplate: "{docTitle}"
+          publishedTimeVar: updated
+          bullets:
+            - { label: Updated, template: "{updated}", whenVar: updated }
+            - { label: Alerts Returned, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Active Alerts
+              arrayPath: alertObjs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: hasAlert
+              collectLinkVars: [ idUrl ]
+              itemVars:
+                event: { paths: [ properties.event ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                severity: { paths: [ properties.severity ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                urgency: { paths: [ properties.urgency ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                certainty: { paths: [ properties.certainty ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                areaDesc: { paths: [ properties.areaDesc ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                headline: { paths: [ properties.headline ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                effective:
+                  paths: [ properties.effective ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
+                    - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+                expires:
+                  paths: [ properties.expires ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
+                    - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+                alertId: { paths: [ properties.id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                hasAlert: { coalesceVars: [ event, headline ] }
+                expiresCell: { coalesceVars: [ expires, effective ] }
+                idUrl:
+                  paths: [ id ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 300 }
+                    - { op: resolveUrl }
+                    - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+              columns:
+                - { header: Event, template: "{event}" }
+                - { header: Severity, template: "{severity}" }
+                - { header: Area, template: "{areaDesc}" }
+                - { header: Expires, template: "{expiresCell}" }
+              recordFields:
+                source: weather-gov
+                kind: alert
+                id: "{alertId}"
+                event: "{event}"
+                severity: "{severity}"
+                urgency: "{urgency}"
+                certainty: "{certainty}"
+                areaDesc: "{areaDesc}"
+                headline: "{headline}"
+                effective: "{effective}"
+                expires: "{expires}"
+            - { textVar: emptyMsg, unlessVar: hasKeptAlerts }
+          pagination:
+            totalPath: features
+            cursorMode: offset
+
+    # 2. Forecast (/gridpoints/{cwa}/{x},{y}/forecast)
+    - when:
+        condition:
+          all:
+            - { field: properties, op: lenGte, num: 0, fieldTypes: [ object ] }
+            - { field: properties.periods, op: lenGte, num: 1, fieldTypes: [ array ] }
+      extract:
+        collections:
+          validPeriods:
+            arrayPath: properties.periods
+            filter:
+              all:
+                - { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }
+                - any:
+                    - { field: name, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+                    - { field: shortForecast, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+        vars:
+          updated:
+            paths: [ properties.updated ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
+              - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+          units: { paths: [ properties.units ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+        emit:
+          titleTemplate: "NWS Gridpoint Forecast"
+          publishedTimeVar: updated
+          bullets:
+            - { label: Updated, template: "{updated}", whenVar: updated }
+            - { label: Units, template: "`{units}`", whenVar: units }
+            - { label: Periods, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Forecast Periods
+              arrayPath: validPeriods
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: hasPeriod
+              rowNumberVar: keptOrd
+              failIfEmptyRows: true
+              itemVars:
+                pName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                shortFc: { paths: [ shortForecast ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+                hasPeriod: { coalesceVars: [ pName, shortFc ] }
+                detailRaw: { paths: [ detailedForecast ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 320 } ] }
+                detailFc:
+                  coalesceVars: [ detailRaw ]
+                  steps: [ { op: when, when: { var: index1, op: lte, num: 6 } } ]
+                startT:
+                  paths: [ startTime ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
+                    - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+                windSpd: { paths: [ windSpeed ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                windDir: { paths: [ windDirection ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                windCell:
+                  template: "{windDir} {windSpd}"
+                  whenAnyVars: [ windDir, windSpd ]
+                  steps: [ { op: trim } ]
+                tempUnit: { paths: [ temperatureUnit ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
+                tempUnitDisp: { coalesceVars: [ tempUnit ], default: "F" }
+                tempRaw:
+                  paths: [ temperature ]
+                  pathTypes: [ string, number ]
+                  steps:
+                    - { op: trim }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+                tempRounded:
+                  coalesceVars: [ tempRaw ]
+                  steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: "" } } ]
+                tempStr: { template: "{tempRounded} {tempUnitDisp}", whenVars: [ tempRounded ] }
+              columns:
+                - { header: Period, template: "{pName}" }
+                - { header: Temp, template: "{tempStr}" }
+                - { header: Wind, template: "{windCell}" }
+                - { header: Forecast, template: "{shortFc}" }
+              recordFields:
+                source: weather-gov
+                kind: forecast
+                name: "{pName}"
+                startTime: "{startT}"
+                temperature: "{tempRaw}"
+                temperatureUnit: "{tempUnit}"
+                windSpeed: "{windSpd}"
+                windDirection: "{windDir}"
+                shortForecast: "{shortFc}"
+                detailedForecast: "{detailFc}"
+              recordTypes:
+                temperature: { type: number }
+          pagination:
+            totalPath: properties.periods
+            cursorMode: offset
+
+    # 3. Point metadata (/points/{lat},{lon})
+    - when:
+        condition:
+          all:
+            - { field: properties, op: lenGte, num: 0, fieldTypes: [ object ] }
+            - { field: properties.gridId, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+      extract:
+        guard:
+          requireVars: [ gridId ]
+        vars:
+          gridId: { paths: [ properties.gridId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          cwa: { paths: [ properties.cwa ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          gx: { paths: [ properties.gridX ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          gy: { paths: [ properties.gridY ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          fcUrl:
+            paths: [ properties.forecast ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' } ]
+          fcHourly:
+            paths: [ properties.forecastHourly ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' } ]
+          fcZone:
+            paths: [ properties.forecastZone ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' } ]
+          tz: { paths: [ properties.timeZone ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          relObj: { lenOf: properties.relativeLocation.properties, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+          city:
+            paths: [ properties.relativeLocation.properties.city ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: when, when: { var: relObj, op: exists } }, { op: plainField, maxChars: 80 } ]
+          state:
+            paths: [ properties.relativeLocation.properties.state ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: when, when: { var: relObj, op: exists } }, { op: plainField, maxChars: 32 } ]
+          locLabel:
+            template: "{city}, {state}"
+            whenAnyVars: [ city, state ]
+            steps: [ { op: trimPrefix, prefix: ", " }, { op: trimSuffix, suffix: ", " }, { op: trim } ]
+          titleWithLoc: { template: "NWS Point Metadata — {locLabel} ({gridId} {gx},{gy})", whenVars: [ locLabel ] }
+          titleNoLoc: { template: "NWS Point Forecast Metadata ({gridId} {gx},{gy})" }
+          docTitle: { coalesceVars: [ titleWithLoc, titleNoLoc ] }
+          one: { literal: "1" }
+        emit:
+          titleTemplate: "{docTitle}"
+          bullets:
+            - { label: Grid, template: "`{gridId}` (`{gx},{gy}`)" }
+            - { label: "Forecast Office (CWA)", template: "`{cwa}`", whenVar: cwa }
+            - { label: Nearest Location, template: "{locLabel}", whenVar: locLabel }
+            - { label: Time Zone, template: "`{tz}`", whenVar: tz }
+            - { label: Forecast Endpoint, template: "{fcUrl}", whenVar: fcUrl }
+            - { label: Hourly Endpoint, template: "{fcHourly}", whenVar: fcHourly }
+          linksVars: [ fcUrl, fcHourly, fcZone ]
+          keepEmptyRecordFields: true
+          recordFields:
+            source: weather-gov
+            kind: point
+            gridId: "{gridId}"
+            gridX: "{gx}"
+            gridY: "{gy}"
+            cwa: "{cwa}"
+            location: "{locLabel}"
+            forecastUrl: "{fcUrl}"
+          recordTypes:
+            cwa: { type: string, omitEmpty: true }
+            location: { type: string, omitEmpty: true }
+            forecastUrl: { type: string, omitEmpty: true }
+          pagination:
+            totalVar: one
+            returnedVar: one
+            defaultTotal: 1
+
+    # 4. Station observation (/stations/{id}/observations/latest)
+    - when:
+        condition: { field: properties, op: lenGte, num: 0, fieldTypes: [ object ] }
+      extract:
+        collections:
+          propsArr: { arrayPath: properties, asArray: true }
+          tsPresent:
+            arrayPath: propsArr
+            filter:
+              all:
+                - { field: timestamp, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+        guard:
+          requireVars: [ hasEntryGate, hasObs ]
+        vars:
+          textDesc: { paths: [ properties.textDescription ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          hasNonNullTs:
+            lenOf: tsPresent
+            steps: [ { op: when, when: { op: gte, num: 1 } } ]
+          hasEntryGate: { coalesceVars: [ textDesc, hasNonNullTs ] }
+          ts:
+            paths: [ properties.timestamp ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: when, when: { op: matches, value: '^(?:[0-9]{4}-[0-9]{2}-[0-9]{2}(?:$|[Tt ])|[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$)' } }
+              - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+          station: { paths: [ properties.station ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          tmObj: { lenOf: properties.temperature, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+          tempVal:
+            paths: [ properties.temperature.value ]
+            pathTypes: [ string, number ]
+            steps:
+              - { op: when, when: { var: tmObj, op: exists } }
+              - { op: trim }
+              - { op: replaceLiteral, from: ",", to: "" }
+              - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+              - { op: formatNumber, number: { decimals: 1, thousandsSep: "" } }
+          tempC: { template: "{tempVal} C", whenVars: [ tempVal ] }
+          hasObs: { coalesceVars: [ textDesc, tempC ] }
+          one: { literal: "1" }
+        emit:
+          titleTemplate: "NWS Station Observation"
+          publishedTimeVar: ts
+          bullets:
+            - { label: Station, template: "{station}", whenVar: station }
+            - { label: Observed, template: "{ts}", whenVar: ts }
+            - { label: Conditions, template: "{textDesc}", whenVar: textDesc }
+            - { label: Temperature, template: "{tempC}", whenVar: tempC }
+          recordFields:
+            source: weather-gov
+            kind: observation
+            timestamp: "{ts}"
+            conditions: "{textDesc}"
+            temperature: "{tempC}"
+          pagination:
+            totalVar: one
+            returnedVar: one
+            defaultTotal: 1
+
 routes:
   - match:
       hosts:
@@ -29,8 +386,6 @@ routes:
       kind: json
       accept: application/geo+json
       maxBytes: 2097152
-    uses: legacy/weather_gov_json
-    justification: "Held on Go: multi-endpoint NWS GeoJSON alerts/forecast/gridpoints formatter with unfixtured secondary/HTML routes."
 htmlRoutes:
   - id: weather-gov
     match:

@@ -1,0 +1,161 @@
+[
+  {
+    "fixture": "club-stats.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NHL Club Stats (20262027)",
+      "markdown": "# NHL Club Stats (20262027)\n\n| Player | Pos | GP | G | A | PTS / SV% |\n| --- | --- | --- | --- | --- | --- |\n| Nathan MacKinnon | C | 24 | 15 | 26 | 41 |\n| Alexandar Georgiev | G | 16 | 10W | - | 0.912 |",
+      "records": [
+        {
+          "assists": "26",
+          "gamesPlayed": "24",
+          "goals": "15",
+          "player": "Nathan MacKinnon",
+          "points": "41",
+          "position": "C",
+          "source": "nhl-api"
+        },
+        {
+          "gamesPlayed": "16",
+          "player": "Alexandar Georgiev",
+          "position": "G",
+          "savePercentage": "0.912",
+          "source": "nhl-api",
+          "wins": "10"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "club-stats.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NHL Standings — 2026-11-28",
+      "markdown": "# NHL Standings — 2026-11-28\n\n| Abbr | Team | Division | GP | W | L | OTL | PTS |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| TOR | Toronto Maple Leafs | Atlantic | 22 | 14 | 6 | 2 | 30 |\n| FLA | Florida Panthers | Atlantic | 23 | 14 | 8 | 1 | 29 |",
+      "records": [
+        {
+          "abbrev": "TOR",
+          "division": "Atlantic",
+          "gamesPlayed": "22",
+          "goalDiff": "14",
+          "losses": "6",
+          "otLosses": "2",
+          "points": "30",
+          "source": "nhl-api",
+          "team": "Toronto Maple Leafs",
+          "wins": "14"
+        },
+        {
+          "abbrev": "FLA",
+          "division": "Atlantic",
+          "gamesPlayed": "23",
+          "goalDiff": "11",
+          "losses": "8",
+          "otLosses": "1",
+          "points": "29",
+          "source": "nhl-api",
+          "team": "Florida Panthers",
+          "wins": "14"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-jetty-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-standings-json",
+    "ok": false
+  },
+  {
+    "fixture": "gamecenter-landing.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Dallas Stars 2 - 4 Colorado Avalanche",
+      "publishedTime": "2026-11-30",
+      "markdown": "# Dallas Stars 2 - 4 Colorado Avalanche\n\n- **Date**: 2026-11-30\n- **Venue**: Ball Arena\n- **State**: OFF",
+      "records": [
+        {
+          "awayScore": "2",
+          "awayTeam": "Dallas Stars",
+          "date": "2026-11-30",
+          "gameState": "OFF",
+          "homeScore": "4",
+          "homeTeam": "Colorado Avalanche",
+          "source": "nhl-api",
+          "venue": "Ball Arena"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "gamecenter-landing.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "schedule-week.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NHL Schedule",
+      "markdown": "# NHL Schedule\n\n| Date | Matchup | Score | State | Venue |\n| --- | --- | --- | --- | --- |\n| 2026-11-30 | DAL @ COL | 2 - 4 | FINAL | Ball Arena |\n| 2026-11-30 | BOS @ NYR | - | FUT | Madison Square Garden |",
+      "records": [
+        {
+          "date": "2026-11-30",
+          "gameState": "FINAL",
+          "id": "2026020391",
+          "matchup": "DAL @ COL",
+          "source": "nhl-api",
+          "venue": "Ball Arena"
+        },
+        {
+          "date": "2026-11-30",
+          "gameState": "FUT",
+          "id": "2026020392",
+          "matchup": "BOS @ NYR",
+          "source": "nhl-api",
+          "venue": "Madison Square Garden"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "schedule-week.json",
+    "case": "negative:empty-schedule",
+    "ok": false
+  }
+]

@@ -1,0 +1,246 @@
+[
+  {
+    "fixture": "alerts-active.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Current watches, warnings, and advisories for Kansas",
+      "publishedTime": "2026-11-30T15:00:00Z",
+      "markdown": "# Current watches, warnings, and advisories for Kansas\n\n- **Updated**: 2026-11-30T15:00:00Z\n- **Alerts Returned**: 1 of 1\n\n## Active Alerts\n\n| Event | Severity | Area | Expires |\n| --- | --- | --- | --- |\n| Winter Weather Advisory | Moderate | Riley; Pottawatomie | 2026-12-01T02:00:00Z |",
+      "links": [
+        "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.1"
+      ],
+      "records": [
+        {
+          "areaDesc": "Riley; Pottawatomie",
+          "certainty": "Likely",
+          "effective": "2026-11-30T14:00:00Z",
+          "event": "Winter Weather Advisory",
+          "expires": "2026-12-01T02:00:00Z",
+          "headline": "Winter Weather Advisory issued November 30",
+          "id": "urn:oid:2.49.0.1.840.0.1",
+          "kind": "alert",
+          "severity": "Moderate",
+          "source": "weather-gov",
+          "urgency": "Expected"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "alerts-active.json",
+    "case": "negative:problem-detail-404",
+    "ok": false
+  },
+  {
+    "fixture": "alerts-empty.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Current watches, warnings, and advisories for Hawaii",
+      "publishedTime": "2026-11-30T15:00:00Z",
+      "markdown": "# Current watches, warnings, and advisories for Hawaii\n\n- **Updated**: 2026-11-30T15:00:00Z\n- **Alerts Returned**: 0 of 0\n\nNo active weather alerts reported for this query.",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "alerts-empty.json",
+    "case": "negative:empty-untitled-features",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NWS Point Metadata — Linn, KS (TOP 32,81)",
+      "markdown": "# NWS Point Metadata — Linn, KS (TOP 32,81)\n\n- **Grid**: `TOP` (`32,81`)\n- **Forecast Office (CWA)**: `TOP`\n- **Nearest Location**: Linn, KS\n- **Time Zone**: `America/Chicago`\n- **Forecast Endpoint**: https://api.weather.gov/gridpoints/TOP/32,81/forecast\n- **Hourly Endpoint**: https://api.weather.gov/gridpoints/TOP/32,81/forecast/hourly",
+      "links": [
+        "https://api.weather.gov/gridpoints/TOP/32,81/forecast",
+        "https://api.weather.gov/gridpoints/TOP/32,81/forecast/hourly",
+        "https://api.weather.gov/zones/forecast/KSZ009"
+      ],
+      "records": [
+        {
+          "cwa": "TOP",
+          "forecastUrl": "https://api.weather.gov/gridpoints/TOP/32,81/forecast",
+          "gridId": "TOP",
+          "gridX": "32",
+          "gridY": "81",
+          "kind": "point",
+          "location": "Linn, KS",
+          "source": "weather-gov"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-problem-detail",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "gridpoint-forecast.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NWS Gridpoint Forecast",
+      "publishedTime": "2026-11-30T12:00:00Z",
+      "markdown": "# NWS Gridpoint Forecast\n\n- **Updated**: 2026-11-30T12:00:00Z\n- **Units**: `us`\n- **Periods**: 8 of 8\n\n## Forecast Periods\n\n| Period | Temp | Wind | Forecast |\n| --- | --- | --- | --- |\n| Period 1 | 30 F | NW 10 mph | Partly Sunny |\n| Period 2 | 31 F | NW 10 mph | Partly Sunny |\n| Period 3 | 32 F | NW 10 mph | Partly Sunny |\n| Period 4 | 33 F | NW 10 mph | Partly Sunny |\n| Period 5 | 34 F | NW 10 mph | Partly Sunny |\n| Period 6 | 35 F | NW 10 mph | Partly Sunny |\n| Period 7 | 36 F | NW 10 mph | Partly Sunny |\n| Period 8 | 37 F | NW 10 mph | Partly Sunny |",
+      "records": [
+        {
+          "detailedForecast": "Detailed forecast text for period 1.",
+          "kind": "forecast",
+          "name": "Period 1",
+          "shortForecast": "Partly Sunny",
+          "source": "weather-gov",
+          "startTime": "2026-12-01T06:00:00-06:00",
+          "temperature": 30,
+          "temperatureUnit": "F",
+          "windDirection": "NW",
+          "windSpeed": "10 mph"
+        },
+        {
+          "detailedForecast": "Detailed forecast text for period 2.",
+          "kind": "forecast",
+          "name": "Period 2",
+          "shortForecast": "Partly Sunny",
+          "source": "weather-gov",
+          "startTime": "2026-12-02T06:00:00-06:00",
+          "temperature": 31,
+          "temperatureUnit": "F",
+          "windDirection": "NW",
+          "windSpeed": "10 mph"
+        },
+        {
+          "detailedForecast": "Detailed forecast text for period 3.",
+          "kind": "forecast",
+          "name": "Period 3",
+          "shortForecast": "Partly Sunny",
+          "source": "weather-gov",
+          "startTime": "2026-12-03T06:00:00-06:00",
+          "temperature": 32,
+          "temperatureUnit": "F",
+          "windDirection": "NW",
+          "windSpeed": "10 mph"
+        },
+        {
+          "detailedForecast": "Detailed forecast text for period 4.",
+          "kind": "forecast",
+          "name": "Period 4",
+          "shortForecast": "Partly Sunny",
+          "source": "weather-gov",
+          "startTime": "2026-12-04T06:00:00-06:00",
+          "temperature": 33,
+          "temperatureUnit": "F",
+          "windDirection": "NW",
+          "windSpeed": "10 mph"
+        },
+        {
+          "detailedForecast": "Detailed forecast text for period 5.",
+          "kind": "forecast",
+          "name": "Period 5",
+          "shortForecast": "Partly Sunny",
+          "source": "weather-gov",
+          "startTime": "2026-12-05T06:00:00-06:00",
+          "temperature": 34,
+          "temperatureUnit": "F",
+          "windDirection": "NW",
+          "windSpeed": "10 mph"
+        },
+        {
+          "detailedForecast": "Detailed forecast text for period 6.",
+          "kind": "forecast",
+          "name": "Period 6",
+          "shortForecast": "Partly Sunny",
+          "source": "weather-gov",
+          "startTime": "2026-12-06T06:00:00-06:00",
+          "temperature": 35,
+          "temperatureUnit": "F",
+          "windDirection": "NW",
+          "windSpeed": "10 mph"
+        },
+        {
+          "kind": "forecast",
+          "name": "Period 7",
+          "shortForecast": "Partly Sunny",
+          "source": "weather-gov",
+          "startTime": "2026-12-07T06:00:00-06:00",
+          "temperature": 36,
+          "temperatureUnit": "F",
+          "windDirection": "NW",
+          "windSpeed": "10 mph"
+        },
+        {
+          "kind": "forecast",
+          "name": "Period 8",
+          "shortForecast": "Partly Sunny",
+          "source": "weather-gov",
+          "startTime": "2026-12-08T06:00:00-06:00",
+          "temperature": 37,
+          "temperatureUnit": "F",
+          "windDirection": "NW",
+          "windSpeed": "10 mph"
+        }
+      ],
+      "total": 8,
+      "returned": 8,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "gridpoint-forecast.json",
+    "case": "negative:correlation-error",
+    "ok": false
+  },
+  {
+    "fixture": "station-observation.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "NWS Station Observation",
+      "publishedTime": "2026-11-30T14:53:00Z",
+      "markdown": "# NWS Station Observation\n\n- **Station**: https://api.weather.gov/stations/KTOP\n- **Observed**: 2026-11-30T14:53:00Z\n- **Conditions**: Mostly Clear\n- **Temperature**: 4.4 C",
+      "records": [
+        {
+          "conditions": "Mostly Clear",
+          "kind": "observation",
+          "source": "weather-gov",
+          "temperature": "4.4 C",
+          "timestamp": "2026-11-30T14:53:00Z"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "station-observation.json",
+    "case": "negative:empty-observation",
+    "ok": false
+  }
+]

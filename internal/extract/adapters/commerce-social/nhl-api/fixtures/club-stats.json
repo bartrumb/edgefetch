@@ -1,0 +1,22 @@
+{
+  "adapterId": "nhl-api",
+  "mode": "twin",
+  "inputUrl": "https://api-web.nhle.com/v1/club-stats/COL/now",
+  "expectedFetchUrl": "https://api-web.nhle.com/v1/club-stats/COL/now",
+  "mockPayload": "{\"season\":\"20262027\",\"skaters\":[{\"firstName\":{\"default\":\"Nathan\"},\"lastName\":{\"default\":\"MacKinnon\"},\"positionCode\":\"C\",\"gamesPlayed\":24,\"goals\":15,\"assists\":26,\"points\":41}],\"goalies\":[{\"firstName\":{\"default\":\"Alexandar\"},\"lastName\":{\"default\":\"Georgiev\"},\"gamesPlayed\":16,\"wins\":10,\"savePercentage\":0.912}]}",
+  "expectTitleIncludes": "NHL Club Stats (20262027)",
+  "expectMarkdownIncludes": [
+    "Nathan MacKinnon",
+    "41",
+    "Alexandar Georgiev",
+    "10W",
+    "0.912"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"message\":\"Team not found\"}"
+    }
+  ]
+}

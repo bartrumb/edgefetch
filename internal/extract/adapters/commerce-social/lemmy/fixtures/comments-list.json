@@ -1,0 +1,20 @@
+{
+  "adapterId": "lemmy",
+  "mode": "twin",
+  "inputUrl": "https://lemmy.world/api/v3/comment/list?post_id=54926010",
+  "expectedFetchUrl": "https://lemmy.world/api/v3/comment/list?post_id=54926010",
+  "mockPayload": "{\"comments\":[{\"comment\":{\"id\":901,\"content\":\"Great write-up!\\n\\nDid you test with CGO_ENABLED=0 and WASI reactor builds?\",\"published\":\"2026-11-28T11:00:00Z\"},\"creator\":{\"name\":\"bob_ops\"},\"post\":{\"name\":\"Rust & Go WASM Benchmarks\"}},{\"comment\":{\"id\":902,\"content\":\"Single-line follow-up reply.\",\"published\":\"11/28/2026\"},\"creator\":{\"name\":\"\"}}]}",
+  "expectTitleIncludes": "Rust & Go WASM Benchmarks",
+  "expectMarkdownIncludes": [
+    "bob_ops",
+    "CGO_ENABLED=0",
+    "### user (2026-11-28)"
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-comments",
+      "status": 200,
+      "payload": "{\"comments\":[]}"
+    }
+  ]
+}

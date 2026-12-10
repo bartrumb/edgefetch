@@ -2,11 +2,9 @@ package extract
 
 import (
 	"bytes"
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
-	"io"
 	"math"
 	"net/url"
 	"strconv"
@@ -139,11 +137,8 @@ func FormatWave2dLocalTextDoc(mode string, rawBody string, params map[string]str
 	if !IsWave2dLocalTextMode(mode) || len(rawBody) == 0 || len(rawBody) > wave2dLocalMaxCSVBytes {
 		return nil, false
 	}
-	doc, handled := wave2dLocalFormatFHFAHPICSV(rawBody, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave2dLocalFinalizeOpts), true
+	// DSL v2 batch 35: public-records/hud-fhfa CSV twin route is pure-data dslV2; the kept legacy mode name dispatches to it.
+	return formatAdapterDSLV2DelimitedRouteParams("hud-fhfa", rawBody, origURL, params)
 }
 
 // FormatWave2dLocalTextMode formats a Category U text/CSV payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -461,167 +456,6 @@ func wave2dLocalFallbackTitle(rawTitle, rawURL string) string {
 		}
 	}
 	return SanitizeSchemaPlainField(u.Hostname(), 120)
-}
-
-func wave2dLocalFormatFHFAHPICSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\ufeff"))
-	if trimmed == "" {
-		return nil, false
-	}
-	lowerHead := asciiLowerExtractString(sliceRunesMax(trimmed, 512))
-	if strings.HasPrefix(lowerHead, "<") || strings.Contains(lowerHead, "<!doctype html") || strings.Contains(lowerHead, "<html") {
-		return nil, false
-	}
-
-	r := csv.NewReader(strings.NewReader(trimmed))
-	r.FieldsPerRecord = -1
-	r.LazyQuotes = true
-
-	var allRows [][]string
-	for {
-		rec, err := r.Read()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return nil, false
-		}
-		if len(rec) < 4 {
-			continue
-		}
-		allRows = append(allRows, rec)
-		if len(allRows) >= 50000 {
-			break
-		}
-	}
-	if len(allRows) == 0 {
-		return nil, false
-	}
-
-	// Detect headered (`hpi_master.csv`: hpi_type,hpi_flavor,...) vs 4-col headerless quarterly CSV (`AK,1975,1,69.39`).
-	firstLower := strings.ToLower(strings.TrimSpace(allRows[0][0]))
-	hasHeader := firstLower == "hpi_type" || firstLower == "place_id" || firstLower == "state" || firstLower == "yr"
-
-	var colIdx map[string]int
-	dataRows := allRows
-	if hasHeader {
-		colIdx = make(map[string]int, len(allRows[0]))
-		for i, col := range allRows[0] {
-			colIdx[strings.ToLower(strings.TrimSpace(col))] = i
-		}
-		dataRows = allRows[1:]
-	}
-	if len(dataRows) == 0 {
-		return nil, false
-	}
-
-	cellAt := func(row []string, key string, fallbackIdx int) string {
-		if colIdx != nil {
-			if idx, ok := colIdx[key]; ok && idx >= 0 && idx < len(row) {
-				return SanitizeSchemaPlainField(row[idx], 160)
-			}
-			return ""
-		}
-		if fallbackIdx >= 0 && fallbackIdx < len(row) {
-			return SanitizeSchemaPlainField(row[fallbackIdx], 160)
-		}
-		return ""
-	}
-
-	var recs []map[string]any
-	var mdRows [][]string
-	validCount := 0
-	for _, row := range dataRows {
-		var placeID, placeName, yr, period, nsaRaw, saRaw, hpiType, flavor, freq string
-		if hasHeader {
-			placeID = cellAt(row, "place_id", -1)
-			placeName = cellAt(row, "place_name", -1)
-			yr = cellAt(row, "yr", -1)
-			period = cellAt(row, "period", -1)
-			nsaRaw = cellAt(row, "index_nsa", -1)
-			saRaw = cellAt(row, "index_sa", -1)
-			hpiType = cellAt(row, "hpi_type", -1)
-			flavor = cellAt(row, "hpi_flavor", -1)
-			freq = cellAt(row, "frequency", -1)
-		} else {
-			placeID = cellAt(row, "", 0)
-			yr = cellAt(row, "", 1)
-			period = cellAt(row, "", 2)
-			nsaRaw = cellAt(row, "", 3)
-		}
-		if placeID == "" && placeName == "" {
-			continue
-		}
-		if _, err := strconv.Atoi(yr); err != nil {
-			continue
-		}
-		validCount++
-		if len(recs) >= wave2dLocalMaxRecords {
-			continue
-		}
-		rec := map[string]any{
-			"source": "hud-fhfa",
-		}
-		if placeID != "" {
-			rec["placeId"] = placeID
-		}
-		if placeName != "" {
-			rec["placeName"] = placeName
-		}
-		rec["year"] = yr
-		if period != "" {
-			rec["period"] = period
-		}
-		if hpiType != "" {
-			rec["hpiType"] = hpiType
-		}
-		if flavor != "" {
-			rec["hpiFlavor"] = flavor
-		}
-		if freq != "" {
-			rec["frequency"] = freq
-		}
-		nsaCell := "-"
-		if nsa, okN := wave2dLocalParseFloat(nsaRaw); okN {
-			rec["indexNsa"] = nsa
-			nsaCell = strconv.FormatFloat(nsa, 'f', 2, 64)
-		}
-		saCell := "-"
-		if sa, okS := wave2dLocalParseFloat(saRaw); okS {
-			rec["indexSa"] = sa
-			saCell = strconv.FormatFloat(sa, 'f', 2, 64)
-		}
-		recs = append(recs, rec)
-		mdRows = append(mdRows, []string{
-			wave2dLocalFirstNonEmpty(placeName, placeID, "-"),
-			wave2dLocalFirstNonEmpty(placeID, "-"),
-			yr,
-			wave2dLocalFirstNonEmpty(period, "-"),
-			nsaCell,
-			saCell,
-		})
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-	trunc := validCount > len(recs)
-	title := fmt.Sprintf("FHFA House Price Index CSV (%d of %d)", len(recs), validCount)
-	var links []string
-	seen := make(map[string]bool)
-	wave2dLocalAddLink(&links, seen, origURL, "")
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Place", "Place ID", "Year", "Period", "Index NSA", "Index SA"}, mdRows),
-		Links:     links,
-		Records:   recs,
-		Total:     wave2dLocalIntPtr(validCount),
-		Returned:  wave2dLocalIntPtr(len(recs)),
-		Truncated: wave2dLocalBoolPtr(trunc),
-	}
-	if trunc {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
 }
 
 // ── #186 / #187 / #188 Event JSON-LD & __NEXT_DATA__ HTML Extractors ─────────────────────────────

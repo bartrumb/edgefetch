@@ -1,0 +1,21 @@
+{
+  "adapterId": "lemmy",
+  "mode": "twin",
+  "inputUrl": "https://lemmy.world/c/linux",
+  "expectedFetchUrl": "https://lemmy.world/api/v3/community?name=linux",
+  "mockPayload": "{\"community_view\":{\"community\":{\"id\":42,\"name\":\"linux\",\"title\":\"Linux Kernel & Distros\",\"description\":\"News, kernel releases, and open-source discussion.\\n\\nBe civil and cite upstream patches.\"},\"counts\":{\"subscribers\":64200,\"posts\":12300}}}",
+  "expectTitleIncludes": "Linux Kernel & Distros",
+  "expectMarkdownIncludes": [
+    "!linux",
+    "64200",
+    "12300",
+    "upstream patches"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"couldnt_find_community\"}"
+    }
+  ]
+}

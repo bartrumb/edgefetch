@@ -20,6 +20,47 @@ exampleUrls:
   - "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv"
   - "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview"
 
+# Was legacy/public_share_csv across both Google Sheets CSV twin routes (DSL v2 batch 35).
+dsl: 2
+dslV2:
+  guard:
+    rejectNegativeShell: true
+    rejectAnyProbe: [ "<title>sign in", "you need permission" ]
+    rejectWhen:
+      - { field: "headers.0", op: matches, value: '^(?i:\{|\[|<!doctype|<html)' }
+      - { field: rowCount, op: lte, num: 0 }
+  source:
+    kind: delimited
+    delimited:
+      sep: ","
+      header: true
+      maxRows: 25
+  vars:
+    sid: { template: "{sheetId}", steps: [ { op: trim } ] }
+  emit:
+    titleTemplate: "Google Sheet {sid}"
+    titleWhenVar: sid
+    titleFallbackTemplate: "Google Sheets CSV"
+    sections:
+      - arrayPath: rows
+        limit: 25
+        failIfEmptyRows: true
+        autoColumns:
+          from: firstRowKeys
+          order: document
+          maxCols: 20
+          headerMaxChars: 180
+          cellMaxChars: 180
+          records:
+            keys: columns
+            maxChars: 180
+        recordFields:
+          source: public-share-links
+    linkTemplates: [ "{requestUrl}" ]
+    pagination:
+      totalPath: matchedRows
+      cursorMode: offset
+
 routes:
   - match:
       hosts:
@@ -57,8 +98,6 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 2097152
-    uses: legacy/public_share_csv
-    justification: "Parses arbitrary dynamic user CSV column headers for Google Sheets/Dropbox exports and lacks route[1] Dropbox fixture."
 
   - match:
       hosts:
@@ -86,8 +125,6 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 2097152
-    uses: legacy/public_share_csv
-    justification: "Parses arbitrary dynamic user CSV column headers for Google Sheets/Dropbox exports and lacks route[1] Dropbox fixture."
 
 htmlRoutes:
   - id: public-share-links

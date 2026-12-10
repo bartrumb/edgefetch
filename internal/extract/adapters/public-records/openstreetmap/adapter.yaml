@@ -17,6 +17,303 @@ exampleUrls:
   - "https://www.openstreetmap.org/about"
   - "https://www.openstreetmap.org/copyright"
 
+# Was legacy/openstreetmap_json across Nominatim search/reverse/lookup and Overpass elements[] (DSL v2 batch 35).
+dsl: 2
+dslV2:
+  defaults:
+    guard:
+      rejectWhen:
+        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - any:
+            - { field: error, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: WebServiceError, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+  variants:
+    # 1. Nominatim search root array
+    - when: { checkRootArray: true }
+      extract:
+        source: { kind: json, json: { wrapRootArrayAs: rows } }
+        guard:
+          requireWhen:
+            - { field: rows, op: lenGte, num: 1, fieldTypes: [ array ] }
+        collections:
+          cleanRows:
+            arrayPath: rows
+            filter:
+              all:
+                - { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] }
+                - { field: success, op: equals, value: "false", fieldTypes: [ bool ], not: true }
+                - { field: error, op: truthy, fieldTypes: [ string, bool ], not: true }
+                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ], not: true }
+                - { field: errors, op: truthy, fieldTypes: [ string, bool ], not: true }
+                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ], not: true }
+                - { field: error_message, op: truthy, fieldTypes: [ string, bool ], not: true }
+                - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ], not: true }
+                - { field: errorCode, op: truthy, fieldTypes: [ string, bool ], not: true }
+                - { field: WebServiceError, op: truthy, fieldTypes: [ string, bool ], not: true }
+                - { field: error_code, op: gte, num: 400, not: true }
+                - { field: statusCode, op: gte, num: 400, not: true }
+                - { field: code, op: gte, num: 400, not: true }
+                - { field: status, op: gte, num: 400, not: true }
+        emit:
+          titleTemplate: "OpenStreetMap Nominatim Search"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} places" }
+          sections:
+            - heading: Places
+              arrayPath: cleanRows
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: hasKey
+              failIfEmptyRows: true
+              itemVars:
+                osmType: { paths: [ osm_type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                osmId: { paths: [ osm_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                placeId: { paths: [ place_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                disp: { paths: [ display_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                catA: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                catB: { paths: [ class ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                cat: { coalesceVars: [ catA, catB ] }
+                typ: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                hasKey: { coalesceVars: [ disp, name, osmId ] }
+                rawLat:
+                  paths: [ lat ]
+                  pathTypes: [ string, number ]
+                  steps:
+                    - { op: trim }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { all: [ { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' }, { op: gte, num: -90 }, { op: lte, num: 90 } ] } }
+                rawLon:
+                  paths: [ lon ]
+                  pathTypes: [ string, number ]
+                  steps:
+                    - { op: trim }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { all: [ { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' }, { op: gte, num: -180 }, { op: lte, num: 180 } ] } }
+                validLat: { template: "{rawLat}", whenVars: [ rawLat, rawLon ] }
+                validLon: { template: "{rawLon}", whenVars: [ rawLat, rawLon ] }
+                lat4: { coalesceVars: [ validLat ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
+                lon4: { coalesceVars: [ validLon ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
+                coords: { template: "{lat4}, {lon4}", whenVars: [ lat4, lon4 ] }
+                osmPair: { template: "{osmType}/{osmId}", whenAnyVars: [ osmType, osmId ], steps: [ { op: regex, mode: replace, pattern: '^/+|/+$', to: "" } ] }
+                idCell: { coalesceVars: [ osmPair, placeId ] }
+                nameCell: { coalesceVars: [ disp, name ] }
+                catType: { template: "{cat}/{typ}", whenAnyVars: [ cat, typ ], steps: [ { op: regex, mode: replace, pattern: '^/+|/+$', to: "" } ] }
+              columns:
+                - { header: OSM ID, template: "{idCell}" }
+                - { header: Name / Display, template: "{nameCell}" }
+                - { header: Category / Type, template: "{catType}" }
+                - { header: Coordinates, template: "{coords}" }
+              recordFields:
+                source: openstreetmap
+                placeId: "{placeId}"
+                osmType: "{osmType}"
+                osmId: "{osmId}"
+                name: "{name}"
+                displayName: "{disp}"
+                category: "{cat}"
+                type: "{typ}"
+                lat: "{validLat}"
+                lon: "{validLon}"
+              recordTypes:
+                lat: { type: number }
+                lon: { type: number }
+          pagination:
+            totalPath: rows
+            cursorMode: offset
+
+    # 2. Overpass / OSM API v0.6 elements[]
+    - when: { isArray: elements }
+      extract:
+        source: { kind: json }
+        collections:
+          objs:
+            arrayPath: elements
+            filter: { all: [ { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] } ] }
+        emit:
+          titleTemplate: "OpenStreetMap Overpass Elements"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} elements" }
+          sections:
+            - heading: Elements
+              arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: hasOsm
+              failIfEmptyRows: true
+              itemVars:
+                osmType: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                osmId: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                hasOsm: { template: "{osmType}/{osmId}", whenVars: [ osmType, osmId ] }
+                dLat:
+                  paths: [ lat ]
+                  pathTypes: [ string, number ]
+                  steps:
+                    - { op: trim }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { all: [ { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' }, { op: gte, num: -90 }, { op: lte, num: 90 } ] } }
+                dLon:
+                  paths: [ lon ]
+                  pathTypes: [ string, number ]
+                  steps:
+                    - { op: trim }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { all: [ { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' }, { op: gte, num: -180 }, { op: lte, num: 180 } ] } }
+                dLatOk: { template: "{dLat}", whenVars: [ dLat, dLon ] }
+                dLonOk: { template: "{dLon}", whenVars: [ dLat, dLon ] }
+                ctrObj: { lenOf: center, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+                cLat:
+                  paths: [ center.lat ]
+                  pathTypes: [ string, number ]
+                  steps:
+                    - { op: when, when: { var: ctrObj, op: exists } }
+                    - { op: trim }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { all: [ { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' }, { op: gte, num: -90 }, { op: lte, num: 90 } ] } }
+                cLon:
+                  paths: [ center.lon ]
+                  pathTypes: [ string, number ]
+                  steps:
+                    - { op: when, when: { var: ctrObj, op: exists } }
+                    - { op: trim }
+                    - { op: replaceLiteral, from: ",", to: "" }
+                    - { op: when, when: { all: [ { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' }, { op: gte, num: -180 }, { op: lte, num: 180 } ] } }
+                cLatOk: { template: "{cLat}", whenVars: [ cLat, cLon ] }
+                cLonOk: { template: "{cLon}", whenVars: [ cLat, cLon ] }
+                validLat: { coalesceVars: [ dLatOk, cLatOk ] }
+                validLon: { coalesceVars: [ dLonOk, cLonOk ] }
+                lat4: { coalesceVars: [ validLat ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
+                lon4: { coalesceVars: [ validLon ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
+                coords: { template: "{lat4}, {lon4}", whenVars: [ lat4, lon4 ] }
+                tagsObj: { lenOf: tags, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 1 } } ] }
+                name:
+                  paths: [ tags.name ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: when, when: { var: tagsObj, op: exists } }, { op: plainField, maxChars: 180 } ]
+                tagSummary:
+                  paths: [ tags ]
+                  pathTypes: [ object ]
+                  eachEntries: true
+                  limit: 5
+                  join: "; "
+                  eachVars:
+                    tv: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                  each:
+                    template: "{_key}={tv}"
+                    whenVars: [ tv ]
+              columns:
+                - { header: OSM, template: "{hasOsm}" }
+                - { header: Name, template: "{name}" }
+                - { header: Coordinates, template: "{coords}" }
+                - { header: Tags, template: "{tagSummary}" }
+              recordFields:
+                source: openstreetmap
+                osmType: "{osmType}"
+                osmId: "{osmId}"
+                lat: "{validLat}"
+                lon: "{validLon}"
+                name: "{name}"
+                tags: "{tagSummary}"
+              recordTypes:
+                lat: { type: number }
+                lon: { type: number }
+          pagination:
+            totalPath: elements
+            cursorMode: offset
+
+    # 3. Nominatim reverse / single object
+    - when:
+        condition:
+          any:
+            - { field: place_id, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+            - { field: osm_id, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+      extract:
+        source: { kind: json }
+        guard:
+          requireVars: [ hasKey ]
+        collections:
+          self: { arrayPath: ".", asArray: true }
+        vars:
+          osmType: { paths: [ osm_type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          osmId: { paths: [ osm_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          placeId: { paths: [ place_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          disp: { paths: [ display_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          dispTitle: { paths: [ display_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          catA: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          catB: { paths: [ class ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          cat: { coalesceVars: [ catA, catB ] }
+          typ: { paths: [ type ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          hasKey: { coalesceVars: [ disp, name, osmId ] }
+          docTitle: { coalesceVars: [ name, dispTitle ], default: "OpenStreetMap Place" }
+          rawLat:
+            paths: [ lat ]
+            pathTypes: [ string, number ]
+            steps:
+              - { op: trim }
+              - { op: replaceLiteral, from: ",", to: "" }
+              - { op: when, when: { all: [ { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' }, { op: gte, num: -90 }, { op: lte, num: 90 } ] } }
+          rawLon:
+            paths: [ lon ]
+            pathTypes: [ string, number ]
+            steps:
+              - { op: trim }
+              - { op: replaceLiteral, from: ",", to: "" }
+              - { op: when, when: { all: [ { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' }, { op: gte, num: -180 }, { op: lte, num: 180 } ] } }
+          validLat: { template: "{rawLat}", whenVars: [ rawLat, rawLon ] }
+          validLon: { template: "{rawLon}", whenVars: [ rawLat, rawLon ] }
+          lat4: { coalesceVars: [ validLat ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
+          lon4: { coalesceVars: [ validLon ], steps: [ { op: formatNumber, number: { decimals: 4, thousandsSep: "" } } ] }
+          coords: { template: "{lat4}, {lon4}", whenVars: [ lat4, lon4 ] }
+          osmPair: { template: "{osmType}/{osmId}", whenAnyVars: [ osmType, osmId ], steps: [ { op: regex, mode: replace, pattern: '^/+|/+$', to: "" } ] }
+          idCell: { coalesceVars: [ osmPair, placeId ] }
+          nameCell: { coalesceVars: [ disp, name ] }
+          catType: { template: "{cat}/{typ}", whenAnyVars: [ cat, typ ], steps: [ { op: regex, mode: replace, pattern: '^/+|/+$', to: "" } ] }
+          one: { literal: "1" }
+        emit:
+          titleTemplate: "{docTitle}"
+          sections:
+            - heading: Place Details
+              arrayPath: self
+              columns:
+                - { header: OSM ID, template: "{idCell}" }
+                - { header: Name / Display, template: "{nameCell}" }
+                - { header: Category / Type, template: "{catType}" }
+                - { header: Coordinates, template: "{coords}" }
+          recordFields:
+            source: openstreetmap
+            placeId: "{placeId}"
+            osmType: "{osmType}"
+            osmId: "{osmId}"
+            name: "{name}"
+            displayName: "{disp}"
+            category: "{cat}"
+            type: "{typ}"
+            lat: "{validLat}"
+            lon: "{validLon}"
+          recordTypes:
+            lat: { type: number }
+            lon: { type: number }
+          pagination:
+            totalVar: one
+            returnedVar: one
+            defaultTotal: 1
+
 routes:
   - match:
       hosts:
@@ -32,8 +329,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/openstreetmap_json
-    justification: "Emits typed float64 lat/lon coordinates and OSM element tags across v0.6 element JSON and Nominatim; 1 route lacks fixture."
 
   - match:
       hosts:
@@ -44,8 +339,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/openstreetmap_json
-    justification: "Emits typed float64 lat/lon coordinates and OSM element tags across v0.6 element JSON and Nominatim; 1 route lacks fixture."
 
 htmlRoutes:
   - id: openstreetmap

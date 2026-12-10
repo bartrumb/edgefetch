@@ -290,6 +290,10 @@ func effectiveRouteDSLV2Spec(m *DeclarativeAdapterManifest, i int) *dsl.Spec {
 // source. Legacy XML mode names kept for migrated routes use it when the adapter's first dslV2 route reads another
 // format (dblp: the JSON search API route comes before the record XML route).
 func formatAdapterDSLV2XMLRoute(adapterID string, rawBytes []byte, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return formatAdapterDSLV2XMLRouteParams(adapterID, rawBytes, origURL, nil)
+}
+
+func formatAdapterDSLV2XMLRouteParams(adapterID string, rawBytes []byte, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
 	reg := loadRegistry()
 	if reg == nil || reg.byID == nil {
 		return nil, false
@@ -298,9 +302,38 @@ func formatAdapterDSLV2XMLRoute(adapterID string, rawBytes []byte, origURL strin
 	if m == nil {
 		return nil, false
 	}
+	if len(params) == 0 && origURL != "" {
+		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == adapterID {
+			params = tm.params
+		}
+	}
 	for i := range m.Routes {
 		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil && spec.Source.Kind == "xml" {
-			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, nil)
+			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
+		}
+	}
+	return nil, false
+}
+
+// formatAdapterDSLV2DelimitedRouteParams runs the first `dslV2` twin route of a registered adapter whose spec reads a
+// delimited (CSV/TSV/RDB) source, forwarding route params (or resolving them from origURL when params is nil).
+func formatAdapterDSLV2DelimitedRouteParams(adapterID string, rawBody, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	if len(params) == 0 && origURL != "" {
+		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == adapterID {
+			params = tm.params
+		}
+	}
+	for i := range m.Routes {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil && spec.Source.Kind == "delimited" {
+			return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, params)
 		}
 	}
 	return nil, false
@@ -319,7 +352,7 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 	}
 	for i := range m.Routes {
 		spec := effectiveRouteDSLV2Spec(m, i)
-		if spec == nil {
+		if spec == nil || (spec.Source.Kind != "" && spec.Source.Kind != "json") {
 			continue
 		}
 		for _, h := range m.Routes[i].Match.Hosts {
@@ -350,7 +383,7 @@ func formatAdapterDSLV2CompanionJSONParams(adapterID string, rawBytes []byte, or
 		return nil, false
 	}
 	for i := range m.Routes {
-		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil && (spec.Source.Kind == "" || spec.Source.Kind == "json") {
 			return formatDSLV2TwinRouteGo(*spec, string(rawBytes), origURL, params)
 		}
 	}

@@ -17,6 +17,191 @@ exampleUrls:
   - "https://graph.threads.net/v1.0/me?fields=id,username,name,threads_biography"
   - "https://www.threads.net/@threads"
 
+# Was legacy/threads_api_json (DSL v2 batch 35): preserves multi-line post/biography record fields via preserveNewlines.
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: ".", op: lenLte, num: 0 }
+        - all:
+            - { field: error, op: exists }
+            - { field: items, op: exists, not: true }
+            - { field: data, op: exists, not: true }
+        - all:
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array ] }
+            - { field: data, op: exists, not: true }
+        - { field: meta.status, op: gte, num: 400 }
+        - { field: errCode, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+        - { field: status, op: gte, num: 400 }
+        - all:
+            - { field: code, op: gte, num: 400 }
+            - { field: data, op: exists, not: true }
+        - all:
+            - { field: ".", op: lenLte, num: 3 }
+            - { field: message, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+            - { field: name, op: exists, not: true }
+            - { field: data, op: exists, not: true }
+        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - any:
+            - { field: error_message, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: truthy, fieldTypes: [ string, bool, number ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: truthy, fieldTypes: [ string, bool ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+  variants:
+    # 1. List endpoint (/v1.0/me/threads, /replies, /conversation, /keyword_search)
+    - when: { isArray: data }
+      extract:
+        collections:
+          objs:
+            arrayPath: data
+            filter: { all: [ { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] } ] }
+        vars:
+          nextCur:
+            paths: [ paging.cursors.after ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 160 } ]
+        emit:
+          titleTemplate: "Threads Posts"
+          sections:
+            - arrayPath: objs
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: hasKey
+              failIfEmptyRows: true
+              collectLinkVars: [ perm ]
+              itemVars:
+                id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+                user: { paths: [ username ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+                text:
+                  paths: [ text ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: sanitizeUntrusted }
+                    - { op: trim }
+                  sliceMax: 600
+                textCell:
+                  coalesceVars: [ text ]
+                  sliceMax: 160
+                  steps:
+                    - { op: replaceLiteral, from: "|", to: "\\|" }
+                mType: { paths: [ media_type ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+                ts: { paths: [ timestamp ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
+                perm:
+                  paths: [ permalink ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: resolveUrl }
+                    - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+                hasKey: { coalesceVars: [ id, text, user ] }
+                authorCell: { coalesceVars: [ user, id ] }
+              columns:
+                - { header: Author, template: "{authorCell}" }
+                - { header: Text, template: "{textCell}" }
+                - { header: Media Type, template: "{mType}" }
+                - { header: Timestamp, template: "{ts}" }
+              recordFields:
+                id: "{id}"
+                username: "{user}"
+                text: "{text}"
+                mediaType: "{mType}"
+                timestamp: "{ts}"
+                url: "{perm}"
+              recordTypes:
+                text: { type: string, preserveNewlines: true }
+          pagination:
+            nextCursorPath: paging.cursors.after
+  # 2. Single profile or thread object
+  fallback:
+    guard:
+      requireVars: [ hasAny ]
+    vars:
+      id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 64 } ] }
+      username: { paths: [ username ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 80 } ] }
+      name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 120 } ] }
+      bio:
+        paths: [ threads_biography ]
+        pathTypes: [ string, number, bool ]
+        steps:
+          - { op: sanitizeUntrusted }
+          - { op: trim }
+        sliceMax: 1000
+      text:
+        paths: [ text ]
+        pathTypes: [ string, number, bool ]
+        steps:
+          - { op: sanitizeUntrusted }
+          - { op: trim }
+        sliceMax: 2000
+      mType: { paths: [ media_type ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 40 } ] }
+      ts: { paths: [ timestamp ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
+      perm:
+        paths: [ permalink ]
+        pathTypes: [ string, number, bool ]
+        steps:
+          - { op: resolveUrl }
+          - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+      mediaUrl:
+        paths: [ media_url ]
+        pathTypes: [ string, number, bool ]
+        steps:
+          - { op: resolveUrl }
+          - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+      shortcode: { paths: [ shortcode ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ] }
+      hasAny: { coalesceVars: [ id, username, text, bio ] }
+      textTitleUser: { template: "@{username} on Threads", whenVars: [ text, username ] }
+      textTitleFallback: { template: "{text}", whenVars: [ text ], sliceMax: 90 }
+      atUserProfile: { template: "@{username}" }
+      profileFallback: { template: "Threads Profile {id}" }
+      profileTitle: { coalesceVars: [ name, atUserProfile, profileFallback ] }
+      docTitle: { coalesceVars: [ textTitleUser, textTitleFallback, profileTitle ] }
+      desc: { coalesceVars: [ text, bio ], sliceMax: 260 }
+      author: { coalesceVars: [ name, username ] }
+    emit:
+      titleTemplate: "{docTitle}"
+      descriptionVar: desc
+      authorVar: author
+      publishedTimeVar: ts
+      bullets:
+        - { label: ID, template: "{id}", whenVar: id }
+        - { label: Username, template: "@{username}", whenVar: username }
+        - { label: Name, template: "{name}", whenVar: name }
+        - { label: Media Type, template: "{mType}", whenVar: mType }
+        - { label: Shortcode, template: "{shortcode}", whenVar: shortcode }
+        - { label: Timestamp, template: "{ts}", whenVar: ts }
+        - { label: Permalink, template: "{perm}", whenVar: perm }
+      sections:
+        - { heading: Post, textVar: text }
+        - { heading: Biography, textVar: bio }
+      linksVars: [ perm, mediaUrl ]
+      recordFields:
+        id: "{id}"
+        username: "{username}"
+        name: "{name}"
+        mediaType: "{mType}"
+        shortcode: "{shortcode}"
+        timestamp: "{ts}"
+        url: "{perm}"
+        biography: "{bio}"
+        text: "{text}"
+      recordTypes:
+        biography: { type: string, preserveNewlines: true }
+        text: { type: string, preserveNewlines: true }
+      pagination: {}
+
 routes:
   - match:
       hosts:
@@ -28,8 +213,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    uses: legacy/threads_api_json
-    justification: "Preserves multi-line post/biography newlines in record fields and exact R7 title/record sanitization required by unit tests."
 
 htmlRoutes:
   - id: threads-api

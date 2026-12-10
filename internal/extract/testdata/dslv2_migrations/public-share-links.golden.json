@@ -1,0 +1,134 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Google Sheet 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+      "markdown": "# Google Sheet 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms\n\n| Student Name | Gender | Class Level | Home State | Major | Extracurricular Activity |\n| --- | --- | --- | --- | --- | --- |\n| Alexandra | Female | 4. Senior | CA | English | Drama Club |\n| Andrew | Male | 1. Freshman | SD | Math | Lacrosse |\n| Anna | Female | 1. Freshman | NC | English | Basketball |",
+      "links": [
+        "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit"
+      ],
+      "records": [
+        {
+          "Class Level": "4. Senior",
+          "Extracurricular Activity": "Drama Club",
+          "Gender": "Female",
+          "Home State": "CA",
+          "Major": "English",
+          "Student Name": "Alexandra",
+          "source": "public-share-links"
+        },
+        {
+          "Class Level": "1. Freshman",
+          "Extracurricular Activity": "Lacrosse",
+          "Gender": "Male",
+          "Home State": "SD",
+          "Major": "Math",
+          "Student Name": "Andrew",
+          "source": "public-share-links"
+        },
+        {
+          "Class Level": "1. Freshman",
+          "Extracurricular Activity": "Basketball",
+          "Gender": "Female",
+          "Home State": "NC",
+          "Major": "English",
+          "Student Name": "Anna",
+          "source": "public-share-links"
+        }
+      ],
+      "total": 3,
+      "returned": 3,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-401-signin-html",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-cross-domain-googleusercontent",
+    "ok": true,
+    "doc": {
+      "title": "Google Sheet 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+      "markdown": "# Google Sheet 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms\n\n| Student Name | Gender |\n| --- | --- |\n| Alexandra | Female |",
+      "links": [
+        "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit"
+      ],
+      "records": [
+        {
+          "Gender": "Female",
+          "Student Name": "Alexandra",
+          "source": "public-share-links"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-csv",
+    "ok": false
+  },
+  {
+    "fixture": "gviz-csv-direct.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Google Sheet 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+      "markdown": "# Google Sheet 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms\n\n| Student Name | Gender | Class Level | Home State |\n| --- | --- | --- | --- |\n| Alexandra | Female | 4. Senior | CA |\n| Andrew | Male | 1. Freshman | SD |",
+      "links": [
+        "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv"
+      ],
+      "records": [
+        {
+          "Class Level": "4. Senior",
+          "Gender": "Female",
+          "Home State": "CA",
+          "Student Name": "Alexandra",
+          "source": "public-share-links"
+        },
+        {
+          "Class Level": "1. Freshman",
+          "Gender": "Male",
+          "Home State": "SD",
+          "Student Name": "Andrew",
+          "source": "public-share-links"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "gviz-csv-direct.json",
+    "case": "negative:http-401-signin-html",
+    "ok": false
+  },
+  {
+    "fixture": "gviz-csv-direct.json",
+    "case": "negative:empty-csv",
+    "ok": false
+  },
+  {
+    "fixture": "gviz-csv-direct.json",
+    "case": "negative:header-only-csv",
+    "ok": false
+  },
+  {
+    "fixture": "gviz-csv-direct.json",
+    "case": "negative:json-error-body",
+    "ok": false
+  }
+]

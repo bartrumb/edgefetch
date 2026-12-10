@@ -280,6 +280,8 @@ export const DSL_V2_LISTING_PRIMITIVE_ERRORS = Object.freeze({
   rowNumberVarRender: 'requires columns, itemTemplate or itemBlockTemplate, and cannot be combined with autoColumns',
   limitVarName: 'must be a var name of 1..64 letters, digits or underscores, not starting with a digit',
   limitVarCombo: 'cannot be combined with limit, textVar, treeComments or kvTable',
+  listStyleValue: 'must be bullet, ordered or none',
+  listStyleItemTemplate: 'requires itemTemplate',
 });
 export const DSL_V2_FIND_ARRAY_LIMITS = Object.freeze({ maxDepth: 8, maxKeys: 16 });
 export const DSL_V2_ROW_NUMBER_VAR_MAX_LEN = 64;
@@ -330,6 +332,19 @@ export function validateLimitVarV2(sec) {
   }
   if ((sec.limit ?? 0) !== 0 || (typeof sec.textVar === 'string' && sec.textVar !== '') || sec.treeComments !== undefined || sec.kvTable !== undefined) {
     return `limitVar ${DSL_V2_LISTING_PRIMITIVE_ERRORS.limitVarCombo}`;
+  }
+  return '';
+}
+
+/** Batch 35 section `listStyle` rule shared with Go `dsl.ValidateListStyle`. */
+export function validateListStyleV2(sec) {
+  const ls = sec?.listStyle;
+  if (ls === undefined || ls === '') return '';
+  if (ls !== 'bullet' && ls !== 'ordered' && ls !== 'none') {
+    return `listStyle ${DSL_V2_LISTING_PRIMITIVE_ERRORS.listStyleValue}`;
+  }
+  if (typeof sec.itemTemplate !== 'string' || sec.itemTemplate === '') {
+    return `listStyle ${DSL_V2_LISTING_PRIMITIVE_ERRORS.listStyleItemTemplate}`;
   }
   return '';
 }
@@ -1192,6 +1207,7 @@ export function validateEachSpecV2(v, depth = 0) {
   if (v.each === undefined || v.each === null) {
     if (v.dedupe !== undefined && v.dedupe !== null) return 'dedupe requires each';
     if (eachVarNames.length > 0) return 'eachVars requires each';
+    if (v.eachEntries === true) return 'eachEntries requires each';
     return '';
   }
   // PRIMITIVES-RFC P28: element-local vars, mirrored from dsl.ValidateEachSpec.
@@ -1202,7 +1218,7 @@ export function validateEachSpecV2(v, depth = 0) {
       return `eachVars: invalid name ${JSON.stringify(name)}`;
     }
     const evVarNames = ev.eachVars && typeof ev.eachVars === 'object' ? Object.keys(ev.eachVars) : [];
-    if ((ev.each !== undefined && ev.each !== null) || evVarNames.length > 0 || (ev.dedupe !== undefined && ev.dedupe !== null)) {
+    if ((ev.each !== undefined && ev.each !== null) || evVarNames.length > 0 || (ev.dedupe !== undefined && ev.dedupe !== null) || ev.eachEntries === true) {
       return `eachVars.${name}: an element var cannot use each, eachVars or dedupe`;
     }
     if (ev.collectLinks) return `eachVars.${name}: collectLinks is top-level only`;
@@ -1314,7 +1330,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'format', 'currencyVar', 'trueValue', 'falseValue', 'stripFrontmatter', 'stripPrefix', 'stripSuffix',
     'stripIgnoreCase', 'replaceFrom', 'replaceTo', 'hasReplace', 'trim', 'upper', 'lower',
     'requireHttps', 'requireHttpPrefix', 'minLen', 'sliceMax',
-    'steps', 'markdownFormatted', 'collectLinks', 'each', 'dedupe', 'eachVars', 'cssHtmlToMdNoImages', 'pathTypes',
+    'steps', 'markdownFormatted', 'collectLinks', 'each', 'eachEntries', 'dedupe', 'eachVars', 'cssHtmlToMdNoImages', 'pathTypes',
     'regexSplit',
   ]),
   eachDedupe: new Set(['ignoreCase']),
@@ -1351,7 +1367,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'pagination',
   ]),
   bullet: new Set(['label', 'template', 'whenVar', 'unlessVar', 'colonInsideBold']),
-  recordType: new Set(['type', 'path', 'sep', 'keepEmpty', 'omitEmpty', 'fields', 'maxItems']),
+  recordType: new Set(['type', 'path', 'sep', 'keepEmpty', 'omitEmpty', 'preserveNewlines', 'fields', 'maxItems']),
   kvTable: new Set([
     'heading', 'path', 'keyHeader', 'valueHeader', 'allowKeys', 'labels', 'includeRest', 'boldKeys', 'whenVar',
   ]),
@@ -1372,7 +1388,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
     'filter', 'dedupeBy', 'sort', 'reverse', 'groupBy', 'minItems', 'limit', 'limitVar', 'limitAfterRequire', 'rowNumberVar', 'emptyText', 'failIfEmptyRows',
-    'itemVars', 'requireItemVar', 'columns', 'autoColumns', 'tableSeparator', 'itemTemplate', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
+    'itemVars', 'requireItemVar', 'columns', 'autoColumns', 'tableSeparator', 'itemTemplate', 'listStyle', 'itemBlockTemplate', 'indentField', 'indentOffset', 'maxIndent',
     'collectLinkVars', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'recordLimit', 'emptyRecordFields',
     'subsectionHeadingTemplate', 'subsectionAltHeadingTemplate', 'subsectionAltWhenVar',
     'subsectionBodyVar', 'subsectionSubkeys',
@@ -2656,6 +2672,9 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
       throw new Error(`${ctxPath}.collectLinks: requires format html_to_md or an htmlToMd step`);
     }
   }
+  if (v.eachEntries !== undefined && typeof v.eachEntries !== 'boolean') {
+    throw new Error(`${ctxPath}.eachEntries: must be a boolean`);
+  }
   if (v.dedupe !== undefined) assertKeysFn(v.dedupe, DSL_V2_SCHEMA_KEYS.eachDedupe, `${ctxPath}.dedupe`);
   if (v.each !== undefined) validateDslV2VarBody(v.each, `${ctxPath}.each`, assertKeysFn, meta);
   if (v.eachVars !== undefined) {
@@ -2835,6 +2854,12 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn) {
   if (spec.keepEmpty === true && spec.omitEmpty === true) {
     throw new Error(`${p}: keepEmpty and omitEmpty are mutually exclusive`);
   }
+  if (spec.preserveNewlines !== undefined && typeof spec.preserveNewlines !== 'boolean') {
+    throw new Error(`${p}.preserveNewlines: must be a boolean`);
+  }
+  if (spec.preserveNewlines === true && spec.type !== undefined && spec.type !== '' && spec.type !== 'string') {
+    throw new Error(`${p}: preserveNewlines is only allowed on string record fields`);
+  }
   if (depth > 0) {
     if (!spec.path) throw new Error(`${p}: objects sub-fields need a path (relative to the element)`);
     if (spec.omitEmpty === true) {
@@ -2883,6 +2908,8 @@ function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
   if (rowNumberErr) throw new Error(`${secPath}.${rowNumberErr}`);
   const limitVarErr = validateLimitVarV2(sec);
   if (limitVarErr) throw new Error(`${secPath}.${limitVarErr}`);
+  const listStyleErr = validateListStyleV2(sec);
+  if (listStyleErr) throw new Error(`${secPath}.${listStyleErr}`);
   if (sec.autoColumns !== undefined) {
     const ac = sec.autoColumns;
     assertKeysFn(ac, DSL_V2_SCHEMA_KEYS.autoColumns, `${secPath}.autoColumns`);
@@ -4334,6 +4361,7 @@ export function generateAdapterSchemaObject({
                     limitAfterRequire: { type: 'boolean' },
                     rowNumberVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
                     tableSeparator: { type: 'string', enum: ['compact'] },
+                    listStyle: { type: 'string', enum: ['bullet', 'ordered', 'none'] },
                     autoColumns: { $ref: '#/$defs/DslV2AutoColumns' },
                     sort: { $ref: '#/$defs/DslV2Sort' },
                     reverse: { type: 'boolean' },
@@ -4441,6 +4469,7 @@ export function generateAdapterSchemaObject({
               sep: { type: 'string', maxLength: 16 },
               keepEmpty: { type: 'boolean' },
               omitEmpty: { type: 'boolean' },
+              preserveNewlines: { type: 'boolean' },
               fields: {
                 type: 'object',
                 description: 'type objects only: sub-field name -> record type, each read at its path relative to the element (PRIMITIVES-RFC P1).',
@@ -4498,6 +4527,7 @@ export function generateAdapterSchemaObject({
         additionalProperties: false,
         properties: propsFromSet(DSL_V2_SCHEMA_KEYS.varSpec, {
           each: { $ref: '#/$defs/DslV2Var' },
+          eachEntries: { type: 'boolean' },
           regexSplit: {
             type: 'object',
             additionalProperties: false,

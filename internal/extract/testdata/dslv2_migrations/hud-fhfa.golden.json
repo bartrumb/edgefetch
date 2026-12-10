@@ -105,6 +105,52 @@
     }
   },
   {
+    "fixture": "fhfa-hpi-master-csv.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FHFA House Price Index CSV (2 of 2)",
+      "markdown": "# FHFA House Price Index CSV (2 of 2)\n\n| Place | Place ID | Year | Period | Index NSA | Index SA |\n| --- | --- | --- | --- | --- | --- |\n| United States | USA | 2026 | 8 | 430.15 | 427.80 |\n| Pacific Division | DV_PAC | 2026 | 8 | 512.40 | 509.05 |",
+      "links": [
+        "https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv"
+      ],
+      "records": [
+        {
+          "frequency": "monthly",
+          "hpiFlavor": "purchase-only",
+          "hpiType": "traditional",
+          "indexNsa": 430.15,
+          "indexSa": 427.8,
+          "period": "8",
+          "placeId": "USA",
+          "placeName": "United States",
+          "source": "hud-fhfa",
+          "year": "2026"
+        },
+        {
+          "frequency": "monthly",
+          "hpiFlavor": "purchase-only",
+          "hpiType": "traditional",
+          "indexNsa": 512.4,
+          "indexSa": 509.05,
+          "period": "8",
+          "placeId": "DV_PAC",
+          "placeName": "Pacific Division",
+          "source": "hud-fhfa",
+          "year": "2026"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "fhfa-hpi-master-csv.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
     "fixture": "hud-fmr-basicdata.json",
     "case": "positive",
     "ok": true,

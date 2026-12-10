@@ -140,7 +140,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	}
 
 	// #194 nhl-api
-	if m, ok := wave2dSportsTestResolveManifest(t, parsed["nhl-api"], "https://api-web.nhle.com/v1/standings/now"); !ok || m.ExtractMode() != "nhl_api_json" {
+	if m, ok := wave2dSportsTestResolveManifest(t, parsed["nhl-api"], "https://api-web.nhle.com/v1/standings/now"); !ok || m.route.DSLV2 == nil || m.ExtractMode() != "" {
 		t.Fatalf("nhl-api twin mismatch: ok=%v", ok)
 	}
 	if mode, ok := wave2dSportsTestMatchHTMLRoute(t, parsed["nhl-api"], "https://www.nhl.com/standings"); !ok || mode != "nhl_api_html" {
@@ -197,7 +197,7 @@ func TestWave2dSportsMiscManifestsParseAndRoutingGuards(t *testing.T) {
 	if m, ok := wave2dSportsTestResolveManifest(t, psl, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit"); !ok || m.FetchURL != "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/gviz/tq?tqx=out:csv" {
 		t.Fatalf("google sheets csv twin mismatch: ok=%v m=%+v", ok, m)
 	}
-	if m, ok := wave2dSportsTestResolveManifest(t, psl, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview"); !ok || m.RouteExtractTextMode() != "public_share_csv" {
+	if m, ok := wave2dSportsTestResolveManifest(t, psl, "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlview"); !ok || m.route.DSLV2 == nil || m.RouteExtractTextMode() != "" {
 		t.Fatalf("google sheets htmlview twin mismatch: ok=%v", ok)
 	}
 

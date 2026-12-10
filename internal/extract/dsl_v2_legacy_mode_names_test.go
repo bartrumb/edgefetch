@@ -280,6 +280,19 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"podcast_index_json", "commerce-social/podcast-index", []string{"default.json", "episodes-list.json", "podcast-page-twin.json"}, FormatWave3MediaLyricsJSONDoc},
 		{"cve_org_json", "developer/cve-org", []string{"default.json"}, FormatWave3SecurityIntelJSONDoc},
 		{"bosch_ebike_error_code_json", "developer/bosch-ebike-help", []string{"default.json"}, FormatBoschEbikeErrorCodeJSONDoc},
+		// DSL v2 batch 35: delimited CSV/RDB, Atom/SPL XML, and JSON twins (21 twin routes across 12 adapters).
+		{"ifixit_json", "developer/ifixit", []string{"default.json", "wiki-category.json"}, FormatWave3CyclingComponentsJSONDoc},
+		{"threads_api_json", "commerce-social/threads-api", []string{"default.json", "threads-list.json", "threads-post.json"}, FormatWave3SocialCreatorJSONDoc},
+		{"lemmy_json", "commerce-social/lemmy", []string{"api-community.json", "api-post.json", "comments-list.json", "community-view.json", "default.json"}, FormatWave3CommunityJSONDoc},
+		{"openstreetmap_json", "public-records/openstreetmap", []string{"default.json", "nominatim-reverse.json", "overpass-elements.json"}, FormatWave2cScienceJSONDoc},
+		{"weather_gov_json", "research-health/weather-gov", []string{"alerts-active.json", "alerts-empty.json", "default.json", "gridpoint-forecast.json", "station-observation.json"}, FormatWave2cScienceJSONDoc},
+		{"nhl_api_json", "commerce-social/nhl-api", []string{"club-stats.json", "default.json", "gamecenter-landing.json", "schedule-week.json"}, FormatWave2dSportsMiscJSONDoc},
+		{"shopify_storefront_graphql_json", "commerce-social/shopify-storefront-graphql", []string{"catalog-collection.json", "default.json"}, FormatRound2JSONDoc},
+		{"public_share_csv", "commerce-social/public-share-links", []string{"default.json", "gviz-csv-direct.json"}, textModeForTest(FormatWave2dSportsMiscTextDoc)},
+		{"usgs_water_rdb", "research-health/usgs-water", []string{"nwis-rdb-multi.json", "nwis-rdb-site.json"}, textModeForTest(FormatWave2cScienceTextDoc)},
+		{"fhfa_hpi_csv", "public-records/hud-fhfa", []string{"default.json", "fhfa-hpi-master-csv.json"}, textModeForTest(FormatWave2dLocalTextDoc)},
+		{"fpds_atom_xml", "public-records/fpds-sam-contract-awards", []string{"default.json", "multi-entry.json", "search-do-q.json", "search-do-s.json"}, textModeForTest(FormatWave2cMoneyTextDoc)},
+		{"dailymed_spl_xml", "research-health/dailymed", []string{"default.json", "spl-direct-xml.json"}, textModeForTest(FormatWave2cHealthTransportTextDoc)},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

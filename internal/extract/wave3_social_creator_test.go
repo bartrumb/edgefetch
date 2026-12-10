@@ -139,7 +139,7 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 
 	// #394 threads-api: graph.threads.net /v1.0/ (key) + threads.net/threads.com HTML
 	th := byID["threads-api"]
-	if tm, ok := wave3SocialResolveManifest(t, th, "https://graph.threads.net/v1.0/me?fields=id,username"); !ok || tm.AuthMode != "key" || tm.ExtractMode() != "threads_api_json" {
+	if tm, ok := wave3SocialResolveManifest(t, th, "https://graph.threads.net/v1.0/me?fields=id,username"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" || tm.AuthMode != "key" { // gitleaks:allow (auth-mode comparison, not a credential)
 		t.Fatalf("threads-api graph route failed: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave3SocialResolveManifest(t, th, "https://www.threads.net/@threads"); ok || tm != nil {

@@ -215,6 +215,10 @@ func FormatWave3CommunityJSONDoc(mode string, raw []byte, params map[string]stri
 		// DSL v2 batch 25: the three fediverse-pack twin routes inherit one shared pure-data dslV2 spec (P35).
 		return formatAdapterDSLV2CompanionJSONParams("fediverse-pack", payload, origURL, params)
 	}
+	if mode == "lemmy_json" {
+		// DSL v2 batch 35: all five lemmy v3 JSON twin routes inherit one shared pure-data dslV2 spec (P35).
+		return formatAdapterDSLV2CompanionJSONParams("lemmy", payload, origURL, params)
+	}
 	parsed, ok := decodeJSONWithNumbers(payload)
 	if !ok || parsed == nil {
 		return nil, false
@@ -226,8 +230,6 @@ func FormatWave3CommunityJSONDoc(mode string, raw []byte, params map[string]stri
 		doc, handled = wave3CommFormatRunSignupJSON(parsed, origURL)
 	case "bikereg_json":
 		doc, handled = wave3CommFormatBikeRegJSON(parsed, origURL)
-	case "lemmy_json":
-		doc, handled = wave3CommFormatLemmyJSON(parsed, origURL)
 	}
 	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
 		return nil, false
@@ -1456,191 +1458,7 @@ func wave3CommExtractSportsEventJSONLD(rawHTML, baseURL, extractorID, platform s
 	return nil
 }
 
-// ── #248 Lemmy JSON & HTML Extractors ─────────────────────────────────────────────────────────────
-
-func wave3CommFormatLemmyJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	m, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-	if m["error"] != nil {
-		return nil, false
-	}
-
-	// 1. Single post_view
-	if pv, ok := m["post_view"].(map[string]any); ok {
-		post, _ := pv["post"].(map[string]any)
-		if post == nil {
-			return nil, false
-		}
-		title := wave3CommPlain(post["name"], 260)
-		if title == "" {
-			return nil, false
-		}
-		body := strings.TrimSpace(jsonScalarToString(post["body"]))
-		postURL := SanitizeSchemaHTTPSURL(post["url"], origURL)
-		published := wave3CommNormalizeDate(wave3CommPlain(post["published"], 64))
-		author := ""
-		if cr, ok := pv["creator"].(map[string]any); ok {
-			author = wave3CommFirstNonEmpty(wave3CommPlain(cr["display_name"], 80), wave3CommPlain(cr["name"], 80))
-		}
-		commName := ""
-		if cm, ok := pv["community"].(map[string]any); ok {
-			commName = wave3CommPlain(cm["name"], 80)
-		}
-		bullets := []string{"- **Platform**: Lemmy"}
-		if commName != "" {
-			bullets = append(bullets, "- **Community**: `!"+commName+"`")
-		}
-		if author != "" {
-			bullets = append(bullets, "- **Author**: "+escapeDeclMarkdownBrackets(author))
-		}
-		if published != "" {
-			bullets = append(bullets, "- **Published**: "+published)
-		}
-		if counts, ok := pv["counts"].(map[string]any); ok {
-			score := wave3CommPlain(counts["score"], 20)
-			cmts := wave3CommPlain(counts["comments"], 20)
-			if score != "" || cmts != "" {
-				bullets = append(bullets, fmt.Sprintf("- **Engagement**: score %s, %s comments", wave3CommFirstNonEmpty(score, "0"), wave3CommFirstNonEmpty(cmts, "0")))
-			}
-		}
-		var links []string
-		if postURL != "" {
-			bullets = append(bullets, "- **External Link**: "+postURL)
-			links = append(links, postURL)
-		}
-		if origURL != "" {
-			bullets = append(bullets, "- **Source**: "+origURL)
-		}
-		var sections []string
-		if body != "" {
-			sections = append(sections, body)
-		}
-		rec := map[string]any{"title": title}
-		if commName != "" {
-			rec["community"] = commName
-		}
-		if author != "" {
-			rec["author"] = author
-		}
-		if published != "" {
-			rec["published"] = published
-		}
-		md := wave3CommRenderBulletsAndSections(title, bullets, sections)
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Author:        author,
-			PublishedTime: published,
-			Markdown:      md,
-			Links:         links,
-			Records:       []map[string]any{rec},
-		}, true
-	}
-
-	// 2. community_view
-	if cv, ok := m["community_view"].(map[string]any); ok {
-		comm, _ := cv["community"].(map[string]any)
-		if comm == nil {
-			return nil, false
-		}
-		cName := wave3CommPlain(comm["name"], 100)
-		cTitle := wave3CommFirstNonEmpty(wave3CommPlain(comm["title"], 200), cName)
-		if cTitle == "" {
-			return nil, false
-		}
-		desc := strings.TrimSpace(jsonScalarToString(comm["description"]))
-		bullets := []string{"- **Platform**: Lemmy Community"}
-		if cName != "" {
-			bullets = append(bullets, "- **Handle**: `!"+cName+"`")
-		}
-		if counts, ok := cv["counts"].(map[string]any); ok {
-			subs := wave3CommPlain(counts["subscribers"], 20)
-			posts := wave3CommPlain(counts["posts"], 20)
-			if subs != "" {
-				bullets = append(bullets, "- **Subscribers**: "+subs)
-			}
-			if posts != "" {
-				bullets = append(bullets, "- **Posts**: "+posts)
-			}
-		}
-		if origURL != "" {
-			bullets = append(bullets, "- **Source**: "+origURL)
-		}
-		var sections []string
-		if desc != "" {
-			sections = append(sections, desc)
-		}
-		md := wave3CommRenderBulletsAndSections(cTitle, bullets, sections)
-		return &DeclarativeFormattedDoc{
-			Title:    cTitle,
-			Markdown: md,
-			Records:  []map[string]any{{"name": cName, "title": cTitle}},
-		}, true
-	}
-
-	// 3. comments[] list
-	if rawCmts, ok := m["comments"].([]any); ok && len(rawCmts) > 0 {
-		var records []map[string]any
-		var cLines []string
-		postTitle := ""
-		for _, el := range rawCmts {
-			cmView, ok := el.(map[string]any)
-			if !ok {
-				continue
-			}
-			cObj, _ := cmView["comment"].(map[string]any)
-			if cObj == nil {
-				continue
-			}
-			if postTitle == "" {
-				if pObj, ok := cmView["post"].(map[string]any); ok {
-					postTitle = wave3CommPlain(pObj["name"], 200)
-				}
-			}
-			content := strings.TrimSpace(jsonScalarToString(cObj["content"]))
-			if content == "" {
-				continue
-			}
-			author := ""
-			if cr, ok := cmView["creator"].(map[string]any); ok {
-				author = wave3CommPlain(cr["name"], 80)
-			}
-			pub := wave3CommNormalizeDate(wave3CommPlain(cObj["published"], 64))
-			rec := map[string]any{"author": author, "content": content}
-			if pub != "" {
-				rec["published"] = pub
-			}
-			if len(records) < wave3CommMaxRecords {
-				records = append(records, rec)
-			}
-			cLines = append(cLines, fmt.Sprintf("### %s (%s)\n\n%s",
-				wave3CommFirstNonEmpty(escapeDeclMarkdownBrackets(author), "user"),
-				wave3CommFirstNonEmpty(pub, "-"),
-				content,
-			))
-			if len(cLines) >= wave3CommMaxRecords {
-				break
-			}
-		}
-		if len(records) == 0 {
-			return nil, false
-		}
-		title := wave3CommFirstNonEmpty(postTitle, "Lemmy Comments")
-		bullets := []string{"- **Platform**: Lemmy Comments"}
-		if origURL != "" {
-			bullets = append(bullets, "- **Source**: "+origURL)
-		}
-		md := wave3CommRenderBulletsAndSections(title, bullets, cLines)
-		return &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md,
-			Records:  records,
-		}, true
-	}
-
-	return nil, false
-}
+// ── #248 Lemmy HTML Extractor (`lemmy_json` migrated to pure-data dslV2 in batch 35) ──────────────
 
 func wave3CommExtractLemmyHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	lowerProbe := wave3CommLowerProbe(rawHTML, 180_000)

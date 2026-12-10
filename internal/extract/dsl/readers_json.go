@@ -19,6 +19,9 @@ type stage1Result struct {
 	varLinks     []string  // links from top-level `collectLinks` vars' HTML-to-Markdown conversion, in order
 	// fragOrderedKeys holds the source order of `kv` table and `dlKv` outputs of `source.json.htmlFragments`.
 	fragOrderedKeys map[string][]string
+	// delimitedInto and delimitedColOrder preserve CSV/TSV column order for `autoColumns.order: document` and `kvTable`.
+	delimitedInto     string
+	delimitedColOrder []string
 }
 
 // capJSONArraysAndCheckLimitsLinear verifies max nesting depth and (when maxKeys > 0) max object key count

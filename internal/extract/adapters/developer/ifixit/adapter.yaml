@@ -13,6 +13,247 @@ exampleUrls:
   - "https://www.ifixit.com/api/2.0/wikis/CATEGORY/Bicycle"
   - "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"
 
+# Was legacy/ifixit_json across /api/2.0/guides/{guideId} and /api/2.0/wikis/{ns}/{name...} (DSL v2 batch 35).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+        - all:
+            - { field: message, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+            - { field: guideid, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ], not: true }
+            - { field: wikiid, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ], not: true }
+  variants:
+    # 1. Repair Guide JSON (/api/2.0/guides/{guideId})
+    - when: { condition: { field: guideid, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] } }
+      extract:
+        defaults:
+          collections:
+            stepRows:
+              arrayPath: steps
+              scalarRows: true
+          vars:
+            empty: { template: "" }
+            guideId: { paths: [ guideid ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+            title: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+            subject: { paths: [ subject ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+            category: { paths: [ category ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+            difficulty: { paths: [ difficulty ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+            timeReq: { paths: [ time_required ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+            summary: { paths: [ summary ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1000 } ] }
+            introRaw: { paths: [ introduction_raw ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1600 } ] }
+            introRend: { paths: [ introduction_rendered ], pathTypes: [ string, number, bool ], steps: [ { op: stripTags }, { op: trim } ] }
+            intro: { coalesceVars: [ introRaw, introRend ] }
+            introDiff:
+              coalesceVars: [ intro ]
+              steps: [ { op: when, when: { op: equals, valueVar: summary, not: true } } ]
+            conclusion: { paths: [ conclusion_raw ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1000 } ] }
+            desc: { coalesceVars: [ summary, intro ], sliceMax: 260 }
+            canonUrl:
+              paths: [ url ]
+              pathTypes: [ string ]
+              steps:
+                - { op: resolveUrl }
+                - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+            toolUrls:
+              paths: [ tools ]
+              pathTypes: [ array ]
+              join: "\n"
+              eachVars:
+                isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+                u:
+                  paths: [ url ]
+                  pathTypes: [ string ]
+                  steps:
+                    - { op: when, when: { var: isObj, op: exists } }
+                    - { op: resolveUrl }
+                    - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+              each: { coalesceVars: [ u ] }
+            partUrls:
+              paths: [ parts ]
+              pathTypes: [ array ]
+              join: "\n"
+              eachVars:
+                isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+                u:
+                  paths: [ url ]
+                  pathTypes: [ string ]
+                  steps:
+                    - { op: when, when: { var: isObj, op: exists } }
+                    - { op: resolveUrl }
+                    - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+              each: { coalesceVars: [ u ] }
+            validStepMarks:
+              paths: [ stepRows ]
+              join: "\n"
+              eachVars:
+                st: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                lnRaw: { paths: [ "lines[*].text_raw" ], join: " ", steps: [ { op: plainField, maxChars: 600 } ] }
+                lnRend: { paths: [ "lines[*].text_rendered" ], join: " ", steps: [ { op: stripTags }, { op: trim } ] }
+              each:
+                template: "1"
+                whenAnyVars: [ st, lnRaw, lnRend ]
+            validStepCount:
+              coalesceVars: [ validStepMarks ]
+              steps: [ { op: split, sep: "\n" }, { op: count } ]
+            overflowTotal:
+              coalesceVars: [ validStepCount ]
+              steps: [ { op: when, when: { op: gt, num: 25 } } ]
+            overflowReturned: { template: "25", whenVars: [ overflowTotal ] }
+          emit:
+            titleTemplate: "{title}"
+            descriptionVar: desc
+            bullets:
+              - { label: Guide ID, template: "`{guideId}`" }
+              - { label: Category, template: "{category}", whenVar: category }
+              - { label: Subject, template: "{subject}", whenVar: subject }
+              - { label: Difficulty, template: "{difficulty}", whenVar: difficulty }
+              - { label: Time Required, template: "{timeReq}", whenVar: timeReq }
+              - { label: URL, template: "{canonUrl}", whenVar: canonUrl }
+            sections:
+              - { textVar: summary }
+              - { heading: Introduction, textVar: introDiff }
+              - heading: Tools
+                arrayPath: tools
+                listStyle: bullet
+                requireItemVar: nm
+                itemVars:
+                  t1: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  t2: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  t3: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  nm: { coalesceVars: [ t1, t2, t3 ] }
+                itemTemplate: "{nm}"
+              - heading: Parts
+                arrayPath: parts
+                listStyle: bullet
+                requireItemVar: nm
+                itemVars:
+                  p1: { paths: [ text ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  p2: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  p3: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  nm: { coalesceVars: [ p1, p2, p3 ] }
+                itemTemplate: "{nm}"
+              - heading: Steps
+                arrayPath: stepRows
+                limit: 25
+                listStyle: none
+                requireItemVar: hasStep
+                itemVars:
+                  stepTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  joined:
+                    paths: [ lines ]
+                    pathTypes: [ array ]
+                    join: " "
+                    eachVars:
+                      isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+                      rawT: { paths: [ text_raw ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 600 } ] }
+                      rendT: { paths: [ text_rendered ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: stripTags }, { op: trim } ] }
+                    each: { coalesceVars: [ rawT, rendT ] }
+                  hasStep: { coalesceVars: [ stepTitle, joined ] }
+                  titleSuffix: { template: ": {stepTitle}", whenVars: [ stepTitle ] }
+                  joinedSuffix: { template: " — {joined}", whenVars: [ joined ] }
+                itemTemplate: "{index1}. **Step {index1}{titleSuffix}**{joinedSuffix}"
+              - arrayPath: stepRows
+                limit: 25
+                limitAfterRequire: true
+                requireItemVar: hasStep
+                keepEmptyRecordFields: true
+                itemVars:
+                  stepTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  joined:
+                    paths: [ lines ]
+                    pathTypes: [ array ]
+                    join: " "
+                    eachVars:
+                      isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+                      rawT: { paths: [ text_raw ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 600 } ] }
+                      rendT: { paths: [ text_rendered ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: stripTags }, { op: trim } ] }
+                    each: { coalesceVars: [ rawT, rendT ] }
+                  hasStep: { coalesceVars: [ stepTitle, joined ] }
+                  recText: { coalesceVars: [ joined ], sliceMax: 400 }
+                itemBlockTemplate: "{empty}"
+                recordFields:
+                  guideId: "{guideId}"
+                  stepNumber: "{index1}"
+                  title: "{stepTitle}"
+                  text: "{recText}"
+                recordTypes:
+                  stepNumber: { type: int }
+              - { heading: Conclusion, textVar: conclusion }
+            linksVars: [ canonUrl, toolUrls, partUrls ]
+            keepEmptyRecordFields: true
+            recordFields:
+              guideId: "{guideId}"
+              title: "{title}"
+              difficulty: "{difficulty}"
+              time: "{timeReq}"
+        guard:
+          requireVars: [ title ]
+          fallbackUnlessVars: [ overflowTotal ]
+        emit:
+          pagination:
+            totalVar: overflowTotal
+            returnedVar: overflowReturned
+            cursorMode: offset
+        fallback:
+          guard:
+            requireVars: [ title ]
+
+    # 2. Wiki JSON (/api/2.0/wikis/{ns}/{name...})
+    - when: { condition: { field: wikiid, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] } }
+      extract:
+        guard:
+          requireVars: [ title, hasBody ]
+        vars:
+          wikiId: { paths: [ wikiid ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          ns: { paths: [ namespace ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          dispTitle: { paths: [ display_title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          rawTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+          title: { coalesceVars: [ dispTitle, rawTitle ] }
+          desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 800 } ] }
+          descMeta: { coalesceVars: [ desc ], sliceMax: 260 }
+          rendBody:
+            paths: [ contents_rendered ]
+            pathTypes: [ string, number, bool ]
+            format: html_to_md
+            steps: [ { op: trim } ]
+          rawBody: { paths: [ contents_raw ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          contentsMd: { coalesceVars: [ rendBody, rawBody ], markdownFormatted: true }
+          hasBody: { coalesceVars: [ contentsMd, desc ] }
+          ancestors:
+            paths: [ ancestors ]
+            pathTypes: [ array ]
+            join: " > "
+            each:
+              paths: [ _value ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: plainField, maxChars: 64 } ]
+          canonUrl:
+            paths: [ url ]
+            pathTypes: [ string ]
+            steps:
+              - { op: resolveUrl }
+              - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: descMeta
+          bullets:
+            - { label: Wiki ID, template: "`{wikiId}`" }
+            - { label: Namespace, template: "`{ns}`", whenVar: ns }
+            - { label: Ancestors, template: "{ancestors}", whenVar: ancestors }
+            - { label: URL, template: "{canonUrl}", whenVar: canonUrl }
+          sections:
+            - { textVar: desc }
+            - { textVar: contentsMd }
+          linksVars: [ canonUrl ]
+          keepEmptyRecordFields: true
+          recordFields:
+            wikiId: "{wikiId}"
+            namespace: "{ns}"
+            title: "{title}"
+
 routes:
   - match:
       hosts:
@@ -32,8 +273,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ifixit_json
-    justification: "Emits typed integer stepNumber records and 1-indexed numbered repair step lists across iFixit guide steps."
 
   - match:
       hosts:
@@ -58,8 +297,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/ifixit_json
-    justification: "Emits typed integer stepNumber records and 1-indexed numbered repair step lists across iFixit guide steps."
 
 htmlRoutes:
   - id: ifixit

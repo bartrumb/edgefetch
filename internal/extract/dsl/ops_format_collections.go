@@ -1643,6 +1643,8 @@ func EvalCount(raw any) int {
 		return minInt(len(tv), MaxCollectionItems)
 	case []map[string]any:
 		return minInt(len(tv), MaxCollectionItems)
+	case []string:
+		return minInt(len(tv), MaxCollectionItems)
 	default:
 		return 0
 	}

@@ -10,6 +10,129 @@ exampleUrls:
   - https://dailymed.nlm.nih.gov/dailymed/services/v2/spls.json?pagesize=2
   - https://dailymed.nlm.nih.gov/dailymed/services/v2/spls/0f3234b2-806e-4fab-99f5-b7d15177565b.xml
   - https://dailymed.nlm.nih.gov/dailymed/services/v2/drugnames.json?drug_name=lipitor&pagesize=2
+
+# P35 shared HL7 SPL XML spec across /dailymed/services/v2/spls/*.xml and /dailymed/drugInfo.cfm?setid= (DSL v2 batch 35).
+dsl: 2
+dslV2:
+  guard:
+    rejectNegativeShell: true
+    rejectWhen:
+      - { field: html, op: exists }
+    requireWhen:
+      - { field: document, op: exists }
+    requireVars: [ docTitle ]
+  source:
+    kind: xml
+    xml:
+      mode: tree
+      tree:
+        foldCase: true
+        mixedText:
+          title: ""
+          text: " "
+        select:
+          sections:
+            tags: [ section ]
+            maxItems: 100
+  collections:
+    nonEmptySections:
+      arrayPath: sections
+      filter:
+        any:
+          - { field: title, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          - { field: "title.#text", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          - { field: "title.0", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          - { field: "title.0.#text", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          - { field: text, op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          - { field: "text.#text", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          - { field: "text.0", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          - { field: "text.0.#text", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+      limit: 12
+  vars:
+    rawTitle:
+      paths: [ "document.title.#text", "document.title", "document.title[-1].#text", "document.title[-1]" ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: plainField, maxChars: 240 } ]
+    xmlSetId:
+      paths: [ "document.setid.@root", "document.setid[0].@root" ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: plainField, maxChars: 64 } ]
+    paramSetId:
+      template: "{setid}"
+      steps: [ { op: plainField, maxChars: 64 } ]
+    urlSetId:
+      queryParams: [ setid ]
+      steps: [ { op: plainField, maxChars: 64 } ]
+    setId: { coalesceVars: [ xmlSetId, paramSetId, urlSetId ] }
+    setIdQuery: { coalesceVars: [ setId ], steps: [ { op: urlEncode, mode: query } ] }
+    drugInfoLink: { template: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid={setIdQuery}", whenVars: [ setId ] }
+    fallbackTitle: { template: "DailyMed SPL {setId}", whenVars: [ setId ] }
+    docTitle: { coalesceVars: [ rawTitle, fallbackTitle ] }
+    author:
+      paths:
+        - "document.author.assignedentity.representedorganization.name.#text"
+        - "document.author.assignedentity.representedorganization.name"
+        - "document.author[0].assignedentity.representedorganization.name.#text"
+        - "document.author[0].assignedentity.representedorganization.name"
+        - "document.author.assignedentity.assignedperson.name.#text"
+        - "document.author.assignedentity.assignedperson.name"
+        - "document.author.name.#text"
+        - "document.author.name"
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: plainField, maxChars: 160 } ]
+    effectiveDate:
+      paths: [ "document.effectivetime.@value", "document.effectivetime[0].@value" ]
+      pathTypes: [ string, number, bool ]
+      steps:
+        - { op: plainField, maxChars: 64 }
+        - op: formatDate
+          date:
+            inputLayouts: [ "20060102", "20060102150405", "2006-01-02", "1/2/2006", "01/02/2006", "Jan 2, 2006", "Jan 02, 2006", "January 2, 2006" ]
+            output: isoDate
+            onInvalid: empty
+    versionNum:
+      paths: [ "document.versionnumber.@value", "document.versionnumber[0].@value" ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: plainField, maxChars: 32 } ]
+    one: { literal: "1" }
+  emit:
+    titleTemplate: "{docTitle}"
+    authorVar: author
+    publishedTimeVar: effectiveDate
+    bullets:
+      - { label: Set ID, template: "`{setId}`", whenVar: setId }
+      - { label: Labeler, template: "{author}", whenVar: author }
+      - { label: Effective Date, template: "{effectiveDate}", whenVar: effectiveDate }
+      - { label: Version, template: "{versionNum}", whenVar: versionNum }
+    sections:
+      - subsectionsArrayPath: nonEmptySections
+        limit: 12
+        requireItemVar: secBody
+        subsectionHeadingTemplate: "{secHeading}"
+        subsectionBodyVar: secBody
+        itemVars:
+          secTitleRaw:
+            paths: [ "title.#text", title, "title[0].#text", "title[0]" ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 160 } ]
+          secHeading: { coalesceVars: [ secTitleRaw ], default: "Label Section" }
+          secBody:
+            paths: [ "text.#text", text, "text[0].#text", "text[0]" ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 1200 } ]
+    linksVars: [ drugInfoLink ]
+    recordFields:
+      source: dailymed
+      title: "{docTitle}"
+      setid: "{setId}"
+      labeler: "{author}"
+      effectiveDate: "{effectiveDate}"
+      version: "{versionNum}"
+    pagination:
+      totalVar: one
+      returnedVar: one
+      defaultTotal: 1
+
 routes:
   - match:
       pathPrefix: /dailymed/services/v2/spls/
@@ -19,8 +142,6 @@ routes:
       kind: text
       accept: text/html
       maxBytes: 4194304
-    uses: legacy/dailymed_spl_xml
-    justification: "Held on Go: multi-route DailyMed SPL XML + drug-label JSON/HTML formatter with unfixtured secondary routes."
   - match:
       pathEquals:
         - /dailymed/services/v2/spls.json
@@ -106,8 +227,6 @@ routes:
       kind: text
       accept: text/html
       maxBytes: 4194304
-    uses: legacy/dailymed_spl_xml
-    justification: "Held on Go: multi-route DailyMed SPL XML + drug-label JSON/HTML formatter with unfixtured secondary routes."
 htmlRoutes:
   - id: dailymed
     match:

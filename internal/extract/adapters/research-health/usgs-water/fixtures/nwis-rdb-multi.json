@@ -1,0 +1,19 @@
+{
+  "adapterId": "usgs-water",
+  "mode": "twin",
+  "inputUrl": "https://waterservices.usgs.gov/nwis/iv/?format=rdb&sites=01646500",
+  "expectedFetchUrl": "https://waterservices.usgs.gov/nwis/iv/?format=rdb&sites=01646500",
+  "mockPayload": "# Instantaneous values\nagency_cd\tsite_no\tdatetime\ttz_cd\t69928_00060\t69928_00060_cd\t69929_00065\n5s\t15s\t20d\t6s\t14n\t10s\t14n\nUSGS\t01646500\t2026-11-30 12:00\tEST\t4820\tP\t3.41\nUSGS\t01646500\t2026-11-30 12:15\tEST\t4850\tP\t3.43",
+  "expectTitleIncludes": "USGS Water RDB Table",
+  "expectMarkdownIncludes": [
+    "4820",
+    "4850",
+    "Rows"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "empty-rdb",
+      "payload": "# only comments\n# no data\n"
+    }
+  ]
+}

@@ -77,5 +77,73 @@
     "fixture": "html-page.json",
     "case": "negative:maintenance",
     "ok": false
+  },
+  {
+    "fixture": "nominatim-reverse.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Yosemite Valley",
+      "markdown": "# Yosemite Valley\n\n## Place Details\n\n| OSM ID | Name / Display | Category / Type | Coordinates |\n| --- | --- | --- | --- |\n| relation/1643367 | Yosemite Valley, Mariposa County, California, United States | boundary/protected_area | 37.7456, -119.5936 |",
+      "records": [
+        {
+          "category": "boundary",
+          "displayName": "Yosemite Valley, Mariposa County, California, United States",
+          "lat": 37.7455701,
+          "lon": -119.5936038,
+          "name": "Yosemite Valley",
+          "osmId": "1643367",
+          "osmType": "relation",
+          "placeId": "334292117",
+          "source": "openstreetmap",
+          "type": "protected_area"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "nominatim-reverse.json",
+    "case": "negative:reverse-error",
+    "ok": false
+  },
+  {
+    "fixture": "overpass-elements.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "OpenStreetMap Overpass Elements",
+      "markdown": "# OpenStreetMap Overpass Elements\n\n- **Returned**: 2 of 2 elements\n\n## Elements\n\n| OSM | Name | Coordinates | Tags |\n| --- | --- | --- | --- |\n| node/358777768 | Yosemite Valley View | 37.7456, -119.5936 | access=yes; ele=1209; name=Yosemite Valley View; natural=valley; tourism=viewpoint |\n| way/5013364 | Tour Eiffel | 48.8584, 2.2945 | building=yes; name=Tour Eiffel |",
+      "records": [
+        {
+          "lat": 37.74557,
+          "lon": -119.5936,
+          "name": "Yosemite Valley View",
+          "osmId": "358777768",
+          "osmType": "node",
+          "source": "openstreetmap",
+          "tags": "access=yes; ele=1209; name=Yosemite Valley View; natural=valley; tourism=viewpoint"
+        },
+        {
+          "lat": 48.85837,
+          "lon": 2.29448,
+          "name": "Tour Eiffel",
+          "osmId": "5013364",
+          "osmType": "way",
+          "source": "openstreetmap",
+          "tags": "building=yes; name=Tour Eiffel"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "overpass-elements.json",
+    "case": "negative:empty-elements",
+    "ok": false
   }
 ]

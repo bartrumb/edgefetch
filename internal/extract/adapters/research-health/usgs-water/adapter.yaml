@@ -121,8 +121,69 @@ routes:
       kind: text
       accept: text/plain
       maxBytes: 2097152
-    uses: legacy/usgs_water_rdb
-    justification: "Held on Go: parses custom USGS tab-delimited RDB (# comment header + 5s/15d format descriptor row) alongside IV JSON."
+    # Was legacy/usgs_water_rdb (DSL v2 batch 35): tab-delimited RDB with `#` comments and 5s/15s format descriptor row.
+    dslV2:
+      guard:
+        rejectNegativeShell: true
+        rejectAnyProbe: [ "the request could not be satisfied", "<!doctype", "<html" ]
+        rejectWhen:
+          - { field: "headers.0", op: matches, value: '^(?:<|\{|\[)' }
+          - { field: rowCount, op: lte, num: 0 }
+        requireVars: [ validSpec ]
+      source:
+        kind: delimited
+        delimited:
+          sep: "\t"
+          comment: "#"
+          header: true
+          minColumns: 2
+          skipRows: 1
+          maxRows: 25
+      vars:
+        validSpec:
+          paths: [ "skippedRows.0" ]
+          steps:
+            - { op: trim }
+            - { op: when, when: { op: matches, value: '^[0-9]+[sdnf](?:\s+[0-9]+[sdnf])*$' } }
+        isSingleRow:
+          paths: [ rowCount ]
+          steps: [ { op: when, when: { op: equals, value: "1" } } ]
+        stationNm:
+          paths: [ "rows.0.station_nm" ]
+          steps:
+            - { op: when, when: { var: isSingleRow, op: exists } }
+            - { op: plainField, maxChars: 160 }
+        siteNo:
+          paths: [ "rows.0.site_no" ]
+          steps:
+            - { op: when, when: { var: stationNm, op: exists } }
+            - { op: plainField, maxChars: 160 }
+        titleWithSite: { template: "{stationNm} (USGS {siteNo})", whenVars: [ stationNm, siteNo ] }
+        defaultTitle: { literal: "USGS Water RDB Table" }
+        docTitle: { coalesceVars: [ titleWithSite, stationNm, defaultTitle ] }
+      emit:
+        titleTemplate: "{docTitle}"
+        bullets:
+          - { label: Rows, template: "{_returned} of {_total}" }
+        sections:
+          - heading: RDB Records
+            arrayPath: rows
+            limit: 25
+            failIfEmptyRows: true
+            autoColumns:
+              from: firstRowKeys
+              order: document
+              maxCols: 6
+              headerMaxChars: 64
+              cellMaxChars: 160
+              records:
+                keys: row
+                maxChars: 160
+            recordFields:
+              source: usgs-water-rdb
+        pagination:
+          totalPath: matchedRows
+          cursorMode: offset
   - match:
       hosts:
         - waterservices.usgs.gov

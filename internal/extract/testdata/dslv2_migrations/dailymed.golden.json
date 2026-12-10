@@ -76,6 +76,38 @@
     }
   },
   {
+    "fixture": "spl-direct-xml.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Metformin Hydrochloride Extended-Release Tablets",
+      "author": "Example Pharma Inc.",
+      "publishedTime": "2026-05-15",
+      "markdown": "# Metformin Hydrochloride Extended-Release Tablets\n\n- **Set ID**: `11223344-5566-7788-99aa-bbccddeeff00`\n- **Labeler**: Example Pharma Inc.\n- **Effective Date**: 2026-05-15\n- **Version**: 4\n\n## BOXED WARNING\n\nLactic acidosis is a rare, serious metabolic complication. Monitor renal function regularly.\n\n## Label Section\n\nSection with fallback heading.",
+      "links": [
+        "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=11223344-5566-7788-99aa-bbccddeeff00"
+      ],
+      "records": [
+        {
+          "effectiveDate": "2026-05-15",
+          "labeler": "Example Pharma Inc.",
+          "setid": "11223344-5566-7788-99aa-bbccddeeff00",
+          "source": "dailymed",
+          "title": "Metformin Hydrochloride Extended-Release Tablets",
+          "version": "4"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "spl-direct-xml.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
     "fixture": "spls-list.json",
     "case": "positive",
     "ok": true,

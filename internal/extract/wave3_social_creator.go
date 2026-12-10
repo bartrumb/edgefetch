@@ -308,7 +308,7 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 	if len(trimmed) == 0 || trimmed[0] != '{' {
 		return nil, false
 	}
-	// DSL v2 batches 31 & 33: these five social/creator twin modes run their adapters' pure-data dslV2 specs; keep the
+	// DSL v2 batches 31, 33 & 35: these six social/creator twin modes run their adapters' pure-data dslV2 specs; keep the
 	// legacy mode names compiled in so signed packs and older manifests that say `uses: legacy/<mode>` keep validating.
 	switch mode {
 	case "youtube_data_api_json":
@@ -321,6 +321,8 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 		return formatAdapterDSLV2CompanionJSON("farcaster-hub", trimmed, origURL)
 	case "product_hunt_json":
 		return formatAdapterDSLV2CompanionJSON("product-hunt", trimmed, origURL)
+	case "threads_api_json":
+		return formatAdapterDSLV2CompanionJSON("threads-api", trimmed, origURL)
 	}
 	parsed, ok := decodeJSONWithNumbers(trimmed)
 	if !ok || parsed == nil {
@@ -334,8 +336,6 @@ func FormatWave3SocialCreatorJSONDoc(mode string, raw []byte, params map[string]
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "threads_api_json":
-		doc, handled = wave3SocialFormatThreadsJSON(obj, origURL)
 	case "nostr_relay_json":
 		doc, handled = wave3SocialFormatNostrJSON(obj, origURL)
 	}
@@ -546,177 +546,7 @@ func wave3SocialExtractBalancedJSON(src string, startIdx int) (string, int, bool
 	return "", -1, false
 }
 
-// ── #394 Threads API & HTML (`threads_api_json` / `threads_html`) ────────────────────────────────
-
-func wave3SocialFormatThreadsJSON(obj map[string]any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	// List endpoint (/v1.0/me/threads, /replies, /conversation, /keyword_search)
-	if dataArr, ok := obj["data"].([]any); ok {
-		if len(dataArr) == 0 {
-			return nil, false
-		}
-		var recs []map[string]any
-		var rows [][]string
-		var links []string
-		seenLinks := make(map[string]bool)
-
-		for _, rawItem := range dataArr {
-			if len(recs) >= wave3SocialMaxRecords {
-				break
-			}
-			it, ok := rawItem.(map[string]any)
-			if !ok {
-				continue
-			}
-			id := wave3SocialPlain(it["id"], 64)
-			user := wave3SocialPlain(it["username"], 80)
-			text := wave3SocialSanitizeUntrustedContent(jsonScalarToString(it["text"]), 600)
-			mType := wave3SocialPlain(it["media_type"], 40)
-			ts := wave3SocialPlain(it["timestamp"], 48)
-			perm := SanitizeSchemaHTTPSURL(jsonScalarToString(it["permalink"]), origURL)
-			if id == "" && text == "" && user == "" {
-				continue
-			}
-			rec := map[string]any{}
-			if id != "" {
-				rec["id"] = id
-			}
-			if user != "" {
-				rec["username"] = user
-			}
-			if text != "" {
-				rec["text"] = text
-			}
-			if mType != "" {
-				rec["mediaType"] = mType
-			}
-			if ts != "" {
-				rec["timestamp"] = ts
-			}
-			if perm != "" {
-				rec["url"] = perm
-				wave3SocialAddLink(&links, seenLinks, perm, origURL)
-			}
-			recs = append(recs, rec)
-			rows = append(rows, []string{
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(user), escapeDeclMarkdownBrackets(id), "-"),
-				wave3SocialFirstNonEmpty(wave3SocialTableCell(text, 160), "-"),
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(mType), "-"),
-				wave3SocialFirstNonEmpty(escapeDeclMarkdownBrackets(ts), "-"),
-			})
-		}
-		if len(recs) == 0 {
-			return nil, false
-		}
-		nextCur := ""
-		if paging, ok := obj["paging"].(map[string]any); ok {
-			if cursors, ok := paging["cursors"].(map[string]any); ok {
-				nextCur = wave3SocialPlain(cursors["after"], 160)
-			}
-		}
-		title := "Threads Posts"
-		md := "# " + title + "\n\n" + formatDeclarativeGFMTable([]string{"Author", "Text", "Media Type", "Timestamp"}, rows)
-		return &DeclarativeFormattedDoc{
-			Title:      title,
-			Markdown:   md,
-			Links:      links,
-			Records:    recs,
-			NextCursor: nextCur,
-		}, true
-	}
-
-	// Single profile or thread object
-	id := wave3SocialPlain(obj["id"], 64)
-	username := wave3SocialPlain(obj["username"], 80)
-	name := wave3SocialPlain(obj["name"], 120)
-	bio := wave3SocialSanitizeUntrustedContent(jsonScalarToString(obj["threads_biography"]), 1000)
-	text := wave3SocialSanitizeUntrustedContent(jsonScalarToString(obj["text"]), 2000)
-	mType := wave3SocialPlain(obj["media_type"], 40)
-	ts := wave3SocialPlain(obj["timestamp"], 48)
-	perm := SanitizeSchemaHTTPSURL(jsonScalarToString(obj["permalink"]), origURL)
-	shortcode := wave3SocialPlain(obj["shortcode"], 48)
-
-	if id == "" && username == "" && text == "" && bio == "" {
-		return nil, false
-	}
-
-	var links []string
-	seenLinks := make(map[string]bool)
-	if perm != "" {
-		wave3SocialAddLink(&links, seenLinks, perm, origURL)
-	}
-	if mediaURL := SanitizeSchemaHTTPSURL(jsonScalarToString(obj["media_url"]), origURL); mediaURL != "" {
-		wave3SocialAddLink(&links, seenLinks, mediaURL, origURL)
-	}
-
-	var title string
-	if text != "" {
-		if username != "" {
-			title = "@" + username + " on Threads"
-		} else {
-			title = sliceRunesMax(text, 90)
-		}
-	} else {
-		title = wave3SocialFirstNonEmpty(name, "@"+username, "Threads Profile "+id)
-	}
-
-	var bullets []string
-	rec := map[string]any{}
-	if id != "" {
-		bullets = append(bullets, "- **ID**: "+escapeDeclMarkdownBrackets(id))
-		rec["id"] = id
-	}
-	if username != "" {
-		bullets = append(bullets, "- **Username**: @"+escapeDeclMarkdownBrackets(username))
-		rec["username"] = username
-	}
-	if name != "" {
-		bullets = append(bullets, "- **Name**: "+escapeDeclMarkdownBrackets(name))
-		rec["name"] = name
-	}
-	if mType != "" {
-		bullets = append(bullets, "- **Media Type**: "+escapeDeclMarkdownBrackets(mType))
-		rec["mediaType"] = mType
-	}
-	if shortcode != "" {
-		bullets = append(bullets, "- **Shortcode**: "+escapeDeclMarkdownBrackets(shortcode))
-		rec["shortcode"] = shortcode
-	}
-	if ts != "" {
-		bullets = append(bullets, "- **Timestamp**: "+escapeDeclMarkdownBrackets(ts))
-		rec["timestamp"] = ts
-	}
-	if perm != "" {
-		bullets = append(bullets, "- **Permalink**: "+escapeDeclMarkdownBrackets(perm))
-		rec["url"] = perm
-	}
-	if bio != "" {
-		rec["biography"] = bio
-	}
-	if text != "" {
-		rec["text"] = text
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	if text != "" {
-		blocks = append(blocks, "## Post\n\n"+escapeDeclPlainTextPreservingNewlines(text))
-	}
-	if bio != "" {
-		blocks = append(blocks, "## Biography\n\n"+escapeDeclPlainTextPreservingNewlines(bio))
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   sliceRunesMax(wave3SocialFirstNonEmpty(text, bio), 260),
-		Author:        wave3SocialFirstNonEmpty(name, username),
-		PublishedTime: ts,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-	}, true
-}
+// ── #394 Threads HTML (`threads_html`; `threads_api_json` migrated to pure-data dslV2 in batch 35) ──
 
 func wave3SocialExtractThreadsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	ldObjs := extractJSONLDObjectsDeclHTML(rawHTML, 16)

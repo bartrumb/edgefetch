@@ -1,0 +1,79 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bicycle Chain Replacement",
+      "description": "Replace a worn bicycle chain using a chain tool and master link pliers.",
+      "markdown": "# Bicycle Chain Replacement\n\n- **Guide ID**: `41537`\n- **Category**: Bicycle\n- **Subject**: Bicycle Chain\n- **Difficulty**: Moderate\n- **Time Required**: 15 - 30 minutes\n- **URL**: https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537\n\nReplace a worn bicycle chain using a chain tool and master link pliers.\n\n## Tools\n\n- Chain Tool\n- Master Link Pliers\n\n## Parts\n\n- 11-Speed Bicycle Chain\n\n## Steps\n\n1. **Step 1: Remove Old Chain** — Shift onto the smallest cog and open the quick link with master link pliers.\n2. **Step 2: Size and Install New Chain** — Match link count to the old chain and thread through the derailleur cage.",
+      "links": [
+        "https://www.ifixit.com/Guide/Bicycle+Chain+Replacement/41537"
+      ],
+      "records": [
+        {
+          "guideId": "41537",
+          "stepNumber": 1,
+          "text": "Shift onto the smallest cog and open the quick link with master link pliers.",
+          "title": "Remove Old Chain"
+        },
+        {
+          "guideId": "41537",
+          "stepNumber": 2,
+          "text": "Match link count to the old chain and thread through the derailleur cage.",
+          "title": "Size and Install New Chain"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "wiki-category.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bicycle Repair",
+      "description": "Maintenance and repair guides for road, mountain, and commuter bicycles.",
+      "markdown": "# Bicycle Repair\n\n- **Wiki ID**: `1024`\n- **Namespace**: `CATEGORY`\n- **Ancestors**: Vehicle \u003e Human Powered\n- **URL**: https://www.ifixit.com/Device/Bicycle\n\nMaintenance and repair guides for road, mountain, and commuter bicycles.\n\nBicycles use roller chains, derailleur drivetrains, and rim or disc brakes.",
+      "links": [
+        "https://www.ifixit.com/Device/Bicycle"
+      ],
+      "records": [
+        {
+          "namespace": "CATEGORY",
+          "title": "Bicycle Repair",
+          "wikiId": "1024"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "wiki-category.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "wiki-category.json",
+    "case": "negative:maintenance",
+    "ok": false
+  }
+]

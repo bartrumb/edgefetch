@@ -47,6 +47,84 @@
     "ok": false
   },
   {
+    "fixture": "nwis-rdb-multi.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "USGS Water RDB Table",
+      "markdown": "# USGS Water RDB Table\n\n- **Rows**: 2 of 2\n\n## RDB Records\n\n| agency_cd | site_no | datetime | tz_cd | 69928_00060 | 69928_00060_cd |\n| --- | --- | --- | --- | --- | --- |\n| USGS | 01646500 | 2026-11-30 12:00 | EST | 4820 | P |\n| USGS | 01646500 | 2026-11-30 12:15 | EST | 4850 | P |",
+      "records": [
+        {
+          "69928_00060": "4820",
+          "69928_00060_cd": "P",
+          "69929_00065": "3.41",
+          "agency_cd": "USGS",
+          "datetime": "2026-11-30 12:00",
+          "site_no": "01646500",
+          "source": "usgs-water-rdb",
+          "tz_cd": "EST"
+        },
+        {
+          "69928_00060": "4850",
+          "69928_00060_cd": "P",
+          "69929_00065": "3.43",
+          "agency_cd": "USGS",
+          "datetime": "2026-11-30 12:15",
+          "site_no": "01646500",
+          "source": "usgs-water-rdb",
+          "tz_cd": "EST"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "nwis-rdb-multi.json",
+    "case": "negative:empty-rdb",
+    "ok": false
+  },
+  {
+    "fixture": "nwis-rdb-site.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "POTOMAC RIVER NEAR WASH, DC LITTLE FALLS PUMP STA (USGS 01646500)",
+      "markdown": "# POTOMAC RIVER NEAR WASH, DC LITTLE FALLS PUMP STA (USGS 01646500)\n\n- **Rows**: 1 of 1\n\n## RDB Records\n\n| agency_cd | site_no | station_nm | site_tp_cd | dec_lat_va | dec_long_va |\n| --- | --- | --- | --- | --- | --- |\n| USGS | 01646500 | POTOMAC RIVER NEAR WASH, DC LITTLE FALLS PUMP STA | ST | 38.94977778 | -77.12763889 |",
+      "records": [
+        {
+          "agency_cd": "USGS",
+          "alt_va": "37.20",
+          "dec_lat_va": "38.94977778",
+          "dec_long_va": "-77.12763889",
+          "site_no": "01646500",
+          "site_tp_cd": "ST",
+          "source": "usgs-water-rdb",
+          "station_nm": "POTOMAC RIVER NEAR WASH, DC LITTLE FALLS PUMP STA"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "nwis-rdb-site.json",
+    "case": "negative:http-404-html",
+    "ok": false
+  },
+  {
+    "fixture": "nwis-rdb-site.json",
+    "case": "negative:missing-rdb-spec-row",
+    "ok": false
+  },
+  {
+    "fixture": "nwis-rdb-site.json",
+    "case": "negative:header-and-spec-only",
+    "ok": false
+  },
+  {
     "fixture": "nwis-site-multi.json",
     "case": "positive",
     "ok": true,

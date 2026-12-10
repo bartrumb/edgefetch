@@ -150,8 +150,25 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 			_, _ = cr.Read()
 		}
 	} else if hasHeader {
-		hdrRec, err := cr.Read()
-		if err != nil || len(hdrRec) < ds.MinColumns {
+		var hdrRec []string
+		for scannedHdr := 0; scannedHdr < MaxDelimitedScanRows; scannedHdr++ {
+			cand, err := cr.Read()
+			if err != nil {
+				return nil, false
+			}
+			nonEmpty := false
+			for _, cell := range cand {
+				if strings.TrimSpace(cell) != "" {
+					nonEmpty = true
+					break
+				}
+			}
+			if nonEmpty {
+				hdrRec = cand
+				break
+			}
+		}
+		if hdrRec == nil || len(hdrRec) < ds.MinColumns {
 			return nil, false
 		}
 		colCap := minInt(len(hdrRec), MaxDelimitedCols)
@@ -170,15 +187,31 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 	if !delimitedHeadersSatisfy(headers, ds.RequireHeaders, ds.RequireAnyHeaders) {
 		return nil, false
 	}
-	for i := 0; i < ds.SkipRows && i < MaxDelimitedSkipRows; i++ {
-		if _, err := cr.Read(); err != nil {
+	var skippedRows []any
+	for len(skippedRows) < ds.SkipRows && len(skippedRows) < MaxDelimitedSkipRows {
+		skRec, err := cr.Read()
+		if err != nil {
 			break
 		}
+		skCap := minInt(len(skRec), MaxDelimitedCols)
+		nonEmpty := false
+		parts := make([]string, skCap)
+		for j := 0; j < skCap; j++ {
+			parts[j] = strings.TrimSpace(skRec[j])
+			if parts[j] != "" {
+				nonEmpty = true
+			}
+		}
+		if !nonEmpty {
+			continue
+		}
+		skippedRows = append(skippedRows, strings.Join(parts, string(sepRune)))
 	}
 
 	rows := make([]any, 0, 32)
 	matched := 0
 	scanTruncated := false
+	maxColCap := len(headers)
 	for scanned := 0; ; scanned++ {
 		if scanned >= MaxDelimitedScanRows {
 			scanTruncated = true
@@ -196,6 +229,9 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 			return nil, false
 		}
 		colCap := minInt(len(rec), MaxDelimitedCols)
+		if colCap > maxColCap {
+			maxColCap = colCap
+		}
 		hasNonEmpty := false
 		rowMap := make(map[string]any, colCap)
 		for i := 0; i < colCap; i++ {
@@ -234,16 +270,35 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 	for i, h := range headers {
 		hdrAny[i] = h
 	}
+	colOrder := make([]string, 0, maxColCap)
+	seenCol := make(map[string]bool, maxColCap)
+	for i := 0; i < maxColCap; i++ {
+		key := ""
+		if i < len(headers) && headers[i] != "" {
+			key = headers[i]
+		} else {
+			key = "col" + strconv.Itoa(i)
+		}
+		if !seenCol[key] {
+			seenCol[key] = true
+			colOrder = append(colOrder, key)
+		}
+	}
 	rootObj := map[string]any{
 		into:              rows,
 		"headers":         hdrAny,
+		"skippedRows":     skippedRows,
 		"rowCount":        len(rows),
 		"matchedRows":     matched,
 		"partialLastLine": partialLastLine,
 		"scanTruncated":   scanTruncated,
 		"bodyBytes":       len(input.Body),
 	}
-	return &stage1Result{rootObj: rootObj}, true
+	return &stage1Result{
+		rootObj:           rootObj,
+		delimitedInto:     into,
+		delimitedColOrder: colOrder,
+	}, true
 }
 
 func delimitedHeadersSatisfy(headers, all, anyOf []string) bool {

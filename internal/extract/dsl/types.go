@@ -631,6 +631,9 @@ type VarSpec struct {
 	// holds the compile-time rules and bounds.
 	Each   *VarSpec    `json:"each,omitempty"`
 	Dedupe *EachDedupe `json:"dedupe,omitempty"`
+	// EachEntries (DSL v2 batch 35) iterates sorted key/value entries of a selected object map (`{"_key": k, "_value": v}`)
+	// instead of treating the object as a single-element list. Requires `Each`.
+	EachEntries bool `json:"eachEntries,omitempty"`
 	// EachVars (PRIMITIVES-RFC P28) declares element-local vars for `Each`: inside one element, a name resolves
 	// to its EachVars entry (evaluated lazily against the element, memoized per element) before the element's own
 	// keys and the outer vars. At most MaxEachVars entries; an entry cannot itself use `each`, `eachVars` or
@@ -1109,12 +1112,15 @@ type SectionSpec struct {
 	RowNumberVar string `json:"rowNumberVar,omitempty"`
 
 	// Row variables & output formats:
-	ItemVars              map[string]VarSpec        `json:"itemVars,omitempty"`
-	RequireItemVar        string                    `json:"requireItemVar,omitempty"`
-	Columns               []TableColumnSpec         `json:"columns,omitempty"`
-	AutoColumns           *AutoColumnsSpec          `json:"autoColumns,omitempty"`    // P7: data-driven columns (auto_columns.go)
-	TableSeparator        string                    `json:"tableSeparator,omitempty"` // "" (default `| --- |`) | "compact" (`|---|`)
-	ItemTemplate          string                    `json:"itemTemplate,omitempty"`
+	ItemVars       map[string]VarSpec `json:"itemVars,omitempty"`
+	RequireItemVar string             `json:"requireItemVar,omitempty"`
+	Columns        []TableColumnSpec  `json:"columns,omitempty"`
+	AutoColumns    *AutoColumnsSpec   `json:"autoColumns,omitempty"`    // P7: data-driven columns (auto_columns.go)
+	TableSeparator string             `json:"tableSeparator,omitempty"` // "" (default `| --- |`) | "compact" (`|---|`)
+	ItemTemplate   string             `json:"itemTemplate,omitempty"`
+	// ListStyle (DSL v2 batch 35) sets the item marker and CommonMark heading blank line for `itemTemplate`:
+	// "" (legacy "- " without heading blank line) | "bullet" ("- ") | "ordered" ("1. ", "2. ", ...) | "none" (no marker).
+	ListStyle             string                    `json:"listStyle,omitempty"`
 	ItemBlockTemplate     string                    `json:"itemBlockTemplate,omitempty"`
 	IndentField           string                    `json:"indentField,omitempty"`
 	IndentOffset          int                       `json:"indentOffset,omitempty"`

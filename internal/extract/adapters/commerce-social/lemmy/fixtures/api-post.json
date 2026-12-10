@@ -1,0 +1,20 @@
+{
+  "adapterId": "lemmy",
+  "mode": "twin",
+  "inputUrl": "https://lemmy.world/api/v3/post?id=54926010",
+  "expectedFetchUrl": "https://lemmy.world/api/v3/post?id=54926010",
+  "mockPayload": "{\"post_view\":{\"post\":{\"id\":54926010,\"name\":\"Rust & Go WASM Benchmarks\",\"url\":\"https://example.org/wasm-bench\",\"body\":\"First paragraph of post.\\n\\nSecond paragraph with details.\",\"published\":\"2026-11-28T10:15:00Z\"},\"creator\":{\"name\":\"alice_dev\",\"display_name\":\"Alice [Maintainer]\"},\"community\":{\"name\":\"programming\"},\"counts\":{\"score\":88,\"comments\":14}}}",
+  "expectTitleIncludes": "Rust & Go WASM Benchmarks",
+  "expectMarkdownIncludes": [
+    "!programming",
+    "score 88, 14 comments",
+    "Second paragraph"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"error\":\"couldnt_find_post\"}"
+    }
+  ]
+}

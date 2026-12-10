@@ -1,0 +1,87 @@
+[
+  {
+    "fixture": "catalog-collection.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Best Sellers — Storefront Catalog",
+      "markdown": "# Best Sellers — Storefront Catalog\n\n- **Store**: `henryrose.com`\n\n| Product | Vendor | Price | Handle |\n| --- | --- | --- | --- |\n| [Windows Down Eau de Parfum](https://henryrose.com/products/windows-down) | Henry Rose | 120.00 USD | windows-down |\n| [Jake's House](https://henryrose.com/products/jakes-house) | Henry Rose | 120.00 USD | jakes-house |",
+      "links": [
+        "https://henryrose.com/products/windows-down",
+        "https://henryrose.com/products/jakes-house"
+      ],
+      "records": [
+        {
+          "handle": "windows-down",
+          "price": "120.00 USD",
+          "title": "Windows Down Eau de Parfum",
+          "url": "https://henryrose.com/products/windows-down",
+          "vendor": "Henry Rose"
+        },
+        {
+          "handle": "jakes-house",
+          "price": "120.00 USD",
+          "title": "Jake's House",
+          "url": "https://henryrose.com/products/jakes-house",
+          "vendor": "Henry Rose"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "catalog-collection.json",
+    "case": "negative:graphql-errors",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "The Layering Collection",
+      "description": "THE LAYERING COLLECTION One essential base. Three ways to play. Spray full-size London 1983 first, then transform its sheer fig musk with travel-size Ripe, Flora Carnivora and Queens \u0026 Monsters layered on top. Includes: London 1983 Eau de Parfum – A luminous fig musk with second-skin allure. Ripe Tr",
+      "author": "FragranceHenryRose",
+      "markdown": "# The Layering Collection\n\n- **Store**: Henry Rose (`henryrose.com`)\n- **Vendor**: FragranceHenryRose\n- **Product Type**: Eau de parfum\n- **Price**: 150.00 USD\n- **Available**: yes\n- **Product Page**: [The Layering Collection](https://henryrose.com/products/the-layering-collection)\n- **Options**: Size: 50mL + 8mL x 3\n- **Collections**: Google Shopping Feed, Fine Fragrance, Minis + Gift Sets, Shop All, The Holiday Collection, The Black Friday Event\n\n## Description\n\nTHE LAYERING COLLECTION One essential base. Three ways to play. Spray full-size London 1983 first, then transform its sheer fig musk with travel-size Ripe, Flora Carnivora and Queens \u0026 Monsters layered on top. Includes: London 1983 Eau de Parfum – A luminous fig musk with second-skin allure. Ripe Travel Spray – A lush fruity floral bursting with juicy abundance. Flora Carnivora Travel Spray – A modern white floral with carnal bite. Queens \u0026 Monsters Travel Spray – A woody floral with a wild streak. Tip: Applied first, London 1983 acts as a universal base layer—sheer enough to complement every layered scent while enhancing its depth and staying power.\n\n## Variants\n\n| Variant | SKU | Price | Compare At | Available |\n| --- | --- | --- | --- | --- |\n| 50mL + 8mL x 3 | 19009-18-006 | 150.00 USD | 195.00 USD | yes |",
+      "links": [
+        "https://henryrose.com/products/the-layering-collection"
+      ],
+      "records": [
+        {
+          "availableForSale": true,
+          "compareAtPrice": "195.00 USD",
+          "price": "150.00 USD",
+          "product": "The Layering Collection",
+          "sku": "19009-18-006",
+          "url": "https://henryrose.com/products/the-layering-collection",
+          "variant": "50mL + 8mL x 3",
+          "variantId": "gid://shopify/ProductVariant/67600606691418"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:graphql-throttled-errors",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  }
+]

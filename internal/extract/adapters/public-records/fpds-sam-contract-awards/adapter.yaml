@@ -13,6 +13,107 @@ exampleUrls:
   - "https://www.fpds.gov/ezsearch/FEEDS/ATOM?FEEDNAME=PUBLIC&q=LAST_MOD_DATE:[2026/06/25,2026/06/26]"
   - "https://api.sam.gov/contract-awards/v1/search?limit=1"
 
+# P35 shared FPDS Atom XML spec across FEEDS/ATOM and search.do?q= / search.do?s= twin routes (DSL v2 batch 35).
+dsl: 2
+dslV2:
+  guard:
+    # Legacy rejects HTML shells / WAF pages and anything without an Atom <feed> in the first 16 KiB.
+    requireAnyProbe: [ "<feed" ]
+    rejectNegativeShell: true
+  source:
+    kind: xml
+    xml:
+      requireAnyTags: [ feed ]
+      itemTags: [ entry ]
+      maxItems: 50
+      fields:
+        id: { tags: [ id ], sliceMax: 600 }
+        title: { tags: [ title ], sliceMax: 600 }
+        link: { tags: [ link@href ] }
+        updated: { tags: [ updated, modified ], sliceMax: 64 }
+        summary: { tags: [ summary ], sliceMax: 600 }
+        piid: { tags: [ ns1:PIID, PIID ], sliceMax: 600 }
+        signedDate: { tags: [ ns1:signedDate, signedDate ], sliceMax: 64 }
+        amount: { tags: [ ns1:obligatedAmount, obligatedAmount, ns1:dollarsObligated, dollarsObligated ], sliceMax: 600 }
+        agency: { tags: [ ns1:agencyID@name, agencyID@name, ns1:agencyID, agencyID ], sliceMax: 160 }
+  vars:
+    chTitle: { paths: [ channelTitle ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 600 }
+    qParam: { template: "{q}", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 100 }
+    qTitle: { template: "FPDS Contract Awards: {qParam}", whenVars: [ qParam ] }
+    defaultTitle: { literal: "FPDS Federal Contract Awards Feed" }
+    feedTitle: { coalesceVars: [ chTitle, qTitle, defaultTitle ] }
+  emit:
+    titleTemplate: "{feedTitle}"
+    bullets:
+      - label: Returned
+        template: "{_returned} of {_total}"
+    sections:
+      - heading: Contract Awards
+        arrayPath: items
+        limit: 25
+        failIfEmptyRows: true
+        # Legacy keeps only entries with a title, PIID or id (before counting the total).
+        filter:
+          any:
+            - { field: title, op: truthy }
+            - { field: piid, op: truthy }
+            - { field: id, op: truthy }
+        collectLinkVars: [ url ]
+        itemVars:
+          id: { paths: [ id ], trim: true }
+          title: { paths: [ title ], trim: true }
+          piid: { paths: [ piid ], trim: true }
+          agency: { paths: [ agency ], trim: true }
+          summary: { paths: [ summary ], trim: true }
+          # wave2cMoneyNormalizeDate: keep valid ISO timestamps verbatim, otherwise normalize to YYYY-MM-DD.
+          signedDate:
+            paths: [ signedDate ]
+            steps:
+              - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 2006/01/02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+          updatedRaw:
+            paths: [ updated ]
+            steps:
+              - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 2006/01/02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
+          # Legacy records carry `updated` only when there is no signedDate.
+          updated:
+            coalesceVars: [ updatedRaw ]
+            steps:
+              - { op: when, when: { var: signedDate, op: equals, value: "" }, else: "" }
+          url:
+            paths: [ link ]
+            trim: true
+            steps:
+              - { op: resolveUrl }
+              - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' }
+          amount:
+            paths: [ amount ]
+            trim: true
+            steps:
+              - op: formatCurrency
+                currency: { currency: USD, onInvalid: empty }
+          dispTitle: { coalesceVars: [ title, piid, id ] }
+          idCell: { coalesceVars: [ piid, id ] }
+          amountCell: { coalesceVars: [ amount, summary ] }
+          dateCell: { coalesceVars: [ signedDate, updatedRaw ] }
+        columns:
+          - { header: PIID / ID, template: "{idCell}" }
+          - { header: Award, template: "[{dispTitle}]({url})" }
+          - { header: Agency, template: "{agency}" }
+          - { header: Amount / Summary, template: "{amountCell}" }
+          - { header: Date, template: "{dateCell}" }
+        recordFields:
+          source: fpds-sam-contract-awards
+          id: "{id}"
+          piid: "{piid}"
+          title: "{title}"
+          agency: "{agency}"
+          signedDate: "{signedDate}"
+          updated: "{updated}"
+          obligatedAmount: "{amount}"
+          summary: "{summary}"
+          url: "{url}"
+    pagination: { totalFromCollection: true, cursorMode: offset }
+
 routes:
   - match:
       hosts:
@@ -28,99 +129,6 @@ routes:
       accept: application/atom+xml
       auth_mode: pub
       maxBytes: 4194304
-    dslV2:
-      guard:
-        # Legacy rejects HTML shells / WAF pages and anything without an Atom <feed> in the first 16 KiB.
-        requireAnyProbe: [ "<feed" ]
-        rejectNegativeShell: true
-      source:
-        kind: xml
-        xml:
-          requireAnyTags: [ feed ]
-          itemTags: [ entry ]
-          maxItems: 50
-          fields:
-            id: { tags: [ id ], sliceMax: 600 }
-            title: { tags: [ title ], sliceMax: 600 }
-            link: { tags: [ link@href ] }
-            updated: { tags: [ updated, modified ], sliceMax: 64 }
-            summary: { tags: [ summary ], sliceMax: 600 }
-            piid: { tags: [ ns1:PIID, PIID ], sliceMax: 600 }
-            signedDate: { tags: [ ns1:signedDate, signedDate ], sliceMax: 64 }
-            amount: { tags: [ ns1:obligatedAmount, obligatedAmount, ns1:dollarsObligated, dollarsObligated ], sliceMax: 600 }
-            agency: { tags: [ ns1:agencyID@name, agencyID@name, ns1:agencyID, agencyID ], sliceMax: 160 }
-      vars:
-        chTitle: { paths: [ channelTitle ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 600 }
-        qParam: { template: "{q}", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 100 }
-        qTitle: { template: "FPDS Contract Awards: {qParam}", whenVars: [ qParam ] }
-        defaultTitle: { literal: "FPDS Federal Contract Awards Feed" }
-        feedTitle: { coalesceVars: [ chTitle, qTitle, defaultTitle ] }
-      emit:
-        titleTemplate: "{feedTitle}"
-        bullets:
-          - label: Returned
-            template: "{_returned} of {_total}"
-        sections:
-          - heading: Contract Awards
-            arrayPath: items
-            limit: 25
-            failIfEmptyRows: true
-            # Legacy keeps only entries with a title, PIID or id (before counting the total).
-            filter:
-              any:
-                - { field: title, op: truthy }
-                - { field: piid, op: truthy }
-                - { field: id, op: truthy }
-            collectLinkVars: [ url ]
-            itemVars:
-              id: { paths: [ id ], trim: true }
-              title: { paths: [ title ], trim: true }
-              piid: { paths: [ piid ], trim: true }
-              agency: { paths: [ agency ], trim: true }
-              summary: { paths: [ summary ], trim: true }
-              # wave2cMoneyNormalizeDate: keep valid ISO timestamps verbatim, otherwise normalize to YYYY-MM-DD.
-              signedDate:
-                paths: [ signedDate ]
-                steps:
-                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 2006/01/02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
-              updatedRaw:
-                paths: [ updated ]
-                steps:
-                  - { op: formatDate, date: { inputLayouts: [ 2006-01-02, 2006/01/02, 01/02/2006, 1/2/2006 ], output: isoDateKeepTime } }
-              # Legacy records carry `updated` only when there is no signedDate.
-              updated:
-                coalesceVars: [ updatedRaw ]
-                steps:
-                  - { op: when, when: { var: signedDate, op: equals, value: "" }, else: "" }
-              url: { paths: [ link ], requireHttps: true, trim: true }
-              amount:
-                paths: [ amount ]
-                trim: true
-                steps:
-                  - op: formatCurrency
-                    currency: { currency: USD, onInvalid: empty }
-              dispTitle: { coalesceVars: [ title, piid, id ] }
-              idCell: { coalesceVars: [ piid, id ] }
-              amountCell: { coalesceVars: [ amount, summary ] }
-              dateCell: { coalesceVars: [ signedDate, updatedRaw ] }
-            columns:
-              - { header: PIID / ID, template: "{idCell}" }
-              - { header: Award, template: "[{dispTitle}]({url})" }
-              - { header: Agency, template: "{agency}" }
-              - { header: Amount / Summary, template: "{amountCell}" }
-              - { header: Date, template: "{dateCell}" }
-            recordFields:
-              source: fpds-sam-contract-awards
-              id: "{id}"
-              piid: "{piid}"
-              title: "{title}"
-              agency: "{agency}"
-              signedDate: "{signedDate}"
-              updated: "{updated}"
-              obligatedAmount: "{amount}"
-              summary: "{summary}"
-              url: "{url}"
-        pagination: { totalFromCollection: true, cursorMode: offset }
 
   - match:
       hosts:
@@ -140,8 +148,6 @@ routes:
       accept: application/atom+xml
       auth_mode: pub
       maxBytes: 4194304
-    uses: legacy/fpds_atom_xml
-    justification: "Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds."
 
   - match:
       hosts:
@@ -161,8 +167,6 @@ routes:
       accept: application/atom+xml
       auth_mode: pub
       maxBytes: 4194304
-    uses: legacy/fpds_atom_xml
-    justification: "Uses streaming xml.NewDecoder to decode inline CDATA fragments inside <title> and nested ns1:award elements on live FPDS feeds."
 
   - match:
       hosts:

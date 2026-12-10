@@ -15,6 +15,8 @@ const (
 	MaxEachItems = 500
 	// EachScalarKey is the element-scope name a scalar (non-object) element is exposed under.
 	EachScalarKey = "_value"
+	// EachEntryKey is the element-scope name an `eachEntries: true` object key is exposed under.
+	EachEntryKey = "_key"
 	// MaxEachVars caps the P28 element-local vars of one `each`.
 	MaxEachVars = 16
 )
@@ -34,6 +36,26 @@ func eachElements(raw any) []any {
 	default:
 		return []any{raw}
 	}
+}
+
+// eachEntryElements turns a selected map[string]any into sorted `{"_key": k, "_value": v}` elements (capped at MaxCollectionItems).
+func eachEntryElements(raw any) []any {
+	m, ok := raw.(map[string]any)
+	if !ok || len(m) == 0 {
+		return nil
+	}
+	keys := sortedMapKeys(m)
+	if len(keys) > MaxCollectionItems {
+		keys = keys[:MaxCollectionItems]
+	}
+	out := make([]any, len(keys))
+	for i, k := range keys {
+		out[i] = map[string]any{
+			EachEntryKey:  k,
+			EachScalarKey: m[k],
+		}
+	}
+	return out
 }
 
 // eachElementScope returns the active object for one element. Objects are used directly; any
@@ -119,7 +141,11 @@ func evalEachValue(raw any, spec VarSpec, outer func(string) string, origURL str
 	}
 	composed := false
 	items := make([]string, 0, 8)
-	for _, el := range eachElements(raw) {
+	elems := eachElements(raw)
+	if spec.EachEntries {
+		elems = eachEntryElements(raw)
+	}
+	for _, el := range elems {
 		if len(items) >= lim || *opts.eachLeft <= 0 {
 			break
 		}
@@ -292,6 +318,9 @@ func ValidateEachSpec(v VarSpec, depth int) string {
 		if len(v.EachVars) > 0 {
 			return "eachVars requires each"
 		}
+		if v.EachEntries {
+			return "eachEntries requires each"
+		}
 		return ""
 	}
 	if len(v.EachVars) > MaxEachVars {
@@ -302,7 +331,7 @@ func ValidateEachSpec(v VarSpec, depth int) string {
 		if name == "" || len(name) > 64 || strings.ContainsAny(name, "{}.[]* \t") || name == EachScalarKey {
 			return "eachVars: invalid name " + strconv.Quote(name)
 		}
-		if ev.Each != nil || len(ev.EachVars) > 0 || ev.Dedupe != nil {
+		if ev.Each != nil || len(ev.EachVars) > 0 || ev.Dedupe != nil || ev.EachEntries {
 			return "eachVars." + name + ": an element var cannot use each, eachVars or dedupe"
 		}
 		if ev.CollectLinks {

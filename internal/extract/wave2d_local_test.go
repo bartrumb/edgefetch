@@ -224,7 +224,7 @@ func TestWave2dLocalManifestSchemasValidationAndRouting(t *testing.T) {
 	if m, ok := wave2dLocalTestResolveManifest(t, hf, "https://www.fhfa.gov/hpi/download/monthly/hpi_master.json"); !ok || m.AuthMode != "pub" {
 		t.Fatalf("hud-fhfa fhfa JSON route must have auth_mode=pub: ok=%v m=%+v", ok, m)
 	}
-	if m, ok := wave2dLocalTestResolveManifest(t, hf, "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv"); !ok || m.AuthMode != "pub" || m.RouteExtractTextMode() != "fhfa_hpi_csv" {
+	if m, ok := wave2dLocalTestResolveManifest(t, hf, "https://www.fhfa.gov/hpi/download/quarterly_datasets/hpi_at_state.csv"); !ok || m.AuthMode != "pub" || m.route.DSLV2 == nil || m.RouteExtractTextMode() != "" {
 		t.Fatalf("hud-fhfa fhfa CSV route failed: ok=%v m=%+v", ok, m)
 	}
 }

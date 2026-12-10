@@ -1,0 +1,20 @@
+{
+  "adapterId": "weather-gov",
+  "mode": "twin",
+  "inputUrl": "https://api.weather.gov/alerts/active?area=HI",
+  "expectedFetchUrl": "https://api.weather.gov/alerts/active?area=HI",
+  "mockPayload": "{\"type\":\"FeatureCollection\",\"title\":\"Current watches, warnings, and advisories for Hawaii\",\"updated\":\"2026-11-30T15:00:00Z\",\"features\":[]}",
+  "expectTitleIncludes": "Current watches, warnings, and advisories for Hawaii",
+  "expectMarkdownIncludes": [
+    "Alerts Returned",
+    "0 of 0",
+    "No active weather alerts reported for this query."
+  ],
+  "negativeCases": [
+    {
+      "name": "empty-untitled-features",
+      "status": 404,
+      "payload": "{\"type\":\"FeatureCollection\",\"features\":[]}"
+    }
+  ]
+}

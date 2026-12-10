@@ -1,7 +1,6 @@
 package extract
 
 import (
-	"bytes"
 	"fmt"
 	stdhtml "html"
 	"net/url"
@@ -1940,32 +1939,6 @@ func waveCommonExtractTableBlock(doc *HTMLDoc, selector string, maxRows int, emp
 		return "", nil
 	}
 	return formatDeclarativeGFMTable(cleanHdr, dataRows), dataRows
-}
-
-func waveCommonFormatJSONBytesMode(
-	raw []byte,
-	maxBytes int,
-	allowArray bool,
-	origURL string,
-	fn func(any, string) (*DeclarativeFormattedDoc, bool),
-	finOpts waveFinalizeOpts,
-) (*DeclarativeFormattedDoc, bool) {
-	if len(raw) == 0 || len(raw) > maxBytes {
-		return nil, false
-	}
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || (trimmed[0] != '{' && (!allowArray || trimmed[0] != '[')) {
-		return nil, false
-	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	doc, handled := fn(parsed, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, finOpts), true
 }
 
 func waveCommonFormatTextMode(

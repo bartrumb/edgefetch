@@ -132,6 +132,19 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if ord, has := s1.fragOrderedKeys[relPath]; has {
 			return ord
 		}
+		if len(s1.delimitedColOrder) > 0 && isDirectArrayElemPath(relPath, s1.delimitedInto) {
+			if obj, okObj := GetByDotPath(rootObj, relPath).(map[string]any); okObj && len(obj) > 0 {
+				ord := make([]string, 0, len(obj))
+				for _, k := range s1.delimitedColOrder {
+					if _, has := obj[k]; has {
+						ord = append(ord, k)
+					}
+				}
+				if len(ord) == len(obj) {
+					return ord
+				}
+			}
+		}
 		if len(s1.rawJSONBytes) > 0 && !s1.usedFindIn && (spec.Source.JSON == nil || spec.Source.JSON.WrapRootArrayAs == "") {
 			var fullSegs []string
 			if s1.unwrappedArr {
@@ -850,7 +863,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 							}
 							return isTopComposed(k)
 						})
-						gLines = append(gLines, "- "+rendered)
+						gLines = append(gLines, formatItemTemplateLine(sec.ListStyle, "", len(gLines)+1, rendered))
 						totalEmittedRows++
 						lastEmittedRow = itemObj
 					}
@@ -1053,10 +1066,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 				maxInd = 6
 			}
 			h := resolveHeading(map[string]string{"count": strconv.Itoa(len(rawArr))})
-			var lines []string
-			if h != "" {
-				lines = append(lines, "## "+h)
-			}
+			var itemLines []string
 			for i, itemObj := range sliced {
 				itemMap, itemComposed := evalRowMap(itemObj, i)
 				baseRowLookup := func(k string) string {
@@ -1104,16 +1114,21 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					}
 					return isTopComposed(k)
 				})
-				lines = append(lines, fmt.Sprintf("%s- %s", indent, rendered))
+				itemLines = append(itemLines, formatItemTemplateLine(sec.ListStyle, indent, len(itemLines)+1, rendered))
 				totalEmittedRows++
 				lastEmittedRow = itemObj
 			}
-			minLines := 1
-			if h != "" {
-				minLines = 2
-			}
-			if len(lines) >= minLines {
-				renderedSections = append(renderedSections, strings.Join(lines, "\n"))
+			if len(itemLines) > 0 {
+				body := strings.Join(itemLines, "\n")
+				if h != "" {
+					sep := "\n"
+					if sec.ListStyle != "" {
+						sep = "\n\n"
+					}
+					renderedSections = append(renderedSections, "## "+h+sep+body)
+				} else {
+					renderedSections = append(renderedSections, body)
+				}
 			} else if sec.FailIfEmptyRows {
 				return nil, false
 			}
@@ -2500,16 +2515,25 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 	doc.Markdown = sanitizeMarkdownBody(doc.Markdown, hooks)
 	for _, rec := range doc.Records {
 		for k, v := range rec {
-			if sv, ok := v.(string); ok && sv != "" {
-				cleaned := enforceStandaloneRecordStringInvariants(sv)
+			switch tv := v.(type) {
+			case string:
+				if tv != "" {
+					cleaned := enforceStandaloneRecordStringInvariants(tv)
+					if cleaned == "" {
+						delete(rec, k)
+					} else {
+						rec[k] = cleaned
+					}
+				}
+			case multilineRecordString:
+				cleaned := enforceMultilineRecordStringInvariants(string(tv))
 				if cleaned == "" {
 					delete(rec, k)
 				} else {
 					rec[k] = cleaned
 				}
-			}
-			if arr, ok := v.([]any); ok {
-				if cleaned := sanitizeRecordArray(arr); len(cleaned) > 0 {
+			case []any:
+				if cleaned := sanitizeRecordArray(tv); len(cleaned) > 0 {
 					rec[k] = cleaned
 				} else {
 					delete(rec, k)
@@ -2709,6 +2733,55 @@ func enforceStandaloneRecordStringInvariants(s string) string {
 	clean = recordStringReplacer.Replace(clean)
 	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
 	return strings.Join(strings.Fields(clean), " ")
+}
+
+func enforceMultilineRecordStringInvariants(s string) string {
+	if s == "" {
+		return ""
+	}
+	s = truncateUTF8BytesSafe(s, MaxScalarOutputBytes)
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "\uFFFD")
+	}
+	clean := stripInvisibleSmugglingChars(s)
+	if hasExecutableURISchemePrefix(clean) {
+		return ""
+	}
+	if strings.IndexByte(clean, '<') < 0 &&
+		strings.IndexByte(clean, '\r') < 0 &&
+		strings.IndexByte(clean, '\t') < 0 && !strings.Contains(clean, "](") && !strings.Contains(clean, "]:") {
+		return strings.TrimSpace(clean)
+	}
+	clean = multilineRecordStringReplacer.Replace(clean)
+	clean = neutralizeUnsafeMarkdownLinksLinear(clean)
+	return strings.TrimSpace(clean)
+}
+
+func isDirectArrayElemPath(relPath, arrayName string) bool {
+	if arrayName == "" || len(relPath) <= len(arrayName)+1 {
+		return false
+	}
+	if !strings.HasPrefix(relPath, arrayName) || relPath[len(arrayName)] != '.' {
+		return false
+	}
+	rest := relPath[len(arrayName)+1:]
+	for i := 0; i < len(rest); i++ {
+		if rest[i] < '0' || rest[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func formatItemTemplateLine(listStyle, indent string, ordinal int, rendered string) string {
+	switch listStyle {
+	case ListStyleOrdered:
+		return indent + strconv.Itoa(ordinal) + ". " + rendered
+	case ListStyleNone:
+		return indent + rendered
+	default: // "" or ListStyleBullet
+		return indent + "- " + rendered
+	}
 }
 
 func decodeSafeProseEntitiesPreservingLt(s string) string {
@@ -3549,9 +3622,10 @@ func parseSectionLimitVar(raw string) int {
 
 // Constant replacers used on per-call emit paths; strings.Replacer is safe for concurrent use.
 var (
-	footerItalicReplacer     = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`)
-	urlWhitespaceReplacer    = strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "%20")
-	lineBreakToSpaceReplacer = strings.NewReplacer("\r", " ", "\n", " ")
-	bracketOnlyReplacer      = strings.NewReplacer("](", `\]\(`, "[", `\[`, "]", `\]`)
-	recordStringReplacer     = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;")
+	footerItalicReplacer          = strings.NewReplacer("\r", " ", "\n", " ", "*", `\*`)
+	urlWhitespaceReplacer         = strings.NewReplacer("\r", "", "\n", "", "\t", "", " ", "%20")
+	lineBreakToSpaceReplacer      = strings.NewReplacer("\r", " ", "\n", " ")
+	bracketOnlyReplacer           = strings.NewReplacer("](", `\]\(`, "[", `\[`, "]", `\]`)
+	recordStringReplacer          = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ", "<", "&lt;")
+	multilineRecordStringReplacer = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\t", " ", "<", "&lt;")
 )

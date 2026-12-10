@@ -14,6 +14,280 @@ exampleUrls:
   - "https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection"
   - "https://www.tentree.com/api/2025-07/graphql.json?handle=e-gift-code"
 
+# Was legacy/shopify_storefront_graphql_json (DSL v2 batch 35): single product and collection/catalog GraphQL shapes.
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: errors, op: exists }
+  variants:
+    # 1. Single product (`data.product` object)
+    - when:
+        condition: { field: data.product, op: lenGte, num: 0, fieldTypes: [ object ] }
+      extract:
+        guard:
+          requireVars: [ prodTitle ]
+        collections:
+          varEdgeNodes:
+            arrayPath: data.product.variants.edges
+            unnest:
+              - childPath: node
+          varDirectNodes:
+            arrayPath: data.product.variants.nodes
+            filter: { all: [ { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] } ] }
+          variantNodes:
+            arrayPaths: [ varEdgeNodes, varDirectNodes ]
+        vars:
+          prodTitle: { paths: [ data.product.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+          shopObj: { lenOf: data.shop, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+          shop:
+            paths: [ data.shop.name ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: when, when: { var: shopObj, op: exists } }, { op: plainField, maxChars: 160 } ]
+          storeWithShop: { template: "{shop} (`{host}`)", whenVars: [ shop ] }
+          storeHostOnly: { template: "(`{host}`)" }
+          storeLine: { coalesceVars: [ storeWithShop, storeHostOnly ] }
+          vendor: { paths: [ data.product.vendor ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          prodType: { paths: [ data.product.productType ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          desc: { paths: [ data.product.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 4000 } ] }
+          descMeta: { coalesceVars: [ desc ], sliceMax: 300 }
+          directUrl: { paths: [ data.product.onlineStoreUrl ], pathTypes: [ string ], requireHttps: true, trim: true }
+          handle: { paths: [ data.product.handle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          handlePath: { coalesceVars: [ handle ], steps: [ { op: urlEncode, mode: path } ] }
+          fallbackUrl: { template: "https://{host}/products/{handlePath}", whenVars: [ handlePath ], requireHttps: true }
+          storeUrl: { coalesceVars: [ directUrl, fallbackUrl ] }
+          linkUrl:
+            coalesceVars: [ storeUrl ]
+            steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' } ]
+          prodLink: { template: "[{prodTitle}]({storeUrl})", whenVars: [ storeUrl ], markdownFormatted: true }
+          minAmtRaw: { paths: [ data.product.priceRange.minVariantPrice.amount ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 30 } ] }
+          minAmtNum:
+            coalesceVars: [ minAmtRaw ]
+            steps:
+              - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+              - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
+          minAmt: { coalesceVars: [ minAmtNum, minAmtRaw ] }
+          minCur: { paths: [ data.product.priceRange.minVariantPrice.currencyCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
+          minP: { template: "{minAmt} {minCur}", whenVars: [ minAmt ], steps: [ { op: trim } ] }
+          maxAmtRaw: { paths: [ data.product.priceRange.maxVariantPrice.amount ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 30 } ] }
+          maxAmtNum:
+            coalesceVars: [ maxAmtRaw ]
+            steps:
+              - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+              - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
+          maxAmt: { coalesceVars: [ maxAmtNum, maxAmtRaw ] }
+          maxCur: { paths: [ data.product.priceRange.maxVariantPrice.currencyCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
+          maxP: { template: "{maxAmt} {maxCur}", whenVars: [ maxAmt ], steps: [ { op: trim } ] }
+          maxDiff:
+            coalesceVars: [ maxP ]
+            steps: [ { op: when, when: { op: equals, valueVar: minP, not: true } } ]
+          priceRange: { template: "{minP} – {maxDiff}", whenVars: [ maxDiff ] }
+          price: { coalesceVars: [ priceRange, minP ] }
+          availTrue:
+            paths: [ data.product.availableForSale ]
+            pathTypes: [ bool ]
+            steps: [ { op: when, when: { op: equals, value: "true" } } ]
+          availYes: { template: "yes", whenVars: [ availTrue ] }
+          availWord: { coalesceVars: [ availYes ], default: "no" }
+          optionsLine:
+            paths: [ data.product.options ]
+            join: "; "
+            eachVars:
+              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+              optName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 80 } ] }
+              ovJoined:
+                paths: [ optionValues ]
+                pathTypes: [ array ]
+                domObjectScalar: true
+                limit: 25
+                join: ", "
+                steps: [ { op: plainField, maxChars: 2000 } ]
+              valsArr:
+                paths: [ values ]
+                pathTypes: [ array ]
+                domObjectScalar: true
+                limit: 25
+                join: ", "
+                steps: [ { op: plainField, maxChars: 2000 } ]
+              valsStr:
+                paths: [ values ]
+                pathTypes: [ string ]
+                steps: [ { op: plainField, maxChars: 200 } ]
+              optVals: { coalesceVars: [ ovJoined, valsArr, valsStr ] }
+            each:
+              template: "{optName}: {optVals}"
+              whenVars: [ optName ]
+          collsLine:
+            paths: [ data.product.collections.nodes ]
+            limit: 20
+            join: ", "
+            eachVars:
+              isObj: { lenOf: ".", pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+              ct: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: when, when: { var: isObj, op: exists } }, { op: plainField, maxChars: 120 } ] }
+            each: { coalesceVars: [ ct ] }
+          varTotal: { lenOf: variantNodes }
+          varReturned:
+            steps: [ { op: math, fn: min, args: [ "{varTotal}", "50" ], decimals: 0 } ]
+        emit:
+          titleTemplate: "{prodTitle}"
+          descriptionVar: descMeta
+          authorVar: vendor
+          bullets:
+            - { label: Store, template: "{shop} (`{host}`)", whenVar: shop }
+            - { label: Store, template: "(`{host}`)", unlessVar: shop }
+            - { label: Vendor, template: "{vendor}", whenVar: vendor }
+            - { label: Product Type, template: "{prodType}", whenVar: prodType }
+            - { label: Price, template: "{price}", whenVar: price }
+            - { label: Available, template: "{availWord}" }
+            - { label: Product Page, template: "{prodLink}", whenVar: prodLink }
+            - { label: Options, template: "{optionsLine}", whenVar: optionsLine }
+            - { label: Collections, template: "{collsLine}", whenVar: collsLine }
+          sections:
+            - { heading: Description, textVar: desc }
+            - heading: Variants
+              arrayPath: variantNodes
+              limit: 50
+              keepEmptyRecordFields: true
+              itemVars:
+                vt: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                sku: { paths: [ sku ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                vid: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+                pAmtRaw: { paths: [ price.amount ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 30 } ] }
+                pAmtNum:
+                  coalesceVars: [ pAmtRaw ]
+                  steps:
+                    - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+                    - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
+                pAmt: { coalesceVars: [ pAmtNum, pAmtRaw ] }
+                pCur: { paths: [ price.currencyCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
+                p: { template: "{pAmt} {pCur}", whenVars: [ pAmt ], steps: [ { op: trim } ] }
+                cAmtRaw: { paths: [ compareAtPrice.amount ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 30 } ] }
+                cAmtNum:
+                  coalesceVars: [ cAmtRaw ]
+                  steps:
+                    - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+                    - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
+                cAmt: { coalesceVars: [ cAmtNum, cAmtRaw ] }
+                cCur: { paths: [ compareAtPrice.currencyCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
+                cmp: { template: "{cAmt} {cCur}", whenVars: [ cAmt ], steps: [ { op: trim } ] }
+                vaTrue:
+                  paths: [ availableForSale ]
+                  pathTypes: [ bool ]
+                  steps: [ { op: when, when: { op: equals, value: "true" } } ]
+                vaYes: { template: "yes", whenVars: [ vaTrue ] }
+                availS: { coalesceVars: [ vaYes ], default: "no" }
+                vaTrueStr: { template: "true", whenVars: [ vaTrue ] }
+                vaBool: { coalesceVars: [ vaTrueStr ], default: "false" }
+              columns:
+                - { header: Variant, template: "{vt}" }
+                - { header: SKU, template: "{sku}" }
+                - { header: Price, template: "{p}" }
+                - { header: Compare At, template: "{cmp}" }
+                - { header: Available, template: "{availS}" }
+              recordFields:
+                product: "{prodTitle}"
+                variant: "{vt}"
+                sku: "{sku}"
+                price: "{p}"
+                availableForSale: "{vaBool}"
+                variantId: "{vid}"
+                compareAtPrice: "{cmp}"
+                url: "{storeUrl}"
+              recordTypes:
+                availableForSale: { type: bool }
+                compareAtPrice: { type: string, omitEmpty: true }
+                url: { type: string, omitEmpty: true }
+          linksVars: [ linkUrl ]
+          pagination:
+            totalVar: varReturned
+            returnedVar: varReturned
+            omitTruncated: true
+
+    # 2. Catalog (`data.products` or `data.collection.products`)
+    - when:
+        condition:
+          any:
+            - { field: data.products, op: lenGte, num: 0, fieldTypes: [ object ] }
+            - { field: data.collection.products, op: lenGte, num: 0, fieldTypes: [ object ] }
+      extract:
+        collections:
+          dpEdges:
+            arrayPath: data.products.edges
+            unnest: [ { childPath: node } ]
+          dpNodes:
+            arrayPath: data.products.nodes
+            filter: { all: [ { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] } ] }
+          cpEdges:
+            arrayPath: data.collection.products.edges
+            unnest: [ { childPath: node } ]
+          cpNodes:
+            arrayPath: data.collection.products.nodes
+            filter: { all: [ { field: ".", op: lenGte, num: 0, fieldTypes: [ object ] } ] }
+          pNodes:
+            arrayPaths: [ dpEdges, dpNodes, cpEdges, cpNodes ]
+        vars:
+          hasDp: { lenOf: data.products, pathTypes: [ object ], steps: [ { op: when, when: { op: gte, num: 0 } } ] }
+          colTitle:
+            paths: [ data.collection.title ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: when, when: { var: hasDp, op: exists, not: true } }
+              - { op: plainField, maxChars: 200 }
+          totalNodes: { lenOf: pNodes }
+        emit:
+          titleTemplate: "{colTitle} — Storefront Catalog"
+          titleWhenVar: colTitle
+          titleFallbackTemplate: "Shopify Storefront Catalog"
+          bullets:
+            - { label: Store, template: "`{host}`" }
+          sections:
+            - arrayPath: pNodes
+              limit: 50
+              limitAfterRequire: true
+              requireItemVar: pt
+              failIfEmptyRows: true
+              keepEmptyRecordFields: true
+              collectLinkVars: [ puLink ]
+              itemVars:
+                pt: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                ph: { paths: [ handle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                pv: { paths: [ vendor ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                directUrl: { paths: [ onlineStoreUrl ], pathTypes: [ string ], requireHttps: true, trim: true }
+                phPath: { coalesceVars: [ ph ], steps: [ { op: urlEncode, mode: path } ] }
+                fallbackUrl: { template: "https://{host}/products/{phPath}", whenVars: [ phPath ], requireHttps: true }
+                pu: { coalesceVars: [ directUrl, fallbackUrl ] }
+                puLink:
+                  coalesceVars: [ pu ]
+                  steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '$1/' } ]
+                amtRaw: { paths: [ priceRange.minVariantPrice.amount ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 30 } ] }
+                amtNum:
+                  coalesceVars: [ amtRaw ]
+                  steps:
+                    - { op: when, when: { op: matches, value: '^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$' } }
+                    - { op: formatNumber, number: { decimals: 2, thousandsSep: "" } }
+                amt: { coalesceVars: [ amtNum, amtRaw ] }
+                cur: { paths: [ priceRange.minVariantPrice.currencyCode ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 8 } ] }
+                pp: { template: "{amt} {cur}", whenVars: [ amt ], steps: [ { op: trim } ] }
+              columns:
+                - { header: Product, template: "[{pt}]({pu})" }
+                - { header: Vendor, template: "{pv}" }
+                - { header: Price, template: "{pp}" }
+                - { header: Handle, template: "{ph}" }
+              recordFields:
+                title: "{pt}"
+                handle: "{ph}"
+                vendor: "{pv}"
+                price: "{pp}"
+                url: "{pu}"
+              recordTypes:
+                vendor: { type: string, omitEmpty: true }
+                price: { type: string, omitEmpty: true }
+                url: { type: string, omitEmpty: true }
+          pagination:
+            totalVar: totalNodes
+
 routes:
   - match:
       exactSegments: true
@@ -38,5 +312,3 @@ routes:
       contentType: application/json
       requestBody: '{"query":"query EdgeFetchProduct { shop { name } product(handle: \"{handle}\") { id handle title vendor productType description onlineStoreUrl availableForSale priceRange { minVariantPrice { amount currencyCode } maxVariantPrice { amount currencyCode } } options { name optionValues { name } } variants(first: 100) { nodes { id title sku availableForSale price { amount currencyCode } compareAtPrice { amount currencyCode } } } collections(first: 20) { nodes { handle title } } } }"}'
       maxBytes: 2097152
-    uses: legacy/shopify_storefront_graphql_json
-    justification: "Shared Go Storefront GraphQL formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go."

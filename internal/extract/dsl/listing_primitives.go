@@ -37,6 +37,14 @@ const (
 	LimitVarErrCombo = "cannot be combined with limit, textVar, treeComments or kvTable"
 	// FindArrayErrSource rejects `findArray` next to another collection source.
 	FindArrayErrSource = "cannot be combined with arrayPath, arrayPaths, asArray, scalarRows, objectEntries or parallelArrays"
+	// ListStyleBullet, ListStyleOrdered and ListStyleNone are the valid non-empty `SectionSpec.ListStyle` modes.
+	ListStyleBullet  = "bullet"
+	ListStyleOrdered = "ordered"
+	ListStyleNone    = "none"
+	// ListStyleErrValue rejects an unknown `listStyle` value.
+	ListStyleErrValue = "must be bullet, ordered or none"
+	// ListStyleErrItemTemplate rejects `listStyle` when `itemTemplate` is unset.
+	ListStyleErrItemTemplate = "requires itemTemplate"
 )
 
 // ValidateConditionCaseInsensitive reports the P19 rule for one condition leaf.
@@ -97,6 +105,20 @@ func ValidateLimitVar(sec SectionSpec) string {
 	}
 	if sec.Limit != 0 || sec.TextVar != "" || sec.TreeComments != nil || sec.KVTable != nil {
 		return "limitVar " + LimitVarErrCombo
+	}
+	return ""
+}
+
+// ValidateListStyle reports the batch 35 `listStyle` rule for a section ("" when valid or unused).
+func ValidateListStyle(sec SectionSpec) string {
+	if sec.ListStyle == "" {
+		return ""
+	}
+	if sec.ListStyle != ListStyleBullet && sec.ListStyle != ListStyleOrdered && sec.ListStyle != ListStyleNone {
+		return "listStyle " + ListStyleErrValue
+	}
+	if sec.ItemTemplate == "" {
+		return "listStyle " + ListStyleErrItemTemplate
 	}
 	return ""
 }

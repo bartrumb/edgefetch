@@ -151,7 +151,7 @@ All three readers strip a UTF-8 BOM, cut the body at a UTF-8 boundary and read i
 | `maxRows` / `maxBytes` | Rows kept / bytes read. | ≤ 2,000 / ≤ 2 MiB |
 | `intoField` | Root key for the rows. | default `rows` |
 
-- **Root:** `rows`, `headers`, `rowCount` (kept), `matchedRows` (all rows that passed `where`, counted past `maxRows` up to 100,000 scanned rows), `partialLastLine`, `scanTruncated` and `bodyBytes`.
+- **Root:** `rows`, `headers`, `skippedRows` (the `skipRows` lines dropped right after the header, joined by `sep`), `rowCount` (kept), `matchedRows` (all rows that passed `where`, counted past `maxRows` up to 100,000 scanned rows), `partialLastLine`, `scanTruncated` and `bodyBytes`. Direct row objects also carry their CSV/TSV header column order for `autoColumns.order: document` and `kvTable`.
 - **Errors:** a malformed record ends the read; the page fails only if no row was kept. Blank rows are skipped. Values are trimmed.
 
 **`source.text.mode: lines`**: each kept line becomes `{ text, line }` under `lines` (or `intoField`).
@@ -283,7 +283,7 @@ labels:
   join: "; "
 ```
 
-- **Elements.** An array is mapped element by element. A lone value (object, string, number, bool) is a one-element list, and `null` / missing yields nothing. The first entry of `paths` that produces a non-empty result wins, as for any other var.
+- **Elements.** An array is mapped element by element. With **`eachEntries: true`**, a selected JSON object is iterated in sorted key order as `{ _key, _value }` entries (up to `MaxCollectionItems`); without `eachEntries`, a lone value (object, string, number, bool) is a one-element list, and `null` / missing yields nothing. The first entry of `paths` that produces a non-empty result wins, as for any other var.
 - **Element scope.** An object element is the active object for `paths`, `steps`, etc. A scalar element is exposed as `{_value}`. In `template`, `whenVars`, `coalesceVars` and `fallbackVar`, a key present on the element shadows the outer var of the same name; other names read the outer vars. The element scope never writes vars back.
 - **Order of operations.** Blank results are dropped, then `dedupe` (first spelling wins), then `limit` counts the kept items, then `itemWrap` and `join`. With no `join`, `defaultArrayJoin` is used; with neither, the first kept result is returned. Var-level post-processing (`fallbackVar`, `default`, `trim`, `sliceMax`, scalar `steps`, …) then applies to the joined string.
 - **Bounds.** Nesting depth 2 (an `each` inside an `each`); 2,000 elements per level; 4,000 element evaluations per var across all levels; at most 500 joined items. Each element result goes through the same 64 KiB scalar cap and invisible-character strip as any var, and the joined output still leaves only through the Stage 3 sanitizer.
@@ -316,7 +316,7 @@ htmlRoutes:
 - `FuzzDSLNeverGuard` runs `never` specs with arbitrary sources and emit blocks over arbitrary bodies and checks that nothing is emitted.
 
 ### 3.3 Stage 3 — Shared Document & Record Emitter (Mandatory Sanitization)
-- **Presentation blocks:** `title`, `subtitle` / `blockquote`, `metaLine`, `bullets`, **`kvTable`** (`#14`, 37 routes: renders an object as a 2-column `| Field | Value |` GFM table using an explicit ordered `allowKeys` + `labels` map), **nested `sections`** (`##` -> `###` via `groupBy` or `subsections`, prose, bullet lists, or GFM `columns` sub-tables), `records` (`RecordFields` mapping), `links`, and `pagination`.
+- **Presentation blocks:** `title`, `subtitle` / `blockquote`, `metaLine`, `bullets`, **`kvTable`** (`#14`, 37 routes: renders an object as a 2-column `| Field | Value |` GFM table using an explicit ordered `allowKeys` + `labels` map), **nested `sections`** (`##` -> `###` via `groupBy` or `subsections`, prose, `itemTemplate` lists with optional **`listStyle`** `bullet` / `ordered` / `none`, or GFM `columns` sub-tables), `records` (`RecordFields` mapping), `links`, and `pagination`.
 - **Non-Negotiable Sanitizer Gate:** Stage 3 is the **sole output exit** of `internal/extract/dsl/`. Every emitted document unconditionally passes through:
   1. `SanitizeScrapedMeta` on `Title`, `Description`, `Author`, and `PublishedTime`;
   2. GFM table-cell pipe/newline/control-character escaping on every table header and cell;
@@ -386,7 +386,7 @@ recordTypes:
 
 - The record's keys are the union of `recordFields` and `recordTypes`. A typed key with no `path` reads its `recordFields` template. A typed key with neither is skipped.
 - An invalid value is omitted. It becomes JSON `null` instead when the field has `keepEmpty: true` or the scope has `keepEmptyRecordFields: true`. `omitEmpty: true` on a field always omits it, even under `keepEmptyRecordFields` (it cannot be combined with `keepEmpty`).
-- Stage 3 still applies. Record strings and string array elements get the standalone record string sanitizer. An element emptied by sanitization is dropped, and an array left empty is removed.
+- Stage 3 still applies. Record strings and string array elements get the standalone record string sanitizer (`preserveNewlines: true` on a `string` `recordTypes` entry keeps `\n` line breaks while still stripping smuggling characters, escaping `<`, dropping executable URI schemes, and neutralizing unsafe Markdown link destinations). An element emptied by sanitization is dropped, and an array left empty is removed.
 - Compiler bounds: at most 64 keys per map, `path` at most 256 bytes, `sep` at most 16 bytes. The Go validator (`validateDSLV2SpecGo`) and the JSON schema (`DSL_V2_RECORD_TYPES`) are pinned together by `TestDSLV2RecordTypesSchemaAndCompilerAgree`.
 - `pagination.totalPath` may now point at an array; its length becomes the total.
 

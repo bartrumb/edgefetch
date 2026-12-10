@@ -38,6 +38,7 @@ test('listing-primitives case table and schema keys are present', () => {
   assert.ok(DSL_V2_SCHEMA_KEYS.section.has('limitAfterRequire'));
   assert.ok(DSL_V2_SCHEMA_KEYS.section.has('rowNumberVar'));
   assert.ok(DSL_V2_SCHEMA_KEYS.section.has('limitVar'));
+  assert.ok(DSL_V2_SCHEMA_KEYS.section.has('listStyle'));
   assert.ok(DSL_V2_SCHEMA_KEYS.pagination.has('pageSize'));
   assert.ok(DSL_V2_SCHEMA_KEYS.collection.has('findArray'));
   assert.deepEqual([...DSL_V2_SCHEMA_KEYS.findArray].sort(), ['descend', 'itemKeys', 'keys', 'maxDepth']);
@@ -66,6 +67,8 @@ test('listing-primitives messages and bounds match the Go constants', () => {
       rowNumberVarRender: goConst('RowNumberVarErrRender'),
       limitVarName: goConst('LimitVarErrName'),
       limitVarCombo: goConst('LimitVarErrCombo'),
+      listStyleValue: goConst('ListStyleErrValue'),
+      listStyleItemTemplate: goConst('ListStyleErrItemTemplate'),
     },
   );
   assert.match(src, new RegExp(`MaxFindArrayDepth\\s*=\\s*${DSL_V2_FIND_ARRAY_LIMITS.maxDepth}\\b`));

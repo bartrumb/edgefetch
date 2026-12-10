@@ -43,6 +43,9 @@ type RecordTypeSpec struct {
 	// (PRIMITIVES-RFC P6: legacy records that keep some empty strings but omit other empty fields).
 	// It cannot be combined with KeepEmpty.
 	OmitEmpty bool `json:"omitEmpty,omitempty"`
+	// PreserveNewlines keeps `\n` line breaks on a string record field while still running Stage 3's UTF-8,
+	// invisible-smuggling, `<` escaping, executable-URI drop, and unsafe-Markdown-link neutralization invariants.
+	PreserveNewlines bool `json:"preserveNewlines,omitempty"`
 	// Fields types each element of a `type: objects` value: every object element of the array at Path becomes an
 	// object of these sub-fields, each read at its own Path relative to the element and coerced like a top-level
 	// field (so every scalar type, `array`, and one more level of `objects` work inside it).
@@ -61,11 +64,15 @@ func (r *RecordTypeSpec) UnmarshalJSON(b []byte) error {
 	type plain RecordTypeSpec
 	var p plain
 	if err := json.Unmarshal(b, &p); err != nil {
-		return fmt.Errorf("recordTypes entry must be a type string or {type, path, sep, keepEmpty, omitEmpty, fields, maxItems}: %w", err)
+		return fmt.Errorf("recordTypes entry must be a type string or {type, path, sep, keepEmpty, omitEmpty, preserveNewlines, fields, maxItems}: %w", err)
 	}
 	*r = RecordTypeSpec(p)
 	return nil
 }
+
+// multilineRecordString tags a coerced `preserveNewlines: true` string value so Stage 3 sanitizes it with
+// enforceMultilineRecordStringInvariants and unwraps it back to a plain Go `string` before returning Document.
+type multilineRecordString string
 
 // RecordTypes lists the supported `recordTypes[*].type` values in documentation order. Each is one case in
 // coerceRecordValue (scalars and `array`) or coerceRecordObjects (`objects`); a new type is a new entry here plus
@@ -100,6 +107,9 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 	}
 	if ts.KeepEmpty && ts.OmitEmpty {
 		return "keepEmpty and omitEmpty are mutually exclusive"
+	}
+	if ts.PreserveNewlines && ts.Type != "" && ts.Type != "string" {
+		return "preserveNewlines is only allowed on string record fields"
 	}
 	if depth > 0 {
 		if ts.Path == "" {
@@ -337,6 +347,9 @@ func coerceRecordValue(v any, ts RecordTypeSpec) (any, bool) {
 		if s == "" {
 			return nil, false
 		}
+		if ts.PreserveNewlines {
+			return multilineRecordString(s), true
+		}
 		return s, true
 	}
 }
@@ -368,6 +381,12 @@ func sanitizeRecordArray(arr []any) []any {
 				continue
 			}
 			out = append(out, sv)
+		case multilineRecordString:
+			sv := enforceMultilineRecordStringInvariants(string(t))
+			if sv == "" {
+				continue
+			}
+			out = append(out, sv)
 		case map[string]any:
 			if sanitizeRecordObject(t) {
 				out = append(out, t)
@@ -388,6 +407,13 @@ func sanitizeRecordObject(o map[string]any) bool {
 		switch t := v.(type) {
 		case string:
 			if sv := enforceStandaloneRecordStringInvariants(t); sv != "" {
+				o[k] = sv
+				hasValue = true
+			} else {
+				delete(o, k)
+			}
+		case multilineRecordString:
+			if sv := enforceMultilineRecordStringInvariants(string(t)); sv != "" {
 				o[k] = sv
 				hasValue = true
 			} else {

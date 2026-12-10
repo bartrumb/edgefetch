@@ -1191,5 +1191,108 @@
     }
    }
   }
+ },
+ {
+  "name": "preserveNewlines on string record field",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordFields": {
+     "body": "{body}"
+    },
+    "recordTypes": {
+     "body": {
+      "type": "string",
+      "preserveNewlines": true
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "preserveNewlines with omitted default string type",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "body": {
+      "path": "body",
+      "preserveNewlines": true
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "preserveNewlines on objects string sub-field",
+  "valid": true,
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "comments": {
+      "type": "objects",
+      "path": "comments",
+      "fields": {
+       "content": {
+        "path": "content",
+        "preserveNewlines": true
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "preserveNewlines rejected on int record field",
+  "valid": false,
+  "error": "preserveNewlines is only allowed on string record fields",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "count": {
+      "type": "int",
+      "path": "count",
+      "preserveNewlines": true
+     }
+    }
+   }
+  }
+ },
+ {
+  "name": "preserveNewlines rejected on array record field",
+  "valid": false,
+  "error": "preserveNewlines is only allowed on string record fields",
+  "spec": {
+   "source": {
+    "kind": "json"
+   },
+   "emit": {
+    "titleTemplate": "T",
+    "recordTypes": {
+     "tags": {
+      "type": "array",
+      "path": "tags",
+      "preserveNewlines": true
+     }
+    }
+   }
+  }
  }
 ]

@@ -207,5 +207,71 @@
       "returned": 3,
       "truncated": true
     }
+  },
+  {
+    "fixture": "search-do-q.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FPDS Contract Awards: PIID:47QSWA26F0099",
+      "markdown": "# FPDS Contract Awards: PIID:47QSWA26F0099\n\n- **Returned**: 1 of 1\n\n## Contract Awards\n\n| PIID / ID | Award | Agency | Amount / Summary | Date |\n| --- | --- | --- | --- | --- |\n| 47QSWA26F0099 | [DELIVERY ORDER 47QSWA26F0099](https://www.fpds.gov/ezsearch/search.do?s=FPDS\u0026indexName=awardfull\u0026q=47QSWA26F0099) | GENERAL SERVICES ADMINISTRATION | $125,000.50 | 2026-06-24 |",
+      "links": [
+        "https://www.fpds.gov/ezsearch/search.do?s=FPDS\u0026indexName=awardfull\u0026q=47QSWA26F0099"
+      ],
+      "records": [
+        {
+          "agency": "GENERAL SERVICES ADMINISTRATION",
+          "id": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?s=FPDS\u0026id=47QSWA26F0099",
+          "obligatedAmount": "$125,000.50",
+          "piid": "47QSWA26F0099",
+          "signedDate": "2026-06-24",
+          "source": "fpds-sam-contract-awards",
+          "summary": "Cloud infrastructure support services",
+          "title": "DELIVERY ORDER 47QSWA26F0099",
+          "url": "https://www.fpds.gov/ezsearch/search.do?s=FPDS\u0026indexName=awardfull\u0026q=47QSWA26F0099"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "search-do-q.json",
+    "case": "negative:empty-feed",
+    "ok": false
+  },
+  {
+    "fixture": "search-do-s.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FPDS Federal Contract Awards Feed",
+      "markdown": "# FPDS Federal Contract Awards Feed\n\n- **Returned**: 1 of 1\n\n## Contract Awards\n\n| PIID / ID | Award | Agency | Amount / Summary | Date |\n| --- | --- | --- | --- | --- |\n| 47QSWA26F0099 | [DELIVERY ORDER 47QSWA26F0099](https://www.fpds.gov/ezsearch/search.do?s=FPDS\u0026indexName=awardfull\u0026q=47QSWA26F0099) | GENERAL SERVICES ADMINISTRATION | $125,000.50 | 2026-06-24 |",
+      "links": [
+        "https://www.fpds.gov/ezsearch/search.do?s=FPDS\u0026indexName=awardfull\u0026q=47QSWA26F0099"
+      ],
+      "records": [
+        {
+          "agency": "GENERAL SERVICES ADMINISTRATION",
+          "id": "https://www.fpds.gov/ezsearch/FEEDS/ATOM?s=FPDS\u0026id=47QSWA26F0099",
+          "obligatedAmount": "$125,000.50",
+          "piid": "47QSWA26F0099",
+          "signedDate": "2026-06-24",
+          "source": "fpds-sam-contract-awards",
+          "summary": "Cloud infrastructure support services",
+          "title": "DELIVERY ORDER 47QSWA26F0099",
+          "url": "https://www.fpds.gov/ezsearch/search.do?s=FPDS\u0026indexName=awardfull\u0026q=47QSWA26F0099"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "search-do-s.json",
+    "case": "negative:html-not-found",
+    "ok": false
   }
 ]

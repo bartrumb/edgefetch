@@ -2,9 +2,7 @@ package extract
 
 import (
 	"encoding/json"
-	"encoding/xml"
 	"fmt"
-	"io"
 	"math"
 	"net/url"
 	"sort"
@@ -176,24 +174,11 @@ func FormatWave2cHealthTransportTextDoc(mode string, rawBody string, params map[
 		// packs and manifests that still say `uses: legacy/medlineplus_xml` validate.
 		return formatAdapterDSLV2XMLRoute("medlineplus", []byte(rawBody), origURL)
 	}
-	cleanRaw := strings.TrimSpace(strings.TrimPrefix(stripInvisibleAndNUL(rawBody), "\ufeff"))
-	if cleanRaw == "" || cleanRaw[0] != '<' {
-		return nil, false
+	if mode == "dailymed_spl_xml" {
+		// DSL v2 batch 35: research-health/dailymed SPL XML twin routes are pure-data dslV2; the kept legacy mode name dispatches to them.
+		return formatAdapterDSLV2XMLRouteParams("dailymed", []byte(rawBody), origURL, params)
 	}
-	lower := asciiLowerExtractString(wave2cHTHead(cleanRaw, 2048))
-	if strings.Contains(lower, "<!doctype html") || strings.Contains(lower, "<html") {
-		return nil, false
-	}
-	var doc *DeclarativeFormattedDoc
-	var handled bool
-	switch mode {
-	case "dailymed_spl_xml":
-		doc, handled = wave2cHTFormatDailyMedSPLXML(cleanRaw, params, origURL)
-	}
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave2cHTFinalizeOpts), true
+	return nil, false
 }
 
 // RunWave2cHealthTransportHTMLMode executes a Group A HTML fallback extractor and returns JSON-marshaled DeclarativePostFetchResult.
@@ -396,229 +381,6 @@ func wave2cHTExtractQueryParam(rawURL string, keys ...string) string {
 		}
 	}
 	return ""
-}
-
-// ── #97 DailyMed JSON & SPL XML ──────────────────────────────────────────────────────────────────
-
-func wave2cHTFormatDailyMedSPLXML(rawXML string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	dec := xml.NewDecoder(strings.NewReader(rawXML))
-	dec.Strict = false
-
-	var (
-		inDoc         bool
-		depth         int
-		inTopTitle    bool
-		inAuthor      bool
-		inAuthorName  bool
-		inSection     bool
-		sectionDepth  int
-		inSecTitle    bool
-		inSecText     bool
-		titleBuf      strings.Builder
-		authorBuf     strings.Builder
-		secTitleBuf   strings.Builder
-		secTextBuf    strings.Builder
-		setID         string
-		effectiveDate string
-		versionNum    string
-		sections      []struct{ heading, body string }
-		tokens        int
-	)
-
-	for {
-		tok, err := dec.Token()
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			break
-		}
-		tokens++
-		if tokens > wave2cHTMaxXMLTokens {
-			break
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			name := strings.ToLower(t.Name.Local)
-			depth++
-			if !inDoc && name == "document" {
-				inDoc = true
-				continue
-			}
-			if !inDoc {
-				continue
-			}
-			switch name {
-			case "title":
-				if !inSection && depth <= 3 {
-					inTopTitle = true
-					titleBuf.Reset()
-				} else if inSection && depth == sectionDepth+1 {
-					inSecTitle = true
-					secTitleBuf.Reset()
-				}
-			case "setid":
-				if !inSection && setID == "" {
-					for _, a := range t.Attr {
-						if strings.EqualFold(a.Name.Local, "root") {
-							setID = SanitizeSchemaPlainField(a.Value, 64)
-						}
-					}
-				}
-			case "effectivetime":
-				if !inSection && effectiveDate == "" && depth <= 3 {
-					for _, a := range t.Attr {
-						if strings.EqualFold(a.Name.Local, "value") {
-							effectiveDate = wave2cHTNormalizeDate(a.Value)
-						}
-					}
-				}
-			case "versionnumber":
-				if !inSection && versionNum == "" && depth <= 3 {
-					for _, a := range t.Attr {
-						if strings.EqualFold(a.Name.Local, "value") {
-							versionNum = SanitizeSchemaPlainField(a.Value, 32)
-						}
-					}
-				}
-			case "author":
-				if !inSection && depth <= 3 {
-					inAuthor = true
-				}
-			case "name":
-				if inAuthor && authorBuf.Len() == 0 {
-					inAuthorName = true
-				}
-			case "section":
-				if !inSection && len(sections) < 12 {
-					inSection = true
-					sectionDepth = depth
-					secTitleBuf.Reset()
-					secTextBuf.Reset()
-				}
-			case "text":
-				if inSection && depth == sectionDepth+1 {
-					inSecText = true
-				}
-			}
-		case xml.EndElement:
-			name := strings.ToLower(t.Name.Local)
-			if inDoc {
-				switch name {
-				case "title":
-					inTopTitle = false
-					inSecTitle = false
-				case "author":
-					inAuthor = false
-					inAuthorName = false
-				case "name":
-					inAuthorName = false
-				case "text":
-					if inSection && depth == sectionDepth+1 {
-						inSecText = false
-					}
-				case "section":
-					if inSection && depth == sectionDepth {
-						sh := SanitizeSchemaPlainField(secTitleBuf.String(), 160)
-						sb := SanitizeSchemaPlainField(secTextBuf.String(), 1200)
-						if sh != "" || sb != "" {
-							sections = append(sections, struct{ heading, body string }{
-								heading: wave2cHTFirstNonEmpty(sh, "Label Section"),
-								body:    sb,
-							})
-						}
-						inSection = false
-						inSecTitle = false
-						inSecText = false
-					}
-				}
-			}
-			depth--
-		case xml.CharData:
-			txt := string(t)
-			if inTopTitle && titleBuf.Len() < 512 {
-				titleBuf.WriteString(txt)
-			} else if inAuthorName && authorBuf.Len() < 200 {
-				authorBuf.WriteString(txt)
-			} else if inSecTitle && secTitleBuf.Len() < 240 {
-				secTitleBuf.WriteString(txt)
-			} else if inSecText && secTextBuf.Len() < 2400 {
-				secTextBuf.WriteString(txt)
-				secTextBuf.WriteByte(' ')
-			}
-		}
-	}
-
-	if !inDoc {
-		return nil, false
-	}
-	title := SanitizeSchemaPlainField(titleBuf.String(), 240)
-	if setID == "" {
-		setID = SanitizeSchemaPlainField(wave2cHTFirstNonEmpty(params["setid"], wave2cHTExtractQueryParam(origURL, "setid")), 64)
-	}
-	if title == "" {
-		if setID != "" {
-			title = "DailyMed SPL " + setID
-		} else {
-			return nil, false
-		}
-	}
-	author := SanitizeSchemaPlainField(authorBuf.String(), 160)
-	var bullets []string
-	if setID != "" {
-		bullets = append(bullets, "- **Set ID**: `"+setID+"`")
-	}
-	if author != "" {
-		bullets = append(bullets, "- **Labeler**: "+author)
-	}
-	if effectiveDate != "" {
-		bullets = append(bullets, "- **Effective Date**: "+effectiveDate)
-	}
-	if versionNum != "" {
-		bullets = append(bullets, "- **Version**: "+versionNum)
-	}
-
-	blocks := []string{"# " + escapeDeclMarkdownBrackets(title)}
-	if len(bullets) > 0 {
-		blocks = append(blocks, strings.Join(bullets, "\n"))
-	}
-	for _, sec := range sections {
-		if sec.body == "" {
-			continue
-		}
-		blocks = append(blocks, "## "+escapeDeclMarkdownBrackets(sec.heading)+"\n\n"+escapeDeclMarkdownBrackets(sec.body))
-	}
-	var links []string
-	if setID != "" {
-		links = append(links, "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid="+url.QueryEscape(setID))
-	}
-	rec := map[string]any{
-		"source": "dailymed",
-		"title":  title,
-	}
-	if setID != "" {
-		rec["setid"] = setID
-	}
-	if author != "" {
-		rec["labeler"] = author
-	}
-	if effectiveDate != "" {
-		rec["effectiveDate"] = effectiveDate
-	}
-	if versionNum != "" {
-		rec["version"] = versionNum
-	}
-	return &DeclarativeFormattedDoc{
-		Title:         title,
-		Author:        author,
-		PublishedTime: effectiveDate,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       []map[string]any{rec},
-		Total:         wave2cHTIntPtr(1),
-		Returned:      wave2cHTIntPtr(1),
-		Truncated:     wave2cHTBoolPtr(false),
-	}, true
 }
 
 // ── HTML Fallback & Native HTML Extractors ───────────────────────────────────────────────────────

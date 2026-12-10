@@ -16,6 +16,164 @@ exampleUrls:
   - "https://www.pulsemcp.com/servers?q=github"
   - "https://glama.ai/mcp/servers?query=github"
 
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      requireVars: [ keptTitles ]
+      rejectWhen:
+        # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
+        # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
+        - any:
+            - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
+        - any:
+            - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
+            - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
+            - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
+            - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
+            - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
+        - any:
+            - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
+        - any:
+            - { field: error_code, op: gte, num: 400 }
+            - { field: statusCode, op: gte, num: 400 }
+            - { field: status_code, op: gte, num: 400 }
+            - { field: HTTP_status_code, op: gte, num: 400 }
+            - { field: status-code, op: gte, num: 400 }
+            - { field: status, op: gte, num: 400 }
+            - { field: code, op: gte, num: 400 }
+            - { field: data.status, op: gte, num: 400 }
+        - { field: success, op: equals, value: "false" }
+        - { field: code, op: matches, value: '^\s*rest_' }
+        - all:
+            - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
+            - { field: message, op: matches, value: '\S' }
+    vars:
+      keptTitles:
+        paths: [ "servers" ]
+        each: { coalesceVars: [ eDn, eQn ] }
+        eachVars:
+          eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        limit: 25
+        join: "\n"
+      keptCount: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
+      firstTitle: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n", index: 0 }, { op: plainField, maxChars: 160 } ] }
+      heading:
+        literal: "-"
+        steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "{firstTitle}", else: "Community MCP Directory — Smithery" } ]
+      wrapCount: { lenOf: servers, pathTypes: [ array ] }
+      metaCount: { paths: [ pagination.totalCount ], pathTypes: [ string, number ], steps: [ { op: toInt, mode: truncate } ] }
+      total: { coalesceVars: [ wrapCount ], steps: [ { op: math, fn: max, args: [ ".", "{metaCount}" ], decimals: 0 } ] }
+    section:
+      limit: 25
+      limitAfterRequire: true
+      requireItemVar: title
+      itemVars:
+        qn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        dn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        title: { coalesceVars: [ dn, qn ] }
+        desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 } ] }
+        home: { paths: [ homepage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
+        conns:
+          paths: [ connections ]
+          each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
+          join: "\n"
+        titleCell: { coalesceVars: [ title ], markdownFormatted: true }
+        slugCell: { coalesceVars: [ qn ], default: "-", markdownFormatted: true }
+        homeCell: { coalesceVars: [ home ], default: "-", markdownFormatted: true }
+        # Links mirror the legacy finalize pass, which canonicalizes a bare https host with a trailing `/`.
+        homeLink: { coalesceVars: [ home ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+        connLinks:
+          paths: [ connections ]
+          each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
+          join: "\n"
+      collectLinkVars: [ homeLink, connLinks ]
+      columns:
+        - { header: Server, template: "{titleCell}" }
+        - { header: Slug, template: "{slugCell}" }
+        - { header: Trust Tier, template: "community (untrusted)" }
+        - { header: URL, template: "{homeCell}" }
+      recordFields:
+        source: mcp-directories
+        directory: smithery
+        qualifiedName: "{qn}"
+        title: "{title}"
+        trustTier: community
+        untrusted: "true"
+        description: "{desc}"
+        homepage: "{home}"
+        remotes: "{conns}"
+      # Legacy records always carry `qualifiedName` (even as ""), but omit an empty description, homepage or remotes.
+      keepEmptyRecordFields: true
+      recordTypes:
+        untrusted: bool
+        description: { omitEmpty: true }
+        homepage: { omitEmpty: true }
+        remotes: { type: array, sep: "\n", omitEmpty: true }
+    emit:
+      titleTemplate: "{heading}"
+      sections:
+        - { arrayPath: servers }
+      pagination: { totalVar: total }
+  variants:
+    - when: { isArray: servers }
+      extract:
+        source: { kind: json }
+  # No `servers[]` list: the root object is one row when it names a server.
+  source: { kind: json }
+  vars:
+    rootGate: { coalesceVars: [ rootQn, rootDn ] }
+    rootQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+    rootDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+    keptTitles:
+      paths: [ "." ]
+      each: { coalesceVars: [ eDn, eQn ] }
+      eachVars:
+        eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+      limit: 25
+      join: "\n"
+    wrapCount: { literal: "1" }
+  guard:
+    requireVars: [ rootGate, keptTitles ]
+  collections:
+    rootRow: { arrayPath: ".", asArray: true }
+  emit:
+    sections:
+      - { arrayPath: rootRow }
+
 routes:
   - match:
       hosts:
@@ -29,162 +187,6 @@ routes:
     # One server-row shape (`defaults`); the variants only choose the rows: the `servers[]` list, or the root object
     # as one row when it has a qualifiedName or displayName. Records keep the typed `untrusted: true` and `remotes[]`
     # (connections[].deploymentUrl) that discover_mcps and the Vault guard read.
-    dslV2:
-      defaults:
-        source: { kind: json }
-        guard:
-          requireVars: [ keptTitles ]
-          rejectWhen:
-            # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
-            # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
-            - any:
-                - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
-                - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
-                - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
-                - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
-                - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: status_code, op: gte, num: 400 }
-                - { field: HTTP_status_code, op: gte, num: 400 }
-                - { field: status-code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-                - { field: data.status, op: gte, num: 400 }
-            - { field: success, op: equals, value: "false" }
-            - { field: code, op: matches, value: '^\s*rest_' }
-            - all:
-                - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
-                - { field: message, op: matches, value: '\S' }
-        vars:
-          keptTitles:
-            paths: [ "servers" ]
-            each: { coalesceVars: [ eDn, eQn ] }
-            eachVars:
-              eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            limit: 25
-            join: "\n"
-          keptCount: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
-          firstTitle: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n", index: 0 }, { op: plainField, maxChars: 160 } ] }
-          heading:
-            literal: "-"
-            steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "{firstTitle}", else: "Community MCP Directory — Smithery" } ]
-          wrapCount: { lenOf: servers, pathTypes: [ array ] }
-          metaCount: { paths: [ pagination.totalCount ], pathTypes: [ string, number ], steps: [ { op: toInt, mode: truncate } ] }
-          total: { coalesceVars: [ wrapCount ], steps: [ { op: math, fn: max, args: [ ".", "{metaCount}" ], decimals: 0 } ] }
-        section:
-          limit: 25
-          limitAfterRequire: true
-          requireItemVar: title
-          itemVars:
-            qn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            dn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            title: { coalesceVars: [ dn, qn ] }
-            desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 } ] }
-            home: { paths: [ homepage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-            conns:
-              paths: [ connections ]
-              each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-              join: "\n"
-            titleCell: { coalesceVars: [ title ], markdownFormatted: true }
-            slugCell: { coalesceVars: [ qn ], default: "-", markdownFormatted: true }
-            homeCell: { coalesceVars: [ home ], default: "-", markdownFormatted: true }
-            # Links mirror the legacy finalize pass, which canonicalizes a bare https host with a trailing `/`.
-            homeLink: { coalesceVars: [ home ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-            connLinks:
-              paths: [ connections ]
-              each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-              join: "\n"
-          collectLinkVars: [ homeLink, connLinks ]
-          columns:
-            - { header: Server, template: "{titleCell}" }
-            - { header: Slug, template: "{slugCell}" }
-            - { header: Trust Tier, template: "community (untrusted)" }
-            - { header: URL, template: "{homeCell}" }
-          recordFields:
-            source: mcp-directories
-            directory: smithery
-            qualifiedName: "{qn}"
-            title: "{title}"
-            trustTier: community
-            untrusted: "true"
-            description: "{desc}"
-            homepage: "{home}"
-            remotes: "{conns}"
-          # Legacy records always carry `qualifiedName` (even as ""), but omit an empty description, homepage or remotes.
-          keepEmptyRecordFields: true
-          recordTypes:
-            untrusted: bool
-            description: { omitEmpty: true }
-            homepage: { omitEmpty: true }
-            remotes: { type: array, sep: "\n", omitEmpty: true }
-        emit:
-          titleTemplate: "{heading}"
-          sections:
-            - { arrayPath: servers }
-          pagination: { totalVar: total }
-      variants:
-        - when: { isArray: servers }
-          extract:
-            source: { kind: json }
-      # No `servers[]` list: the root object is one row when it names a server.
-      source: { kind: json }
-      vars:
-        rootGate: { coalesceVars: [ rootQn, rootDn ] }
-        rootQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        rootDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        keptTitles:
-          paths: [ "." ]
-          each: { coalesceVars: [ eDn, eQn ] }
-          eachVars:
-            eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          limit: 25
-          join: "\n"
-        wrapCount: { literal: "1" }
-      guard:
-        requireVars: [ rootGate, keptTitles ]
-      collections:
-        rootRow: { arrayPath: ".", asArray: true }
-      emit:
-        sections:
-          - { arrayPath: rootRow }
 
   - match:
       hosts:
@@ -208,162 +210,6 @@ routes:
     # One server-row shape (`defaults`); the variants only choose the rows: the `servers[]` list, or the root object
     # as one row when it has a qualifiedName or displayName. Records keep the typed `untrusted: true` and `remotes[]`
     # (connections[].deploymentUrl) that discover_mcps and the Vault guard read.
-    dslV2:
-      defaults:
-        source: { kind: json }
-        guard:
-          requireVars: [ keptTitles ]
-          rejectWhen:
-            # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
-            # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
-            - any:
-                - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
-                - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
-                - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
-                - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
-                - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: status_code, op: gte, num: 400 }
-                - { field: HTTP_status_code, op: gte, num: 400 }
-                - { field: status-code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-                - { field: data.status, op: gte, num: 400 }
-            - { field: success, op: equals, value: "false" }
-            - { field: code, op: matches, value: '^\s*rest_' }
-            - all:
-                - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
-                - { field: message, op: matches, value: '\S' }
-        vars:
-          keptTitles:
-            paths: [ "servers" ]
-            each: { coalesceVars: [ eDn, eQn ] }
-            eachVars:
-              eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            limit: 25
-            join: "\n"
-          keptCount: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
-          firstTitle: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n", index: 0 }, { op: plainField, maxChars: 160 } ] }
-          heading:
-            literal: "-"
-            steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "{firstTitle}", else: "Community MCP Directory — Smithery" } ]
-          wrapCount: { lenOf: servers, pathTypes: [ array ] }
-          metaCount: { paths: [ pagination.totalCount ], pathTypes: [ string, number ], steps: [ { op: toInt, mode: truncate } ] }
-          total: { coalesceVars: [ wrapCount ], steps: [ { op: math, fn: max, args: [ ".", "{metaCount}" ], decimals: 0 } ] }
-        section:
-          limit: 25
-          limitAfterRequire: true
-          requireItemVar: title
-          itemVars:
-            qn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            dn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            title: { coalesceVars: [ dn, qn ] }
-            desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 } ] }
-            home: { paths: [ homepage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-            conns:
-              paths: [ connections ]
-              each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-              join: "\n"
-            titleCell: { coalesceVars: [ title ], markdownFormatted: true }
-            slugCell: { coalesceVars: [ qn ], default: "-", markdownFormatted: true }
-            homeCell: { coalesceVars: [ home ], default: "-", markdownFormatted: true }
-            # Links mirror the legacy finalize pass, which canonicalizes a bare https host with a trailing `/`.
-            homeLink: { coalesceVars: [ home ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-            connLinks:
-              paths: [ connections ]
-              each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-              join: "\n"
-          collectLinkVars: [ homeLink, connLinks ]
-          columns:
-            - { header: Server, template: "{titleCell}" }
-            - { header: Slug, template: "{slugCell}" }
-            - { header: Trust Tier, template: "community (untrusted)" }
-            - { header: URL, template: "{homeCell}" }
-          recordFields:
-            source: mcp-directories
-            directory: smithery
-            qualifiedName: "{qn}"
-            title: "{title}"
-            trustTier: community
-            untrusted: "true"
-            description: "{desc}"
-            homepage: "{home}"
-            remotes: "{conns}"
-          # Legacy records always carry `qualifiedName` (even as ""), but omit an empty description, homepage or remotes.
-          keepEmptyRecordFields: true
-          recordTypes:
-            untrusted: bool
-            description: { omitEmpty: true }
-            homepage: { omitEmpty: true }
-            remotes: { type: array, sep: "\n", omitEmpty: true }
-        emit:
-          titleTemplate: "{heading}"
-          sections:
-            - { arrayPath: servers }
-          pagination: { totalVar: total }
-      variants:
-        - when: { isArray: servers }
-          extract:
-            source: { kind: json }
-      # No `servers[]` list: the root object is one row when it names a server.
-      source: { kind: json }
-      vars:
-        rootGate: { coalesceVars: [ rootQn, rootDn ] }
-        rootQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        rootDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        keptTitles:
-          paths: [ "." ]
-          each: { coalesceVars: [ eDn, eQn ] }
-          eachVars:
-            eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          limit: 25
-          join: "\n"
-        wrapCount: { literal: "1" }
-      guard:
-        requireVars: [ rootGate, keptTitles ]
-      collections:
-        rootRow: { arrayPath: ".", asArray: true }
-      emit:
-        sections:
-          - { arrayPath: rootRow }
 
   - match:
       hosts:
@@ -383,162 +229,6 @@ routes:
     # One server-row shape (`defaults`); the variants only choose the rows: the `servers[]` list, or the root object
     # as one row when it has a qualifiedName or displayName. Records keep the typed `untrusted: true` and `remotes[]`
     # (connections[].deploymentUrl) that discover_mcps and the Vault guard read.
-    dslV2:
-      defaults:
-        source: { kind: json }
-        guard:
-          requireVars: [ keptTitles ]
-          rejectWhen:
-            # Legacy error keys count only a non-blank string, a non-empty array/object, `true`, or a non-zero
-            # errorCode number; P3 `fieldTypes` keeps a numeric `error: 42` from rejecting the page.
-            - any:
-                - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
-                - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
-                - { field: error-code, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
-                - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
-                - { field: error_description, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: developer-message, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
-                - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
-                - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-                - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
-            - any:
-                - { field: error_code, op: gte, num: 400 }
-                - { field: statusCode, op: gte, num: 400 }
-                - { field: status_code, op: gte, num: 400 }
-                - { field: HTTP_status_code, op: gte, num: 400 }
-                - { field: status-code, op: gte, num: 400 }
-                - { field: status, op: gte, num: 400 }
-                - { field: code, op: gte, num: 400 }
-                - { field: data.status, op: gte, num: 400 }
-            - { field: success, op: equals, value: "false" }
-            - { field: code, op: matches, value: '^\s*rest_' }
-            - all:
-                - { field: code, op: matches, value: '^\s*(?:3|5|7|16)(?:\.\d*)?\s*$' }
-                - { field: message, op: matches, value: '\S' }
-        vars:
-          keptTitles:
-            paths: [ "servers" ]
-            each: { coalesceVars: [ eDn, eQn ] }
-            eachVars:
-              eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-              eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            limit: 25
-            join: "\n"
-          keptCount: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n" }, { op: count } ] }
-          firstTitle: { coalesceVars: [ keptTitles ], steps: [ { op: split, sep: "\n", index: 0 }, { op: plainField, maxChars: 160 } ] }
-          heading:
-            literal: "-"
-            steps: [ { op: when, when: { var: keptCount, op: equals, value: "1" }, then: "{firstTitle}", else: "Community MCP Directory — Smithery" } ]
-          wrapCount: { lenOf: servers, pathTypes: [ array ] }
-          metaCount: { paths: [ pagination.totalCount ], pathTypes: [ string, number ], steps: [ { op: toInt, mode: truncate } ] }
-          total: { coalesceVars: [ wrapCount ], steps: [ { op: math, fn: max, args: [ ".", "{metaCount}" ], decimals: 0 } ] }
-        section:
-          limit: 25
-          limitAfterRequire: true
-          requireItemVar: title
-          itemVars:
-            qn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            dn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            title: { coalesceVars: [ dn, qn ] }
-            desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 500 } ] }
-            home: { paths: [ homepage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-            conns:
-              paths: [ connections ]
-              each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl } ] }
-              join: "\n"
-            titleCell: { coalesceVars: [ title ], markdownFormatted: true }
-            slugCell: { coalesceVars: [ qn ], default: "-", markdownFormatted: true }
-            homeCell: { coalesceVars: [ home ], default: "-", markdownFormatted: true }
-            # Links mirror the legacy finalize pass, which canonicalizes a bare https host with a trailing `/`.
-            homeLink: { coalesceVars: [ home ], steps: [ { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-            connLinks:
-              paths: [ connections ]
-              each: { paths: [ deploymentUrl ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 }, { op: when, when: { op: prefix, value: "https://" }, else: "" }, { op: resolveUrl }, { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' } ] }
-              join: "\n"
-          collectLinkVars: [ homeLink, connLinks ]
-          columns:
-            - { header: Server, template: "{titleCell}" }
-            - { header: Slug, template: "{slugCell}" }
-            - { header: Trust Tier, template: "community (untrusted)" }
-            - { header: URL, template: "{homeCell}" }
-          recordFields:
-            source: mcp-directories
-            directory: smithery
-            qualifiedName: "{qn}"
-            title: "{title}"
-            trustTier: community
-            untrusted: "true"
-            description: "{desc}"
-            homepage: "{home}"
-            remotes: "{conns}"
-          # Legacy records always carry `qualifiedName` (even as ""), but omit an empty description, homepage or remotes.
-          keepEmptyRecordFields: true
-          recordTypes:
-            untrusted: bool
-            description: { omitEmpty: true }
-            homepage: { omitEmpty: true }
-            remotes: { type: array, sep: "\n", omitEmpty: true }
-        emit:
-          titleTemplate: "{heading}"
-          sections:
-            - { arrayPath: servers }
-          pagination: { totalVar: total }
-      variants:
-        - when: { isArray: servers }
-          extract:
-            source: { kind: json }
-      # No `servers[]` list: the root object is one row when it names a server.
-      source: { kind: json }
-      vars:
-        rootGate: { coalesceVars: [ rootQn, rootDn ] }
-        rootQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        rootDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-        keptTitles:
-          paths: [ "." ]
-          each: { coalesceVars: [ eDn, eQn ] }
-          eachVars:
-            eQn: { paths: [ qualifiedName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-            eDn: { paths: [ displayName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
-          limit: 25
-          join: "\n"
-        wrapCount: { literal: "1" }
-      guard:
-        requireVars: [ rootGate, keptTitles ]
-      collections:
-        rootRow: { arrayPath: ".", asArray: true }
-      emit:
-        sections:
-          - { arrayPath: rootRow }
 
 htmlRoutes:
   - id: mcp-directories

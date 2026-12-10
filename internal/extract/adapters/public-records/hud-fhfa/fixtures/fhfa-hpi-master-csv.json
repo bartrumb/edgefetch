@@ -1,0 +1,22 @@
+{
+  "adapterId": "hud-fhfa",
+  "mode": "twin",
+  "inputUrl": "https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv",
+  "expectedFetchUrl": "https://www.fhfa.gov/hpi/download/monthly/hpi_master.csv",
+  "mockPayload": "hpi_type,hpi_flavor,frequency,level,place_name,place_id,yr,period,index_nsa,index_sa\ntraditional,purchase-only,monthly,USA or Census Division,United States,USA,2026,8,430.15,427.80\ntraditional,purchase-only,monthly,USA or Census Division,Pacific Division,DV_PAC,2026,8,512.4,509.05",
+  "expectTitleIncludes": "FHFA House Price Index CSV (2 of 2)",
+  "expectMarkdownIncludes": [
+    "United States",
+    "USA",
+    "430.15",
+    "427.80",
+    "Pacific Division"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-html",
+      "status": 404,
+      "payload": "<html><head><title>404 Not Found</title></head></html>"
+    }
+  ]
+}

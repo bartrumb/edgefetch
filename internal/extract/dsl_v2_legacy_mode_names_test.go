@@ -293,6 +293,20 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"fhfa_hpi_csv", "public-records/hud-fhfa", []string{"default.json", "fhfa-hpi-master-csv.json"}, textModeForTest(FormatWave2dLocalTextDoc)},
 		{"fpds_atom_xml", "public-records/fpds-sam-contract-awards", []string{"default.json", "multi-entry.json", "search-do-q.json", "search-do-s.json"}, textModeForTest(FormatWave2cMoneyTextDoc)},
 		{"dailymed_spl_xml", "research-health/dailymed", []string{"default.json", "spl-direct-xml.json"}, textModeForTest(FormatWave2cHealthTransportTextDoc)},
+		// DSL v2 batch 36: tupleRows, parseJsonFields, raw TSV delimited options, autoColumns.labelField/keepEmptyValues, and recordTypes objects/steps (22 twin routes across 11 adapters).
+		{"dkan_metastore_json", "public-records/dkan", []string{"dataset-page.json", "metastore-items.json"}, FormatRound2JSONDoc},
+		{"dkan_datastore_json", "public-records/dkan", []string{"default.json"}, legacyJSONModeViaTwinForTest},
+		{"laserfiche_folder_json", "public-records/laserfiche-weblink", []string{"default.json"}, legacyJSONModeViaTwinForTest},
+		{"rdap_bootstrap_json", "developer/rdap", []string{"bootstrap-dns.json", "bootstrap-ipv4.json"}, FormatWave3SecurityIntelJSONDoc},
+		{"rdap_json", "developer/rdap", []string{"default.json", "rdap-subpath.json"}, FormatWave3SecurityIntelJSONDoc},
+		{"census_json", "public-records/census", []string{"catalog.json", "default.json", "variables.json"}, wave2cEconFormatJSONDoc},
+		{"nasdaq_data_link_json", "finance/nasdaq-data-link", []string{"datatable.json", "default.json"}, FormatWave3FinanceJSONDoc},
+		{"finra_brokercheck_json", "finance/finra-brokercheck", []string{"api-search.json", "default.json", "firm-summary.json"}, legacyJSONModeViaTwinForTest},
+		{"imdb_datasets_tsv", "commerce-social/imdb-datasets", []string{"default.json"}, textModeForTest(FormatWave3MediaLyricsTextDoc)},
+		{"state_legislatures_json", "public-records/state-legislatures", []string{"default.json", "legiscan-bill.json", "legiscan-masterlist.json", "legiscan-search.json", "openstates-jurisdiction.json", "openstates-list.json"}, legacyJSONModeViaTwinForTest},
+		{"hathitrust_json", "public-records/hathitrust", []string{"default.json", "record-page.json"}, FormatWave2cIpArchivesJSONDoc},
+		{"runsignup_json", "commerce-social/runsignup", []string{"default.json", "races-list.json"}, FormatWave3CommunityJSONDoc},
+		{"bikereg_json", "commerce-social/bikereg-usacycling", []string{"default.json"}, FormatWave3CommunityJSONDoc},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {

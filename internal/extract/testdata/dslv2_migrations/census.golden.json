@@ -1,5 +1,37 @@
 [
   {
+    "fixture": "catalog.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "U.S. Census Bureau Data Catalog",
+      "markdown": "# U.S. Census Bureau Data Catalog\n\n- **Datasets**: 1 returned of 1\n\n## Datasets\n\n| Title | Vintage | Modified | Identifier |\n| --- | --- | --- | --- |\n| American Community Survey: 1-Year Estimates | 2023 | 2024-09-12 | https://api.census.gov/data/id/ACSDT1Y2023 |",
+      "links": [
+        "https://www.census.gov/data/developers/data-sets/acs-1year.html",
+        "https://api.census.gov/data/2023/acs/acs1/variables.json"
+      ],
+      "records": [
+        {
+          "datasetPath": "acs/acs1",
+          "identifier": "https://api.census.gov/data/id/ACSDT1Y2023",
+          "modified": "2024-09-12",
+          "source": "census-catalog",
+          "title": "American Community Survey: 1-Year Estimates",
+          "url": "https://www.census.gov/data/developers/data-sets/acs-1year.html",
+          "vintage": "2023"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "catalog.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -108,6 +140,37 @@
   {
     "fixture": "html-page.json",
     "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "variables.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "U.S. Census API Variables",
+      "markdown": "# U.S. Census API Variables\n\n| Variable | Label | Concept |\n| --- | --- | --- |\n| B01001_001E | Estimate!!Total | Sex by Age |\n| NAME | Geographic Area Name | Geography |",
+      "records": [
+        {
+          "concept": "Sex by Age",
+          "label": "Estimate!!Total",
+          "source": "census-variables",
+          "variable": "B01001_001E"
+        },
+        {
+          "concept": "Geography",
+          "label": "Geographic Area Name",
+          "source": "census-variables",
+          "variable": "NAME"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "variables.json",
+    "case": "negative:http-404",
     "ok": false
   }
 ]

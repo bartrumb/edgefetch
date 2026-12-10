@@ -24,6 +24,227 @@ exampleUrls:
   - "https://rdap.db.ripe.net/ip/193.0.0.193"
   - "https://data.iana.org/rdap/dns.json"
 
+# DSL v2 batch 36: shared top-level dslV2 for RFC 9083 RDAP object lookups (routes[1..2] inherit via P35;
+# route[0] overrides with the IANA RDAP bootstrap tupleRows spec; adapter is 100% pure-data).
+dsl: 2
+dslV2:
+  source: { kind: json }
+  guard:
+    rejectJsonError: true
+    rejectWhen:
+      - { field: errorCode, op: gte, num: 400 }
+      - { field: statusCode, op: gte, num: 400 }
+      - { field: status, op: gte, num: 400 }
+      - { field: code, op: gte, num: 400 }
+      - { field: status, op: in, values: [ error, err, fail, failed, failure, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ], ignoreCase: true, fieldTypes: [ string ] }
+      - { field: code, op: in, values: [ not_found, unauthorized ], ignoreCase: true, fieldTypes: [ string ] }
+      - { field: type, op: equals, value: error, ignoreCase: true, fieldTypes: [ string ] }
+      - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+      - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+      - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+      - { field: errors, op: lenGte, num: 1, fieldTypes: [ string, array, object ] }
+      - all:
+          - { field: ".", op: lenLte, num: 4 }
+          - any:
+              - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication)' }
+              - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication)' }
+              - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication)' }
+    requireWhen:
+      - any:
+          - { field: objectClassName, op: in, values: [ domain, "ip network", autnum, entity, nameserver ], ignoreCase: true, fieldTypes: [ string, number, bool ] }
+          - { field: rdapConformance, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+    requireVars: [ subject ]
+  collections:
+    entityList:
+      arrayPath: entities
+      limit: 15
+  vars:
+    one: { literal: "1" }
+    objClass:
+      paths: [ objectClassName ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: plainField, maxChars: 48 }, { op: case, case: lower } ]
+    objClassDisplay: { coalesceVars: [ objClass ], default: "object" }
+    handle: { paths: [ handle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+    handleCode: { template: "`{handle}`", whenVars: [ handle ], markdownFormatted: true }
+    objClassCode: { template: "`{objClass}`", whenVars: [ objClass ], markdownFormatted: true }
+    ldhName: { paths: [ ldhName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+    name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+    country: { paths: [ country ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+    countryCode: { template: "`{country}`", whenVars: [ country ], markdownFormatted: true }
+    startAddr: { paths: [ startAddress ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+    endAddr: { paths: [ endAddress ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+    ipRangeCode: { template: "`{startAddr} - {endAddr}`", whenVars: [ startAddr, endAddr ], markdownFormatted: true }
+    startAut: { paths: [ startAutnum ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+    endAut: { paths: [ endAutnum ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+    autDiffEnd:
+      coalesceVars: [ endAut ]
+      steps: [ { op: when, when: { op: equals, valueVar: startAut, not: true }, else: "" } ]
+    autDiff: { template: "AS{startAut}–AS{autDiffEnd}", whenVars: [ startAut, autDiffEnd ] }
+    autSame: { template: "AS{startAut}", whenVars: [ startAut ] }
+    autSubject: { coalesceVars: [ autDiff, autSame ] }
+    baseSubject: { coalesceVars: [ ldhName, name, handle ] }
+    subject: { coalesceVars: [ autSubject, baseSubject, startAddr ] }
+    netNameDiff:
+      coalesceVars: [ name ]
+      steps: [ { op: when, when: { op: equals, valueVar: subject, not: true }, else: "" } ]
+    port43: { paths: [ port43 ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+    port43Code: { template: "`{port43}`", whenVars: [ port43 ], markdownFormatted: true }
+    statusLines:
+      paths: [ status ]
+      pathTypes: [ array ]
+      join: "\n"
+      each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+    statusBadges:
+      paths: [ status ]
+      pathTypes: [ array ]
+      itemWrap: "`"
+      join: ", "
+      markdownFormatted: true
+      each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+    nsLines:
+      paths: [ nameservers ]
+      pathTypes: [ array ]
+      join: "\n"
+      each: { paths: [ ldhName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+    nsBadges:
+      paths: [ nameservers ]
+      pathTypes: [ array ]
+      itemWrap: "`"
+      join: ", "
+      markdownFormatted: true
+      each: { paths: [ ldhName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+    eventRows:
+      paths: [ events ]
+      pathTypes: [ array ]
+      join: "\n"
+      markdownFormatted: true
+      each: { template: "| {actCell} | {dtCell} |", whenVars: [ act, dt ] }
+      eachVars:
+        act: { paths: [ eventAction ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+        dt:
+          paths: [ eventDate ]
+          pathTypes: [ string, number, bool ]
+          steps:
+            - { op: plainField, maxChars: 48 }
+            - { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2}).*$', to: '$1' }
+            - { op: regex, mode: replace, pattern: '^.*?(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])).*$', to: '$1' }
+        actCell:
+          coalesceVars: [ act ]
+          steps:
+            - { op: replaceLiteral, from: "|", to: "\\|" }
+            - { op: replaceLiteral, from: "[", to: "\\[" }
+            - { op: replaceLiteral, from: "]", to: "\\]" }
+        dtCell:
+          coalesceVars: [ dt ]
+          steps:
+            - { op: replaceLiteral, from: "|", to: "\\|" }
+            - { op: replaceLiteral, from: "[", to: "\\[" }
+            - { op: replaceLiteral, from: "]", to: "\\]" }
+    eventsSec:
+      template: "## Events\n\n| Event | Date |\n| --- | --- |\n{eventRows}"
+      whenVars: [ eventRows ]
+      markdownFormatted: true
+    entityRows:
+      paths: [ entityList ]
+      pathTypes: [ array ]
+      limit: 15
+      join: "\n"
+      markdownFormatted: true
+      each: { template: "| {ehCell} | {rolesCell} | {orgCell} | {emailCell} |" }
+      eachVars:
+        eh: { paths: [ handle ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ], default: "-" }
+        rolesRaw:
+          paths: [ roles ]
+          pathTypes: [ array ]
+          join: " __RDAP_ROLE_SEP__ "
+          steps:
+            - { op: plainField, maxChars: 4000 }
+            - { op: regex, mode: replace, pattern: '\s*__RDAP_ROLE_SEP__\s*', to: "\n" }
+            - { op: regex, mode: findAll, pattern: '(.{1,32}).*', group: 1 }
+            - { op: join, sep: ", " }
+        roles: { coalesceVars: [ rolesRaw ], default: "-" }
+        vcOrgRaw:
+          paths: [ "vcardArray[1]" ]
+          pathTypes: [ array ]
+          preferWhere:
+            when:
+              all:
+                - { field: "0", op: in, values: [ fn, org ], ignoreCase: true, fieldTypes: [ string ] }
+                - { field: "3", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          subField: "3"
+          steps:
+            - { op: plainField, maxChars: 120 }
+        vcEmailRaw:
+          paths: [ "vcardArray[1]" ]
+          pathTypes: [ array ]
+          preferWhere:
+            when:
+              all:
+                - { field: "0", op: equals, value: email, ignoreCase: true, fieldTypes: [ string ] }
+                - { field: "3", op: matches, value: '\S', fieldTypes: [ string, number, bool ] }
+          subField: "3"
+          steps:
+            - { op: plainField, maxChars: 120 }
+        org: { coalesceVars: [ vcOrgRaw ], default: "-" }
+        email: { coalesceVars: [ vcEmailRaw ], default: "-" }
+        ehCell:
+          coalesceVars: [ eh ]
+          steps:
+            - { op: replaceLiteral, from: "|", to: "\\|" }
+            - { op: replaceLiteral, from: "[", to: "\\[" }
+            - { op: replaceLiteral, from: "]", to: "\\]" }
+        rolesCell:
+          coalesceVars: [ roles ]
+          steps:
+            - { op: truncate, maxChars: 179, ellipsis: "…" }
+            - { op: replaceLiteral, from: "|", to: "\\|" }
+            - { op: replaceLiteral, from: "[", to: "\\[" }
+            - { op: replaceLiteral, from: "]", to: "\\]" }
+        orgCell:
+          coalesceVars: [ org ]
+          steps:
+            - { op: replaceLiteral, from: "|", to: "\\|" }
+            - { op: replaceLiteral, from: "[", to: "\\[" }
+            - { op: replaceLiteral, from: "]", to: "\\]" }
+        emailCell:
+          coalesceVars: [ email ]
+          steps:
+            - { op: replaceLiteral, from: "|", to: "\\|" }
+            - { op: replaceLiteral, from: "[", to: "\\[" }
+            - { op: replaceLiteral, from: "]", to: "\\]" }
+    entitiesSec:
+      template: "## Entities\n\n| Handle | Roles | Organization | Email |\n| --- | --- | --- | --- |\n{entityRows}"
+      whenVars: [ entityRows ]
+      markdownFormatted: true
+    tablesBody:
+      markdownFormatted: true
+      steps:
+        - { op: joinNonEmpty, values: [ "{eventsSec}", "{entitiesSec}" ], sep: "\n" }
+  emit:
+    titleTemplate: "RDAP ({objClassDisplay}) — {subject}"
+    bullets:
+      - { label: Handle, template: "{handleCode}", whenVar: handleCode }
+      - { label: Object Class, template: "{objClassCode}", whenVar: objClassCode }
+      - { label: IP Range, template: "{ipRangeCode}", whenVar: ipRangeCode }
+      - { label: Network / Name, template: "{netNameDiff}", whenVar: netNameDiff }
+      - { label: Country, template: "{countryCode}", whenVar: countryCode }
+      - { label: Status, template: "{statusBadges}", whenVar: statusBadges }
+      - { label: Nameservers, template: "{nsBadges}", whenVar: nsBadges }
+      - { label: WHOIS Server, template: "{port43Code}", whenVar: port43Code }
+    bodyVar: tablesBody
+    keepEmptyRecordFields: true
+    recordFields:
+      objectClassName: "{objClass}"
+      handle: "{handle}"
+      subject: "{subject}"
+      status: "{statusLines}"
+      nameservers: "{nsLines}"
+    recordTypes:
+      status: { type: array, sep: "\n", omitEmpty: false }
+      nameservers: { type: array, sep: "\n", omitEmpty: true }
+    pagination: { totalVar: one, returnedVar: one, omitTruncated: true }
+
 routes:
   - match:
       hosts:
@@ -36,8 +257,100 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/rdap_bootstrap_json
-    justification: "Unpacks 3D IANA RDAP bootstrap services [[[prefixes],[urls]]] tuples into typed string-slice records."
+    dslV2:
+      source: { kind: json }
+      guard:
+        rejectJsonError: true
+        rejectWhen:
+          - { field: errorCode, op: gte, num: 400 }
+          - { field: statusCode, op: gte, num: 400 }
+          - { field: status, op: gte, num: 400 }
+          - { field: code, op: gte, num: 400 }
+          - { field: status, op: in, values: [ error, err, fail, failed, failure, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ], ignoreCase: true, fieldTypes: [ string ] }
+          - { field: code, op: in, values: [ not_found, unauthorized ], ignoreCase: true, fieldTypes: [ string ] }
+          - { field: type, op: equals, value: error, ignoreCase: true, fieldTypes: [ string ] }
+          - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+          - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errors, op: lenGte, num: 1, fieldTypes: [ string, array, object ] }
+          - all:
+              - { field: ".", op: lenLte, num: 4 }
+              - any:
+                  - { field: message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication)' }
+                  - { field: Message, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication)' }
+                  - { field: detail, fieldTypes: [ string, number, bool ], op: matches, value: '(?i)(?:not\s*found|unauthorized|invalid|forbidden|missing|api[_\s]key|access\s+token|rate\s+limit|does\s+not\s+exist|no\s+http\s+resource|login\s+required|authentication)' }
+        requireWhen:
+          - { field: services, op: lenGte, num: 1, fieldTypes: [ array ] }
+      collections:
+        servicePairs:
+          arrayPath: services
+          tupleRows: { minLength: 2, maxCols: 2 }
+      vars:
+        descTitle: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+        title: { coalesceVars: [ descTitle ], default: "IANA RDAP Bootstrap Registry" }
+        pub:
+          paths: [ publication ]
+          pathTypes: [ string, number, bool ]
+          steps:
+            - { op: plainField, maxChars: 48 }
+            - { op: regex, mode: replace, pattern: '^(.{4}-.{2}-.{2}).*$', to: '$1' }
+            - { op: regex, mode: replace, pattern: '^.*?(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])).*$', to: '$1' }
+        ver: { paths: [ version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 24 } ] }
+        verCode: { template: "`{ver}`", whenVars: [ ver ], markdownFormatted: true }
+        totalServices: { lenOf: services, pathTypes: [ array ] }
+        allUrls:
+          paths: [ "servicePairs[*].col1[*]" ]
+          dedupe: {}
+          limit: 25
+          join: "\n"
+          each:
+            paths: [ _value ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: resolveUrl } ]
+            requireHttps: true
+      emit:
+        titleTemplate: "{title}"
+        publishedTimeVar: pub
+        bullets:
+          - { label: Bootstrap Version, template: "{verCode}", whenVar: verCode }
+          - { label: Publication, template: "{pub}", whenVar: pub }
+          - { label: Total Service Entries, template: "{totalServices}" }
+        sections:
+          - arrayPath: servicePairs
+            limit: 25
+            limitAfterRequire: true
+            failIfEmptyRows: true
+            requireItemVar: okPair
+            itemVars:
+              keysLines:
+                paths: [ col0 ]
+                pathTypes: [ array ]
+                limit: 10
+                join: "\n"
+                each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+              urlsLines:
+                paths: [ col1 ]
+                pathTypes: [ array ]
+                join: "\n"
+                each:
+                  paths: [ _value ]
+                  pathTypes: [ string, number, bool ]
+                  steps: [ { op: resolveUrl } ]
+                  requireHttps: true
+              okPair: { template: "1", whenVars: [ keysLines, urlsLines ] }
+              keysCell: { coalesceVars: [ keysLines ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
+              urlsCell: { coalesceVars: [ urlsLines ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
+            columns:
+              - { header: "Keys / Prefixes", template: "{keysCell}" }
+              - { header: RDAP Base URLs, template: "{urlsCell}" }
+            recordFields:
+              prefixes: "{keysLines}"
+              rdapUrls: "{urlsLines}"
+            recordTypes:
+              prefixes: { type: array, sep: "\n" }
+              rdapUrls: { type: array, sep: "\n" }
+        linksVars: [ allUrls ]
+        pagination: { totalVar: totalServices }
 
   - match:
       hosts:
@@ -67,8 +380,6 @@ routes:
       kind: json
       accept: application/rdap+json, application/json
       maxBytes: 1048576
-    uses: legacy/rdap_json
-    justification: "Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records."
 
   - match:
       excludeHosts:
@@ -85,5 +396,3 @@ routes:
       kind: json
       accept: application/rdap+json, application/json
       maxBytes: 1048576
-    uses: legacy/rdap_json
-    justification: "Parses RFC 7095 jCard vcardArray 4-tuples and emits typed status/nameservers string-slice records."

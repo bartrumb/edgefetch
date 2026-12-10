@@ -31,8 +31,116 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    uses: legacy/bikereg_json
-    justification: "Renders per-event nested Categories[] GFM sub-tables and distance/fee synthesis across BikeReg and USA Cycling payloads."
+    # DSL v2 batch 36: pure-data BikeReg event search with ASP.NET /Date()/ normalization and Categories[] sub-tables.
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard:
+        requireWhen:
+          - { field: MatchingEvents, op: lenGte, num: 1, fieldTypes: [ array ] }
+      collections:
+        keptEvents:
+          arrayPath: MatchingEvents
+          filter:
+            all:
+              - { field: EventName, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+              - { field: EventName, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$' }
+          limit: 30
+      vars:
+        keptCount: { lenOf: keptEvents, pathTypes: [ array ] }
+        isMulti:
+          coalesceVars: [ keptCount ]
+          steps: [ { op: when, when: { op: gt, num: 1 }, then: "1", else: "" } ]
+        firstTitle: { paths: [ "keptEvents.0.EventName" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
+        multiTitle: { template: "BikeReg Events ({keptCount})", whenVars: [ isMulti ] }
+        title: { coalesceVars: [ multiTitle, firstTitle ] }
+        srcUrl: { template: "{requestUrl}" }
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - { label: Platform, template: BikeReg }
+          - { label: Source, template: "{srcUrl}", whenVar: srcUrl }
+        sections:
+          - arrayPath: keptEvents
+            limit: 30
+            failIfEmptyRows: true
+            requireItemVar: name
+            collectLinkVars: [ evUrl ]
+            itemVars:
+              name: { paths: [ EventName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 220 } ] }
+              evId: { paths: [ EventId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+              evDate:
+                paths: [ EventDate ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: plainField, maxChars: 64 }
+                  - { op: formatDate, date: { output: communityPassThrough } }
+              evEndDate:
+                paths: [ EventEndDate ]
+                pathTypes: [ string, number, bool ]
+                steps:
+                  - { op: plainField, maxChars: 64 }
+                  - { op: formatDate, date: { output: communityPassThrough } }
+              addr: { paths: [ EventAddress ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 140 } ] }
+              city: { paths: [ EventCity ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+              state: { paths: [ EventState ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+              locStr: { steps: [ { op: joinNonEmpty, values: [ "{addr}", "{city}", "{state}" ], sep: ", " } ] }
+              evUrl: { paths: [ EventUrl ], pathTypes: [ string ], steps: [ { op: resolveUrl } ], requireHttps: true }
+              bId: { template: "- **Event ID**: `{evId}`", whenVars: [ evId ], markdownFormatted: true }
+              bDate: { template: "- **Event Date**: {evDate}", whenVars: [ evDate ], markdownFormatted: true }
+              bLoc: { template: "- **Location**: {locStr}", whenVars: [ locStr ] }
+              bUrl: { template: "- **URL**: {evUrl}", whenVars: [ evUrl ], markdownFormatted: true }
+              bulletBlock:
+                markdownFormatted: true
+                steps:
+                  - op: joinNonEmpty
+                    values: [ "{bId}", "{bDate}", "{bLoc}", "{bUrl}" ]
+                    sep: "\n"
+              catRows:
+                paths: [ Categories ]
+                pathTypes: [ array ]
+                limit: 15
+                join: "\n"
+                markdownFormatted: true
+                each: { template: "| {cNameEsc} | {catDate} | {startTime} | {dist} | {fee} |", whenVars: [ cName ] }
+                eachVars:
+                  cName: { paths: [ CategoryName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+                  cNameEsc:
+                    coalesceVars: [ cName ]
+                    steps:
+                      - { op: replaceLiteral, from: "[", to: "\\[" }
+                      - { op: replaceLiteral, from: "]", to: "\\]" }
+                  catDate:
+                    paths: [ "CategoryDates[0]" ]
+                    pathTypes: [ string, number, bool ]
+                    steps:
+                      - { op: plainField, maxChars: 64 }
+                      - { op: formatDate, date: { output: communityPassThrough } }
+                    default: "-"
+                  startTime: { paths: [ StartTime ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ], default: "-" }
+                  dist: { paths: [ Distance ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 60 } ], default: "-" }
+                  fee:
+                    paths: [ EntryFee ]
+                    pathTypes: [ number, string ]
+                    steps:
+                      - { op: trimPrefix, prefix: "$" }
+                      - { op: replaceLiteral, from: ",", to: "" }
+                      - { op: trim }
+                      - { op: when, when: { op: gte, num: 0 }, else: "" }
+                      - { op: formatNumber, number: { prefix: "$", decimals: 2 } }
+                    default: "-"
+              catTable:
+                template: "| Category | Date | Start | Distance | Entry Fee |\n|---|---|---|---|---|\n{catRows}"
+                whenVars: [ catRows ]
+                markdownFormatted: true
+            itemBlockTemplate: "### {name}\n\n{bulletBlock}\n\n{catTable}"
+            recordFields:
+              eventName: "{name}"
+              eventId: "{evId}"
+              eventDate: "{evDate}"
+              eventEndDate: "{evEndDate}"
+              location: "{locStr}"
+              url: "{evUrl}"
 
 htmlRoutes:
   - id: bikereg-usacycling

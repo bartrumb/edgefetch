@@ -78,6 +78,9 @@ type AutoColumnsRecordsSpec struct {
 	// KeepEmpty (DSL v2 batch 18) emits a record for every rendered row, `{}` when no field has a value, so
 	// records[i] stays the i-th table row. Without it a row with no values emits no record.
 	KeepEmpty bool `json:"keepEmpty,omitempty"`
+	// KeepEmptyValues emits `rec[k] = ""` whenever key `k` exists on the row object even when its value is blank,
+	// while still omitting keys that are absent from the row (ragged 2D matrix parity).
+	KeepEmptyValues bool `json:"keepEmptyValues,omitempty"`
 }
 
 // AutoColumnsSpec derives a section's table columns from the data instead of a fixed `columns` list
@@ -97,7 +100,9 @@ type AutoColumnsSpec struct {
 	Fallback *AutoColumnsKeySource `json:"fallback,omitempty"`
 
 	// LabelsPath is a root-relative path to a `{ key: label }` map. It feeds `from: labels` and header labels.
-	LabelsPath     string  `json:"labelsPath,omitempty"`
+	LabelsPath string `json:"labelsPath,omitempty"`
+	// LabelField reads a sub-field from object entries of the `labelsPath` map (e.g. `description` on DKAN `schema.*.fields`).
+	LabelField     string  `json:"labelField,omitempty"`
 	MaxCols        int     `json:"maxCols,omitempty"`
 	HeaderMaxChars int     `json:"headerMaxChars,omitempty"`
 	CellMaxChars   int     `json:"cellMaxChars,omitempty"`
@@ -227,6 +232,14 @@ func ValidateSectionAutoColumns(sec SectionSpec) string {
 	if err := ValidatePathExpr(ac.LabelsPath); err != nil || PathHasFanOut(ac.LabelsPath) {
 		return "autoColumns.labelsPath must be a plain path (no [*] fan-out)"
 	}
+	if ac.LabelField != "" {
+		if strings.TrimSpace(ac.LabelsPath) == "" {
+			return "autoColumns.labelField requires autoColumns.labelsPath"
+		}
+		if len(ac.LabelField) > 64 || strings.ContainsAny(ac.LabelField, "[*") {
+			return "autoColumns.labelField must be a plain path <= 64 chars"
+		}
+	}
 	if ac.MaxCols < 0 || ac.MaxCols > MaxAutoColumns {
 		return fmt.Sprintf("autoColumns.maxCols (%d) out of range 0..%d", ac.MaxCols, MaxAutoColumns)
 	}
@@ -318,19 +331,33 @@ func autoColumnsDocumentKeys(row map[string]any, ordered []string, ex *AutoColum
 //
 // `pinFirst` keys that are candidates then move to the front, in pinFirst order. docKeys may be nil.
 func resolveAutoColumnKeys(src AutoColumnsKeySource, rows []map[string]any, labels map[string]any, docKeys func(map[string]any) []string) []string {
-	if len(rows) == 0 {
+	return resolveAutoColumnKeysWithTuple(src, rows, labels, docKeys, nil)
+}
+
+func resolveAutoColumnKeysWithTuple(src AutoColumnsKeySource, rows []map[string]any, labels map[string]any, docKeys func(map[string]any) []string, tupleCols []string) []string {
+	if len(rows) == 0 && len(tupleCols) == 0 {
 		return nil
 	}
 	var keys []string
 	switch src.From {
 	case AutoColumnsFromFirstRowKeys:
 		traced := false
-		if src.Order == AutoColumnsOrderDocument && docKeys != nil {
+		if src.Order == AutoColumnsOrderDocument && len(tupleCols) > 0 {
+			seen := make(map[string]bool, len(tupleCols))
+			for _, k := range tupleCols {
+				if k != "" && !seen[k] && !autoColumnsExcluded(k, src.Exclude) && len(keys) < MaxAutoColumnsRowKeys {
+					seen[k] = true
+					keys = append(keys, k)
+				}
+			}
+			traced = len(keys) > 0
+		}
+		if !traced && len(rows) > 0 && src.Order == AutoColumnsOrderDocument && docKeys != nil {
 			if ordered := docKeys(rows[0]); len(ordered) > 0 {
 				keys, traced = autoColumnsDocumentKeys(rows[0], ordered, src.Exclude), true
 			}
 		}
-		if !traced {
+		if !traced && len(rows) > 0 {
 			keys = autoColumnsRowKeys(rows[0], src.Exclude)
 		}
 	case AutoColumnsFromUnionKeysFirstN:
@@ -348,6 +375,9 @@ func resolveAutoColumnKeys(src AutoColumnsKeySource, rows []map[string]any, labe
 			}
 		}
 	case AutoColumnsFromLabels:
+		if len(rows) == 0 {
+			return nil
+		}
 		for k := range labels {
 			if _, has := rows[0][k]; has && !autoColumnsExcluded(k, src.Exclude) {
 				keys = append(keys, k)
@@ -429,14 +459,75 @@ type autoColumnsTable struct {
 // resolveAutoColumns picks the columns of an autoColumns section from its rows (after filter, dedupe and sort)
 // and the root object (labels map). docKeys (nil unless `order: document` is used) returns a row's keys in source
 // order, or nil when the row cannot be traced to the raw body.
-func resolveAutoColumns(ac *AutoColumnsSpec, rows []map[string]any, rootObj map[string]any, docKeys func(map[string]any) []string) autoColumnsTable {
+func resolveAutoColumnsLabelsMap(root any, dotPath string) map[string]any {
+	if dotPath == "" || root == nil {
+		return nil
+	}
+	if !strings.Contains(dotPath, "*") {
+		m, _ := GetByDotPath(root, dotPath).(map[string]any)
+		return m
+	}
+	segs := strings.Split(dotPath, ".")
+	cands := []any{root}
+	for _, seg := range segs {
+		if seg == "" {
+			continue
+		}
+		var next []any
+		for _, c := range cands {
+			cm, ok := c.(map[string]any)
+			if !ok {
+				continue
+			}
+			if seg == "*" {
+				for _, k := range sortedMapKeys(cm) {
+					if len(next) >= MaxAutoColumnsRowKeys {
+						break
+					}
+					next = append(next, cm[k])
+				}
+			} else if v, has := cm[seg]; has {
+				next = append(next, v)
+			}
+		}
+		cands = next
+		if len(cands) == 0 {
+			return nil
+		}
+	}
+	if len(cands) == 1 {
+		m, _ := cands[0].(map[string]any)
+		return m
+	}
+	merged := make(map[string]any)
+	for _, c := range cands {
+		cm, ok := c.(map[string]any)
+		if !ok {
+			continue
+		}
+		for _, k := range sortedMapKeys(cm) {
+			if len(merged) >= MaxAutoColumnsRowKeys && merged[k] == nil {
+				continue
+			}
+			if _, exists := merged[k]; !exists {
+				merged[k] = cm[k]
+			}
+		}
+	}
+	if len(merged) == 0 {
+		return nil
+	}
+	return merged
+}
+
+func resolveAutoColumnsWithTuple(ac *AutoColumnsSpec, rows []map[string]any, rootObj map[string]any, docKeys func(map[string]any) []string, tupleCols []string) autoColumnsTable {
 	var labels map[string]any
 	if ac.LabelsPath != "" {
-		labels, _ = GetByDotPath(rootObj, ac.LabelsPath).(map[string]any)
+		labels = resolveAutoColumnsLabelsMap(rootObj, ac.LabelsPath)
 	}
-	keys := resolveAutoColumnKeys(ac.primarySource(), rows, labels, docKeys)
+	keys := resolveAutoColumnKeysWithTuple(ac.primarySource(), rows, labels, docKeys, tupleCols)
 	if len(keys) == 0 && ac.Fallback != nil {
-		keys = resolveAutoColumnKeys(*ac.Fallback, rows, labels, docKeys)
+		keys = resolveAutoColumnKeysWithTuple(*ac.Fallback, rows, labels, docKeys, tupleCols)
 	}
 	maxCols := ac.MaxCols
 	if maxCols <= 0 {
@@ -456,7 +547,13 @@ func resolveAutoColumns(ac *AutoColumnsSpec, rows []map[string]any, rootObj map[
 	for i, k := range keys {
 		h := ""
 		if labels != nil {
-			h = autoColumnsPlain(labels[k], headerMax)
+			lv := labels[k]
+			if ac.LabelField != "" {
+				if lm, ok := lv.(map[string]any); ok {
+					lv = GetByDotPath(lm, ac.LabelField)
+				}
+			}
+			h = autoColumnsPlain(lv, headerMax)
 		}
 		if h == "" {
 			h = strings.TrimSpace(stripInvisibleSmugglingChars(k))
@@ -546,7 +643,9 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 	}
 	if r.Keys != "row" {
 		for _, k := range t.keys {
-			if v := autoColumnsPlain(row[k], maxChars); v != "" {
+			rawVal, hasKey := row[k]
+			v := autoColumnsPlain(rawVal, maxChars)
+			if v != "" || (r.KeepEmptyValues && hasKey) {
 				rec[k] = v
 			}
 		}
@@ -561,7 +660,9 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 		if added >= maxFields {
 			break
 		}
-		if v := autoColumnsPlain(row[k], maxChars); v != "" {
+		rawVal, hasKey := row[k]
+		v := autoColumnsPlain(rawVal, maxChars)
+		if v != "" || (r.KeepEmptyValues && hasKey) {
 			rec[k] = v
 			added++
 		}

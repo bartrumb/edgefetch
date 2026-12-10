@@ -3,6 +3,7 @@ package dsl
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"strconv"
@@ -315,6 +316,10 @@ func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *
 		rootObj = cloned
 	}
 
+	if len(js.ParseJSONFields) > 0 {
+		rootObj = applyParseJSONFields(rootObj, js.ParseJSONFields)
+	}
+
 	var fragOrderedKeys map[string][]string
 	if len(js.HTMLFragments) > 0 {
 		fragOrderedKeys = make(map[string][]string)
@@ -328,6 +333,66 @@ func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *
 		usedFindIn:      usedFindIn,
 		fragOrderedKeys: fragOrderedKeys,
 	}, false, true
+}
+
+// ValidateParseJSONFields checks `source.json.parseJsonFields` and returns "" or the first validation error
+// relative to the spec (`source.json.parseJsonFields[0].path is required`). Mirrored by validateJsonParseJsonFieldsV2
+// in hub/scripts/adapter-schema-and-docs.mjs.
+func ValidateParseJSONFields(fields []ParseJSONFieldSpec) string {
+	const base = "source.json.parseJsonFields"
+	if len(fields) > MaxParseJSONFields {
+		return fmt.Sprintf("%s: at most %d fields", base, MaxParseJSONFields)
+	}
+	seen := make(map[string]bool, len(fields))
+	for i, pf := range fields {
+		ctx := fmt.Sprintf("%s[%d]", base, i)
+		if strings.TrimSpace(pf.Path) == "" {
+			return ctx + ".path is required"
+		}
+		if len(pf.Path) > MaxHTMLFragmentPathLen {
+			return fmt.Sprintf("%s.path must be <= %d chars", ctx, MaxHTMLFragmentPathLen)
+		}
+		if PathHasFanOut(pf.Path) {
+			return ctx + ".path must not fan out ([*])"
+		}
+		if !validHTMLFragmentName(pf.IntoField) {
+			return fmt.Sprintf("%s.intoField: must be an identifier of at most %d chars", ctx, MaxHTMLFragmentNameLen)
+		}
+		if seen[pf.IntoField] {
+			return ctx + ".intoField: duplicate target field"
+		}
+		seen[pf.IntoField] = true
+	}
+	return ""
+}
+
+func applyParseJSONFields(rootObj map[string]any, fields []ParseJSONFieldSpec) map[string]any {
+	cloned := false
+	capFields := minInt(len(fields), MaxParseJSONFields)
+	for i := 0; i < capFields; i++ {
+		pf := fields[i]
+		if pf.Path == "" || pf.IntoField == "" {
+			continue
+		}
+		rawStr, ok := GetByDotPath(rootObj, pf.Path).(string)
+		if !ok || strings.TrimSpace(rawStr) == "" {
+			continue
+		}
+		decoded := ParseEmbeddedJSON(rawStr, MaxParseJSONBytes, MaxParseJSONDepth)
+		if decoded == nil {
+			continue
+		}
+		if !cloned {
+			cp := make(map[string]any, len(rootObj)+capFields)
+			for k, v := range rootObj {
+				cp[k] = v
+			}
+			rootObj = cp
+			cloned = true
+		}
+		rootObj[pf.IntoField] = decoded
+	}
+	return rootObj
 }
 
 func evalFindInArray(rootObj map[string]any, fia *FindInArraySpec, params map[string]string) (matched map[string]any, tryFallback bool, ok bool) {

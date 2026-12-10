@@ -51,6 +51,10 @@ const (
 	MaxLineReaderRejectChars = 32
 	// MaxDelimitedSkipRows caps `delimited.skipRows`.
 	MaxDelimitedSkipRows = 16
+	// MaxDelimitedNullValues caps `delimited.nullValues`.
+	MaxDelimitedNullValues = 8
+	// MaxDelimitedNullValueBytes caps one entry in `delimited.nullValues`.
+	MaxDelimitedNullValueBytes = 16
 	// MaxDelimitedScanRows caps the records a delimited reader visits, kept or only counted.
 	MaxDelimitedScanRows = 100000
 )
@@ -127,17 +131,63 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 		sepRune = r
 		break
 	}
-	cr := csv.NewReader(strings.NewReader(raw))
-	cr.Comma = sepRune
-	cr.FieldsPerRecord = -1
-	if ds.FixedFields {
-		cr.FieldsPerRecord = 0
-	}
-	cr.LazyQuotes = !ds.StrictQuotes
-	if ds.Comment != "" {
-		cr.Comment = rune(ds.Comment[0])
+	var readNext func() ([]string, error)
+	if ds.DisableQuotes {
+		sepStr := string(sepRune)
+		rem := raw
+		firstFields := -1
+		readNext = func() ([]string, error) {
+			for {
+				if rem == "" {
+					return nil, io.EOF
+				}
+				var line string
+				if nl := strings.IndexByte(rem, '\n'); nl >= 0 {
+					line = rem[:nl]
+					rem = rem[nl+1:]
+				} else {
+					line = rem
+					rem = ""
+				}
+				line = strings.TrimSuffix(line, "\r")
+				if line == "" {
+					continue
+				}
+				if ds.Comment != "" && strings.HasPrefix(line, ds.Comment[:1]) {
+					continue
+				}
+				fields := strings.Split(line, sepStr)
+				if ds.FixedFields {
+					if firstFields < 0 {
+						firstFields = len(fields)
+					} else if len(fields) != firstFields {
+						return nil, csv.ErrFieldCount
+					}
+				}
+				return fields, nil
+			}
+		}
+	} else {
+		cr := csv.NewReader(strings.NewReader(raw))
+		cr.Comma = sepRune
+		cr.FieldsPerRecord = -1
+		if ds.FixedFields {
+			cr.FieldsPerRecord = 0
+		}
+		cr.LazyQuotes = !ds.StrictQuotes
+		if ds.Comment != "" {
+			cr.Comment = rune(ds.Comment[0])
+		}
+		readNext = cr.Read
 	}
 	lowerKeys := ds.HeaderCase == "lower"
+	var nullSet map[string]bool
+	if len(ds.NullValues) > 0 {
+		nullSet = make(map[string]bool, len(ds.NullValues))
+		for _, nv := range ds.NullValues {
+			nullSet[nv] = true
+		}
+	}
 
 	hasHeader := ds.Header == nil || *ds.Header
 	var headers []string
@@ -147,12 +197,12 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 			headers = headers[:MaxDelimitedCols]
 		}
 		if hasHeader {
-			_, _ = cr.Read()
+			_, _ = readNext()
 		}
 	} else if hasHeader {
 		var hdrRec []string
 		for scannedHdr := 0; scannedHdr < MaxDelimitedScanRows; scannedHdr++ {
-			cand, err := cr.Read()
+			cand, err := readNext()
 			if err != nil {
 				return nil, false
 			}
@@ -189,7 +239,7 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 	}
 	var skippedRows []any
 	for len(skippedRows) < ds.SkipRows && len(skippedRows) < MaxDelimitedSkipRows {
-		skRec, err := cr.Read()
+		skRec, err := readNext()
 		if err != nil {
 			break
 		}
@@ -217,7 +267,7 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 			scanTruncated = true
 			break
 		}
-		rec, err := cr.Read()
+		rec, err := readNext()
 		if err == io.EOF {
 			break
 		}
@@ -227,6 +277,9 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 				break
 			}
 			return nil, false
+		}
+		if ds.SkipShortRows && len(headers) > 0 && len(rec) < len(headers) {
+			continue
 		}
 		colCap := minInt(len(rec), MaxDelimitedCols)
 		if colCap > maxColCap {
@@ -238,6 +291,9 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 			v := strings.TrimSpace(rec[i])
 			if v != "" {
 				hasNonEmpty = true
+			}
+			if nullSet[v] {
+				v = ""
 			}
 			key := ""
 			if i < len(headers) && headers[i] != "" {
@@ -659,6 +715,17 @@ func ValidateLineReaderSource(src SourceSpec) string {
 		}
 		if len(dl.IntoField) > 64 {
 			return "source.delimited.intoField must be <= 64 chars"
+		}
+		if dl.DisableQuotes && dl.StrictQuotes {
+			return "source.delimited.disableQuotes and strictQuotes are mutually exclusive"
+		}
+		if len(dl.NullValues) > MaxDelimitedNullValues {
+			return fmt.Sprintf("source.delimited.nullValues has %d entries (max %d)", len(dl.NullValues), MaxDelimitedNullValues)
+		}
+		for _, nv := range dl.NullValues {
+			if nv == "" || len(nv) > MaxDelimitedNullValueBytes {
+				return fmt.Sprintf("source.delimited.nullValues entries must be 1..%d bytes", MaxDelimitedNullValueBytes)
+			}
 		}
 	}
 	tx := src.Text

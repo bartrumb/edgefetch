@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -66,18 +67,23 @@ func rowsFromArrayWithScalars(arr []any) []map[string]any {
 	return rows
 }
 
-// collectionSourceRows resolves the `arrayPath` / `arrayPaths` (+ `asArray`, `scalarRows`) source: the first
+// collectionSourceRows resolves the `arrayPath` / `arrayPaths` (+ `asArray`, `scalarRows`, `tupleRows`) source: the first
 // candidate that yields at least one row wins. With a single legacy `arrayPath` and neither option this is
 // exactly the pre-P6 behaviour.
 func collectionSourceRows(rootObj map[string]any, cp CollectionPipelineSpec) []map[string]any {
-	if rows := collectionSourceRowsWith(rootObj, cp, GetByDotPath); rows != nil || !cp.CaseInsensitive {
-		return rows
-	}
-	// P15: every candidate missed with exact keys; retry them with case-insensitive keys.
-	return collectionSourceRowsWith(rootObj, cp, GetByDotPathFold)
+	rows, _ := collectionSourceRowsWithTuple(rootObj, cp, nil)
+	return rows
 }
 
-func collectionSourceRowsWith(rootObj map[string]any, cp CollectionPipelineSpec, getPath func(any, string) any) []map[string]any {
+func collectionSourceRowsWithTuple(rootObj map[string]any, cp CollectionPipelineSpec, hooks *SanitizerHooks) ([]map[string]any, []string) {
+	if rows, cols := collectionSourceRowsWith(rootObj, cp, GetByDotPath, hooks); rows != nil || !cp.CaseInsensitive {
+		return rows, cols
+	}
+	// P15: every candidate missed with exact keys; retry them with case-insensitive keys.
+	return collectionSourceRowsWith(rootObj, cp, GetByDotPathFold, hooks)
+}
+
+func collectionSourceRowsWith(rootObj map[string]any, cp CollectionPipelineSpec, getPath func(any, string) any, hooks *SanitizerHooks) ([]map[string]any, []string) {
 	paths := collectionSourcePaths(cp)
 	for i, p := range paths {
 		if i >= MaxCollectionArrayPaths+1 {
@@ -85,24 +91,195 @@ func collectionSourceRowsWith(rootObj map[string]any, cp CollectionPipelineSpec,
 		}
 		switch v := getPath(rootObj, p).(type) {
 		case []any:
-			if cp.ScalarRows {
+			if cp.TupleRows != nil {
+				if rows, cols := rowsFromTupleArray(rootObj, v, *cp.TupleRows, getPath, hooks); len(rows) > 0 || len(cols) > 0 {
+					return rows, cols
+				}
+			} else if cp.ScalarRows {
 				if rows := rowsFromArrayWithScalars(v); len(rows) > 0 {
-					return rows
+					return rows, nil
 				}
 			} else if rows := objectRowsFromArray(v); len(rows) > 0 {
-				return rows
+				return rows, nil
 			}
 		case map[string]any:
 			if cp.AsArray && len(v) > 0 {
-				return []map[string]any{v}
+				return []map[string]any{v}, nil
 			}
 		default:
 			if cp.ScalarRows && scalarRowValue(v) {
-				return []map[string]any{{EachScalarKey: v}}
+				return []map[string]any{{EachScalarKey: v}}, nil
 			}
 		}
 	}
-	return nil
+	return nil, nil
+}
+
+func expandTupleHeaderFallback(tmpl string, idx int, def string) string {
+	if tmpl == "" {
+		return def
+	}
+	s := strings.ReplaceAll(tmpl, "{i}", strconv.Itoa(idx))
+	s = strings.ReplaceAll(s, "{n}", strconv.Itoa(idx+1))
+	return strings.TrimSpace(stripInvisibleSmugglingChars(s))
+}
+
+func rowsFromTupleArray(rootObj map[string]any, arr []any, tr TupleRowsSpec, getPath func(any, string) any, hooks *SanitizerHooks) ([]map[string]any, []string) {
+	maxCols := tr.MaxCols
+	if maxCols <= 0 || maxCols > MaxAutoColumns {
+		maxCols = MaxAutoColumns
+	}
+	headerMax := tr.HeaderMaxChars
+	if headerMax <= 0 {
+		headerMax = defaultAutoColumnsHeaderChars
+	}
+
+	resolveColsFromSlice := func(rawCols []any, allowBlank bool) []string {
+		capC := minInt(len(rawCols), maxCols)
+		cols := make([]string, 0, capC)
+		for i := 0; i < capC; i++ {
+			name := evalPlainFieldStep(ScalarToString(rawCols[i]), headerMax, hooks)
+			if name == "" {
+				if allowBlank && tr.EmptyHeaderFallback == "" {
+					cols = append(cols, "")
+					continue
+				}
+				name = expandTupleHeaderFallback(tr.EmptyHeaderFallback, i, "col"+strconv.Itoa(i))
+			}
+			cols = append(cols, name)
+		}
+		return cols
+	}
+
+	resolveTupleColumns := func(keepNonObjects bool) []any {
+		if basePath, subPath, ok := strings.Cut(tr.ColumnsPath, "[*]."); ok && !strings.Contains(basePath, "[*]") && !strings.Contains(subPath, "[*]") {
+			if baseArr, isArr := getPath(rootObj, basePath).([]any); isArr {
+				capC := minInt(len(baseArr), MaxCollectionItems)
+				out := make([]any, 0, capC)
+				for _, el := range baseArr[:capC] {
+					m, isObj := el.(map[string]any)
+					if !isObj {
+						if keepNonObjects {
+							out = append(out, "")
+						}
+						continue
+					}
+					v := GetByDotPath(m, subPath)
+					if v == nil {
+						out = append(out, "")
+					} else {
+						out = append(out, v)
+					}
+				}
+				return out
+			}
+		}
+		if cv, ok := getPath(rootObj, tr.ColumnsPath).([]any); ok {
+			return cv
+		}
+		return nil
+	}
+
+	// Mode A: object rows carrying a positional array at `tupleField`, zipped against `columnsPath` into `intoField`.
+	if tr.TupleField != "" {
+		rawCols := resolveTupleColumns(true)
+		cols := resolveColsFromSlice(rawCols, true)
+		into := tr.IntoField
+		if into == "" {
+			into = "_tuple"
+		}
+		objRows := objectRowsFromArray(arr)
+		if len(objRows) == 0 {
+			return nil, nil
+		}
+		out := make([]map[string]any, 0, len(objRows))
+		for _, row := range objRows {
+			tup, isArr := GetByDotPath(row, tr.TupleField).([]any)
+			if tr.MinLength > 0 && (!isArr || len(tup) < tr.MinLength) {
+				continue
+			}
+			zipped := make(map[string]any, minInt(len(cols), len(tup)))
+			for c := 0; c < len(cols); c++ {
+				if cols[c] != "" {
+					if c < len(tup) {
+						zipped[cols[c]] = tup[c]
+					} else {
+						delete(zipped, cols[c])
+					}
+				}
+			}
+			cp := make(map[string]any, len(row)+1)
+			for k, v := range row {
+				cp[k] = v
+			}
+			cp[into] = zipped
+			out = append(out, cp)
+		}
+		return out, nil
+	}
+
+	// Mode B: 2D array of positional tuples `[[v0, v1, ...], ...]`.
+	dataSlice := arr
+	var cols []string
+	hasNamedSchema := false
+	if tr.HeaderFromFirstRow {
+		if len(arr) < 2 {
+			return nil, nil
+		}
+		hdrArr, ok := arr[0].([]any)
+		if !ok || len(hdrArr) == 0 {
+			return nil, nil
+		}
+		cols = resolveColsFromSlice(hdrArr, false)
+		dataSlice = arr[1:]
+		hasNamedSchema = true
+	} else if tr.ColumnsPath != "" {
+		hasNamedSchema = true
+		rawCols := resolveTupleColumns(false)
+		if len(rawCols) > 0 {
+			cols = resolveColsFromSlice(rawCols, false)
+		} else if tr.DefaultHeaderFallback != "" && len(dataSlice) > 0 {
+			if firstArr, ok := dataSlice[0].([]any); ok && len(firstArr) > 0 {
+				capC := minInt(len(firstArr), maxCols)
+				cols = make([]string, 0, capC)
+				for i := 0; i < capC; i++ {
+					if i == 0 && tr.DefaultFirstHeader != "" {
+						cols = append(cols, tr.DefaultFirstHeader)
+					} else {
+						cols = append(cols, expandTupleHeaderFallback(tr.DefaultHeaderFallback, i, "col"+strconv.Itoa(i)))
+					}
+				}
+			}
+		}
+		if len(cols) == 0 {
+			return nil, nil
+		}
+	}
+
+	capRows := minInt(len(dataSlice), MaxCollectionItems)
+	rows := make([]map[string]any, 0, capRows)
+	for _, el := range dataSlice[:capRows] {
+		tup, ok := el.([]any)
+		if !ok || len(tup) < tr.MinLength {
+			continue
+		}
+		if hasNamedSchema {
+			lim := minInt(len(cols), len(tup))
+			row := make(map[string]any, lim)
+			for c := 0; c < lim; c++ {
+				row[cols[c]] = tup[c]
+			}
+			rows = append(rows, row)
+		} else {
+			lim := minInt(maxCols, len(tup))
+			row := make(map[string]any, lim)
+			for c := 0; c < lim; c++ {
+				row["col"+strconv.Itoa(c)] = tup[c]
+			}
+			rows = append(rows, row)
+		}
+	}
+	return rows, cols
 }
 
 // applyUnnestStage expands every parent row into its child rows (one level deep).
@@ -264,6 +441,9 @@ func CollectionDependencies(name string, cols map[string]CollectionPipelineSpec)
 	if cp.PinFirst != nil && cp.PinFirst.FromCollection != "" {
 		add(cp.PinFirst.FromCollection)
 	}
+	if cp.TupleRows != nil && cp.TupleRows.ColumnsPath != "" {
+		add(firstPathSegment(cp.TupleRows.ColumnsPath))
+	}
 	return sortedMapKeys(seen)
 }
 
@@ -355,6 +535,11 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 	if cp.ScalarRows && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 {
 		return fmt.Sprintf("collections.%s.scalarRows requires arrayPath or arrayPaths", name)
 	}
+	if cp.TupleRows != nil {
+		if msg := validateTupleRows(name, cp); msg != "" {
+			return msg
+		}
+	}
 	if cp.CaseInsensitive && cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 && cp.FindArray == nil {
 		return fmt.Sprintf("collections.%s.caseInsensitive %s", name, CaseInsensitiveErrCollection)
 	}
@@ -414,6 +599,53 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 				return fmt.Sprintf("collections.%s.pinFirst.fromCollection %q is not a declared collection", name, cp.PinFirst.FromCollection)
 			}
 		}
+	}
+	return ""
+}
+
+func validateTupleRows(name string, cp CollectionPipelineSpec) string {
+	tr := cp.TupleRows
+	base := "collections." + name + ".tupleRows"
+	if cp.ArrayPath == "" && len(cp.ArrayPaths) == 0 {
+		return base + " requires arrayPath or arrayPaths"
+	}
+	if cp.AsArray || cp.ScalarRows {
+		return base + " cannot be combined with asArray or scalarRows"
+	}
+	if tr.HeaderFromFirstRow && (tr.ColumnsPath != "" || tr.TupleField != "") {
+		return base + ".headerFromFirstRow cannot be combined with columnsPath or tupleField"
+	}
+	if tr.TupleField != "" && strings.TrimSpace(tr.ColumnsPath) == "" {
+		return base + ".tupleField requires columnsPath"
+	}
+	if len(tr.ColumnsPath) > 256 {
+		return base + ".columnsPath must be <= 256 chars"
+	}
+	if len(tr.TupleField) > 256 || PathHasFanOut(tr.TupleField) {
+		return base + ".tupleField must be a plain path <= 256 chars"
+	}
+	if tr.IntoField != "" {
+		if tr.TupleField == "" {
+			return base + ".intoField requires tupleField"
+		}
+		if !validHTMLFragmentName(tr.IntoField) {
+			return fmt.Sprintf("%s.intoField must be an identifier of at most %d chars", base, MaxHTMLFragmentNameLen)
+		}
+	}
+	if (tr.DefaultFirstHeader != "" || tr.DefaultHeaderFallback != "") && (tr.ColumnsPath == "" || tr.TupleField != "") {
+		return base + ".defaultFirstHeader and defaultHeaderFallback require columnsPath without tupleField"
+	}
+	if len(tr.EmptyHeaderFallback) > 64 || len(tr.DefaultFirstHeader) > 64 || len(tr.DefaultHeaderFallback) > 64 {
+		return base + " header fallback strings must be <= 64 chars"
+	}
+	if tr.MaxCols < 0 || tr.MaxCols > MaxAutoColumns {
+		return fmt.Sprintf("%s.maxCols (%d) out of range 0..%d", base, tr.MaxCols, MaxAutoColumns)
+	}
+	if tr.HeaderMaxChars < 0 || tr.HeaderMaxChars > MaxAutoColumnsChars {
+		return fmt.Sprintf("%s.headerMaxChars (%d) out of range 0..%d", base, tr.HeaderMaxChars, MaxAutoColumnsChars)
+	}
+	if tr.MinLength < 0 || tr.MinLength > MaxAutoColumns {
+		return fmt.Sprintf("%s.minLength (%d) out of range 0..%d", base, tr.MinLength, MaxAutoColumns)
 	}
 	return ""
 }

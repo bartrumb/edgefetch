@@ -103,10 +103,10 @@ func TestWave3MediaManifestsAndRouting(t *testing.T) {
 		t.Fatalf("tmdb route failed: ok=%v tm=%+v", okTmdb, tmTmdb)
 	}
 
-	// #376 imdb-datasets: Range header + maxBytes 524288 + textMode imdb_datasets_tsv
+	// #376 imdb-datasets: Range header + maxBytes 524288 + pure-data dslV2 delimited TSV spec (DSL v2 batch 36)
 	tmImdb, okImdb := wave3MediaResolveManifest(t, byID["imdb-datasets"], "https://datasets.imdbws.com/title.ratings.tsv.gz")
 	if !okImdb || tmImdb.route.Twin.Headers["Range"] != "bytes=0-262143" ||
-		tmImdb.EffectiveMaxBytes() != 524288 || tmImdb.RouteExtractTextMode() != "imdb_datasets_tsv" {
+		tmImdb.EffectiveMaxBytes() != 524288 || tmImdb.route.DSLV2 == nil || tmImdb.RouteExtractTextMode() != "" {
 		t.Fatalf("imdb-datasets route failed: ok=%v tm=%+v", okImdb, tmImdb)
 	}
 

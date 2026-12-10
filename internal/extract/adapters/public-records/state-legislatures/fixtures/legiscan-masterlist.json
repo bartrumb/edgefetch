@@ -1,0 +1,20 @@
+{
+  "adapterId": "state-legislatures",
+  "mode": "twin",
+  "inputUrl": "https://api.legiscan.com/?op=getMasterList&id=2100",
+  "expectedFetchUrl": "https://api.legiscan.com/?op=getMasterList&id=2100",
+  "mockPayload": "{\"status\":\"OK\",\"masterlist\":{\"session\":{\"session_id\":2100,\"session_name\":\"89th Regular Session\"},\"0\":{\"bill_id\":1167968,\"number\":\"HB1\",\"title\":\"General Appropriations Act\",\"last_action\":\"Referred to Appropriations\",\"last_action_date\":\"2025-01-20\",\"url\":\"https://legiscan.com/TX/bill/HB1/2025\"},\"1\":{\"bill_id\":1167969,\"number\":\"SB2\",\"title\":\"Education Savings Accounts\",\"last_action\":\"Passed Senate\",\"last_action_date\":\"2025-02-05\",\"url\":\"https://legiscan.com/TX/bill/SB2/2025\"}}}",
+  "expectTitleIncludes": "LegiScan Master List: 89th Regular Session",
+  "expectMarkdownIncludes": [
+    "HB1",
+    "SB2",
+    "Passed Senate"
+  ],
+  "negativeCases": [
+    {
+      "name": "legiscan-api-error",
+      "status": 401,
+      "payload": "{\"status\":\"ERROR\",\"alert\":{\"message\":\"Invalid API key\"}}"
+    }
+  ]
+}

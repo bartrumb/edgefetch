@@ -1,0 +1,21 @@
+{
+  "adapterId": "dkan",
+  "mode": "twin",
+  "inputUrl": "https://data.healthcare.gov/api/1/metastore/schemas/dataset/items?show-reference-ids=false",
+  "expectedFetchUrl": "https://data.healthcare.gov/api/1/metastore/schemas/dataset/items?show-reference-ids=false",
+  "mockPayload": "[{\"identifier\":\"e4rr-zk4i\",\"title\":\"Marketplace Open Enrollment Period Public Use Files\",\"modified\":\"2025-11-15\",\"publisher\":{\"data\":{\"name\":\"Centers for Medicare & Medicaid Services\"}},\"keyword\":[\"marketplace\",\"enrollment\"],\"distribution\":[{\"data\":{\"title\":\"2025 State PUF CSV\",\"format\":\"CSV\",\"downloadURL\":\"https://data.healthcare.gov/datafile/2025-state-puf.csv\"}}]},{\"identifier\":\"a1b2-c3d4\",\"title\":\"Qualified Health Plan Landscape\",\"modified\":\"2025-10-01T12:00:00Z\",\"publisher\":{\"name\":\"CMS CCIIO\"},\"distribution\":[{\"mediaType\":\"text/csv\",\"accessURL\":\"https://data.healthcare.gov/dataset/a1b2-c3d4\"}]}]",
+  "expectTitleIncludes": "data.healthcare.gov DKAN datasets",
+  "expectMarkdownIncludes": [
+    "Marketplace Open Enrollment Period Public Use Files",
+    "e4rr-zk4i",
+    "2025-11-15",
+    "csv"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-json",
+      "status": 404,
+      "payload": "{\"message\":\"Not found\",\"status\":404}"
+    }
+  ]
+}

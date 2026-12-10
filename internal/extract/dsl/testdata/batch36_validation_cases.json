@@ -1,0 +1,353 @@
+[
+  {
+    "name": "parseJsonFields valid single entry",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "parseJsonFields": [{ "path": "hits.hits.0._source.content", "intoField": "_content" }]
+        }
+      },
+      "emit": { "titleTemplate": "BrokerCheck" }
+    }
+  },
+  {
+    "name": "parseJsonFields rejects missing path",
+    "valid": false,
+    "error": "source.json.parseJsonFields[0].path is required",
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "parseJsonFields": [{ "path": "  ", "intoField": "_content" }]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "parseJsonFields rejects fan-out path",
+    "valid": false,
+    "error": "source.json.parseJsonFields[0].path must not fan out ([*])",
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "parseJsonFields": [{ "path": "hits[*].content", "intoField": "_content" }]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "parseJsonFields rejects invalid intoField identifier",
+    "valid": false,
+    "error": "source.json.parseJsonFields[0].intoField: must be an identifier of at most 64 chars",
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "parseJsonFields": [{ "path": "a.b", "intoField": "1bad-name" }]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "parseJsonFields rejects duplicate intoField",
+    "valid": false,
+    "error": "source.json.parseJsonFields[1].intoField: duplicate target field",
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "parseJsonFields": [
+            { "path": "a", "intoField": "_x" },
+            { "path": "b", "intoField": "_x" }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "parseJsonFields rejects >4 fields",
+    "valid": false,
+    "error": "source.json.parseJsonFields: at most 4 fields",
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "parseJsonFields": [
+            { "path": "a", "intoField": "_a" },
+            { "path": "b", "intoField": "_b" },
+            { "path": "c", "intoField": "_c" },
+            { "path": "d", "intoField": "_d" },
+            { "path": "e", "intoField": "_e" }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "delimited raw TSV options valid",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "sep": "\t",
+          "header": true,
+          "disableQuotes": true,
+          "skipShortRows": true,
+          "nullValues": ["\\N", "NA"]
+        }
+      },
+      "emit": { "titleTemplate": "IMDb" }
+    }
+  },
+  {
+    "name": "delimited rejects disableQuotes with strictQuotes",
+    "valid": false,
+    "error": "source.delimited.disableQuotes and strictQuotes are mutually exclusive",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": { "sep": "\t", "disableQuotes": true, "strictQuotes": true }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "delimited rejects empty nullValues token",
+    "valid": false,
+    "error": "source.delimited.nullValues entries must be 1..16 bytes",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": { "sep": "\t", "nullValues": [""] }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "tupleRows headerFromFirstRow valid",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "rows": {
+          "arrayPath": "items",
+          "tupleRows": { "headerFromFirstRow": true, "maxCols": 12, "emptyHeaderFallback": "col_{i}" }
+        }
+      },
+      "emit": {
+        "titleTemplate": "Census",
+        "sections": [{
+          "arrayPath": "rows",
+          "autoColumns": {
+            "from": "firstRowKeys",
+            "order": "document",
+            "records": { "keys": "row", "maxFields": 12, "keepEmptyValues": true }
+          }
+        }]
+      }
+    }
+  },
+  {
+    "name": "tupleRows tupleField + columnsPath valid",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "rows": {
+          "arrayPath": "data.results",
+          "tupleRows": { "tupleField": "data", "columnsPath": "data.colTypes[*].name", "intoField": "_cols" }
+        }
+      },
+      "emit": { "titleTemplate": "Laserfiche" }
+    }
+  },
+  {
+    "name": "tupleRows rejects combination with scalarRows",
+    "valid": false,
+    "error": "collections.rows.tupleRows cannot be combined with asArray or scalarRows",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "rows": { "arrayPath": "items", "scalarRows": true, "tupleRows": { "minLength": 2 } }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "tupleRows rejects headerFromFirstRow with columnsPath",
+    "valid": false,
+    "error": "collections.rows.tupleRows.headerFromFirstRow cannot be combined with columnsPath or tupleField",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "rows": { "arrayPath": "items", "tupleRows": { "headerFromFirstRow": true, "columnsPath": "cols" } }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "tupleRows rejects tupleField without columnsPath",
+    "valid": false,
+    "error": "collections.rows.tupleRows.tupleField requires columnsPath",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "rows": { "arrayPath": "items", "tupleRows": { "tupleField": "data" } }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "tupleRows detects collection dependency cycle via columnsPath",
+    "valid": false,
+    "error": "collections form a cycle: a -> b -> a",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "a": { "arrayPath": "rawA", "tupleRows": { "columnsPath": "b[*].name" } },
+        "b": { "arrayPath": "a" }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "autoColumns labelField valid with labelsPath",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "DKAN",
+        "sections": [{
+          "arrayPath": "results",
+          "autoColumns": { "from": "firstRowKeys", "labelsPath": "schema.*.fields", "labelField": "description" }
+        }]
+      }
+    }
+  },
+  {
+    "name": "autoColumns rejects labelField without labelsPath",
+    "valid": false,
+    "error": "autoColumns.labelField requires autoColumns.labelsPath",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [{
+          "arrayPath": "results",
+          "autoColumns": { "from": "firstRowKeys", "labelField": "description" }
+        }]
+      }
+    }
+  },
+  {
+    "name": "recordTypes objects unwrapField paths steps unlessField valid",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "DKAN Metastore",
+        "recordTypes": {
+          "distributions": {
+            "type": "objects",
+            "path": "distribution",
+            "unwrapField": "data",
+            "maxItems": 25,
+            "fields": {
+              "title": { "paths": ["title", "name"], "steps": [{ "op": "plainField", "maxChars": 200 }] },
+              "downloadURL": { "paths": ["downloadURL", "downloadUrl"] },
+              "accessURL": { "paths": ["accessURL", "accessUrl"], "unlessField": "downloadURL" }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "recordTypes rejects path and paths together",
+    "valid": false,
+    "error": "path and paths are mutually exclusive",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "x": { "path": "a", "paths": ["b"] }
+        }
+      }
+    }
+  },
+  {
+    "name": "recordTypes rejects steps on array type",
+    "valid": false,
+    "error": "steps is only allowed on scalar record fields",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "x": { "type": "array", "path": "tags", "steps": [{ "op": "trim" }] }
+        }
+      }
+    }
+  },
+  {
+    "name": "recordTypes rejects top-level unlessField",
+    "valid": false,
+    "error": "unlessField is only allowed on objects sub-fields",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "x": { "path": "a", "unlessField": "y" },
+          "y": { "path": "b" }
+        }
+      }
+    }
+  },
+  {
+    "name": "recordTypes rejects chained unlessField",
+    "valid": false,
+    "error": "unlessField target \"b\" cannot also declare unlessField",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "dist": {
+            "type": "objects",
+            "path": "d",
+            "fields": {
+              "a": { "path": "a", "unlessField": "b" },
+              "b": { "path": "b", "unlessField": "c" },
+              "c": { "path": "c" }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "recordTypes rejects unwrapField on non-objects",
+    "valid": false,
+    "error": "unwrapField is only allowed with type objects",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "x": { "type": "string", "path": "a", "unwrapField": "data" }
+        }
+      }
+    }
+  }
+]

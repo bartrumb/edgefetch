@@ -230,7 +230,18 @@ func TestWave2cIpArchivesNaraDplaSmithsonianHathiTrust(t *testing.T) {
 	if !htOK || htDoc == nil || !strings.Contains(htDoc.Markdown, "Infinite series") || !strings.Contains(htDoc.Markdown, "2026-03-05") {
 		t.Fatalf("hathitrust_json failed: ok=%v doc=%+v", htOK, htDoc)
 	}
-	if isbns, _ := htDoc.Records[0]["isbns"].([]string); len(isbns) != 1 || isbns[0] != "9780030110405" {
+	var gotISBNs []string
+	switch v := htDoc.Records[0]["isbns"].(type) {
+	case []string:
+		gotISBNs = v
+	case []any:
+		for _, el := range v {
+			if s, ok := el.(string); ok {
+				gotISBNs = append(gotISBNs, s)
+			}
+		}
+	}
+	if len(gotISBNs) != 1 || gotISBNs[0] != "9780030110405" {
 		t.Fatalf("expected invalid ISBN filtered out by Rule 4, got %v", htDoc.Records[0]["isbns"])
 	}
 	// Crucial empty response check!

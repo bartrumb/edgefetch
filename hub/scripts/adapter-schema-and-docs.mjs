@@ -230,6 +230,8 @@ export const DSL_V2_RECORD_OBJECT_LIMITS = {
   maxItems: 256,
   maxKeyBytes: 64,
   maxCells: 4096,
+  maxPaths: 8,
+  maxSteps: 8,
 };
 // PRIMITIVES-RFC P2 bounds; mirrored by dsl.ValidateScalarStep (pinned by TestDSLV2ScalarOpsSchemaAndCompilerAgree).
 export const DSL_V2_SCALAR_LIMITS = {
@@ -583,6 +585,9 @@ export function dslV2CollectionDependencies(name, cols) {
   if (typeof cp.pinFirst?.fromCollection === 'string' && cp.pinFirst.fromCollection !== '') {
     add(cp.pinFirst.fromCollection);
   }
+  if (typeof cp.tupleRows?.columnsPath === 'string' && cp.tupleRows.columnsPath !== '') {
+    add(dslV2FirstPathSegment(cp.tupleRows.columnsPath));
+  }
   return [...deps].sort();
 }
 
@@ -635,6 +640,10 @@ export function validateCollectionsV2(cols) {
     }
     if (cp.asArray === true && !hasPath) return `collections.${name}.asArray requires arrayPath or arrayPaths`;
     if (cp.scalarRows === true && !hasPath) return `collections.${name}.scalarRows requires arrayPath or arrayPaths`;
+    if (cp.tupleRows !== undefined && cp.tupleRows !== null) {
+      const tupleErr = validateTupleRowsV2(name, cp, hasPath);
+      if (tupleErr) return tupleErr;
+    }
     if (cp.caseInsensitive === true && !hasPath && !hasFindArray) {
       return `collections.${name}.caseInsensitive ${DSL_V2_SMALL_PRIMITIVE_ERRORS.caseInsensitiveCollection}`;
     }
@@ -714,6 +723,53 @@ export function validateCollectionsV2(cols) {
   for (const n of names) {
     if ((state.get(n) ?? 0) === 0 && visit(n)) return `collections form a cycle: ${cycle.join(' -> ')}`;
   }
+  return '';
+}
+
+function validateTupleRowsV2(name, cp, hasPath) {
+  const tr = cp.tupleRows;
+  const base = `collections.${name}.tupleRows`;
+  if (typeof tr !== 'object' || Array.isArray(tr)) return `${base} must be an object`;
+  if (!hasPath) return `${base} requires arrayPath or arrayPaths`;
+  if (cp.asArray === true || cp.scalarRows === true) return `${base} cannot be combined with asArray or scalarRows`;
+  if (tr.headerFromFirstRow !== undefined && typeof tr.headerFromFirstRow !== 'boolean') {
+    return `${base}.headerFromFirstRow must be a boolean`;
+  }
+  const colsPath = tr.columnsPath ?? '';
+  const tupleField = tr.tupleField ?? '';
+  const intoField = tr.intoField ?? '';
+  if (tr.headerFromFirstRow === true && (colsPath !== '' || tupleField !== '')) {
+    return `${base}.headerFromFirstRow cannot be combined with columnsPath or tupleField`;
+  }
+  if (tupleField !== '' && (typeof colsPath !== 'string' || colsPath.trim() === '')) {
+    return `${base}.tupleField requires columnsPath`;
+  }
+  if (typeof colsPath !== 'string' || colsPath.length > 256) return `${base}.columnsPath must be <= 256 chars`;
+  if (typeof tupleField !== 'string' || tupleField.length > 256 || tupleField.includes('[*]')) {
+    return `${base}.tupleField must be a plain path <= 256 chars`;
+  }
+  if (intoField !== '') {
+    if (tupleField === '') return `${base}.intoField requires tupleField`;
+    if (typeof intoField !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(intoField) || intoField.length > 64) {
+      return `${base}.intoField must be an identifier of at most 64 chars`;
+    }
+  }
+  const defFirst = tr.defaultFirstHeader ?? '';
+  const defFallback = tr.defaultHeaderFallback ?? '';
+  const emptyFallback = tr.emptyHeaderFallback ?? '';
+  if ((defFirst !== '' || defFallback !== '') && (colsPath === '' || tupleField !== '')) {
+    return `${base}.defaultFirstHeader and defaultHeaderFallback require columnsPath without tupleField`;
+  }
+  if (typeof emptyFallback !== 'string' || typeof defFirst !== 'string' || typeof defFallback !== 'string'
+    || emptyFallback.length > 64 || defFirst.length > 64 || defFallback.length > 64) {
+    return `${base} header fallback strings must be <= 64 chars`;
+  }
+  const AC = DSL_V2_AUTO_COLUMNS_LIMITS;
+  if (!dslV2IntIn(tr.maxCols ?? 0, 0, AC.maxCols)) return `${base}.maxCols (${tr.maxCols}) out of range 0..${AC.maxCols}`;
+  if (!dslV2IntIn(tr.headerMaxChars ?? 0, 0, AC.maxChars)) {
+    return `${base}.headerMaxChars (${tr.headerMaxChars}) out of range 0..${AC.maxChars}`;
+  }
+  if (!dslV2IntIn(tr.minLength ?? 0, 0, AC.maxCols)) return `${base}.minLength (${tr.minLength}) out of range 0..${AC.maxCols}`;
   return '';
 }
 
@@ -842,6 +898,37 @@ export function validateJsonHtmlFragmentsV2(frags) {
       const msg = checkName('dlKv', name);
       if (msg) return msg;
     }
+  }
+  return '';
+}
+
+export const DSL_V2_PARSE_JSON_FIELDS_LIMITS = Object.freeze({
+  maxFields: 4,
+  maxNameLen: 64,
+  maxPathLen: 256,
+});
+
+/** `source.json.parseJsonFields` checks shared with Go `dsl.ValidateParseJSONFields` ('' when valid or unused). */
+export function validateJsonParseJsonFieldsV2(fields) {
+  if (fields === undefined || fields === null) return '';
+  const L = DSL_V2_PARSE_JSON_FIELDS_LIMITS;
+  const base = 'source.json.parseJsonFields';
+  if (!Array.isArray(fields)) return `${base} must be a list`;
+  if (fields.length > L.maxFields) return `${base}: at most ${L.maxFields} fields`;
+  const seen = new Set();
+  for (let i = 0; i < fields.length; i++) {
+    const pf = fields[i] ?? {};
+    const ctx = `${base}[${i}]`;
+    const path = typeof pf.path === 'string' ? pf.path : '';
+    if (path.trim() === '') return `${ctx}.path is required`;
+    if (Buffer.byteLength(path, 'utf8') > L.maxPathLen) return `${ctx}.path must be <= ${L.maxPathLen} chars`;
+    if (path.includes('[*]')) return `${ctx}.path must not fan out ([*])`;
+    const into = typeof pf.intoField === 'string' ? pf.intoField : '';
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(into) || into.length > L.maxNameLen) {
+      return `${ctx}.intoField: must be an identifier of at most ${L.maxNameLen} chars`;
+    }
+    if (seen.has(into)) return `${ctx}.intoField: duplicate target field`;
+    seen.add(into);
   }
   return '';
 }
@@ -1023,6 +1110,12 @@ export function validateSectionAutoColumnsV2(sec) {
   const labelsPath = String(ac.labelsPath ?? '');
   if (labelsPath.length > 256) return 'autoColumns.labelsPath must be <= 256 chars';
   if (labelsPath.includes('[*]')) return 'autoColumns.labelsPath must be a plain path (no [*] fan-out)';
+  if (ac.labelField !== undefined && ac.labelField !== '') {
+    if (labelsPath.trim() === '') return 'autoColumns.labelField requires autoColumns.labelsPath';
+    if (typeof ac.labelField !== 'string' || ac.labelField.length > 64 || /[[*]/.test(ac.labelField)) {
+      return 'autoColumns.labelField must be a plain path <= 64 chars';
+    }
+  }
   if (!dslV2IntIn(ac.maxCols ?? 0, 0, L.maxCols)) return `autoColumns.maxCols (${ac.maxCols}) out of range 0..${L.maxCols}`;
   if (!dslV2IntIn(ac.headerMaxChars ?? 0, 0, L.maxChars)) {
     return `autoColumns.headerMaxChars (${ac.headerMaxChars}) out of range 0..${L.maxChars}`;
@@ -1039,6 +1132,9 @@ export function validateSectionAutoColumnsV2(sec) {
     }
     if (maxFields > 0 && keys !== 'row') return 'autoColumns.records.maxFields only applies to keys row';
     if (!dslV2IntIn(r.maxChars ?? 0, 0, L.maxChars)) return `autoColumns.records.maxChars (${r.maxChars}) out of range 0..${L.maxChars}`;
+    if (r.keepEmptyValues !== undefined && typeof r.keepEmptyValues !== 'boolean') {
+      return 'autoColumns.records.keepEmptyValues must be a boolean';
+    }
   }
   return '';
 }
@@ -1050,6 +1146,8 @@ export const DSL_V2_LINE_READER_LIMITS = Object.freeze({
   maxDelimitedBytes: 2097152,
   maxDelimitedCols: 64,
   maxDelimitedSkipRows: 16,
+  maxDelimitedNullValues: 8,
+  maxDelimitedNullValueBytes: 16,
   maxTextLines: 5000,
   maxListEntries: 16,
   maxPrefixBytes: 64,
@@ -1104,6 +1202,26 @@ export function validateLineReaderSourceV2(source) {
     }
     if (!dslV2IntIn(dl.skipRows ?? 0, 0, L.maxDelimitedSkipRows)) return `source.delimited.skipRows (${dl.skipRows}) out of range 0..${L.maxDelimitedSkipRows}`;
     if (String(dl.intoField ?? '').length > 64) return 'source.delimited.intoField must be <= 64 chars';
+    if (dl.disableQuotes !== undefined && typeof dl.disableQuotes !== 'boolean') {
+      return 'source.delimited.disableQuotes must be a boolean';
+    }
+    if (dl.skipShortRows !== undefined && typeof dl.skipShortRows !== 'boolean') {
+      return 'source.delimited.skipShortRows must be a boolean';
+    }
+    if (dl.disableQuotes === true && dl.strictQuotes === true) {
+      return 'source.delimited.disableQuotes and strictQuotes are mutually exclusive';
+    }
+    if (dl.nullValues !== undefined) {
+      if (!Array.isArray(dl.nullValues)) return 'source.delimited.nullValues must be a list';
+      if (dl.nullValues.length > L.maxDelimitedNullValues) {
+        return `source.delimited.nullValues has ${dl.nullValues.length} entries (max ${L.maxDelimitedNullValues})`;
+      }
+      for (const nv of dl.nullValues) {
+        if (typeof nv !== 'string' || nv === '' || utf8Len(nv) > L.maxDelimitedNullValueBytes) {
+          return `source.delimited.nullValues entries must be 1..${L.maxDelimitedNullValueBytes} bytes`;
+        }
+      }
+    }
   }
   const tx = source?.text;
   if (tx === undefined || tx === null) return '';
@@ -1249,8 +1367,9 @@ export const DSL_V2_SCHEMA_KEYS = {
   source: new Set(['kind', 'json', 'html', 'hydration', 'xml', 'delimited', 'text']),
   jsonSource: new Set([
     'embeddedFrom', 'scriptId', 'dataAttr', 'wrapRootArrayAs', 'unwrapFirstArrayElement',
-    'rootPath', 'findInArray', 'parallelArrays', 'intoField', 'htmlFragments',
+    'rootPath', 'findInArray', 'parallelArrays', 'intoField', 'htmlFragments', 'parseJsonFields',
   ]),
+  parseJsonField: new Set(['path', 'intoField']),
   htmlFragment: new Set(['path', 'maxBytes', 'selectAll', 'tables', 'dlKv']),
   findInArray: new Set([
     'arrayPath', 'matchField', 'matchFields', 'endsWithField', 'matchTemplate', 'endsWithTemplate', 'ignoreCase',
@@ -1282,7 +1401,7 @@ export const DSL_V2_SCHEMA_KEYS = {
   delimitedSource: new Set([
     'sep', 'header', 'columns', 'maxRows', 'maxBytes', 'intoField',
     'headerCase', 'requireHeaders', 'requireAnyHeaders', 'minColumns', 'comment', 'skipRows',
-    'strictQuotes', 'fixedFields', 'where', 'dropPartialLastLine',
+    'strictQuotes', 'disableQuotes', 'fixedFields', 'skipShortRows', 'nullValues', 'where', 'dropPartialLastLine',
   ]),
   textSource: new Set(['mode', 'pathParam', 'rejectHtmlSoft404', 'blankLineBeforeFences', 'lines']),
   lineReader: new Set([
@@ -1299,8 +1418,12 @@ export const DSL_V2_SCHEMA_KEYS = {
   arrayFieldGate: new Set(['arrayPath', 'field']),
   objectEntries: new Set(['paths', 'keyField', 'valueField']),
   collection: new Set([
-    'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'caseInsensitive', 'findArray', 'unnest', 'concat',
+    'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'tupleRows', 'caseInsensitive', 'findArray', 'unnest', 'concat',
     'objectEntries', 'parallelArrays', 'filter', 'dedupeBy', 'sort', 'reverse', 'pinFirst', 'limit',
+  ]),
+  tupleRows: new Set([
+    'headerFromFirstRow', 'columnsPath', 'emptyHeaderFallback', 'defaultFirstHeader', 'defaultHeaderFallback',
+    'maxCols', 'headerMaxChars', 'tupleField', 'intoField', 'minLength',
   ]),
   pinFirst: new Set(['when', 'fromCollection', 'keyField']),
   findArray: new Set(['keys', 'descend', 'itemKeys', 'maxDepth']),
@@ -1367,7 +1490,7 @@ export const DSL_V2_SCHEMA_KEYS = {
     'linksVars', 'linkTemplates', 'preserveBodyLinksFromVar', 'recordFields', 'recordTypes', 'keepEmptyRecordFields', 'pagination',
   ]),
   bullet: new Set(['label', 'template', 'whenVar', 'unlessVar', 'colonInsideBold']),
-  recordType: new Set(['type', 'path', 'sep', 'keepEmpty', 'omitEmpty', 'preserveNewlines', 'fields', 'maxItems']),
+  recordType: new Set(['type', 'path', 'paths', 'steps', 'sep', 'keepEmpty', 'omitEmpty', 'preserveNewlines', 'unlessField', 'unwrapField', 'fields', 'maxItems']),
   kvTable: new Set([
     'heading', 'path', 'keyHeader', 'valueHeader', 'allowKeys', 'labels', 'includeRest', 'boldKeys', 'whenVar',
   ]),
@@ -1378,12 +1501,12 @@ export const DSL_V2_SCHEMA_KEYS = {
   treeComments: new Set(['childrenPath', 'authorPath', 'htmlTextPath', 'maxDepth', 'maxItems']),
   autoColumns: new Set([
     'from', 'firstN', 'exclude', 'pinFirst', 'fallback',
-    'labelsPath', 'maxCols', 'headerMaxChars', 'cellMaxChars', 'emptyValue', 'records',
+    'labelsPath', 'labelField', 'maxCols', 'headerMaxChars', 'cellMaxChars', 'emptyValue', 'records',
     'headerFallback', 'skipEmptyRows', 'order',
   ]),
   autoColumnsKeySource: new Set(['from', 'firstN', 'exclude', 'pinFirst', 'order']),
   autoColumnsExclude: new Set(['prefixes', 'keys']),
-  autoColumnsRecords: new Set(['keys', 'maxFields', 'maxChars', 'keepEmpty']),
+  autoColumnsRecords: new Set(['keys', 'maxFields', 'maxChars', 'keepEmpty', 'keepEmptyValues']),
   section: new Set([
     'heading', 'headingTemplate', 'whenVar', 'unlessVar', 'textVar', 'treeComments', 'kvTable',
     'arrayPath', 'singleObjectPath', 'objectEntries', 'parallelArrays', 'listArrayPath', 'subsectionsArrayPath',
@@ -1767,6 +1890,9 @@ function validateDslV2Collections(collections, ctxPath, assertKeysFn, meta) {
     if (cv.findArray !== undefined) {
       assertKeysFn(cv.findArray, DSL_V2_SCHEMA_KEYS.findArray, `${ctxPath}.collections.${ck}.findArray`);
     }
+    if (cv.tupleRows !== undefined && cv.tupleRows !== null && typeof cv.tupleRows === 'object' && !Array.isArray(cv.tupleRows)) {
+      assertKeysFn(cv.tupleRows, DSL_V2_SCHEMA_KEYS.tupleRows, `${ctxPath}.collections.${ck}.tupleRows`);
+    }
     if (cv.limit !== undefined && (!Number.isInteger(cv.limit) || cv.limit < 0 || cv.limit > 2000)) {
       throw new Error(`${ctxPath}.collections.${ck}.limit: must be 0..2000`);
     }
@@ -1820,6 +1946,14 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
       }
       if (spec.source.json.parallelArrays !== undefined) {
         validateParallelArraysV2(spec.source.json.parallelArrays, `${ctxPath}.source.json.parallelArrays`, assertKeysFn);
+      }
+      if (spec.source.json.parseJsonFields !== undefined) {
+        const pjf = spec.source.json.parseJsonFields;
+        if (Array.isArray(pjf)) {
+          pjf.forEach((pf, i) => assertKeysFn(pf, DSL_V2_SCHEMA_KEYS.parseJsonField, `${ctxPath}.source.json.parseJsonFields[${i}]`));
+        }
+        const pjfErr = validateJsonParseJsonFieldsV2(pjf);
+        if (pjfErr) throw new Error(`${ctxPath}.${pjfErr}`);
       }
       if (spec.source.json.htmlFragments !== undefined) {
         const frags = spec.source.json.htmlFragments;
@@ -2098,7 +2232,11 @@ function scanDslV2VarLiteralsJs(sc, scope, v) {
   if (v.nestedSubValues) sc.scanLiteral(`${scope}.nestedSubValues.join`, v.nestedSubValues.join);
   if (v.cssAllText) sc.scanLiteral(`${scope}.cssAllText.join`, v.cssAllText.join);
   if (v.each && typeof v.each === 'object') scanDslV2VarLiteralsJs(sc, `${scope}.each`, v.each);
-  for (const [si, st] of (v.steps ?? []).entries()) {
+  scanDslV2StepsLiteralsJs(sc, scope, v.steps);
+}
+
+function scanDslV2StepsLiteralsJs(sc, scope, steps) {
+  for (const [si, st] of (steps ?? []).entries()) {
     const sScope = `${scope}.steps[${si}]`;
     for (const k of ['sep', 'to', 'ellipsis', 'default', 'trueValue', 'falseValue']) {
       sc.scanLiteral(`${sScope}.${k}`, st[k]);
@@ -2119,6 +2257,16 @@ function scanDslV2VarLiteralsJs(sc, scope, v) {
       sc.scanLiteral(`${sScope}.number.suffix`, st.number.suffix);
     }
     if (st.unit) sc.scanLiteral(`${sScope}.unit.unit`, st.unit.unit);
+  }
+}
+
+function scanDslV2RecordTypesLiteralsJs(sc, scope, rt) {
+  if (!rt || typeof rt !== 'object' || Array.isArray(rt)) return;
+  for (const [rk, rv] of Object.entries(rt)) {
+    if (!rv || typeof rv !== 'object' || Array.isArray(rv)) continue;
+    const rScope = `${scope}.${rk}`;
+    scanDslV2StepsLiteralsJs(sc, rScope, rv.steps);
+    if (rv.fields) scanDslV2RecordTypesLiteralsJs(sc, `${rScope}.fields`, rv.fields);
   }
 }
 
@@ -2157,6 +2305,12 @@ export function validateDslV2SpecTemplateLiteralsJs(spec, scope, depth = 0) {
   }
   for (const [ck, col] of Object.entries(spec.collections ?? {})) {
     if (col?.dedupeBy) sc.scanLiteral(`${scope}.collections.${ck}.dedupeBy.mergeSep`, col.dedupeBy.mergeSep);
+    if (col?.tupleRows) {
+      const tScope = `${scope}.collections.${ck}.tupleRows`;
+      sc.scanLiteral(`${tScope}.emptyHeaderFallback`, col.tupleRows.emptyHeaderFallback);
+      sc.scanLiteral(`${tScope}.defaultFirstHeader`, col.tupleRows.defaultFirstHeader);
+      sc.scanLiteral(`${tScope}.defaultHeaderFallback`, col.tupleRows.defaultHeaderFallback);
+    }
   }
   for (const [vk, vv] of Object.entries(spec.vars ?? {})) {
     scanDslV2VarLiteralsJs(sc, `${scope}.vars.${vk}`, vv);
@@ -2214,6 +2368,7 @@ export function validateDslV2SpecTemplateLiteralsJs(spec, scope, depth = 0) {
     for (const [rk, rv] of Object.entries(sec.recordFields ?? {})) {
       sc.scanTemplate(`${sScope}.recordFields.${rk}`, rv);
     }
+    scanDslV2RecordTypesLiteralsJs(sc, `${sScope}.recordTypes`, sec.recordTypes);
   }
   for (const [li, lt] of (em.linkTemplates ?? []).entries()) {
     sc.scanTemplate(`${scope}.emit.linkTemplates[${li}]`, lt);
@@ -2221,6 +2376,7 @@ export function validateDslV2SpecTemplateLiteralsJs(spec, scope, depth = 0) {
   for (const [rk, rv] of Object.entries(em.recordFields ?? {})) {
     sc.scanTemplate(`${scope}.emit.recordFields.${rk}`, rv);
   }
+  scanDslV2RecordTypesLiteralsJs(sc, `${scope}.emit.recordTypes`, em.recordTypes);
   if (spec.fallback !== undefined) {
     validateDslV2SpecTemplateLiteralsJs(spec.fallback, `${scope}.fallback`, depth + 1);
   }
@@ -2764,57 +2920,61 @@ function validateDslV2VarBody(v, ctxPath, assertKeysFn, meta) {
   if (v.subFieldsJoin !== undefined) assertKeysFn(v.subFieldsJoin, DSL_V2_SCHEMA_KEYS.subFieldsJoin, `${ctxPath}.subFieldsJoin`);
 
   if (v.steps !== undefined) {
-    if (!Array.isArray(v.steps) || v.steps.length > 16) {
-      throw new Error(`${ctxPath}.steps: must be an array of at most 16 steps`);
-    }
-    for (const [si, st] of v.steps.entries()) {
-      const sPath = `${ctxPath}.steps[${si}]`;
-      assertKeysFn(st, DSL_V2_SCHEMA_KEYS.step, sPath);
-      if (typeof st.op !== 'string' || !DSL_V2_STEP_OPS.has(st.op)) {
-        const hint = formatDidYouMean(st.op, DSL_V2_STEP_OPS);
-        const pfx = meta ? formatLocPrefix(meta.fileLabel, sPath, meta.locIndex, 'op', true) : `${sPath}.op`;
-        throw new Error(`${pfx}: step op must be one of [${[...DSL_V2_STEP_OPS].join(', ')}] (got "${String(st.op)}")${hint}`);
-      }
-      const sanitizeReason = validateTextSanitizeStepV2(st);
-      if (sanitizeReason) throw new Error(`${sPath}.${sanitizeReason}`);
-      validateDslV2ScalarStep(st, sPath);
-      const aggregateReason = validateAggregateStepV2(st);
-      if (aggregateReason) throw new Error(`${sPath}.${aggregateReason}`);
-      if (st.op === 'urlSlugTitle') {
-        if (st.values !== undefined) {
-          if (!Array.isArray(st.values) || st.values.length > 32) {
-            throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleValues}`);
-          }
-          for (const sv of st.values) {
-            if (typeof sv !== 'string' || sv.trim() === '' || utf8ByteLength(sv) > 64) {
-              throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleValues}`);
-            }
-          }
-        }
-        if (st.maxChars !== undefined && (!Number.isInteger(st.maxChars) || st.maxChars < 0 || st.maxChars > 32000)) {
-          throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleMaxChars}`);
-        }
-      }
-      if (st.map !== undefined && Object.keys(st.map).length > 256) {
-        throw new Error(`${sPath}.map: exceeds MaxLookupEntries (256)`);
-      }
-      if (st.when !== undefined) validateConditionV2(st.when, `${sPath}.when`, assertKeysFn, meta);
-      if (st.date !== undefined) assertKeysFn(st.date, DSL_V2_SCHEMA_KEYS.dateFormat, `${sPath}.date`);
-      const dateReason = validateDateFormatV2(st.date);
-      if (dateReason) throw new Error(`${sPath}.${dateReason}`);
-      if (st.currency !== undefined) assertKeysFn(st.currency, DSL_V2_SCHEMA_KEYS.currencyFormat, `${sPath}.currency`);
-      if (st.number !== undefined) assertKeysFn(st.number, DSL_V2_SCHEMA_KEYS.numberFormat, `${sPath}.number`);
-      if (st.bytes !== undefined) assertKeysFn(st.bytes, DSL_V2_SCHEMA_KEYS.bytesFormat, `${sPath}.bytes`);
-      if (st.duration !== undefined) assertKeysFn(st.duration, DSL_V2_SCHEMA_KEYS.durationFormat, `${sPath}.duration`);
-      if (st.unit !== undefined) assertKeysFn(st.unit, DSL_V2_SCHEMA_KEYS.unitFormat, `${sPath}.unit`);
-    }
+    validateDslV2StepsList(v.steps, ctxPath, 16, assertKeysFn, meta);
   }
 }
 
-// PRIMITIVES-RFC P1: `recordTypes` maps a record key to a type string or `{ type, path, sep, keepEmpty, omitEmpty }`,
-// or a `type: objects` spec `{ type, path, fields, maxItems, keepEmpty }` whose sub-fields are typed the same way.
+function validateDslV2StepsList(steps, ctxPath, maxSteps, assertKeysFn, meta) {
+  if (!Array.isArray(steps) || steps.length > maxSteps) {
+    throw new Error(`${ctxPath}.steps: must be an array of at most ${maxSteps} steps`);
+  }
+  for (const [si, st] of steps.entries()) {
+    const sPath = `${ctxPath}.steps[${si}]`;
+    assertKeysFn(st, DSL_V2_SCHEMA_KEYS.step, sPath);
+    if (typeof st.op !== 'string' || !DSL_V2_STEP_OPS.has(st.op)) {
+      const hint = formatDidYouMean(st.op, DSL_V2_STEP_OPS);
+      const pfx = meta ? formatLocPrefix(meta.fileLabel, sPath, meta.locIndex, 'op', true) : `${sPath}.op`;
+      throw new Error(`${pfx}: step op must be one of [${[...DSL_V2_STEP_OPS].join(', ')}] (got "${String(st.op)}")${hint}`);
+    }
+    const sanitizeReason = validateTextSanitizeStepV2(st);
+    if (sanitizeReason) throw new Error(`${sPath}.${sanitizeReason}`);
+    validateDslV2ScalarStep(st, sPath);
+    const aggregateReason = validateAggregateStepV2(st);
+    if (aggregateReason) throw new Error(`${sPath}.${aggregateReason}`);
+    if (st.op === 'urlSlugTitle') {
+      if (st.values !== undefined) {
+        if (!Array.isArray(st.values) || st.values.length > 32) {
+          throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleValues}`);
+        }
+        for (const sv of st.values) {
+          if (typeof sv !== 'string' || sv.trim() === '' || utf8ByteLength(sv) > 64) {
+            throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleValues}`);
+          }
+        }
+      }
+      if (st.maxChars !== undefined && (!Number.isInteger(st.maxChars) || st.maxChars < 0 || st.maxChars > 32000)) {
+        throw new Error(`${sPath}.urlSlugTitle.${DSL_V2_SMALL_PRIMITIVE_ERRORS.urlSlugTitleMaxChars}`);
+      }
+    }
+    if (st.map !== undefined && Object.keys(st.map).length > 256) {
+      throw new Error(`${sPath}.map: exceeds MaxLookupEntries (256)`);
+    }
+    if (st.when !== undefined) validateConditionV2(st.when, `${sPath}.when`, assertKeysFn, meta);
+    if (st.date !== undefined) assertKeysFn(st.date, DSL_V2_SCHEMA_KEYS.dateFormat, `${sPath}.date`);
+    const dateReason = validateDateFormatV2(st.date);
+    if (dateReason) throw new Error(`${sPath}.${dateReason}`);
+    if (st.currency !== undefined) assertKeysFn(st.currency, DSL_V2_SCHEMA_KEYS.currencyFormat, `${sPath}.currency`);
+    if (st.number !== undefined) assertKeysFn(st.number, DSL_V2_SCHEMA_KEYS.numberFormat, `${sPath}.number`);
+    if (st.bytes !== undefined) assertKeysFn(st.bytes, DSL_V2_SCHEMA_KEYS.bytesFormat, `${sPath}.bytes`);
+    if (st.duration !== undefined) assertKeysFn(st.duration, DSL_V2_SCHEMA_KEYS.durationFormat, `${sPath}.duration`);
+    if (st.unit !== undefined) assertKeysFn(st.unit, DSL_V2_SCHEMA_KEYS.unitFormat, `${sPath}.unit`);
+  }
+}
+
+// PRIMITIVES-RFC P1: `recordTypes` maps a record key to a type string or `{ type, path, paths, steps, sep, keepEmpty, omitEmpty }`,
+// or a `type: objects` spec `{ type, path, paths, unwrapField, fields, maxItems, keepEmpty }` whose sub-fields are typed the same way.
 // Mirrors dsl.ValidateRecordTypeSpec; internal/extract/dsl/testdata/record_objects_validation_cases.json pins both.
-export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn) {
+export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn, meta = null) {
   if (rt === undefined) return;
   if (rt === null || typeof rt !== 'object' || Array.isArray(rt)) {
     throw new Error(`${ctxPath}: must be a map of record key -> type`);
@@ -2822,13 +2982,13 @@ export function validateDslV2RecordTypes(rt, ctxPath, assertKeysFn) {
   const keys = Object.keys(rt);
   if (keys.length > 64) throw new Error(`${ctxPath}: at most 64 typed record fields`);
   for (const k of [...keys].sort()) {
-    validateDslV2RecordTypeSpec(rt[k], `${ctxPath}.${k}`, 0, assertKeysFn);
+    validateDslV2RecordTypeSpec(rt[k], `${ctxPath}.${k}`, 0, assertKeysFn, meta);
   }
 }
 
 const utf8ByteLength = (s) => new TextEncoder().encode(s).length;
 
-function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn) {
+function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
   const lim = DSL_V2_RECORD_OBJECT_LIMITS;
   const spec = typeof v === 'string' ? { type: v } : v;
   if (spec === null || typeof spec !== 'object' || Array.isArray(spec)) {
@@ -2841,6 +3001,32 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn) {
   }
   if (spec.path !== undefined && (typeof spec.path !== 'string' || spec.path.length > 256)) {
     throw new Error(`${p}.path: must be a string <= 256 chars`);
+  }
+  const hasPaths = spec.paths !== undefined;
+  if (hasPaths) {
+    if (!Array.isArray(spec.paths)) throw new Error(`${p}.paths: must be a list`);
+    if (spec.path !== undefined && spec.path !== '' && spec.paths.length > 0) {
+      throw new Error(`${p}: path and paths are mutually exclusive`);
+    }
+    if (spec.paths.length > lim.maxPaths) {
+      throw new Error(`${p}: paths has ${spec.paths.length} entries (max ${lim.maxPaths})`);
+    }
+    for (const [pi, cand] of spec.paths.entries()) {
+      if (typeof cand !== 'string' || cand.trim() === '' || cand.length > 256) {
+        throw new Error(`${p}: paths[${pi}] must be a non-empty string <= 256 chars`);
+      }
+    }
+  }
+  const hasAnyPath = Boolean(spec.path) || (Array.isArray(spec.paths) && spec.paths.length > 0);
+  if (spec.steps !== undefined) {
+    if (!Array.isArray(spec.steps)) throw new Error(`${p}.steps: must be an array`);
+    if (spec.steps.length > lim.maxSteps) {
+      throw new Error(`${p}: steps has ${spec.steps.length} entries (max ${lim.maxSteps})`);
+    }
+    if (spec.steps.length > 0 && (spec.type === 'array' || spec.type === 'objects')) {
+      throw new Error(`${p}: steps is only allowed on scalar record fields`);
+    }
+    validateDslV2StepsList(spec.steps, p, lim.maxSteps, assertKeysFn, meta);
   }
   if (spec.sep !== undefined && (typeof spec.sep !== 'string' || spec.sep.length > 16)) {
     throw new Error(`${p}.sep: must be a string <= 16 chars`);
@@ -2860,8 +3046,16 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn) {
   if (spec.preserveNewlines === true && spec.type !== undefined && spec.type !== '' && spec.type !== 'string') {
     throw new Error(`${p}: preserveNewlines is only allowed on string record fields`);
   }
+  if (spec.unlessField !== undefined && spec.unlessField !== '') {
+    if (typeof spec.unlessField !== 'string' || utf8ByteLength(spec.unlessField) > lim.maxKeyBytes) {
+      throw new Error(`${p}: unlessField must be <= ${lim.maxKeyBytes} bytes`);
+    }
+    if (depth === 0) {
+      throw new Error(`${p}: unlessField is only allowed on objects sub-fields`);
+    }
+  }
   if (depth > 0) {
-    if (!spec.path) throw new Error(`${p}: objects sub-fields need a path (relative to the element)`);
+    if (!hasAnyPath) throw new Error(`${p}: objects sub-fields need a path (relative to the element)`);
     if (spec.omitEmpty === true) {
       throw new Error(`${p}: omitEmpty is not allowed on objects sub-fields (empty sub-fields are omitted unless keepEmpty)`);
     }
@@ -2871,11 +3065,17 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn) {
   if (spec.type !== 'objects') {
     if (hasFields) throw new Error(`${p}: fields is only allowed with type objects`);
     if (spec.maxItems !== undefined && spec.maxItems !== 0) throw new Error(`${p}: maxItems is only allowed with type objects`);
+    if (spec.unwrapField !== undefined && spec.unwrapField !== '') throw new Error(`${p}: unwrapField is only allowed with type objects`);
     return;
   }
   if (depth >= lim.maxDepth) throw new Error(`${p}: type objects nests at most ${lim.maxDepth} levels`);
-  if (!spec.path) throw new Error(`${p}: type objects needs a path`);
+  if (!hasAnyPath) throw new Error(`${p}: type objects needs a path`);
   if (spec.sep) throw new Error(`${p}: sep is not allowed with type objects`);
+  if (spec.unwrapField !== undefined && spec.unwrapField !== '') {
+    if (typeof spec.unwrapField !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(spec.unwrapField) || spec.unwrapField.length > 64) {
+      throw new Error(`${p}: unwrapField must be an identifier of at most 64 chars`);
+    }
+  }
   const fields = spec.fields;
   if (fields === null || typeof fields !== 'object' || Array.isArray(fields)
     || Object.keys(fields).length === 0 || Object.keys(fields).length > lim.maxFields) {
@@ -2888,13 +3088,26 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn) {
     if (fk === '' || utf8ByteLength(fk) > lim.maxKeyBytes) {
       throw new Error(`${p}: fields keys must be 1..${lim.maxKeyBytes} bytes`);
     }
-    validateDslV2RecordTypeSpec(fields[fk], `${p}.fields.${fk}`, depth + 1, assertKeysFn);
+    const sub = typeof fields[fk] === 'string' ? { type: fields[fk] } : fields[fk];
+    if (sub && typeof sub === 'object' && !Array.isArray(sub) && sub.unlessField !== undefined && sub.unlessField !== '') {
+      if (sub.unlessField === fk) {
+        throw new Error(`${p}.fields.${fk}: unlessField cannot reference itself`);
+      }
+      if (!Object.prototype.hasOwnProperty.call(fields, sub.unlessField)) {
+        throw new Error(`${p}.fields.${fk}: unlessField ${JSON.stringify(String(sub.unlessField))} is not a sibling field`);
+      }
+      const target = typeof fields[sub.unlessField] === 'string' ? { type: fields[sub.unlessField] } : fields[sub.unlessField];
+      if (target && typeof target === 'object' && target.unlessField !== undefined && target.unlessField !== '') {
+        throw new Error(`${p}.fields.${fk}: unlessField target ${JSON.stringify(String(sub.unlessField))} cannot also declare unlessField`);
+      }
+    }
+    validateDslV2RecordTypeSpec(fields[fk], `${p}.fields.${fk}`, depth + 1, assertKeysFn, meta);
   }
 }
 
 function validateDslV2Section(sec, secPath, assertKeysFn, meta) {
   assertKeysFn(sec, DSL_V2_SCHEMA_KEYS.section, secPath);
-  validateDslV2RecordTypes(sec.recordTypes, `${secPath}.recordTypes`, assertKeysFn);
+  validateDslV2RecordTypes(sec.recordTypes, `${secPath}.recordTypes`, assertKeysFn, meta);
   if (sec.limit !== undefined && (!Number.isInteger(sec.limit) || sec.limit < 0 || sec.limit > 2000)) {
     throw new Error(`${secPath}.limit: must be 0..2000`);
   }
@@ -2971,7 +3184,7 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
     || Buffer.byteLength(emit.headingTemplate, 'utf8') > DSL_V2_HEADING_TEMPLATE_MAX_BYTES)) {
     throw new Error(`${ctxPath}.headingTemplate ${DSL_V2_SMALL_PRIMITIVE_ERRORS.headingTemplateLen}`);
   }
-  validateDslV2RecordTypes(emit.recordTypes, `${ctxPath}.recordTypes`, assertKeysFn);
+  validateDslV2RecordTypes(emit.recordTypes, `${ctxPath}.recordTypes`, assertKeysFn, meta);
   for (const [i, ml] of (emit.metaLine ?? []).entries()) {
     assertKeysFn(ml, DSL_V2_SCHEMA_KEYS.bullet, `${ctxPath}.metaLine[${i}]`);
     if (typeof ml.label === 'string' && /[{}]/.test(ml.label)) {
@@ -4149,6 +4362,19 @@ export function generateAdapterSchemaObject({
                       }),
                     },
                   },
+                  parseJsonFields: {
+                    type: 'array',
+                    maxItems: DSL_V2_PARSE_JSON_FIELDS_LIMITS.maxFields,
+                    items: {
+                      type: 'object',
+                      additionalProperties: false,
+                      required: ['path', 'intoField'],
+                      properties: propsFromSet(DSL_V2_SCHEMA_KEYS.parseJsonField, {
+                        path: { type: 'string', minLength: 1, maxLength: DSL_V2_PARSE_JSON_FIELDS_LIMITS.maxPathLen },
+                        intoField: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                      }),
+                    },
+                  },
                 }),
               },
               html: {
@@ -4211,7 +4437,14 @@ export function generateAdapterSchemaObject({
                   comment: { type: 'string', maxLength: 1 },
                   skipRows: { type: 'integer', minimum: 0, maximum: DSL_V2_LINE_READER_LIMITS.maxDelimitedSkipRows },
                   strictQuotes: { type: 'boolean' },
+                  disableQuotes: { type: 'boolean' },
                   fixedFields: { type: 'boolean' },
+                  skipShortRows: { type: 'boolean' },
+                  nullValues: {
+                    type: 'array',
+                    maxItems: DSL_V2_LINE_READER_LIMITS.maxDelimitedNullValues,
+                    items: { type: 'string', minLength: 1, maxLength: DSL_V2_LINE_READER_LIMITS.maxDelimitedNullValueBytes },
+                  },
                   where: { type: 'object' },
                   dropPartialLastLine: { type: 'boolean' },
                 }),
@@ -4272,6 +4505,22 @@ export function generateAdapterSchemaObject({
                 },
                 asArray: { type: 'boolean' },
                 scalarRows: { type: 'boolean' },
+                tupleRows: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.tupleRows, {
+                    headerFromFirstRow: { type: 'boolean' },
+                    columnsPath: { type: 'string', maxLength: 256 },
+                    emptyHeaderFallback: { type: 'string', maxLength: 64 },
+                    defaultFirstHeader: { type: 'string', maxLength: 64 },
+                    defaultHeaderFallback: { type: 'string', maxLength: 64 },
+                    maxCols: { type: 'integer', minimum: 0, maximum: DSL_V2_AUTO_COLUMNS_LIMITS.maxCols },
+                    headerMaxChars: { type: 'integer', minimum: 0, maximum: DSL_V2_AUTO_COLUMNS_LIMITS.maxChars },
+                    tupleField: { type: 'string', maxLength: 256 },
+                    intoField: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                    minLength: { type: 'integer', minimum: 0, maximum: DSL_V2_AUTO_COLUMNS_LIMITS.maxCols },
+                  }),
+                },
                 findArray: {
                   type: 'object',
                   additionalProperties: false,
@@ -4438,6 +4687,7 @@ export function generateAdapterSchemaObject({
               properties: propsFromSet(DSL_V2_SCHEMA_KEYS.autoColumnsKeySource, keySource),
             },
             labelsPath: { type: 'string', maxLength: 256 },
+            labelField: { type: 'string', maxLength: 64 },
             maxCols: { type: 'integer', minimum: 0, maximum: L.maxCols },
             headerMaxChars: chars,
             cellMaxChars: chars,
@@ -4452,6 +4702,7 @@ export function generateAdapterSchemaObject({
                 maxFields: { type: 'integer', minimum: 0, maximum: L.maxRecordFields },
                 maxChars: chars,
                 keepEmpty: { type: 'boolean' },
+                keepEmptyValues: { type: 'boolean' },
               }),
             },
           }),
@@ -4466,10 +4717,23 @@ export function generateAdapterSchemaObject({
             properties: {
               type: { type: 'string', enum: [...DSL_V2_RECORD_TYPES] },
               path: { type: 'string', maxLength: 256 },
+              paths: {
+                type: 'array',
+                minItems: 1,
+                maxItems: DSL_V2_RECORD_OBJECT_LIMITS.maxPaths,
+                items: { type: 'string', minLength: 1, maxLength: 256 },
+              },
+              steps: {
+                type: 'array',
+                maxItems: DSL_V2_RECORD_OBJECT_LIMITS.maxSteps,
+                items: { $ref: '#/$defs/DslV2Var/properties/steps/items' },
+              },
               sep: { type: 'string', maxLength: 16 },
               keepEmpty: { type: 'boolean' },
               omitEmpty: { type: 'boolean' },
               preserveNewlines: { type: 'boolean' },
+              unlessField: { type: 'string', minLength: 1, maxLength: DSL_V2_RECORD_OBJECT_LIMITS.maxKeyBytes },
+              unwrapField: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
               fields: {
                 type: 'object',
                 description: 'type objects only: sub-field name -> record type, each read at its path relative to the element (PRIMITIVES-RFC P1).',

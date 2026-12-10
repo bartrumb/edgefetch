@@ -210,10 +210,17 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	}
 
 	// 5. Evaluate named Stage 2 collection pipelines into `rootObj` (dependencies first, then by name).
+	var tupleColOrder map[string][]string
 	if len(spec.Collections) > 0 {
 		for _, colName := range collectionEvalOrder(spec.Collections) {
 			cp := spec.Collections[colName]
-			rows := runCollectionPipelineWithHooks(rootObj, cp, input.Params, lookup, opts.Sanitizer)
+			rows, tCols := runCollectionPipelineWithTuple(rootObj, cp, input.Params, lookup, opts.Sanitizer)
+			if len(tCols) > 0 {
+				if tupleColOrder == nil {
+					tupleColOrder = make(map[string][]string)
+				}
+				tupleColOrder[colName] = tCols
+			}
 			anyRows := make([]any, len(rows))
 			for i, r := range rows {
 				anyRows[i] = r
@@ -681,7 +688,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 				}
 				if (len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0) && (sec.RecordLimit <= 0 || secRecords < sec.RecordLimit) {
-					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj); rec != nil {
+					if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj, input.URL, opts); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 						secRecords++
 					}
@@ -710,7 +717,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						return autoColumnsSourceKeyOrder(sec, rootObj, row, orderedKeysFor)
 					}
 				}
-				tbl = resolveAutoColumns(ac, rawArr, rootObj, docKeys)
+				tbl = resolveAutoColumnsWithTuple(ac, rawArr, rootObj, docKeys, tupleColOrder[sec.ArrayPath])
 			}
 			// P23 `skipEmptyRows`: blank rows do not use a `limit` slot, so walk every row and stop at the limit.
 			rowSrc := sliced
@@ -747,7 +754,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 						pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 					}
 					if (ac.Records != nil || len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0) && (sec.RecordLimit <= 0 || acRecords < sec.RecordLimit) {
-						rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj)
+						rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj, input.URL, opts)
 						if ac.Records != nil {
 							if rec == nil {
 								rec = make(map[string]any, len(tbl.keys))
@@ -853,7 +860,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 							pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 						}
 						if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
-							if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj); rec != nil {
+							if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj, input.URL, opts); rec != nil {
 								collectedRecords = append(collectedRecords, rec)
 							}
 						}
@@ -1007,7 +1014,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					pushSectionLinkVar(sec.ItemVars, lv, baseRowLookup)
 				}
 				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
-					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj); rec != nil {
+					if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj, input.URL, opts); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -1088,7 +1095,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					pushSectionLinkVar(sec.ItemVars, lv, baseRowLookup)
 				}
 				if len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0 {
-					if rec := buildRecord(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj); rec != nil {
+					if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, baseRowLookup, itemObj, input.URL, opts); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 					}
 				}
@@ -1137,7 +1144,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 	flushEmptyRecord()
 
 	if (len(emit.RecordFields) > 0 || len(emit.RecordTypes) > 0) && len(collectedRecords) == 0 {
-		if rec := buildRecord(emit.RecordFields, emit.RecordTypes, emit.KeepEmptyRecordFields, lookup, rootObj); rec != nil {
+		if rec := buildRecordWithOpts(emit.RecordFields, emit.RecordTypes, emit.KeepEmptyRecordFields, lookup, rootObj, input.URL, opts); rec != nil {
 			collectedRecords = append(collectedRecords, rec)
 		}
 	}

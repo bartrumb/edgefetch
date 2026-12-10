@@ -21,6 +21,10 @@ const (
 	MaxRecordObjectCells = 4096
 	// MaxRecordObjectKeyBytes caps a `type: objects` sub-field name.
 	MaxRecordObjectKeyBytes = 64
+	// MaxRecordTypePaths caps `recordTypes[*].paths`.
+	MaxRecordTypePaths = 8
+	// MaxRecordTypeSteps caps `recordTypes[*].steps`.
+	MaxRecordTypeSteps = 8
 )
 
 // RecordTypeSpec types one Stage 3 record field (`recordTypes`, PRIMITIVES-RFC P1).
@@ -35,6 +39,10 @@ type RecordTypeSpec struct {
 	Type string `json:"type,omitempty"`
 	// Path reads the raw value at a dot-path on the row / active object instead of the template.
 	Path string `json:"path,omitempty"`
+	// Paths tries candidate dot-paths in order (`<= MaxRecordTypePaths`) and coerces the first one yielding a valid value.
+	Paths []string `json:"paths,omitempty"`
+	// Steps applies bounded Stage 2 scalar steps (`<= MaxRecordTypeSteps`) to each candidate value before scalar coercion.
+	Steps []StepSpec `json:"steps,omitempty"`
 	// Sep splits a string source into array elements (array type only); "" keeps one element.
 	Sep string `json:"sep,omitempty"`
 	// KeepEmpty emits JSON null for this field when it has no valid value (instead of omitting it).
@@ -46,6 +54,10 @@ type RecordTypeSpec struct {
 	// PreserveNewlines keeps `\n` line breaks on a string record field while still running Stage 3's UTF-8,
 	// invisible-smuggling, `<` escaping, executable-URI drop, and unsafe-Markdown-link neutralization invariants.
 	PreserveNewlines bool `json:"preserveNewlines,omitempty"`
+	// UnlessField (on `type: objects` sub-fields) skips this sub-field when the named sibling sub-field already has a value.
+	UnlessField string `json:"unlessField,omitempty"`
+	// UnwrapField (on `type: objects`) unwraps `el[unwrapField]` when it is a JSON object before reading sub-fields.
+	UnwrapField string `json:"unwrapField,omitempty"`
 	// Fields types each element of a `type: objects` value: every object element of the array at Path becomes an
 	// object of these sub-fields, each read at its own Path relative to the element and coerced like a top-level
 	// field (so every scalar type, `array`, and one more level of `objects` work inside it).
@@ -102,6 +114,24 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 	if len(ts.Path) > 256 {
 		return "path must be <= 256 chars"
 	}
+	if ts.Path != "" && len(ts.Paths) > 0 {
+		return "path and paths are mutually exclusive"
+	}
+	if len(ts.Paths) > MaxRecordTypePaths {
+		return fmt.Sprintf("paths has %d entries (max %d)", len(ts.Paths), MaxRecordTypePaths)
+	}
+	for i, p := range ts.Paths {
+		if strings.TrimSpace(p) == "" || len(p) > 256 {
+			return fmt.Sprintf("paths[%d] must be a non-empty string <= 256 chars", i)
+		}
+	}
+	hasAnyPath := ts.Path != "" || len(ts.Paths) > 0
+	if len(ts.Steps) > MaxRecordTypeSteps {
+		return fmt.Sprintf("steps has %d entries (max %d)", len(ts.Steps), MaxRecordTypeSteps)
+	}
+	if len(ts.Steps) > 0 && (ts.Type == "array" || ts.Type == "objects") {
+		return "steps is only allowed on scalar record fields"
+	}
 	if len(ts.Sep) > 16 {
 		return "sep must be <= 16 chars"
 	}
@@ -111,8 +141,14 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 	if ts.PreserveNewlines && ts.Type != "" && ts.Type != "string" {
 		return "preserveNewlines is only allowed on string record fields"
 	}
+	if ts.UnlessField != "" && depth == 0 {
+		return "unlessField is only allowed on objects sub-fields"
+	}
+	if len(ts.UnlessField) > MaxRecordObjectKeyBytes {
+		return fmt.Sprintf("unlessField must be <= %d bytes", MaxRecordObjectKeyBytes)
+	}
 	if depth > 0 {
-		if ts.Path == "" {
+		if !hasAnyPath {
 			return "objects sub-fields need a path (relative to the element)"
 		}
 		if ts.OmitEmpty {
@@ -126,16 +162,22 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 		if ts.MaxItems != 0 {
 			return "maxItems is only allowed with type objects"
 		}
+		if ts.UnwrapField != "" {
+			return "unwrapField is only allowed with type objects"
+		}
 		return ""
 	}
 	if depth >= MaxRecordObjectDepth {
 		return fmt.Sprintf("type objects nests at most %d levels", MaxRecordObjectDepth)
 	}
-	if ts.Path == "" {
+	if !hasAnyPath {
 		return "type objects needs a path"
 	}
 	if ts.Sep != "" {
 		return "sep is not allowed with type objects"
+	}
+	if ts.UnwrapField != "" && !validHTMLFragmentName(ts.UnwrapField) {
+		return fmt.Sprintf("unwrapField must be an identifier of at most %d chars", MaxHTMLFragmentNameLen)
 	}
 	if len(ts.Fields) == 0 || len(ts.Fields) > MaxRecordObjectFields {
 		return fmt.Sprintf("type objects needs 1..%d fields", MaxRecordObjectFields)
@@ -147,7 +189,20 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 		if k == "" || len(k) > MaxRecordObjectKeyBytes {
 			return fmt.Sprintf("fields keys must be 1..%d bytes", MaxRecordObjectKeyBytes)
 		}
-		if msg := ValidateRecordTypeSpec(ts.Fields[k], depth+1); msg != "" {
+		sub := ts.Fields[k]
+		if sub.UnlessField != "" {
+			if sub.UnlessField == k {
+				return "fields." + k + ": unlessField cannot reference itself"
+			}
+			target, ok := ts.Fields[sub.UnlessField]
+			if !ok {
+				return fmt.Sprintf("fields.%s: unlessField %q is not a sibling field", k, sub.UnlessField)
+			}
+			if target.UnlessField != "" {
+				return fmt.Sprintf("fields.%s: unlessField target %q cannot also declare unlessField", k, sub.UnlessField)
+			}
+		}
+		if msg := ValidateRecordTypeSpec(sub, depth+1); msg != "" {
 			return "fields." + k + ": " + msg
 		}
 	}
@@ -157,6 +212,10 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 // buildRecord expands one record from string templates (`fields`) and typed overrides (`types`).
 // Keys are the union of both maps. `obj` is the row (sections) or active root (emit) used by `path`.
 func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keepEmpty bool, lookup func(string) string, obj any) map[string]any {
+	return buildRecordWithOpts(fields, types, keepEmpty, lookup, obj, "", ExecuteOptions{})
+}
+
+func buildRecordWithOpts(fields map[string]string, types map[string]RecordTypeSpec, keepEmpty bool, lookup func(string) string, obj any, origURL string, opts ExecuteOptions) map[string]any {
 	n := len(fields) + len(types)
 	if n == 0 {
 		return nil
@@ -174,17 +233,7 @@ func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keep
 	}
 	for _, rk := range sortedMapKeys(types) {
 		ts := types[rk]
-		var src any
-		if ts.Path != "" {
-			src = readRecordPath(obj, ts)
-		} else if ts.Type == "objects" {
-			continue // validation requires a path; a template never yields objects
-		} else if tmpl, has := fields[rk]; has {
-			src = expandPlainTemplate(tmpl, lookup)
-		} else {
-			continue
-		}
-		if v, ok := coerceTypedRecordValue(src, ts, 1, &cells); ok {
+		if v, ok := evalRecordTypeEntry(obj, ts, fields[rk], fields != nil && func() bool { _, h := fields[rk]; return h }(), lookup, 1, &cells, origURL, opts); ok {
 			rec[rk] = v
 		} else if (keepEmpty && !ts.OmitEmpty) || ts.KeepEmpty {
 			rec[rk] = nil
@@ -196,29 +245,55 @@ func buildRecord(fields map[string]string, types map[string]RecordTypeSpec, keep
 	return rec
 }
 
-// readRecordPath reads a typed field's raw value. Only list types (`array`, `objects`) keep a whole P5 fan-out list.
-func readRecordPath(obj any, ts RecordTypeSpec) any {
-	src := GetByDotPath(obj, ts.Path)
-	if ts.Type != "array" && ts.Type != "objects" && PathHasFanOut(ts.Path) {
+func recordCandidatePaths(ts RecordTypeSpec) []string {
+	if ts.Path != "" {
+		return []string{ts.Path}
+	}
+	return ts.Paths
+}
+
+// readSingleRecordPath reads one dot-path for a typed field. Only list types (`array`, `objects`) keep a whole P5 fan-out list.
+func readSingleRecordPath(obj any, p string, typ string) any {
+	src := GetByDotPath(obj, p)
+	if typ != "array" && typ != "objects" && PathHasFanOut(p) {
 		src = FirstNonEmptyPathValue(src)
 	}
 	return src
 }
 
-// coerceTypedRecordValue dispatches `objects` to coerceRecordObjects and every other type to coerceRecordValue.
-func coerceTypedRecordValue(v any, ts RecordTypeSpec, depth int, cells *int) (any, bool) {
+func evalRecordTypeEntry(obj any, ts RecordTypeSpec, tmpl string, hasTmpl bool, lookup func(string) string, depth int, cells *int, origURL string, opts ExecuteOptions) (any, bool) {
+	activeMap, _ := obj.(map[string]any)
+	applySteps := func(raw any) any {
+		if len(ts.Steps) == 0 || raw == nil {
+			return raw
+		}
+		return runStepPipeline(raw, ts.Steps, activeMap, lookup, origURL, opts)
+	}
+	cands := recordCandidatePaths(ts)
+	if len(cands) > 0 {
+		for _, p := range cands {
+			src := applySteps(readSingleRecordPath(obj, p, ts.Type))
+			if v, ok := coerceTypedRecordValueWithOpts(src, ts, lookup, depth, cells, origURL, opts); ok {
+				return v, true
+			}
+		}
+		return nil, false
+	}
+	if ts.Type == "objects" || !hasTmpl {
+		return nil, false
+	}
+	src := applySteps(expandPlainTemplate(tmpl, lookup))
+	return coerceTypedRecordValueWithOpts(src, ts, lookup, depth, cells, origURL, opts)
+}
+
+func coerceTypedRecordValueWithOpts(v any, ts RecordTypeSpec, lookup func(string) string, depth int, cells *int, origURL string, opts ExecuteOptions) (any, bool) {
 	if ts.Type == "objects" {
-		return coerceRecordObjects(v, ts, depth, cells)
+		return coerceRecordObjectsWithOpts(v, ts, lookup, depth, cells, origURL, opts)
 	}
 	return coerceRecordValue(v, ts)
 }
 
-// coerceRecordObjects builds a `type: objects` value: each object element of v (an array, or a lone object as one
-// element) becomes an object of ts.Fields, each sub-field read at its path relative to the element. Non-object
-// elements are skipped, and so are elements none of whose sub-fields has a value. It keeps at most ts.MaxItems
-// objects, nests at most MaxRecordObjectDepth levels, and spends at most *cells sub-field values (shared across the
-// record), so its output is bounded whatever the input; its work is one pass over the elements it reads.
-func coerceRecordObjects(v any, ts RecordTypeSpec, depth int, cells *int) (any, bool) {
+func coerceRecordObjectsWithOpts(v any, ts RecordTypeSpec, lookup func(string) string, depth int, cells *int, origURL string, opts ExecuteOptions) (any, bool) {
 	if depth > MaxRecordObjectDepth || len(ts.Fields) == 0 {
 		return nil, false
 	}
@@ -245,17 +320,20 @@ func coerceRecordObjects(v any, ts RecordTypeSpec, depth int, cells *int) (any, 
 		if !ok {
 			continue
 		}
+		if ts.UnwrapField != "" {
+			if inner, okIn := m[ts.UnwrapField].(map[string]any); okIn {
+				m = inner
+			}
+		}
 		o := make(map[string]any, len(keys))
 		hasValue := false
-		for _, k := range keys {
+		evalSub := func(k string, sub RecordTypeSpec) {
 			if *cells <= 0 {
-				break
+				return
 			}
 			*cells--
-			sub := ts.Fields[k]
-			val, vok := coerceTypedRecordValue(readRecordPath(m, sub), sub, depth+1, cells)
+			val, vok := evalRecordTypeEntry(m, sub, "", false, lookup, depth+1, cells, origURL, opts)
 			if arr, isArr := val.([]any); vok && isArr && sub.Type == "array" {
-				// An array sub-field spends one cell per element; it is cut to the cells left.
 				if len(arr) > *cells {
 					arr = arr[:*cells]
 				}
@@ -267,6 +345,21 @@ func coerceRecordObjects(v any, ts RecordTypeSpec, depth int, cells *int) (any, 
 				hasValue = true
 			} else if sub.KeepEmpty {
 				o[k] = nil
+			}
+		}
+		for _, k := range keys {
+			sub := ts.Fields[k]
+			if sub.UnlessField == "" {
+				evalSub(k, sub)
+			}
+		}
+		for _, k := range keys {
+			sub := ts.Fields[k]
+			if sub.UnlessField != "" {
+				if existing, has := o[sub.UnlessField]; has && existing != nil {
+					continue
+				}
+				evalSub(k, sub)
 			}
 		}
 		if hasValue {

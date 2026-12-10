@@ -57,6 +57,8 @@ test('line-reader limits match the Go constants', () => {
       maxDelimitedBytes: goConst('MaxDelimitedBytes'),
       maxDelimitedCols: goConst('MaxDelimitedCols'),
       maxDelimitedSkipRows: goConst('MaxDelimitedSkipRows'),
+      maxDelimitedNullValues: goConst('MaxDelimitedNullValues'),
+      maxDelimitedNullValueBytes: goConst('MaxDelimitedNullValueBytes'),
       maxTextLines: goConst('MaxTextLines'),
       maxListEntries: goConst('MaxLineReaderListEntries'),
       maxPrefixBytes: goConst('MaxLineReaderPrefixBytes'),

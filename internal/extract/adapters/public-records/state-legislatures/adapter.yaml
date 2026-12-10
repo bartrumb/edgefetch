@@ -16,6 +16,453 @@ exampleUrls:
   - "https://v3.openstates.org/bills/tx/89/HB%201"
   - "https://api.legiscan.com/?op=getBill&id=1167968"
 
+# DSL v2 batch 36: shared top-level dslV2 across all 3 Open States v3 & LegiScan twin routes
+# (6 JSON shapes: LegiScan getBill, getMasterList, getSearch, Open States paginated results, single bill, single jurisdiction).
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectWhen:
+        - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
+        - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+        - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+        - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
+        - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
+        - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - { field: alert, op: matches, value: '\S', fieldTypes: [ string ] }
+        - { field: alert, op: equals, value: "true", fieldTypes: [ bool ] }
+        - { field: alert, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+        - { field: status, op: gte, num: 400 }
+        - { field: code, op: gte, num: 400 }
+        - { field: statusCode, op: gte, num: 400 }
+        - { field: status_code, op: gte, num: 400 }
+        - { field: error_code, op: gte, num: 400 }
+        - { field: status, op: in, values: [ ERROR, FAIL, FAILED, err, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ], ignoreCase: true, fieldTypes: [ string ] }
+        - { field: code, op: prefix, value: rest_, fieldTypes: [ string, number, bool ] }
+        - all:
+            - { field: ".", op: lenLte, num: 2 }
+            - { field: detail, op: matches, value: '\S', fieldTypes: [ string ] }
+  variants:
+    # 1. LegiScan `getBill`: `{"bill": {...}}`.
+    - when: { nonEmptyObjectPaths: [ bill ] }
+      extract:
+        guard:
+          requireVars: [ title ]
+        vars:
+          one: { literal: "1" }
+          bId: { paths: [ bill.bill_id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+          bNum: { paths: [ bill.bill_number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+          bNumCode: { template: "`{bNum}`", whenVars: [ bNum ], markdownFormatted: true }
+          rawTitle: { paths: [ bill.title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 360 } ] }
+          title: { coalesceVars: [ rawTitle, bNum, bId ] }
+          state: { paths: [ bill.state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+          desc: { paths: [ bill.description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 1000 } ] }
+          descBody:
+            coalesceVars: [ desc ]
+            steps: [ { op: when, when: { op: equals, valueVar: title, not: true }, else: "" } ]
+          descMeta: { coalesceVars: [ desc ], steps: [ { op: plainField, maxChars: 280 } ] }
+          statusDate:
+            paths: [ bill.status_date ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: formatDate, date: { output: isoPassThrough } }
+          billUrl: { paths: [ bill.url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl } ], requireHttps: true }
+          stateLink: { paths: [ bill.state_link ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl } ], requireHttps: true }
+          recUrl: { coalesceVars: [ billUrl, stateLink ] }
+          sess1: { paths: [ bill.session.session_title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          sess2: { paths: [ bill.session.session_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          sessTitle: { coalesceVars: [ sess1, sess2 ] }
+          sponsorsLines:
+            paths: [ bill.sponsors ]
+            pathTypes: [ array ]
+            limit: 8
+            join: "\n"
+            each: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
+          sponsorsDisp: { coalesceVars: [ sponsorsLines ], steps: [ { op: replaceLiteral, from: "\n", to: "; " } ] }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: descMeta
+          publishedTimeVar: statusDate
+          bullets:
+            - { label: Bill Number, template: "{bNumCode}", whenVar: bNumCode }
+            - { label: State, template: "{state}", whenVar: state }
+            - { label: Session, template: "{sessTitle}", whenVar: sessTitle }
+            - { label: Status Date, template: "{statusDate}", whenVar: statusDate }
+            - { label: Sponsors, template: "{sponsorsDisp}", whenVar: sponsorsDisp }
+            - { label: LegiScan URL, template: "{billUrl}", whenVar: billUrl }
+            - { label: State Link, template: "{stateLink}", whenVar: stateLink }
+          sections:
+            - { textVar: descBody, whenVar: descBody }
+          linksVars: [ billUrl, stateLink ]
+          recordFields:
+            source: legiscan
+            title: "{title}"
+            billId: "{bId}"
+            billNumber: "{bNum}"
+            state: "{state}"
+            session: "{sessTitle}"
+            statusDate: "{statusDate}"
+            sponsors: "{sponsorsLines}"
+            url: "{recUrl}"
+          recordTypes:
+            sponsors: { type: array, sep: "\n" }
+          pagination: { totalVar: one, returnedVar: one }
+
+    # 2. LegiScan `getMasterList`: `{"masterlist": {"session": {...}, "0": {...}, ...}}`.
+    - when: { nonEmptyObjectPaths: [ masterlist ] }
+      extract:
+        collections:
+          mlAllKeys:
+            objectEntries: { paths: [ masterlist ], keyField: _k, valueField: _v }
+            filter:
+              all:
+                - { field: _k, op: notEquals, value: session }
+          mlRows:
+            objectEntries: { paths: [ masterlist ], keyField: _k }
+            filter:
+              all:
+                - { field: _k, op: notEquals, value: session }
+            sort:
+              - { field: _k, dir: asc, type: num }
+        vars:
+          zero: { literal: "0" }
+          sess1: { paths: [ masterlist.session.session_title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          sess2: { paths: [ masterlist.session.session_name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+          sessName: { coalesceVars: [ sess1, sess2 ] }
+          titleWithSess: { template: "LegiScan Master List: {sessName}", whenVars: [ sessName ] }
+          docTitle: { coalesceVars: [ titleWithSess ], default: "LegiScan Master List" }
+          rawMapLen: { lenOf: masterlist, pathTypes: [ object ], default: "0" }
+          sessObjLen: { lenOf: masterlist.session, pathTypes: [ object, array ] }
+          sessScalar: { paths: [ masterlist.session ], pathTypes: [ string, number, bool ] }
+          anySess: { coalesceVars: [ sessObjLen, sessScalar ] }
+          hasSessionKey: { template: "1", whenVars: [ anySess ], default: "0" }
+          totalKeys: { steps: [ { op: math, fn: sub, args: [ "{rawMapLen}", "{hasSessionKey}" ] } ] }
+        emit:
+          titleTemplate: "{docTitle}"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Bills
+              arrayPath: mlRows
+              limit: 25
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              requireItemVar: title
+              collectLinkVars: [ bUrl ]
+              itemVars:
+                num: { paths: [ number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+                rawTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                title: { coalesceVars: [ rawTitle, num ] }
+                lastAct: { paths: [ last_action ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+                lastDate:
+                  paths: [ last_action_date ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - { op: formatDate, date: { output: isoPassThrough } }
+                bUrl: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl } ], requireHttps: true }
+              columns:
+                - { header: Bill, template: "{num}" }
+                - { header: Title, template: "{title}" }
+                - { header: Last Action, template: "{lastAct}" }
+                - { header: Date, template: "{lastDate}" }
+              keepEmptyRecordFields: true
+              recordFields:
+                source: legiscan
+                number: "{num}"
+                title: "{title}"
+                lastActionDate: "{lastDate}"
+                url: "{bUrl}"
+              recordTypes:
+                lastActionDate: { type: string, omitEmpty: true }
+                url: { type: string, omitEmpty: true }
+          pagination: { totalVar: totalKeys, pageSize: 25, cursorMode: offset }
+
+    # 3. LegiScan `getSearch`: `{"searchresult": {"summary": {...}, "0": {...}, ...}}`.
+    - when: { nonEmptyObjectPaths: [ searchresult ] }
+      extract:
+        collections:
+          srAllKeys:
+            objectEntries: { paths: [ searchresult ], keyField: _k, valueField: _v }
+            filter:
+              all:
+                - { field: _k, op: notEquals, value: summary }
+          srRows:
+            objectEntries: { paths: [ searchresult ], keyField: _k }
+            filter:
+              all:
+                - { field: _k, op: notEquals, value: summary }
+            sort:
+              - { field: _k, dir: asc, type: num }
+          srValid:
+            arrayPath: srRows
+            filter:
+              any:
+                - { field: title, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+                - { field: bill_number, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+            limit: 25
+        vars:
+          zero: { literal: "0" }
+          noBills: { literal: "No bills found." }
+          rawMapLen: { lenOf: searchresult, pathTypes: [ object ], default: "0" }
+          sumObjLen: { lenOf: searchresult.summary, pathTypes: [ object, array ] }
+          sumScalar: { paths: [ searchresult.summary ], pathTypes: [ string, number, bool ] }
+          anySum: { coalesceVars: [ sumObjLen, sumScalar ] }
+          hasSummaryKey: { template: "1", whenVars: [ anySum ], default: "0" }
+          keysLen: { steps: [ { op: math, fn: sub, args: [ "{rawMapLen}", "{hasSummaryKey}" ] } ] }
+          sumCnt:
+            paths: [ searchresult.summary.count ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: toInt, mode: truncate }
+              - { op: when, when: { op: gt, num: 0 }, else: "" }
+          total: { coalesceVars: [ sumCnt, keysLen ] }
+          keptCount: { lenOf: srValid, pathTypes: [ array ], default: "0" }
+          hasKept: { coalesceVars: [ keptCount ], steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+        emit:
+          titleTemplate: "LegiScan Bill Search Results"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Results
+              whenVar: hasKept
+              arrayPath: srValid
+              limit: 25
+              requireItemVar: title
+              collectLinkVars: [ bUrl ]
+              itemVars:
+                num: { paths: [ bill_number ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+                state: { paths: [ state ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                rawTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                title: { coalesceVars: [ rawTitle, num ] }
+                lastDate:
+                  paths: [ last_action_date ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - { op: formatDate, date: { output: isoPassThrough } }
+                bUrl: { paths: [ url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl } ], requireHttps: true }
+              columns:
+                - { header: State, template: "{state}" }
+                - { header: Bill, template: "{num}" }
+                - { header: Title, template: "{title}" }
+                - { header: Last Action Date, template: "{lastDate}" }
+              keepEmptyRecordFields: true
+              recordFields:
+                source: legiscan
+                billNumber: "{num}"
+                state: "{state}"
+                title: "{title}"
+                url: "{bUrl}"
+              recordTypes:
+                url: { type: string, omitEmpty: true }
+            - { textVar: noBills, unlessVar: hasKept }
+          pagination: { totalVar: total, returnedVar: keptCount }
+
+    # 4. Open States v3 paginated list (`{"results": [...], "pagination": {...}}`) — non-empty results.
+    - when: { nonEmptyArray: results }
+      extract:
+        vars:
+          resLen: { lenOf: results, pathTypes: [ array ], default: "0" }
+          pgTotal:
+            paths: [ pagination.total_items ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: toInt, mode: truncate }
+              - { op: when, when: { op: gte, num: 0 }, else: "" }
+          total: { coalesceVars: [ pgTotal, resLen ] }
+        emit:
+          titleTemplate: "Open States Legislative Records"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Records
+              arrayPath: results
+              limit: 25
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              requireItemVar: title
+              collectLinkVars: [ osUrl ]
+              itemVars:
+                ident: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                rawTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 } ] }
+                rawName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                title: { coalesceVars: [ rawTitle, rawName, ident ] }
+                jur: { paths: [ jurisdiction.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+                sess: { paths: [ session ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                identOrSess: { coalesceVars: [ ident, sess ] }
+                updated:
+                  paths: [ updated_at ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - { op: formatDate, date: { output: isoPassThrough } }
+                osUrl: { paths: [ openstates_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl } ], requireHttps: true }
+              columns:
+                - { header: Jurisdiction, template: "{jur}" }
+                - { header: Identifier, template: "{identOrSess}" }
+                - { header: Title, template: "{title}" }
+                - { header: Updated, template: "{updated}" }
+              recordFields:
+                source: openstates
+                title: "{title}"
+                identifier: "{ident}"
+                jurisdiction: "{jur}"
+                session: "{sess}"
+                url: "{osUrl}"
+          pagination: { totalVar: total, cursorMode: offset }
+
+    # 5. Open States v3 empty paginated list (`{"results": []}`).
+    - when: { isArray: results }
+      extract:
+        vars:
+          zero: { literal: "0" }
+          noRecs: { literal: "No records found." }
+          pgTotal:
+            paths: [ pagination.total_items ]
+            pathTypes: [ number, string ]
+            steps:
+              - { op: toInt, mode: truncate }
+              - { op: when, when: { op: gte, num: 0 }, else: "" }
+          total: { coalesceVars: [ pgTotal, zero ] }
+        emit:
+          titleTemplate: "Open States Legislative Records"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total}" }
+          sections:
+            - { textVar: noRecs }
+          pagination: { totalVar: total, returnedVar: zero, cursorMode: offset }
+
+    # 6. Open States v3 single bill (`identifier` non-empty + `jurisdiction` / `session` / `openstates_url`).
+    - when:
+        condition:
+          all:
+            - { field: identifier, op: lenGte, num: 1, fieldTypes: [ string, number, bool ] }
+            - any:
+                - { field: jurisdiction, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+                - { field: session, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+                - { field: openstates_url, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+      extract:
+        guard:
+          requireVars: [ ident ]
+        vars:
+          one: { literal: "1" }
+          ident: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          identCode: { template: "`{ident}`", markdownFormatted: true }
+          rawTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 360 } ] }
+          title: { coalesceVars: [ rawTitle, ident ] }
+          sess: { paths: [ session ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          jurName: { paths: [ jurisdiction.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 80 } ] }
+          createdAt:
+            paths: [ created_at ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: formatDate, date: { output: isoPassThrough } }
+          updatedAt:
+            paths: [ updated_at ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 64 }
+              - { op: formatDate, date: { output: isoPassThrough } }
+          pubTime: { coalesceVars: [ createdAt, updatedAt ] }
+          osUrl: { paths: [ openstates_url ], pathTypes: [ string, number, bool ], steps: [ { op: resolveUrl } ], requireHttps: true }
+          subjectsLines:
+            paths: [ subject ]
+            pathTypes: [ array ]
+            limit: 8
+            join: "\n"
+            each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 64 } ] }
+          subjectsDisp: { coalesceVars: [ subjectsLines ], steps: [ { op: replaceLiteral, from: "\n", to: ", " } ] }
+          sponsorsLines:
+            paths: [ sponsorships ]
+            pathTypes: [ array ]
+            limit: 8
+            join: "\n"
+            each: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 100 } ] }
+          sponsorsDisp: { coalesceVars: [ sponsorsLines ], steps: [ { op: replaceLiteral, from: "\n", to: "; " } ] }
+          latestAction: { paths: [ "actions[-1].description" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+          latestMeta: { coalesceVars: [ latestAction ], steps: [ { op: plainField, maxChars: 280 } ] }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: latestMeta
+          publishedTimeVar: pubTime
+          bullets:
+            - { label: Identifier, template: "{identCode}" }
+            - { label: Jurisdiction, template: "{jurName}", whenVar: jurName }
+            - { label: Session, template: "{sess}", whenVar: sess }
+            - { label: Created, template: "{createdAt}", whenVar: createdAt }
+            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+            - { label: Subjects, template: "{subjectsDisp}", whenVar: subjectsDisp }
+            - { label: Sponsors, template: "{sponsorsDisp}", whenVar: sponsorsDisp }
+            - { label: Latest Action, template: "{latestAction}", whenVar: latestAction }
+            - { label: Open States URL, template: "{osUrl}", whenVar: osUrl }
+          linksVars: [ osUrl ]
+          recordFields:
+            source: openstates
+            identifier: "{ident}"
+            title: "{title}"
+            jurisdiction: "{jurName}"
+            session: "{sess}"
+            updatedAt: "{updatedAt}"
+            subjects: "{subjectsLines}"
+            sponsors: "{sponsorsLines}"
+            url: "{osUrl}"
+          recordTypes:
+            subjects: { type: array, sep: "\n" }
+            sponsors: { type: array, sep: "\n" }
+          pagination: { totalVar: one, returnedVar: one }
+
+    # 7. Open States v3 single jurisdiction (`name` non-empty + `legislative_sessions`).
+    - when:
+        condition:
+          all:
+            - { field: name, op: lenGte, num: 1, fieldTypes: [ string, number, bool ] }
+            - { field: legislative_sessions, op: lenGte, num: 0, fieldTypes: [ string, number, bool, array, object ] }
+      extract:
+        guard:
+          requireVars: [ name ]
+        vars:
+          one: { literal: "1" }
+          name: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          id: { paths: [ id ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+          cls: { paths: [ classification ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+        emit:
+          titleTemplate: "{name}"
+          sections:
+            - heading: Legislative Sessions
+              arrayPath: legislative_sessions
+              limit: 25
+              itemVars:
+                sIdent: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ] }
+                sName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                sStart:
+                  paths: [ start_date ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - { op: formatDate, date: { output: isoPassThrough } }
+                sEnd:
+                  paths: [ end_date ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - { op: formatDate, date: { output: isoPassThrough } }
+              columns:
+                - { header: Session, template: "{sIdent}" }
+                - { header: Name, template: "{sName}" }
+                - { header: Start, template: "{sStart}" }
+                - { header: End, template: "{sEnd}" }
+          recordFields:
+            source: openstates
+            name: "{name}"
+            id: "{id}"
+            classification: "{cls}"
+          pagination: { totalVar: one, returnedVar: one }
+
 routes:
   # Direct Open States v3 API endpoints
   - match:
@@ -33,8 +480,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    uses: legacy/state_legislatures_json
-    justification: "Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures."
 
   # Open States web bill URL -> same-registrable-domain v3 API twin
   - match:
@@ -63,8 +508,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    uses: legacy/state_legislatures_json
-    justification: "Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures."
 
   # Direct LegiScan API (?op=...)
   - match:
@@ -82,8 +525,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 4194304
-    uses: legacy/state_legislatures_json
-    justification: "Requires OpenStates/LegiScan API keys and emits typed sponsor/action structures across 3 routes; 2 routes lack fixtures."
 
 htmlRoutes:
   - id: state-legislatures

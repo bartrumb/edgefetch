@@ -1,0 +1,20 @@
+{
+  "adapterId": "nasdaq-data-link",
+  "mode": "twin",
+  "inputUrl": "https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json?ticker=AAPL",
+  "expectedFetchUrl": "https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json?ticker=AAPL",
+  "mockPayload": "{\"datatable\":{\"data\":[[\"AAPL\",\"Apple Inc.\",\"2025-09-30\",391035.5]],\"columns\":[{\"name\":\"ticker\",\"type\":\"String\"},{\"name\":\"comp_name\",\"type\":\"String\"},{\"name\":\"per_end_date\",\"type\":\"Date\"},{\"name\":\"tot_revnu\",\"type\":\"BigDecimal\"}]},\"meta\":{\"next_cursor_id\":\"cursor_abc_2\"}}",
+  "expectTitleIncludes": "Nasdaq Data Link Datatable: ZACKS/FC",
+  "expectMarkdownIncludes": [
+    "ticker, comp_name, per_end_date, tot_revnu",
+    "AAPL",
+    "Apple Inc."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404-quandl-error",
+      "status": 404,
+      "payload": "{\"quandl_error\":{\"code\":\"QECx02\",\"message\":\"Not found\"}}"
+    }
+  ]
+}

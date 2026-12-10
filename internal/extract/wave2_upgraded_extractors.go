@@ -1,11 +1,9 @@
 package extract
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -113,32 +111,19 @@ func IsWave2UpgradedJSONMode(mode string) bool {
 
 // FormatWave2UpgradedJSONDoc formats a JSON twin payload for `finra_brokercheck_json` or `ncaa_espn_json`.
 func FormatWave2UpgradedJSONDoc(mode string, raw []byte, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	if !IsWave2UpgradedJSONMode(mode) || len(raw) == 0 || len(raw) > wave2UpgradedMaxJSONBytes {
+		return nil, false
+	}
 	if mode == "ncaa_espn_json" {
 		// DSL v2 batch 20: the four ncaa-espn twin routes share one pure-data dslV2 spec. The mode name stays for
 		// packs and manifests that still say `uses: legacy/ncaa_espn_json`.
 		return formatAdapterDSLV2CompanionJSON("ncaa-espn", raw, origURL)
 	}
-	if !IsWave2UpgradedJSONMode(mode) || len(raw) == 0 || len(raw) > wave2UpgradedMaxJSONBytes {
-		return nil, false
+	if mode == "finra_brokercheck_json" {
+		// DSL v2 batch 36: all three finra-brokercheck twin routes inherit one shared pure-data dslV2 spec (`parseJsonFields`, P35).
+		return formatAdapterDSLV2CompanionJSONParams("finra-brokercheck", raw, origURL, params)
 	}
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte("\xEF\xBB\xBF")))
-	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
-		return nil, false
-	}
-	parsed, ok := decodeJSONWithNumbers(trimmed)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	doc, handled := wave2UpgradedFormatFinraJSON(parsed, params, origURL)
-	if !handled || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	doc.Title = SanitizeScrapedMeta(doc.Title)
-	doc.Description = SanitizeScrapedMeta(doc.Description)
-	doc.Author = SanitizeScrapedMeta(doc.Author)
-	doc.PublishedTime = SanitizeScrapedMeta(doc.PublishedTime)
-	doc.Markdown = escapeDangerousRawHTMLOutsideFencesDeclGo(doc.Markdown)
-	return doc, true
+	return nil, false
 }
 
 // FormatWave2UpgradedJSONMode formats a JSON payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -1038,295 +1023,6 @@ func wave2UpgradedExtractNcaaEspnHTML(rawHTML, baseURL, extractorID string) *Dec
 			"url":           baseURL,
 		}},
 	}
-}
-
-// ── 5. FINRA BrokerCheck (`finra_brokercheck_json`) ─────────────────────────────────────────────
-
-func wave2UpgradedFormatFinraJSON(parsed any, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || len(obj) == 0 {
-		return nil, false
-	}
-	if _, hasErr := obj["error"]; hasErr {
-		return nil, false
-	}
-	hitsObj, okH := obj["hits"].(map[string]any)
-	if !okH {
-		return nil, false
-	}
-	totalVal := 0
-	if tv, okT := wave2UpgradedFloatVal(hitsObj["total"]); okT {
-		totalVal = int(tv)
-	}
-	hitsArr, okArr := hitsObj["hits"].([]any)
-	if !okArr || len(hitsArr) == 0 || totalVal == 0 {
-		return nil, false
-	}
-
-	firstHit, okFH := hitsArr[0].(map[string]any)
-	if !okFH {
-		return nil, false
-	}
-	srcObj, okS := firstHit["_source"].(map[string]any)
-	if !okS || len(srcObj) == 0 {
-		return nil, false
-	}
-
-	// Detail endpoint: `_source.content` is a stringified JSON payload
-	if contentStr, okC := srcObj["content"].(string); okC && strings.TrimSpace(contentStr) != "" {
-		innerParsed, okIn := decodeJSONWithNumbers([]byte(strings.TrimSpace(contentStr)))
-		if !okIn {
-			return nil, false
-		}
-		inner, okIM := innerParsed.(map[string]any)
-		if !okIM || len(inner) == 0 {
-			return nil, false
-		}
-		basic, _ := inner["basicInformation"].(map[string]any)
-		if basic == nil {
-			return nil, false
-		}
-		if firmName := wave2UpgradedStringVal(basic["firmName"]); firmName != "" {
-			firmID := wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(basic["firmId"]), params["crd"])
-			bcScope := wave2UpgradedStringVal(basic["bcScope"])
-			iaScope := wave2UpgradedStringVal(basic["iaScope"])
-			status := wave2UpgradedStringVal(basic["firmStatus"])
-			bdSEC := wave2UpgradedStringVal(basic["bdSECNumber"])
-			iaSEC := wave2UpgradedStringVal(basic["iaSECNumber"])
-			formedState := wave2UpgradedStringVal(basic["formedState"])
-			district := wave2UpgradedStringVal(basic["districtName"])
-
-			var md strings.Builder
-			md.WriteString("# ")
-			md.WriteString(firmName)
-			md.WriteString("\n\n")
-			if firmID != "" {
-				md.WriteString("- **Firm CRD**: ")
-				md.WriteString(firmID)
-				md.WriteByte('\n')
-			}
-			if status != "" {
-				md.WriteString("- **Status**: ")
-				md.WriteString(status)
-				md.WriteByte('\n')
-			}
-			if bcScope != "" {
-				md.WriteString("- **BrokerCheck Scope**: ")
-				md.WriteString(bcScope)
-				md.WriteByte('\n')
-			}
-			if iaScope != "" {
-				md.WriteString("- **IA Scope**: ")
-				md.WriteString(iaScope)
-				md.WriteByte('\n')
-			}
-			if bdSEC != "" {
-				md.WriteString("- **BD SEC Number**: ")
-				md.WriteString(bdSEC)
-				md.WriteByte('\n')
-			}
-			if iaSEC != "" {
-				md.WriteString("- **IA SEC Number**: ")
-				md.WriteString(iaSEC)
-				md.WriteByte('\n')
-			}
-			if district != "" {
-				md.WriteString("- **District**: ")
-				md.WriteString(district)
-				md.WriteByte('\n')
-			}
-			if formedState != "" {
-				md.WriteString("- **Formed State**: ")
-				md.WriteString(formedState)
-				md.WriteByte('\n')
-			}
-			if discl, okD := inner["disclosures"].([]any); okD {
-				md.WriteString(fmt.Sprintf("- **Disclosures**: %d\n", len(discl)))
-			}
-			rec := map[string]any{
-				"type":     "firm",
-				"firmName": firmName,
-				"crd":      firmID,
-				"bcScope":  bcScope,
-				"iaScope":  iaScope,
-				"status":   status,
-				"url":      origURL,
-			}
-			return &DeclarativeFormattedDoc{
-				Title:    firmName,
-				Markdown: strings.TrimSpace(md.String()),
-				Records:  []map[string]any{rec},
-			}, true
-		}
-
-		// Individual broker detail
-		first := wave2UpgradedStringVal(basic["firstName"])
-		mid := wave2UpgradedStringVal(basic["middleName"])
-		last := wave2UpgradedStringVal(basic["lastName"])
-		fullName := strings.TrimSpace(strings.Join([]string{first, mid, last}, " "))
-		fullName = waveCommonCollapseSpace(fullName)
-		if fullName == "" {
-			return nil, false
-		}
-		indID := wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(basic["individualId"]), params["crd"])
-		bcScope := wave2UpgradedStringVal(basic["bcScope"])
-		iaScope := wave2UpgradedStringVal(basic["iaScope"])
-		daysInd := wave2UpgradedStringVal(basic["daysInIndustry"])
-		disclFlag := wave2UpgradedStringVal(inner["disclosureFlag"])
-		examsCount := wave2UpgradedStringVal(inner["examsCount"])
-
-		var currentFirms []string
-		if curEmps, okCE := inner["currentEmployments"].([]any); okCE {
-			for _, ce := range curEmps {
-				if cm, okCM := ce.(map[string]any); okCM {
-					fn := wave2UpgradedStringVal(cm["firmName"])
-					fid := wave2UpgradedStringVal(cm["firmId"])
-					if fn != "" {
-						if fid != "" {
-							currentFirms = append(currentFirms, fmt.Sprintf("%s (CRD %s)", fn, fid))
-						} else {
-							currentFirms = append(currentFirms, fn)
-						}
-					}
-				}
-			}
-		}
-
-		var states []string
-		if regStates, okRS := inner["registeredStates"].([]any); okRS {
-			for _, rs := range regStates {
-				if rm, okRM := rs.(map[string]any); okRM {
-					if st := wave2UpgradedStringVal(rm["state"]); st != "" {
-						states = append(states, st)
-					}
-				}
-			}
-			sort.Strings(states)
-		}
-
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(fullName)
-		md.WriteString("\n\n")
-		if indID != "" {
-			md.WriteString("- **CRD Number**: ")
-			md.WriteString(indID)
-			md.WriteByte('\n')
-		}
-		if bcScope != "" {
-			md.WriteString("- **BrokerCheck Scope**: ")
-			md.WriteString(bcScope)
-			md.WriteByte('\n')
-		}
-		if iaScope != "" {
-			md.WriteString("- **IA Scope**: ")
-			md.WriteString(iaScope)
-			md.WriteByte('\n')
-		}
-		if len(currentFirms) > 0 {
-			md.WriteString("- **Current Registrations**: ")
-			md.WriteString(strings.Join(currentFirms, "; "))
-			md.WriteByte('\n')
-		}
-		if daysInd != "" {
-			md.WriteString("- **Days in Industry**: ")
-			md.WriteString(daysInd)
-			md.WriteByte('\n')
-		}
-		if disclFlag != "" {
-			md.WriteString("- **Disclosure Flag**: ")
-			md.WriteString(disclFlag)
-			md.WriteByte('\n')
-		}
-		if examsCount != "" {
-			md.WriteString("- **Exams Passed**: ")
-			md.WriteString(examsCount)
-			md.WriteByte('\n')
-		}
-		if len(states) > 0 {
-			md.WriteString("- **Registered States**: ")
-			md.WriteString(strings.Join(states, ", "))
-			md.WriteByte('\n')
-		}
-
-		rec := map[string]any{
-			"type":    "individual",
-			"name":    fullName,
-			"crd":     indID,
-			"bcScope": bcScope,
-			"iaScope": iaScope,
-			"url":     origURL,
-		}
-		if len(currentFirms) > 0 {
-			rec["currentEmployments"] = currentFirms
-		}
-		if disclFlag != "" {
-			rec["disclosureFlag"] = disclFlag
-		}
-		return &DeclarativeFormattedDoc{
-			Title:    fullName,
-			Markdown: strings.TrimSpace(md.String()),
-			Records:  []map[string]any{rec},
-		}, true
-	}
-
-	// Search results endpoint (`hits.hits[]._source` with `ind_source_id` / `firm_source_id`)
-	var records []map[string]any
-	var md strings.Builder
-	md.WriteString("# FINRA BrokerCheck Search Results\n\n| Name | CRD | Scope |\n|---|---|---|\n")
-	for _, h := range hitsArr {
-		if len(records) >= wave2UpgradedMaxRecords {
-			break
-		}
-		hm, okHM := h.(map[string]any)
-		if !okHM {
-			continue
-		}
-		s, okSM := hm["_source"].(map[string]any)
-		if !okSM {
-			continue
-		}
-		var name, crd, scope string
-		if fn := wave2UpgradedStringVal(s["firm_name"]); fn != "" {
-			name = fn
-			crd = wave2UpgradedStringVal(s["firm_source_id"])
-			scope = wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(s["firm_scope"]), wave2UpgradedStringVal(s["firm_ia_scope"]))
-		} else {
-			name = strings.TrimSpace(waveCommonCollapseSpace(strings.Join([]string{
-				wave2UpgradedStringVal(s["ind_firstname"]),
-				wave2UpgradedStringVal(s["ind_middlename"]),
-				wave2UpgradedStringVal(s["ind_lastname"]),
-			}, " ")))
-			crd = wave2UpgradedStringVal(s["ind_source_id"])
-			scope = wave2UpgradedFirstNonEmpty(wave2UpgradedStringVal(s["ind_bc_scope"]), wave2UpgradedStringVal(s["ind_ia_scope"]))
-		}
-		if name == "" && crd == "" {
-			continue
-		}
-		md.WriteString(fmt.Sprintf("| %s | %s | %s |\n",
-			strings.ReplaceAll(name, "|", "/"),
-			strings.ReplaceAll(crd, "|", "/"),
-			strings.ReplaceAll(scope, "|", "/")))
-		records = append(records, map[string]any{
-			"name":  name,
-			"crd":   crd,
-			"scope": scope,
-		})
-	}
-	if len(records) == 0 {
-		return nil, false
-	}
-	if totalVal < len(records) {
-		totalVal = len(records)
-	}
-	return &DeclarativeFormattedDoc{
-		Title:     "FINRA BrokerCheck Search Results",
-		Markdown:  strings.TrimSpace(md.String()),
-		Records:   records,
-		Total:     wave2UpgradedIntPtr(totalVal),
-		Returned:  wave2UpgradedIntPtr(len(records)),
-		Truncated: wave2UpgradedBoolPtr(totalVal > len(records)),
-	}, true
 }
 
 // ── 6. PACER Case Locator (`pacer_case_locator_html`) ────────────────────────────────────────────

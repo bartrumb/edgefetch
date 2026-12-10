@@ -13,6 +13,188 @@ strict_robots: true
 exampleUrls:
   - "https://lda.gov/api/v1/filings/a934e791-d564-4fd3-8b78-041f8cfcf115/"
   - "https://lda.gov/filings/public/filing/a934e791-d564-4fd3-8b78-041f8cfcf115/"
+dsl: 2
+dslV2:
+  defaults:
+    guard:
+      rejectJsonError: true
+      # Legacy rejects error envelopes even when data keys are also present.
+      rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+    source: { kind: json }
+  variants:
+    # Filing list: `{ count, results: [ filing, ... ] }`.
+    - when: { isArray: results }
+      extract:
+        vars:
+          rawTotal: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{count}" ] } ] }
+          count: { paths: [ count ] }
+        collections:
+          # Legacy keeps the first 25 filings that carry a filing_uuid.
+          kept: { arrayPath: results, filter: { all: [ { field: filing_uuid, op: truthy } ] }, limit: 25 }
+        emit:
+          titleTemplate: "Senate LDA Lobbying Disclosures"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Filings
+              arrayPath: kept
+              requireItemVar: uuid
+              failIfEmptyRows: true
+              itemVars:
+                uuid: { paths: [ filing_uuid ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+                typeA: { paths: [ filing_type_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                typeB: { paths: [ filing_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+                ftype: { coalesceVars: [ typeA, typeB ], markdownFormatted: true }
+                year: { paths: [ filing_year ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 12 }
+                perA: { paths: [ filing_period_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                perB: { paths: [ filing_period ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+                period: { coalesceVars: [ perA, perB ] }
+                yearPeriod: { steps: [ { op: joinNonEmpty, values: [ "{year}", "{period}" ], sep: " " } ], markdownFormatted: true }
+                posted: { paths: [ dt_posted ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+                doc: { paths: [ filing_document_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
+                reg: { paths: [ registrant.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
+                regCity: { paths: [ registrant.city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                regState: { paths: [ registrant.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+                regLoc: { template: "{regCity}, {regState}", whenVars: [ regCity, regState ] }
+                client: { paths: [ client.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
+                clientDesc: { paths: [ client.general_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+                income: { paths: [ income ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+                expenses: { paths: [ expenses ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
+              collectLinkVars: [ doc ]
+              columns:
+                - { header: UUID, template: "{uuid}" }
+                - { header: Type, template: "{ftype}" }
+                - { header: Year / Period, template: "{yearPeriod}" }
+                - { header: Registrant, template: "{reg}" }
+                - { header: Client, template: "{client}" }
+              recordFields:
+                source: senate-lda
+                filingUuid: "{uuid}"
+                filingType: "{ftype}"
+                filingYear: "{year}"
+                filingPeriod: "{period}"
+                dtPosted: "{posted}"
+                registrantName: "{reg}"
+                registrantLocation: "{regLoc}"
+                clientName: "{client}"
+                clientDescription: "{clientDesc}"
+                income: "{income}"
+                expenses: "{expenses}"
+                documentUrl: "{doc}"
+          pagination: { totalVar: rawTotal, cursorMode: offset }
+    # Single filing object.
+    - when: { condition: { field: filing_uuid, op: truthy } }
+      extract:
+        guard:
+          rejectJsonError: true
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+          requireVars: [ uuid ]
+        collections:
+          # Legacy keeps the first 15 activities that carry an issue code or a description.
+          acts:
+            arrayPath: lobbying_activities
+            filter:
+              any:
+                - { field: general_issue_code_display, op: truthy }
+                - { field: general_issue_code, op: truthy }
+                - { field: description, op: truthy }
+            limit: 15
+        vars:
+          uuid: { paths: [ filing_uuid ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
+          typeA: { paths: [ filing_type_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+          typeB: { paths: [ filing_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+          ftype: { coalesceVars: [ typeA, typeB ], markdownFormatted: true }
+          year: { paths: [ filing_year ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 12 }
+          perA: { paths: [ filing_period_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+          perB: { paths: [ filing_period ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
+          period: { coalesceVars: [ perA, perB ] }
+          yearPeriod: { steps: [ { op: joinNonEmpty, values: [ "{year}", "{period}" ], sep: " " } ], markdownFormatted: true }
+          posted: { paths: [ dt_posted ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
+          doc: { paths: [ filing_document_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
+          reg: { paths: [ registrant.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
+          regCity: { paths: [ registrant.city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+          regState: { paths: [ registrant.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+          regLoc: { template: "{regCity}, {regState}", whenVars: [ regCity, regState ] }
+          client: { paths: [ client.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
+          clientDesc: { paths: [ client.general_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+          income: { paths: [ income ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+          expenses: { paths: [ expenses ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
+          titleBoth: { template: "Senate LDA Filing: {reg} for {client}", whenVars: [ reg, client ] }
+          titleReg: { template: "Senate LDA Filing: {reg} ({uuid})", whenVars: [ reg ] }
+          titleUuid: { template: "Senate LDA Filing {uuid}" }
+          docTitle: { coalesceVars: [ titleBoth, titleReg, titleUuid ] }
+          one: { literal: "1" }
+        emit:
+          titleTemplate: "{docTitle}"
+          publishedTimeVar: posted
+          bullets:
+            - { label: Filing UUID, template: "`{uuid}`" }
+            - { label: Filing Type, template: "{ftype}", whenVar: ftype }
+            - { label: Period, template: "{yearPeriod}", whenVar: yearPeriod }
+            - { label: Posted, template: "{posted}", whenVar: posted }
+            - { label: Registrant, template: "{reg}", whenVar: reg }
+            - { label: Client, template: "{client}", whenVar: client }
+            - { label: Income, template: "{income}", whenVar: income }
+            - { label: Expenses, template: "{expenses}", whenVar: expenses }
+            - { label: Document, template: "[Official Filing Document]({doc})", whenVar: doc }
+          sections:
+            - heading: Lobbying Activities
+              arrayPath: acts
+              itemVars:
+                codeA: { paths: [ general_issue_code_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                codeB: { paths: [ general_issue_code ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
+                code: { coalesceVars: [ codeA, codeB ], markdownFormatted: true }
+                desc: { paths: [ description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
+              columns:
+                - { header: Issue, template: "{code}" }
+                - { header: Description, template: "{desc}" }
+          linksVars: [ doc ]
+          recordFields:
+            source: senate-lda
+            filingUuid: "{uuid}"
+            filingType: "{ftype}"
+            filingYear: "{year}"
+            filingPeriod: "{period}"
+            dtPosted: "{posted}"
+            registrantName: "{reg}"
+            registrantLocation: "{regLoc}"
+            clientName: "{client}"
+            clientDescription: "{clientDesc}"
+            income: "{income}"
+            expenses: "{expenses}"
+            documentUrl: "{doc}"
+          pagination: { defaultTotal: 1, returnedVar: one }
+    # Canonical `{ id, title, summary, updatedAt }` record summary.
+    - when: { hasPath: id }
+      extract:
+        guard:
+          rejectJsonError: true
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+          requireVars: [ id, title ]
+        vars:
+          id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+          title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+          summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
+          summaryDesc: { template: "{summary}", sliceMax: 280 }
+          updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: summaryDesc
+          publishedTimeVar: updatedAt
+          bullets:
+            - { label: Record ID, template: "`{id}`" }
+            - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+          bodyVar: summary
+          linkTemplates: [ "{requestUrl}" ]
+          recordFields:
+            source: senate-lda
+            id: "{id}"
+            title: "{title}"
+            summary: "{summary}"
+            updatedAt: "{updatedAt}"
+            url: "{requestUrl}"
+          pagination:
+            defaultTotal: 1
 
 routes:
   - match:
@@ -34,187 +216,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      defaults:
-        guard:
-          rejectJsonError: true
-          # Legacy rejects error envelopes even when data keys are also present.
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-        source: { kind: json }
-      variants:
-        # Filing list: `{ count, results: [ filing, ... ] }`.
-        - when: { isArray: results }
-          extract:
-            vars:
-              rawTotal: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{count}" ] } ] }
-              count: { paths: [ count ] }
-            collections:
-              # Legacy keeps the first 25 filings that carry a filing_uuid.
-              kept: { arrayPath: results, filter: { all: [ { field: filing_uuid, op: truthy } ] }, limit: 25 }
-            emit:
-              titleTemplate: "Senate LDA Lobbying Disclosures"
-              bullets:
-                - { label: Returned, template: "{_returned} of {_total}" }
-              sections:
-                - heading: Filings
-                  arrayPath: kept
-                  requireItemVar: uuid
-                  failIfEmptyRows: true
-                  itemVars:
-                    uuid: { paths: [ filing_uuid ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
-                    typeA: { paths: [ filing_type_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    typeB: { paths: [ filing_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-                    ftype: { coalesceVars: [ typeA, typeB ], markdownFormatted: true }
-                    year: { paths: [ filing_year ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 12 }
-                    perA: { paths: [ filing_period_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    perB: { paths: [ filing_period ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-                    period: { coalesceVars: [ perA, perB ] }
-                    yearPeriod: { steps: [ { op: joinNonEmpty, values: [ "{year}", "{period}" ], sep: " " } ], markdownFormatted: true }
-                    posted: { paths: [ dt_posted ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-                    doc: { paths: [ filing_document_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-                    reg: { paths: [ registrant.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
-                    regCity: { paths: [ registrant.city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    regState: { paths: [ registrant.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-                    regLoc: { template: "{regCity}, {regState}", whenVars: [ regCity, regState ] }
-                    client: { paths: [ client.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
-                    clientDesc: { paths: [ client.general_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                    income: { paths: [ income ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
-                    expenses: { paths: [ expenses ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
-                  collectLinkVars: [ doc ]
-                  columns:
-                    - { header: UUID, template: "{uuid}" }
-                    - { header: Type, template: "{ftype}" }
-                    - { header: Year / Period, template: "{yearPeriod}" }
-                    - { header: Registrant, template: "{reg}" }
-                    - { header: Client, template: "{client}" }
-                  recordFields:
-                    source: senate-lda
-                    filingUuid: "{uuid}"
-                    filingType: "{ftype}"
-                    filingYear: "{year}"
-                    filingPeriod: "{period}"
-                    dtPosted: "{posted}"
-                    registrantName: "{reg}"
-                    registrantLocation: "{regLoc}"
-                    clientName: "{client}"
-                    clientDescription: "{clientDesc}"
-                    income: "{income}"
-                    expenses: "{expenses}"
-                    documentUrl: "{doc}"
-              pagination: { totalVar: rawTotal, cursorMode: offset }
-        # Single filing object.
-        - when: { condition: { field: filing_uuid, op: truthy } }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ uuid ]
-            collections:
-              # Legacy keeps the first 15 activities that carry an issue code or a description.
-              acts:
-                arrayPath: lobbying_activities
-                filter:
-                  any:
-                    - { field: general_issue_code_display, op: truthy }
-                    - { field: general_issue_code, op: truthy }
-                    - { field: description, op: truthy }
-                limit: 15
-            vars:
-              uuid: { paths: [ filing_uuid ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
-              typeA: { paths: [ filing_type_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              typeB: { paths: [ filing_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-              ftype: { coalesceVars: [ typeA, typeB ], markdownFormatted: true }
-              year: { paths: [ filing_year ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 12 }
-              perA: { paths: [ filing_period_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-              perB: { paths: [ filing_period ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-              period: { coalesceVars: [ perA, perB ] }
-              yearPeriod: { steps: [ { op: joinNonEmpty, values: [ "{year}", "{period}" ], sep: " " } ], markdownFormatted: true }
-              posted: { paths: [ dt_posted ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
-              doc: { paths: [ filing_document_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-              reg: { paths: [ registrant.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
-              regCity: { paths: [ registrant.city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-              regState: { paths: [ registrant.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-              regLoc: { template: "{regCity}, {regState}", whenVars: [ regCity, regState ] }
-              client: { paths: [ client.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
-              clientDesc: { paths: [ client.general_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-              income: { paths: [ income ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
-              expenses: { paths: [ expenses ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
-              titleBoth: { template: "Senate LDA Filing: {reg} for {client}", whenVars: [ reg, client ] }
-              titleReg: { template: "Senate LDA Filing: {reg} ({uuid})", whenVars: [ reg ] }
-              titleUuid: { template: "Senate LDA Filing {uuid}" }
-              docTitle: { coalesceVars: [ titleBoth, titleReg, titleUuid ] }
-              one: { literal: "1" }
-            emit:
-              titleTemplate: "{docTitle}"
-              publishedTimeVar: posted
-              bullets:
-                - { label: Filing UUID, template: "`{uuid}`" }
-                - { label: Filing Type, template: "{ftype}", whenVar: ftype }
-                - { label: Period, template: "{yearPeriod}", whenVar: yearPeriod }
-                - { label: Posted, template: "{posted}", whenVar: posted }
-                - { label: Registrant, template: "{reg}", whenVar: reg }
-                - { label: Client, template: "{client}", whenVar: client }
-                - { label: Income, template: "{income}", whenVar: income }
-                - { label: Expenses, template: "{expenses}", whenVar: expenses }
-                - { label: Document, template: "[Official Filing Document]({doc})", whenVar: doc }
-              sections:
-                - heading: Lobbying Activities
-                  arrayPath: acts
-                  itemVars:
-                    codeA: { paths: [ general_issue_code_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    codeB: { paths: [ general_issue_code ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
-                    code: { coalesceVars: [ codeA, codeB ], markdownFormatted: true }
-                    desc: { paths: [ description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                  columns:
-                    - { header: Issue, template: "{code}" }
-                    - { header: Description, template: "{desc}" }
-              linksVars: [ doc ]
-              recordFields:
-                source: senate-lda
-                filingUuid: "{uuid}"
-                filingType: "{ftype}"
-                filingYear: "{year}"
-                filingPeriod: "{period}"
-                dtPosted: "{posted}"
-                registrantName: "{reg}"
-                registrantLocation: "{regLoc}"
-                clientName: "{client}"
-                clientDescription: "{clientDesc}"
-                income: "{income}"
-                expenses: "{expenses}"
-                documentUrl: "{doc}"
-              pagination: { defaultTotal: 1, returnedVar: one }
-        # Canonical `{ id, title, summary, updatedAt }` record summary.
-        - when: { hasPath: id }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ id, title ]
-            vars:
-              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              summaryDesc: { template: "{summary}", sliceMax: 280 }
-              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: summaryDesc
-              publishedTimeVar: updatedAt
-              bullets:
-                - { label: Record ID, template: "`{id}`" }
-                - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: senate-lda
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
   - match:
       hosts:
@@ -227,187 +228,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      defaults:
-        guard:
-          rejectJsonError: true
-          # Legacy rejects error envelopes even when data keys are also present.
-          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-        source: { kind: json }
-      variants:
-        # Filing list: `{ count, results: [ filing, ... ] }`.
-        - when: { isArray: results }
-          extract:
-            vars:
-              rawTotal: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{count}" ] } ] }
-              count: { paths: [ count ] }
-            collections:
-              # Legacy keeps the first 25 filings that carry a filing_uuid.
-              kept: { arrayPath: results, filter: { all: [ { field: filing_uuid, op: truthy } ] }, limit: 25 }
-            emit:
-              titleTemplate: "Senate LDA Lobbying Disclosures"
-              bullets:
-                - { label: Returned, template: "{_returned} of {_total}" }
-              sections:
-                - heading: Filings
-                  arrayPath: kept
-                  requireItemVar: uuid
-                  failIfEmptyRows: true
-                  itemVars:
-                    uuid: { paths: [ filing_uuid ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
-                    typeA: { paths: [ filing_type_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    typeB: { paths: [ filing_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-                    ftype: { coalesceVars: [ typeA, typeB ], markdownFormatted: true }
-                    year: { paths: [ filing_year ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 12 }
-                    perA: { paths: [ filing_period_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    perB: { paths: [ filing_period ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-                    period: { coalesceVars: [ perA, perB ] }
-                    yearPeriod: { steps: [ { op: joinNonEmpty, values: [ "{year}", "{period}" ], sep: " " } ], markdownFormatted: true }
-                    posted: { paths: [ dt_posted ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-                    doc: { paths: [ filing_document_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-                    reg: { paths: [ registrant.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
-                    regCity: { paths: [ registrant.city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    regState: { paths: [ registrant.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-                    regLoc: { template: "{regCity}, {regState}", whenVars: [ regCity, regState ] }
-                    client: { paths: [ client.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
-                    clientDesc: { paths: [ client.general_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                    income: { paths: [ income ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
-                    expenses: { paths: [ expenses ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ] }
-                  collectLinkVars: [ doc ]
-                  columns:
-                    - { header: UUID, template: "{uuid}" }
-                    - { header: Type, template: "{ftype}" }
-                    - { header: Year / Period, template: "{yearPeriod}" }
-                    - { header: Registrant, template: "{reg}" }
-                    - { header: Client, template: "{client}" }
-                  recordFields:
-                    source: senate-lda
-                    filingUuid: "{uuid}"
-                    filingType: "{ftype}"
-                    filingYear: "{year}"
-                    filingPeriod: "{period}"
-                    dtPosted: "{posted}"
-                    registrantName: "{reg}"
-                    registrantLocation: "{regLoc}"
-                    clientName: "{client}"
-                    clientDescription: "{clientDesc}"
-                    income: "{income}"
-                    expenses: "{expenses}"
-                    documentUrl: "{doc}"
-              pagination: { totalVar: rawTotal, cursorMode: offset }
-        # Single filing object.
-        - when: { condition: { field: filing_uuid, op: truthy } }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ uuid ]
-            collections:
-              # Legacy keeps the first 15 activities that carry an issue code or a description.
-              acts:
-                arrayPath: lobbying_activities
-                filter:
-                  any:
-                    - { field: general_issue_code_display, op: truthy }
-                    - { field: general_issue_code, op: truthy }
-                    - { field: description, op: truthy }
-                limit: 15
-            vars:
-              uuid: { paths: [ filing_uuid ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64, markdownFormatted: true }
-              typeA: { paths: [ filing_type_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              typeB: { paths: [ filing_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-              ftype: { coalesceVars: [ typeA, typeB ], markdownFormatted: true }
-              year: { paths: [ filing_year ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 12 }
-              perA: { paths: [ filing_period_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-              perB: { paths: [ filing_period ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 32 }
-              period: { coalesceVars: [ perA, perB ] }
-              yearPeriod: { steps: [ { op: joinNonEmpty, values: [ "{year}", "{period}" ], sep: " " } ], markdownFormatted: true }
-              posted: { paths: [ dt_posted ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
-              doc: { paths: [ filing_document_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-              reg: { paths: [ registrant.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
-              regCity: { paths: [ registrant.city ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-              regState: { paths: [ registrant.state ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-              regLoc: { template: "{regCity}, {regState}", whenVars: [ regCity, regState ] }
-              client: { paths: [ client.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 160, markdownFormatted: true }
-              clientDesc: { paths: [ client.general_description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-              income: { paths: [ income ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
-              expenses: { paths: [ expenses ], steps: [ { op: formatCurrency, currency: { currency: USD, onInvalid: empty } } ], markdownFormatted: true }
-              titleBoth: { template: "Senate LDA Filing: {reg} for {client}", whenVars: [ reg, client ] }
-              titleReg: { template: "Senate LDA Filing: {reg} ({uuid})", whenVars: [ reg ] }
-              titleUuid: { template: "Senate LDA Filing {uuid}" }
-              docTitle: { coalesceVars: [ titleBoth, titleReg, titleUuid ] }
-              one: { literal: "1" }
-            emit:
-              titleTemplate: "{docTitle}"
-              publishedTimeVar: posted
-              bullets:
-                - { label: Filing UUID, template: "`{uuid}`" }
-                - { label: Filing Type, template: "{ftype}", whenVar: ftype }
-                - { label: Period, template: "{yearPeriod}", whenVar: yearPeriod }
-                - { label: Posted, template: "{posted}", whenVar: posted }
-                - { label: Registrant, template: "{reg}", whenVar: reg }
-                - { label: Client, template: "{client}", whenVar: client }
-                - { label: Income, template: "{income}", whenVar: income }
-                - { label: Expenses, template: "{expenses}", whenVar: expenses }
-                - { label: Document, template: "[Official Filing Document]({doc})", whenVar: doc }
-              sections:
-                - heading: Lobbying Activities
-                  arrayPath: acts
-                  itemVars:
-                    codeA: { paths: [ general_issue_code_display ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    codeB: { paths: [ general_issue_code ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 16 }
-                    code: { coalesceVars: [ codeA, codeB ], markdownFormatted: true }
-                    desc: { paths: [ description ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                  columns:
-                    - { header: Issue, template: "{code}" }
-                    - { header: Description, template: "{desc}" }
-              linksVars: [ doc ]
-              recordFields:
-                source: senate-lda
-                filingUuid: "{uuid}"
-                filingType: "{ftype}"
-                filingYear: "{year}"
-                filingPeriod: "{period}"
-                dtPosted: "{posted}"
-                registrantName: "{reg}"
-                registrantLocation: "{regLoc}"
-                clientName: "{client}"
-                clientDescription: "{clientDesc}"
-                income: "{income}"
-                expenses: "{expenses}"
-                documentUrl: "{doc}"
-              pagination: { defaultTotal: 1, returnedVar: one }
-        # Canonical `{ id, title, summary, updatedAt }` record summary.
-        - when: { hasPath: id }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ id, title ]
-            vars:
-              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              summaryDesc: { template: "{summary}", sliceMax: 280 }
-              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: summaryDesc
-              publishedTimeVar: updatedAt
-              bullets:
-                - { label: Record ID, template: "`{id}`" }
-                - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: senate-lda
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
 htmlRoutes:
   - id: senate-lda

@@ -1,0 +1,21 @@
+{
+  "adapterId": "rdap",
+  "mode": "twin",
+  "inputUrl": "https://registry.example.net/rdap/autnum/64512",
+  "expectedFetchUrl": "https://registry.example.net/rdap/autnum/64512",
+  "mockPayload": "{\"rdapConformance\":[\"rdap_level_0\"],\"objectClassName\":\"autnum\",\"handle\":\"AS64512\",\"startAutnum\":64512,\"endAutnum\":64515,\"name\":\"EXAMPLE-ASN-BLOCK\",\"country\":\"US\",\"status\":[\"active\"],\"port43\":\"whois.arin.net\",\"events\":[{\"eventAction\":\"registration\",\"eventDate\":\"2020-05-01T00:00:00Z\"}],\"entities\":[{\"objectClassName\":\"entity\",\"handle\":\"EXORG-1\",\"roles\":[\"registrant\",\"technical\"],\"vcardArray\":[\"vcard\",[[\"version\",{},\"text\",\"4.0\"],[\"org\",{},\"text\",\"Example Network Operations\"],[\"email\",{},\"text\",\"noc@example.net\"]]]}]}",
+  "expectTitleIncludes": "RDAP (autnum)",
+  "expectMarkdownIncludes": [
+    "AS64512",
+    "EXAMPLE-ASN-BLOCK",
+    "Example Network Operations",
+    "noc@example.net"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"errorCode\":404,\"title\":\"Not Found\"}"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+[
+  {
+    "fixture": "datatable.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Nasdaq Data Link Datatable: ZACKS/FC",
+      "markdown": "# Nasdaq Data Link Datatable: ZACKS/FC\n\n- **Columns:** ticker, comp_name, per_end_date, tot_revnu\n- **Rows Returned:** 1\n\n## Table Rows\n\n| ticker | comp_name | per_end_date | tot_revnu |\n| --- | --- | --- | --- |\n| AAPL | Apple Inc. | 2025-09-30 | 391035.5 |",
+      "links": [
+        "https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json?ticker=AAPL"
+      ],
+      "records": [
+        {
+          "comp_name": "Apple Inc.",
+          "per_end_date": "2025-09-30",
+          "ticker": "AAPL",
+          "tot_revnu": "391035.5"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "cursor_abc_2"
+    }
+  },
+  {
+    "fixture": "datatable.json",
+    "case": "negative:http-404-quandl-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Gross Domestic Product (FRED/GDP)",
+      "description": "Gross Domestic Product, Billions of Dollars, Quarterly",
+      "markdown": "# Gross Domestic Product (FRED/GDP)\n\n- **Dataset:** `FRED/GDP`\n- **Frequency:** quarterly\n- **Date Range:** 1947-01-01 to 2026-07-01\n- **Description:** Gross Domestic Product, Billions of Dollars, Quarterly\n\n## Observations\n\n| Date | Value |\n| --- | --- |\n| 2026-07-01 | 29354.321 |\n| 2026-04-01 | 29016.714 |",
+      "links": [
+        "https://data.nasdaq.com/api/v3/datasets/FRED/GDP.json?rows=5"
+      ],
+      "records": [
+        {
+          "Date": "2026-07-01",
+          "Value": "29354.321"
+        },
+        {
+          "Date": "2026-04-01",
+          "Value": "29016.714"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-quandl-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:incapsula-waf-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-json",
+    "ok": false
+  }
+]

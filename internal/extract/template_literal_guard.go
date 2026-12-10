@@ -276,7 +276,11 @@ func scanDSLV2VarLiteralsGo(sc *branchLiteralScannerGo, scope string, v dsl.VarS
 			return err
 		}
 	}
-	for si, st := range v.Steps {
+	return scanDSLV2StepsLiteralsGo(sc, scope, v.Steps)
+}
+
+func scanDSLV2StepsLiteralsGo(sc *branchLiteralScannerGo, scope string, steps []dsl.StepSpec) error {
+	for si, st := range steps {
 		stScope := fmt.Sprintf("%s.steps[%d]", scope, si)
 		for _, pair := range []struct{ k, val string }{
 			{".sep", st.Sep},
@@ -328,6 +332,22 @@ func scanDSLV2VarLiteralsGo(sc *branchLiteralScannerGo, scope string, v dsl.VarS
 	return nil
 }
 
+func scanDSLV2RecordTypesLiteralsGo(sc *branchLiteralScannerGo, scope string, rt map[string]dsl.RecordTypeSpec) error {
+	for _, rk := range sortedStringKeysGo(rt) {
+		ts := rt[rk]
+		rScope := scope + "." + rk
+		if err := scanDSLV2StepsLiteralsGo(sc, rScope, ts.Steps); err != nil {
+			return err
+		}
+		if len(ts.Fields) > 0 {
+			if err := scanDSLV2RecordTypesLiteralsGo(sc, rScope+".fields", ts.Fields); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func scanDSLV2KVTableLiteralsGo(sc *branchLiteralScannerGo, scope string, kv dsl.KVTableSpec) error {
 	for _, pair := range []struct{ k, val string }{
 		{".heading", kv.Heading},
@@ -372,6 +392,18 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 		col := spec.Collections[ck]
 		if col.DedupeBy != nil {
 			if err := sc.scanLiteral(scope+".collections."+ck+".dedupeBy.mergeSep", col.DedupeBy.MergeSep); err != nil {
+				return err
+			}
+		}
+		if tr := col.TupleRows; tr != nil {
+			tScope := scope + ".collections." + ck + ".tupleRows"
+			if err := sc.scanLiteral(tScope+".emptyHeaderFallback", tr.EmptyHeaderFallback); err != nil {
+				return err
+			}
+			if err := sc.scanLiteral(tScope+".defaultFirstHeader", tr.DefaultFirstHeader); err != nil {
+				return err
+			}
+			if err := sc.scanLiteral(tScope+".defaultHeaderFallback", tr.DefaultHeaderFallback); err != nil {
 				return err
 			}
 		}
@@ -487,6 +519,9 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 				return err
 			}
 		}
+		if err := scanDSLV2RecordTypesLiteralsGo(sc, sScope+".recordTypes", sec.RecordTypes); err != nil {
+			return err
+		}
 	}
 	for li, lt := range em.LinkTemplates {
 		if err := sc.scanTemplate(fmt.Sprintf("%s.emit.linkTemplates[%d]", scope, li), lt); err != nil {
@@ -497,6 +532,9 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 		if err := sc.scanTemplate(scope+".emit.recordFields."+rk, em.RecordFields[rk]); err != nil {
 			return err
 		}
+	}
+	if err := scanDSLV2RecordTypesLiteralsGo(sc, scope+".emit.recordTypes", em.RecordTypes); err != nil {
+		return err
 	}
 	if spec.Fallback != nil {
 		if err := validateDSLV2SpecTemplateLiteralsGo(manifestID, scope+".fallback", *spec.Fallback, depth+1); err != nil {

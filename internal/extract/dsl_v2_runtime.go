@@ -383,9 +383,6 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 	if v.CollectLinks && !dslVarConvertsHTML(v) {
 		return fmt.Errorf("%s.collectLinks requires format html_to_md or an htmlToMd step", scope)
 	}
-	if len(v.Steps) > dsl.MaxPipelineSteps {
-		return fmt.Errorf("%s.steps exceeds MaxPipelineSteps (%d)", scope, dsl.MaxPipelineSteps)
-	}
 	if v.RegexExtract != nil {
 		if v.RegexExtract.Pattern == "" || len(v.RegexExtract.Pattern) > 512 {
 			return fmt.Errorf("%s.regexExtract.pattern must be 1..512 chars", scope)
@@ -407,7 +404,14 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			return fmt.Errorf("%s.lenOf cannot be combined with paths, literal, template or coalesceVars", scope)
 		}
 	}
-	for si, st := range v.Steps {
+	return validateDSLV2StepsSliceGo(scope, v.Steps, dsl.MaxPipelineSteps)
+}
+
+func validateDSLV2StepsSliceGo(scope string, steps []dsl.StepSpec, maxSteps int) error {
+	if len(steps) > maxSteps {
+		return fmt.Errorf("%s.steps exceeds MaxPipelineSteps (%d)", scope, maxSteps)
+	}
+	for si, st := range steps {
 		switch st.Op {
 		case "parseJson", "path", "resolveUrl",
 			"split", "join", "replaceLiteral", "trimPrefix", "trimSuffix", "stripFrontmatter",
@@ -604,6 +608,23 @@ func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) 
 		if msg := dsl.ValidateRecordTypeSpec(rt[k], 0); msg != "" {
 			return fmt.Errorf("%s.%s: %s", scope, k, msg)
 		}
+		if err := validateDSLV2RecordTypeStepsGo(scope+"."+k, rt[k]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateDSLV2RecordTypeStepsGo(scope string, ts dsl.RecordTypeSpec) error {
+	if len(ts.Steps) > 0 {
+		if err := validateDSLV2StepsSliceGo(scope, ts.Steps, dsl.MaxRecordTypeSteps); err != nil {
+			return err
+		}
+	}
+	for _, fk := range sortedMapKeys(ts.Fields) {
+		if err := validateDSLV2RecordTypeStepsGo(scope+".fields."+fk, ts.Fields[fk]); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -663,6 +684,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			return fmt.Errorf("%s.source.json.parallelArrays.maxItems (%d) out of range 0..%d", scope, js.ParallelArrays.MaxItems, dsl.MaxCollectionItems)
 		}
 		if msg := dsl.ValidateHTMLFragments(js.HTMLFragments); msg != "" {
+			return fmt.Errorf("%s.%s", scope, msg)
+		}
+		if msg := dsl.ValidateParseJSONFields(js.ParseJSONFields); msg != "" {
 			return fmt.Errorf("%s.%s", scope, msg)
 		}
 	}

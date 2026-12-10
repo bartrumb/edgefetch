@@ -12,6 +12,122 @@ auth_mode: key
 exampleUrls:
   - "https://api.nytimes.com/svc/topstories/v2/home.json"
   - "https://www.nytimes.com/"
+dsl: 2
+dslV2:
+  # One NYT row shape per envelope: Top Stories / Most Popular use `results[]`, Article Search `response.docs[]`.
+  variants:
+    # Top Stories / Most Popular: `results[]`.
+    - when: { nonEmptyArray: results }
+      extract:
+        guard: { rejectJsonError: true, requireVars: [ statusOK ] }
+        source: { kind: json }
+        vars:
+          status: { paths: [ status ], trim: true, lower: true, sliceMax: 24, default: ok }
+          statusOK:
+            coalesceVars: [ status ]
+            steps: [ { op: when, when: { op: notEquals, value: error }, then: "y", else: "" } ]
+          sectionName: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
+          headingDefault: { literal: "New York Times API" }
+          heading: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: headingDefault }
+          numResults: { paths: [ num_results ], trim: true, sliceMax: 32 }
+          # total = max(len(items), num_results) — PRIMITIVES-RFC P2 `lenOf` + `math`.
+          total: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{numResults}" ] } ] }
+        emit:
+          titleTemplate: "{heading}"
+          pagination: { totalVar: total, cursorMode: offset }
+          sections:
+            - arrayPath: results
+              filter: { requireField: title }
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: title
+              itemVars:
+                title: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 280 }
+                author: { paths: [ byline ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
+                pubRaw: { paths: [ published_date, updated_date ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
+                section: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
+                urlRaw: { paths: [ url ], trim: true, sliceMax: 400 }
+                abstract: { paths: [ abstract ], steps: [ { op: stripTags } ], trim: true, sliceMax: 400 }
+                # Keep ISO dates whose calendar day is plausible (PRIMITIVES-RFC P2 `regex`).
+                published:
+                  coalesceVars: [ pubRaw ]
+                  steps:
+                    - op: regex
+                      pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
+                url: { coalesceVars: [ urlRaw ], steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ] }
+                # Legacy parity: the headline cell kept `[` `]` literal (the table still escapes `|`, and the
+                # finalizer sanitizes the Markdown); records keep the plain title.
+                headlineCell: { coalesceVars: [ title ], markdownFormatted: true }
+              columns:
+                - { header: Headline, template: "{headlineCell}" }
+                - { header: Section, template: "{section}" }
+                - { header: Published, template: "{published}" }
+                - { header: URL, template: "{url}" }
+              collectLinkVars: [ url ]
+              recordFields:
+                source: "nyt-api"
+                title: "{title}"
+                section: "{section}"
+                author: "{author}"
+                publishedAt: "{published}"
+                url: "{url}"
+                abstract: "{abstract}"
+    # Article Search: `response.docs[]`.
+    - when: { nonEmptyArray: response.docs }
+      extract:
+        guard: { rejectJsonError: true, requireVars: [ statusOK ] }
+        source: { kind: json }
+        vars:
+          status: { paths: [ status ], trim: true, lower: true, sliceMax: 24, default: ok }
+          statusOK:
+            coalesceVars: [ status ]
+            steps: [ { op: when, when: { op: notEquals, value: error }, then: "y", else: "" } ]
+          sectionName: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
+          headingDefault: { literal: "New York Times API" }
+          heading: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: headingDefault }
+          numResults: { paths: [ num_results ], trim: true, sliceMax: 32 }
+          # total = max(len(items), num_results) — PRIMITIVES-RFC P2 `lenOf` + `math`.
+          total: { lenOf: response.docs, steps: [ { op: math, fn: max, args: [ ".", "{numResults}" ] } ] }
+        emit:
+          titleTemplate: "{heading}"
+          pagination: { totalVar: total, cursorMode: offset }
+          sections:
+            - arrayPath: response.docs
+              filter: { requireField: headline.main }
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: title
+              itemVars:
+                title: { paths: [ headline.main ], steps: [ { op: stripTags } ], trim: true, sliceMax: 280 }
+                author: { paths: [ byline.original ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
+                pubRaw: { paths: [ pub_date ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
+                section: { paths: [ section_name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
+                urlRaw: { paths: [ web_url ], trim: true, sliceMax: 400 }
+                abstract: { paths: [ abstract, lead_paragraph ], steps: [ { op: stripTags } ], trim: true, sliceMax: 400 }
+                # Keep ISO dates whose calendar day is plausible (PRIMITIVES-RFC P2 `regex`).
+                published:
+                  coalesceVars: [ pubRaw ]
+                  steps:
+                    - op: regex
+                      pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
+                url: { coalesceVars: [ urlRaw ], steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ] }
+                # Legacy parity: the headline cell kept `[` `]` literal (the table still escapes `|`, and the
+                # finalizer sanitizes the Markdown); records keep the plain title.
+                headlineCell: { coalesceVars: [ title ], markdownFormatted: true }
+              columns:
+                - { header: Headline, template: "{headlineCell}" }
+                - { header: Section, template: "{section}" }
+                - { header: Published, template: "{published}" }
+                - { header: URL, template: "{url}" }
+              collectLinkVars: [ url ]
+              recordFields:
+                source: "nyt-api"
+                title: "{title}"
+                section: "{section}"
+                author: "{author}"
+                publishedAt: "{published}"
+                url: "{url}"
+                abstract: "{abstract}"
 
 routes:
   - match:
@@ -28,121 +144,6 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-    dslV2:
-      # One NYT row shape per envelope: Top Stories / Most Popular use `results[]`, Article Search `response.docs[]`.
-      variants:
-        # Top Stories / Most Popular: `results[]`.
-        - when: { nonEmptyArray: results }
-          extract:
-            guard: { rejectJsonError: true, requireVars: [ statusOK ] }
-            source: { kind: json }
-            vars:
-              status: { paths: [ status ], trim: true, lower: true, sliceMax: 24, default: ok }
-              statusOK:
-                coalesceVars: [ status ]
-                steps: [ { op: when, when: { op: notEquals, value: error }, then: "y", else: "" } ]
-              sectionName: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-              headingDefault: { literal: "New York Times API" }
-              heading: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: headingDefault }
-              numResults: { paths: [ num_results ], trim: true, sliceMax: 32 }
-              # total = max(len(items), num_results) — PRIMITIVES-RFC P2 `lenOf` + `math`.
-              total: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{numResults}" ] } ] }
-            emit:
-              titleTemplate: "{heading}"
-              pagination: { totalVar: total, cursorMode: offset }
-              sections:
-                - arrayPath: results
-                  filter: { requireField: title }
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: title
-                  itemVars:
-                    title: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 280 }
-                    author: { paths: [ byline ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
-                    pubRaw: { paths: [ published_date, updated_date ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
-                    section: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-                    urlRaw: { paths: [ url ], trim: true, sliceMax: 400 }
-                    abstract: { paths: [ abstract ], steps: [ { op: stripTags } ], trim: true, sliceMax: 400 }
-                    # Keep ISO dates whose calendar day is plausible (PRIMITIVES-RFC P2 `regex`).
-                    published:
-                      coalesceVars: [ pubRaw ]
-                      steps:
-                        - op: regex
-                          pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
-                    url: { coalesceVars: [ urlRaw ], steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ] }
-                    # Legacy parity: the headline cell kept `[` `]` literal (the table still escapes `|`, and the
-                    # finalizer sanitizes the Markdown); records keep the plain title.
-                    headlineCell: { coalesceVars: [ title ], markdownFormatted: true }
-                  columns:
-                    - { header: Headline, template: "{headlineCell}" }
-                    - { header: Section, template: "{section}" }
-                    - { header: Published, template: "{published}" }
-                    - { header: URL, template: "{url}" }
-                  collectLinkVars: [ url ]
-                  recordFields:
-                    source: "nyt-api"
-                    title: "{title}"
-                    section: "{section}"
-                    author: "{author}"
-                    publishedAt: "{published}"
-                    url: "{url}"
-                    abstract: "{abstract}"
-        # Article Search: `response.docs[]`.
-        - when: { nonEmptyArray: response.docs }
-          extract:
-            guard: { rejectJsonError: true, requireVars: [ statusOK ] }
-            source: { kind: json }
-            vars:
-              status: { paths: [ status ], trim: true, lower: true, sliceMax: 24, default: ok }
-              statusOK:
-                coalesceVars: [ status ]
-                steps: [ { op: when, when: { op: notEquals, value: error }, then: "y", else: "" } ]
-              sectionName: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-              headingDefault: { literal: "New York Times API" }
-              heading: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: headingDefault }
-              numResults: { paths: [ num_results ], trim: true, sliceMax: 32 }
-              # total = max(len(items), num_results) — PRIMITIVES-RFC P2 `lenOf` + `math`.
-              total: { lenOf: response.docs, steps: [ { op: math, fn: max, args: [ ".", "{numResults}" ] } ] }
-            emit:
-              titleTemplate: "{heading}"
-              pagination: { totalVar: total, cursorMode: offset }
-              sections:
-                - arrayPath: response.docs
-                  filter: { requireField: headline.main }
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: title
-                  itemVars:
-                    title: { paths: [ headline.main ], steps: [ { op: stripTags } ], trim: true, sliceMax: 280 }
-                    author: { paths: [ byline.original ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
-                    pubRaw: { paths: [ pub_date ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
-                    section: { paths: [ section_name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-                    urlRaw: { paths: [ web_url ], trim: true, sliceMax: 400 }
-                    abstract: { paths: [ abstract, lead_paragraph ], steps: [ { op: stripTags } ], trim: true, sliceMax: 400 }
-                    # Keep ISO dates whose calendar day is plausible (PRIMITIVES-RFC P2 `regex`).
-                    published:
-                      coalesceVars: [ pubRaw ]
-                      steps:
-                        - op: regex
-                          pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
-                    url: { coalesceVars: [ urlRaw ], steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ] }
-                    # Legacy parity: the headline cell kept `[` `]` literal (the table still escapes `|`, and the
-                    # finalizer sanitizes the Markdown); records keep the plain title.
-                    headlineCell: { coalesceVars: [ title ], markdownFormatted: true }
-                  columns:
-                    - { header: Headline, template: "{headlineCell}" }
-                    - { header: Section, template: "{section}" }
-                    - { header: Published, template: "{published}" }
-                    - { header: URL, template: "{url}" }
-                  collectLinkVars: [ url ]
-                  recordFields:
-                    source: "nyt-api"
-                    title: "{title}"
-                    section: "{section}"
-                    author: "{author}"
-                    publishedAt: "{published}"
-                    url: "{url}"
-                    abstract: "{abstract}"
 
   - match:
       hosts:
@@ -163,121 +164,6 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-    dslV2:
-      # One NYT row shape per envelope: Top Stories / Most Popular use `results[]`, Article Search `response.docs[]`.
-      variants:
-        # Top Stories / Most Popular: `results[]`.
-        - when: { nonEmptyArray: results }
-          extract:
-            guard: { rejectJsonError: true, requireVars: [ statusOK ] }
-            source: { kind: json }
-            vars:
-              status: { paths: [ status ], trim: true, lower: true, sliceMax: 24, default: ok }
-              statusOK:
-                coalesceVars: [ status ]
-                steps: [ { op: when, when: { op: notEquals, value: error }, then: "y", else: "" } ]
-              sectionName: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-              headingDefault: { literal: "New York Times API" }
-              heading: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: headingDefault }
-              numResults: { paths: [ num_results ], trim: true, sliceMax: 32 }
-              # total = max(len(items), num_results) — PRIMITIVES-RFC P2 `lenOf` + `math`.
-              total: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{numResults}" ] } ] }
-            emit:
-              titleTemplate: "{heading}"
-              pagination: { totalVar: total, cursorMode: offset }
-              sections:
-                - arrayPath: results
-                  filter: { requireField: title }
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: title
-                  itemVars:
-                    title: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 280 }
-                    author: { paths: [ byline ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
-                    pubRaw: { paths: [ published_date, updated_date ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
-                    section: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-                    urlRaw: { paths: [ url ], trim: true, sliceMax: 400 }
-                    abstract: { paths: [ abstract ], steps: [ { op: stripTags } ], trim: true, sliceMax: 400 }
-                    # Keep ISO dates whose calendar day is plausible (PRIMITIVES-RFC P2 `regex`).
-                    published:
-                      coalesceVars: [ pubRaw ]
-                      steps:
-                        - op: regex
-                          pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
-                    url: { coalesceVars: [ urlRaw ], steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ] }
-                    # Legacy parity: the headline cell kept `[` `]` literal (the table still escapes `|`, and the
-                    # finalizer sanitizes the Markdown); records keep the plain title.
-                    headlineCell: { coalesceVars: [ title ], markdownFormatted: true }
-                  columns:
-                    - { header: Headline, template: "{headlineCell}" }
-                    - { header: Section, template: "{section}" }
-                    - { header: Published, template: "{published}" }
-                    - { header: URL, template: "{url}" }
-                  collectLinkVars: [ url ]
-                  recordFields:
-                    source: "nyt-api"
-                    title: "{title}"
-                    section: "{section}"
-                    author: "{author}"
-                    publishedAt: "{published}"
-                    url: "{url}"
-                    abstract: "{abstract}"
-        # Article Search: `response.docs[]`.
-        - when: { nonEmptyArray: response.docs }
-          extract:
-            guard: { rejectJsonError: true, requireVars: [ statusOK ] }
-            source: { kind: json }
-            vars:
-              status: { paths: [ status ], trim: true, lower: true, sliceMax: 24, default: ok }
-              statusOK:
-                coalesceVars: [ status ]
-                steps: [ { op: when, when: { op: notEquals, value: error }, then: "y", else: "" } ]
-              sectionName: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-              headingDefault: { literal: "New York Times API" }
-              heading: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: headingDefault }
-              numResults: { paths: [ num_results ], trim: true, sliceMax: 32 }
-              # total = max(len(items), num_results) — PRIMITIVES-RFC P2 `lenOf` + `math`.
-              total: { lenOf: response.docs, steps: [ { op: math, fn: max, args: [ ".", "{numResults}" ] } ] }
-            emit:
-              titleTemplate: "{heading}"
-              pagination: { totalVar: total, cursorMode: offset }
-              sections:
-                - arrayPath: response.docs
-                  filter: { requireField: headline.main }
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: title
-                  itemVars:
-                    title: { paths: [ headline.main ], steps: [ { op: stripTags } ], trim: true, sliceMax: 280 }
-                    author: { paths: [ byline.original ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
-                    pubRaw: { paths: [ pub_date ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
-                    section: { paths: [ section_name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-                    urlRaw: { paths: [ web_url ], trim: true, sliceMax: 400 }
-                    abstract: { paths: [ abstract, lead_paragraph ], steps: [ { op: stripTags } ], trim: true, sliceMax: 400 }
-                    # Keep ISO dates whose calendar day is plausible (PRIMITIVES-RFC P2 `regex`).
-                    published:
-                      coalesceVars: [ pubRaw ]
-                      steps:
-                        - op: regex
-                          pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
-                    url: { coalesceVars: [ urlRaw ], steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ] }
-                    # Legacy parity: the headline cell kept `[` `]` literal (the table still escapes `|`, and the
-                    # finalizer sanitizes the Markdown); records keep the plain title.
-                    headlineCell: { coalesceVars: [ title ], markdownFormatted: true }
-                  columns:
-                    - { header: Headline, template: "{headlineCell}" }
-                    - { header: Section, template: "{section}" }
-                    - { header: Published, template: "{published}" }
-                    - { header: URL, template: "{url}" }
-                  collectLinkVars: [ url ]
-                  recordFields:
-                    source: "nyt-api"
-                    title: "{title}"
-                    section: "{section}"
-                    author: "{author}"
-                    publishedAt: "{published}"
-                    url: "{url}"
-                    abstract: "{abstract}"
 
   - match:
       hosts:
@@ -305,121 +191,6 @@ routes:
       kind: json
       accept: application/json
       auth_mode: key
-    dslV2:
-      # One NYT row shape per envelope: Top Stories / Most Popular use `results[]`, Article Search `response.docs[]`.
-      variants:
-        # Top Stories / Most Popular: `results[]`.
-        - when: { nonEmptyArray: results }
-          extract:
-            guard: { rejectJsonError: true, requireVars: [ statusOK ] }
-            source: { kind: json }
-            vars:
-              status: { paths: [ status ], trim: true, lower: true, sliceMax: 24, default: ok }
-              statusOK:
-                coalesceVars: [ status ]
-                steps: [ { op: when, when: { op: notEquals, value: error }, then: "y", else: "" } ]
-              sectionName: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-              headingDefault: { literal: "New York Times API" }
-              heading: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: headingDefault }
-              numResults: { paths: [ num_results ], trim: true, sliceMax: 32 }
-              # total = max(len(items), num_results) — PRIMITIVES-RFC P2 `lenOf` + `math`.
-              total: { lenOf: results, steps: [ { op: math, fn: max, args: [ ".", "{numResults}" ] } ] }
-            emit:
-              titleTemplate: "{heading}"
-              pagination: { totalVar: total, cursorMode: offset }
-              sections:
-                - arrayPath: results
-                  filter: { requireField: title }
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: title
-                  itemVars:
-                    title: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 280 }
-                    author: { paths: [ byline ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
-                    pubRaw: { paths: [ published_date, updated_date ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
-                    section: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-                    urlRaw: { paths: [ url ], trim: true, sliceMax: 400 }
-                    abstract: { paths: [ abstract ], steps: [ { op: stripTags } ], trim: true, sliceMax: 400 }
-                    # Keep ISO dates whose calendar day is plausible (PRIMITIVES-RFC P2 `regex`).
-                    published:
-                      coalesceVars: [ pubRaw ]
-                      steps:
-                        - op: regex
-                          pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
-                    url: { coalesceVars: [ urlRaw ], steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ] }
-                    # Legacy parity: the headline cell kept `[` `]` literal (the table still escapes `|`, and the
-                    # finalizer sanitizes the Markdown); records keep the plain title.
-                    headlineCell: { coalesceVars: [ title ], markdownFormatted: true }
-                  columns:
-                    - { header: Headline, template: "{headlineCell}" }
-                    - { header: Section, template: "{section}" }
-                    - { header: Published, template: "{published}" }
-                    - { header: URL, template: "{url}" }
-                  collectLinkVars: [ url ]
-                  recordFields:
-                    source: "nyt-api"
-                    title: "{title}"
-                    section: "{section}"
-                    author: "{author}"
-                    publishedAt: "{published}"
-                    url: "{url}"
-                    abstract: "{abstract}"
-        # Article Search: `response.docs[]`.
-        - when: { nonEmptyArray: response.docs }
-          extract:
-            guard: { rejectJsonError: true, requireVars: [ statusOK ] }
-            source: { kind: json }
-            vars:
-              status: { paths: [ status ], trim: true, lower: true, sliceMax: 24, default: ok }
-              statusOK:
-                coalesceVars: [ status ]
-                steps: [ { op: when, when: { op: notEquals, value: error }, then: "y", else: "" } ]
-              sectionName: { paths: [ section ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-              headingDefault: { literal: "New York Times API" }
-              heading: { template: "New York Times — {sectionName}", whenVars: [ sectionName ], fallbackVar: headingDefault }
-              numResults: { paths: [ num_results ], trim: true, sliceMax: 32 }
-              # total = max(len(items), num_results) — PRIMITIVES-RFC P2 `lenOf` + `math`.
-              total: { lenOf: response.docs, steps: [ { op: math, fn: max, args: [ ".", "{numResults}" ] } ] }
-            emit:
-              titleTemplate: "{heading}"
-              pagination: { totalVar: total, cursorMode: offset }
-              sections:
-                - arrayPath: response.docs
-                  filter: { requireField: headline.main }
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: title
-                  itemVars:
-                    title: { paths: [ headline.main ], steps: [ { op: stripTags } ], trim: true, sliceMax: 280 }
-                    author: { paths: [ byline.original ], steps: [ { op: stripTags } ], trim: true, sliceMax: 180 }
-                    pubRaw: { paths: [ pub_date ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
-                    section: { paths: [ section_name ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
-                    urlRaw: { paths: [ web_url ], trim: true, sliceMax: 400 }
-                    abstract: { paths: [ abstract, lead_paragraph ], steps: [ { op: stripTags } ], trim: true, sliceMax: 400 }
-                    # Keep ISO dates whose calendar day is plausible (PRIMITIVES-RFC P2 `regex`).
-                    published:
-                      coalesceVars: [ pubRaw ]
-                      steps:
-                        - op: regex
-                          pattern: '^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)'
-                    url: { coalesceVars: [ urlRaw ], steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ] }
-                    # Legacy parity: the headline cell kept `[` `]` literal (the table still escapes `|`, and the
-                    # finalizer sanitizes the Markdown); records keep the plain title.
-                    headlineCell: { coalesceVars: [ title ], markdownFormatted: true }
-                  columns:
-                    - { header: Headline, template: "{headlineCell}" }
-                    - { header: Section, template: "{section}" }
-                    - { header: Published, template: "{published}" }
-                    - { header: URL, template: "{url}" }
-                  collectLinkVars: [ url ]
-                  recordFields:
-                    source: "nyt-api"
-                    title: "{title}"
-                    section: "{section}"
-                    author: "{author}"
-                    publishedAt: "{published}"
-                    url: "{url}"
-                    abstract: "{abstract}"
 
 htmlRoutes:
   - id: nyt-api

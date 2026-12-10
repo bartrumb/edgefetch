@@ -1,0 +1,20 @@
+{
+  "adapterId": "state-legislatures",
+  "mode": "twin",
+  "inputUrl": "https://v3.openstates.org/bills?jurisdiction=tx",
+  "expectedFetchUrl": "https://v3.openstates.org/bills?jurisdiction=tx",
+  "mockPayload": "{\"results\":[{\"id\":\"ocd-bill/tx-89-hb1\",\"identifier\":\"HB 1\",\"title\":\"General Appropriations Bill\",\"session\":\"89\",\"jurisdiction\":{\"name\":\"Texas\"},\"updated_at\":\"2025-02-01T12:00:00Z\",\"openstates_url\":\"https://openstates.org/tx/bills/89/HB%201/\"},{\"id\":\"ocd-bill/tx-89-sb2\",\"identifier\":\"SB 2\",\"title\":\"Public Education Funding Act\",\"session\":\"89\",\"jurisdiction\":{\"name\":\"Texas\"},\"updated_at\":\"2025-02-03T15:30:00Z\",\"openstates_url\":\"https://openstates.org/tx/bills/89/SB%202/\"}],\"pagination\":{\"per_page\":10,\"page\":1,\"max_page\":5,\"total_items\":42}}",
+  "expectTitleIncludes": "Open States Legislative Records",
+  "expectMarkdownIncludes": [
+    "Returned**: 2 of 42",
+    "HB 1",
+    "General Appropriations Bill"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "{\"detail\":\"Not found.\"}"
+    }
+  ]
+}

@@ -10,6 +10,77 @@ auth_mode: pub
 exampleUrls:
   - "https://artifacthub.io/api/v1/packages/helm/ingress-nginx/ingress-nginx"
   - "https://artifacthub.io/packages/helm/ingress-nginx/ingress-nginx"
+dsl: 2
+dslV2:
+  guard: { rejectJsonError: true, requireVars: [ pkgId, name ] }
+  source: { kind: json }
+  vars:
+    pkgId: { paths: [ package_id ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
+    name:
+      paths: [ name ]
+      steps:
+        - { op: regex, pattern: '\s+', mode: replace, to: " " }
+        - { op: trim }
+        - { op: truncate, maxChars: 200 }
+        - { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' }
+    displayName: { paths: [ display_name ], steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 180 } ] }
+    display: { coalesceVars: [ displayName, name ] }
+    version:
+      paths: [ version ]
+      steps:
+        - { op: regex, pattern: '\s+', mode: replace, to: " " }
+        - { op: trim }
+        - { op: truncate, maxChars: 64 }
+        - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
+    appVersion:
+      paths: [ app_version ]
+      steps:
+        - { op: regex, pattern: '\s+', mode: replace, to: " " }
+        - { op: trim }
+        - { op: truncate, maxChars: 64 }
+        - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
+    category: { paths: [ category_display_name ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 80 } ] }
+    desc: { paths: [ description ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 1200 } ] }
+    descMeta: { template: "{desc}", steps: [ { op: truncate, maxChars: 260 } ] }
+    license: { paths: [ license ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 64 } ] }
+    stars: { paths: [ stars ], sliceMax: 24, trim: true }
+    readme: { paths: [ readme ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 2000 } ] }
+    repoName: { paths: [ repository.name ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 120 } ] }
+    orgName: { paths: [ repository.organization_display_name, repository.user_alias ], steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 120 } ] }
+    repoLabel: { template: "{orgName} / {repoName}", whenVars: [ orgName ], fallbackVar: repoName, markdownFormatted: true }
+    homeUrl: { paths: [ home_url ], requireHttps: true }
+    repoUrl: { paths: [ repository.url ], requireHttps: true }
+    link0: { paths: [ links.0.url ], requireHttps: true }
+    link1: { paths: [ links.1.url ], requireHttps: true }
+    link2: { paths: [ links.2.url ], requireHttps: true }
+    link3: { paths: [ links.3.url ], requireHttps: true }
+    link4: { paths: [ links.4.url ], requireHttps: true }
+    link5: { paths: [ links.5.url ], requireHttps: true }
+    link6: { paths: [ links.6.url ], requireHttps: true }
+    link7: { paths: [ links.7.url ], requireHttps: true }
+  emit:
+    titleTemplate: "{display}"
+    descriptionVar: descMeta
+    authorVar: orgName
+    bullets:
+      - { label: Package, template: "`{name}` (`{pkgId}`)" }
+      - { label: Version, template: "`{version}`", whenVar: version }
+      - { label: App Version, template: "`{appVersion}`", whenVar: appVersion }
+      - { label: Category, template: "{category}", whenVar: category }
+      - { label: Repository, template: "{repoLabel}", whenVar: repoName }
+      - { label: License, template: "{license}", whenVar: license }
+      - { label: Stars, template: "{stars}", whenVar: stars }
+    sections:
+      - { heading: Description, textVar: desc, whenVar: desc }
+      - { heading: README Excerpt, textVar: readme, whenVar: readme }
+    linksVars: [ homeUrl, repoUrl, link0, link1, link2, link3, link4, link5, link6, link7 ]
+    keepEmptyRecordFields: true
+    recordFields:
+      packageId: "{pkgId}"
+      name: "{name}"
+      version: "{version}"
+      appVersion: "{appVersion}"
+      repository: "{repoName}"
 
 routes:
   - match:
@@ -21,76 +92,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ pkgId, name ] }
-      source: { kind: json }
-      vars:
-        pkgId: { paths: [ package_id ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
-        name:
-          paths: [ name ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 200 }
-            - { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' }
-        displayName: { paths: [ display_name ], steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 180 } ] }
-        display: { coalesceVars: [ displayName, name ] }
-        version:
-          paths: [ version ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 64 }
-            - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
-        appVersion:
-          paths: [ app_version ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 64 }
-            - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
-        category: { paths: [ category_display_name ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 80 } ] }
-        desc: { paths: [ description ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 1200 } ] }
-        descMeta: { template: "{desc}", steps: [ { op: truncate, maxChars: 260 } ] }
-        license: { paths: [ license ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 64 } ] }
-        stars: { paths: [ stars ], sliceMax: 24, trim: true }
-        readme: { paths: [ readme ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 2000 } ] }
-        repoName: { paths: [ repository.name ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 120 } ] }
-        orgName: { paths: [ repository.organization_display_name, repository.user_alias ], steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 120 } ] }
-        repoLabel: { template: "{orgName} / {repoName}", whenVars: [ orgName ], fallbackVar: repoName, markdownFormatted: true }
-        homeUrl: { paths: [ home_url ], requireHttps: true }
-        repoUrl: { paths: [ repository.url ], requireHttps: true }
-        link0: { paths: [ links.0.url ], requireHttps: true }
-        link1: { paths: [ links.1.url ], requireHttps: true }
-        link2: { paths: [ links.2.url ], requireHttps: true }
-        link3: { paths: [ links.3.url ], requireHttps: true }
-        link4: { paths: [ links.4.url ], requireHttps: true }
-        link5: { paths: [ links.5.url ], requireHttps: true }
-        link6: { paths: [ links.6.url ], requireHttps: true }
-        link7: { paths: [ links.7.url ], requireHttps: true }
-      emit:
-        titleTemplate: "{display}"
-        descriptionVar: descMeta
-        authorVar: orgName
-        bullets:
-          - { label: Package, template: "`{name}` (`{pkgId}`)" }
-          - { label: Version, template: "`{version}`", whenVar: version }
-          - { label: App Version, template: "`{appVersion}`", whenVar: appVersion }
-          - { label: Category, template: "{category}", whenVar: category }
-          - { label: Repository, template: "{repoLabel}", whenVar: repoName }
-          - { label: License, template: "{license}", whenVar: license }
-          - { label: Stars, template: "{stars}", whenVar: stars }
-        sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
-          - { heading: README Excerpt, textVar: readme, whenVar: readme }
-        linksVars: [ homeUrl, repoUrl, link0, link1, link2, link3, link4, link5, link6, link7 ]
-        keepEmptyRecordFields: true
-        recordFields:
-          packageId: "{pkgId}"
-          name: "{name}"
-          version: "{version}"
-          appVersion: "{appVersion}"
-          repository: "{repoName}"
 
   - match:
       hosts:
@@ -109,76 +110,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ pkgId, name ] }
-      source: { kind: json }
-      vars:
-        pkgId: { paths: [ package_id ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 80 } ] }
-        name:
-          paths: [ name ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 200 }
-            - { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' }
-        displayName: { paths: [ display_name ], steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: truncate, maxChars: 180 } ] }
-        display: { coalesceVars: [ displayName, name ] }
-        version:
-          paths: [ version ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 64 }
-            - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
-        appVersion:
-          paths: [ app_version ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 64 }
-            - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
-        category: { paths: [ category_display_name ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 80 } ] }
-        desc: { paths: [ description ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 1200 } ] }
-        descMeta: { template: "{desc}", steps: [ { op: truncate, maxChars: 260 } ] }
-        license: { paths: [ license ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 64 } ] }
-        stars: { paths: [ stars ], sliceMax: 24, trim: true }
-        readme: { paths: [ readme ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 2000 } ] }
-        repoName: { paths: [ repository.name ], markdownFormatted: true, steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 120 } ] }
-        orgName: { paths: [ repository.organization_display_name, repository.user_alias ], steps: [ { op: stripTags }, { op: regex, pattern: '\s+', mode: replace, to: " " }, { op: trim }, { op: replaceLiteral, from: "<", to: "&lt;" }, { op: replaceLiteral, from: ">", to: "&gt;" }, { op: truncate, maxChars: 120 } ] }
-        repoLabel: { template: "{orgName} / {repoName}", whenVars: [ orgName ], fallbackVar: repoName, markdownFormatted: true }
-        homeUrl: { paths: [ home_url ], requireHttps: true }
-        repoUrl: { paths: [ repository.url ], requireHttps: true }
-        link0: { paths: [ links.0.url ], requireHttps: true }
-        link1: { paths: [ links.1.url ], requireHttps: true }
-        link2: { paths: [ links.2.url ], requireHttps: true }
-        link3: { paths: [ links.3.url ], requireHttps: true }
-        link4: { paths: [ links.4.url ], requireHttps: true }
-        link5: { paths: [ links.5.url ], requireHttps: true }
-        link6: { paths: [ links.6.url ], requireHttps: true }
-        link7: { paths: [ links.7.url ], requireHttps: true }
-      emit:
-        titleTemplate: "{display}"
-        descriptionVar: descMeta
-        authorVar: orgName
-        bullets:
-          - { label: Package, template: "`{name}` (`{pkgId}`)" }
-          - { label: Version, template: "`{version}`", whenVar: version }
-          - { label: App Version, template: "`{appVersion}`", whenVar: appVersion }
-          - { label: Category, template: "{category}", whenVar: category }
-          - { label: Repository, template: "{repoLabel}", whenVar: repoName }
-          - { label: License, template: "{license}", whenVar: license }
-          - { label: Stars, template: "{stars}", whenVar: stars }
-        sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
-          - { heading: README Excerpt, textVar: readme, whenVar: readme }
-        linksVars: [ homeUrl, repoUrl, link0, link1, link2, link3, link4, link5, link6, link7 ]
-        keepEmptyRecordFields: true
-        recordFields:
-          packageId: "{pkgId}"
-          name: "{name}"
-          version: "{version}"
-          appVersion: "{appVersion}"
-          repository: "{repoName}"
 
 htmlRoutes:
   - id: artifact-hub

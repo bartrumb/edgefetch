@@ -1,0 +1,60 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "IMDb Non-Commercial Datasets: title.ratings.tsv.gz",
+      "description": "IMDb Non-Commercial Datasets TSV sample (nonCommercialLicense: true).",
+      "markdown": "# IMDb Non-Commercial Datasets: title.ratings.tsv.gz\n\n- **License**: IMDb Non-Commercial Datasets (`nonCommercialLicense: true`) — Personal and non-commercial use only per IMDb Non-Commercial Datasets terms.\n\n| tconst | averageRating | numVotes |\n| --- | --- | --- |\n| tt0000001 | 5.7 | 2244 |\n| tt0000002 | 5.5 | 308 |\n| tt0000003 | 6.5 | 2286 |",
+      "records": [
+        {
+          "averageRating": "5.7",
+          "license": "IMDb Non-Commercial Datasets",
+          "nonCommercialLicense": true,
+          "numVotes": "2244",
+          "tconst": "tt0000001"
+        },
+        {
+          "averageRating": "5.5",
+          "license": "IMDb Non-Commercial Datasets",
+          "nonCommercialLicense": true,
+          "numVotes": "308",
+          "tconst": "tt0000002"
+        },
+        {
+          "averageRating": "6.5",
+          "license": "IMDb Non-Commercial Datasets",
+          "nonCommercialLicense": true,
+          "numVotes": "2286",
+          "tconst": "tt0000003"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-nosuchkey",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:access-denied-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-tsv",
+    "ok": false
+  }
+]

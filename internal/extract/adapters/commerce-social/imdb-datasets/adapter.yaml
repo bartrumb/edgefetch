@@ -33,8 +33,56 @@ routes:
       headers:
         Range: "bytes=0-262143"
       maxBytes: 524288
-    uses: legacy/imdb_datasets_tsv
-    justification: "Parses arbitrary dynamic TSV header columns on datasets.imdbws.com and emits typed boolean nonCommercialLicense in records[]."
+    # DSL v2 batch 36: unquoted TSV Range-sample reader (disableQuotes, skipShortRows, \N sentinel blanking).
+    dslV2:
+      dsl: 2
+      guard:
+        rejectAnyProbe: [ "<error><code", "nosuchkey", "accessdenied" ]
+      source:
+        kind: delimited
+        delimited:
+          sep: "\t"
+          header: true
+          minColumns: 2
+          maxRows: 25
+          disableQuotes: true
+          skipShortRows: true
+          nullValues: [ "\\N" ]
+      vars:
+        fileSeg:
+          template: "{requestUrl}"
+          steps:
+            - { op: regex, mode: capture, pattern: '^[^?]+/([^/?]+)', group: 1 }
+            - { op: plainField, maxChars: 80 }
+        titleWithFile: { template: "IMDb Non-Commercial Datasets: {fileSeg}", whenVars: [ fileSeg ] }
+        title: { coalesceVars: [ titleWithFile ], default: "IMDb Non-Commercial Dataset" }
+        desc: { literal: "IMDb Non-Commercial Datasets TSV sample (nonCommercialLicense: true)." }
+        licenseNotice:
+          literal: "IMDb Non-Commercial Datasets (`nonCommercialLicense: true`) — Personal and non-commercial use only per IMDb Non-Commercial Datasets terms."
+          markdownFormatted: true
+      emit:
+        titleTemplate: "{title}"
+        descriptionVar: desc
+        bullets:
+          - { label: License, template: "{licenseNotice}" }
+        sections:
+          - arrayPath: rows
+            limit: 25
+            failIfEmptyRows: true
+            autoColumns:
+              from: firstRowKeys
+              order: document
+              maxCols: 32
+              headerMaxChars: 64
+              cellMaxChars: 140
+              records:
+                keys: columns
+                maxChars: 140
+            recordFields:
+              license: "IMDb Non-Commercial Datasets"
+              nonCommercialLicense: "true"
+            recordTypes:
+              nonCommercialLicense: bool
 
 htmlRoutes:
   - id: imdb-datasets

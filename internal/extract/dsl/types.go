@@ -27,6 +27,7 @@ const (
 	MaxParseJSONBytes    = 256 << 10 // 256 KiB max embedded JSON string for parseJson
 	MaxParseJSONDepth    = 16        // Max nesting depth for parseJson
 	MaxParseJSONKeys     = 4096      // Max object keys decoded by parseJson
+	MaxParseJSONFields   = 4         // Max entries in `source.json.parseJsonFields`
 	MaxPipelineSteps     = 16        // Max chained Stage 2 steps per variable
 	MaxScalarOutputBytes = 64 << 10  // 64 KiB max scalar string output per variable
 	MaxLookupEntries     = 256       // Max entries in a lookup table
@@ -201,6 +202,15 @@ type JSONSourceSpec struct {
 	// HTMLFragments runs the HTML source's bounded selectors (`selectAll`, `tables`, `dlKv`) over HTML markup
 	// stored in a JSON string field, and writes each named result into the root object (html_fragments.go).
 	HTMLFragments []HTMLFragmentSpec `json:"htmlFragments,omitempty"`
+	// ParseJSONFields decodes bounded JSON strings (`<= MaxParseJSONBytes`, depth `<= MaxParseJSONDepth`, keys `<= MaxParseJSONKeys`)
+	// at each `path` on the Stage 1 root object and writes the decoded value into `intoField` (`<= MaxParseJSONFields`).
+	ParseJSONFields []ParseJSONFieldSpec `json:"parseJsonFields,omitempty"`
+}
+
+// ParseJSONFieldSpec decodes one JSON-in-string field at Path on the Stage 1 root object into IntoField.
+type ParseJSONFieldSpec struct {
+	Path      string `json:"path"`
+	IntoField string `json:"intoField"`
 }
 
 // HTMLFragmentSpec selects from an HTML fragment held in the JSON string at Path: the reverse of `embeddedFrom`,
@@ -410,7 +420,10 @@ type DelimitedSpec struct {
 	Comment             string         `json:"comment,omitempty"`             // one character; lines starting with it are skipped
 	SkipRows            int            `json:"skipRows,omitempty"`            // data rows dropped right after the header
 	StrictQuotes        bool           `json:"strictQuotes,omitempty"`        // a malformed quote ends the read (default: lazy quotes)
+	DisableQuotes       bool           `json:"disableQuotes,omitempty"`       // split raw physical lines by sep without RFC 4180 quote parsing (TSV datasets with literal quotes)
 	FixedFields         bool           `json:"fixedFields,omitempty"`         // a row whose field count differs from the first record ends the read
+	SkipShortRows       bool           `json:"skipShortRows,omitempty"`       // skip data rows with fewer fields than the header row
+	NullValues          []string       `json:"nullValues,omitempty"`          // sentinel cell tokens (e.g. `\N`, `NA`) normalized to "" after blank-row detection
 	Where               *ConditionSpec `json:"where,omitempty"`               // row filter (fields only): failing rows are neither kept nor counted
 	DropPartialLastLine bool           `json:"dropPartialLastLine,omitempty"` // drop an unterminated last line (Range-cut bodies)
 }
@@ -854,6 +867,9 @@ type CollectionPipelineSpec struct {
 	// version arrays can be filtered, sorted and limited. Object elements stay rows; null and nested
 	// arrays are skipped.
 	ScalarRows bool `json:"scalarRows,omitempty"`
+	// TupleRows projects 2D positional tuple rows (`[[v0, v1, ...], ...]`) or an embedded positional `tupleField`
+	// array on object rows into keyed row maps (positional `col0`/`col1`, first-row header matrix, or `columnsPath`).
+	TupleRows *TupleRowsSpec `json:"tupleRows,omitempty"`
 	// CaseInsensitive (PRIMITIVES-RFC P15) retries every `arrayPath` / `arrayPaths` candidate with
 	// case-insensitive object keys (GetByDotPathFold) after all of them missed with exact keys.
 	CaseInsensitive bool `json:"caseInsensitive,omitempty"`
@@ -882,6 +898,20 @@ type PinFirstSpec struct {
 	When           *ConditionSpec `json:"when,omitempty"`
 	FromCollection string         `json:"fromCollection,omitempty"`
 	KeyField       string         `json:"keyField,omitempty"`
+}
+
+// TupleRowsSpec configures positional tuple / 2D matrix row projection on an `arrayPath`/`arrayPaths` collection.
+type TupleRowsSpec struct {
+	HeaderFromFirstRow    bool   `json:"headerFromFirstRow,omitempty"`
+	ColumnsPath           string `json:"columnsPath,omitempty"`
+	EmptyHeaderFallback   string `json:"emptyHeaderFallback,omitempty"`
+	DefaultFirstHeader    string `json:"defaultFirstHeader,omitempty"`
+	DefaultHeaderFallback string `json:"defaultHeaderFallback,omitempty"`
+	MaxCols               int    `json:"maxCols,omitempty"`
+	HeaderMaxChars        int    `json:"headerMaxChars,omitempty"`
+	TupleField            string `json:"tupleField,omitempty"`
+	IntoField             string `json:"intoField,omitempty"`
+	MinLength             int    `json:"minLength,omitempty"`
 }
 
 // UnnestSpec is one P6 `unnest` stage: every row's `ChildPath` value becomes child rows.

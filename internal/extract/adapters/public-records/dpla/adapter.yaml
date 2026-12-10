@@ -13,6 +13,187 @@ min_interval_ms: 2000
 exampleUrls:
   - "https://api.dp.la/v2/items?q=kittens"
   - "https://dp.la/item/c3e08f4945e5b7d26386942a4a7f24a2"
+dsl: 2
+dslV2:
+  variants:
+    - when:
+        hasPath: docs.1
+      extract:
+        guard:
+          rejectJsonError: true
+        source:
+          kind: json
+        emit:
+          titleTemplate: "Digital Public Library of America (DPLA)"
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total} items"
+          sections:
+            - heading: DPLA Items
+              arrayPath: docs
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: hasRow
+              itemVars:
+                id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
+                creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
+                date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
+                itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
+                provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
+                shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
+                dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
+                link: { coalesceVars: [ shownAt, dplaUrl ] }
+                hasRow: { coalesceVars: [ id, title ] }
+              columns:
+                - { header: Title, template: "{title}" }
+                - { header: Creator, template: "{creator}" }
+                - { header: Date, template: "{date}" }
+                - { header: Provider, template: "{providerCell}" }
+                - { header: Type, template: "{itemType}" }
+              collectLinkVars: [ link ]
+              recordFields:
+                source: dpla
+                id: "{id}"
+                title: "{title}"
+                creator: "{creator}"
+                date: "{date}"
+                type: "{itemType}"
+                dataProvider: "{dataProvider}"
+                provider: "{provider}"
+                url: "{link}"
+          pagination:
+            totalPath: count
+            totalFromCollection: true
+            cursorMode: offset
+    - when:
+        nonEmptyArray: docs
+      extract:
+        guard:
+          rejectJsonError: true
+        source:
+          kind: json
+        vars:
+          title0: { paths: [ docs.0.sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400 }
+          creator0: { paths: [ docs.0.sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
+          desc0: { paths: [ docs.0.sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
+        emit:
+          titleTemplate: "{title0}"
+          titleFallbackTemplate: "Digital Public Library of America (DPLA)"
+          descriptionVar: desc0
+          authorVar: creator0
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total} items"
+          sections:
+            - heading: DPLA Items
+              arrayPath: docs
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: hasRow
+              itemVars:
+                id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
+                creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
+                date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
+                itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
+                desc: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
+                provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
+                shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
+                dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
+                link: { coalesceVars: [ shownAt, dplaUrl ] }
+                hasRow: { coalesceVars: [ id, title ] }
+              columns:
+                - { header: Title, template: "{title}" }
+                - { header: Creator, template: "{creator}" }
+                - { header: Date, template: "{date}" }
+                - { header: Provider, template: "{providerCell}" }
+                - { header: Type, template: "{itemType}" }
+              collectLinkVars: [ link ]
+              recordFields:
+                source: dpla
+                id: "{id}"
+                title: "{title}"
+                creator: "{creator}"
+                date: "{date}"
+                type: "{itemType}"
+                dataProvider: "{dataProvider}"
+                provider: "{provider}"
+                description: "{desc}"
+                url: "{link}"
+            - heading: Description
+              textVar: desc0
+          pagination:
+            totalPath: count
+            totalFromCollection: true
+            cursorMode: offset
+    - when:
+        hasPath: id
+        nonEmptyObjectPaths: [ sourceResource ]
+      extract:
+        guard:
+          rejectJsonError: true
+        source:
+          kind: json
+        vars:
+          title0: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400 }
+          creator0: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
+          desc0: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
+        emit:
+          titleTemplate: "{title0}"
+          titleFallbackTemplate: "Digital Public Library of America (DPLA)"
+          descriptionVar: desc0
+          authorVar: creator0
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total} items"
+          sections:
+            - heading: DPLA Items
+              singleObjectPath: "."
+              failIfEmptyRows: true
+              requireItemVar: hasRow
+              itemVars:
+                id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
+                creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
+                date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
+                itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
+                desc: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
+                provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+                providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
+                shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
+                dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
+                link: { coalesceVars: [ shownAt, dplaUrl ] }
+                hasRow: { coalesceVars: [ id, title ] }
+              columns:
+                - { header: Title, template: "{title}" }
+                - { header: Creator, template: "{creator}" }
+                - { header: Date, template: "{date}" }
+                - { header: Provider, template: "{providerCell}" }
+                - { header: Type, template: "{itemType}" }
+              collectLinkVars: [ link ]
+              recordFields:
+                source: dpla
+                id: "{id}"
+                title: "{title}"
+                creator: "{creator}"
+                date: "{date}"
+                type: "{itemType}"
+                dataProvider: "{dataProvider}"
+                provider: "{provider}"
+                description: "{desc}"
+                url: "{link}"
+            - heading: Description
+              textVar: desc0
+          pagination:
+            totalPath: count
+            totalFromCollection: true
+            cursorMode: offset
 
 routes:
   - match:
@@ -25,188 +206,6 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    # Three payload shapes: several docs (generic title), one doc (record title / author / description) and a bare
-    # item object. Table cell vars are markdownFormatted so the GFM cells keep the legacy unescaped brackets.
-    dslV2:
-      variants:
-        - when:
-            hasPath: docs.1
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            emit:
-              titleTemplate: "Digital Public Library of America (DPLA)"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total} items"
-              sections:
-                - heading: DPLA Items
-                  arrayPath: docs
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasRow
-                  itemVars:
-                    id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
-                    creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                    date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
-                    shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
-                    dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
-                    link: { coalesceVars: [ shownAt, dplaUrl ] }
-                    hasRow: { coalesceVars: [ id, title ] }
-                  columns:
-                    - { header: Title, template: "{title}" }
-                    - { header: Creator, template: "{creator}" }
-                    - { header: Date, template: "{date}" }
-                    - { header: Provider, template: "{providerCell}" }
-                    - { header: Type, template: "{itemType}" }
-                  collectLinkVars: [ link ]
-                  recordFields:
-                    source: dpla
-                    id: "{id}"
-                    title: "{title}"
-                    creator: "{creator}"
-                    date: "{date}"
-                    type: "{itemType}"
-                    dataProvider: "{dataProvider}"
-                    provider: "{provider}"
-                    url: "{link}"
-              pagination:
-                totalPath: count
-                totalFromCollection: true
-                cursorMode: offset
-        - when:
-            nonEmptyArray: docs
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            vars:
-              title0: { paths: [ docs.0.sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400 }
-              creator0: { paths: [ docs.0.sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-              desc0: { paths: [ docs.0.sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-            emit:
-              titleTemplate: "{title0}"
-              titleFallbackTemplate: "Digital Public Library of America (DPLA)"
-              descriptionVar: desc0
-              authorVar: creator0
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total} items"
-              sections:
-                - heading: DPLA Items
-                  arrayPath: docs
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasRow
-                  itemVars:
-                    id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
-                    creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                    date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    desc: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-                    provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
-                    shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
-                    dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
-                    link: { coalesceVars: [ shownAt, dplaUrl ] }
-                    hasRow: { coalesceVars: [ id, title ] }
-                  columns:
-                    - { header: Title, template: "{title}" }
-                    - { header: Creator, template: "{creator}" }
-                    - { header: Date, template: "{date}" }
-                    - { header: Provider, template: "{providerCell}" }
-                    - { header: Type, template: "{itemType}" }
-                  collectLinkVars: [ link ]
-                  recordFields:
-                    source: dpla
-                    id: "{id}"
-                    title: "{title}"
-                    creator: "{creator}"
-                    date: "{date}"
-                    type: "{itemType}"
-                    dataProvider: "{dataProvider}"
-                    provider: "{provider}"
-                    description: "{desc}"
-                    url: "{link}"
-                - heading: Description
-                  textVar: desc0
-              pagination:
-                totalPath: count
-                totalFromCollection: true
-                cursorMode: offset
-        - when:
-            hasPath: id
-            nonEmptyObjectPaths: [ sourceResource ]
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            vars:
-              title0: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400 }
-              creator0: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-              desc0: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-            emit:
-              titleTemplate: "{title0}"
-              titleFallbackTemplate: "Digital Public Library of America (DPLA)"
-              descriptionVar: desc0
-              authorVar: creator0
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total} items"
-              sections:
-                - heading: DPLA Items
-                  singleObjectPath: "."
-                  failIfEmptyRows: true
-                  requireItemVar: hasRow
-                  itemVars:
-                    id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
-                    creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                    date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    desc: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-                    provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
-                    shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
-                    dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
-                    link: { coalesceVars: [ shownAt, dplaUrl ] }
-                    hasRow: { coalesceVars: [ id, title ] }
-                  columns:
-                    - { header: Title, template: "{title}" }
-                    - { header: Creator, template: "{creator}" }
-                    - { header: Date, template: "{date}" }
-                    - { header: Provider, template: "{providerCell}" }
-                    - { header: Type, template: "{itemType}" }
-                  collectLinkVars: [ link ]
-                  recordFields:
-                    source: dpla
-                    id: "{id}"
-                    title: "{title}"
-                    creator: "{creator}"
-                    date: "{date}"
-                    type: "{itemType}"
-                    dataProvider: "{dataProvider}"
-                    provider: "{provider}"
-                    description: "{desc}"
-                    url: "{link}"
-                - heading: Description
-                  textVar: desc0
-              pagination:
-                totalPath: count
-                totalFromCollection: true
-                cursorMode: offset
 
   - match:
       hosts:
@@ -225,188 +224,6 @@ routes:
       accept: application/json
       maxBytes: 2097152
       auth_mode: key
-    # Three payload shapes: several docs (generic title), one doc (record title / author / description) and a bare
-    # item object. Table cell vars are markdownFormatted so the GFM cells keep the legacy unescaped brackets.
-    dslV2:
-      variants:
-        - when:
-            hasPath: docs.1
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            emit:
-              titleTemplate: "Digital Public Library of America (DPLA)"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total} items"
-              sections:
-                - heading: DPLA Items
-                  arrayPath: docs
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasRow
-                  itemVars:
-                    id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
-                    creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                    date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
-                    shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
-                    dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
-                    link: { coalesceVars: [ shownAt, dplaUrl ] }
-                    hasRow: { coalesceVars: [ id, title ] }
-                  columns:
-                    - { header: Title, template: "{title}" }
-                    - { header: Creator, template: "{creator}" }
-                    - { header: Date, template: "{date}" }
-                    - { header: Provider, template: "{providerCell}" }
-                    - { header: Type, template: "{itemType}" }
-                  collectLinkVars: [ link ]
-                  recordFields:
-                    source: dpla
-                    id: "{id}"
-                    title: "{title}"
-                    creator: "{creator}"
-                    date: "{date}"
-                    type: "{itemType}"
-                    dataProvider: "{dataProvider}"
-                    provider: "{provider}"
-                    url: "{link}"
-              pagination:
-                totalPath: count
-                totalFromCollection: true
-                cursorMode: offset
-        - when:
-            nonEmptyArray: docs
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            vars:
-              title0: { paths: [ docs.0.sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400 }
-              creator0: { paths: [ docs.0.sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-              desc0: { paths: [ docs.0.sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-            emit:
-              titleTemplate: "{title0}"
-              titleFallbackTemplate: "Digital Public Library of America (DPLA)"
-              descriptionVar: desc0
-              authorVar: creator0
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total} items"
-              sections:
-                - heading: DPLA Items
-                  arrayPath: docs
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasRow
-                  itemVars:
-                    id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
-                    creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                    date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    desc: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-                    provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
-                    shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
-                    dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
-                    link: { coalesceVars: [ shownAt, dplaUrl ] }
-                    hasRow: { coalesceVars: [ id, title ] }
-                  columns:
-                    - { header: Title, template: "{title}" }
-                    - { header: Creator, template: "{creator}" }
-                    - { header: Date, template: "{date}" }
-                    - { header: Provider, template: "{providerCell}" }
-                    - { header: Type, template: "{itemType}" }
-                  collectLinkVars: [ link ]
-                  recordFields:
-                    source: dpla
-                    id: "{id}"
-                    title: "{title}"
-                    creator: "{creator}"
-                    date: "{date}"
-                    type: "{itemType}"
-                    dataProvider: "{dataProvider}"
-                    provider: "{provider}"
-                    description: "{desc}"
-                    url: "{link}"
-                - heading: Description
-                  textVar: desc0
-              pagination:
-                totalPath: count
-                totalFromCollection: true
-                cursorMode: offset
-        - when:
-            hasPath: id
-            nonEmptyObjectPaths: [ sourceResource ]
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            vars:
-              title0: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400 }
-              creator0: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300 }
-              desc0: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-            emit:
-              titleTemplate: "{title0}"
-              titleFallbackTemplate: "Digital Public Library of America (DPLA)"
-              descriptionVar: desc0
-              authorVar: creator0
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total} items"
-              sections:
-                - heading: DPLA Items
-                  singleObjectPath: "."
-                  failIfEmptyRows: true
-                  requireItemVar: hasRow
-                  itemVars:
-                    id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    title: { paths: [ sourceResource.title ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 400, markdownFormatted: true }
-                    creator: { paths: [ sourceResource.creator ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-                    date: { paths: [ sourceResource.date, sourceResource.date.displayDate ], limit: 1, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    itemType: { paths: [ sourceResource.type ], limit: 3, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 96, markdownFormatted: true }
-                    desc: { paths: [ sourceResource.description ], limit: 2, join: ", ", steps: [ { op: stripTags }, { op: trim } ], sliceMax: 800 }
-                    provider: { paths: [ provider.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    dataProvider: { paths: [ dataProvider ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-                    providerCell: { coalesceVars: [ dataProvider, provider ], markdownFormatted: true }
-                    shownAt: { paths: [ isShownAt ], trim: true, requireHttps: true }
-                    dplaUrl: { template: "https://dp.la/item/{id}", whenVars: [ id ] }
-                    link: { coalesceVars: [ shownAt, dplaUrl ] }
-                    hasRow: { coalesceVars: [ id, title ] }
-                  columns:
-                    - { header: Title, template: "{title}" }
-                    - { header: Creator, template: "{creator}" }
-                    - { header: Date, template: "{date}" }
-                    - { header: Provider, template: "{providerCell}" }
-                    - { header: Type, template: "{itemType}" }
-                  collectLinkVars: [ link ]
-                  recordFields:
-                    source: dpla
-                    id: "{id}"
-                    title: "{title}"
-                    creator: "{creator}"
-                    date: "{date}"
-                    type: "{itemType}"
-                    dataProvider: "{dataProvider}"
-                    provider: "{provider}"
-                    description: "{desc}"
-                    url: "{link}"
-                - heading: Description
-                  textVar: desc0
-              pagination:
-                totalPath: count
-                totalFromCollection: true
-                cursorMode: offset
 
 htmlRoutes:
   - id: dpla

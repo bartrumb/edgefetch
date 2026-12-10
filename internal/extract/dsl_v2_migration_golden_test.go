@@ -309,6 +309,19 @@ var dslV2MigrationGoldenAdapters = []string{
 	"research-health/weather-gov",
 	"commerce-social/nhl-api",
 	"commerce-social/shopify-storefront-graphql",
+	// Batch 36: parseJsonFields, tupleRows, delimited disableQuotes/nullValues, autoColumns.labelField, and recordTypes
+	// paths/steps/unwrapField/unlessField (dkan_datastore_json, dkan_metastore_json, rdap_json, rdap_bootstrap_json,
+	// census_json, nasdaq_data_link_json, laserfiche_folder_json, finra_brokercheck_json, imdb_datasets_tsv,
+	// state_legislatures_json, hathitrust_json, runsignup_json, bikereg_json; census, laserfiche-weblink and rdap are
+	// already listed above).
+	"public-records/dkan",
+	"finance/nasdaq-data-link",
+	"finance/finra-brokercheck",
+	"commerce-social/imdb-datasets",
+	"public-records/state-legislatures",
+	"public-records/hathitrust",
+	"commerce-social/runsignup",
+	"commerce-social/bikereg-usacycling",
 }
 
 type dslV2MigrationGoldenCase struct {

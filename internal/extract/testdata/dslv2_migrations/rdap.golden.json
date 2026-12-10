@@ -142,5 +142,31 @@
     "fixture": "default.json",
     "case": "negative:rdap-error-400",
     "ok": false
+  },
+  {
+    "fixture": "rdap-subpath.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RDAP (autnum) — AS64512–AS64515",
+      "markdown": "# RDAP (autnum) — AS64512–AS64515\n\n- **Handle**: `AS64512`\n- **Object Class**: `autnum`\n- **Network / Name**: EXAMPLE-ASN-BLOCK\n- **Country**: `US`\n- **Status**: `active`\n- **WHOIS Server**: `whois.arin.net`\n\n## Events\n\n| Event | Date |\n| --- | --- |\n| registration | 2020-05-01 |\n## Entities\n\n| Handle | Roles | Organization | Email |\n| --- | --- | --- | --- |\n| EXORG-1 | registrant, technical | Example Network Operations | noc@example.net |",
+      "records": [
+        {
+          "handle": "AS64512",
+          "objectClassName": "autnum",
+          "status": [
+            "active"
+          ],
+          "subject": "AS64512–AS64515"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "rdap-subpath.json",
+    "case": "negative:http-404",
+    "ok": false
   }
 ]

@@ -1,0 +1,236 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "General Appropriations Bill",
+      "description": "Referred to Appropriations",
+      "publishedTime": "2025-01-15T12:00:00Z",
+      "markdown": "# General Appropriations Bill\n\n- **Identifier**: `HB 1`\n- **Jurisdiction**: Texas\n- **Session**: 89\n- **Created**: 2025-01-15T12:00:00Z\n- **Updated**: 2025-02-01T12:00:00Z\n- **Subjects**: Budget, State Finance\n- **Sponsors**: Rep. Bonnen\n- **Latest Action**: Referred to Appropriations\n- **Open States URL**: https://openstates.org/tx/bills/89/HB%201/",
+      "links": [
+        "https://openstates.org/tx/bills/89/HB%201/"
+      ],
+      "records": [
+        {
+          "identifier": "HB 1",
+          "jurisdiction": "Texas",
+          "session": "89",
+          "source": "openstates",
+          "sponsors": [
+            "Rep. Bonnen"
+          ],
+          "subjects": [
+            "Budget",
+            "State Finance"
+          ],
+          "title": "General Appropriations Bill",
+          "updatedAt": "2025-02-01T12:00:00Z",
+          "url": "https://openstates.org/tx/bills/89/HB%201/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-cross-origin-pluralpolicy",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:api-key-missing-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:legiscan-api-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "legiscan-bill.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "General Appropriations Act",
+      "description": "Appropriating funds for the support of state government for the biennium.",
+      "publishedTime": "2025-01-20",
+      "markdown": "# General Appropriations Act\n\n- **Bill Number**: `HB1`\n- **State**: TX\n- **Session**: 2025 Regular Session\n- **Status Date**: 2025-01-20\n- **Sponsors**: Greg Bonnen\n- **LegiScan URL**: https://legiscan.com/TX/bill/HB1/2025\n- **State Link**: https://capitol.texas.gov/BillLookup/History.aspx?LegSess=89R\u0026Bill=HB1\n\nAppropriating funds for the support of state government for the biennium.",
+      "links": [
+        "https://legiscan.com/TX/bill/HB1/2025",
+        "https://capitol.texas.gov/BillLookup/History.aspx?LegSess=89R\u0026Bill=HB1"
+      ],
+      "records": [
+        {
+          "billId": "1167968",
+          "billNumber": "HB1",
+          "session": "2025 Regular Session",
+          "source": "legiscan",
+          "sponsors": [
+            "Greg Bonnen"
+          ],
+          "state": "TX",
+          "statusDate": "2025-01-20",
+          "title": "General Appropriations Act",
+          "url": "https://legiscan.com/TX/bill/HB1/2025"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "legiscan-bill.json",
+    "case": "negative:legiscan-api-error",
+    "ok": false
+  },
+  {
+    "fixture": "legiscan-masterlist.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "LegiScan Master List: 89th Regular Session",
+      "markdown": "# LegiScan Master List: 89th Regular Session\n\n- **Returned**: 2 of 2\n\n## Bills\n\n| Bill | Title | Last Action | Date |\n| --- | --- | --- | --- |\n| HB1 | General Appropriations Act | Referred to Appropriations | 2025-01-20 |\n| SB2 | Education Savings Accounts | Passed Senate | 2025-02-05 |",
+      "links": [
+        "https://legiscan.com/TX/bill/HB1/2025",
+        "https://legiscan.com/TX/bill/SB2/2025"
+      ],
+      "records": [
+        {
+          "lastActionDate": "2025-01-20",
+          "number": "HB1",
+          "source": "legiscan",
+          "title": "General Appropriations Act",
+          "url": "https://legiscan.com/TX/bill/HB1/2025"
+        },
+        {
+          "lastActionDate": "2025-02-05",
+          "number": "SB2",
+          "source": "legiscan",
+          "title": "Education Savings Accounts",
+          "url": "https://legiscan.com/TX/bill/SB2/2025"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "legiscan-masterlist.json",
+    "case": "negative:legiscan-api-error",
+    "ok": false
+  },
+  {
+    "fixture": "legiscan-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "LegiScan Bill Search Results",
+      "markdown": "# LegiScan Bill Search Results\n\n- **Returned**: 1 of 12\n\n## Results\n\n| State | Bill | Title | Last Action Date |\n| --- | --- | --- | --- |\n| TX | HB1 | General Appropriations Act | 2025-01-20 |",
+      "links": [
+        "https://legiscan.com/TX/bill/HB1/2025"
+      ],
+      "records": [
+        {
+          "billNumber": "HB1",
+          "source": "legiscan",
+          "state": "TX",
+          "title": "General Appropriations Act",
+          "url": "https://legiscan.com/TX/bill/HB1/2025"
+        }
+      ],
+      "total": 12,
+      "returned": 1,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "legiscan-search.json",
+    "case": "negative:legiscan-api-error",
+    "ok": false
+  },
+  {
+    "fixture": "openstates-jurisdiction.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Texas",
+      "markdown": "# Texas\n\n## Legislative Sessions\n\n| Session | Name | Start | End |\n| --- | --- | --- | --- |\n| 89 | 89th Legislature Regular Session | 2025-01-14 | 2025-06-02 |",
+      "records": [
+        {
+          "classification": "state",
+          "id": "ocd-jurisdiction/country:us/state:tx/government",
+          "name": "Texas",
+          "source": "openstates"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "openstates-jurisdiction.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "openstates-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Open States Legislative Records",
+      "markdown": "# Open States Legislative Records\n\n- **Returned**: 2 of 42\n\n## Records\n\n| Jurisdiction | Identifier | Title | Updated |\n| --- | --- | --- | --- |\n| Texas | HB 1 | General Appropriations Bill | 2025-02-01T12:00:00Z |\n| Texas | SB 2 | Public Education Funding Act | 2025-02-03T15:30:00Z |",
+      "links": [
+        "https://openstates.org/tx/bills/89/HB%201/",
+        "https://openstates.org/tx/bills/89/SB%202/"
+      ],
+      "records": [
+        {
+          "identifier": "HB 1",
+          "jurisdiction": "Texas",
+          "session": "89",
+          "source": "openstates",
+          "title": "General Appropriations Bill",
+          "url": "https://openstates.org/tx/bills/89/HB%201/"
+        },
+        {
+          "identifier": "SB 2",
+          "jurisdiction": "Texas",
+          "session": "89",
+          "source": "openstates",
+          "title": "Public Education Funding Act",
+          "url": "https://openstates.org/tx/bills/89/SB%202/"
+        }
+      ],
+      "total": 42,
+      "returned": 2,
+      "truncated": true,
+      "nextCursor": "2"
+    }
+  },
+  {
+    "fixture": "openstates-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

@@ -1760,13 +1760,19 @@ func runCollectionPipeline(rootObj map[string]any, cp CollectionPipelineSpec, pa
 }
 
 func runCollectionPipelineWithHooks(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string, hooks *SanitizerHooks) []map[string]any {
+	rows, _ := runCollectionPipelineWithTuple(rootObj, cp, params, varLookup, hooks)
+	return rows
+}
+
+func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string, hooks *SanitizerHooks) ([]map[string]any, []string) {
 	var rawArr []map[string]any
+	var tupleCols []string
 	if cp.ParallelArrays != nil {
 		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, MaxCollectionItems)
 	} else if cp.ObjectEntries != nil {
 		rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
 	} else if cp.ArrayPath != "" || len(cp.ArrayPaths) > 0 {
-		rawArr = collectionSourceRows(rootObj, cp)
+		rawArr, tupleCols = collectionSourceRowsWithTuple(rootObj, cp, hooks)
 	} else if cp.FindArray != nil {
 		rawArr = findArrayRows(rootObj, cp.FindArray, cp.CaseInsensitive) // PRIMITIVES-RFC P22
 	}
@@ -1795,7 +1801,7 @@ func runCollectionPipelineWithHooks(rootObj map[string]any, cp CollectionPipelin
 	if cp.Limit > 0 && len(rawArr) > cp.Limit {
 		rawArr = rawArr[:cp.Limit]
 	}
-	return rawArr
+	return rawArr, tupleCols
 }
 
 func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, varLookup func(string) string, origURL string, opts ExecuteOptions) any {

@@ -14,6 +14,145 @@ exampleUrls:
   - "https://cwe-api.mitre.org/api/v1/cwe/weakness/79"
   - "https://cwe.mitre.org/data/definitions/79.html"
   - "https://capec.mitre.org/data/definitions/1.html"
+dsl: 2
+dslV2:
+  variants:
+    - when: { checkRootArray: true }
+      extract:
+        guard: { requireVars: [ firstId ] }
+        source: { kind: json, json: { wrapRootArrayAs: list } }
+        vars:
+          firstIdCut: { paths: [ "list[*].ID" ], steps: [ { op: stripTags } ], sliceMax: 32 }
+          firstId: { coalesceVars: [ firstIdCut ], trim: true }
+        emit:
+          titleTemplate: "MITRE CWE-{firstId}"
+          sections:
+            - arrayPath: list
+              limit: 25
+              filter: { all: [ { field: ID, op: exists } ] }
+              requireItemVar: id
+              itemVars:
+                idCut: { paths: [ ID ], steps: [ { op: stripTags } ], sliceMax: 32 }
+                id: { coalesceVars: [ idCut ], trim: true }
+                typeCut: { paths: [ Type ], steps: [ { op: stripTags } ], sliceMax: 64 }
+                type: { coalesceVars: [ typeCut ], trim: true, markdownFormatted: true }
+                nameCut: { paths: [ Name ], steps: [ { op: stripTags } ], sliceMax: 160 }
+                name: { coalesceVars: [ nameCut ], trim: true, markdownFormatted: true }
+              columns:
+                - { header: ID, template: "CWE-{id}", code: true }
+                - { header: Type, template: "{type}" }
+                - { header: Name, template: "{name}" }
+              keepEmptyRecordFields: true
+              recordFields:
+                id: "CWE-{id}"
+                type: "{type}"
+                name: "{name}"
+          pagination: { totalPath: list, omitFalseTruncated: true }
+  fallback:
+    defaults:
+      guard:
+        rejectWhen:
+          - any:
+              - { all: [ { field: error, op: exists }, { field: error, op: truthy } ] }
+              - { all: [ { field: errors, op: exists }, { field: errors, op: truthy } ] }
+              - { all: [ { field: errorMessages, op: exists }, { field: errorMessages, op: truthy } ] }
+              - { all: [ { field: error_message, op: exists }, { field: error_message, op: truthy } ] }
+              - { all: [ { field: errorMessage, op: exists }, { field: errorMessage, op: truthy } ] }
+              - { all: [ { field: errorCode, op: exists }, { field: errorCode, op: truthy } ] }
+          - any:
+              - { all: [ { field: error-code, op: exists }, { field: error-code, op: truthy } ] }
+              - { all: [ { field: error_description, op: exists }, { field: error_description, op: truthy } ] }
+              - { all: [ { field: developer-message, op: exists }, { field: developer-message, op: truthy } ] }
+              - { all: [ { field: fault, op: exists }, { field: fault, op: truthy } ] }
+              - { all: [ { field: exception, op: exists }, { field: exception, op: truthy } ] }
+          - any:
+              - { field: error_code, op: gte, num: 400 }
+              - { field: statusCode, op: gte, num: 400 }
+              - { field: status_code, op: gte, num: 400 }
+              - { field: HTTP_status_code, op: gte, num: 400 }
+              - { field: status-code, op: gte, num: 400 }
+              - { field: status, op: gte, num: 400 }
+              - { field: code, op: gte, num: 400 }
+          - { field: success, op: equals, value: "false" }
+          - { field: code, op: prefix, value: rest_ }
+          - { field: type, op: equals, value: error, ignoreCase: true }
+          - field: status
+            op: in
+            ignoreCase: true
+            values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ]
+          - { field: code, op: in, values: [ not_found, unauthorized ], ignoreCase: true }
+        requireVars: [ cweId ]
+      source: { kind: json }
+      vars:
+        cweIdCut: { paths: [ items.0.ID ], steps: [ { op: stripTags } ], sliceMax: 32 }
+        cweId: { coalesceVars: [ cweIdCut ], trim: true }
+        nameCut: { paths: [ items.0.Name ], steps: [ { op: stripTags } ], sliceMax: 200 }
+        nameTrim: { coalesceVars: [ nameCut ], trim: true }
+        name: { coalesceVars: [ nameTrim ], default: Unknown Weakness }
+        descCut: { paths: [ items.0.Description ], steps: [ { op: stripTags } ], sliceMax: 1600 }
+        desc: { coalesceVars: [ descCut ], trim: true }
+        descShortCut: { coalesceVars: [ desc ], sliceMax: 300 }
+        descShort: { coalesceVars: [ descShortCut ], trim: true }
+        extDescCut: { paths: [ items.0.ExtendedDescription ], steps: [ { op: stripTags } ], sliceMax: 1600 }
+        extDesc: { coalesceVars: [ extDescCut ], trim: true }
+        abstractionCut: { paths: [ items.0.Abstraction ], steps: [ { op: stripTags } ], sliceMax: 48 }
+        abstraction: { coalesceVars: [ abstractionCut ], trim: true }
+        statusCut: { paths: [ items.0.Status ], steps: [ { op: stripTags } ], sliceMax: 48 }
+        status: { coalesceVars: [ statusCut ], trim: true }
+        likelihoodCut: { paths: [ items.0.LikelihoodOfExploit ], steps: [ { op: stripTags } ], sliceMax: 48 }
+        likelihood: { coalesceVars: [ likelihoodCut ], trim: true }
+        one: { literal: "1" }
+      emit:
+        titleTemplate: "CWE-{cweId}: {name}"
+        descriptionVar: descShort
+        bullets:
+          - { label: Type, template: "{kind}" }
+          - { label: Abstraction, template: "{abstraction}", whenVar: abstraction }
+          - { label: Status, template: "{status}", whenVar: status }
+          - { label: Likelihood of Exploit, template: "{likelihood}", whenVar: likelihood }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+          - { heading: Extended Description, textVar: extDesc, whenVar: extDesc }
+          - heading: Potential Mitigations
+            arrayPath: items.0.PotentialMitigations
+            filter: { all: [ { field: Description, op: exists } ] }
+            requireItemVar: mitigation
+            limit: 12
+            itemVars:
+              phase:
+                paths: [ "Phase[*]" ]
+                each: { paths: [ _value ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
+                join: ", "
+                markdownFormatted: true
+              mitigationCut: { paths: [ Description ], steps: [ { op: stripTags } ], sliceMax: 240 }
+              mitigation: { coalesceVars: [ mitigationCut ], trim: true, markdownFormatted: true }
+            columns:
+              - { header: Phase, template: "{phase}" }
+              - { header: Mitigation, template: "{mitigation}" }
+        linkTemplates: [ "https://cwe.mitre.org/data/definitions/{cweId}.html" ]
+        keepEmptyRecordFields: true
+        recordFields:
+          id: "CWE-{cweId}"
+          name: "{name}"
+          abstraction: "{abstraction}"
+          status: "{status}"
+          likelihoodOfExploit: "{likelihood}"
+        recordTypes:
+          likelihoodOfExploit: { type: string, omitEmpty: true }
+        pagination: { defaultTotal: 1, returnedVar: one, omitFalseTruncated: true }
+    variants:
+      - when: { nonEmptyArray: Weaknesses }
+        extract:
+          collections: { items: { arrayPath: Weaknesses, limit: 1 } }
+          vars: { kind: { literal: CWE Weakness } }
+      - when: { nonEmptyArray: Categories }
+        extract:
+          collections: { items: { arrayPath: Categories, limit: 1 } }
+          vars: { kind: { literal: CWE Category } }
+      - when: { nonEmptyArray: Views }
+        extract:
+          collections: { items: { arrayPath: Views, limit: 1 } }
+          vars: { kind: { literal: CWE View } }
 
 routes:
   - match:
@@ -26,147 +165,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # Root array: an ID | Type | Name table of up to 25 entries. Object: the first entry of the first non-empty
-    # `Weaknesses` / `Categories` / `Views` list, with its description, extended description and up to 12
-    # potential mitigations (`fallback` holds the object branches so the root-array branch inherits nothing).
-    dslV2:
-      variants:
-        - when: { checkRootArray: true }
-          extract:
-            guard: { requireVars: [ firstId ] }
-            source: { kind: json, json: { wrapRootArrayAs: list } }
-            vars:
-              firstIdCut: { paths: [ "list[*].ID" ], steps: [ { op: stripTags } ], sliceMax: 32 }
-              firstId: { coalesceVars: [ firstIdCut ], trim: true }
-            emit:
-              titleTemplate: "MITRE CWE-{firstId}"
-              sections:
-                - arrayPath: list
-                  limit: 25
-                  filter: { all: [ { field: ID, op: exists } ] }
-                  requireItemVar: id
-                  itemVars:
-                    idCut: { paths: [ ID ], steps: [ { op: stripTags } ], sliceMax: 32 }
-                    id: { coalesceVars: [ idCut ], trim: true }
-                    typeCut: { paths: [ Type ], steps: [ { op: stripTags } ], sliceMax: 64 }
-                    type: { coalesceVars: [ typeCut ], trim: true, markdownFormatted: true }
-                    nameCut: { paths: [ Name ], steps: [ { op: stripTags } ], sliceMax: 160 }
-                    name: { coalesceVars: [ nameCut ], trim: true, markdownFormatted: true }
-                  columns:
-                    - { header: ID, template: "CWE-{id}", code: true }
-                    - { header: Type, template: "{type}" }
-                    - { header: Name, template: "{name}" }
-                  keepEmptyRecordFields: true
-                  recordFields:
-                    id: "CWE-{id}"
-                    type: "{type}"
-                    name: "{name}"
-              pagination: { totalPath: list, omitFalseTruncated: true }
-      fallback:
-        defaults:
-          guard:
-            rejectWhen:
-              - any:
-                  - { all: [ { field: error, op: exists }, { field: error, op: truthy } ] }
-                  - { all: [ { field: errors, op: exists }, { field: errors, op: truthy } ] }
-                  - { all: [ { field: errorMessages, op: exists }, { field: errorMessages, op: truthy } ] }
-                  - { all: [ { field: error_message, op: exists }, { field: error_message, op: truthy } ] }
-                  - { all: [ { field: errorMessage, op: exists }, { field: errorMessage, op: truthy } ] }
-                  - { all: [ { field: errorCode, op: exists }, { field: errorCode, op: truthy } ] }
-              - any:
-                  - { all: [ { field: error-code, op: exists }, { field: error-code, op: truthy } ] }
-                  - { all: [ { field: error_description, op: exists }, { field: error_description, op: truthy } ] }
-                  - { all: [ { field: developer-message, op: exists }, { field: developer-message, op: truthy } ] }
-                  - { all: [ { field: fault, op: exists }, { field: fault, op: truthy } ] }
-                  - { all: [ { field: exception, op: exists }, { field: exception, op: truthy } ] }
-              - any:
-                  - { field: error_code, op: gte, num: 400 }
-                  - { field: statusCode, op: gte, num: 400 }
-                  - { field: status_code, op: gte, num: 400 }
-                  - { field: HTTP_status_code, op: gte, num: 400 }
-                  - { field: status-code, op: gte, num: 400 }
-                  - { field: status, op: gte, num: 400 }
-                  - { field: code, op: gte, num: 400 }
-              - { field: success, op: equals, value: "false" }
-              - { field: code, op: prefix, value: rest_ }
-              - { field: type, op: equals, value: error, ignoreCase: true }
-              - field: status
-                op: in
-                ignoreCase: true
-                values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ]
-              - { field: code, op: in, values: [ not_found, unauthorized ], ignoreCase: true }
-            requireVars: [ cweId ]
-          source: { kind: json }
-          vars:
-            cweIdCut: { paths: [ items.0.ID ], steps: [ { op: stripTags } ], sliceMax: 32 }
-            cweId: { coalesceVars: [ cweIdCut ], trim: true }
-            nameCut: { paths: [ items.0.Name ], steps: [ { op: stripTags } ], sliceMax: 200 }
-            nameTrim: { coalesceVars: [ nameCut ], trim: true }
-            name: { coalesceVars: [ nameTrim ], default: Unknown Weakness }
-            descCut: { paths: [ items.0.Description ], steps: [ { op: stripTags } ], sliceMax: 1600 }
-            desc: { coalesceVars: [ descCut ], trim: true }
-            descShortCut: { coalesceVars: [ desc ], sliceMax: 300 }
-            descShort: { coalesceVars: [ descShortCut ], trim: true }
-            extDescCut: { paths: [ items.0.ExtendedDescription ], steps: [ { op: stripTags } ], sliceMax: 1600 }
-            extDesc: { coalesceVars: [ extDescCut ], trim: true }
-            abstractionCut: { paths: [ items.0.Abstraction ], steps: [ { op: stripTags } ], sliceMax: 48 }
-            abstraction: { coalesceVars: [ abstractionCut ], trim: true }
-            statusCut: { paths: [ items.0.Status ], steps: [ { op: stripTags } ], sliceMax: 48 }
-            status: { coalesceVars: [ statusCut ], trim: true }
-            likelihoodCut: { paths: [ items.0.LikelihoodOfExploit ], steps: [ { op: stripTags } ], sliceMax: 48 }
-            likelihood: { coalesceVars: [ likelihoodCut ], trim: true }
-            one: { literal: "1" }
-          emit:
-            titleTemplate: "CWE-{cweId}: {name}"
-            descriptionVar: descShort
-            bullets:
-              - { label: Type, template: "{kind}" }
-              - { label: Abstraction, template: "{abstraction}", whenVar: abstraction }
-              - { label: Status, template: "{status}", whenVar: status }
-              - { label: Likelihood of Exploit, template: "{likelihood}", whenVar: likelihood }
-            sections:
-              - { heading: Description, textVar: desc, whenVar: desc }
-              - { heading: Extended Description, textVar: extDesc, whenVar: extDesc }
-              - heading: Potential Mitigations
-                arrayPath: items.0.PotentialMitigations
-                filter: { all: [ { field: Description, op: exists } ] }
-                requireItemVar: mitigation
-                limit: 12
-                itemVars:
-                  phase:
-                    paths: [ "Phase[*]" ]
-                    each: { paths: [ _value ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
-                    join: ", "
-                    markdownFormatted: true
-                  mitigationCut: { paths: [ Description ], steps: [ { op: stripTags } ], sliceMax: 240 }
-                  mitigation: { coalesceVars: [ mitigationCut ], trim: true, markdownFormatted: true }
-                columns:
-                  - { header: Phase, template: "{phase}" }
-                  - { header: Mitigation, template: "{mitigation}" }
-            linkTemplates: [ "https://cwe.mitre.org/data/definitions/{cweId}.html" ]
-            keepEmptyRecordFields: true
-            recordFields:
-              id: "CWE-{cweId}"
-              name: "{name}"
-              abstraction: "{abstraction}"
-              status: "{status}"
-              likelihoodOfExploit: "{likelihood}"
-            recordTypes:
-              likelihoodOfExploit: { type: string, omitEmpty: true }
-            pagination: { defaultTotal: 1, returnedVar: one, omitFalseTruncated: true }
-        variants:
-          - when: { nonEmptyArray: Weaknesses }
-            extract:
-              collections: { items: { arrayPath: Weaknesses, limit: 1 } }
-              vars: { kind: { literal: CWE Weakness } }
-          - when: { nonEmptyArray: Categories }
-            extract:
-              collections: { items: { arrayPath: Categories, limit: 1 } }
-              vars: { kind: { literal: CWE Category } }
-          - when: { nonEmptyArray: Views }
-            extract:
-              collections: { items: { arrayPath: Views, limit: 1 } }
-              vars: { kind: { literal: CWE View } }
 
   - match:
       hosts:
@@ -185,147 +183,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # Root array: an ID | Type | Name table of up to 25 entries. Object: the first entry of the first non-empty
-    # `Weaknesses` / `Categories` / `Views` list, with its description, extended description and up to 12
-    # potential mitigations (`fallback` holds the object branches so the root-array branch inherits nothing).
-    dslV2:
-      variants:
-        - when: { checkRootArray: true }
-          extract:
-            guard: { requireVars: [ firstId ] }
-            source: { kind: json, json: { wrapRootArrayAs: list } }
-            vars:
-              firstIdCut: { paths: [ "list[*].ID" ], steps: [ { op: stripTags } ], sliceMax: 32 }
-              firstId: { coalesceVars: [ firstIdCut ], trim: true }
-            emit:
-              titleTemplate: "MITRE CWE-{firstId}"
-              sections:
-                - arrayPath: list
-                  limit: 25
-                  filter: { all: [ { field: ID, op: exists } ] }
-                  requireItemVar: id
-                  itemVars:
-                    idCut: { paths: [ ID ], steps: [ { op: stripTags } ], sliceMax: 32 }
-                    id: { coalesceVars: [ idCut ], trim: true }
-                    typeCut: { paths: [ Type ], steps: [ { op: stripTags } ], sliceMax: 64 }
-                    type: { coalesceVars: [ typeCut ], trim: true, markdownFormatted: true }
-                    nameCut: { paths: [ Name ], steps: [ { op: stripTags } ], sliceMax: 160 }
-                    name: { coalesceVars: [ nameCut ], trim: true, markdownFormatted: true }
-                  columns:
-                    - { header: ID, template: "CWE-{id}", code: true }
-                    - { header: Type, template: "{type}" }
-                    - { header: Name, template: "{name}" }
-                  keepEmptyRecordFields: true
-                  recordFields:
-                    id: "CWE-{id}"
-                    type: "{type}"
-                    name: "{name}"
-              pagination: { totalPath: list, omitFalseTruncated: true }
-      fallback:
-        defaults:
-          guard:
-            rejectWhen:
-              - any:
-                  - { all: [ { field: error, op: exists }, { field: error, op: truthy } ] }
-                  - { all: [ { field: errors, op: exists }, { field: errors, op: truthy } ] }
-                  - { all: [ { field: errorMessages, op: exists }, { field: errorMessages, op: truthy } ] }
-                  - { all: [ { field: error_message, op: exists }, { field: error_message, op: truthy } ] }
-                  - { all: [ { field: errorMessage, op: exists }, { field: errorMessage, op: truthy } ] }
-                  - { all: [ { field: errorCode, op: exists }, { field: errorCode, op: truthy } ] }
-              - any:
-                  - { all: [ { field: error-code, op: exists }, { field: error-code, op: truthy } ] }
-                  - { all: [ { field: error_description, op: exists }, { field: error_description, op: truthy } ] }
-                  - { all: [ { field: developer-message, op: exists }, { field: developer-message, op: truthy } ] }
-                  - { all: [ { field: fault, op: exists }, { field: fault, op: truthy } ] }
-                  - { all: [ { field: exception, op: exists }, { field: exception, op: truthy } ] }
-              - any:
-                  - { field: error_code, op: gte, num: 400 }
-                  - { field: statusCode, op: gte, num: 400 }
-                  - { field: status_code, op: gte, num: 400 }
-                  - { field: HTTP_status_code, op: gte, num: 400 }
-                  - { field: status-code, op: gte, num: 400 }
-                  - { field: status, op: gte, num: 400 }
-                  - { field: code, op: gte, num: 400 }
-              - { field: success, op: equals, value: "false" }
-              - { field: code, op: prefix, value: rest_ }
-              - { field: type, op: equals, value: error, ignoreCase: true }
-              - field: status
-                op: in
-                ignoreCase: true
-                values: [ error, err, fail, failed, not_found, permission_denied, unauthenticated, notauthenticated, unauthorized, not_authorized, invalid_argument, forbidden ]
-              - { field: code, op: in, values: [ not_found, unauthorized ], ignoreCase: true }
-            requireVars: [ cweId ]
-          source: { kind: json }
-          vars:
-            cweIdCut: { paths: [ items.0.ID ], steps: [ { op: stripTags } ], sliceMax: 32 }
-            cweId: { coalesceVars: [ cweIdCut ], trim: true }
-            nameCut: { paths: [ items.0.Name ], steps: [ { op: stripTags } ], sliceMax: 200 }
-            nameTrim: { coalesceVars: [ nameCut ], trim: true }
-            name: { coalesceVars: [ nameTrim ], default: Unknown Weakness }
-            descCut: { paths: [ items.0.Description ], steps: [ { op: stripTags } ], sliceMax: 1600 }
-            desc: { coalesceVars: [ descCut ], trim: true }
-            descShortCut: { coalesceVars: [ desc ], sliceMax: 300 }
-            descShort: { coalesceVars: [ descShortCut ], trim: true }
-            extDescCut: { paths: [ items.0.ExtendedDescription ], steps: [ { op: stripTags } ], sliceMax: 1600 }
-            extDesc: { coalesceVars: [ extDescCut ], trim: true }
-            abstractionCut: { paths: [ items.0.Abstraction ], steps: [ { op: stripTags } ], sliceMax: 48 }
-            abstraction: { coalesceVars: [ abstractionCut ], trim: true }
-            statusCut: { paths: [ items.0.Status ], steps: [ { op: stripTags } ], sliceMax: 48 }
-            status: { coalesceVars: [ statusCut ], trim: true }
-            likelihoodCut: { paths: [ items.0.LikelihoodOfExploit ], steps: [ { op: stripTags } ], sliceMax: 48 }
-            likelihood: { coalesceVars: [ likelihoodCut ], trim: true }
-            one: { literal: "1" }
-          emit:
-            titleTemplate: "CWE-{cweId}: {name}"
-            descriptionVar: descShort
-            bullets:
-              - { label: Type, template: "{kind}" }
-              - { label: Abstraction, template: "{abstraction}", whenVar: abstraction }
-              - { label: Status, template: "{status}", whenVar: status }
-              - { label: Likelihood of Exploit, template: "{likelihood}", whenVar: likelihood }
-            sections:
-              - { heading: Description, textVar: desc, whenVar: desc }
-              - { heading: Extended Description, textVar: extDesc, whenVar: extDesc }
-              - heading: Potential Mitigations
-                arrayPath: items.0.PotentialMitigations
-                filter: { all: [ { field: Description, op: exists } ] }
-                requireItemVar: mitigation
-                limit: 12
-                itemVars:
-                  phase:
-                    paths: [ "Phase[*]" ]
-                    each: { paths: [ _value ], steps: [ { op: stripTags } ], trim: true, sliceMax: 48 }
-                    join: ", "
-                    markdownFormatted: true
-                  mitigationCut: { paths: [ Description ], steps: [ { op: stripTags } ], sliceMax: 240 }
-                  mitigation: { coalesceVars: [ mitigationCut ], trim: true, markdownFormatted: true }
-                columns:
-                  - { header: Phase, template: "{phase}" }
-                  - { header: Mitigation, template: "{mitigation}" }
-            linkTemplates: [ "https://cwe.mitre.org/data/definitions/{cweId}.html" ]
-            keepEmptyRecordFields: true
-            recordFields:
-              id: "CWE-{cweId}"
-              name: "{name}"
-              abstraction: "{abstraction}"
-              status: "{status}"
-              likelihoodOfExploit: "{likelihood}"
-            recordTypes:
-              likelihoodOfExploit: { type: string, omitEmpty: true }
-            pagination: { defaultTotal: 1, returnedVar: one, omitFalseTruncated: true }
-        variants:
-          - when: { nonEmptyArray: Weaknesses }
-            extract:
-              collections: { items: { arrayPath: Weaknesses, limit: 1 } }
-              vars: { kind: { literal: CWE Weakness } }
-          - when: { nonEmptyArray: Categories }
-            extract:
-              collections: { items: { arrayPath: Categories, limit: 1 } }
-              vars: { kind: { literal: CWE Category } }
-          - when: { nonEmptyArray: Views }
-            extract:
-              collections: { items: { arrayPath: Views, limit: 1 } }
-              vars: { kind: { literal: CWE View } }
 
 htmlRoutes:
   - id: mitre-cwe-capec

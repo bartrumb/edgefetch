@@ -67,24 +67,22 @@ func FormatRound2JSONDoc(mode string, raw []byte, params map[string]string, orig
 		// DSL v2 batch 35: commerce-social/shopify-storefront-graphql is 100% pure-data dslV2; the kept legacy mode name dispatches to it.
 		return formatAdapterDSLV2CompanionJSONParams("shopify-storefront-graphql", payload, origURL, params)
 	}
-	parsed, ok := decodeJSONWithNumbers(payload)
-	if !ok || parsed == nil {
-		return nil, false
-	}
-	host := waveCommonHostOf(origURL)
-	var doc *DeclarativeFormattedDoc
 	switch mode {
 	case "dkan_metastore_json":
-		doc = round2FormatDKANMetastore(parsed, host)
+		// DSL v2 batch 36: routes[0] and routes[2] inherit public-records/dkan's top-level metastore dslV2 spec (P35).
+		return formatAdapterDSLV2CompanionJSONParams("dkan", payload, origURL, params)
 	case "dkan_datastore_json":
-		doc = round2FormatDKANDatastore(parsed, payload, host, params)
+		// DSL v2 batch 36: routes[1] holds public-records/dkan's /api/1/datastore/query/ dslV2 spec.
+		return formatAdapterDSLV2PickRouteJSON("dkan", func(r *DeclarativeRouteSpec) bool {
+			return len(r.Match.PathSegments) >= 4 && r.Match.PathSegments[2].Literal == "datastore"
+		}, payload, origURL, params)
 	case "laserfiche_folder_json":
-		doc = round2FormatLaserficheFolder(parsed, host, params)
+		// DSL v2 batch 36: routes[1] holds public-records/laserfiche-weblink's GetFolderListing2 dslV2 spec.
+		return formatAdapterDSLV2PickRouteJSON("laserfiche-weblink", func(r *DeclarativeRouteSpec) bool {
+			return strings.Contains(r.Twin.FetchURL, "GetFolderListing2")
+		}, payload, origURL, params)
 	}
-	if doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave2dDevFinalizeOpts), true
+	return nil, false
 }
 
 // IsRound2HTMLMode reports whether mode is handled by the round-2 HTML extractors.

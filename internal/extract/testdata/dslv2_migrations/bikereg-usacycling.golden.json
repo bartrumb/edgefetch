@@ -1,0 +1,43 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Hush Money Gravel Classic",
+      "markdown": "# Hush Money Gravel Classic\n\n- **Platform**: BikeReg\n- **Source**: https://www.bikereg.com/api/search?name=Hush%20Money\n\n### Hush Money Gravel Classic\n\n- **Event ID**: `77778`\n- **Event Date**: 2026-11-27\n- **Location**: 414 N Mary St, Lancaster, PA\n- **URL**: https://www.bikereg.com/hush-money\n\n| Category | Date | Start | Distance | Entry Fee |\n|---|---|---|---|---|\n| Both Distances - Open | 2026-11-27 | 10:00:00 | 55 miles | $25.00 |",
+      "links": [
+        "https://www.bikereg.com/hush-money"
+      ],
+      "records": [
+        {
+          "eventDate": "2026-11-27",
+          "eventId": "77778",
+          "eventName": "Hush Money Gravel Classic",
+          "location": "414 N Mary St, Lancaster, PA",
+          "url": "https://www.bikereg.com/hush-money"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-events-json",
+    "ok": false
+  }
+]

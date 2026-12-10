@@ -15,6 +15,199 @@ exampleUrls:
   - "https://api.census.gov/data/2023/acs/acs1.json"
   - "https://www.census.gov/topics/population.html"
 
+# DSL v2 batch 36: shared top-level dslV2 for all 3 Census JSON twin routes (2D matrix, DCAT /data.json catalog,
+# and variables.json dictionary; adapter is 100% pure-data).
+dsl: 2
+dslV2:
+  variants:
+    # 1. Standard Census Data API 2D matrix: `[["NAME","B01001_001E","state"], ["California","38965193","06"]]`.
+    - when: { checkRootArray: true }
+      extract:
+        source:
+          kind: json
+          json: { wrapRootArrayAs: matrix }
+        collections:
+          rows:
+            arrayPath: matrix
+            tupleRows:
+              headerFromFirstRow: true
+              maxCols: 12
+              headerMaxChars: 64
+              emptyHeaderFallback: "col_{i}"
+              minLength: 1
+        vars:
+          matrixLen: { lenOf: matrix, pathTypes: [ array ] }
+          totalRows: { coalesceVars: [ matrixLen ], steps: [ { op: math, fn: sub, args: [ ".", "1" ] } ] }
+          urlPath:
+            template: "{requestUrl}"
+            steps:
+              - { op: regex, mode: capture, pattern: '^[A-Za-z][A-Za-z0-9+.\-]*://[^/?#]*/([^?#]*)', group: 1 }
+              - { op: regex, mode: replace, pattern: '^/+|/+$', to: "" }
+          urlIntl:
+            template: "{requestUrl}"
+            steps: [ { op: when, when: { op: contains, value: "/intltrade/", ignoreCase: true }, then: "1", else: "" } ]
+          hdrIntl:
+            paths: [ "matrix[0]" ]
+            pathTypes: [ array ]
+            limit: 12
+            join: ","
+            each:
+              paths: [ _value ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: plainField, maxChars: 64 }
+                - op: when
+                  when:
+                    op: in
+                    values: [ I_COMMODITY, E_COMMODITY, GEN_VAL_MO, CON_VAL_MO, ALL_VAL_MO, CTY_CODE, CTY_NAME ]
+                    ignoreCase: true
+                  then: "1"
+                  else: ""
+          isIntlTrade: { coalesceVars: [ urlIntl, hdrIntl ] }
+          intlPathTitle: { template: "U.S. Census International Trade: {urlPath}", whenVars: [ isIntlTrade, urlPath ] }
+          intlBaseTitle: { template: "U.S. Census International Trade", whenVars: [ isIntlTrade ] }
+          stdPathTitle: { template: "U.S. Census: {urlPath}", whenVars: [ urlPath ] }
+          title: { coalesceVars: [ intlPathTitle, intlBaseTitle, stdPathTitle ], default: "U.S. Census Data Query" }
+        emit:
+          titleTemplate: "{title}"
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total} rows" }
+          sections:
+            - heading: Results
+              whenVar: isIntlTrade
+              arrayPath: rows
+              limit: 25
+              failIfEmptyRows: true
+              autoColumns:
+                from: firstRowKeys
+                order: document
+                maxCols: 8
+                headerMaxChars: 64
+                cellMaxChars: 160
+                emptyValue: "-"
+                records: { keys: row, maxFields: 12, maxChars: 160, keepEmptyValues: true }
+              recordFields:
+                source: census
+                dataset: intltrade
+            - heading: Results
+              unlessVar: isIntlTrade
+              arrayPath: rows
+              limit: 25
+              failIfEmptyRows: true
+              autoColumns:
+                from: firstRowKeys
+                order: document
+                maxCols: 6
+                headerMaxChars: 64
+                cellMaxChars: 160
+                emptyValue: "-"
+                records: { keys: row, maxFields: 12, maxChars: 160, keepEmptyValues: true }
+              recordFields:
+                source: census
+          pagination: { totalVar: totalRows, cursorMode: offset }
+
+    # 2. `/data.json` DCAT catalog: `{"dataset": [...]}`.
+    - when: { nonEmptyArray: dataset }
+      extract:
+        source: { kind: json }
+        guard:
+          rejectJsonError: true
+          rejectWhen:
+            - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ string, array, object ] }
+        vars:
+          dsTotal: { lenOf: dataset, pathTypes: [ array ] }
+        emit:
+          titleTemplate: "U.S. Census Bureau Data Catalog"
+          bullets:
+            - { label: Datasets, template: "{_returned} returned of {_total}" }
+          sections:
+            - heading: Datasets
+              arrayPath: dataset
+              limit: 25
+              limitAfterRequire: true
+              failIfEmptyRows: true
+              requireItemVar: hasTitleOrId
+              collectLinkVars: [ lp, varLink, exLink ]
+              itemVars:
+                dTitle: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 200 } ] }
+                ident: { paths: [ identifier ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                hasTitleOrId: { coalesceVars: [ dTitle, ident ] }
+                vintage: { paths: [ c_vintage ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 16 } ] }
+                mod:
+                  paths: [ modified ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 64 }
+                    - op: formatDate
+                      date:
+                        layouts: [ isoDate, mdy ]
+                        min: "1700-01-01"
+                        max: "2100-12-31"
+                        output: isoDate
+                lp: { paths: [ landingPage ], pathTypes: [ string ], steps: [ { op: resolveUrl } ], requireHttps: true }
+                varLink: { paths: [ c_variablesLink ], pathTypes: [ string ], steps: [ { op: resolveUrl } ], requireHttps: true }
+                exLink: { paths: [ c_examplesLink ], pathTypes: [ string ], steps: [ { op: resolveUrl } ], requireHttps: true }
+                dsPath:
+                  paths: [ c_dataset ]
+                  pathTypes: [ array ]
+                  join: "/"
+                  each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 40 } ] }
+              columns:
+                - { header: Title, template: "{dTitle}" }
+                - { header: Vintage, template: "{vintage}" }
+                - { header: Modified, template: "{mod}" }
+                - { header: Identifier, template: "{ident}" }
+              recordFields:
+                source: census-catalog
+                title: "{dTitle}"
+                identifier: "{ident}"
+                vintage: "{vintage}"
+                modified: "{mod}"
+                url: "{lp}"
+                datasetPath: "{dsPath}"
+          pagination: { totalVar: dsTotal, cursorMode: offset }
+
+    # 3. `variables.json`: `{"variables": {...}}`.
+    - when: { nonEmptyObjectPaths: [ variables ] }
+      extract:
+        source: { kind: json }
+        guard:
+          rejectJsonError: true
+          rejectWhen:
+            - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+            - { field: errors, op: lenGte, num: 1, fieldTypes: [ string, array, object ] }
+        collections:
+          varRows:
+            objectEntries: { paths: [ variables ], keyField: _varKey }
+        vars:
+          varsTotal: { lenOf: variables, pathTypes: [ object ] }
+        emit:
+          titleTemplate: "U.S. Census API Variables"
+          sections:
+            - arrayPath: varRows
+              limit: 25
+              failIfEmptyRows: true
+              itemVars:
+                vKey: { paths: [ _varKey ] }
+                label: { paths: [ label ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 180 } ] }
+                concept: { paths: [ concept ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+              columns:
+                - { header: Variable, template: "{vKey}" }
+                - { header: Label, template: "{label}" }
+                - { header: Concept, template: "{concept}" }
+              keepEmptyRecordFields: true
+              recordFields:
+                source: census-variables
+                variable: "{vKey}"
+                "label": "{label}"
+                concept: "{concept}"
+          pagination: { totalVar: varsTotal, cursorMode: offset }
+
 routes:
   - match:
       hosts:
@@ -28,8 +221,6 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: pub
-    uses: legacy/census_json
-    justification: "Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON."
 
   - match:
       hosts:
@@ -45,8 +236,6 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: key
-    uses: legacy/census_json
-    justification: "Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON."
 
   - match:
       hosts:
@@ -60,8 +249,6 @@ routes:
       accept: application/json
       maxBytes: 4194304
       auth_mode: pub
-    uses: legacy/census_json
-    justification: "Zips headerless 2D JSON array-of-arrays (row[0] column names -> row[1..N] values) and sorted variables.json maps in wave2cEconFormatCensusJSON."
 
 htmlRoutes:
   - id: census

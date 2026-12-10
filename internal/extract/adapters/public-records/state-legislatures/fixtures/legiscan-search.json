@@ -1,0 +1,20 @@
+{
+  "adapterId": "state-legislatures",
+  "mode": "twin",
+  "inputUrl": "https://api.legiscan.com/?op=getSearch&state=TX&query=budget",
+  "expectedFetchUrl": "https://api.legiscan.com/?op=getSearch&state=TX&query=budget",
+  "mockPayload": "{\"status\":\"OK\",\"searchresult\":{\"summary\":{\"page\":1,\"count\":12},\"0\":{\"bill_id\":1167968,\"state\":\"TX\",\"bill_number\":\"HB1\",\"title\":\"General Appropriations Act\",\"last_action_date\":\"2025-01-20\",\"url\":\"https://legiscan.com/TX/bill/HB1/2025\"}}}",
+  "expectTitleIncludes": "LegiScan Bill Search Results",
+  "expectMarkdownIncludes": [
+    "Returned**: 1 of 12",
+    "HB1",
+    "General Appropriations Act"
+  ],
+  "negativeCases": [
+    {
+      "name": "legiscan-api-error",
+      "status": 401,
+      "payload": "{\"status\":\"ERROR\",\"alert\":{\"message\":\"Invalid API key\"}}"
+    }
+  ]
+}

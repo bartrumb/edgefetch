@@ -1,0 +1,94 @@
+[
+  {
+    "fixture": "api-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FINRA BrokerCheck Search Results",
+      "markdown": "# FINRA BrokerCheck Search Results\n\n| Name | CRD | Scope |\n|---|---|---|\n| Jane A. Advisor | 810315 | Active |\n| Summit Wealth Advisors LLC | 79 | Active |",
+      "records": [
+        {
+          "crd": "810315",
+          "name": "Jane A. Advisor",
+          "scope": "Active"
+        },
+        {
+          "crd": "79",
+          "name": "Summit Wealth Advisors LLC",
+          "scope": "Active"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "api-search.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Jane A. Advisor",
+      "markdown": "# Jane A. Advisor\n\n- **CRD Number**: 810315\n- **BrokerCheck Scope**: Active\n- **IA Scope**: Active\n- **Current Registrations**: Summit Wealth Advisors LLC (CRD 79)\n- **Days in Industry**: 4200\n- **Disclosure Flag**: N\n- **Exams Passed**: 3\n- **Registered States**: CA, NY",
+      "records": [
+        {
+          "bcScope": "Active",
+          "crd": "810315",
+          "currentEmployments": [
+            "Summit Wealth Advisors LLC (CRD 79)"
+          ],
+          "disclosureFlag": "N",
+          "iaScope": "Active",
+          "name": "Jane A. Advisor",
+          "type": "individual",
+          "url": "https://brokercheck.finra.org/individual/summary/810315"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-waf-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "firm-summary.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "J.P. MORGAN SECURITIES LLC",
+      "markdown": "# J.P. MORGAN SECURITIES LLC\n\n- **Firm CRD**: 79\n- **Status**: Approved\n- **BrokerCheck Scope**: ACTIVE\n- **IA Scope**: ACTIVE\n- **BD SEC Number**: 35008\n- **IA SEC Number**: 3702\n- **District**: New York\n- **Formed State**: Delaware\n- **Disclosures**: 3",
+      "records": [
+        {
+          "bcScope": "ACTIVE",
+          "crd": "79",
+          "firmName": "J.P. MORGAN SECURITIES LLC",
+          "iaScope": "ACTIVE",
+          "status": "Approved",
+          "type": "firm",
+          "url": "https://brokercheck.finra.org/firm/summary/79"
+        }
+      ]
+    }
+  }
+]

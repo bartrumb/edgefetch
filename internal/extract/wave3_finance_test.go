@@ -136,7 +136,7 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 		"https://data.nasdaq.com/api/v3/datatables/ZACKS/FC.json?ticker=AAPL",
 	} {
 		tm, ok := wave3FinResolveManifest(t, ndl, u)
-		if !ok || tm.ExtractMode() != "nasdaq_data_link_json" || tm.AuthMode != "key" {
+		if !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" || tm.AuthMode != "key" {
 			t.Fatalf("nasdaq-data-link route failed for %q: ok=%v tm=%+v", u, ok, tm)
 		}
 	}

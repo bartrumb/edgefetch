@@ -220,8 +220,108 @@ routes:
       contentType: application/json
       requestBody: '{"repoName":"{repo}","folderId":{id},"getNewListing":true,"start":0,"end":50,"sortColumn":"","sortAscending":true}'
       maxBytes: 4194304
-    uses: legacy/laserfiche_folder_json
-    justification: "Maps dynamic colTypes[] column definitions to positional row data[] indices from POST GetFolderListing2."
+    # DSL v2 batch 36: pure-data folder listing via tupleRows (tupleField: data, columnsPath: data.colTypes[*].name).
+    dslV2:
+      dsl: 2
+      source: { kind: json }
+      guard:
+        rejectWhen:
+          - { field: data.failed, op: equals, value: "true", fieldTypes: [ bool ] }
+        requireWhen:
+          - { field: data, op: lenGte, num: 0, fieldTypes: [ object ] }
+          - { field: data.results, op: lenGte, num: 0, fieldTypes: [ array ] }
+        requireVars: [ hasFolderOrRows ]
+      collections:
+        entries:
+          arrayPath: data.results
+          filter:
+            all:
+              - { field: name, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+              - { field: name, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$' }
+              - { field: entryId, fieldTypes: [ string, number, bool ], op: lenGte, num: 1 }
+              - { field: entryId, fieldTypes: [ string, number, bool ], not: true, op: matches, value: '^(?:\s|<[^>]*>|\x{200b}|\x{200c}|\x{200d}|\x{feff}|&#(?:8203|8204|8205|65279);|&#x(?:200[bcd]|feff);)*$' }
+          limit: 50
+          tupleRows:
+            tupleField: data
+            columnsPath: "data.colTypes[*].name"
+            headerMaxChars: 60
+            intoField: _cols
+      vars:
+        folderName: { paths: [ data.name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+        title: { coalesceVars: [ folderName ], default: "Laserfiche folder" }
+        rawLen: { lenOf: data.results, pathTypes: [ array ] }
+        nonZeroRows: { coalesceVars: [ rawLen ], steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ] }
+        hasFolderOrRows: { coalesceVars: [ folderName, nonZeroRows ] }
+        totalEnt: { paths: [ data.totalEntries ], pathTypes: [ number, string ], steps: [ { op: toInt, mode: truncate } ] }
+        total: { steps: [ { op: math, fn: max, args: [ "{rawLen}", "{totalEnt}" ] } ] }
+        shown: { steps: [ { op: math, fn: min, args: [ "{rawLen}", "50" ] } ] }
+        repoText: { template: "{repo}", steps: [ { op: trim } ] }
+        hostLow: { template: "{host}", steps: [ { op: case, case: lower }, { op: trim } ] }
+        hostCode: { template: "`{hostLow}`", markdownFormatted: true }
+        vdirP: { template: "{vdir}", steps: [ { op: urlEncode, mode: path } ] }
+        repoQ: { template: "{repo}", steps: [ { op: urlEncode, mode: query } ] }
+        path:
+          paths: [ data.path ]
+          pathTypes: [ string, number, bool ]
+          steps:
+            - { op: plainField, maxChars: 500 }
+            - { op: regex, mode: replace, pattern: '^[\\ ]+|[\\ ]+$', to: "" }
+            - { op: regex, mode: replace, pattern: '\\', to: " / " }
+      emit:
+        titleTemplate: "{title}"
+        bullets:
+          - { label: Repository, template: "{repoText} ({hostCode}, Laserfiche WebLink)" }
+          - { label: Folder Path, template: "{path}", whenVar: path }
+          - { label: Entries, template: "{total} (showing {shown})" }
+        sections:
+          - arrayPath: entries
+            limit: 50
+            recordLimit: 25
+            requireItemVar: okItem
+            collectLinkVars: [ href ]
+            itemVars:
+              itemName: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 300 } ] }
+              entryId: { paths: [ entryId ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 20 } ] }
+              okItem: { template: "1", whenVars: [ itemName, entryId ] }
+              idQ: { coalesceVars: [ entryId ], steps: [ { op: urlEncode, mode: query } ] }
+              typInt: { paths: [ type ], pathTypes: [ number, string ], steps: [ { op: toInt, mode: truncate } ], default: "0" }
+              isFolder: { coalesceVars: [ typInt ], steps: [ { op: when, when: { op: equals, value: "0" }, then: "1", else: "" } ] }
+              isShortcut: { coalesceVars: [ typInt ], steps: [ { op: when, when: { op: in, values: [ "-1", "1" ] }, then: "Shortcut", else: "" } ] }
+              folderKind: { template: "Folder", whenVars: [ isFolder ] }
+              baseKind: { coalesceVars: [ folderKind, isShortcut ], default: "Document" }
+              isEdoc: { paths: [ isEdoc ], pathTypes: [ bool ], steps: [ { op: when, when: { op: equals, value: "true" }, then: "1", else: "" } ] }
+              ext: { paths: [ extension ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 12 } ] }
+              edocWithExt: { template: "Electronic file ({ext})", whenVars: [ isEdoc, ext ] }
+              edocPlain: { template: "Electronic file", whenVars: [ isEdoc ] }
+              kind: { coalesceVars: [ edocWithExt, edocPlain, baseKind ] }
+              pageBrowse: { template: "Browse.aspx", whenVars: [ isFolder ] }
+              page: { coalesceVars: [ pageBrowse ], default: "DocView.aspx" }
+              hrefWithRepo: { template: "https://{hostLow}/{vdirP}/{page}?id={idQ}&repo={repoQ}", whenVars: [ hostLow, vdirP, idQ, repoQ ] }
+              hrefNoRepo: { template: "https://{hostLow}/{vdirP}/{page}?id={idQ}", whenVars: [ hostLow, vdirP, idQ ] }
+              href: { coalesceVars: [ hrefWithRepo, hrefNoRepo ] }
+              nameLink: { template: "[{itemName}]({href})", whenVars: [ href ], markdownFormatted: true }
+              nameCell: { coalesceVars: [ nameLink, itemName ], markdownFormatted: true }
+              pages: { paths: [ _cols.PageCount ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              created: { paths: [ _cols.CreationDate ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              modified: { paths: [ _cols.LastModified ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+              tmpl: { paths: [ _cols.TemplateName ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+            columns:
+              - { header: Name, template: "{nameCell}" }
+              - { header: Type, template: "{kind}" }
+              - { header: Pages, template: "{pages}" }
+              - { header: Created, template: "{created}" }
+              - { header: Modified, template: "{modified}" }
+              - { header: Template, template: "{tmpl}" }
+            recordFields:
+              name: "{itemName}"
+              entryId: "{entryId}"
+              type: "{kind}"
+              pageCount: "{pages}"
+              created: "{created}"
+              modified: "{modified}"
+              template: "{tmpl}"
+              url: "{href}"
+        pagination: { totalVar: total }
 
 htmlRoutes:
   - id: laserfiche-weblink

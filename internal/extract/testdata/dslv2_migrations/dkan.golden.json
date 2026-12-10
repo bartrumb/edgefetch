@@ -1,0 +1,170 @@
+[
+  {
+    "fixture": "dataset-page.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Marketplace Open Enrollment Period Public Use Files",
+      "description": "State and county marketplace plan selections and premium statistics.",
+      "author": "Centers for Medicare \u0026 Medicaid Services",
+      "publishedTime": "2025-11-15",
+      "markdown": "# Marketplace Open Enrollment Period Public Use Files\n\n- **Portal**: `data.healthcare.gov` (DKAN)\n- **Dataset ID**: `e4rr-zk4i`\n- **Publisher**: Centers for Medicare \u0026 Medicaid Services\n- **Modified**: 2025-11-15\n- **License**: https://www.usa.gov/government-works\n- **Formats**: csv, application/json\n- **Keywords**: marketplace, enrollment\n- **Datastore Query API**: `https://data.healthcare.gov/api/1/datastore/query/e4rr-zk4i/0?limit=20`\n\n## Description\n\nState and county marketplace plan selections and premium statistics.\n\n## Distributions\n\n| Format | Download |\n| --- | --- |\n| csv | [2025 State PUF CSV](https://data.healthcare.gov/datafile/2025-state-puf.csv) |\n| application/json | [Download](https://data.healthcare.gov/api/1/datastore/query/e4rr-zk4i/0) |",
+      "links": [
+        "https://data.healthcare.gov/datafile/2025-state-puf.csv",
+        "https://data.healthcare.gov/api/1/datastore/query/e4rr-zk4i/0"
+      ],
+      "records": [
+        {
+          "accessLevel": "public",
+          "datastoreQueryUrl": "https://data.healthcare.gov/api/1/datastore/query/e4rr-zk4i/0?limit=20",
+          "description": "State and county marketplace plan selections and premium statistics.",
+          "distributions": [
+            {
+              "downloadURL": "https://data.healthcare.gov/datafile/2025-state-puf.csv",
+              "format": "csv",
+              "title": "2025 State PUF CSV"
+            },
+            {
+              "accessURL": "https://data.healthcare.gov/api/1/datastore/query/e4rr-zk4i/0",
+              "format": "application/json"
+            }
+          ],
+          "identifier": "e4rr-zk4i",
+          "issued": "2024-12-01",
+          "keywords": [
+            "marketplace",
+            "enrollment"
+          ],
+          "license": "https://www.usa.gov/government-works",
+          "modified": "2025-11-15",
+          "publisher": "Centers for Medicare \u0026 Medicaid Services",
+          "themes": [
+            "Health"
+          ],
+          "title": "Marketplace Open Enrollment Period Public Use Files"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "dataset-page.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ae4d5347-5137-5f6c-b66c-3420fa0316d8 — DKAN datastore records",
+      "markdown": "# ae4d5347-5137-5f6c-b66c-3420fa0316d8 — DKAN datastore records\n\n- **Portal**: `data.healthcare.gov`\n- **Rows**: 2476814 total (showing 3)\n\n| Utilization Type | State | NDC | Labeler Code | Product Code | Package Size | Year | Quarter |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| FFSU | AK | 00002010102 | 00002 | 0101 | 02 | 1991 | 4 |\n| FFSU | AK | 00002026002 | 00002 | 0260 | 02 | 1991 | 4 |\n| FFSU | AK | 00002032702 | 00002 | 0327 | 02 | 1991 | 4 |",
+      "records": [
+        {
+          "labeler_code": "00002",
+          "ndc": "00002010102",
+          "package_size": "02",
+          "product_code": "0101",
+          "quarter": "4",
+          "state": "AK",
+          "utilization_type": "FFSU",
+          "year": "1991"
+        },
+        {
+          "labeler_code": "00002",
+          "ndc": "00002026002",
+          "package_size": "02",
+          "product_code": "0260",
+          "quarter": "4",
+          "state": "AK",
+          "utilization_type": "FFSU",
+          "year": "1991"
+        },
+        {
+          "labeler_code": "00002",
+          "ndc": "00002032702",
+          "package_size": "02",
+          "product_code": "0327",
+          "quarter": "4",
+          "state": "AK",
+          "utilization_type": "FFSU",
+          "year": "1991"
+        }
+      ],
+      "total": 2476814,
+      "returned": 3,
+      "truncated": true
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-or-block",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-dataset-array",
+    "ok": false
+  },
+  {
+    "fixture": "metastore-items.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "data.healthcare.gov DKAN datasets",
+      "markdown": "# data.healthcare.gov DKAN datasets\n\n- **Portal**: `data.healthcare.gov` (DKAN metastore)\n- **Datasets**: 2 (showing 2)\n\n| Dataset | Identifier | Modified | Publisher | Formats |\n| --- | --- | --- | --- | --- |\n| Marketplace Open Enrollment Period Public Use Files | `e4rr-zk4i` | 2025-11-15 | Centers for Medicare \u0026 Medicaid Services | csv |\n| Qualified Health Plan Landscape | `a1b2-c3d4` | 2025-10-01 | CMS CCIIO | text/csv |",
+      "records": [
+        {
+          "datastoreQueryUrl": "https://data.healthcare.gov/api/1/datastore/query/e4rr-zk4i/0?limit=20",
+          "distributions": [
+            {
+              "downloadURL": "https://data.healthcare.gov/datafile/2025-state-puf.csv",
+              "format": "csv",
+              "title": "2025 State PUF CSV"
+            }
+          ],
+          "identifier": "e4rr-zk4i",
+          "keywords": [
+            "marketplace",
+            "enrollment"
+          ],
+          "modified": "2025-11-15",
+          "publisher": "Centers for Medicare \u0026 Medicaid Services",
+          "title": "Marketplace Open Enrollment Period Public Use Files"
+        },
+        {
+          "datastoreQueryUrl": "https://data.healthcare.gov/api/1/datastore/query/a1b2-c3d4/0?limit=20",
+          "distributions": [
+            {
+              "accessURL": "https://data.healthcare.gov/dataset/a1b2-c3d4",
+              "format": "text/csv"
+            }
+          ],
+          "identifier": "a1b2-c3d4",
+          "modified": "2025-10-01T12:00:00Z",
+          "publisher": "CMS CCIIO",
+          "title": "Qualified Health Plan Landscape"
+        }
+      ],
+      "total": 2,
+      "returned": 2,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "metastore-items.json",
+    "case": "negative:http-404-json",
+    "ok": false
+  }
+]

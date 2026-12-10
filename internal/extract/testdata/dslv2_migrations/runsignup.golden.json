@@ -1,0 +1,120 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Bacon \u0026 Bubbles 5K or 1 Mile",
+      "markdown": "# Bacon \u0026 Bubbles 5K or 1 Mile\n\n- **Platform**: RunSignup\n- **Source**: https://runsignup.com/Rest/race/68640\n\n- **Race ID**: `68640`\n- **Next Date**: 2027-06-12\n- **Last Date**: 2026-06-13\n- **Location**: Port Huron, MI, 48060\n- **Registration Open**: F\n- **Race URL**: https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile\n\n| Event | Distance | Start Time |\n|---|---|---|\n| 5K Run | 5K | 06/12/2027 09:00 |\n\nFamily-friendly fun run along the St. Clair River.",
+      "links": [
+        "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
+      ],
+      "records": [
+        {
+          "lastDate": "2026-06-13",
+          "location": "Port Huron, MI, 48060",
+          "name": "Bacon \u0026 Bubbles 5K or 1 Mile",
+          "nextDate": "2027-06-12",
+          "raceId": "68640",
+          "url": "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-races-json",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "\"Bacon \u0026 Bubbles\" 5K or 1 Mile to support A BEAUTIFUL ME®",
+      "description": "Family-friendly fun run with bacon \u0026 bubbles! A Beautiful Me is excited to host our 8th Annual 5K Run or 1 Mile Walk FUNdraiser along the St. Clair River. Registration and activities will be held in the courtyard at the DoubleTree by Hilton. Start and finish line will be located in the parking lot on the east side of Freighter's Eatery \u0026 Taproom. Participants can look forward to raffle drawings, chip timing, great awards, snacks, beverages, and lots of fun… AND bacon! Families: Youth (14 years and younger) pricing discounts! Shirts are only guaranteed if registered by May 20. Packet pick-up: Thursday, June 10th and Friday, June 11th from 12 (noon) to 6:00 PM at The Closet by A Beautiful Me, 220 Huron Avenue, Port Huron, MI, 48060. Packet pick up is also available on race day at The Double Tree by Hilton on the outdoor patio. Race Day Schedule: 7:30-8:45 am Registration 8:50 am Opening Ceremony 9:00 am 5K Run/Walk Start 9:07 am 1 Mile Walk Start 10:15 am Timed Awards for 5k and Raffle Drawings",
+      "markdown": "# \"Bacon \u0026 Bubbles\" 5K or 1 Mile to support A BEAUTIFUL ME®\n\n- **Platform**: RunSignup\n- **Start Date**: 2027-06-12\n- **Location**: Port Huron (DoubleTree by Hilton, Port Huron, MI, 48060)\n- **Source**: https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile\n\nFamily-friendly fun run with bacon \u0026 bubbles! A Beautiful Me is excited to host our 8th Annual 5K Run or 1 Mile Walk FUNdraiser along the St. Clair River. Registration and activities will be held in the courtyard at the DoubleTree by Hilton. Start and finish line will be located in the parking lot on the east side of Freighter's Eatery \u0026 Taproom. Participants can look forward to raffle drawings, chip timing, great awards, snacks, beverages, and lots of fun… AND bacon! Families: Youth (14 years and younger) pricing discounts! Shirts are only guaranteed if registered by May 20. Packet pick-up: Thursday, June 10th and Friday, June 11th from 12 (noon) to 6:00 PM at The Closet by A Beautiful Me, 220 Huron Avenue, Port Huron, MI, 48060. Packet pick up is also available on race day at The Double Tree by Hilton on the outdoor patio. Race Day Schedule: 7:30-8:45 am Registration 8:50 am Opening Ceremony 9:00 am 5K Run/Walk Start 9:07 am 1 Mile Walk Start 10:15 am Timed Awards for 5k and Raffle Drawings",
+      "links": [
+        "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
+      ],
+      "records": [
+        {
+          "location": "Port Huron (DoubleTree by Hilton, Port Huron, MI, 48060)",
+          "name": "\"Bacon \u0026 Bubbles\" 5K or 1 Mile to support A BEAUTIFUL ME®",
+          "startDate": "2027-06-12",
+          "url": "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:redirect-to-login",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:maintenance-503",
+    "ok": false
+  },
+  {
+    "fixture": "html.json",
+    "case": "negative:empty-csr-shell",
+    "ok": false
+  },
+  {
+    "fixture": "races-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "RunSignup Races (2)",
+      "markdown": "# RunSignup Races (2)\n\n- **Platform**: RunSignup\n- **Source**: https://runsignup.com/Rest/races?events=T\n\n### Bacon \u0026 Bubbles 5K or 1 Mile\n\n- **Race ID**: `68640`\n- **Next Date**: 2027-06-12\n- **Last Date**: 2026-06-13\n- **Location**: Port Huron, MI, 48060\n- **Registration Open**: T\n- **Race URL**: https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile\n\n| Event | Distance | Start Time |\n|---|---|---|\n| 5K Run | 5K | 06/12/2027 09:00 |\n\nRiverfront 5K and 1 Mile walk.\n\n### Blue Water Half Marathon\n\n- **Race ID**: `70001`\n- **Next Date**: 2027-09-20\n- **Location**: Port Huron, MI\n- **Registration Open**: T\n- **Race URL**: https://runsignup.com/Race/MI/PortHuron/BlueWaterHalf",
+      "links": [
+        "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile",
+        "https://runsignup.com/Race/MI/PortHuron/BlueWaterHalf"
+      ],
+      "records": [
+        {
+          "lastDate": "2026-06-13",
+          "location": "Port Huron, MI, 48060",
+          "name": "Bacon \u0026 Bubbles 5K or 1 Mile",
+          "nextDate": "2027-06-12",
+          "raceId": "68640",
+          "url": "https://runsignup.com/Race/MI/PortHuron/BaconandBubbles5k1Mile"
+        },
+        {
+          "location": "Port Huron, MI",
+          "name": "Blue Water Half Marathon",
+          "nextDate": "2027-09-20",
+          "raceId": "70001",
+          "url": "https://runsignup.com/Race/MI/PortHuron/BlueWaterHalf"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "races-list.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

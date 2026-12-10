@@ -422,11 +422,8 @@ func FormatWave3MediaLyricsTextDoc(mode, rawBody string, params map[string]strin
 	if len(rawBody) > wave3MediaMaxTextBytes {
 		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3MediaMaxTextBytes)
 	}
-	doc, ok := wave3MediaFormatIMDbDatasetsTSV(rawBody, origURL)
-	if !ok || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-		return nil, false
-	}
-	return waveCommonFinalizeDoc(doc, wave3MediaFinalizeOpts), true
+	// DSL v2 batch 36: imdb-datasets TSV twin route runs on pure-data dslV2 (`source.delimited` raw TSV mode).
+	return formatAdapterDSLV2DelimitedRouteParams("imdb-datasets", rawBody, origURL, params)
 }
 
 // FormatWave3MediaLyricsTextMode formats a Category R text payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -824,101 +821,7 @@ func wave3MediaExtractTMDBHTML(rawHTML, baseURL, extractorID string) *Declarativ
 	}
 }
 
-// ── #376 IMDb Datasets (`imdb_datasets_tsv`, `imdb_datasets_html`) ──────────────────────────────
-
-func wave3MediaFormatIMDbDatasetsTSV(rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
-	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\ufeff"))
-	if trimmed == "" {
-		return nil, false
-	}
-	probeLen := len(trimmed)
-	if probeLen > 2048 {
-		probeLen = 2048
-	}
-	low := asciiLowerExtractString(trimmed[:probeLen])
-	if strings.HasPrefix(low, "<!doctype") || strings.HasPrefix(low, "<html") ||
-		strings.Contains(low, "<error><code") || strings.Contains(low, "nosuchkey") || strings.Contains(low, "accessdenied") {
-		return nil, false
-	}
-
-	lines := strings.Split(trimmed, "\n")
-	if len(lines) < 2 {
-		return nil, false
-	}
-	headerLine := strings.TrimRight(lines[0], "\r")
-	headers := strings.Split(headerLine, "\t")
-	if len(headers) < 2 {
-		return nil, false
-	}
-	cleanHeaders := make([]string, len(headers))
-	for i, h := range headers {
-		cleanHeaders[i] = SanitizeSchemaPlainField(strings.TrimSpace(h), 64)
-		if cleanHeaders[i] == "" {
-			cleanHeaders[i] = fmt.Sprintf("col_%d", i+1)
-		}
-	}
-
-	var rows [][]string
-	var recs []map[string]any
-	for _, rawLine := range lines[1:] {
-		if len(recs) >= wave3MediaMaxRecords {
-			break
-		}
-		line := strings.TrimRight(rawLine, "\r")
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		cols := strings.Split(line, "\t")
-		if len(cols) < len(cleanHeaders) {
-			// Truncated final line from Range fetch — ignore partial trailing row
-			continue
-		}
-		rowCells := make([]string, len(cleanHeaders))
-		rec := map[string]any{
-			"nonCommercialLicense": true,
-			"license":              "IMDb Non-Commercial Datasets",
-		}
-		for i, hdr := range cleanHeaders {
-			val := strings.TrimSpace(cols[i])
-			if val == `\N` || val == "" {
-				rowCells[i] = "-"
-			} else {
-				cleanVal := SanitizeSchemaPlainField(val, 140)
-				rowCells[i] = escapeDeclMarkdownBrackets(wave3MediaFirstNonEmpty(cleanVal, "-"))
-				rec[hdr] = cleanVal
-			}
-		}
-		rows = append(rows, rowCells)
-		recs = append(recs, rec)
-	}
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	datasetName := "IMDb Non-Commercial Dataset"
-	if idx := strings.LastIndexByte(origURL, '/'); idx >= 0 && idx+1 < len(origURL) {
-		filePart := origURL[idx+1:]
-		if q := strings.IndexByte(filePart, '?'); q >= 0 {
-			filePart = filePart[:q]
-		}
-		if cleanFile := SanitizeSchemaPlainField(filePart, 80); cleanFile != "" {
-			datasetName = "IMDb Non-Commercial Datasets: " + cleanFile
-		}
-	}
-
-	escapedHeaders := make([]string, len(cleanHeaders))
-	for i, h := range cleanHeaders {
-		escapedHeaders[i] = escapeDeclMarkdownBrackets(h)
-	}
-	notice := "- **License**: IMDb Non-Commercial Datasets (`nonCommercialLicense: true`) — Personal and non-commercial use only per IMDb Non-Commercial Datasets terms."
-	md := "# " + escapeDeclMarkdownBrackets(datasetName) + "\n\n" + notice + "\n\n" + formatDeclarativeGFMTable(escapedHeaders, rows)
-	return &DeclarativeFormattedDoc{
-		Title:       datasetName,
-		Description: "IMDb Non-Commercial Datasets TSV sample (nonCommercialLicense: true).",
-		Markdown:    md,
-		Records:     recs,
-	}, true
-}
+// ── #376 IMDb Datasets (`imdb_datasets_html`) ────────────────────────────────────────────────────
 
 func wave3MediaExtractIMDbDatasetsHTML(rawHTML, baseURL, extractorID string) *DeclarativePostFetchResult {
 	var links []string

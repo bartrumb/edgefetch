@@ -13,6 +13,68 @@ min_interval_ms: 1000
 exampleUrls:
   - "https://openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module"
   - "https://openmrs.atlassian.net/wiki/spaces/docs/overview"
+dsl: 2
+dslV2:
+  guard:
+    rejectJsonError: true
+    rejectWhen:
+      - any:
+          - { field: message, op: contains, value: notfoundexception, ignoreCase: true }
+          - { field: message, op: contains, value: forbidden, ignoreCase: true }
+          - { field: message, op: contains, value: cannot access confluence, ignoreCase: true }
+          - { field: message, op: contains, value: not permitted, ignoreCase: true }
+      - { field: status, op: in, values: [ trashed, deleted ], ignoreCase: true }
+    requireVars: [ title, body ]
+  source: { kind: json }
+  vars:
+    title: { paths: [ title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    pageId: { paths: [ id ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    spaceName: { paths: [ space.name ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    spaceKey: { paths: [ space.key ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    spaceBoth: { template: "{spaceName} ({spaceKey})", whenVars: [ spaceName, spaceKey ] }
+    spaceLabel: { coalesceVars: [ spaceBoth, spaceName, spaceKey ] }
+    ancestorPath:
+      paths: [ ancestors ]
+      subField: title
+      join: " > "
+      limit: 10
+      steps: [ { op: stripTags }, { op: trim } ]
+    version:
+      paths: [ version.number ]
+      sliceMax: 32
+      trim: true
+      steps: [ { op: when, when: { op: matches, value: "^[+-]?[0-9]+$" }, else: "" } ]
+    author: { paths: [ version.by.publicName, version.by.displayName ], sliceMax: 120, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    updatedRaw: { paths: [ version.when, version.createdAt, createdAt ], sliceMax: 96, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+    updatedValid:
+      coalesceVars: [ updatedRaw ]
+      steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ]
+    updated: { template: "{updatedRaw}", whenVars: [ updatedValid ] }
+    body:
+      paths: [ body.view.value, body.export_view.value, body.styled_view.value, body.storage.value ]
+      format: html_to_md
+      markdownFormatted: true
+      collectLinks: true
+  emit:
+    titleTemplate: "{title}"
+    authorVar: author
+    publishedTimeVar: updated
+    bulletsAsBlocks: true
+    bullets:
+      - { label: Space, template: "{spaceLabel}", whenVar: spaceLabel }
+      - { label: Path, template: "{ancestorPath}", whenVar: ancestorPath }
+      - { label: Version, template: "{version}", whenVar: version }
+      - { label: Author, template: "{author}", whenVar: author }
+      - { label: Updated, template: "{updated}", whenVar: updated }
+    bodyVar: body
+    recordFields:
+      source: confluence-public
+      title: "{title}"
+      id: "{pageId}"
+      spaceKey: "{spaceKey}"
+      spaceName: "{spaceName}"
+      version: "{version}"
+      updatedAt: "{updated}"
 
 routes:
   - match:
@@ -38,70 +100,6 @@ routes:
       fetchUrl: "https://{host}/wiki/rest/api/content/{pageId}?expand=body.view,space,version,ancestors"
       kind: json
       accept: application/json
-    # P3: page-level rejections are ConditionSpec rules (message any-contains, status in trashed/deleted);
-    # version.number must be an integer (step `when` matches). The body's HTML links reach doc.Links via
-    # vars.body.collectLinks.
-    dslV2:
-      guard:
-        rejectJsonError: true
-        rejectWhen:
-          - any:
-              - { field: message, op: contains, value: notfoundexception, ignoreCase: true }
-              - { field: message, op: contains, value: forbidden, ignoreCase: true }
-              - { field: message, op: contains, value: cannot access confluence, ignoreCase: true }
-              - { field: message, op: contains, value: not permitted, ignoreCase: true }
-          - { field: status, op: in, values: [ trashed, deleted ], ignoreCase: true }
-        requireVars: [ title, body ]
-      source: { kind: json }
-      vars:
-        title: { paths: [ title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        pageId: { paths: [ id ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        spaceName: { paths: [ space.name ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        spaceKey: { paths: [ space.key ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        spaceBoth: { template: "{spaceName} ({spaceKey})", whenVars: [ spaceName, spaceKey ] }
-        spaceLabel: { coalesceVars: [ spaceBoth, spaceName, spaceKey ] }
-        ancestorPath:
-          paths: [ ancestors ]
-          subField: title
-          join: " > "
-          limit: 10
-          steps: [ { op: stripTags }, { op: trim } ]
-        version:
-          paths: [ version.number ]
-          sliceMax: 32
-          trim: true
-          steps: [ { op: when, when: { op: matches, value: "^[+-]?[0-9]+$" }, else: "" } ]
-        author: { paths: [ version.by.publicName, version.by.displayName ], sliceMax: 120, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        updatedRaw: { paths: [ version.when, version.createdAt, createdAt ], sliceMax: 96, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        updatedValid:
-          coalesceVars: [ updatedRaw ]
-          steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ]
-        updated: { template: "{updatedRaw}", whenVars: [ updatedValid ] }
-        body:
-          paths: [ body.view.value, body.export_view.value, body.styled_view.value, body.storage.value ]
-          format: html_to_md
-          markdownFormatted: true
-          collectLinks: true
-      emit:
-        titleTemplate: "{title}"
-        authorVar: author
-        publishedTimeVar: updated
-        bulletsAsBlocks: true
-        bullets:
-          - { label: Space, template: "{spaceLabel}", whenVar: spaceLabel }
-          - { label: Path, template: "{ancestorPath}", whenVar: ancestorPath }
-          - { label: Version, template: "{version}", whenVar: version }
-          - { label: Author, template: "{author}", whenVar: author }
-          - { label: Updated, template: "{updated}", whenVar: updated }
-        bodyVar: body
-        recordFields:
-          source: confluence-public
-          title: "{title}"
-          id: "{pageId}"
-          spaceKey: "{spaceKey}"
-          spaceName: "{spaceName}"
-          version: "{version}"
-          updatedAt: "{updated}"
 
   - match:
       exactSegments: true
@@ -120,70 +118,6 @@ routes:
         expand: "body.view,space,version,ancestors"
       kind: json
       accept: application/json
-    # P3: page-level rejections are ConditionSpec rules (message any-contains, status in trashed/deleted);
-    # version.number must be an integer (step `when` matches). The body's HTML links reach doc.Links via
-    # vars.body.collectLinks.
-    dslV2:
-      guard:
-        rejectJsonError: true
-        rejectWhen:
-          - any:
-              - { field: message, op: contains, value: notfoundexception, ignoreCase: true }
-              - { field: message, op: contains, value: forbidden, ignoreCase: true }
-              - { field: message, op: contains, value: cannot access confluence, ignoreCase: true }
-              - { field: message, op: contains, value: not permitted, ignoreCase: true }
-          - { field: status, op: in, values: [ trashed, deleted ], ignoreCase: true }
-        requireVars: [ title, body ]
-      source: { kind: json }
-      vars:
-        title: { paths: [ title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        pageId: { paths: [ id ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        spaceName: { paths: [ space.name ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        spaceKey: { paths: [ space.key ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        spaceBoth: { template: "{spaceName} ({spaceKey})", whenVars: [ spaceName, spaceKey ] }
-        spaceLabel: { coalesceVars: [ spaceBoth, spaceName, spaceKey ] }
-        ancestorPath:
-          paths: [ ancestors ]
-          subField: title
-          join: " > "
-          limit: 10
-          steps: [ { op: stripTags }, { op: trim } ]
-        version:
-          paths: [ version.number ]
-          sliceMax: 32
-          trim: true
-          steps: [ { op: when, when: { op: matches, value: "^[+-]?[0-9]+$" }, else: "" } ]
-        author: { paths: [ version.by.publicName, version.by.displayName ], sliceMax: 120, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        updatedRaw: { paths: [ version.when, version.createdAt, createdAt ], sliceMax: 96, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        updatedValid:
-          coalesceVars: [ updatedRaw ]
-          steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ]
-        updated: { template: "{updatedRaw}", whenVars: [ updatedValid ] }
-        body:
-          paths: [ body.view.value, body.export_view.value, body.styled_view.value, body.storage.value ]
-          format: html_to_md
-          markdownFormatted: true
-          collectLinks: true
-      emit:
-        titleTemplate: "{title}"
-        authorVar: author
-        publishedTimeVar: updated
-        bulletsAsBlocks: true
-        bullets:
-          - { label: Space, template: "{spaceLabel}", whenVar: spaceLabel }
-          - { label: Path, template: "{ancestorPath}", whenVar: ancestorPath }
-          - { label: Version, template: "{version}", whenVar: version }
-          - { label: Author, template: "{author}", whenVar: author }
-          - { label: Updated, template: "{updated}", whenVar: updated }
-        bodyVar: body
-        recordFields:
-          source: confluence-public
-          title: "{title}"
-          id: "{pageId}"
-          spaceKey: "{spaceKey}"
-          spaceName: "{spaceName}"
-          version: "{version}"
-          updatedAt: "{updated}"
 
   - match:
       exactSegments: true
@@ -202,70 +136,6 @@ routes:
         body-format: view
       kind: json
       accept: application/json
-    # P3: page-level rejections are ConditionSpec rules (message any-contains, status in trashed/deleted);
-    # version.number must be an integer (step `when` matches). The body's HTML links reach doc.Links via
-    # vars.body.collectLinks.
-    dslV2:
-      guard:
-        rejectJsonError: true
-        rejectWhen:
-          - any:
-              - { field: message, op: contains, value: notfoundexception, ignoreCase: true }
-              - { field: message, op: contains, value: forbidden, ignoreCase: true }
-              - { field: message, op: contains, value: cannot access confluence, ignoreCase: true }
-              - { field: message, op: contains, value: not permitted, ignoreCase: true }
-          - { field: status, op: in, values: [ trashed, deleted ], ignoreCase: true }
-        requireVars: [ title, body ]
-      source: { kind: json }
-      vars:
-        title: { paths: [ title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        pageId: { paths: [ id ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        spaceName: { paths: [ space.name ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        spaceKey: { paths: [ space.key ], sliceMax: 64, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        spaceBoth: { template: "{spaceName} ({spaceKey})", whenVars: [ spaceName, spaceKey ] }
-        spaceLabel: { coalesceVars: [ spaceBoth, spaceName, spaceKey ] }
-        ancestorPath:
-          paths: [ ancestors ]
-          subField: title
-          join: " > "
-          limit: 10
-          steps: [ { op: stripTags }, { op: trim } ]
-        version:
-          paths: [ version.number ]
-          sliceMax: 32
-          trim: true
-          steps: [ { op: when, when: { op: matches, value: "^[+-]?[0-9]+$" }, else: "" } ]
-        author: { paths: [ version.by.publicName, version.by.displayName ], sliceMax: 120, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        updatedRaw: { paths: [ version.when, version.createdAt, createdAt ], sliceMax: 96, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-        updatedValid:
-          coalesceVars: [ updatedRaw ]
-          steps: [ { op: formatDate, date: { output: isoDate, onInvalid: empty } } ]
-        updated: { template: "{updatedRaw}", whenVars: [ updatedValid ] }
-        body:
-          paths: [ body.view.value, body.export_view.value, body.styled_view.value, body.storage.value ]
-          format: html_to_md
-          markdownFormatted: true
-          collectLinks: true
-      emit:
-        titleTemplate: "{title}"
-        authorVar: author
-        publishedTimeVar: updated
-        bulletsAsBlocks: true
-        bullets:
-          - { label: Space, template: "{spaceLabel}", whenVar: spaceLabel }
-          - { label: Path, template: "{ancestorPath}", whenVar: ancestorPath }
-          - { label: Version, template: "{version}", whenVar: version }
-          - { label: Author, template: "{author}", whenVar: author }
-          - { label: Updated, template: "{updated}", whenVar: updated }
-        bodyVar: body
-        recordFields:
-          source: confluence-public
-          title: "{title}"
-          id: "{pageId}"
-          spaceKey: "{spaceKey}"
-          spaceName: "{spaceName}"
-          version: "{version}"
-          updatedAt: "{updated}"
 
 htmlRoutes:
   - id: confluence-public

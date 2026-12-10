@@ -459,11 +459,12 @@ sections:
 | `exclude.prefixes` / `exclude.keys` | Keys dropped before ordering (and from `records.keys: row`). | ≤ 16 non-empty entries each |
 | `pinFirst` | Candidate keys moved to the front, in this order. Keys that are not candidates are ignored. | ≤ 16 |
 | `fallback` | One more key source (`from`, `firstN`, `exclude`, `pinFirst`; no nesting). | |
-| `labelsPath` | Root-relative plain path (no `[*]`) to a `{ key: label }` map. Required by `from: labels`. | ≤ 256 chars |
+| `labelsPath` | Root-relative plain path (no `[*]`, wildcard `.*.` map merge allowed) to a `{ key: label }` map. Required by `from: labels`. | ≤ 256 chars |
+| `labelField` | Optional plain sub-field (no `[*]`) read from object entries of the `labelsPath` map (e.g. `description` on DKAN `schema.*.fields`). | ≤ 64 chars |
 | `maxCols` | Column cap, applied after `pinFirst`. | 1..32, default 8 |
 | `headerMaxChars` / `cellMaxChars` | Truncation, in UTF-16 units. | ≤ 1000, defaults 64 / 160 |
 | `emptyValue` | Cell text for a missing, null, object, array or blank value. | ≤ 64 chars, default `-` |
-| `records` | Emit each rendered row as a record. `keys: columns` (default) uses the column keys; `keys: row` uses every row key after `exclude`, sorted, up to `maxFields` non-empty values. `maxChars` truncates values. Auto fields are written after `recordFields` / `recordTypes`, so a data key of the same name wins. | `maxFields` ≤ 32, `maxChars` ≤ 1000 |
+| `records` | Emit each rendered row as a record. `keys: columns` (default) uses the column keys; `keys: row` uses every row key after `exclude`, sorted, up to `maxFields` non-empty values (`keepEmptyValues: true` keeps empty strings for keys present on the row while omitting absent keys). `maxChars` truncates values. Auto fields are written after `recordFields` / `recordTypes`, so a data key of the same name wins. | `maxFields` ≤ 32, `maxChars` ≤ 1000 |
 
 - **Order:** each row's keys are visited in sorted order, so the result never depends on map iteration (JSON objects decode to Go maps, so source key order is not available).
 - **Rows:** keys come from the section's rows after `filter`, `dedupe` and `sort`, before `limit`; non-object elements are skipped. With no keys, or no row passing `requireItemVar`, the section is skipped, or fails the page with `failIfEmptyRows`.
@@ -509,6 +510,13 @@ vars:
 - **`emit.headingTemplate`** (P16) sets a Markdown H1 that differs from `title`. It expands with vars, params, `{_returned}` and `{_total}`, is sanitized and bracket-escaped, falls back to the title when empty, and is at most 512 bytes. **`pagination.omitTruncated`** reports `total` and `returned` without `truncated`.
 - **`op: sanitizeUntrusted`** (P17) is for third-party text, in this order: strip smuggling characters and tags, decode entities, rewrite `javascript:` / `vbscript:` / `data:` / `file:` / `blob:` to `blocked:`, then run the Go scraped-Markdown sanitizer, which is injected through `SanitizerHooks`.
 - **Validation:** `dsl` and the compiler return the same messages from one case table (`internal/extract/dsl/testdata/small_primitives_validation_cases.json`). The fuzz targets are `FuzzRegexFindAll`, `FuzzGetByDotPathFold` and `FuzzSanitizeUntrusted`.
+
+#### 3.3.6 Positional tuples, JSON-in-JSON fields, unquoted TSV & typed-record sub-field options (batch 36)
+
+- **`source.json.parseJsonFields`** (`<= 4` `{ path, intoField }` entries): decodes a bounded JSON string (`<= 256 KiB`, depth `<= 16`, keys `<= 4,096`) at a plain root `path` (no `[*]`) into `intoField` on the Stage 1 root object so downstream `collections`, `vars`, and `emit` read nested JSON-in-string envelopes natively.
+- **`source.delimited` raw-TSV options (`disableQuotes`, `skipShortRows`, `nullValues`):** `disableQuotes: true` (mutually exclusive with `strictQuotes`) splits physical lines directly on `sep` without RFC 4180 quote parsing (for bulk TSVs containing literal `"` characters); `skipShortRows: true` drops data rows with fewer fields than the header; `nullValues: [...]` (`1..8` tokens of `1..16` bytes, e.g. `\N`) blanks sentinel cells after blank-row detection.
+- **`collections.*.tupleRows`** (on `arrayPath`/`arrayPaths`, mutually exclusive with `asArray` and `scalarRows`): projects 2D positional tuple arrays (`[[v0, v1, ...], ...]`) into row objects keyed by `col0`/`col1` (default), by row 0 (`headerFromFirstRow: true`), or by `columnsPath` (with `emptyHeaderFallback`, `defaultFirstHeader`, `defaultHeaderFallback`, `maxCols <= 32`, `headerMaxChars <= 1000`, `minLength <= 32`), and records the resolved header order for `autoColumns: { from: firstRowKeys, order: document }`. With `tupleField` + `columnsPath`, zips each object row's positional array at `tupleField` into `intoField` (default `_tuple`).
+- **`recordTypes[*]` extensions (`paths`, `steps`, `unwrapField`, `unlessField`):** `paths` (`<= 8`, mutually exclusive with `path`) tries candidate dot-paths in order; `steps` (`<= 8`, scalar fields only) runs Stage 2 scalar steps before coercion; `unwrapField` (`type: objects` only) unwraps `el[unwrapField]` when it is an object before reading sub-fields; `unlessField` (`type: objects` sub-fields only, non-chained sibling reference) skips the sub-field when the named sibling already coerced to a value.
 
 ---
 

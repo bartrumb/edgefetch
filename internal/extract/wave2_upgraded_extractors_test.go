@@ -96,7 +96,7 @@ func TestWave2UpgradedAllDiskManifestsZeroDetectOnlyAndValid(t *testing.T) {
 	if finra == nil || finra.AuthMode != "pub" || finra.MinIntervalMs < 1000 || len(finra.Routes) < 3 || len(finra.HTMLRoutes) == 0 {
 		t.Fatalf("finra-brokercheck contract mismatch: %+v", finra)
 	}
-	if tm, ok := wave2UpgradedResolveManifest(t, finra, "https://brokercheck.finra.org/individual/summary/810315"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/individual/810315" || tm.ExtractMode() != "finra_brokercheck_json" {
+	if tm, ok := wave2UpgradedResolveManifest(t, finra, "https://brokercheck.finra.org/individual/summary/810315"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/individual/810315" || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("finra individual twin mismatch: ok=%v tm=%+v", ok, tm)
 	}
 	if tm, ok := wave2UpgradedResolveManifest(t, finra, "https://brokercheck.finra.org/firm/summary/79"); !ok || tm.FetchURL != "https://api.brokercheck.finra.org/search/firm/79" {

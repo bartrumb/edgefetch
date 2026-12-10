@@ -207,6 +207,10 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	if len(trimmed) == 0 || (trimmed[0] != '{' && trimmed[0] != '[') {
 		return nil, false
 	}
+	if mode == "nasdaq_data_link_json" {
+		// DSL v2 batch 36: finance/nasdaq-data-link is 100% pure-data dslV2 (`tupleRows` dataset & datatable variants).
+		return formatAdapterDSLV2CompanionJSONParams("nasdaq-data-link", trimmed, origURL, params)
+	}
 	if mode == "sec_xbrl_frames_json" && trimmed[0] == '{' && len(trimmed) > 65_536 {
 		headProbe := trimmed
 		if len(headProbe) > 16_384 {
@@ -231,8 +235,6 @@ func FormatWave3FinanceJSONDoc(mode string, raw []byte, params map[string]string
 	var doc *DeclarativeFormattedDoc
 	var handled bool
 	switch mode {
-	case "nasdaq_data_link_json":
-		doc, handled = wave3FinFormatNasdaqDataLinkJSON(parsed, origURL)
 	case "sec_xbrl_frames_json":
 		doc, handled = wave3FinFormatSECXBRLFramesJSON(parsed, origURL)
 	case "ffiec_cdr_json":
@@ -874,226 +876,6 @@ func wave3FinExtractFedH15HTML(rawHTML, baseURL, extractorID string) *Declarativ
 		}
 	}
 	return res
-}
-
-// ── #388 Nasdaq Data Link JSON ───────────────────────────────────────────────────────────────────
-
-func wave3FinFormatNasdaqDataLinkJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok {
-		return nil, false
-	}
-
-	// Case 1: /api/v3/datasets/{db}/{code}.json -> {"dataset": {...}}
-	// or /api/v3/datasets/{db}/{code}/data.json -> {"dataset_data": {...}}
-	var ds map[string]any
-	if m, isMap := obj["dataset"].(map[string]any); isMap {
-		ds = m
-	} else if m, isMap := obj["dataset_data"].(map[string]any); isMap {
-		ds = m
-	}
-	if ds != nil {
-		dbCode := wave3FinPlain(ds["database_code"], 60)
-		dsCode := wave3FinPlain(ds["dataset_code"], 80)
-		name := wave3FinPlain(ds["name"], 220)
-		desc := wave3FinPlain(ds["description"], 400)
-		freq := wave3FinPlain(ds["frequency"], 40)
-		newest := wave3FinPlain(ds["newest_available_date"], 30)
-		oldest := wave3FinPlain(ds["oldest_available_date"], 30)
-
-		rawCols, _ := ds["column_names"].([]any)
-		rawRows, _ := ds["data"].([]any)
-		if len(rawCols) == 0 && len(rawRows) == 0 {
-			return nil, false
-		}
-		cols := make([]string, 0, len(rawCols))
-		for _, c := range rawCols {
-			cols = append(cols, wave3FinFirstNonEmpty(wave3FinPlain(c, 60), "Value"))
-		}
-		if len(cols) == 0 && len(rawRows) > 0 {
-			if firstArr, ok := rawRows[0].([]any); ok {
-				for i := range firstArr {
-					if i == 0 {
-						cols = append(cols, "Date")
-					} else {
-						cols = append(cols, fmt.Sprintf("Col %d", i))
-					}
-				}
-			}
-		}
-		if len(cols) == 0 {
-			return nil, false
-		}
-
-		title := name
-		if title == "" && dbCode != "" && dsCode != "" {
-			title = dbCode + "/" + dsCode
-		} else if title == "" {
-			title = "Nasdaq Data Link Dataset"
-		}
-		if dbCode != "" && dsCode != "" && !strings.Contains(title, dbCode+"/"+dsCode) {
-			title = fmt.Sprintf("%s (%s/%s)", title, dbCode, dsCode)
-		}
-
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(escapeDeclMarkdownBrackets(title))
-		md.WriteString("\n\n")
-		if dbCode != "" || dsCode != "" {
-			md.WriteString("- **Dataset:** `")
-			md.WriteString(sanitizeDeclInlineCodeVal(wave3FinFirstNonEmpty(dbCode+"/"+dsCode, dsCode)))
-			md.WriteString("`\n")
-		}
-		if freq != "" {
-			md.WriteString("- **Frequency:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(freq))
-			md.WriteByte('\n')
-		}
-		if oldest != "" || newest != "" {
-			md.WriteString("- **Date Range:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(wave3FinFirstNonEmpty(oldest, "?")))
-			md.WriteString(" to ")
-			md.WriteString(escapeDeclMarkdownBrackets(wave3FinFirstNonEmpty(newest, "?")))
-			md.WriteByte('\n')
-		}
-		if desc != "" {
-			md.WriteString("- **Description:** ")
-			md.WriteString(escapeDeclMarkdownBrackets(desc))
-			md.WriteByte('\n')
-		}
-
-		maxCols := len(cols)
-		if maxCols > 8 {
-			maxCols = 8
-		}
-		hdr := cols[:maxCols]
-		total := len(rawRows)
-		var tblRows [][]string
-		var records []map[string]any
-		for i, rr := range rawRows {
-			if i >= wave3FinanceMaxRecords {
-				break
-			}
-			arr, ok := rr.([]any)
-			if !ok {
-				continue
-			}
-			rowCells := make([]string, maxCols)
-			rec := map[string]any{}
-			for c := 0; c < maxCols && c < len(arr); c++ {
-				val := wave3FinPlain(arr[c], 120)
-				rowCells[c] = val
-				rec[hdr[c]] = val
-			}
-			tblRows = append(tblRows, rowCells)
-			records = append(records, rec)
-		}
-		if len(tblRows) > 0 {
-			md.WriteString("\n## Observations\n\n")
-			md.WriteString(waveCommonBuildGFMTable(hdr, tblRows))
-		}
-		doc := &DeclarativeFormattedDoc{
-			Title:       title,
-			Description: desc,
-			Markdown:    md.String(),
-			Records:     records,
-			Total:       wave3FinIntPtr(total),
-			Returned:    wave3FinIntPtr(len(records)),
-		}
-		if total > len(records) {
-			doc.Truncated = wave3FinBoolPtr(true)
-			doc.NextCursor = strconv.Itoa(len(records))
-		}
-		if safe := wave3FinSafeHTTPSLink(origURL, ""); safe != "" {
-			doc.Links = []string{safe}
-		}
-		return doc, true
-	}
-
-	// Case 2: /api/v3/datatables/{vendor}/{table}.json -> {"datatable": {"data": [...], "columns": [...]}}
-	if dt, isDT := obj["datatable"].(map[string]any); isDT {
-		rawCols, _ := dt["columns"].([]any)
-		rawRows, _ := dt["data"].([]any)
-		if len(rawCols) == 0 && len(rawRows) == 0 {
-			return nil, false
-		}
-		cols := make([]string, 0, len(rawCols))
-		for _, c := range rawCols {
-			if cm, ok := c.(map[string]any); ok {
-				cols = append(cols, wave3FinFirstNonEmpty(wave3FinPlain(cm["name"], 60), "col"))
-			}
-		}
-		if len(cols) == 0 {
-			return nil, false
-		}
-		maxCols := len(cols)
-		if maxCols > 8 {
-			maxCols = 8
-		}
-		hdr := cols[:maxCols]
-		total := len(rawRows)
-		var tblRows [][]string
-		var records []map[string]any
-		for i, rr := range rawRows {
-			if i >= wave3FinanceMaxRecords {
-				break
-			}
-			arr, ok := rr.([]any)
-			if !ok {
-				continue
-			}
-			rowCells := make([]string, maxCols)
-			rec := map[string]any{}
-			for c := 0; c < maxCols && c < len(arr); c++ {
-				val := wave3FinPlain(arr[c], 120)
-				rowCells[c] = val
-				rec[hdr[c]] = val
-			}
-			tblRows = append(tblRows, rowCells)
-			records = append(records, rec)
-		}
-		if len(tblRows) == 0 {
-			return nil, false
-		}
-		title := "Nasdaq Data Link Datatable"
-		if u, err := url.Parse(origURL); err == nil {
-			parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-			if len(parts) >= 5 {
-				tName := strings.TrimSuffix(parts[4], ".json")
-				title = fmt.Sprintf("Nasdaq Data Link Datatable: %s/%s", parts[3], tName)
-			}
-		}
-		var md strings.Builder
-		md.WriteString("# ")
-		md.WriteString(escapeDeclMarkdownBrackets(title))
-		md.WriteString("\n\n")
-		md.WriteString(fmt.Sprintf("- **Columns:** %s\n", escapeDeclMarkdownBrackets(strings.Join(cols, ", "))))
-		md.WriteString(fmt.Sprintf("- **Rows Returned:** %d\n\n", len(records)))
-		md.WriteString("## Table Rows\n\n")
-		md.WriteString(waveCommonBuildGFMTable(hdr, tblRows))
-
-		nextCursor := ""
-		if meta, ok := obj["meta"].(map[string]any); ok {
-			nextCursor = wave3FinPlain(meta["next_cursor_id"], 120)
-		}
-		doc := &DeclarativeFormattedDoc{
-			Title:    title,
-			Markdown: md.String(),
-			Records:  records,
-			Total:    wave3FinIntPtr(total),
-			Returned: wave3FinIntPtr(len(records)),
-		}
-		if total > len(records) || nextCursor != "" {
-			doc.Truncated = wave3FinBoolPtr(true)
-			doc.NextCursor = wave3FinFirstNonEmpty(nextCursor, strconv.Itoa(len(records)))
-		}
-		if safe := wave3FinSafeHTTPSLink(origURL, ""); safe != "" {
-			doc.Links = []string{safe}
-		}
-		return doc, true
-	}
-
-	return nil, false
 }
 
 // ── #390 SEC EDGAR XBRL Frames / CompanyConcept / CompanyFacts JSON ─────────────────────────────

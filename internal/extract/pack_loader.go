@@ -2029,7 +2029,11 @@ func (sc *packTemplateScanner) scanDSLV2Var(scope string, v dsl.VarSpec) error {
 			return err
 		}
 	}
-	for si, st := range v.Steps {
+	return sc.scanDSLV2Steps(scope, v.Steps)
+}
+
+func (sc *packTemplateScanner) scanDSLV2Steps(scope string, steps []dsl.StepSpec) error {
+	for si, st := range steps {
 		stScope := fmt.Sprintf("%s.steps[%d]", scope, si)
 		if err := sc.scanLiteral(stScope+".sep", st.Sep); err != nil {
 			return err
@@ -2075,6 +2079,22 @@ func (sc *packTemplateScanner) scanDSLV2Var(scope string, v dsl.VarSpec) error {
 		}
 		if st.Unit != nil {
 			if err := sc.scanLiteral(stScope+".unit.unit", st.Unit.Unit); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (sc *packTemplateScanner) scanDSLV2RecordTypes(scope string, rt map[string]dsl.RecordTypeSpec) error {
+	for _, rk := range sortedMapKeys(rt) {
+		ts := rt[rk]
+		rScope := scope + "." + rk
+		if err := sc.scanDSLV2Steps(rScope, ts.Steps); err != nil {
+			return err
+		}
+		if len(ts.Fields) > 0 {
+			if err := sc.scanDSLV2RecordTypes(rScope+".fields", ts.Fields); err != nil {
 				return err
 			}
 		}
@@ -2150,6 +2170,18 @@ func (sc *packTemplateScanner) scanDSLV2Spec(scope string, spec dsl.Spec, depth 
 				return err
 			}
 		}
+		if tr := col.TupleRows; tr != nil {
+			tScope := scope + ".collections." + ck + ".tupleRows"
+			if err := sc.scanLiteral(tScope+".emptyHeaderFallback", tr.EmptyHeaderFallback); err != nil {
+				return err
+			}
+			if err := sc.scanLiteral(tScope+".defaultFirstHeader", tr.DefaultFirstHeader); err != nil {
+				return err
+			}
+			if err := sc.scanLiteral(tScope+".defaultHeaderFallback", tr.DefaultHeaderFallback); err != nil {
+				return err
+			}
+		}
 	}
 	for _, vk := range sortedMapKeys(spec.Vars) {
 		if err := sc.scanDSLV2Var(scope+".vars."+vk, spec.Vars[vk]); err != nil {
@@ -2214,6 +2246,9 @@ func (sc *packTemplateScanner) scanDSLV2Spec(scope string, spec dsl.Spec, depth 
 		if err := sc.scanTemplate(scope+".emit.recordFields."+rk, em.RecordFields[rk]); err != nil {
 			return err
 		}
+	}
+	if err := sc.scanDSLV2RecordTypes(scope+".emit.recordTypes", em.RecordTypes); err != nil {
+		return err
 	}
 	if spec.Fallback != nil {
 		if err := sc.scanDSLV2Spec(scope+".fallback", *spec.Fallback, depth+1); err != nil {
@@ -2352,6 +2387,9 @@ func (sc *packTemplateScanner) scanDSLV2Section(sScope string, sec dsl.SectionSp
 		if err := sc.scanTemplate(sScope+".recordFields."+rk, sec.RecordFields[rk]); err != nil {
 			return err
 		}
+	}
+	if err := sc.scanDSLV2RecordTypes(sScope+".recordTypes", sec.RecordTypes); err != nil {
+		return err
 	}
 	return nil
 }

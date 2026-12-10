@@ -13,79 +13,142 @@ exampleUrls:
   - https://api.nsf.gov/services/v1/awards/2535346.json
   - https://api.nsf.gov/services/v1/awards.json?keyword=quantum&rpp=2
   - https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346
-routes:
-  - match:
-      hosts:
-        - api.nsf.gov
-      pathPrefix: /services/v1/awards
-    twin:
-      fetchUrl: "{requestUrl}"
-      kind: json
-      accept: application/json
-      maxBytes: 2097152
-    # P3: a single award (len(response.award) == 1) renders as a detail page, otherwise a table;
-    # a non-empty serviceNotification array is an API error envelope (guard.rejectWhen lenGte).
-    dslV2:
-      variants:
-        - when:
-            condition: { field: response.award, op: lenEq, num: 1 }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectWhen:
-                - { field: response.serviceNotification, op: lenGte, num: 1 }
-              requireVars: [ awardId, title ]
-            source: { kind: json }
-            vars:
-              awardId: { paths: [ response.award.0.id ], sliceMax: 24, trim: true }
-              title: { paths: [ response.award.0.title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              agency: { paths: [ response.award.0.agency ], sliceMax: 32, trim: true }
-              awardee: { paths: [ response.award.0.awardeeName, response.award.0.awardee ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              city: { paths: [ response.award.0.awardeeCity ], sliceMax: 64, trim: true }
-              state: { paths: [ response.award.0.awardeeStateCode ], sliceMax: 16, trim: true }
-              location: { template: "{city}, {state}", whenVars: [ city, state ] }
-              piName: { paths: [ response.award.0.pdPIName ], sliceMax: 100, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              piFirst: { paths: [ response.award.0.piFirstName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              piLast: { paths: [ response.award.0.piLastName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              piParts: { template: "{piFirst} {piLast}", whenAnyVars: [ piFirst, piLast ], trim: true }
-              pi: { coalesceVars: [ piName, piParts ] }
-              amount:
-                paths: [ response.award.0.fundsObligatedAmt, response.award.0.estimatedTotalAmt ]
-                steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: ",", prefix: "$", onInvalid: empty } } ]
-              date:
-                paths: [ response.award.0.date ]
-                steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-              startDate:
-                paths: [ response.award.0.startDate ]
-                steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-              expDate:
-                paths: [ response.award.0.expDate ]
-                steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-              term: { template: "{startDate} to {expDate}", whenVars: [ startDate, expDate ] }
-              program: { paths: [ response.award.0.fundProgramName ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              abstract: { paths: [ response.award.0.abstractText ], sliceMax: 3500, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              desc:
-                coalesceVars: [ abstract ]
-                steps: [ { op: truncate, maxChars: 260, ellipsis: "..." } ]
-              awardUrl: { template: "https://www.nsf.gov/awardsearch/show-award?AWD_ID={awardId}", whenVars: [ awardId ] }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: desc
-              authorVar: pi
-              publishedTimeVar: date
-              bullets:
-                - { label: NSF Award ID, template: "`{awardId}`" }
-                - { label: Principal Investigator, template: "{pi}", whenVar: pi }
-                - { label: Awardee, template: "{awardee}", whenVar: awardee }
-                - { label: Location, template: "{location}", whenVar: location }
-                - { label: Program, template: "{program}", whenVar: program }
-                - { label: Obligated Amount, template: "{amount}", whenVar: amount }
-                - { label: Award Date, template: "{date}", whenVar: date }
-                - { label: Term, template: "{term}", whenVar: term }
-                - { label: Start Date, template: "{startDate}", whenVar: startDate, unlessVar: expDate }
-              sections:
-                - { heading: Abstract, textVar: abstract, whenVar: abstract }
-              linksVars: [ awardUrl ]
+dsl: 2
+dslV2:
+  variants:
+    - when:
+        condition: { field: response.award, op: lenEq, num: 1 }
+      extract:
+        guard:
+          rejectJsonError: true
+          rejectWhen:
+            - { field: response.serviceNotification, op: lenGte, num: 1 }
+          requireVars: [ awardId, title ]
+        source: { kind: json }
+        vars:
+          awardId: { paths: [ response.award.0.id ], sliceMax: 24, trim: true }
+          title: { paths: [ response.award.0.title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+          agency: { paths: [ response.award.0.agency ], sliceMax: 32, trim: true }
+          awardee: { paths: [ response.award.0.awardeeName, response.award.0.awardee ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+          city: { paths: [ response.award.0.awardeeCity ], sliceMax: 64, trim: true }
+          state: { paths: [ response.award.0.awardeeStateCode ], sliceMax: 16, trim: true }
+          location: { template: "{city}, {state}", whenVars: [ city, state ] }
+          piName: { paths: [ response.award.0.pdPIName ], sliceMax: 100, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+          piFirst: { paths: [ response.award.0.piFirstName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+          piLast: { paths: [ response.award.0.piLastName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+          piParts: { template: "{piFirst} {piLast}", whenAnyVars: [ piFirst, piLast ], trim: true }
+          pi: { coalesceVars: [ piName, piParts ] }
+          amount:
+            paths: [ response.award.0.fundsObligatedAmt, response.award.0.estimatedTotalAmt ]
+            steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: ",", prefix: "$", onInvalid: empty } } ]
+          date:
+            paths: [ response.award.0.date ]
+            steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
+          startDate:
+            paths: [ response.award.0.startDate ]
+            steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
+          expDate:
+            paths: [ response.award.0.expDate ]
+            steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
+          term: { template: "{startDate} to {expDate}", whenVars: [ startDate, expDate ] }
+          program: { paths: [ response.award.0.fundProgramName ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+          abstract: { paths: [ response.award.0.abstractText ], sliceMax: 3500, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+          desc:
+            coalesceVars: [ abstract ]
+            steps: [ { op: truncate, maxChars: 260, ellipsis: "..." } ]
+          awardUrl: { template: "https://www.nsf.gov/awardsearch/show-award?AWD_ID={awardId}", whenVars: [ awardId ] }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          authorVar: pi
+          publishedTimeVar: date
+          bullets:
+            - { label: NSF Award ID, template: "`{awardId}`" }
+            - { label: Principal Investigator, template: "{pi}", whenVar: pi }
+            - { label: Awardee, template: "{awardee}", whenVar: awardee }
+            - { label: Location, template: "{location}", whenVar: location }
+            - { label: Program, template: "{program}", whenVar: program }
+            - { label: Obligated Amount, template: "{amount}", whenVar: amount }
+            - { label: Award Date, template: "{date}", whenVar: date }
+            - { label: Term, template: "{term}", whenVar: term }
+            - { label: Start Date, template: "{startDate}", whenVar: startDate, unlessVar: expDate }
+          sections:
+            - { heading: Abstract, textVar: abstract, whenVar: abstract }
+          linksVars: [ awardUrl ]
+          recordFields:
+            source: nsf-awards
+            awardId: "{awardId}"
+            title: "{title}"
+            agency: "{agency}"
+            awardeeName: "{awardee}"
+            principalInvestigator: "{pi}"
+            fundsObligatedAmt: "{amount}"
+            date: "{date}"
+            startDate: "{startDate}"
+            expDate: "{expDate}"
+            program: "{program}"
+            location: "{location}"
+            abstract: "{abstract}"
+            url: "{awardUrl}"
+          pagination: { defaultTotal: 1, omitFalseTruncated: true }
+    - when: { nonEmptyArray: response.award }
+      extract:
+        guard:
+          rejectJsonError: true
+          rejectWhen:
+            - { field: response.serviceNotification, op: lenGte, num: 1 }
+        source: { kind: json }
+        emit:
+          titleTemplate: NSF Awards Search
+          sections:
+            - arrayPath: response.award
+              filter:
+                all:
+                  - { field: id, op: truthy }
+                  - { field: title, op: truthy }
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: idTitle
+              collectLinkVars: [ awardUrl ]
+              itemVars:
+                awardId: { paths: [ id ], sliceMax: 24, trim: true }
+                title: { paths: [ title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+                idTitle: { template: "{awardId}", whenVars: [ awardId, title ] }
+                agency: { paths: [ agency ], sliceMax: 32, trim: true }
+                awardee: { paths: [ awardeeName, awardee ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+                city: { paths: [ awardeeCity ], sliceMax: 64, trim: true }
+                state: { paths: [ awardeeStateCode ], sliceMax: 16, trim: true }
+                location: { template: "{city}, {state}", whenVars: [ city, state ] }
+                piName: { paths: [ pdPIName ], sliceMax: 100, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+                piFirst: { paths: [ piFirstName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+                piLast: { paths: [ piLastName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+                piParts: { template: "{piFirst} {piLast}", whenAnyVars: [ piFirst, piLast ], trim: true }
+                pi: { coalesceVars: [ piName, piParts ] }
+                amount:
+                  paths: [ fundsObligatedAmt, estimatedTotalAmt ]
+                  steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: ",", prefix: "$", onInvalid: empty } } ]
+                date:
+                  paths: [ date ]
+                  steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
+                startDate:
+                  paths: [ startDate ]
+                  steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
+                expDate:
+                  paths: [ expDate ]
+                  steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
+                program: { paths: [ fundProgramName ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+                abstract: { paths: [ abstractText ], sliceMax: 3500, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
+                awardUrl: { template: "https://www.nsf.gov/awardsearch/show-award?AWD_ID={awardId}", whenVars: [ awardId ] }
+                # Go's table writer does not bracket-escape cells; these copies opt out of DSL escaping.
+                titleCell: { coalesceVars: [ title ], markdownFormatted: true }
+                awardeeCell: { coalesceVars: [ awardee ], markdownFormatted: true }
+                piCell: { coalesceVars: [ pi ], markdownFormatted: true }
+              columns:
+                - { header: Award ID, template: "{awardId}" }
+                - { header: Title, template: "{titleCell}" }
+                - { header: Awardee, template: "{awardeeCell}" }
+                - { header: PI, template: "{piCell}" }
+                - { header: Amount, template: "{amount}" }
               recordFields:
                 source: nsf-awards
                 awardId: "{awardId}"
@@ -101,81 +164,17 @@ routes:
                 location: "{location}"
                 abstract: "{abstract}"
                 url: "{awardUrl}"
-              pagination: { defaultTotal: 1, omitFalseTruncated: true }
-        - when: { nonEmptyArray: response.award }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectWhen:
-                - { field: response.serviceNotification, op: lenGte, num: 1 }
-            source: { kind: json }
-            emit:
-              titleTemplate: NSF Awards Search
-              sections:
-                - arrayPath: response.award
-                  filter:
-                    all:
-                      - { field: id, op: truthy }
-                      - { field: title, op: truthy }
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: idTitle
-                  collectLinkVars: [ awardUrl ]
-                  itemVars:
-                    awardId: { paths: [ id ], sliceMax: 24, trim: true }
-                    title: { paths: [ title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    idTitle: { template: "{awardId}", whenVars: [ awardId, title ] }
-                    agency: { paths: [ agency ], sliceMax: 32, trim: true }
-                    awardee: { paths: [ awardeeName, awardee ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    city: { paths: [ awardeeCity ], sliceMax: 64, trim: true }
-                    state: { paths: [ awardeeStateCode ], sliceMax: 16, trim: true }
-                    location: { template: "{city}, {state}", whenVars: [ city, state ] }
-                    piName: { paths: [ pdPIName ], sliceMax: 100, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    piFirst: { paths: [ piFirstName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    piLast: { paths: [ piLastName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    piParts: { template: "{piFirst} {piLast}", whenAnyVars: [ piFirst, piLast ], trim: true }
-                    pi: { coalesceVars: [ piName, piParts ] }
-                    amount:
-                      paths: [ fundsObligatedAmt, estimatedTotalAmt ]
-                      steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: ",", prefix: "$", onInvalid: empty } } ]
-                    date:
-                      paths: [ date ]
-                      steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-                    startDate:
-                      paths: [ startDate ]
-                      steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-                    expDate:
-                      paths: [ expDate ]
-                      steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-                    program: { paths: [ fundProgramName ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    abstract: { paths: [ abstractText ], sliceMax: 3500, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    awardUrl: { template: "https://www.nsf.gov/awardsearch/show-award?AWD_ID={awardId}", whenVars: [ awardId ] }
-                    # Go's table writer does not bracket-escape cells; these copies opt out of DSL escaping.
-                    titleCell: { coalesceVars: [ title ], markdownFormatted: true }
-                    awardeeCell: { coalesceVars: [ awardee ], markdownFormatted: true }
-                    piCell: { coalesceVars: [ pi ], markdownFormatted: true }
-                  columns:
-                    - { header: Award ID, template: "{awardId}" }
-                    - { header: Title, template: "{titleCell}" }
-                    - { header: Awardee, template: "{awardeeCell}" }
-                    - { header: PI, template: "{piCell}" }
-                    - { header: Amount, template: "{amount}" }
-                  recordFields:
-                    source: nsf-awards
-                    awardId: "{awardId}"
-                    title: "{title}"
-                    agency: "{agency}"
-                    awardeeName: "{awardee}"
-                    principalInvestigator: "{pi}"
-                    fundsObligatedAmt: "{amount}"
-                    date: "{date}"
-                    startDate: "{startDate}"
-                    expDate: "{expDate}"
-                    program: "{program}"
-                    location: "{location}"
-                    abstract: "{abstract}"
-                    url: "{awardUrl}"
-              pagination: { totalFromCollection: true, omitFalseTruncated: true }
+          pagination: { totalFromCollection: true, omitFalseTruncated: true }
+routes:
+  - match:
+      hosts:
+        - api.nsf.gov
+      pathPrefix: /services/v1/awards
+    twin:
+      fetchUrl: "{requestUrl}"
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
   - match:
       hosts:
         - www.nsf.gov
@@ -197,159 +196,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # P3: a single award (len(response.award) == 1) renders as a detail page, otherwise a table;
-    # a non-empty serviceNotification array is an API error envelope (guard.rejectWhen lenGte).
-    dslV2:
-      variants:
-        - when:
-            condition: { field: response.award, op: lenEq, num: 1 }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectWhen:
-                - { field: response.serviceNotification, op: lenGte, num: 1 }
-              requireVars: [ awardId, title ]
-            source: { kind: json }
-            vars:
-              awardId: { paths: [ response.award.0.id ], sliceMax: 24, trim: true }
-              title: { paths: [ response.award.0.title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              agency: { paths: [ response.award.0.agency ], sliceMax: 32, trim: true }
-              awardee: { paths: [ response.award.0.awardeeName, response.award.0.awardee ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              city: { paths: [ response.award.0.awardeeCity ], sliceMax: 64, trim: true }
-              state: { paths: [ response.award.0.awardeeStateCode ], sliceMax: 16, trim: true }
-              location: { template: "{city}, {state}", whenVars: [ city, state ] }
-              piName: { paths: [ response.award.0.pdPIName ], sliceMax: 100, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              piFirst: { paths: [ response.award.0.piFirstName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              piLast: { paths: [ response.award.0.piLastName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              piParts: { template: "{piFirst} {piLast}", whenAnyVars: [ piFirst, piLast ], trim: true }
-              pi: { coalesceVars: [ piName, piParts ] }
-              amount:
-                paths: [ response.award.0.fundsObligatedAmt, response.award.0.estimatedTotalAmt ]
-                steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: ",", prefix: "$", onInvalid: empty } } ]
-              date:
-                paths: [ response.award.0.date ]
-                steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-              startDate:
-                paths: [ response.award.0.startDate ]
-                steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-              expDate:
-                paths: [ response.award.0.expDate ]
-                steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-              term: { template: "{startDate} to {expDate}", whenVars: [ startDate, expDate ] }
-              program: { paths: [ response.award.0.fundProgramName ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              abstract: { paths: [ response.award.0.abstractText ], sliceMax: 3500, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-              desc:
-                coalesceVars: [ abstract ]
-                steps: [ { op: truncate, maxChars: 260, ellipsis: "..." } ]
-              awardUrl: { template: "https://www.nsf.gov/awardsearch/show-award?AWD_ID={awardId}", whenVars: [ awardId ] }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: desc
-              authorVar: pi
-              publishedTimeVar: date
-              bullets:
-                - { label: NSF Award ID, template: "`{awardId}`" }
-                - { label: Principal Investigator, template: "{pi}", whenVar: pi }
-                - { label: Awardee, template: "{awardee}", whenVar: awardee }
-                - { label: Location, template: "{location}", whenVar: location }
-                - { label: Program, template: "{program}", whenVar: program }
-                - { label: Obligated Amount, template: "{amount}", whenVar: amount }
-                - { label: Award Date, template: "{date}", whenVar: date }
-                - { label: Term, template: "{term}", whenVar: term }
-                - { label: Start Date, template: "{startDate}", whenVar: startDate, unlessVar: expDate }
-              sections:
-                - { heading: Abstract, textVar: abstract, whenVar: abstract }
-              linksVars: [ awardUrl ]
-              recordFields:
-                source: nsf-awards
-                awardId: "{awardId}"
-                title: "{title}"
-                agency: "{agency}"
-                awardeeName: "{awardee}"
-                principalInvestigator: "{pi}"
-                fundsObligatedAmt: "{amount}"
-                date: "{date}"
-                startDate: "{startDate}"
-                expDate: "{expDate}"
-                program: "{program}"
-                location: "{location}"
-                abstract: "{abstract}"
-                url: "{awardUrl}"
-              pagination: { defaultTotal: 1, omitFalseTruncated: true }
-        - when: { nonEmptyArray: response.award }
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectWhen:
-                - { field: response.serviceNotification, op: lenGte, num: 1 }
-            source: { kind: json }
-            emit:
-              titleTemplate: NSF Awards Search
-              sections:
-                - arrayPath: response.award
-                  filter:
-                    all:
-                      - { field: id, op: truthy }
-                      - { field: title, op: truthy }
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: idTitle
-                  collectLinkVars: [ awardUrl ]
-                  itemVars:
-                    awardId: { paths: [ id ], sliceMax: 24, trim: true }
-                    title: { paths: [ title ], sliceMax: 280, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    idTitle: { template: "{awardId}", whenVars: [ awardId, title ] }
-                    agency: { paths: [ agency ], sliceMax: 32, trim: true }
-                    awardee: { paths: [ awardeeName, awardee ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    city: { paths: [ awardeeCity ], sliceMax: 64, trim: true }
-                    state: { paths: [ awardeeStateCode ], sliceMax: 16, trim: true }
-                    location: { template: "{city}, {state}", whenVars: [ city, state ] }
-                    piName: { paths: [ pdPIName ], sliceMax: 100, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    piFirst: { paths: [ piFirstName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    piLast: { paths: [ piLastName ], sliceMax: 50, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    piParts: { template: "{piFirst} {piLast}", whenAnyVars: [ piFirst, piLast ], trim: true }
-                    pi: { coalesceVars: [ piName, piParts ] }
-                    amount:
-                      paths: [ fundsObligatedAmt, estimatedTotalAmt ]
-                      steps: [ { op: formatNumber, number: { decimals: 0, thousandsSep: ",", prefix: "$", onInvalid: empty } } ]
-                    date:
-                      paths: [ date ]
-                      steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-                    startDate:
-                      paths: [ startDate ]
-                      steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-                    expDate:
-                      paths: [ expDate ]
-                      steps: [ { op: formatDate, date: { inputLayouts: [ "1/2/2006", "2006-01-02" ], output: isoDate, onInvalid: keep } } ]
-                    program: { paths: [ fundProgramName ], sliceMax: 140, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    abstract: { paths: [ abstractText ], sliceMax: 3500, trim: true, steps: [ { op: stripTags }, { op: trim } ] }
-                    awardUrl: { template: "https://www.nsf.gov/awardsearch/show-award?AWD_ID={awardId}", whenVars: [ awardId ] }
-                    # Go's table writer does not bracket-escape cells; these copies opt out of DSL escaping.
-                    titleCell: { coalesceVars: [ title ], markdownFormatted: true }
-                    awardeeCell: { coalesceVars: [ awardee ], markdownFormatted: true }
-                    piCell: { coalesceVars: [ pi ], markdownFormatted: true }
-                  columns:
-                    - { header: Award ID, template: "{awardId}" }
-                    - { header: Title, template: "{titleCell}" }
-                    - { header: Awardee, template: "{awardeeCell}" }
-                    - { header: PI, template: "{piCell}" }
-                    - { header: Amount, template: "{amount}" }
-                  recordFields:
-                    source: nsf-awards
-                    awardId: "{awardId}"
-                    title: "{title}"
-                    agency: "{agency}"
-                    awardeeName: "{awardee}"
-                    principalInvestigator: "{pi}"
-                    fundsObligatedAmt: "{amount}"
-                    date: "{date}"
-                    startDate: "{startDate}"
-                    expDate: "{expDate}"
-                    program: "{program}"
-                    location: "{location}"
-                    abstract: "{abstract}"
-                    url: "{awardUrl}"
-              pagination: { totalFromCollection: true, omitFalseTruncated: true }
 htmlRoutes:
   - id: nsf-awards
     match:

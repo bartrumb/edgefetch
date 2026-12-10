@@ -11,6 +11,450 @@ min_interval_ms: 1000
 exampleUrls:
   - https://api.datacite.org/dois/10.5281/zenodo.24485086
   - https://api.datacite.org/dois/10.24406/publica-2155
+dsl: 2
+dslV2:
+  variants:
+    - when:
+        hasPath: data.1
+      extract:
+        guard:
+          rejectJsonError: true
+          requireAnyFields:
+            - data
+        source:
+          kind: json
+        emit:
+          titleTemplate: DataCite DOIs
+          sections:
+            - arrayPath: data
+              limit: 25
+              requireItemVar: title
+              itemVars:
+                doi:
+                  paths:
+                    - attributes.doi
+                    - id
+                  steps:
+                    - op: trim
+                    - op: trimPrefix
+                      prefix: https://doi.org/
+                      ignoreCase: true
+                    - op: trimPrefix
+                      prefix: http://doi.org/
+                      ignoreCase: true
+                    - op: trimPrefix
+                      prefix: https://dx.doi.org/
+                      ignoreCase: true
+                    - op: trimPrefix
+                      prefix: http://dx.doi.org/
+                      ignoreCase: true
+                    - op: trimPrefix
+                      prefix: "doi:"
+                      ignoreCase: true
+                    - op: trim
+                    - op: when
+                      when:
+                        op: prefix
+                        value: "10."
+                rawTitle:
+                  paths:
+                    - attributes.titles.0.title
+                  trim: true
+                  sliceMax: 280
+                title:
+                  coalesceVars:
+                    - rawTitle
+                    - doi
+                publisher:
+                  paths:
+                    - attributes.publisher
+                  trim: true
+                  sliceMax: 140
+                pubYear:
+                  paths:
+                    - attributes.publicationYear
+                  trim: true
+                  sliceMax: 8
+                resType:
+                  paths:
+                    - attributes.types.resourceTypeGeneral
+                  trim: true
+                  sliceMax: 64
+                targetUrl:
+                  paths:
+                    - attributes.url
+                  trim: true
+                  requireHttps: true
+                doiUrl:
+                  template: https://doi.org/{doi}
+                  whenVars:
+                    - doi
+                commonsUrl:
+                  template: https://commons.datacite.org/doi.org/{doi}
+                  whenVars:
+                    - doi
+              columns:
+                - header: DOI
+                  template: "{doi}"
+                - header: Title
+                  template: "{title}"
+                - header: Publisher
+                  template: "{publisher}"
+                - header: Year
+                  template: "{pubYear}"
+                - header: Type
+                  template: "{resType}"
+              collectLinkVars:
+                - targetUrl
+                - doiUrl
+                - commonsUrl
+              recordFields:
+                source: datacite
+                doi: "{doi}"
+                title: "{title}"
+                publisher: "{publisher}"
+                publicationYear: "{pubYear}"
+                resourceType: "{resType}"
+                url: "{targetUrl}"
+          pagination:
+            totalPath: meta.total
+    - when:
+        nonEmptyArray: data
+      extract:
+        guard:
+          rejectJsonError: true
+          requireVars:
+            - title
+        source:
+          kind: json
+        vars:
+          doi:
+            paths:
+              - data.0.attributes.doi
+              - data.0.id
+            steps:
+              - op: trim
+              - op: trimPrefix
+                prefix: https://doi.org/
+                ignoreCase: true
+              - op: trimPrefix
+                prefix: http://doi.org/
+                ignoreCase: true
+              - op: trimPrefix
+                prefix: https://dx.doi.org/
+                ignoreCase: true
+              - op: trimPrefix
+                prefix: http://dx.doi.org/
+                ignoreCase: true
+              - op: trimPrefix
+                prefix: "doi:"
+                ignoreCase: true
+              - op: trim
+              - op: when
+                when:
+                  op: prefix
+                  value: "10."
+          rawTitle:
+            paths:
+              - data.0.attributes.titles.0.title
+            trim: true
+            sliceMax: 280
+          title:
+            coalesceVars:
+              - rawTitle
+              - doi
+          creatorsName:
+            paths:
+              - data.0.attributes.creators
+            subField: name
+            limit: 16
+            join: ", "
+            trim: true
+          creatorsGiven:
+            paths:
+              - data.0.attributes.creators
+            subFieldsJoin:
+              fields:
+                - givenName
+                - familyName
+              sep: " "
+              fallbackField: name
+            limit: 16
+            join: ", "
+            trim: true
+          creators:
+            paths:
+              - data.0.attributes.creators
+            subFieldsJoin:
+              fields:
+                - name
+              sep: " "
+            limit: 16
+            join: ", "
+            trim: true
+          publisher:
+            paths:
+              - data.0.attributes.publisher
+            trim: true
+            sliceMax: 140
+          pubYear:
+            paths:
+              - data.0.attributes.publicationYear
+            trim: true
+            sliceMax: 8
+          resType:
+            paths:
+              - data.0.attributes.types.resourceTypeGeneral
+            trim: true
+            sliceMax: 64
+          targetUrl:
+            paths:
+              - data.0.attributes.url
+            trim: true
+            requireHttps: true
+          desc:
+            paths:
+              - data.0.attributes.descriptions.0.description
+            format: strip_tags
+            trim: true
+            sliceMax: 3500
+          descShort:
+            template: "{desc}"
+            whenVars:
+              - desc
+            steps:
+              - op: truncate
+                maxChars: 260
+                ellipsis: ...
+          authorShort:
+            paths:
+              - data.0.attributes.creators
+            subFieldsJoin:
+              fields:
+                - givenName
+                - familyName
+              sep: " "
+              fallbackField: name
+            limit: 4
+            join: ", "
+            trim: true
+          doiUrl:
+            template: https://doi.org/{doi}
+            whenVars:
+              - doi
+          commonsUrl:
+            template: https://commons.datacite.org/doi.org/{doi}
+            whenVars:
+              - doi
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: descShort
+          authorVar: authorShort
+          publishedTimeVar: pubYear
+          bullets:
+            - label: DOI
+              template: "`{doi}`"
+              whenVar: doi
+            - label: Creators
+              template: "{creatorsGiven}"
+              whenVar: creatorsGiven
+            - label: Publisher
+              template: "{publisher}"
+              whenVar: publisher
+            - label: Publication Year
+              template: "{pubYear}"
+              whenVar: pubYear
+            - label: Resource Type
+              template: "{resType}"
+              whenVar: resType
+            - label: Landing URL
+              template: "{targetUrl}"
+              whenVar: targetUrl
+          sections:
+            - heading: Description
+              textVar: desc
+              whenVar: desc
+          linksVars:
+            - targetUrl
+            - doiUrl
+            - commonsUrl
+          recordFields:
+            source: datacite
+            doi: "{doi}"
+            title: "{title}"
+            creators: "{creatorsGiven}"
+            publisher: "{publisher}"
+            publicationYear: "{pubYear}"
+            resourceType: "{resType}"
+            url: "{targetUrl}"
+            description: "{desc}"
+  guard:
+    rejectJsonError: true
+    requireVars:
+      - title
+  source:
+    kind: json
+  vars:
+    doi:
+      paths:
+        - data.attributes.doi
+        - data.id
+      steps:
+        - op: trim
+        - op: trimPrefix
+          prefix: https://doi.org/
+          ignoreCase: true
+        - op: trimPrefix
+          prefix: http://doi.org/
+          ignoreCase: true
+        - op: trimPrefix
+          prefix: https://dx.doi.org/
+          ignoreCase: true
+        - op: trimPrefix
+          prefix: http://dx.doi.org/
+          ignoreCase: true
+        - op: trimPrefix
+          prefix: "doi:"
+          ignoreCase: true
+        - op: trim
+        - op: when
+          when:
+            op: prefix
+            value: "10."
+    rawTitle:
+      paths:
+        - data.attributes.titles.0.title
+      trim: true
+      sliceMax: 280
+    title:
+      coalesceVars:
+        - rawTitle
+        - doi
+    creatorsName:
+      paths:
+        - data.attributes.creators
+      subField: name
+      limit: 16
+      join: ", "
+      trim: true
+    creatorsGiven:
+      paths:
+        - data.attributes.creators
+      subFieldsJoin:
+        fields:
+          - givenName
+          - familyName
+        sep: " "
+        fallbackField: name
+      limit: 16
+      join: ", "
+      trim: true
+    creators:
+      paths:
+        - data.attributes.creators
+      subFieldsJoin:
+        fields:
+          - name
+        sep: " "
+      limit: 16
+      join: ", "
+      trim: true
+    publisher:
+      paths:
+        - data.attributes.publisher
+      trim: true
+      sliceMax: 140
+    pubYear:
+      paths:
+        - data.attributes.publicationYear
+      trim: true
+      sliceMax: 8
+    resType:
+      paths:
+        - data.attributes.types.resourceTypeGeneral
+      trim: true
+      sliceMax: 64
+    targetUrl:
+      paths:
+        - data.attributes.url
+      trim: true
+      requireHttps: true
+    desc:
+      paths:
+        - data.attributes.descriptions.0.description
+      format: strip_tags
+      trim: true
+      sliceMax: 3500
+    descShort:
+      template: "{desc}"
+      whenVars:
+        - desc
+      steps:
+        - op: truncate
+          maxChars: 260
+          ellipsis: ...
+    authorShort:
+      paths:
+        - data.attributes.creators
+      subFieldsJoin:
+        fields:
+          - givenName
+          - familyName
+        sep: " "
+        fallbackField: name
+      limit: 4
+      join: ", "
+      trim: true
+    doiUrl:
+      template: https://doi.org/{doi}
+      whenVars:
+        - doi
+    commonsUrl:
+      template: https://commons.datacite.org/doi.org/{doi}
+      whenVars:
+        - doi
+  emit:
+    titleTemplate: "{title}"
+    descriptionVar: descShort
+    authorVar: authorShort
+    publishedTimeVar: pubYear
+    bullets:
+      - label: DOI
+        template: "`{doi}`"
+        whenVar: doi
+      - label: Creators
+        template: "{creatorsGiven}"
+        whenVar: creatorsGiven
+      - label: Publisher
+        template: "{publisher}"
+        whenVar: publisher
+      - label: Publication Year
+        template: "{pubYear}"
+        whenVar: pubYear
+      - label: Resource Type
+        template: "{resType}"
+        whenVar: resType
+      - label: Landing URL
+        template: "{targetUrl}"
+        whenVar: targetUrl
+    sections:
+      - heading: Description
+        textVar: desc
+        whenVar: desc
+    linksVars:
+      - targetUrl
+      - doiUrl
+      - commonsUrl
+    recordFields:
+      source: datacite
+      doi: "{doi}"
+      title: "{title}"
+      creators: "{creatorsGiven}"
+      publisher: "{publisher}"
+      publicationYear: "{pubYear}"
+      resourceType: "{resType}"
+      url: "{targetUrl}"
+      description: "{desc}"
 routes:
   - match:
       hosts:
@@ -31,449 +475,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    dslV2:
-      variants:
-        - when:
-            hasPath: data.1
-          extract:
-            guard:
-              rejectJsonError: true
-              requireAnyFields:
-                - data
-            source:
-              kind: json
-            emit:
-              titleTemplate: DataCite DOIs
-              sections:
-                - arrayPath: data
-                  limit: 25
-                  requireItemVar: title
-                  itemVars:
-                    doi:
-                      paths:
-                        - attributes.doi
-                        - id
-                      steps:
-                        - op: trim
-                        - op: trimPrefix
-                          prefix: https://doi.org/
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: http://doi.org/
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: https://dx.doi.org/
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: http://dx.doi.org/
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: "doi:"
-                          ignoreCase: true
-                        - op: trim
-                        - op: when
-                          when:
-                            op: prefix
-                            value: "10."
-                    rawTitle:
-                      paths:
-                        - attributes.titles.0.title
-                      trim: true
-                      sliceMax: 280
-                    title:
-                      coalesceVars:
-                        - rawTitle
-                        - doi
-                    publisher:
-                      paths:
-                        - attributes.publisher
-                      trim: true
-                      sliceMax: 140
-                    pubYear:
-                      paths:
-                        - attributes.publicationYear
-                      trim: true
-                      sliceMax: 8
-                    resType:
-                      paths:
-                        - attributes.types.resourceTypeGeneral
-                      trim: true
-                      sliceMax: 64
-                    targetUrl:
-                      paths:
-                        - attributes.url
-                      trim: true
-                      requireHttps: true
-                    doiUrl:
-                      template: https://doi.org/{doi}
-                      whenVars:
-                        - doi
-                    commonsUrl:
-                      template: https://commons.datacite.org/doi.org/{doi}
-                      whenVars:
-                        - doi
-                  columns:
-                    - header: DOI
-                      template: "{doi}"
-                    - header: Title
-                      template: "{title}"
-                    - header: Publisher
-                      template: "{publisher}"
-                    - header: Year
-                      template: "{pubYear}"
-                    - header: Type
-                      template: "{resType}"
-                  collectLinkVars:
-                    - targetUrl
-                    - doiUrl
-                    - commonsUrl
-                  recordFields:
-                    source: datacite
-                    doi: "{doi}"
-                    title: "{title}"
-                    publisher: "{publisher}"
-                    publicationYear: "{pubYear}"
-                    resourceType: "{resType}"
-                    url: "{targetUrl}"
-              pagination:
-                totalPath: meta.total
-        - when:
-            nonEmptyArray: data
-          extract:
-            guard:
-              rejectJsonError: true
-              requireVars:
-                - title
-            source:
-              kind: json
-            vars:
-              doi:
-                paths:
-                  - data.0.attributes.doi
-                  - data.0.id
-                steps:
-                  - op: trim
-                  - op: trimPrefix
-                    prefix: https://doi.org/
-                    ignoreCase: true
-                  - op: trimPrefix
-                    prefix: http://doi.org/
-                    ignoreCase: true
-                  - op: trimPrefix
-                    prefix: https://dx.doi.org/
-                    ignoreCase: true
-                  - op: trimPrefix
-                    prefix: http://dx.doi.org/
-                    ignoreCase: true
-                  - op: trimPrefix
-                    prefix: "doi:"
-                    ignoreCase: true
-                  - op: trim
-                  - op: when
-                    when:
-                      op: prefix
-                      value: "10."
-              rawTitle:
-                paths:
-                  - data.0.attributes.titles.0.title
-                trim: true
-                sliceMax: 280
-              title:
-                coalesceVars:
-                  - rawTitle
-                  - doi
-              creatorsName:
-                paths:
-                  - data.0.attributes.creators
-                subField: name
-                limit: 16
-                join: ", "
-                trim: true
-              creatorsGiven:
-                paths:
-                  - data.0.attributes.creators
-                subFieldsJoin:
-                  fields:
-                    - givenName
-                    - familyName
-                  sep: " "
-                  fallbackField: name
-                limit: 16
-                join: ", "
-                trim: true
-              creators:
-                paths:
-                  - data.0.attributes.creators
-                subFieldsJoin:
-                  fields:
-                    - name
-                  sep: " "
-                limit: 16
-                join: ", "
-                trim: true
-              publisher:
-                paths:
-                  - data.0.attributes.publisher
-                trim: true
-                sliceMax: 140
-              pubYear:
-                paths:
-                  - data.0.attributes.publicationYear
-                trim: true
-                sliceMax: 8
-              resType:
-                paths:
-                  - data.0.attributes.types.resourceTypeGeneral
-                trim: true
-                sliceMax: 64
-              targetUrl:
-                paths:
-                  - data.0.attributes.url
-                trim: true
-                requireHttps: true
-              desc:
-                paths:
-                  - data.0.attributes.descriptions.0.description
-                format: strip_tags
-                trim: true
-                sliceMax: 3500
-              descShort:
-                template: "{desc}"
-                whenVars:
-                  - desc
-                steps:
-                  - op: truncate
-                    maxChars: 260
-                    ellipsis: ...
-              authorShort:
-                paths:
-                  - data.0.attributes.creators
-                subFieldsJoin:
-                  fields:
-                    - givenName
-                    - familyName
-                  sep: " "
-                  fallbackField: name
-                limit: 4
-                join: ", "
-                trim: true
-              doiUrl:
-                template: https://doi.org/{doi}
-                whenVars:
-                  - doi
-              commonsUrl:
-                template: https://commons.datacite.org/doi.org/{doi}
-                whenVars:
-                  - doi
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: descShort
-              authorVar: authorShort
-              publishedTimeVar: pubYear
-              bullets:
-                - label: DOI
-                  template: "`{doi}`"
-                  whenVar: doi
-                - label: Creators
-                  template: "{creatorsGiven}"
-                  whenVar: creatorsGiven
-                - label: Publisher
-                  template: "{publisher}"
-                  whenVar: publisher
-                - label: Publication Year
-                  template: "{pubYear}"
-                  whenVar: pubYear
-                - label: Resource Type
-                  template: "{resType}"
-                  whenVar: resType
-                - label: Landing URL
-                  template: "{targetUrl}"
-                  whenVar: targetUrl
-              sections:
-                - heading: Description
-                  textVar: desc
-                  whenVar: desc
-              linksVars:
-                - targetUrl
-                - doiUrl
-                - commonsUrl
-              recordFields:
-                source: datacite
-                doi: "{doi}"
-                title: "{title}"
-                creators: "{creatorsGiven}"
-                publisher: "{publisher}"
-                publicationYear: "{pubYear}"
-                resourceType: "{resType}"
-                url: "{targetUrl}"
-                description: "{desc}"
-      guard:
-        rejectJsonError: true
-        requireVars:
-          - title
-      source:
-        kind: json
-      vars:
-        doi:
-          paths:
-            - data.attributes.doi
-            - data.id
-          steps:
-            - op: trim
-            - op: trimPrefix
-              prefix: https://doi.org/
-              ignoreCase: true
-            - op: trimPrefix
-              prefix: http://doi.org/
-              ignoreCase: true
-            - op: trimPrefix
-              prefix: https://dx.doi.org/
-              ignoreCase: true
-            - op: trimPrefix
-              prefix: http://dx.doi.org/
-              ignoreCase: true
-            - op: trimPrefix
-              prefix: "doi:"
-              ignoreCase: true
-            - op: trim
-            - op: when
-              when:
-                op: prefix
-                value: "10."
-        rawTitle:
-          paths:
-            - data.attributes.titles.0.title
-          trim: true
-          sliceMax: 280
-        title:
-          coalesceVars:
-            - rawTitle
-            - doi
-        creatorsName:
-          paths:
-            - data.attributes.creators
-          subField: name
-          limit: 16
-          join: ", "
-          trim: true
-        creatorsGiven:
-          paths:
-            - data.attributes.creators
-          subFieldsJoin:
-            fields:
-              - givenName
-              - familyName
-            sep: " "
-            fallbackField: name
-          limit: 16
-          join: ", "
-          trim: true
-        creators:
-          paths:
-            - data.attributes.creators
-          subFieldsJoin:
-            fields:
-              - name
-            sep: " "
-          limit: 16
-          join: ", "
-          trim: true
-        publisher:
-          paths:
-            - data.attributes.publisher
-          trim: true
-          sliceMax: 140
-        pubYear:
-          paths:
-            - data.attributes.publicationYear
-          trim: true
-          sliceMax: 8
-        resType:
-          paths:
-            - data.attributes.types.resourceTypeGeneral
-          trim: true
-          sliceMax: 64
-        targetUrl:
-          paths:
-            - data.attributes.url
-          trim: true
-          requireHttps: true
-        desc:
-          paths:
-            - data.attributes.descriptions.0.description
-          format: strip_tags
-          trim: true
-          sliceMax: 3500
-        descShort:
-          template: "{desc}"
-          whenVars:
-            - desc
-          steps:
-            - op: truncate
-              maxChars: 260
-              ellipsis: ...
-        authorShort:
-          paths:
-            - data.attributes.creators
-          subFieldsJoin:
-            fields:
-              - givenName
-              - familyName
-            sep: " "
-            fallbackField: name
-          limit: 4
-          join: ", "
-          trim: true
-        doiUrl:
-          template: https://doi.org/{doi}
-          whenVars:
-            - doi
-        commonsUrl:
-          template: https://commons.datacite.org/doi.org/{doi}
-          whenVars:
-            - doi
-      emit:
-        titleTemplate: "{title}"
-        descriptionVar: descShort
-        authorVar: authorShort
-        publishedTimeVar: pubYear
-        bullets:
-          - label: DOI
-            template: "`{doi}`"
-            whenVar: doi
-          - label: Creators
-            template: "{creatorsGiven}"
-            whenVar: creatorsGiven
-          - label: Publisher
-            template: "{publisher}"
-            whenVar: publisher
-          - label: Publication Year
-            template: "{pubYear}"
-            whenVar: pubYear
-          - label: Resource Type
-            template: "{resType}"
-            whenVar: resType
-          - label: Landing URL
-            template: "{targetUrl}"
-            whenVar: targetUrl
-        sections:
-          - heading: Description
-            textVar: desc
-            whenVar: desc
-        linksVars:
-          - targetUrl
-          - doiUrl
-          - commonsUrl
-        recordFields:
-          source: datacite
-          doi: "{doi}"
-          title: "{title}"
-          creators: "{creatorsGiven}"
-          publisher: "{publisher}"
-          publicationYear: "{pubYear}"
-          resourceType: "{resType}"
-          url: "{targetUrl}"
-          description: "{desc}"
   - match:
       hosts:
         - commons.datacite.org
@@ -491,449 +492,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    dslV2:
-      variants:
-        - when:
-            hasPath: data.1
-          extract:
-            guard:
-              rejectJsonError: true
-              requireAnyFields:
-                - data
-            source:
-              kind: json
-            emit:
-              titleTemplate: DataCite DOIs
-              sections:
-                - arrayPath: data
-                  limit: 25
-                  requireItemVar: title
-                  itemVars:
-                    doi:
-                      paths:
-                        - attributes.doi
-                        - id
-                      steps:
-                        - op: trim
-                        - op: trimPrefix
-                          prefix: https://doi.org/
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: http://doi.org/
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: https://dx.doi.org/
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: http://dx.doi.org/
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: "doi:"
-                          ignoreCase: true
-                        - op: trim
-                        - op: when
-                          when:
-                            op: prefix
-                            value: "10."
-                    rawTitle:
-                      paths:
-                        - attributes.titles.0.title
-                      trim: true
-                      sliceMax: 280
-                    title:
-                      coalesceVars:
-                        - rawTitle
-                        - doi
-                    publisher:
-                      paths:
-                        - attributes.publisher
-                      trim: true
-                      sliceMax: 140
-                    pubYear:
-                      paths:
-                        - attributes.publicationYear
-                      trim: true
-                      sliceMax: 8
-                    resType:
-                      paths:
-                        - attributes.types.resourceTypeGeneral
-                      trim: true
-                      sliceMax: 64
-                    targetUrl:
-                      paths:
-                        - attributes.url
-                      trim: true
-                      requireHttps: true
-                    doiUrl:
-                      template: https://doi.org/{doi}
-                      whenVars:
-                        - doi
-                    commonsUrl:
-                      template: https://commons.datacite.org/doi.org/{doi}
-                      whenVars:
-                        - doi
-                  columns:
-                    - header: DOI
-                      template: "{doi}"
-                    - header: Title
-                      template: "{title}"
-                    - header: Publisher
-                      template: "{publisher}"
-                    - header: Year
-                      template: "{pubYear}"
-                    - header: Type
-                      template: "{resType}"
-                  collectLinkVars:
-                    - targetUrl
-                    - doiUrl
-                    - commonsUrl
-                  recordFields:
-                    source: datacite
-                    doi: "{doi}"
-                    title: "{title}"
-                    publisher: "{publisher}"
-                    publicationYear: "{pubYear}"
-                    resourceType: "{resType}"
-                    url: "{targetUrl}"
-              pagination:
-                totalPath: meta.total
-        - when:
-            nonEmptyArray: data
-          extract:
-            guard:
-              rejectJsonError: true
-              requireVars:
-                - title
-            source:
-              kind: json
-            vars:
-              doi:
-                paths:
-                  - data.0.attributes.doi
-                  - data.0.id
-                steps:
-                  - op: trim
-                  - op: trimPrefix
-                    prefix: https://doi.org/
-                    ignoreCase: true
-                  - op: trimPrefix
-                    prefix: http://doi.org/
-                    ignoreCase: true
-                  - op: trimPrefix
-                    prefix: https://dx.doi.org/
-                    ignoreCase: true
-                  - op: trimPrefix
-                    prefix: http://dx.doi.org/
-                    ignoreCase: true
-                  - op: trimPrefix
-                    prefix: "doi:"
-                    ignoreCase: true
-                  - op: trim
-                  - op: when
-                    when:
-                      op: prefix
-                      value: "10."
-              rawTitle:
-                paths:
-                  - data.0.attributes.titles.0.title
-                trim: true
-                sliceMax: 280
-              title:
-                coalesceVars:
-                  - rawTitle
-                  - doi
-              creatorsName:
-                paths:
-                  - data.0.attributes.creators
-                subField: name
-                limit: 16
-                join: ", "
-                trim: true
-              creatorsGiven:
-                paths:
-                  - data.0.attributes.creators
-                subFieldsJoin:
-                  fields:
-                    - givenName
-                    - familyName
-                  sep: " "
-                  fallbackField: name
-                limit: 16
-                join: ", "
-                trim: true
-              creators:
-                paths:
-                  - data.0.attributes.creators
-                subFieldsJoin:
-                  fields:
-                    - name
-                  sep: " "
-                limit: 16
-                join: ", "
-                trim: true
-              publisher:
-                paths:
-                  - data.0.attributes.publisher
-                trim: true
-                sliceMax: 140
-              pubYear:
-                paths:
-                  - data.0.attributes.publicationYear
-                trim: true
-                sliceMax: 8
-              resType:
-                paths:
-                  - data.0.attributes.types.resourceTypeGeneral
-                trim: true
-                sliceMax: 64
-              targetUrl:
-                paths:
-                  - data.0.attributes.url
-                trim: true
-                requireHttps: true
-              desc:
-                paths:
-                  - data.0.attributes.descriptions.0.description
-                format: strip_tags
-                trim: true
-                sliceMax: 3500
-              descShort:
-                template: "{desc}"
-                whenVars:
-                  - desc
-                steps:
-                  - op: truncate
-                    maxChars: 260
-                    ellipsis: ...
-              authorShort:
-                paths:
-                  - data.0.attributes.creators
-                subFieldsJoin:
-                  fields:
-                    - givenName
-                    - familyName
-                  sep: " "
-                  fallbackField: name
-                limit: 4
-                join: ", "
-                trim: true
-              doiUrl:
-                template: https://doi.org/{doi}
-                whenVars:
-                  - doi
-              commonsUrl:
-                template: https://commons.datacite.org/doi.org/{doi}
-                whenVars:
-                  - doi
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: descShort
-              authorVar: authorShort
-              publishedTimeVar: pubYear
-              bullets:
-                - label: DOI
-                  template: "`{doi}`"
-                  whenVar: doi
-                - label: Creators
-                  template: "{creatorsGiven}"
-                  whenVar: creatorsGiven
-                - label: Publisher
-                  template: "{publisher}"
-                  whenVar: publisher
-                - label: Publication Year
-                  template: "{pubYear}"
-                  whenVar: pubYear
-                - label: Resource Type
-                  template: "{resType}"
-                  whenVar: resType
-                - label: Landing URL
-                  template: "{targetUrl}"
-                  whenVar: targetUrl
-              sections:
-                - heading: Description
-                  textVar: desc
-                  whenVar: desc
-              linksVars:
-                - targetUrl
-                - doiUrl
-                - commonsUrl
-              recordFields:
-                source: datacite
-                doi: "{doi}"
-                title: "{title}"
-                creators: "{creatorsGiven}"
-                publisher: "{publisher}"
-                publicationYear: "{pubYear}"
-                resourceType: "{resType}"
-                url: "{targetUrl}"
-                description: "{desc}"
-      guard:
-        rejectJsonError: true
-        requireVars:
-          - title
-      source:
-        kind: json
-      vars:
-        doi:
-          paths:
-            - data.attributes.doi
-            - data.id
-          steps:
-            - op: trim
-            - op: trimPrefix
-              prefix: https://doi.org/
-              ignoreCase: true
-            - op: trimPrefix
-              prefix: http://doi.org/
-              ignoreCase: true
-            - op: trimPrefix
-              prefix: https://dx.doi.org/
-              ignoreCase: true
-            - op: trimPrefix
-              prefix: http://dx.doi.org/
-              ignoreCase: true
-            - op: trimPrefix
-              prefix: "doi:"
-              ignoreCase: true
-            - op: trim
-            - op: when
-              when:
-                op: prefix
-                value: "10."
-        rawTitle:
-          paths:
-            - data.attributes.titles.0.title
-          trim: true
-          sliceMax: 280
-        title:
-          coalesceVars:
-            - rawTitle
-            - doi
-        creatorsName:
-          paths:
-            - data.attributes.creators
-          subField: name
-          limit: 16
-          join: ", "
-          trim: true
-        creatorsGiven:
-          paths:
-            - data.attributes.creators
-          subFieldsJoin:
-            fields:
-              - givenName
-              - familyName
-            sep: " "
-            fallbackField: name
-          limit: 16
-          join: ", "
-          trim: true
-        creators:
-          paths:
-            - data.attributes.creators
-          subFieldsJoin:
-            fields:
-              - name
-            sep: " "
-          limit: 16
-          join: ", "
-          trim: true
-        publisher:
-          paths:
-            - data.attributes.publisher
-          trim: true
-          sliceMax: 140
-        pubYear:
-          paths:
-            - data.attributes.publicationYear
-          trim: true
-          sliceMax: 8
-        resType:
-          paths:
-            - data.attributes.types.resourceTypeGeneral
-          trim: true
-          sliceMax: 64
-        targetUrl:
-          paths:
-            - data.attributes.url
-          trim: true
-          requireHttps: true
-        desc:
-          paths:
-            - data.attributes.descriptions.0.description
-          format: strip_tags
-          trim: true
-          sliceMax: 3500
-        descShort:
-          template: "{desc}"
-          whenVars:
-            - desc
-          steps:
-            - op: truncate
-              maxChars: 260
-              ellipsis: ...
-        authorShort:
-          paths:
-            - data.attributes.creators
-          subFieldsJoin:
-            fields:
-              - givenName
-              - familyName
-            sep: " "
-            fallbackField: name
-          limit: 4
-          join: ", "
-          trim: true
-        doiUrl:
-          template: https://doi.org/{doi}
-          whenVars:
-            - doi
-        commonsUrl:
-          template: https://commons.datacite.org/doi.org/{doi}
-          whenVars:
-            - doi
-      emit:
-        titleTemplate: "{title}"
-        descriptionVar: descShort
-        authorVar: authorShort
-        publishedTimeVar: pubYear
-        bullets:
-          - label: DOI
-            template: "`{doi}`"
-            whenVar: doi
-          - label: Creators
-            template: "{creatorsGiven}"
-            whenVar: creatorsGiven
-          - label: Publisher
-            template: "{publisher}"
-            whenVar: publisher
-          - label: Publication Year
-            template: "{pubYear}"
-            whenVar: pubYear
-          - label: Resource Type
-            template: "{resType}"
-            whenVar: resType
-          - label: Landing URL
-            template: "{targetUrl}"
-            whenVar: targetUrl
-        sections:
-          - heading: Description
-            textVar: desc
-            whenVar: desc
-        linksVars:
-          - targetUrl
-          - doiUrl
-          - commonsUrl
-        recordFields:
-          source: datacite
-          doi: "{doi}"
-          title: "{title}"
-          creators: "{creatorsGiven}"
-          publisher: "{publisher}"
-          publicationYear: "{pubYear}"
-          resourceType: "{resType}"
-          url: "{targetUrl}"
-          description: "{desc}"
 htmlRoutes:
   - id: datacite
     match:
@@ -942,4 +500,3 @@ htmlRoutes:
       exactSegments: false
     uses: legacy/datacite_html
     justification: Twin-primary adapter (fixtures exercise JSON API twin); HTML fallback (legacy/datacite_html) lacks a dedicated HTML fixture.
-dsl: 2

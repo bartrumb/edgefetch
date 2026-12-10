@@ -3,7 +3,6 @@ package extract
 import (
 	"net/url"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -12,8 +11,6 @@ import (
 
 const (
 	wave2aMaxJSONBytes       = 4 * 1024 * 1024
-	aemMaxWalkDepth          = 24
-	aemMaxWalkNodes          = 500
 	maxWave2aExtractRecords  = 25
 	wave2aCompactRecordChars = 400
 )
@@ -200,7 +197,8 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 		// DSL v2 batch 28: the three vanilla-forums twin routes share one pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("vanilla-forums", rawBytes, origURL)
 	case "aem_model":
-		return formatAEMModelJSON(parsed, origURL, nil)
+		// DSL v2 batch 39: developer/aem twin routes and platform twin (`json:aem_model`) share one pure-data dslV2 spec (`collections.treeWalk`).
+		return formatAdapterDSLV2CompanionJSON("aem", rawBytes, origURL)
 	case "arc_xp_ans":
 		// DSL v2 batch 29: the arc-xp twin route, platform twin (`json:arc_xp_ans`), and `arc_xp_html` inline bridge share one pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("arc-xp", rawBytes, origURL)
@@ -273,7 +271,7 @@ func FormatWave2aJSONPublic(mode string, rawBytes []byte, origURL string, htmlTo
 	}
 	switch mode {
 	case "aem_model":
-		return formatAEMModelJSON(parsed, origURL, htmlToMD)
+		return formatAdapterDSLV2CompanionJSON("aem", rawBytes, origURL)
 	default:
 		return formatWave2aJSONMode(mode, rawBytes, nil, origURL)
 	}
@@ -372,6 +370,18 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 // FormatWave2aCommerceMode / FormatWave2bCommerceMode / FormatBigCommerceXMLSitemap directly share the single
 // manifest dslV2 source of truth.
 func FormatAdapterDSLV2Twin(adapterID, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+	return FormatAdapterDSLV2TwinWithFetchURL(adapterID, rawBody, origURL, "")
+}
+
+// FormatAdapterDSLV2TwinWithFetchURL runs a registered adapter's pure-data `dslV2` twin spec against rawBody,
+// origURL, and an explicit twin fetchURL (bound to `{twinFetchUrl}` when non-empty, defaulting to the resolved twin's FetchURL).
+func FormatAdapterDSLV2TwinWithFetchURL(adapterID, rawBody, origURL, fetchURL string) (*DeclarativeFormattedDoc, bool) {
+	return FormatAdapterDSLV2TwinWithFetchURLAndParams(adapterID, rawBody, origURL, fetchURL, nil)
+}
+
+// FormatAdapterDSLV2TwinWithFetchURLAndParams is FormatAdapterDSLV2TwinWithFetchURL with optional caller-supplied template parameters
+// (such as an explicit storefront `{currency}` override on Shopify catalog feeds).
+func FormatAdapterDSLV2TwinWithFetchURLAndParams(adapterID, rawBody, origURL, fetchURL string, extraParams map[string]string) (*DeclarativeFormattedDoc, bool) {
 	reg := loadRegistry()
 	if reg == nil || reg.byID == nil {
 		return nil, false
@@ -380,23 +390,51 @@ func FormatAdapterDSLV2Twin(adapterID, rawBody, origURL string) (*DeclarativeFor
 	if m == nil {
 		return nil, false
 	}
+	mergeParams := func(base map[string]string) map[string]string {
+		if len(extraParams) == 0 {
+			return base
+		}
+		out := make(map[string]string, len(base)+len(extraParams))
+		for k, v := range base {
+			out[k] = v
+		}
+		for k, v := range extraParams {
+			if v != "" {
+				out[k] = v
+			}
+		}
+		return out
+	}
 	var params map[string]string
+	effFetch := fetchURL
 	if origURL != "" {
 		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == adapterID {
+			if effFetch == "" {
+				effFetch = tm.FetchURL
+			}
+			merged := mergeParams(tm.params)
 			if spec := tm.route.DSLV2.Spec(); spec != nil {
-				return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, tm.params)
+				return formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, merged)
 			}
 			if tm.route.Uses == "" {
 				if spec := m.DSLV2.Spec(); spec != nil {
-					return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, tm.params)
+					return formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, merged)
 				}
 			}
-			params = tm.params
+			params = merged
+		}
+	}
+	if params == nil && len(extraParams) > 0 {
+		params = mergeParams(nil)
+	}
+	if spec := m.DSLV2.Spec(); spec != nil {
+		if doc, ok := formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, params); ok && doc != nil {
+			return doc, true
 		}
 	}
 	for i := range m.Routes {
 		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
-			if doc, ok := formatDSLV2TwinRouteGo(*spec, rawBody, origURL, params); ok && doc != nil {
+			if doc, ok := formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, params); ok && doc != nil {
 				return doc, true
 			}
 		}
@@ -508,164 +546,6 @@ func formatAdapterDSLV2CompanionText(adapterID, pathEquals, rawBody, origURL str
 		return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, nil)
 	}
 	return nil, false
-}
-
-func hasAEMSlingMarkers(obj map[string]any) bool {
-	if obj == nil {
-		return false
-	}
-	for _, k := range []string{":type", ":items", ":itemsOrder", "jcr:primaryType", "jcr:content", "cq:template", "sling:resourceType"} {
-		if _, ok := obj[k]; ok {
-			return true
-		}
-	}
-	return false
-}
-
-func formatAEMModelJSON(parsed any, origURL string, htmlToMD func(frag, base string) (string, []string)) (*DeclarativeFormattedDoc, bool) {
-	obj, ok := parsed.(map[string]any)
-	if !ok || !hasAEMSlingMarkers(obj) {
-		return nil, false
-	}
-	target := obj
-	if jc, okJC := obj["jcr:content"].(map[string]any); okJC {
-		target = jc
-	}
-
-	title := firstNonEmptyWave2a(
-		wave2aPlain(target["title"], 350),
-		wave2aPlain(target["jcr:title"], 350),
-		wave2aPlain(target["pageTitle"], 350),
-		wave2aPlain(obj["title"], 350),
-		wave2aPlain(obj["jcr:title"], 350),
-	)
-	desc := firstNonEmptyWave2a(
-		wave2aPlain(target["description"], 600),
-		wave2aPlain(target["jcr:description"], 600),
-	)
-	pubTime := firstNonEmptyWave2a(
-		normalizeISODateWave2a(jsonScalarToString(target["cq:lastModified"])),
-		normalizeISODateWave2a(jsonScalarToString(target["jcr:created"])),
-	)
-
-	var bodyParts []string
-	var recs []map[string]any
-	var links []string
-	nodesVisited := 0
-	totalComponents := 0
-
-	var walkSling func(node map[string]any, depth int)
-	walkSling = func(node map[string]any, depth int) {
-		if node == nil || depth > aemMaxWalkDepth || nodesVisited >= aemMaxWalkNodes {
-			return
-		}
-		nodesVisited++
-		resType := firstNonEmptyWave2a(wave2aPlain(node[":type"], 160), wave2aPlain(node["sling:resourceType"], 160))
-		heading := firstNonEmptyWave2a(wave2aPlain(node["heading"], 240), wave2aPlain(node["jcr:title"], 240))
-		if depth > 0 && heading != "" && heading != title {
-			bodyParts = append(bodyParts, "## "+escapeDeclMarkdownBrackets(heading))
-		}
-		if txt := jsonScalarToString(node["text"]); strings.TrimSpace(txt) != "" {
-			if isRich, okRich := node["isRichText"].(bool); (okRich && isRich) || strings.Contains(txt, "<") {
-				mdFrag, lks := wave2aHTMLToMD(txt, origURL, htmlToMD)
-				if mdFrag != "" {
-					bodyParts = append(bodyParts, mdFrag)
-				}
-				links = append(links, lks...)
-			} else {
-				cleanTxt := SanitizeSchemaPlainField(txt, 8000)
-				if cleanTxt != "" {
-					bodyParts = append(bodyParts, cleanTxt)
-				}
-			}
-		}
-		if lk := SanitizeSchemaHTTPSURL(firstNonEmptyWave2a(wave2aPlain(node["linkURL"], 400), wave2aPlain(node["actionLink"], 400)), origURL); lk != "" {
-			links = append(links, lk)
-		}
-		if resType != "" {
-			totalComponents++
-			if len(recs) < maxWave2aExtractRecords {
-				rec := map[string]any{"component": resType}
-				if heading != "" {
-					rec["heading"] = heading
-				}
-				recs = append(recs, rec)
-			}
-		}
-
-		// Walk ordered `:items` first if present
-		if itemsMap, okIM := node[":items"].(map[string]any); okIM {
-			var order []string
-			seen := make(map[string]bool)
-			if ordArr, okOrd := node[":itemsOrder"].([]any); okOrd {
-				for _, ro := range ordArr {
-					if k, okK := ro.(string); okK && !seen[k] {
-						seen[k] = true
-						order = append(order, k)
-					}
-				}
-			}
-			var rest []string
-			for k := range itemsMap {
-				if !seen[k] {
-					rest = append(rest, k)
-				}
-			}
-			sort.Strings(rest)
-			order = append(order, rest...)
-			for _, k := range order {
-				if child, okC := itemsMap[k].(map[string]any); okC {
-					walkSling(child, depth+1)
-				}
-			}
-		}
-		// Walk direct child JCR component maps (for `.infinity.json`)
-		var childKeys []string
-		for k, v := range node {
-			if k == ":items" || strings.HasPrefix(k, ":") {
-				continue
-			}
-			if _, isMap := v.(map[string]any); isMap {
-				childKeys = append(childKeys, k)
-			}
-		}
-		sort.Strings(childKeys)
-		for _, k := range childKeys {
-			if child, okC := node[k].(map[string]any); okC {
-				walkSling(child, depth+1)
-			}
-		}
-	}
-
-	walkSling(target, 0)
-	if title == "" && len(bodyParts) == 0 {
-		return nil, false
-	}
-	if title == "" {
-		title = ExtractSlugTitleFromURL(origURL)
-	}
-	var blocks []string
-	if title != "" {
-		blocks = append(blocks, "# "+escapeDeclMarkdownBrackets(title))
-	}
-	if desc != "" {
-		blocks = append(blocks, desc)
-	}
-	blocks = append(blocks, bodyParts...)
-	outDoc := &DeclarativeFormattedDoc{
-		Title:         title,
-		Description:   desc,
-		PublishedTime: pubTime,
-		Markdown:      strings.Join(blocks, "\n\n"),
-		Links:         links,
-		Records:       recs,
-	}
-	if totalComponents > len(recs) {
-		outDoc.Truncated = wave2aBoolPtr(true)
-		outDoc.Total = wave2aIntPtr(totalComponents)
-		outDoc.Returned = wave2aIntPtr(len(recs))
-	}
-	return outDoc, true
 }
 
 func runWave2aHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {

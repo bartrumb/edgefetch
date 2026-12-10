@@ -305,7 +305,11 @@ func scanDSLV2StepsLiteralsGo(sc *branchLiteralScannerGo, scope string, steps []
 			}
 		}
 		for _, mk := range sortedStringKeysGo(st.Map) {
-			if err := sc.scanLiteral(stScope+".map["+mk+"]", st.Map[mk]); err != nil {
+			if st.Op == "urlQuery" {
+				if err := sc.scanTemplate(stScope+".map["+mk+"]", st.Map[mk]); err != nil {
+					return err
+				}
+			} else if err := sc.scanLiteral(stScope+".map["+mk+"]", st.Map[mk]); err != nil {
 				return err
 			}
 		}

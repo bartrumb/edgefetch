@@ -350,6 +350,16 @@ var dslV2MigrationGoldenAdapters = []string{
 	"commerce-social/medusa",
 	"commerce-social/saleor",
 	"commerce-social/prestashop",
+	// Batch 39: {twinFetchUrl}, urlQuery, urlEncode mode:component, guard.rejectStrictJsonError, source.json.resolveRefs,
+	// collections treeWalk/join, selectAll dlKv/cssAllAttr, and htmlToMd.publicHttpsImagesOnly (final 20 migratable twin
+	// routes across 7 adapters; commerceMode retired to 0 remaining Go entry points).
+	"developer/aem",
+	"developer/web-compat-data",
+	"jobs/icims",
+	"commerce-social/spree-solidus",
+	"commerce-social/woocommerce",
+	"commerce-social/shopify",
+	"commerce-social/used-bikes-shopify",
 }
 
 type dslV2MigrationGoldenCase struct {

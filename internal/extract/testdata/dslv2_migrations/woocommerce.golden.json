@@ -1,0 +1,189 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "woo.example.com — WooCommerce Catalog (Page 1, 2 products)",
+      "markdown": "# woo.example.com — WooCommerce Catalog (Page 1, 2 products)\n\n| Product | SKU | Category | Price | Stock |\n| --- | --- | --- | --- | --- |\n| [Insulated Bottle](https://woo.example.com/product/insulated-bottle/) | `SYN-BTL-1` | Accessories | USD 24.99 | In Stock |\n| [Bottle Cage](https://woo.example.com/product/bottle-cage/) | `SYN-CGE-1` | Accessories | EUR 12.50 | Out of Stock |",
+      "links": [
+        "https://woo.example.com/product/insulated-bottle/",
+        "https://woo.example.com/product/bottle-cage/"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic insulated bottle.",
+          "handle": "insulated-bottle",
+          "images": [
+            "https://woo.example.com/wp-content/uploads/bottle.jpg"
+          ],
+          "options": [],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "501",
+          "productType": "Accessories",
+          "publishedAt": "2026-03-01T12:00:00",
+          "tags": [
+            "hydration"
+          ],
+          "title": "Insulated Bottle",
+          "updatedAt": null,
+          "url": "https://woo.example.com/product/insulated-bottle/",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 29.99,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://woo.example.com/wp-content/uploads/bottle.jpg",
+              "options": [],
+              "price": 24.99,
+              "sku": "SYN-BTL-1",
+              "title": null,
+              "variantId": "501"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "descriptionText": "",
+          "handle": "bottle-cage",
+          "images": [],
+          "options": [],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "502",
+          "productType": "Accessories",
+          "publishedAt": null,
+          "tags": [],
+          "title": "Bottle Cage",
+          "updatedAt": null,
+          "url": "https://woo.example.com/product/bottle-cage/",
+          "variants": [
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 12.5,
+              "sku": "SYN-CGE-1",
+              "title": null,
+              "variantId": "502"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "pagination": {
+        "page": 1,
+        "returned": 2,
+        "limit": 2,
+        "hasMore": true,
+        "nextUrl": "https://woo.example.com/wp-json/wc/store/v1/products?page=2\u0026per_page=2"
+      }
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Insulated Bottle",
+      "description": "A synthetic insulated bottle.",
+      "author": "Synthetic Outfitters",
+      "publishedTime": "2026-03-01T12:00:00",
+      "markdown": "# Insulated Bottle\n\n| Variant | SKU | Price | Stock |\n| --- | --- | --- | --- |\n| Black | `SYN-BTL-1` | USD 24.99 | In Stock |\n\n## Description\n\nA synthetic insulated bottle.",
+      "links": [
+        "https://woo.example.com/product/insulated-bottle/"
+      ],
+      "records": [
+        {
+          "descriptionText": "A synthetic insulated bottle.",
+          "handle": "insulated-bottle",
+          "images": [
+            "https://woo.example.com/wp-content/uploads/bottle.jpg"
+          ],
+          "options": [
+            {
+              "name": "Color",
+              "values": [
+                "Black",
+                "Silver"
+              ]
+            }
+          ],
+          "origin": "https://woo.example.com",
+          "platform": "woocommerce",
+          "productId": "501",
+          "productType": "Accessories",
+          "publishedAt": "2026-03-01T12:00:00",
+          "tags": [
+            "hydration"
+          ],
+          "title": "Insulated Bottle",
+          "updatedAt": null,
+          "url": "https://woo.example.com/product/insulated-bottle/",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": 29.99,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://woo.example.com/wp-content/uploads/bottle.jpg",
+              "options": [
+                "Black"
+              ],
+              "price": 24.99,
+              "sku": "SYN-BTL-1",
+              "title": "Black",
+              "variantId": "5011"
+            }
+          ],
+          "vendor": "Synthetic Outfitters"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

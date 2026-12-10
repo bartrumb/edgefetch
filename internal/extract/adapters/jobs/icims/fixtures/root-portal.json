@@ -1,0 +1,18 @@
+{
+  "adapterId": "icims",
+  "mode": "twin",
+  "inputUrl": "https://careers-compsych.icims.com/",
+  "expectedFetchUrl": "https://careers-compsych.icims.com/jobs/search?ss=1&in_iframe=1",
+  "mockPayload": "<!doctype html><html><head><title>Search | ComPsych</title></head><body><div class=\"iCIMS_ErrorMsg\">No jobs match your search criteria.</div></body></html>",
+  "expectTitleIncludes": "careers-compsych — iCIMS Career Portal",
+  "expectMarkdownIncludes": [
+    "No jobs match your search criteria (0 open roles)."
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1></body></html>"
+    }
+  ]
+}

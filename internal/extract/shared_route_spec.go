@@ -74,13 +74,19 @@ func SharedRouteDSLV2AsAuthored(m *DeclarativeAdapterManifest) *DeclarativeAdapt
 	shares := manifestSharesRouteDSLV2(m)
 	out := *m
 	out.DSLV2 = m.DSLV2.AsAuthored()
-	out.Routes = append([]DeclarativeRouteSpec(nil), m.Routes...)
-	for i := range out.Routes {
-		if shares && out.Routes[i].DSLV2 == m.DSLV2 {
-			out.Routes[i].DSLV2 = nil
-			continue
+	if !shares && m.Match != nil && m.Twin != nil && len(m.Routes) == 1 {
+		// Single-route shorthand synthesizes m.Routes[0] from top-level match/twin/extract/dslV2 during validation;
+		// drop the synthesized slice so validate_manifest hands back one copy instead of two.
+		out.Routes = nil
+	} else {
+		out.Routes = append([]DeclarativeRouteSpec(nil), m.Routes...)
+		for i := range out.Routes {
+			if shares && out.Routes[i].DSLV2 == m.DSLV2 {
+				out.Routes[i].DSLV2 = nil
+				continue
+			}
+			out.Routes[i].DSLV2 = out.Routes[i].DSLV2.AsAuthored()
 		}
-		out.Routes[i].DSLV2 = out.Routes[i].DSLV2.AsAuthored()
 	}
 	out.HTMLRoutes = append([]DeclarativeHTMLRouteSpec(nil), m.HTMLRoutes...)
 	for i := range out.HTMLRoutes {

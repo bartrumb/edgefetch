@@ -1812,13 +1812,23 @@ func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelin
 		rawArr, tupleCols = collectionSourceRowsWithTuple(rootObj, cp, hooks)
 	} else if cp.FindArray != nil {
 		rawArr = findArrayRows(rootObj, cp.FindArray, cp.CaseInsensitive) // PRIMITIVES-RFC P22
+	} else if cp.TreeWalk != nil {
+		emitStopCap := 0
+		if cp.Limit > 0 && !cp.KeepLast && len(cp.Unnest) == 0 && len(cp.Concat) == 0 && cp.Join == nil &&
+			cp.StopWhere == nil && cp.Filter == nil && cp.DedupeBy == nil && len(cp.Sort) == 0 && !cp.Reverse && cp.PinFirst == nil {
+			emitStopCap = cp.Limit
+		}
+		rawArr = evalTreeWalk(rootObj, cp.TreeWalk, emitStopCap)
 	}
-	// P6: source -> unnest -> concat -> filter -> dedupe -> sort -> limit.
+	// P6: source -> unnest -> concat -> join -> filter -> dedupe -> sort -> limit.
 	if len(cp.Unnest) > 0 {
 		rawArr = applyUnnest(rawArr, cp.Unnest)
 	}
 	if len(cp.Concat) > 0 {
 		rawArr = appendConcatRows(rawArr, rootObj, cp.Concat)
+	}
+	if cp.Join != nil {
+		rawArr = applyCollectionJoin(rawArr, rootObj, cp.Join)
 	}
 	if cp.StopWhere != nil {
 		rawArr = ApplyStopWhere(rawArr, cp.StopWhere, varLookup)
@@ -1951,7 +1961,11 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 			if st.NoImages && opts.HTMLToMarkdownNoImages != nil {
 				convOpts.HTMLToMarkdown = opts.HTMLToMarkdownNoImages
 			}
-			cur = capScalarOutput(convertHTMLScalarToMarkdown(ScalarToString(cur), origURL, convOpts))
+			mdOut := convertHTMLScalarToMarkdown(ScalarToString(cur), origURL, convOpts)
+			if st.PublicHTTPSImagesOnly {
+				mdOut = filterPublicHTTPSMarkdownImages(mdOut, opts.Sanitizer)
+			}
+			cur = capScalarOutput(mdOut)
 
 		case "plainField":
 			if st.Mode == "escapeMarkdown" {
@@ -1982,6 +1996,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 
 		case "urlEncode", "urlDecode":
 			cur = evalURLEscapeStep(ScalarToString(cur), st)
+
+		case "urlQuery":
+			cur = evalURLQueryStep(ScalarToString(cur), st, varLookup)
 
 		case "checkDigit":
 			cur = evalCheckDigitStep(ScalarToString(cur), st)

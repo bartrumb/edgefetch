@@ -625,6 +625,17 @@ func EnrichShopifyProductFromJSON(params ShopifyEnrichParams) *TwinFormattedDoc 
 	if !isStr || strings.TrimSpace(rawTitle) == "" {
 		return nil
 	}
+	if _, hasProductsArr := data["products"].([]any); !hasProductsArr && params.AjaxJSBody == "" && strings.TrimSpace(params.Currency) == "" {
+		fetchHint := ""
+		if params.IsAjaxJS != nil {
+			if *params.IsAjaxJS {
+				fetchHint = "https://shopify.invalid/products/x.js"
+			} else {
+				fetchHint = "https://shopify.invalid/products/x.json"
+			}
+		}
+		return formatCommerceViaAdapterDSLV2FetchParams("shopify", params.RawJSON, params.ProductURL, fetchHint, nil)
+	}
 
 	var ajaxVariantsByID map[string]map[string]any
 	if params.AjaxJSBody != "" {

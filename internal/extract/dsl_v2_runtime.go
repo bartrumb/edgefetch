@@ -419,7 +419,7 @@ func validateDSLV2StepsSliceGo(scope string, steps []dsl.StepSpec, maxSteps int)
 			"coalesce", "lookup", "when", "boolMap",
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 			"count", "sum", "max", "min",
-			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode",
+			"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode", "urlQuery",
 			"checkDigit", "sanitizeUntrusted", "plainField", "toInt", "treeText":
 		default:
 			return fmt.Errorf("%s.steps[%d].op %q is unsupported", scope, si, st.Op)
@@ -439,6 +439,9 @@ func validateDSLV2StepsSliceGo(scope string, steps []dsl.StepSpec, maxSteps int)
 			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
 		}
 		if reason := dsl.ValidateTextSanitizeStep(st); reason != "" {
+			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
+		}
+		if reason := dsl.ValidateURLQueryStep(st); reason != "" {
 			return fmt.Errorf("%s.steps[%d].%s", scope, si, reason)
 		}
 		if err := dsl.ValidateScalarStep(st); err != nil {
@@ -462,6 +465,7 @@ var (
 	dslGuardSpecType      = reflect.TypeOf(dsl.GuardSpec{})
 	dslShapePredicateType = reflect.TypeOf(dsl.ShapePredicate{})
 	dslDelimitedSpecType  = reflect.TypeOf(dsl.DelimitedSpec{})
+	dslResolveRefSpecType = reflect.TypeOf(dsl.ResolveRefSpec{})
 )
 
 // validateDSLV2ConditionsGo walks a spec and checks every ConditionSpec against the PRIMITIVES-RFC P3 bounds
@@ -514,7 +518,8 @@ func walkDSLV2Conditions(v reflect.Value, path *walkPath, allowVars bool) error 
 			childAllow := allowVars
 			if (t == dslGuardSpecType && (f.goName == "RejectWhen" || f.goName == "RequireWhen")) ||
 				(t == dslShapePredicateType && f.goName == "Condition") ||
-				(t == dslDelimitedSpecType && f.goName == "Where") {
+				(t == dslDelimitedSpecType && f.goName == "Where") ||
+				(t == dslResolveRefSpecType && f.goName == "PoolWhere") {
 				childAllow = false
 			}
 			path.field(f.name)
@@ -694,6 +699,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		if msg := dsl.ValidateParseJSONFields(js.ParseJSONFields); msg != "" {
 			return fmt.Errorf("%s.%s", scope, msg)
 		}
+		if msg := dsl.ValidateResolveRefs(js.ResolveRefs); msg != "" {
+			return fmt.Errorf("%s.%s", scope, msg)
+		}
 	}
 	if hs := spec.Source.HTML; hs != nil {
 		switch hs.CleanPreset {
@@ -712,6 +720,9 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 				return fmt.Errorf("%s.source.html.selectAll.%s.maxItems (%d) out of range 0..%d", scope, k, sa.MaxItems, dsl.MaxSelectAllItems)
 			}
 			if msg := dsl.ValidateSelectAllRichText(sa); msg != "" {
+				return fmt.Errorf("%s.source.html.selectAll.%s.%s", scope, k, msg)
+			}
+			if msg := dsl.ValidateSelectAllStructuredFields(sa); msg != "" {
 				return fmt.Errorf("%s.source.html.selectAll.%s.%s", scope, k, msg)
 			}
 		}
@@ -885,6 +896,10 @@ func dslSpecHasNonJatsXMLSource(spec dsl.Spec, depth int) bool {
 }
 
 func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+	return formatDSLV2TwinRouteWithFetchGo(spec, rawBody, origURL, "", params)
+}
+
+func formatDSLV2TwinRouteWithFetchGo(spec dsl.Spec, rawBody, origURL, fetchURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
 	htmlToMD := func(frag, base string) (string, []string) {
 		doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
 			BaseURL:         base,
@@ -908,9 +923,10 @@ func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[s
 		SanitizePlainField:        dslPlainFieldHookGo,
 	}
 	v2Doc, ok := dsl.Execute(spec, dsl.Input{
-		Body:   rawBody,
-		URL:    origURL,
-		Params: params,
+		Body:     rawBody,
+		URL:      origURL,
+		FetchURL: fetchURL,
+		Params:   params,
 	}, dsl.ExecuteOptions{
 		HTMLToMarkdown:         htmlToMD,
 		HTMLToMarkdownNoImages: dslHTMLToMarkdownNoImagesGo,

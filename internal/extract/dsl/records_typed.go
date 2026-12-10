@@ -18,7 +18,7 @@ const (
 	MaxRecordObjectDepth = 2
 	// MaxRecordObjectCells caps the sub-field values (scalars, array elements and nested values) one record's
 	// `type: objects` fields may emit in total, whatever the input size.
-	MaxRecordObjectCells = 4096
+	MaxRecordObjectCells = 8192
 	// MaxRecordObjectKeyBytes caps a `type: objects` sub-field name.
 	MaxRecordObjectKeyBytes = 64
 	// MaxRecordTypePaths caps `recordTypes[*].paths` and `recordTypes[*].valuePaths`.
@@ -612,6 +612,27 @@ func coerceTypedRecordValueWithOpts(v any, ts RecordTypeSpec, lookup func(string
 	return coerceRecordValue(v, ts)
 }
 
+func recordObjectsUsesEachScalarKey(ts RecordTypeSpec) bool {
+	for _, iv := range ts.ItemVars {
+		for _, p := range iv.Paths {
+			if p == EachScalarKey || strings.HasPrefix(p, EachScalarKey+".") {
+				return true
+			}
+		}
+	}
+	for _, f := range ts.Fields {
+		if f.Path == EachScalarKey || strings.HasPrefix(f.Path, EachScalarKey+".") {
+			return true
+		}
+		for _, p := range f.Paths {
+			if p == EachScalarKey || strings.HasPrefix(p, EachScalarKey+".") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func coerceRecordObjectsWithOpts(v any, ts RecordTypeSpec, lookup func(string) string, depth int, cells *int, origURL string, opts ExecuteOptions) (any, bool) {
 	if depth > MaxRecordObjectDepth || len(ts.Fields) == 0 {
 		return nil, false
@@ -633,6 +654,7 @@ func coerceRecordObjectsWithOpts(v any, ts RecordTypeSpec, lookup func(string) s
 		limit = MaxRecordArrayItems
 	}
 	keys := sortedMapKeys(ts.Fields)
+	wrapScalars := ts.WhenVar != "" && recordObjectsUsesEachScalarKey(ts)
 	var out []any
 	for _, el := range elems {
 		if len(out) >= limit || *cells <= 0 {
@@ -640,7 +662,11 @@ func coerceRecordObjectsWithOpts(v any, ts RecordTypeSpec, lookup func(string) s
 		}
 		m, ok := el.(map[string]any)
 		if !ok {
-			continue
+			if wrapScalars && scalarRowValue(el) {
+				m = map[string]any{EachScalarKey: el}
+			} else {
+				continue
+			}
 		}
 		if ts.UnwrapField != "" {
 			if inner, okIn := m[ts.UnwrapField].(map[string]any); okIn {

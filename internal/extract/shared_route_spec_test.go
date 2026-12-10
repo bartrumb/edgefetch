@@ -157,6 +157,23 @@ func TestSharedRouteDSLV2AsAuthoredRoundTrips(t *testing.T) {
 	if SharedRouteDSLV2AsAuthored(nil) != nil {
 		t.Fatal("nil manifest must stay nil")
 	}
+
+	// Single-route shorthand manifests must not emit a duplicate synthesized `routes` slice in the hand-back.
+	singleRaw := []byte(`{"id":"single-authored-test","name":"Single","category":"developer","description":"Single route shorthand","domains":["single.example.com"],"exampleUrls":["https://single.example.com/items/1"],"dsl":2,"match":{"pathSegments":["items",{"param":"id","charset":"slug"}]},"twin":{"fetchUrl":"https://single.example.com/api/items/{id}.json","kind":"json","accept":"application/json"},"dslV2":{"source":{"kind":"json"},"vars":{"t":{"paths":["title"]}},"emit":{"titleTemplate":"{t}","bodyVar":"t"}}}`)
+	singleM, err := ParseDeclarativeManifest(singleRaw)
+	if err != nil {
+		t.Fatalf("ParseDeclarativeManifest(single): %v", err)
+	}
+	singleAuthored, err := json.Marshal(SharedRouteDSLV2AsAuthored(singleM))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(singleAuthored, []byte(`"routes"`)) {
+		t.Fatalf("expected single-route shorthand hand-back to omit synthesized routes, got %s", singleAuthored)
+	}
+	if _, err := ParseDeclarativeManifest(singleAuthored); err != nil {
+		t.Fatalf("single-route hand-back failed re-validation: %v", err)
+	}
 }
 
 // TestSharedRouteDSLV2AsAuthoredKeepsRouteDefaults pins the batch 24 hand-back for route-level specs: `defaults` stay

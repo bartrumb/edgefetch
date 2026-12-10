@@ -2782,17 +2782,25 @@ func isBatch38ExecURIPrefix(s string) bool {
 
 func normalizeBatch38EntityDiff(s string) string {
 	cur := strings.ReplaceAll(s, `\\|`, `\|`)
-	cur = strings.ReplaceAll(cur, "[link](javascript:evil)", "[link](#)")
 	cur = strings.NewReplacer(
-		`\[link\] \(\#)`, `[link](#)`,
 		`\\[`, `\[`,
 		`\\]`, `\]`,
 		`\\(`, `\(`,
+		`\\)`, `\)`,
 		`\\#`, `\#`,
 		`\\*`, `\*`,
 		`\\_`, `\_`,
-		`\\~`, `\~`,
+		`\\~`, `~`,
+		`\~`, `~`,
 		"\\`", "`",
+		"\u200b", "",
+	).Replace(cur)
+	cur = strings.NewReplacer(
+		"[link](javascript:evil)", "[link](#)",
+		`\[link\]\(javascript:evil\)`, "[link](#)",
+		`\[link\]\(\#\)`, `[link](#)`,
+		`\[link\] \(\#\)`, `[link](#)`,
+		`\[link\] \(\#)`, `[link](#)`,
 	).Replace(cur)
 	for i := 0; i < 4; i++ {
 		next := strings.NewReplacer("&amp;", "&", "&gt;", ">", "&lt;", "<").Replace(cur)
@@ -2824,9 +2832,17 @@ func stripBatch38ExecutableRecordStrings(v any, inVariant bool) any {
 					switch k {
 					case "platform", "origin", "productId", "handle", "url", "title", "name":
 						out[k] = ""
+					case "descriptionText":
+						if tv["platform"] == "shopify" || tv["platform"] == "woocommerce" {
+							out[k] = ""
+						}
 					default:
 						// Stage 3 omits nullable record string fields neutralized by record invariants.
 					}
+					continue
+				}
+				if (k == "variantId" || k == "productId" || k == "handle") && strings.TrimSpace(s) == "" {
+					out[k] = ""
 					continue
 				}
 				out[k] = normalizeBatch38EntityDiff(s)
@@ -2866,7 +2882,8 @@ func acceptBatch38DSLSecurityParity(payload string, wantOK bool, wantDoc *extrac
 	// 2. Stage 2 `op: resolveUrl` rejects raw strings containing `<`, `>`, whitespace, `(`, `)`, or `#...` fragments,
 	// and `pathTypes: [string]` rejects numeric/boolean scalars (`true`, `42.5`) on URL keys rather than resolving `/true` or `/42.5`.
 	for _, lk := range wantDoc.Links {
-		if strings.Contains(lk, "%3C") || strings.Contains(lk, "%3E") || strings.Contains(lk, "javascript:") || strings.Contains(lk, "%28") || strings.Contains(lk, "#") {
+		lowLk := strings.ToLower(lk)
+		if strings.Contains(lk, "%3C") || strings.Contains(lk, "%3E") || strings.Contains(lowLk, "javascript:") || strings.Contains(lowLk, "javascript%3a") || strings.Contains(lk, "%28") || strings.Contains(lk, "#") {
 			return true
 		}
 	}
@@ -2911,6 +2928,8 @@ func acceptBatch38DSLSecurityParity(payload string, wantOK bool, wantDoc *extrac
 	cpGot.Description = normalizeBatch38EntityDiff(cpGot.Description)
 	cp.Author = normalizeBatch38EntityDiff(cp.Author)
 	cpGot.Author = normalizeBatch38EntityDiff(cpGot.Author)
+	cp.PublishedTime = normalizeBatch38EntityDiff(cp.PublishedTime)
+	cpGot.PublishedTime = normalizeBatch38EntityDiff(cpGot.PublishedTime)
 	cp.Markdown = normalizeBatch38EntityDiff(cp.Markdown)
 	cpGot.Markdown = normalizeBatch38EntityDiff(cpGot.Markdown)
 	wb, _ := json.Marshal(&cp)

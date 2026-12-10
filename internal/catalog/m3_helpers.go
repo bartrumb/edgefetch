@@ -67,28 +67,30 @@ func init() {
 		})
 	}
 
-	// The Shopify / WooCommerce twins. These are the formatters production serves; the Go node, the self-hosted Go
-	// hub and the Worker (WASM manifest_format_twin) all reach them through extract's commerce registry, so one URL
-	// gives byte-identical Markdown, records and pagination everywhere (batch 14 parity fix).
-	extract.RegisterExternalCommerceMode("shopify_product", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := EnrichShopifyProductFromJSON(ShopifyEnrichParams{RawJSON: string(rawBytes), ProductURL: origURL, IsAjaxJS: boolPtr(false)})
-		return twinDocToExtract(doc), doc != nil
+	// The Shopify / WooCommerce twins. Batch 39 migrated every commerceMode route to pure-data dslV2 manifests;
+	// these registry entries delegate directly to the pure-data adapter manifests for backwards compatibility.
+	extract.RegisterExternalCommerceMode("shopify_product", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
+		effFetch := fetchURL
+		if effFetch == "" {
+			effFetch = "https://shopify.invalid/products/x.json"
+		}
+		return extract.FormatAdapterDSLV2TwinWithFetchURL("shopify", string(rawBytes), origURL, effFetch)
 	})
-	extract.RegisterExternalCommerceMode("shopify_product_js", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := EnrichShopifyProductFromJSON(ShopifyEnrichParams{RawJSON: string(rawBytes), ProductURL: origURL, IsAjaxJS: boolPtr(true)})
-		return twinDocToExtract(doc), doc != nil
+	extract.RegisterExternalCommerceMode("shopify_product_js", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
+		effFetch := fetchURL
+		if effFetch == "" {
+			effFetch = "https://shopify.invalid/products/x.js"
+		}
+		return extract.FormatAdapterDSLV2TwinWithFetchURL("shopify", string(rawBytes), origURL, effFetch)
 	})
 	extract.RegisterExternalCommerceMode("shopify_catalog_page", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := FormatShopifyProductsFeedTwin(string(rawBytes), origURL, ShopifyFeedFormatOptions{TwinURL: fetchURL})
-		return twinDocToExtract(doc), doc != nil
+		return extract.FormatAdapterDSLV2TwinWithFetchURL("shopify", string(rawBytes), origURL, fetchURL)
 	})
 	extract.RegisterExternalCommerceMode("woocommerce_catalog_page", func(rawBytes []byte, origURL, fetchURL string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := FormatWCStoreAPIListTwinWithOptions(string(rawBytes), origURL, wooListTwinURL(origURL, fetchURL))
-		return twinDocToExtract(doc), doc != nil
+		return extract.FormatAdapterDSLV2TwinWithFetchURL("woocommerce", string(rawBytes), origURL, wooListTwinURL(origURL, fetchURL))
 	})
 	extract.RegisterExternalCommerceMode("woocommerce_product", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := FormatWCStoreAPIProductTwin(string(rawBytes), origURL)
-		return twinDocToExtract(doc), doc != nil
+		return extract.FormatAdapterDSLV2Twin("woocommerce", string(rawBytes), origURL)
 	})
 	extract.RegisterExternalCommerceMode("squarespace_json", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
 		doc := FormatSquarespaceCommerceJSON(string(rawBytes), origURL)
@@ -102,14 +104,11 @@ func init() {
 		doc := FormatMagento2RenderInfoJSON(string(rawBytes), origURL, "")
 		return twinDocToExtract(doc), doc != nil
 	})
-	extract.RegisterExternalCommerceMode("spree_solidus_json", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := FormatWave2aCommerceMode("spree_solidus_json", string(rawBytes), origURL)
-		return twinDocToExtract(doc), doc != nil
-	})
 	for _, migrated := range []struct {
 		mode      string
 		adapterID string
 	}{
+		{"spree_solidus_json", "spree-solidus"},
 		{"bigcommerce_sitemap", "bigcommerce-store"},
 		{"vtex_product", "vtex"},
 		{"sap_occ_product", "sap-commerce-occ"},
@@ -214,7 +213,11 @@ func twinDocToExtract(doc *TwinFormattedDoc) *extract.DeclarativeFormattedDoc {
 }
 
 func formatCommerceViaAdapterDSLV2(adapterID, rawBody, origURL string) *TwinFormattedDoc {
-	doc, ok := extract.FormatAdapterDSLV2Twin(adapterID, rawBody, origURL)
+	return formatCommerceViaAdapterDSLV2FetchParams(adapterID, rawBody, origURL, "", nil)
+}
+
+func formatCommerceViaAdapterDSLV2FetchParams(adapterID, rawBody, origURL, fetchURL string, params map[string]string) *TwinFormattedDoc {
+	doc, ok := extract.FormatAdapterDSLV2TwinWithFetchURLAndParams(adapterID, rawBody, origURL, fetchURL, params)
 	if !ok || doc == nil {
 		return nil
 	}

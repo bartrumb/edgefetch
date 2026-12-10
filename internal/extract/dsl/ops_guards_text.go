@@ -373,6 +373,9 @@ func evalPostParseGuard(rootObj map[string]any, g *GuardSpec) bool {
 	if g.RejectJSONError && CheckNegativeJSONError(rootObj) {
 		return false
 	}
+	if g.RejectStrictJSONError && CheckStrictJSONError(rootObj) {
+		return false
+	}
 	if g.RejectIfFieldTruthy != "" && IsTruthy(GetByDotPath(rootObj, g.RejectIfFieldTruthy)) {
 		return false
 	}

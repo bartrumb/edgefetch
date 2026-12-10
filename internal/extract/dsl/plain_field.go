@@ -169,6 +169,12 @@ func ValidateTextSanitizeStep(st StepSpec) string {
 	if st.NoImages && st.Op != "htmlToMd" {
 		return "noImages applies only to op htmlToMd"
 	}
+	if st.PublicHTTPSImagesOnly && st.Op != "htmlToMd" {
+		return "publicHttpsImagesOnly applies only to op htmlToMd"
+	}
+	if st.NoImages && st.PublicHTTPSImagesOnly {
+		return "noImages and publicHttpsImagesOnly are mutually exclusive"
+	}
 	if st.Op == "plainField" {
 		if st.MaxChars < 1 || st.MaxChars > MaxPlainFieldChars {
 			return "plainField requires maxChars 1.." + strconv.Itoa(MaxPlainFieldChars)

@@ -68,43 +68,10 @@ dslV2:
         - all:
             - { field: ".", op: lenLte, num: 5 }
             - any:
-                - { field: message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: message, op: contains, value: "invalid api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: message, op: contains, value: "authorization header", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: message, op: contains, value: "must authenticate", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-        - all:
-            - { field: ".", op: lenLte, num: 5 }
-            - any:
-                - { field: status_message, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: status_message, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: status_message, op: contains, value: "invalid api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: status_message, op: contains, value: "authorization header", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: status_message, op: contains, value: "must authenticate", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: status_message, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: status_message, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-        - all:
-            - { field: ".", op: lenLte, num: 5 }
-            - any:
-                - { field: detail, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: contains, value: "invalid api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: contains, value: "authorization header", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: contains, value: "must authenticate", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: detail, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-        - all:
-            - { field: ".", op: lenLte, num: 5 }
-            - any:
-                - { field: description, op: contains, value: "not found", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: description, op: contains, value: "unauthorized", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: description, op: contains, value: "invalid api key", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: description, op: contains, value: "authorization header", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: description, op: contains, value: "must authenticate", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: description, op: contains, value: "forbidden", ignoreCase: true, fieldTypes: [ string, number, bool ] }
-                - { field: description, op: contains, value: "does not exist", ignoreCase: true, fieldTypes: [ string, number, bool ] }
+                - { field: message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]', fieldTypes: [ string, number, bool ] }
+                - { field: status_message, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]', fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]', fieldTypes: [ string, number, bool ] }
+                - { field: description, op: matches, value: '[nN][oO][tT] [fF][oO][uU][nN][dD]|[uU][nN][aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][eE][dD]|[iI\x{130}][nN][vV][aA][lL][iI\x{130}][dD] [aA][pP][iI\x{130}] [kK\x{212A}][eE][yY]|[aA][uU][tT][hH][oO][rR][iI\x{130}][zZ][aA][tT][iI\x{130}][oO][nN] [hH][eE][aA][dD][eE][rR]|[mM][uU][sS][tT] [aA][uU][tT][hH][eE][nN][tT][iI\x{130}][cC][aA][tT][eE]|[fF][oO][rR][bB][iI\x{130}][dD][dD][eE][nN]|[dD][oO][eE][sS] [nN][oO][tT] [eE][xX][iI\x{130}][sS][tT]', fieldTypes: [ string, number, bool ] }
   variants:
     # 1. Search / list results (`results[]`)
     - when: { isArray: results }

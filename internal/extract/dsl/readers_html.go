@@ -298,6 +298,22 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 		hasAny := false
 		for _, fn := range fieldNames {
 			fs := spec.Fields[fn]
+			if fs.DLKv != nil {
+				m := evalNodeDLKv(nd, *fs.DLKv)
+				if len(m) > 0 {
+					hasAny = true
+				}
+				item[fn] = m
+				continue
+			}
+			if fs.CSSAllAttr != nil {
+				v, nonEmpty := evalNodeCSSAllAttr(nd, *fs.CSSAllAttr)
+				if nonEmpty {
+					hasAny = true
+				}
+				item[fn] = v
+				continue
+			}
 			val := readNodeField(nd, fs, hctx)
 			if val != "" {
 				hasAny = true
@@ -641,6 +657,123 @@ func evalHTMLDLKv(doc *htmlDoc, spec HTMLDLKvSpec) (map[string]any, []string) {
 		}
 	}
 	return out, ordKeys
+}
+
+func evalNodeCSSAllAttr(nd *htmlNode, ca CSSAllAttrSpec) (any, bool) {
+	if nd == nil {
+		if ca.Join != "" {
+			return "", false
+		}
+		return []any{}, false
+	}
+	lim := ca.Limit
+	if lim <= 0 || lim > MaxSelectAllItems {
+		lim = 50
+	}
+	var subNodes []*htmlNode
+	if ca.Selector == "" || ca.Selector == ":scope" {
+		subNodes = []*htmlNode{nd}
+	} else {
+		subNodes = nd.selectNodes(ca.Selector, lim)
+	}
+	dedupe := ca.Dedupe == nil || *ca.Dedupe
+	seen := make(map[string]bool)
+	var strs []string
+	var arr []any
+	for _, sn := range subNodes {
+		v := strings.TrimSpace(sn.attrOrEmpty(ca.Attr))
+		if v == "" {
+			continue
+		}
+		if dedupe {
+			if seen[v] {
+				continue
+			}
+			seen[v] = true
+		}
+		if ca.Join != "" {
+			strs = append(strs, v)
+		} else {
+			arr = append(arr, v)
+		}
+	}
+	if ca.Join != "" {
+		if len(strs) == 0 {
+			return "", false
+		}
+		return strings.Join(strs, ca.Join), true
+	}
+	if len(arr) == 0 {
+		return []any{}, false
+	}
+	return arr, true
+}
+
+func evalNodeDLKv(nd *htmlNode, spec HTMLDLKvSpec) map[string]any {
+	out := make(map[string]any)
+	if nd == nil || nd.node == nil || nd.budget == nil {
+		return out
+	}
+	css := spec.CSS
+	normKeys := spec.NormalizeKeys == nil || *spec.NormalizeKeys
+
+	var containers []*htmlNode
+	if css != "" && css != ":scope" {
+		containers = nd.selectNodes(css, 32)
+	} else {
+		containers = []*htmlNode{nd}
+	}
+
+	count := 0
+	visits := 0
+	seenElements := make(map[*domNodeDOM]bool)
+
+	for _, container := range containers {
+		if container == nil || container.node == nil {
+			continue
+		}
+		if container.node.kind == nodeElementDOM && seenElements[container.node] {
+			continue
+		}
+		pendingKey := ""
+		walkSubtreeElementsDOM(container.node, nd.budget, func(el *domNodeDOM) walkDirectiveDOM {
+			visits++
+			if visits > maxDLMapVisitsDOM {
+				return walkStopDOM
+			}
+			seenElements[el] = true
+			switch el.name {
+			case "dt":
+				rawKey := extractCleanNodeTextDOM(el, nd.budget)
+				if normKeys {
+					rawKey = strings.ToLower(rawKey)
+				}
+				pendingKey = stripTrailingColonsAndWhitespaceDOM(rawKey)
+				return walkSkipDOM
+			case "dd":
+				if pendingKey != "" {
+					val := extractCleanNodeTextDOM(el, nd.budget)
+					if val != "" {
+						if _, exists := out[pendingKey]; !exists {
+							out[pendingKey] = val
+							count++
+							if count >= MaxTableRows {
+								return walkStopDOM
+							}
+						}
+					}
+					pendingKey = ""
+				}
+				return walkSkipDOM
+			default:
+				return walkContinueDOM
+			}
+		})
+		if count >= MaxTableRows || visits > maxDLMapVisitsDOM || nd.budget.remaining <= 0 {
+			break
+		}
+	}
+	return out
 }
 
 // ── Linear HTML Tag / Meta / JSON-LD Scanners ───────────────────────────────────────────────────

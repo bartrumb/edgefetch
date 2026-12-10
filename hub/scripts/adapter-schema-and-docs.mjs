@@ -216,7 +216,7 @@ export const DSL_V2_STEP_OPS = new Set([
   'coalesce', 'lookup', 'when', 'boolMap',
   'formatDate', 'formatCurrency', 'formatNumber', 'formatBytes', 'formatDuration', 'formatUnit',
   'count', 'sum', 'max', 'min',
-  'regex', 'math', 'joinNonEmpty', 'urlEncode', 'urlDecode',
+  'regex', 'math', 'joinNonEmpty', 'urlEncode', 'urlDecode', 'urlQuery',
   'checkDigit', 'sanitizeUntrusted', 'plainField', 'toInt', 'treeText',
 ]);
 
@@ -395,7 +395,8 @@ export function validateFindArrayV2(name, cp) {
 export const DSL_V2_REGEX_FIND_ALL_MAX = 4096;
 export const DSL_V2_HEADING_TEMPLATE_MAX_BYTES = 512;
 export const DSL_V2_MATH_FNS = new Set(['max', 'min', 'add', 'sub', 'mul', 'div', 'round', 'abs']);
-export const DSL_V2_URL_ESCAPE_MODES = new Set(['query', 'path']);
+export const DSL_V2_URL_ESCAPE_MODES = new Set(['query', 'path', 'component']);
+export const DSL_V2_URL_QUERY_MODES = new Set(['get', 'set', 'delete']);
 export const DSL_V2_TREE_TEXT_MODES = new Set(['editorjs']);
 export const DSL_V2_PLAIN_FIELD_MODES = new Set(['escapeMarkdown']);
 // PRIMITIVES-RFC P8; mirrored by dsl.ValidCheckDigitScheme (pinned by TestDSLV2CheckDigitSchemaAndCompilerAgree).
@@ -631,8 +632,14 @@ export function dslV2CollectionDependencies(name, cols) {
   if (typeof cp.pinFirst?.fromCollection === 'string' && cp.pinFirst.fromCollection !== '') {
     add(cp.pinFirst.fromCollection);
   }
+  if (typeof cp.join?.fromCollection === 'string' && cp.join.fromCollection !== '') {
+    add(cp.join.fromCollection);
+  }
   if (typeof cp.tupleRows?.columnsPath === 'string' && cp.tupleRows.columnsPath !== '') {
     add(dslV2FirstPathSegment(cp.tupleRows.columnsPath));
+  }
+  for (const rp of Array.isArray(cp.treeWalk?.rootPaths) ? cp.treeWalk.rootPaths : []) {
+    add(dslV2FirstPathSegment(rp));
   }
   return [...deps].sort();
 }
@@ -674,8 +681,11 @@ export function validateCollectionsV2(cols) {
     const findArrayErr = validateFindArrayV2(name, cp);
     if (findArrayErr) return findArrayErr;
     const hasFindArray = cp.findArray !== undefined && cp.findArray !== null;
+    const treeWalkErr = validateTreeWalkV2(name, cp);
+    if (treeWalkErr) return treeWalkErr;
+    const hasTreeWalk = cp.treeWalk !== undefined && cp.treeWalk !== null;
     const sources = (hasPath ? 1 : 0) + (cp.objectEntries !== undefined ? 1 : 0) + (cp.parallelArrays !== undefined ? 1 : 0)
-      + (hasFindArray ? 1 : 0);
+      + (hasFindArray ? 1 : 0) + (hasTreeWalk ? 1 : 0);
     const concat = Array.isArray(cp.concat) ? cp.concat : [];
     const unnest = Array.isArray(cp.unnest) ? cp.unnest : [];
     if (sources > 1) return `collections.${name}: use only one of arrayPath/arrayPaths, objectEntries or parallelArrays`;
@@ -733,6 +743,8 @@ export function validateCollectionsV2(cols) {
     if (cp.keepLast === true && (cp.limit ?? 0) <= 0) {
       return `collections.${name}.keepLast requires limit > 0`;
     }
+    const joinErr = validateCollectionJoinV2(name, cp.join, cols);
+    if (joinErr) return joinErr;
     if (cp.pinFirst !== undefined && cp.pinFirst !== null) {
       if (typeof cp.pinFirst !== 'object' || Array.isArray(cp.pinFirst)) {
         return `collections.${name}.pinFirst must be an object`;
@@ -939,6 +951,8 @@ export function validateJsonHtmlFragmentsV2(frags) {
       const sa = fr.selectAll[name] ?? {};
       if (typeof sa.css !== 'string' || sa.css.trim() === '') return `${ctx}.selectAll.${name}.css is required`;
       if (!dslV2IntIn(sa.maxItems, 0, L.maxSelectAllItems)) return `${ctx}.selectAll.${name}.maxItems must be 0..${L.maxSelectAllItems}`;
+      const structErr = validateSelectAllStructuredFieldsV2(sa);
+      if (structErr) return `${ctx}.selectAll.${name}.${structErr}`;
     }
     for (const name of tbl) {
       const msg = checkName('tables', name);
@@ -954,6 +968,183 @@ export function validateJsonHtmlFragmentsV2(frags) {
       const msg = checkName('dlKv', name);
       if (msg) return msg;
     }
+  }
+  return '';
+}
+
+export const DSL_V2_RESOLVE_REFS_LIMITS = Object.freeze({
+  maxRefs: 4,
+  maxPaths: 6,
+  maxKeys: 4,
+  maxNameLen: 64,
+  maxPathLen: 256,
+});
+
+/** `source.json.resolveRefs` checks shared with Go `dsl.ValidateResolveRefs` ('' when valid or unused). */
+export function validateJsonResolveRefsV2(refs) {
+  if (refs === undefined || refs === null) return '';
+  const L = DSL_V2_RESOLVE_REFS_LIMITS;
+  const base = 'source.json.resolveRefs';
+  if (!Array.isArray(refs)) return `${base} must be a list`;
+  if (refs.length > L.maxRefs) return `${base}: at most ${L.maxRefs} entries`;
+  const checkPlainPath = (ctx, p, maxLen) => {
+    if (typeof p !== 'string' || p.trim() === '' || Buffer.byteLength(p, 'utf8') > maxLen) {
+      return `${ctx} must be 1..${maxLen} chars`;
+    }
+    if (p.includes('[*]')) return `${ctx} must not fan out ([*])`;
+    return '';
+  };
+  for (let i = 0; i < refs.length; i++) {
+    const r = refs[i] ?? {};
+    const ctx = `${base}[${i}]`;
+    if (r.scopePaths !== undefined && !Array.isArray(r.scopePaths)) return `${ctx}.scopePaths must be a list`;
+    const spList = Array.isArray(r.scopePaths) ? r.scopePaths : [];
+    if (spList.length > L.maxPaths) return `${ctx}.scopePaths: at most ${L.maxPaths} paths`;
+    for (let si = 0; si < spList.length; si++) {
+      const msg = checkPlainPath(`${ctx}.scopePaths[${si}]`, spList[si], L.maxPathLen);
+      if (msg) return msg;
+    }
+    const hasPoolPath = r.poolPath !== undefined && r.poolPath !== '';
+    const hasPoolField = r.poolField !== undefined && r.poolField !== '';
+    if (hasPoolPath === hasPoolField) return `${ctx}: set exactly one of poolPath or poolField`;
+    if (hasPoolPath) {
+      const msg = checkPlainPath(`${ctx}.poolPath`, r.poolPath, L.maxPathLen);
+      if (msg) return msg;
+    } else {
+      const msg = checkPlainPath(`${ctx}.poolField`, r.poolField, L.maxPathLen);
+      if (msg) return msg;
+    }
+    const pkList = Array.isArray(r.poolKeyFields) ? r.poolKeyFields : [];
+    const hasPoolKeys = pkList.length > 0;
+    const hasPoolArrKey = r.poolArrayKeyField !== undefined && r.poolArrayKeyField !== '';
+    if (hasPoolKeys === hasPoolArrKey) return `${ctx}: set either poolKeyFields or poolArrayKeyField`;
+    const rkList = Array.isArray(r.refKeyFields) ? r.refKeyFields : [];
+    if (hasPoolKeys) {
+      if (pkList.length > L.maxKeys) return `${ctx}.poolKeyFields: at most ${L.maxKeys} keys`;
+      for (let ki = 0; ki < pkList.length; ki++) {
+        const msg = checkPlainPath(`${ctx}.poolKeyFields[${ki}]`, pkList[ki], 128);
+        if (msg) return msg;
+      }
+      if (rkList.length !== pkList.length) return `${ctx}.refKeyFields must have the same length as poolKeyFields`;
+    } else {
+      const msg = checkPlainPath(`${ctx}.poolArrayKeyField`, r.poolArrayKeyField, 128);
+      if (msg) return msg;
+      if (rkList.length !== 1) return `${ctx}.refKeyFields must have 1 entry when poolArrayKeyField is set`;
+    }
+    for (let ri = 0; ri < rkList.length; ri++) {
+      const msg = checkPlainPath(`${ctx}.refKeyFields[${ri}]`, rkList[ri], 128);
+      if (msg) return msg;
+    }
+    const tfList = Array.isArray(r.targetFields) ? r.targetFields : [];
+    if (tfList.length === 0 || tfList.length > L.maxPaths) return `${ctx}.targetFields: needs 1..${L.maxPaths} paths`;
+    for (let ti = 0; ti < tfList.length; ti++) {
+      const msg = checkPlainPath(`${ctx}.targetFields[${ti}]`, tfList[ti], L.maxPathLen);
+      if (msg) return msg;
+    }
+    const hasInto = r.intoField !== undefined && r.intoField !== '';
+    const hasTargetInto = r.targetIntoField !== undefined && r.targetIntoField !== '';
+    if (hasInto === hasTargetInto) return `${ctx}: set exactly one of intoField or targetIntoField`;
+    const fieldName = hasTargetInto ? r.targetIntoField : r.intoField;
+    const fieldCtx = hasTargetInto ? `${ctx}.targetIntoField` : `${ctx}.intoField`;
+    if (typeof fieldName !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(fieldName) || fieldName.length > L.maxNameLen) {
+      return `${fieldCtx}: must be an identifier of at most ${L.maxNameLen} chars`;
+    }
+    if (r.ignoreCase !== undefined && typeof r.ignoreCase !== 'boolean') {
+      return `${ctx}.ignoreCase must be a boolean`;
+    }
+  }
+  return '';
+}
+
+export const DSL_V2_TREE_WALK_LIMITS = Object.freeze({
+  maxDepth: 24,
+  maxNodes: 2000,
+  maxRootPaths: 8,
+  maxSkipKeys: 16,
+  maxSkipPrefixes: 8,
+});
+
+/** `collections.<name>.treeWalk` checks shared with Go `dsl.ValidateTreeWalk`. */
+export function validateTreeWalkV2(name, cp) {
+  const tw = cp?.treeWalk;
+  if (tw === undefined || tw === null) return '';
+  const L = DSL_V2_TREE_WALK_LIMITS;
+  const base = `collections.${name}.treeWalk`;
+  if (typeof tw !== 'object' || Array.isArray(tw)) return `${base} must be an object`;
+  const rps = Array.isArray(tw.rootPaths) ? tw.rootPaths : [];
+  if (tw.rootPaths !== undefined && !Array.isArray(tw.rootPaths)) return `${base}.rootPaths must be a list`;
+  if (rps.length > L.maxRootPaths) return `${base}.rootPaths has ${rps.length} paths (max ${L.maxRootPaths})`;
+  for (let i = 0; i < rps.length; i++) {
+    if (typeof rps[i] !== 'string' || rps[i].trim() === '' || Buffer.byteLength(rps[i], 'utf8') > 256) {
+      return `${base}.rootPaths[${i}] must be 1..256 chars`;
+    }
+    if (rps[i].includes('[*]')) return `${base}.rootPaths[${i}] must not fan out ([*])`;
+  }
+  if (!dslV2IntIn(tw.maxDepth ?? 0, 0, L.maxDepth)) return `${base}.maxDepth (${tw.maxDepth}) out of range 0..${L.maxDepth}`;
+  if (!dslV2IntIn(tw.maxNodes ?? 0, 0, L.maxNodes)) return `${base}.maxNodes (${tw.maxNodes}) out of range 0..${L.maxNodes}`;
+  if (tw.includeRoot !== undefined && typeof tw.includeRoot !== 'boolean') return `${base}.includeRoot must be a boolean`;
+  if (tw.walkObjectFields !== undefined && typeof tw.walkObjectFields !== 'boolean') return `${base}.walkObjectFields must be a boolean`;
+  const ck = tw.childrenKey ?? '';
+  if (ck === '' && tw.walkObjectFields !== true) return `${base} requires childrenKey or walkObjectFields`;
+  if (typeof ck !== 'string' || Buffer.byteLength(ck, 'utf8') > 64 || (ck !== '' && ck.trim() === '')) {
+    return `${base}.childrenKey must be 1..64 chars when set`;
+  }
+  const ok = tw.orderKey ?? '';
+  if (ok !== '') {
+    if (ck === '') return `${base}.orderKey requires childrenKey`;
+    if (typeof ok !== 'string' || ok.trim() === '' || Buffer.byteLength(ok, 'utf8') > 64) return `${base}.orderKey must be 1..64 chars`;
+  }
+  const sks = Array.isArray(tw.skipKeys) ? tw.skipKeys : [];
+  if (tw.skipKeys !== undefined && !Array.isArray(tw.skipKeys)) return `${base}.skipKeys must be a list`;
+  if (sks.length > L.maxSkipKeys) return `${base}.skipKeys has ${sks.length} entries (max ${L.maxSkipKeys})`;
+  for (let i = 0; i < sks.length; i++) {
+    if (typeof sks[i] !== 'string' || sks[i] === '' || Buffer.byteLength(sks[i], 'utf8') > 64) return `${base}.skipKeys[${i}] must be 1..64 chars`;
+  }
+  const sps = Array.isArray(tw.skipKeyPrefixes) ? tw.skipKeyPrefixes : [];
+  if (tw.skipKeyPrefixes !== undefined && !Array.isArray(tw.skipKeyPrefixes)) return `${base}.skipKeyPrefixes must be a list`;
+  if (sps.length > L.maxSkipPrefixes) return `${base}.skipKeyPrefixes has ${sps.length} entries (max ${L.maxSkipPrefixes})`;
+  for (let i = 0; i < sps.length; i++) {
+    if (typeof sps[i] !== 'string' || sps[i] === '' || Buffer.byteLength(sps[i], 'utf8') > 32) return `${base}.skipKeyPrefixes[${i}] must be 1..32 chars`;
+  }
+  const rq = tw.requireKey ?? '';
+  if (typeof rq !== 'string' || Buffer.byteLength(rq, 'utf8') > 64 || (rq !== '' && rq.trim() === '')) {
+    return `${base}.requireKey must be 1..64 chars when set`;
+  }
+  if (cp.asArray === true || cp.scalarRows === true || (cp.tupleRows !== undefined && cp.tupleRows !== null)) {
+    return `${base} cannot be combined with asArray, scalarRows or tupleRows`;
+  }
+  return '';
+}
+
+/** `collections.<name>.join` checks shared with Go `dsl.ValidateCollectionJoin`. */
+export function validateCollectionJoinV2(name, j, cols) {
+  if (j === undefined || j === null) return '';
+  const base = `collections.${name}.join`;
+  if (typeof j !== 'object' || Array.isArray(j)) return `${base} must be an object`;
+  const from = typeof j.fromCollection === 'string' ? j.fromCollection : '';
+  if (from.trim() === '') return `${base}.fromCollection is required`;
+  if (from === name) return `${base}.fromCollection cannot reference itself`;
+  if (!Object.prototype.hasOwnProperty.call(cols, from)) return `${base}.fromCollection ${JSON.stringify(from)} is not a declared collection`;
+  const kf = typeof j.keyField === 'string' ? j.keyField : '';
+  if (kf.trim() === '' || Buffer.byteLength(kf, 'utf8') > 256 || kf.includes('[*]')) {
+    return `${base}.keyField must be a plain path of 1..256 chars`;
+  }
+  const ff = typeof j.foreignField === 'string' ? j.foreignField : '';
+  if (ff.trim() === '' || Buffer.byteLength(ff, 'utf8') > 256 || ff.includes('[*]')) {
+    return `${base}.foreignField must be a plain path of 1..256 chars`;
+  }
+  if (j.keyPattern !== undefined && j.keyPattern !== '') {
+    if (typeof j.keyPattern !== 'string' || Buffer.byteLength(j.keyPattern, 'utf8') > 512) {
+      return `${base}.keyPattern: regex pattern must be 1..512 bytes`;
+    }
+    if (/\\(\d|k<)|\(\?(?:=|!|<=|<!)/.test(j.keyPattern)) {
+      return `${base}.keyPattern: backreferences and lookaround are forbidden`;
+    }
+  }
+  if (j.ignoreCase !== undefined && typeof j.ignoreCase !== 'boolean') return `${base}.ignoreCase must be a boolean`;
+  const into = typeof j.intoField === 'string' ? j.intoField : '';
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(into) || into.length > 64) {
+    return `${base}.intoField must be an identifier of at most 64 chars`;
   }
   return '';
 }
@@ -1477,7 +1668,11 @@ export const DSL_V2_SCHEMA_KEYS = {
   source: new Set(['kind', 'json', 'html', 'hydration', 'xml', 'delimited', 'text']),
   jsonSource: new Set([
     'embeddedFrom', 'scriptId', 'dataAttr', 'wrapRootArrayAs', 'unwrapFirstArrayElement',
-    'rootPath', 'findInArray', 'parallelArrays', 'intoField', 'htmlFragments', 'parseJsonFields',
+    'rootPath', 'findInArray', 'parallelArrays', 'intoField', 'htmlFragments', 'parseJsonFields', 'resolveRefs',
+  ]),
+  resolveRef: new Set([
+    'scopePaths', 'poolPath', 'poolField', 'poolWhere', 'poolKeyFields', 'poolArrayKeyField',
+    'targetFields', 'refKeyFields', 'intoField', 'targetIntoField', 'ignoreCase',
   ]),
   parseJsonField: new Set(['path', 'intoField']),
   htmlFragment: new Set(['path', 'maxBytes', 'selectAll', 'tables', 'dlKv']),
@@ -1491,11 +1686,12 @@ export const DSL_V2_SCHEMA_KEYS = {
   htmlJsObject: new Set(['locate', 'maxDepth']),
   jsObjectLocator: new Set(['anchor', 'assign', 'maxBytes']),
   htmlSelectAll: new Set(['css', 'maxItems', 'fields', 'keepEmpty']),
-  htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssHtmlToMd', 'stripTags', 'cssRichText']),
+  htmlFieldRead: new Set(['cssText', 'cssAttr', 'cssAllText', 'cssAllAttr', 'cssHtmlToMd', 'stripTags', 'cssRichText', 'dlKv']),
   cssRichText: new Set(['selector', 'maxChars']),
   regexSplit: new Set(['template', 'pattern', 'limit']),
   cssAttr: new Set(['selector', 'attr']),
   cssAllText: new Set(['selector', 'limit', 'dedupe', 'join']),
+  cssAllAttr: new Set(['selector', 'attr', 'limit', 'dedupe', 'join']),
   htmlTable: new Set(['css', 'mode', 'headers', 'hasHeader', 'maxRows', 'maxCols', 'normalizeKeys']),
   htmlDlKv: new Set(['css', 'normalizeKeys']),
   hydrationSource: new Set([
@@ -1524,15 +1720,20 @@ export const DSL_V2_SCHEMA_KEYS = {
   linePrefixField: new Set(['prefix', 'field']),
   guard: new Set([
     'never', 'requireAnyProbe', 'rejectAnyProbe', 'rejectNegativeShell', 'genericTitles', 'extraNotFoundSubstrings', 'pathExemptions',
-    'rejectJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
+    'rejectJsonError', 'rejectStrictJsonError', 'rejectIfFieldTruthy', 'rejectIfAnyFieldTruthy', 'requireFieldEquals', 'requireArrayItemField',
     'requireFields', 'requireAnyFields', 'requireVars', 'requireBulletsOrVars', 'rejectWhen', 'requireWhen', 'fallbackUnlessVars',
   ]),
   arrayFieldGate: new Set(['arrayPath', 'field']),
   objectEntries: new Set(['paths', 'keyField', 'valueField']),
   collection: new Set([
-    'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'tupleRows', 'caseInsensitive', 'findArray', 'unnest', 'concat',
+    'arrayPath', 'arrayPaths', 'asArray', 'scalarRows', 'tupleRows', 'caseInsensitive', 'findArray', 'treeWalk', 'unnest', 'concat', 'join',
     'objectEntries', 'parallelArrays', 'stopWhere', 'filter', 'dedupeBy', 'sort', 'reverse', 'pinFirst', 'limit', 'keepLast',
   ]),
+  treeWalk: new Set([
+    'rootPaths', 'maxDepth', 'maxNodes', 'includeRoot', 'childrenKey', 'orderKey',
+    'walkObjectFields', 'skipKeys', 'skipKeyPrefixes', 'requireKey',
+  ]),
+  collectionJoin: new Set(['fromCollection', 'keyField', 'foreignField', 'keyPattern', 'ignoreCase', 'intoField']),
   tupleRows: new Set([
     'headerFromFirstRow', 'columnsPath', 'emptyHeaderFallback', 'defaultFirstHeader', 'defaultHeaderFallback',
     'maxCols', 'headerMaxChars', 'tupleField', 'intoField', 'minLength',
@@ -1576,12 +1777,12 @@ export const DSL_V2_SCHEMA_KEYS = {
   preferWhere: new Set(['path', 'equals', 'when', 'fallbackEquals', 'fallbackLast', 'fallbackFirst']),
   regexExtract: new Set(['source', 'pattern', 'group', 'transform']),
   step: new Set([
-    'op', 'path', 'maxBytes', 'maxDepth', 'textKey', 'childrenKey', 'sep', 'index', 'limit', 'from', 'to',
+    'op', 'path', 'key', 'ifAbsent', 'maxBytes', 'maxDepth', 'textKey', 'childrenKey', 'sep', 'index', 'limit', 'from', 'to',
     'prefix', 'suffix', 'ignoreCase', 'maxChars', 'ellipsis', 'case',
     'values', 'map', 'default', 'trueValue', 'falseValue', 'when', 'then', 'else',
     'date', 'currency', 'number', 'bytes', 'duration', 'unit',
     'pattern', 'mode', 'group', 'fn', 'args', 'decimals',
-    'scheme', 'normalize', 'dedupe', 'maxMatches', 'noImages', 'type',
+    'scheme', 'normalize', 'dedupe', 'maxMatches', 'noImages', 'publicHttpsImagesOnly', 'type',
   ]),
   dateFormat: new Set(['inputLayouts', 'output', 'epochUnit', 'onInvalid', 'layouts', 'min', 'max']),
   currencyFormat: new Set([
@@ -1984,6 +2185,9 @@ function validateDslV2Guard(guard, ctxPath, assertKeysFn, meta) {
   if (guard.never !== undefined && typeof guard.never !== 'boolean') {
     throw new Error(`${ctxPath}.never: must be a boolean`);
   }
+  if (guard.rejectStrictJsonError !== undefined && typeof guard.rejectStrictJsonError !== 'boolean') {
+    throw new Error(`${ctxPath}.rejectStrictJsonError: must be a boolean`);
+  }
   if (guard.requireFieldEquals !== undefined) {
     assertKeysFn(guard.requireFieldEquals, DSL_V2_SCHEMA_KEYS.pathEq, `${ctxPath}.requireFieldEquals`);
   }
@@ -2005,6 +2209,12 @@ function validateDslV2Collections(collections, ctxPath, assertKeysFn, meta) {
     assertKeysFn(cv, DSL_V2_SCHEMA_KEYS.collection, `${ctxPath}.collections.${ck}`);
     if (cv.findArray !== undefined) {
       assertKeysFn(cv.findArray, DSL_V2_SCHEMA_KEYS.findArray, `${ctxPath}.collections.${ck}.findArray`);
+    }
+    if (cv.treeWalk !== undefined && cv.treeWalk !== null && typeof cv.treeWalk === 'object' && !Array.isArray(cv.treeWalk)) {
+      assertKeysFn(cv.treeWalk, DSL_V2_SCHEMA_KEYS.treeWalk, `${ctxPath}.collections.${ck}.treeWalk`);
+    }
+    if (cv.join !== undefined && cv.join !== null && typeof cv.join === 'object' && !Array.isArray(cv.join)) {
+      assertKeysFn(cv.join, DSL_V2_SCHEMA_KEYS.collectionJoin, `${ctxPath}.collections.${ck}.join`);
     }
     if (cv.tupleRows !== undefined && cv.tupleRows !== null && typeof cv.tupleRows === 'object' && !Array.isArray(cv.tupleRows)) {
       assertKeysFn(cv.tupleRows, DSL_V2_SCHEMA_KEYS.tupleRows, `${ctxPath}.collections.${ck}.tupleRows`);
@@ -2072,6 +2282,19 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
         const pjfErr = validateJsonParseJsonFieldsV2(pjf);
         if (pjfErr) throw new Error(`${ctxPath}.${pjfErr}`);
       }
+      if (spec.source.json.resolveRefs !== undefined) {
+        const rfs = spec.source.json.resolveRefs;
+        if (Array.isArray(rfs)) {
+          rfs.forEach((rf, i) => {
+            assertKeysFn(rf, DSL_V2_SCHEMA_KEYS.resolveRef, `${ctxPath}.source.json.resolveRefs[${i}]`);
+            if (rf?.poolWhere !== undefined) {
+              validateConditionV2(rf.poolWhere, `${ctxPath}.source.json.resolveRefs[${i}].poolWhere`, assertKeysFn, meta, { allowVars: false });
+            }
+          });
+        }
+        const rfErr = validateJsonResolveRefsV2(rfs);
+        if (rfErr) throw new Error(`${ctxPath}.${rfErr}`);
+      }
       if (spec.source.json.htmlFragments !== undefined) {
         const frags = spec.source.json.htmlFragments;
         if (Array.isArray(frags)) {
@@ -2084,10 +2307,14 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
                 assertKeysFn(fv, DSL_V2_SCHEMA_KEYS.htmlFieldRead, `${fctx}.selectAll.${sk}.fields.${fk}`);
                 if (fv?.cssAttr !== undefined) assertKeysFn(fv.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${fctx}.selectAll.${sk}.fields.${fk}.cssAttr`);
                 if (fv?.cssAllText !== undefined) assertKeysFn(fv.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${fctx}.selectAll.${sk}.fields.${fk}.cssAllText`);
+                if (fv?.cssAllAttr !== undefined) assertKeysFn(fv.cssAllAttr, DSL_V2_SCHEMA_KEYS.cssAllAttr, `${fctx}.selectAll.${sk}.fields.${fk}.cssAllAttr`);
                 if (fv?.cssRichText !== undefined) assertKeysFn(fv.cssRichText, DSL_V2_SCHEMA_KEYS.cssRichText, `${fctx}.selectAll.${sk}.fields.${fk}.cssRichText`);
+                if (fv?.dlKv !== undefined) assertKeysFn(fv.dlKv, DSL_V2_SCHEMA_KEYS.htmlDlKv, `${fctx}.selectAll.${sk}.fields.${fk}.dlKv`);
               }
               const richErr = validateSelectAllRichTextV2(sv);
               if (richErr) throw new Error(`${fctx}.selectAll.${sk}.${richErr}`);
+              const structErr = validateSelectAllStructuredFieldsV2(sv);
+              if (structErr) throw new Error(`${fctx}.selectAll.${sk}.${structErr}`);
             }
             for (const [tk, tv] of Object.entries(fr?.tables ?? {})) {
               assertKeysFn(tv, DSL_V2_SCHEMA_KEYS.htmlTable, `${fctx}.tables.${tk}`);
@@ -2127,13 +2354,17 @@ function validateDslV2Source(source, ctxPath, assertKeysFn, meta, kindOptional =
             assertKeysFn(fv, DSL_V2_SCHEMA_KEYS.htmlFieldRead, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}`);
             if (fv.cssAttr !== undefined) assertKeysFn(fv.cssAttr, DSL_V2_SCHEMA_KEYS.cssAttr, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.cssAttr`);
             if (fv.cssAllText !== undefined) assertKeysFn(fv.cssAllText, DSL_V2_SCHEMA_KEYS.cssAllText, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.cssAllText`);
+            if (fv.cssAllAttr !== undefined) assertKeysFn(fv.cssAllAttr, DSL_V2_SCHEMA_KEYS.cssAllAttr, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.cssAllAttr`);
             if (fv.cssRichText !== undefined) assertKeysFn(fv.cssRichText, DSL_V2_SCHEMA_KEYS.cssRichText, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.cssRichText`);
+            if (fv.dlKv !== undefined) assertKeysFn(fv.dlKv, DSL_V2_SCHEMA_KEYS.htmlDlKv, `${ctxPath}.source.html.selectAll.${sk}.fields.${fk}.dlKv`);
           }
           if (sv.keepEmpty !== undefined && typeof sv.keepEmpty !== 'boolean') {
             throw new Error(`${ctxPath}.source.html.selectAll.${sk}.keepEmpty: must be a boolean`);
           }
           const richErr = validateSelectAllRichTextV2(sv);
           if (richErr) throw new Error(`${ctxPath}.source.html.selectAll.${sk}.${richErr}`);
+          const structErr = validateSelectAllStructuredFieldsV2(sv);
+          if (structErr) throw new Error(`${ctxPath}.source.html.selectAll.${sk}.${structErr}`);
         }
       }
       if (spec.source.html.tables !== undefined) {
@@ -2373,7 +2604,11 @@ function scanDslV2StepsLiteralsJs(sc, scope, steps) {
       sc.scanTemplate(`${sScope}.args[${ai}]`, arg);
     }
     for (const [mk, mv] of Object.entries(st.map ?? {})) {
-      sc.scanLiteral(`${sScope}.map[${mk}]`, mv);
+      if (st.op === 'urlQuery') {
+        sc.scanTemplate(`${sScope}.map[${mk}]`, mv);
+      } else {
+        sc.scanLiteral(`${sScope}.map[${mk}]`, mv);
+      }
     }
     sc.scanTemplate(`${sScope}.then`, st.then);
     sc.scanTemplate(`${sScope}.else`, st.else);
@@ -2664,7 +2899,13 @@ export const DSL_V2_MAX_PLAIN_FIELD_CHARS = 32000;
 // Mirrors dsl.ValidateTextSanitizeStep: returns a reason string, or '' when valid.
 export function validateTextSanitizeStepV2(st) {
   if (!st || typeof st !== 'object') return '';
+  if (st.noImages !== undefined && typeof st.noImages !== 'boolean') return 'noImages must be a boolean';
+  if (st.publicHttpsImagesOnly !== undefined && typeof st.publicHttpsImagesOnly !== 'boolean') {
+    return 'publicHttpsImagesOnly must be a boolean';
+  }
   if (st.noImages && st.op !== 'htmlToMd') return 'noImages applies only to op htmlToMd';
+  if (st.publicHttpsImagesOnly && st.op !== 'htmlToMd') return 'publicHttpsImagesOnly applies only to op htmlToMd';
+  if (st.noImages && st.publicHttpsImagesOnly) return 'noImages and publicHttpsImagesOnly are mutually exclusive';
   if (st.op === 'plainField') {
     if (!Number.isInteger(st.maxChars) || st.maxChars < 1 || st.maxChars > DSL_V2_MAX_PLAIN_FIELD_CHARS) {
       return `plainField requires maxChars 1..${DSL_V2_MAX_PLAIN_FIELD_CHARS}`;
@@ -2699,7 +2940,7 @@ export function validateSelectAllRichTextV2(sa) {
     if (sel !== '' && sel.trim() !== sel) return `${at}.selector must not start or end with whitespace`;
     if (sel.length > 256) return `${at}.selector must be <= 256 chars`;
     const hasList = (x) => Array.isArray(x) && x.length > 0;
-    if (hasList(fs.cssText) || (fs.cssAttr !== undefined && fs.cssAttr !== null) || (fs.cssAllText !== undefined && fs.cssAllText !== null) || hasList(fs.cssHtmlToMd) || fs.stripTags === true) {
+    if (hasList(fs.cssText) || (fs.cssAttr !== undefined && fs.cssAttr !== null) || (fs.cssAllText !== undefined && fs.cssAllText !== null) || (fs.cssAllAttr !== undefined && fs.cssAllAttr !== null) || (fs.dlKv !== undefined && fs.dlKv !== null) || hasList(fs.cssHtmlToMd) || fs.stripTags === true) {
       return `${at} cannot be combined with another reader on the same field`;
     }
   }
@@ -2707,6 +2948,103 @@ export function validateSelectAllRichTextV2(sa) {
     return `maxItems must be 1..${DSL_V2_MAX_RICH_TEXT_ITEMS} when a field uses cssRichText`;
   }
   return '';
+}
+
+// Mirrors dsl.ValidateSelectAllStructuredFields (`dlKv` and `cssAllAttr` on `selectAll` fields).
+export function validateSelectAllStructuredFieldsV2(sa) {
+  if (!sa || typeof sa !== 'object') return '';
+  const fields = sa.fields && typeof sa.fields === 'object' ? sa.fields : {};
+  const hasList = (x) => Array.isArray(x) && x.length > 0;
+  for (const name of Object.keys(fields).sort()) {
+    const fs = fields[name];
+    if (!fs || typeof fs !== 'object') continue;
+    const otherReaders = hasList(fs.cssText)
+      || (fs.cssAttr !== undefined && fs.cssAttr !== null)
+      || (fs.cssAllText !== undefined && fs.cssAllText !== null)
+      || hasList(fs.cssHtmlToMd)
+      || (fs.cssRichText !== undefined && fs.cssRichText !== null)
+      || fs.stripTags === true;
+    if (fs.dlKv !== undefined && fs.dlKv !== null) {
+      const at = `fields.${name}.dlKv`;
+      if (typeof fs.dlKv !== 'object' || Array.isArray(fs.dlKv)) return `${at} must be an object`;
+      const css = fs.dlKv.css ?? '';
+      if (typeof css !== 'string' || css.length > 256 || (css !== '' && css.trim() === '')) {
+        return `${at}.css must be 1..256 chars when set`;
+      }
+      if (otherReaders || (fs.cssAllAttr !== undefined && fs.cssAllAttr !== null)) {
+        return `${at} cannot be combined with another reader on the same field`;
+      }
+    }
+    if (fs.cssAllAttr !== undefined && fs.cssAllAttr !== null) {
+      const at = `fields.${name}.cssAllAttr`;
+      if (typeof fs.cssAllAttr !== 'object' || Array.isArray(fs.cssAllAttr)) return `${at} must be an object`;
+      const sel = fs.cssAllAttr.selector;
+      if (typeof sel !== 'string' || sel.trim() === '' || sel.length > 256) return `${at}.selector must be 1..256 chars`;
+      const attr = fs.cssAllAttr.attr;
+      if (typeof attr !== 'string' || attr.trim() === '' || attr.length > 64) return `${at}.attr must be 1..64 chars`;
+      if (!dslV2IntIn(fs.cssAllAttr.limit ?? 0, 0, 500)) return `${at}.limit must be 0..500`;
+      if (fs.cssAllAttr.dedupe !== undefined && typeof fs.cssAllAttr.dedupe !== 'boolean') return `${at}.dedupe must be a boolean`;
+      const jn = fs.cssAllAttr.join ?? '';
+      if (typeof jn !== 'string' || Buffer.byteLength(jn, 'utf8') > 16) return `${at}.join must be <= 16 bytes`;
+      if (otherReaders || (fs.dlKv !== undefined && fs.dlKv !== null)) {
+        return `${at} cannot be combined with another reader on the same field`;
+      }
+    }
+  }
+  return '';
+}
+
+// Mirrors dsl.ValidateURLQueryStep.
+export function validateUrlQueryStepV2(st) {
+  if (!st || typeof st !== 'object') return '';
+  if (st.ifAbsent !== undefined && typeof st.ifAbsent !== 'boolean') return 'ifAbsent must be a boolean';
+  if (st.op !== 'urlQuery') {
+    if ((st.key !== undefined && st.key !== '') || st.ifAbsent === true) {
+      return 'key and ifAbsent are only valid on op urlQuery';
+    }
+    return '';
+  }
+  const hasMap = st.map !== undefined && st.map !== null && Object.keys(st.map).length > 0;
+  const hasValues = Array.isArray(st.values) && st.values.length > 0;
+  switch (st.mode) {
+    case 'get': {
+      const k = st.key;
+      if (typeof k !== 'string' || k.trim() === '' || Buffer.byteLength(k, 'utf8') > 128) {
+        return 'urlQuery.key must be 1..128 bytes for mode get';
+      }
+      if (hasMap || hasValues || st.ifAbsent === true) return 'urlQuery mode get cannot set map, values or ifAbsent';
+      return '';
+    }
+    case 'set': {
+      if (!st.map || typeof st.map !== 'object' || Array.isArray(st.map)) return 'urlQuery.map must have 1..16 entries for mode set';
+      const keys = Object.keys(st.map).sort();
+      if (keys.length === 0 || keys.length > 16) return 'urlQuery.map must have 1..16 entries for mode set';
+      for (const k of keys) {
+        const v = st.map[k];
+        if (k.trim() === '' || Buffer.byteLength(k, 'utf8') > 128 || typeof v !== 'string' || Buffer.byteLength(v, 'utf8') > 256) {
+          return 'urlQuery.map keys must be 1..128 bytes and values <= 256 bytes';
+        }
+      }
+      if ((st.key !== undefined && st.key !== '') || hasValues) return 'urlQuery mode set cannot set key or values';
+      return '';
+    }
+    case 'delete': {
+      if (!Array.isArray(st.values) || st.values.length === 0 || st.values.length > 16) {
+        return 'urlQuery.values must have 1..16 keys for mode delete';
+      }
+      for (const v of st.values) {
+        if (typeof v !== 'string' || v.trim() === '' || Buffer.byteLength(v, 'utf8') > 128) {
+          return 'urlQuery.values entries must be 1..128 bytes';
+        }
+      }
+      if ((st.key !== undefined && st.key !== '') || hasMap || st.ifAbsent === true) {
+        return 'urlQuery mode delete cannot set key, map or ifAbsent';
+      }
+      return '';
+    }
+    default:
+      return 'urlQuery.mode must be get, set or delete';
+  }
 }
 
 // PRIMITIVES-RFC P33 bounds; equal to dsl.MaxRegexSplitParts, dsl.MaxRegexSplitTemplateBytes and
@@ -3072,6 +3410,8 @@ function validateDslV2StepsList(steps, ctxPath, maxSteps, assertKeysFn, meta) {
     }
     const sanitizeReason = validateTextSanitizeStepV2(st);
     if (sanitizeReason) throw new Error(`${sPath}.${sanitizeReason}`);
+    const urlQueryReason = validateUrlQueryStepV2(st);
+    if (urlQueryReason) throw new Error(`${sPath}.${urlQueryReason}`);
     validateDslV2ScalarStep(st, sPath);
     const aggregateReason = validateAggregateStepV2(st);
     if (aggregateReason) throw new Error(`${sPath}.${aggregateReason}`);
@@ -4595,6 +4935,10 @@ export function generateAdapterSchemaObject({
             type: 'object',
             additionalProperties: false,
             properties: propsFromSet(DSL_V2_SCHEMA_KEYS.guard, {
+              never: { type: 'boolean' },
+              rejectJsonError: { type: 'boolean' },
+              rejectStrictJsonError: { type: 'boolean' },
+              rejectNegativeShell: { type: 'boolean' },
               rejectWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
               requireWhen: { type: 'array', items: { $ref: '#/$defs/DslV2Condition' } },
             }),
@@ -4654,6 +4998,28 @@ export function generateAdapterSchemaObject({
                       properties: propsFromSet(DSL_V2_SCHEMA_KEYS.parseJsonField, {
                         path: { type: 'string', minLength: 1, maxLength: DSL_V2_PARSE_JSON_FIELDS_LIMITS.maxPathLen },
                         intoField: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                      }),
+                    },
+                  },
+                  resolveRefs: {
+                    type: 'array',
+                    maxItems: DSL_V2_RESOLVE_REFS_LIMITS.maxRefs,
+                    items: {
+                      type: 'object',
+                      additionalProperties: false,
+                      required: ['targetFields', 'refKeyFields'],
+                      properties: propsFromSet(DSL_V2_SCHEMA_KEYS.resolveRef, {
+                        scopePaths: { type: 'array', maxItems: DSL_V2_RESOLVE_REFS_LIMITS.maxPaths, items: { type: 'string', minLength: 1, maxLength: 256 } },
+                        poolPath: { type: 'string', minLength: 1, maxLength: 256 },
+                        poolField: { type: 'string', minLength: 1, maxLength: 256 },
+                        poolWhere: { $ref: '#/$defs/DslV2Condition' },
+                        poolKeyFields: { type: 'array', minItems: 1, maxItems: DSL_V2_RESOLVE_REFS_LIMITS.maxKeys, items: { type: 'string', minLength: 1, maxLength: 128 } },
+                        poolArrayKeyField: { type: 'string', minLength: 1, maxLength: 128 },
+                        targetFields: { type: 'array', minItems: 1, maxItems: DSL_V2_RESOLVE_REFS_LIMITS.maxPaths, items: { type: 'string', minLength: 1, maxLength: 256 } },
+                        refKeyFields: { type: 'array', minItems: 1, maxItems: DSL_V2_RESOLVE_REFS_LIMITS.maxKeys, items: { type: 'string', minLength: 1, maxLength: 128 } },
+                        intoField: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                        targetIntoField: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                        ignoreCase: { type: 'boolean' },
                       }),
                     },
                   },
@@ -4827,6 +5193,35 @@ export function generateAdapterSchemaObject({
                     itemKeys: { type: 'array', minItems: 1, maxItems: DSL_V2_FIND_ARRAY_LIMITS.maxKeys, items: { type: 'string', minLength: 1 } },
                     maxDepth: { type: 'integer', minimum: 0, maximum: DSL_V2_FIND_ARRAY_LIMITS.maxDepth },
                   },
+                },
+                treeWalk: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.treeWalk, {
+                    rootPaths: { type: 'array', maxItems: DSL_V2_TREE_WALK_LIMITS.maxRootPaths, items: { type: 'string', minLength: 1, maxLength: 256 } },
+                    maxDepth: { type: 'integer', minimum: 0, maximum: DSL_V2_TREE_WALK_LIMITS.maxDepth },
+                    maxNodes: { type: 'integer', minimum: 0, maximum: DSL_V2_TREE_WALK_LIMITS.maxNodes },
+                    includeRoot: { type: 'boolean' },
+                    childrenKey: { type: 'string', maxLength: 64 },
+                    orderKey: { type: 'string', maxLength: 64 },
+                    walkObjectFields: { type: 'boolean' },
+                    skipKeys: { type: 'array', maxItems: DSL_V2_TREE_WALK_LIMITS.maxSkipKeys, items: { type: 'string', minLength: 1, maxLength: 64 } },
+                    skipKeyPrefixes: { type: 'array', maxItems: DSL_V2_TREE_WALK_LIMITS.maxSkipPrefixes, items: { type: 'string', minLength: 1, maxLength: 32 } },
+                    requireKey: { type: 'string', maxLength: 64 },
+                  }),
+                },
+                join: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: ['fromCollection', 'keyField', 'foreignField', 'intoField'],
+                  properties: propsFromSet(DSL_V2_SCHEMA_KEYS.collectionJoin, {
+                    fromCollection: { type: 'string', minLength: 1 },
+                    keyField: { type: 'string', minLength: 1, maxLength: 256 },
+                    foreignField: { type: 'string', minLength: 1, maxLength: 256 },
+                    keyPattern: { type: 'string', maxLength: 512 },
+                    ignoreCase: { type: 'boolean' },
+                    intoField: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                  }),
                 },
                 sort: { $ref: '#/$defs/DslV2Sort' },
                 reverse: { type: 'boolean' },
@@ -5167,7 +5562,11 @@ export function generateAdapterSchemaObject({
                 op: { type: 'string', enum: [...DSL_V2_STEP_OPS].sort((a, b) => a.localeCompare(b)) },
                 when: { $ref: '#/$defs/DslV2Condition' },
                 pattern: { type: 'string', minLength: 1, maxLength: DSL_V2_SCALAR_LIMITS.regexPatternBytes, description: 'regex: RE2 pattern (no lookaround or backreferences).' },
-                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES, ...DSL_V2_TO_INT_MODES, ...DSL_V2_TREE_TEXT_MODES, ...DSL_V2_PLAIN_FIELD_MODES], description: 'regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path. toInt: strict|truncate. treeText: editorjs. plainField: escapeMarkdown.' },
+                key: { type: 'string', minLength: 1, maxLength: 128 },
+                ifAbsent: { type: 'boolean' },
+                noImages: { type: 'boolean' },
+                publicHttpsImagesOnly: { type: 'boolean' },
+                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES, ...DSL_V2_URL_QUERY_MODES, ...DSL_V2_TO_INT_MODES, ...DSL_V2_TREE_TEXT_MODES, ...DSL_V2_PLAIN_FIELD_MODES], description: 'regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path|component. urlQuery: get|set|delete. toInt: strict|truncate. treeText: editorjs. plainField: escapeMarkdown.' },
                 group: { type: 'integer', minimum: 0, maximum: 9 },
                 dedupe: { type: 'boolean', description: 'regex findAll: drop repeated matches (after case).' },
                 maxMatches: { type: 'integer', minimum: 0, maximum: DSL_V2_REGEX_FIND_ALL_MAX, description: 'regex findAll: raw matches scanned (default 4096).' },

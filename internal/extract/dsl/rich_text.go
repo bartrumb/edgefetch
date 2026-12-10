@@ -97,7 +97,7 @@ func ValidateSelectAllRichText(sa HTMLSelectAllSpec) string {
 		if len(fs.CSSRichText.Selector) > 256 {
 			return at + ".selector must be <= 256 chars"
 		}
-		if len(fs.CSSText) > 0 || fs.CSSAttr != nil || fs.CSSAllText != nil || len(fs.CSSHTMLToMd) > 0 || fs.StripTags {
+		if len(fs.CSSText) > 0 || fs.CSSAttr != nil || fs.CSSAllText != nil || fs.CSSAllAttr != nil || fs.DLKv != nil || len(fs.CSSHTMLToMd) > 0 || fs.StripTags {
 			return at + " cannot be combined with another reader on the same field"
 		}
 	}

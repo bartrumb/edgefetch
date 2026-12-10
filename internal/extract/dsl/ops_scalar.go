@@ -131,9 +131,9 @@ func ValidateScalarStep(st StepSpec) error {
 		}
 	case "urlEncode", "urlDecode":
 		switch st.Mode {
-		case "", "query", "path":
+		case "", "query", "path", "component":
 		default:
-			return fmt.Errorf("%s.mode %q must be query or path", st.Op, st.Mode)
+			return fmt.Errorf("%s.mode %q must be query, path or component", st.Op, st.Mode)
 		}
 	case "checkDigit":
 		if !ValidCheckDigitScheme(st.Scheme) {
@@ -616,18 +616,41 @@ func evalJoinNonEmptyStep(st StepSpec, varLookup func(string) string) string {
 	return capScalarOutput(strings.Join(parts, sep))
 }
 
-// evalURLEscapeStep applies urlEncode / urlDecode (`mode: query` (default) or `path`). Invalid escapes, and
+// encodeURIComponentDSL implements ECMA-262 encodeURIComponent (RFC 2396 unescaped set).
+func encodeURIComponentDSL(s string) string {
+	const hexUpper = "0123456789ABCDEF"
+	var sb strings.Builder
+	sb.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		b := s[i]
+		if (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') ||
+			b == '-' || b == '_' || b == '.' || b == '!' || b == '~' || b == '*' || b == '\'' || b == '(' || b == ')' {
+			sb.WriteByte(b)
+		} else {
+			sb.WriteByte('%')
+			sb.WriteByte(hexUpper[b>>4])
+			sb.WriteByte(hexUpper[b&0x0f])
+		}
+	}
+	return sb.String()
+}
+
+// evalURLEscapeStep applies urlEncode / urlDecode (`mode: query` (default), `path`, or `component`). Invalid escapes, and
 // escapes that decode to invalid UTF-8, decode to "".
 func evalURLEscapeStep(in string, st StepSpec) string {
 	if st.Op == "urlEncode" {
-		if st.Mode == "path" {
+		switch st.Mode {
+		case "path":
 			return capScalarOutput(url.PathEscape(in))
+		case "component":
+			return capScalarOutput(encodeURIComponentDSL(in))
+		default:
+			return capScalarOutput(url.QueryEscape(in))
 		}
-		return capScalarOutput(url.QueryEscape(in))
 	}
 	var out string
 	var err error
-	if st.Mode == "path" {
+	if st.Mode == "path" || st.Mode == "component" {
 		out, err = url.PathUnescape(in)
 	} else {
 		out, err = url.QueryUnescape(in)

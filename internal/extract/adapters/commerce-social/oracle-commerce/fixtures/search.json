@@ -1,0 +1,20 @@
+{
+  "adapterId": "oracle-commerce",
+  "mode": "twin",
+  "inputUrl": "https://www.dollartree.com/ccstore/v1/search?Ntt=bag",
+  "expectedFetchUrl": "https://www.dollartree.com/ccstore/v1/search?Ntt=bag",
+  "mockPayload": "{\"resultsList\":{\"totalNumRecs\":58,\"records\":[{\"attributes\":{\"product.repositoryId\":[\"805937\"],\"product.displayName\":[\"GoodSense Trash Bags, 30-gal.\"],\"product.brand\":[\"Good Sense\"],\"sku.activePrice\":[1.25]}},{\"records\":[{\"attributes\":{\"product.repositoryId\":[\"805938\"],\"product.displayName\":[\"Heavy-Duty Yard Waste Bags\"],\"listPrices\":{\"defaultPriceGroup\":1.5}}}]}]}}",
+  "expectTitleIncludes": "GoodSense Trash Bags",
+  "expectMarkdownIncludes": [
+    "805937",
+    "1.25",
+    "805938"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Search unavailable.</p></body></html>"
+    }
+  ]
+}

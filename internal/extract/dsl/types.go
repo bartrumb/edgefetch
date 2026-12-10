@@ -111,6 +111,16 @@ type Document struct {
 	Returned      *int             `json:"returned,omitempty"`
 	Truncated     *bool            `json:"truncated,omitempty"`
 	NextCursor    string           `json:"nextCursor,omitempty"`
+	Pagination    *PagePagination  `json:"pagination,omitempty"`
+}
+
+// PagePagination holds the structured page-level paging summary emitted when `emit.pagination.pageInfo` is set.
+type PagePagination struct {
+	Page     int    `json:"page"`
+	Returned int    `json:"returned"`
+	Limit    int    `json:"limit,omitempty"`
+	HasMore  bool   `json:"hasMore"`
+	NextURL  string `json:"nextUrl,omitempty"`
 }
 
 // Spec defines a complete `dsl: 2` extraction specification across Stages 1, 2, and 3.
@@ -1210,16 +1220,28 @@ type PaginationSpec struct {
 	TotalFromCollection bool   `json:"totalFromCollection,omitempty"`
 	DefaultTotal        *int   `json:"defaultTotal,omitempty"`
 	OmitFalseTruncated  bool   `json:"omitFalseTruncated,omitempty"`
+	OnlyWhenTruncated   bool   `json:"onlyWhenTruncated,omitempty"`
 	// OmitTruncated (PRIMITIVES-RFC P16) reports Total and Returned but never Truncated (nor the derived cursor),
 	// for legacy documents that carried no truncation flag. See ValidatePagination for the exclusions.
 	OmitTruncated bool `json:"omitTruncated,omitempty"`
 	// PageSize (PRIMITIVES-RFC P21) is the most rows one document can hold. With it, `truncated` means the total
 	// exceeds the page size (rather than the returned count): a source that reports 12 rows of which 2 render is
 	// not truncated under a page size of 25. 1..MaxCollectionItems; see ValidatePagination for the exclusions.
-	PageSize       int    `json:"pageSize,omitempty"`
-	NextCursorPath string `json:"nextCursorPath,omitempty"`
-	CursorMode     string `json:"cursorMode,omitempty"` // "" | "id" | "offset" | "path"
-	IDField        string `json:"idField,omitempty"`
+	PageSize       int                 `json:"pageSize,omitempty"`
+	NextCursorPath string              `json:"nextCursorPath,omitempty"`
+	NextCursorVar  string              `json:"nextCursorVar,omitempty"`
+	CursorMode     string              `json:"cursorMode,omitempty"` // "" | "id" | "offset" | "path"
+	IDField        string              `json:"idField,omitempty"`
+	PageInfo       *PagePaginationSpec `json:"pageInfo,omitempty"`
+}
+
+// PagePaginationSpec configures optional structured page-level pagination (`Document.Pagination`).
+type PagePaginationSpec struct {
+	PageVar           string `json:"pageVar,omitempty"`
+	Limit             int    `json:"limit,omitempty"`
+	LimitVar          string `json:"limitVar,omitempty"`
+	NextURLVar        string `json:"nextUrlVar,omitempty"`
+	OnlyWhenTruncated bool   `json:"onlyWhenTruncated,omitempty"`
 }
 
 // ── Shared Bounded Value Navigation Helpers ─────────────────────────────────────────────────────

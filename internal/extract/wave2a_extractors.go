@@ -367,6 +367,43 @@ func formatAdapterDSLV2HostRouteJSON(adapterID, host string, rawBytes []byte, or
 	return nil, false
 }
 
+// FormatAdapterDSLV2Twin runs a registered adapter's pure-data `dslV2` twin spec against rawBody and origURL.
+// Legacy commerceMode wrappers in internal/catalog delegate migrated modes here so callers that invoke
+// FormatWave2aCommerceMode / FormatWave2bCommerceMode / FormatBigCommerceXMLSitemap directly share the single
+// manifest dslV2 source of truth.
+func FormatAdapterDSLV2Twin(adapterID, rawBody, origURL string) (*DeclarativeFormattedDoc, bool) {
+	reg := loadRegistry()
+	if reg == nil || reg.byID == nil {
+		return nil, false
+	}
+	m := reg.byID[adapterID]
+	if m == nil {
+		return nil, false
+	}
+	var params map[string]string
+	if origURL != "" {
+		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == adapterID {
+			if spec := tm.route.DSLV2.Spec(); spec != nil {
+				return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, tm.params)
+			}
+			if tm.route.Uses == "" {
+				if spec := m.DSLV2.Spec(); spec != nil {
+					return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, tm.params)
+				}
+			}
+			params = tm.params
+		}
+	}
+	for i := range m.Routes {
+		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
+			if doc, ok := formatDSLV2TwinRouteGo(*spec, rawBody, origURL, params); ok && doc != nil {
+				return doc, true
+			}
+		}
+	}
+	return nil, false
+}
+
 // formatAdapterDSLV2CompanionJSON runs the first `dslV2` twin route of a registered adapter. Platform
 // companion modes (and the WASM format_wave2a_json entry) use it so they share one DSL spec with the
 // adapter's own routes instead of a duplicate Go formatter.

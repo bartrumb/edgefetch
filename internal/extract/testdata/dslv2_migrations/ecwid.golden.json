@@ -1,0 +1,153 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "app.ecwid.com — Ecwid Catalog",
+      "markdown": "# app.ecwid.com — Ecwid Catalog\n\n- **Platform**: Ecwid\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| \\[Ceramic Pour Over Set\\] \\(https://store1003.company.site/Ceramic-Pour-Over-Set-p100301) | \\`ECW-DEMO-01\\` | 44.95 | In Stock |",
+      "links": [
+        "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/pour-over.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Stoneware pour-over coffee dripper and carafe.",
+          "handle": "ECW-DEMO-01",
+          "images": [
+            "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/pour-over.jpg"
+          ],
+          "options": null,
+          "origin": "https://app.ecwid.com",
+          "platform": "ecwid",
+          "productId": "100301",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Ceramic Pour Over Set",
+          "updatedAt": null,
+          "url": "https://store1003.company.site/Ceramic-Pour-Over-Set-p100301",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "012345678905",
+              "compareAt": 54,
+              "currency": null,
+              "grams": null,
+              "image": "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/pour-over.jpg",
+              "inventoryQuantity": 14,
+              "options": [],
+              "price": 44.95,
+              "sku": "ECW-DEMO-01",
+              "title": "Ceramic Pour Over Set",
+              "variantId": "100301"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Ceramic Pour Over Set",
+      "description": "Stoneware pour-over coffee dripper and matching carafe.",
+      "markdown": "# Ceramic Pour Over Set\n\n- **SKU**: `ECW-DEMO-01-WHT`\n- **GTIN**: `012345678905`\n- **Price**: USD 44.95\n- **Compare At**: USD 54.00\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Matte White | \\`ECW-DEMO-01-WHT\\` | USD 44.95 | In Stock |\n| Charcoal | \\`ECW-DEMO-01-CHR\\` | USD 46.95 | Out of Stock |\n\n## Description\n\nStoneware pour-over coffee dripper and matching carafe.",
+      "links": [
+        "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/pour-over.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Stoneware pour-over coffee dripper and matching carafe.",
+          "handle": "ECW-DEMO-01",
+          "images": [
+            "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/pour-over.jpg"
+          ],
+          "options": [
+            {
+              "name": "Color",
+              "values": [
+                "Matte White",
+                "Charcoal"
+              ]
+            }
+          ],
+          "origin": "https://app.ecwid.com",
+          "platform": "ecwid",
+          "productId": "100301",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Ceramic Pour Over Set",
+          "updatedAt": null,
+          "url": "https://store1003.company.site/Ceramic-Pour-Over-Set-p100301",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "012345678905",
+              "compareAt": 54,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://d2j6dbq0eux0bg.cloudfront.net/images/1003/pour-over.jpg",
+              "inventoryQuantity": 8,
+              "options": [
+                "Matte White"
+              ],
+              "price": 44.95,
+              "sku": "ECW-DEMO-01-WHT",
+              "title": "Matte White",
+              "variantId": "901"
+            },
+            {
+              "available": false,
+              "barcode": "012345678905",
+              "compareAt": 54,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "inventoryQuantity": 0,
+              "options": [
+                "Charcoal"
+              ],
+              "price": 46.95,
+              "sku": "ECW-DEMO-01-CHR",
+              "title": "Charcoal",
+              "variantId": "902"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

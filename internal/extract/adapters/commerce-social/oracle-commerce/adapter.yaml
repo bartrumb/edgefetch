@@ -11,6 +11,530 @@ auth_mode: pub
 exampleUrls:
   - "https://www.dollartree.com/ccstore/v1/products/805937"
   - "https://www.dollartree.com/ccstore/v1/search?Ntt=bag"
+dsl: 2
+
+dslV2:
+  defaults:
+    source:
+      kind: json
+  variants:
+    - when:
+        condition:
+          any:
+            - { field: resultsList.records, op: lenGte, value: "1" }
+            - { field: records, op: lenGte, value: "1" }
+      extract:
+        guard:
+          requireVars: [searchTitle]
+        collections:
+          searchRecs:
+            arrayPaths: [resultsList.records, records]
+        vars:
+          rawLen1:
+            lenOf: resultsList.records
+            steps:
+              - { op: regex, pattern: "^[1-9][0-9]*$" }
+          rawLen2:
+            lenOf: records
+            steps:
+              - { op: regex, pattern: "^[1-9][0-9]*$" }
+          totRecs:
+            paths: [resultsList.totalNumRecs, totalNumRecs]
+            pathTypes: [number]
+            steps:
+              - { op: regex, pattern: "^[0-9]+(?:\\.[0-9]+)?$" }
+              - { op: toInt, mode: truncate }
+          effTotal:
+            coalesceVars: [totRecs, rawLen1, rawLen2]
+          firstRowTitle:
+            paths: [searchRecs]
+            each:
+              paths:
+                - attributes.product.displayName
+                - attributes.displayName
+                - attributes.sku.displayName
+                - product.displayName
+                - displayName
+                - sku.displayName
+                - records.0.attributes.product.displayName
+                - records.0.attributes.displayName
+                - records.0.attributes.sku.displayName
+                - attributes.product.repositoryId
+                - attributes.product.id
+                - attributes.id
+                - attributes.record.id
+                - product.repositoryId
+                - product.id
+                - id
+                - record.id
+                - records.0.attributes.product.repositoryId
+                - records.0.attributes.product.id
+                - records.0.attributes.id
+                - records.0.attributes.record.id
+              trim: true
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+            limit: 1
+          slugTitle:
+            template: "{requestUrl}"
+            steps:
+              - { op: urlSlugTitle }
+              - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+          searchTitle:
+            coalesceVars: [firstRowTitle, slugTitle]
+        emit:
+          titleTemplate: "{searchTitle}"
+          sections:
+            - arrayPath: searchRecs
+              failIfEmptyRows: true
+              limit: 25
+              limitAfterRequire: true
+              requireItemVar: rTitle
+              itemVars:
+                rName:
+                  paths:
+                    - attributes.product.displayName
+                    - attributes.displayName
+                    - attributes.sku.displayName
+                    - product.displayName
+                    - displayName
+                    - sku.displayName
+                    - records.0.attributes.product.displayName
+                    - records.0.attributes.displayName
+                    - records.0.attributes.sku.displayName
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                rPid:
+                  paths:
+                    - attributes.product.repositoryId
+                    - attributes.product.id
+                    - attributes.id
+                    - attributes.record.id
+                    - product.repositoryId
+                    - product.id
+                    - id
+                    - record.id
+                    - records.0.attributes.product.repositoryId
+                    - records.0.attributes.product.id
+                    - records.0.attributes.id
+                    - records.0.attributes.record.id
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                rTitle:
+                  coalesceVars: [rName, rPid]
+                rBrand:
+                  paths:
+                    - attributes.product.brand
+                    - attributes.brand
+                    - product.brand
+                    - brand
+                    - records.0.attributes.product.brand
+                    - records.0.attributes.brand
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                pDirect:
+                  paths:
+                    - attributes.sku.activePrice
+                    - attributes.sku.minActivePrice
+                    - attributes.product.listPrice
+                    - attributes.sku.listPrice
+                    - attributes.listPrice
+                    - sku.activePrice
+                    - sku.minActivePrice
+                    - product.listPrice
+                    - sku.listPrice
+                    - listPrice
+                    - records.0.attributes.sku.activePrice
+                    - records.0.attributes.sku.minActivePrice
+                    - records.0.attributes.product.listPrice
+                    - records.0.attributes.sku.listPrice
+                    - records.0.attributes.listPrice
+                  each:
+                    paths: [_value]
+                    pathTypes: [number]
+                    steps:
+                      - { op: math, fn: add, args: ["."], decimals: 2 }
+                      - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                  limit: 1
+                pMapDef:
+                  paths:
+                    - attributes.listPrices.defaultPriceGroup
+                    - listPrices.defaultPriceGroup
+                    - records.0.attributes.listPrices.defaultPriceGroup
+                  pathTypes: [number]
+                  steps:
+                    - { op: math, fn: add, args: ["."], decimals: 2 }
+                    - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+                pMapAny:
+                  paths:
+                    - "attributes.listPrices.*"
+                    - "listPrices.*"
+                    - "records.0.attributes.listPrices.*"
+                  each:
+                    paths: [_value]
+                    pathTypes: [number]
+                    steps:
+                      - { op: math, fn: add, args: ["."], decimals: 2 }
+                      - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+                  limit: 1
+                p2f:
+                  coalesceVars: [pDirect, pMapDef, pMapAny]
+                pidCell:
+                  template: "`{rPid}`"
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+              columns:
+                - header: Product
+                  template: "{rTitle}"
+                - header: ID
+                  template: "{pidCell}"
+                - header: Price
+                  template: "{p2f}"
+              recordTypes:
+                platform: { type: string, template: oracle-commerce, defaultEmpty: true }
+                origin: { type: string, template: "{origin}", defaultEmpty: true }
+                productId: { type: string, template: "{rPid}", defaultEmpty: true }
+                handle: { type: string, defaultEmpty: true }
+                url: { type: string, template: "{requestUrl}", defaultEmpty: true }
+                title: { type: string, template: "{rTitle}", defaultEmpty: true }
+                vendor: { type: string, template: "{rBrand}", keepEmpty: true }
+                productType: { type: string, keepEmpty: true }
+                tags: { type: array, keepEmpty: true }
+                publishedAt: { type: string, keepEmpty: true }
+                updatedAt: { type: string, keepEmpty: true }
+                options: { type: array, defaultEmpty: true }
+                variants:
+                  type: objects
+                  path: "."
+                  defaultEmpty: true
+                  fields:
+                    variantId: { type: string, template: "{rPid}", defaultEmpty: true }
+                    sku: { type: string, template: "{rPid}", keepEmpty: true }
+                    title: { type: string, template: "{rName}", keepEmpty: true }
+                    options: { type: array, defaultEmpty: true }
+                    price: { type: number, template: "{p2f}", keepEmpty: true }
+                    compareAt: { type: number, keepEmpty: true }
+                    currency: { type: string, keepEmpty: true }
+                    available: { type: bool, keepEmpty: true }
+                    grams: { type: number, keepEmpty: true }
+                    image: { type: string, keepEmpty: true }
+          pagination:
+            totalVar: effTotal
+            omitFalseTruncated: true
+            pageInfo:
+              limit: 25
+              onlyWhenTruncated: true
+  fallback:
+    guard:
+      requireVars: [title]
+    collections:
+      validChildSKUs:
+        arrayPath: childSKUs
+    vars:
+      rawChildSkusLen:
+        lenOf: childSKUs
+      validChildSkusLen:
+        lenOf: validChildSKUs
+      childSkusTrunc:
+        template: "{validChildSkusLen}"
+        steps:
+          - { op: when, when: { op: gt, value: "25" }, then: "true" }
+      rawChildSkusIfTrunc:
+        whenVars: [childSkusTrunc]
+        template: "{rawChildSkusLen}"
+      pid:
+        paths: [id, repositoryId]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+      title:
+        paths: [displayName, name]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+      prodId:
+        coalesceVars: [pid, title]
+      brand:
+        paths: [brand]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 200 }
+      cur:
+        paths: [currency, currencyCode]
+        pathTypes: [string]
+        trim: true
+        steps:
+          - { op: trim }
+          - { op: case, case: upper }
+          - { op: regex, pattern: "^[A-Z]{3}$" }
+      lpPos1:
+        paths: [listPrice, listPrices.defaultPriceGroup]
+        pathTypes: [number]
+        steps:
+          - { op: math, fn: add, args: ["."], decimals: 2 }
+          - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+      lpPos2:
+        paths: ["listPrices.*"]
+        each:
+          paths: [_value]
+          pathTypes: [number]
+          steps:
+            - { op: math, fn: add, args: ["."], decimals: 2 }
+            - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+        limit: 1
+      listPrice2f:
+        coalesceVars: [lpPos1, lpPos2]
+      spPos1:
+        paths: [salePrice, salePrices.defaultPriceGroup]
+        pathTypes: [number]
+        steps:
+          - { op: math, fn: add, args: ["."], decimals: 2 }
+          - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+      spPos2:
+        paths: ["salePrices.*"]
+        each:
+          paths: [_value]
+          pathTypes: [number]
+          steps:
+            - { op: math, fn: add, args: ["."], decimals: 2 }
+            - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+        limit: 1
+      salePrice2f:
+        coalesceVars: [spPos1, spPos2]
+      baseActive2f:
+        coalesceVars: [salePrice2f, listPrice2f]
+      skuFallback2f:
+        paths: [childSKUs]
+        each:
+          paths: [salePrice, salePrices.defaultPriceGroup, "salePrices.*", listPrice, listPrices.defaultPriceGroup, "listPrices.*"]
+          each:
+            paths: [_value]
+            pathTypes: [number]
+            steps:
+              - { op: math, fn: add, args: ["."], decimals: 2 }
+              - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+          limit: 1
+        limit: 1
+      activePos2f:
+        coalesceVars: [baseActive2f, skuFallback2f]
+      zeroLp2f:
+        paths: [listPrice]
+        pathTypes: [number]
+        steps:
+          - { op: math, fn: add, args: ["."], decimals: 2 }
+          - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+      activePrice2f:
+        coalesceVars: [activePos2f, zeroLp2f]
+      activePriceDisp:
+        whenVars: [activePrice2f]
+        steps:
+          - { op: joinNonEmpty, values: ["{cur}", "{activePrice2f}"], sep: " " }
+      descHtml:
+        paths: [longDescription, description]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: regex, pattern: "<" }
+          - { op: htmlToMd }
+      descPlain:
+        paths: [longDescription, description]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 4000 }
+      descMd:
+        coalesceVars: [descHtml, descPlain]
+      descMeta:
+        template: "{descMd}"
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 260 }
+      descRec:
+        template: "{descMd}"
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+    emit:
+      titleTemplate: "{title}"
+      descriptionVar: descMeta
+      authorVar: brand
+      bullets:
+        - label: Brand
+          template: "{brand}"
+          whenVar: brand
+        - label: "SKU / ID"
+          template: "`{pid}`"
+          whenVar: pid
+        - label: Price
+          template: "{activePriceDisp}"
+          whenVar: activePriceDisp
+      sections:
+        - heading: Child SKUs
+          arrayPath: validChildSKUs
+          limit: 25
+          itemVars:
+            sid:
+              paths: [repositoryId, id]
+              pathTypes: [string, number, bool]
+              trim: true
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+            sdn:
+              paths: [displayName]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+            sname:
+              coalesceVars: [sdn, sid]
+            sidCell:
+              template: "`{sid}`"
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+            cSp1:
+              paths: [salePrice, salePrices.defaultPriceGroup]
+              pathTypes: [number]
+              steps:
+                - { op: math, fn: add, args: ["."], decimals: 2 }
+                - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+            cSp2:
+              paths: ["salePrices.*"]
+              each:
+                paths: [_value]
+                pathTypes: [number]
+                steps:
+                  - { op: math, fn: add, args: ["."], decimals: 2 }
+                  - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+              limit: 1
+            cLp1:
+              paths: [listPrice, listPrices.defaultPriceGroup]
+              pathTypes: [number]
+              steps:
+                - { op: math, fn: add, args: ["."], decimals: 2 }
+                - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+            cLp2:
+              paths: ["listPrices.*"]
+              each:
+                paths: [_value]
+                pathTypes: [number]
+                steps:
+                  - { op: math, fn: add, args: ["."], decimals: 2 }
+                  - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+              limit: 1
+            cPrice2f:
+              coalesceVars: [cSp1, cSp2, cLp1, cLp2, activePos2f]
+            cPriceDisp:
+              whenVars: [cPrice2f]
+              steps:
+                - { op: joinNonEmpty, values: ["{cur}", "{cPrice2f}"], sep: " " }
+          columns:
+            - header: SKU Name
+              template: "{sname}"
+            - header: SKU
+              template: "{sidCell}"
+            - header: Price
+              template: "{cPriceDisp}"
+        - heading: Description
+          textVar: descMd
+          whenVar: descMd
+      pagination:
+        totalVar: rawChildSkusIfTrunc
+        truncatedVar: childSkusTrunc
+        onlyWhenTruncated: true
+      recordTypes:
+        platform: { type: string, template: oracle-commerce, defaultEmpty: true }
+        origin: { type: string, template: "{origin}", defaultEmpty: true }
+        productId: { type: string, template: "{prodId}", defaultEmpty: true }
+        handle: { type: string, template: "{pid}", defaultEmpty: true }
+        url: { type: string, template: "{requestUrl}", defaultEmpty: true }
+        title: { type: string, template: "{title}", defaultEmpty: true }
+        vendor: { type: string, template: "{brand}", keepEmpty: true }
+        productType: { type: string, keepEmpty: true }
+        tags: { type: array, keepEmpty: true }
+        publishedAt: { type: string, keepEmpty: true }
+        updatedAt: { type: string, keepEmpty: true }
+        descriptionText: { type: string, template: "{descRec}", omitEmpty: true }
+        options: { type: array, defaultEmpty: true }
+        variants:
+          type: objects
+          paths: [childSKUs, .]
+          maxItems: 25
+          defaultEmpty: true
+          itemVars:
+            rawChildId:
+              paths: [repositoryId, id]
+              pathTypes: [string, number, bool]
+              trim: true
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+            isChild:
+              template: "{validChildSkusLen}"
+              steps:
+                - { op: when, when: { op: gt, value: "0" }, then: "1" }
+            vSid:
+              steps:
+                - { op: when, when: { var: isChild, op: truthy }, then: "{rawChildId}", else: "{pid}" }
+            vChildName:
+              whenVars: [isChild]
+              paths: [displayName]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+            vName:
+              whenVars: [isChild]
+              coalesceVars: [vChildName, rawChildId]
+            vFinalTitle:
+              steps:
+                - { op: when, when: { var: isChild, op: truthy }, then: "{vName}", else: "{title}" }
+            cSp1:
+              whenVars: [isChild]
+              paths: [salePrice, salePrices.defaultPriceGroup]
+              pathTypes: [number]
+              steps:
+                - { op: math, fn: add, args: ["."], decimals: 2 }
+                - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+            cSp2:
+              whenVars: [isChild]
+              paths: ["salePrices.*"]
+              each:
+                paths: [_value]
+                pathTypes: [number]
+                steps:
+                  - { op: math, fn: add, args: ["."], decimals: 2 }
+                  - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+              limit: 1
+            cLp1:
+              whenVars: [isChild]
+              paths: [listPrice, listPrices.defaultPriceGroup]
+              pathTypes: [number]
+              steps:
+                - { op: math, fn: add, args: ["."], decimals: 2 }
+                - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+            cLp2:
+              whenVars: [isChild]
+              paths: ["listPrices.*"]
+              each:
+                paths: [_value]
+                pathTypes: [number]
+                steps:
+                  - { op: math, fn: add, args: ["."], decimals: 2 }
+                  - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+              limit: 1
+            cOnly2f:
+              whenVars: [isChild]
+              coalesceVars: [cSp1, cSp2, cLp1, cLp2, activePos2f]
+            vPrice2f:
+              coalesceVars: [cOnly2f, activePrice2f]
+          fields:
+            variantId: { type: string, template: "{vSid}", defaultEmpty: true }
+            sku: { type: string, template: "{vSid}", keepEmpty: true }
+            title: { type: string, template: "{vFinalTitle}", keepEmpty: true }
+            options: { type: array, defaultEmpty: true }
+            price: { type: number, template: "{vPrice2f}", keepEmpty: true }
+            compareAt: { type: number, template: "{listPrice2f}", keepEmpty: true }
+            currency: { type: string, template: "{cur}", keepEmpty: true }
+            available: { type: bool, keepEmpty: true }
+            grams: { type: number, keepEmpty: true }
+            image: { type: string, keepEmpty: true }
 
 routes:
   - match:
@@ -26,8 +550,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/oracle_commerce_product
-    justification: "Shared Go OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures)."
 
   - match:
       pathSegments:
@@ -42,8 +564,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/oracle_commerce_product
-    justification: "Shared Go OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures)."
 
   - match:
       pathEquals:
@@ -52,8 +572,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/oracle_commerce_product
-    justification: "Shared Go OCC commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes[1..2] lack live fixtures)."
 
 htmlRoutes:
   - id: oracle-commerce

@@ -1,7 +1,6 @@
 package catalog
 
 import (
-	"encoding/xml"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -717,135 +716,10 @@ func ExtractBigCommerceHTML(rawURL, rawHTML, _ string, extractorID string) *Post
 	}
 }
 
-type bcSitemapIndexXML struct {
-	Sitemaps []struct {
-		Loc     string `xml:"loc"`
-		LastMod string `xml:"lastmod"`
-	} `xml:"sitemap"`
-}
-
-type bcURLSetXML struct {
-	URLs []struct {
-		Loc     string `xml:"loc"`
-		LastMod string `xml:"lastmod"`
-		Images  []struct {
-			Loc string `xml:"loc"`
-		} `xml:"image"`
-	} `xml:"url"`
-}
-
-// FormatBigCommerceXMLSitemap parses BigCommerce `/xmlsitemap.php` (`<sitemapindex>` or `<urlset>`)
-// into a GFM table, validated `Links`, and `CatalogRecord[]`. Fails open (`nil`) on non-XML responses.
+// FormatBigCommerceXMLSitemap delegates BigCommerce `/xmlsitemap.php` formatting to the pure-data `bigcommerce-store` dslV2 manifest.
 func FormatBigCommerceXMLSitemap(rawBody, origURL string) *TwinFormattedDoc {
-	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\ufeff"))
-	if trimmed == "" || (!strings.Contains(trimmed, "<urlset") && !strings.Contains(trimmed, "<sitemapindex")) {
+	if originFromURLStr(origURL) == "" {
 		return nil
 	}
-	u, err := url.Parse(strings.TrimSpace(origURL))
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return nil
-	}
-	origin := strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
-	host := strings.ToLower(u.Hostname())
-
-	if strings.Contains(trimmed, "<sitemapindex") {
-		var idx bcSitemapIndexXML
-		if err := xml.Unmarshal([]byte(trimmed), &idx); err != nil || len(idx.Sitemaps) == 0 {
-			return nil
-		}
-		capItems := len(idx.Sitemaps)
-		if capItems > 500 {
-			capItems = 500
-		}
-		rows := make([][]string, 0, capItems)
-		links := make([]string, 0, capItems)
-		for i := 0; i < capItems; i++ {
-			sm := idx.Sitemaps[i]
-			loc := NormalizePublicCommerceImageURL(sm.Loc)
-			if loc == "" {
-				continue
-			}
-			links = append(links, loc)
-			lm := "-"
-			if ts := SanitizeCommerceTimestamp(sm.LastMod, 40); ts != nil {
-				lm = *ts
-			}
-			safeLoc := extract.PercentEncodeUnsafeRecordURLChars(loc)
-			rows = append(rows, []string{FormatMarkdownLinkCommerce(safeLoc, loc), lm})
-		}
-		if len(rows) == 0 {
-			return nil
-		}
-		title := fmt.Sprintf("%s — BigCommerce XML Sitemap Index (%d sitemaps)", host, len(rows))
-		return &TwinFormattedDoc{
-			Title:    title,
-			Markdown: "# " + title + "\n\n" + FormatGFMTable([]string{"Sitemap URL", "Last Modified"}, rows),
-			Links:    links,
-		}
-	}
-
-	var us bcURLSetXML
-	if err := xml.Unmarshal([]byte(trimmed), &us); err != nil || len(us.URLs) == 0 {
-		return nil
-	}
-	capItems := len(us.URLs)
-	if capItems > 500 {
-		capItems = 500
-	}
-	rows := make([][]string, 0, capItems)
-	links := make([]string, 0, capItems)
-	records := make([]CatalogRecord, 0, capItems)
-	for i := 0; i < capItems; i++ {
-		entry := us.URLs[i]
-		loc := NormalizePublicCommerceImageURL(entry.Loc)
-		if loc == "" {
-			continue
-		}
-		links = append(links, loc)
-		lmPtr := SanitizeCommerceTimestamp(entry.LastMod, 40)
-		lm := "-"
-		if lmPtr != nil {
-			lm = *lmPtr
-		}
-		imgURL := ""
-		if len(entry.Images) > 0 {
-			imgURL = NormalizePublicCommerceImageURL(entry.Images[0].Loc)
-		}
-		imgCell := "-"
-		imgs := []string{}
-		if imgURL != "" {
-			imgCell = extract.PercentEncodeUnsafeRecordURLChars(imgURL)
-			imgs = []string{imgURL}
-		}
-		parsedLoc, _ := url.Parse(loc)
-		handle := ""
-		if parsedLoc != nil {
-			handle = strings.Trim(parsedLoc.Path, "/")
-		}
-		safeLoc := extract.PercentEncodeUnsafeRecordURLChars(loc)
-		rows = append(rows, []string{FormatMarkdownLinkCommerce(safeLoc, loc), lm, imgCell})
-		records = append(records, CatalogRecord{
-			Platform:  "bigcommerce",
-			Origin:    origin,
-			ProductID: handle,
-			Handle:    handle,
-			URL:       loc,
-			Title:     handle,
-			Tags:      []string{},
-			UpdatedAt: lmPtr,
-			Images:    &imgs,
-			Options:   []CatalogOption{},
-			Variants:  []CatalogVariantRecord{},
-		})
-	}
-	if len(rows) == 0 {
-		return nil
-	}
-	title := fmt.Sprintf("%s — BigCommerce XML Sitemap (%d URLs)", host, len(rows))
-	return &TwinFormattedDoc{
-		Title:    title,
-		Markdown: "# " + title + "\n\n" + FormatGFMTable([]string{"URL", "Last Modified", "Image"}, rows),
-		Links:    links,
-		Records:  records,
-	}
+	return formatCommerceViaAdapterDSLV2("bigcommerce-store", rawBody, origURL)
 }

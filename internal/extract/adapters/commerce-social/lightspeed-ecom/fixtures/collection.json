@@ -1,0 +1,20 @@
+{
+  "adapterId": "lightspeed-ecom",
+  "mode": "twin",
+  "inputUrl": "https://www.kayasieraden.nl/nl/armbanden.html",
+  "expectedFetchUrl": "https://www.kayasieraden.nl/nl/armbanden.html?format=json",
+  "mockPayload": "{\"collection\":{\"title\":\"Zilveren Armbanden\",\"products\":[{\"id\":101,\"code\":\"ARM-01\",\"fulltitle\":\"KAYA Zilveren Bedelarmband\",\"price\":{\"price_incl\":29.95,\"currency\":\"EUR\"}},{\"id\":102,\"code\":\"ARM-02\",\"title\":\"Gegraveerde Slavenarmband\",\"price\":{\"price\":34.95,\"currency\":\"EUR\"}}]}}",
+  "expectTitleIncludes": "Zilveren Armbanden",
+  "expectMarkdownIncludes": [
+    "ARM-01",
+    "EUR 29.95",
+    "ARM-02"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Collection not found.</p></body></html>"
+    }
+  ]
+}

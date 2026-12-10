@@ -175,8 +175,14 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// nostr_relay_json (1 route + FormatNostrNIP01Frames), ecfr_api_json (2 routes), loc_gov_json (3 routes),
 	// chronicling_america_json (3 routes), nuget_registration (2 routes), kml_placemarks (1 route) and fed_h15_csv
 	// (1 route; 23 newly pure-data routes total across 12 retired Go entry points) to pure-data dslV2 specs (334 -> 322).
-	if rep1.Summary.DistinctEntryPoints.Total < 322 {
-		t.Fatalf("expected >= 322 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 38 ({origin} template var, RecordTypeSpec template/defaultEmpty/firstOnly/whenVar/itemVars,
+	// PaginationSpec nextCursorVar/onlyWhenTruncated/pageInfo, op: treeText mode: editorjs, op: plainField mode: escapeMarkdown,
+	// plus 3 P35 manifest lifts) moved bigcommerce_sitemap (1 route), vtex_product (3 routes), sap_occ_product (3 routes),
+	// oracle_commerce_product (3 routes), hcl_wcs_product (2 routes), lightspeed_ecom_json (1 route), ecwid_v3_json (2 routes),
+	// big_cartel_json (2 routes), medusa_product (2 routes), saleor_graphql (1 route) and prestashop_quickview
+	// (1 route; 21 newly pure-data commerce twin routes total across 11 retired Go entry points) to pure-data dslV2 specs (322 -> 311).
+	if rep1.Summary.DistinctEntryPoints.Total < 311 {
+		t.Fatalf("expected >= 311 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

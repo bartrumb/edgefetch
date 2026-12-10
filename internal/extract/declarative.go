@@ -601,7 +601,7 @@ type DeclarativeExtractSpec struct {
 type DeclarativeRouteSpec struct {
 	Match         DeclarativeMatchSpec   `json:"match"`
 	Twin          DeclarativeTwinSpec    `json:"twin"`
-	Extract       DeclarativeExtractSpec `json:"extract,omitempty"`
+	Extract       DeclarativeExtractSpec `json:"extract,omitempty,omitzero"`
 	DSLV2         *dsl.LazySpec          `json:"dslV2,omitempty"`
 	Uses          string                 `json:"uses,omitempty"`
 	Params        map[string]string      `json:"params,omitempty"`

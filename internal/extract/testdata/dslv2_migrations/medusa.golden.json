@@ -1,0 +1,127 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Medusa Storefront Catalog",
+      "markdown": "# Medusa Storefront Catalog\n\n- **Platform**: Medusa\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| \\[Medusa Zip Hoodie\\] \\(https://next.medusajs.com/products/hoodie) | \\`14002\\` | EUR 62.30 | In Stock |",
+      "links": [
+        "https://medusa-public-images.s3.eu-west-1.amazonaws.com/hoodie.png"
+      ],
+      "records": [
+        {
+          "descriptionText": "Heavyweight organic cotton zip hoodie.",
+          "handle": "hoodie",
+          "images": [
+            "https://medusa-public-images.s3.eu-west-1.amazonaws.com/hoodie.png"
+          ],
+          "options": [],
+          "origin": "https://next.medusajs.com",
+          "platform": "medusa",
+          "productId": "prod\\_01K4PSPTKASTQRKMFSNKBW990Z",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Medusa Zip Hoodie",
+          "updatedAt": null,
+          "url": "https://next.medusajs.com/products/hoodie",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "7867694356973",
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": "https://medusa-public-images.s3.eu-west-1.amazonaws.com/hoodie.png",
+              "inventoryQuantity": 921,
+              "options": [],
+              "price": 62.3,
+              "sku": "14002",
+              "title": "Medium",
+              "variantId": "variant\\_01"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Medusa Fleece Crewneck",
+      "description": "Brushed organic fleece crewneck sweatshirt.",
+      "markdown": "# Medusa Fleece Crewneck\n\n- **SKU**: `CRW-L`\n- **GTIN**: `7867694356973`\n- **Price**: USD 54.99\n- **Compare At**: USD 69.99\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Large | \\`CRW-L\\` | USD 54.99 | In Stock |\n\n## Description\n\nBrushed organic fleece crewneck sweatshirt.",
+      "links": [
+        "https://medusa-public-images.s3.eu-west-1.amazonaws.com/crewneck.png"
+      ],
+      "records": [
+        {
+          "descriptionText": "Brushed organic fleece crewneck sweatshirt.",
+          "handle": "fleece-crewneck",
+          "images": [
+            "https://medusa-public-images.s3.eu-west-1.amazonaws.com/crewneck.png"
+          ],
+          "options": [],
+          "origin": "https://next.medusajs.com",
+          "platform": "medusa",
+          "productId": "prod\\_02",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Medusa Fleece Crewneck",
+          "updatedAt": null,
+          "url": "https://next.medusajs.com/products/fleece-crewneck",
+          "variants": [
+            {
+              "available": true,
+              "barcode": "7867694356973",
+              "compareAt": 69.99,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://medusa-public-images.s3.eu-west-1.amazonaws.com/crewneck.png",
+              "inventoryQuantity": 18,
+              "options": [],
+              "price": 54.99,
+              "sku": "CRW-L",
+              "title": "Large",
+              "variantId": "var\\_02"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

@@ -94,10 +94,6 @@ func init() {
 		doc := FormatSquarespaceCommerceJSON(string(rawBytes), origURL)
 		return twinDocToExtract(doc), doc != nil
 	})
-	extract.RegisterExternalCommerceMode("bigcommerce_sitemap", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-		doc := FormatBigCommerceXMLSitemap(string(rawBytes), origURL)
-		return twinDocToExtract(doc), doc != nil
-	})
 	extract.RegisterExternalCommerceMode("sfcc_variation", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
 		doc := FormatSFCCProductVariationJSON(string(rawBytes), origURL, "", "")
 		return twinDocToExtract(doc), doc != nil
@@ -106,23 +102,29 @@ func init() {
 		doc := FormatMagento2RenderInfoJSON(string(rawBytes), origURL, "")
 		return twinDocToExtract(doc), doc != nil
 	})
-	for _, w2aMode := range []string{
-		"vtex_product",
-		"sap_occ_product",
-		"oracle_commerce_product",
-		"hcl_wcs_product",
-		"lightspeed_ecom_json",
-		"ecwid_v3_json",
-		"big_cartel_json",
-		"spree_solidus_json",
-		"medusa_product",
-		"saleor_graphql",
-		"prestashop_quickview",
+	extract.RegisterExternalCommerceMode("spree_solidus_json", func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
+		doc := FormatWave2aCommerceMode("spree_solidus_json", string(rawBytes), origURL)
+		return twinDocToExtract(doc), doc != nil
+	})
+	for _, migrated := range []struct {
+		mode      string
+		adapterID string
+	}{
+		{"bigcommerce_sitemap", "bigcommerce-store"},
+		{"vtex_product", "vtex"},
+		{"sap_occ_product", "sap-commerce-occ"},
+		{"oracle_commerce_product", "oracle-commerce"},
+		{"hcl_wcs_product", "hcl-websphere-commerce"},
+		{"lightspeed_ecom_json", "lightspeed-ecom"},
+		{"ecwid_v3_json", "ecwid"},
+		{"big_cartel_json", "big-cartel"},
+		{"medusa_product", "medusa"},
+		{"saleor_graphql", "saleor"},
+		{"prestashop_quickview", "prestashop"},
 	} {
-		modeCopy := w2aMode
-		extract.RegisterExternalCommerceMode(modeCopy, func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
-			doc := FormatWave2aCommerceMode(modeCopy, string(rawBytes), origURL)
-			return twinDocToExtract(doc), doc != nil
+		pair := migrated
+		extract.RegisterExternalCommerceMode(pair.mode, func(rawBytes []byte, origURL, _ string) (*extract.DeclarativeFormattedDoc, bool) {
+			return extract.FormatAdapterDSLV2Twin(pair.adapterID, string(rawBytes), origURL)
 		})
 	}
 }
@@ -201,6 +203,43 @@ func twinDocToExtract(doc *TwinFormattedDoc) *extract.DeclarativeFormattedDoc {
 	}
 	if p := doc.Pagination; p != nil {
 		out.Pagination = &extract.DeclarativePagination{
+			Page:     p.Page,
+			Returned: p.Returned,
+			Limit:    p.Limit,
+			HasMore:  p.HasMore,
+			NextURL:  p.NextURL,
+		}
+	}
+	return out
+}
+
+func formatCommerceViaAdapterDSLV2(adapterID, rawBody, origURL string) *TwinFormattedDoc {
+	doc, ok := extract.FormatAdapterDSLV2Twin(adapterID, rawBody, origURL)
+	if !ok || doc == nil {
+		return nil
+	}
+	out := &TwinFormattedDoc{
+		Title:         doc.Title,
+		Description:   doc.Description,
+		Author:        doc.Author,
+		PublishedTime: doc.PublishedTime,
+		Markdown:      doc.Markdown,
+		Links:         doc.Links,
+		Total:         doc.Total,
+		Returned:      doc.Returned,
+		Truncated:     doc.Truncated,
+		NextCursor:    doc.NextCursor,
+	}
+	if len(doc.Records) > 0 {
+		if b, err := json.Marshal(doc.Records); err == nil {
+			var recs []CatalogRecord
+			if json.Unmarshal(b, &recs) == nil {
+				out.Records = recs
+			}
+		}
+	}
+	if p := doc.Pagination; p != nil {
+		out.Pagination = &PaginationInfo{
 			Page:     p.Page,
 			Returned: p.Returned,
 			Limit:    p.Limit,

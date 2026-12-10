@@ -1,0 +1,169 @@
+[
+  {
+    "fixture": "by-id.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Uniform Stretch Chino Pants",
+      "description": "Classic school uniform stretch chino.",
+      "author": "The Childrens Place",
+      "markdown": "# Uniform Stretch Chino Pants\n\n- **Manufacturer**: The Childrens Place\n- **Part Number**: `TCP-3044219`\n- **Price**: USD 19.95\n\n## Description\n\nClassic school uniform stretch chino.",
+      "records": [
+        {
+          "descriptionText": "Classic school uniform stretch chino.",
+          "handle": "TCP-3044219",
+          "options": [],
+          "origin": "https://www.childrensplace.com",
+          "platform": "hcl-websphere-commerce",
+          "productId": "TCP-3044219",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Uniform Stretch Chino Pants",
+          "updatedAt": null,
+          "url": "https://www.childrensplace.com/wcs/resources/store/10151/productview/byId/3044219",
+          "variants": [
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 19.95,
+              "sku": "TCP-3044219",
+              "title": "Uniform Stretch Chino Pants",
+              "variantId": "TCP-3044219"
+            }
+          ],
+          "vendor": "The Childrens Place"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "by-id.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "by-part-number.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Girls Basic Super Skinny Jeans",
+      "description": "Stretch cotton denim with adjustable waist tabs.",
+      "author": "The Childrens Place",
+      "markdown": "# Girls Basic Super Skinny Jeans\n\n- **Manufacturer**: The Childrens Place\n- **Part Number**: `3044219\\_33C4`\n- **Price**: USD 14.97\n\n## Specifications\n\n| Attribute | Value |\n| --- | --- |\n| Fabric | 79% Cotton, 20% Recycled Cotton |\n\n## Description\n\nStretch cotton denim with adjustable waist tabs.",
+      "records": [
+        {
+          "descriptionText": "Stretch cotton denim with adjustable waist tabs.",
+          "handle": "3044219\\_33C4",
+          "options": [],
+          "origin": "https://www.childrensplace.com",
+          "platform": "hcl-websphere-commerce",
+          "productId": "3044219\\_33C4",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Girls Basic Super Skinny Jeans",
+          "updatedAt": null,
+          "url": "https://www.childrensplace.com/wcs/resources/store/10151/productview/byPartNumber/3044219_33C4",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 14.97,
+              "sku": "3044219\\_33C4",
+              "title": "Girls Basic Super Skinny Jeans",
+              "variantId": "3044219\\_33C4"
+            }
+          ],
+          "vendor": "The Childrens Place"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "by-part-number.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "by-part-number.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Girls Super Skinny Jeans - Blue",
+      "description": "- FABRICATION: 79% cotton/20% recycled cotton/1% elastane denim, imported - FIT \u0026 DESIGN: Super slim fit, mid rise, super skinny leg - CLOSURE: Snap zip fly (sizes 4-7), button zip fly (sizes 8+); inner adjustable waist tabs - FEATURES: 5-pocket styling, belt",
+      "author": "The Children’s Place",
+      "markdown": "# Girls Super Skinny Jeans - Blue\n\n- **Brand**: The Children’s Place\n- **Price**: USD 14.97\n\n## Description\n\n- FABRICATION: 79% cotton/20% recycled cotton/1% elastane denim, imported\n- FIT \u0026 DESIGN: Super slim fit, mid rise, super skinny leg\n- CLOSURE: Snap zip fly (sizes 4-7), button zip fly (sizes 8+); inner adjustable waist tabs\n- FEATURES: 5-pocket styling, belt loops; handsanding at front, pre-washed for added softness \u0026 to reduce shrinkage",
+      "links": [
+        "https://assets.theplace.com/image/upload/t_plp_img_m,f_auto,q_auto,dpr_1/v1/ecom/assets/products/tcp/3044219/3044219_33C4.png"
+      ],
+      "records": [
+        {
+          "descriptionText": "- FABRICATION: 79% cotton/20% recycled cotton/1% elastane denim, imported - FIT \u0026amp; DESIGN: Super slim fit, mid rise, super skinny leg - CLOSURE: Snap zip fly (sizes 4-7), button zip fly (sizes 8+); inner adjustable waist tabs - FEATURES: 5-pocket styling, belt loops; handsanding at front, pre-washed for added softness \u0026amp; to reduce shrinkage",
+          "handle": "",
+          "images": [
+            "https://assets.theplace.com/image/upload/t_plp_img_m,f_auto,q_auto,dpr_1/v1/ecom/assets/products/tcp/3044219/3044219_33C4.png"
+          ],
+          "options": [],
+          "origin": "https://www.childrensplace.com",
+          "platform": "hcl-websphere-commerce",
+          "productId": "Girls Super Skinny Jeans - Blue",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Girls Super Skinny Jeans - Blue",
+          "updatedAt": null,
+          "url": "https://www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 14.97,
+              "sku": null,
+              "title": "Girls Super Skinny Jeans - Blue",
+              "variantId": ""
+            }
+          ],
+          "vendor": "The Children’s Place"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

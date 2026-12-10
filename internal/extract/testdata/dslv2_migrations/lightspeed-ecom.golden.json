@@ -1,0 +1,136 @@
+[
+  {
+    "fixture": "collection.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Zilveren Armbanden",
+      "markdown": "# Zilveren Armbanden\n\n| Product | Code | Price |\n| --- | --- | --- |\n| KAYA Zilveren Bedelarmband | \\`ARM-01\\` | EUR 29.95 |\n| Gegraveerde Slavenarmband | \\`ARM-02\\` | EUR 34.95 |",
+      "records": [
+        {
+          "handle": "",
+          "options": [],
+          "origin": "https://www.kayasieraden.nl",
+          "platform": "lightspeed-ecom",
+          "productId": "ARM-01",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "KAYA Zilveren Bedelarmband",
+          "updatedAt": null,
+          "url": "https://www.kayasieraden.nl/nl/armbanden.html",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 29.95,
+              "sku": "ARM-01",
+              "title": "KAYA Zilveren Bedelarmband",
+              "variantId": "ARM-01"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "",
+          "options": [],
+          "origin": "https://www.kayasieraden.nl",
+          "platform": "lightspeed-ecom",
+          "productId": "ARM-02",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Gegraveerde Slavenarmband",
+          "updatedAt": null,
+          "url": "https://www.kayasieraden.nl/nl/armbanden.html",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "EUR",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 34.95,
+              "sku": "ARM-02",
+              "title": "Gegraveerde Slavenarmband",
+              "variantId": "ARM-02"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "collection.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "KAYA sieraden GRATIS ARMBAND bij aankoop vanaf €20",
+      "author": "KAYA sieraden",
+      "markdown": "# KAYA sieraden GRATIS ARMBAND bij aankoop vanaf €20\n\n- **Brand**: KAYA sieraden\n- **SKU / Code**: `164963150`\n- **Price**: 24.95",
+      "records": [
+        {
+          "handle": "164963150",
+          "options": [],
+          "origin": "https://www.kayasieraden.nl",
+          "platform": "lightspeed-ecom",
+          "productId": "164963150",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "KAYA sieraden GRATIS ARMBAND bij aankoop vanaf €20",
+          "updatedAt": null,
+          "url": "https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 24.95,
+              "sku": "164963150",
+              "title": "KAYA sieraden GRATIS ARMBAND bij aankoop vanaf €20",
+              "variantId": "164963150"
+            }
+          ],
+          "vendor": "KAYA sieraden"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  }
+]

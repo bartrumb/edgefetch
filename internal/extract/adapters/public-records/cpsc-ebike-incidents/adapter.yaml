@@ -13,6 +13,57 @@ exampleUrls:
   - "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Bicycle"
   - "https://www.saferproducts.gov/RestWebServices/Recall?format=json&ProductType=Scooter"
 
+dsl: 2
+dslV2:
+  # P4: `each` maps Products / Hazards / Injuries / Manufacturers `{Name}` per element
+  # (blank dropped, exact-case dedupe, first 4 kept, "; " joined), replacing wave3CyclingJoinSubField.
+  variants:
+    - when: { checkRootArray: true }
+      extract:
+        source: { kind: json, json: { wrapRootArrayAs: items } }
+        emit:
+          titleTemplate: "CPSC SaferProducts Micromobility & E-Bike Reports ({_returned} of {_total})"
+          sections:
+            - arrayPath: items
+              limit: 25
+              requireItemVar: rowKey
+              failIfEmptyRows: true
+              collectLinkVars: [ itemUrl ]
+              itemVars:
+                recallNum: { paths: [ RecallNumber ], sliceMax: 32, trim: true }
+                recallId: { paths: [ RecallID ], sliceMax: 32, trim: true }
+                recallTitle: { paths: [ Title ], sliceMax: 200, trim: true }
+                rowKey: { coalesceVars: [ recallNum, recallId, recallTitle ] }
+                recallDateRaw: { paths: [ RecallDate ], steps: [ { op: formatDate, date: { output: isoDate } } ] }
+                publishDateRaw: { paths: [ LastPublishDate ], steps: [ { op: formatDate, date: { output: isoDate } } ] }
+                recallDate: { coalesceVars: [ recallDateRaw, publishDateRaw ] }
+                itemUrl: { paths: [ URL ], sliceMax: 400, requireHttps: true }
+                products: { paths: [ Products ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
+                hazards: { paths: [ Hazards ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
+                injuries: { paths: [ Injuries ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
+                manufacturers: { paths: [ Manufacturers ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
+                summary: { paths: [ Description ], sliceMax: 320, trim: true }
+                idCell: { coalesceVars: [ recallNum, recallId ] }
+                titleCell: { coalesceVars: [ recallTitle, products, idCell ] }
+                hazardCell: { coalesceVars: [ hazards, injuries, summary ] }
+              columns:
+                - { header: "Recall #", template: "{idCell}" }
+                - { header: "Report / Product", template: "[{titleCell}]({itemUrl})", strictHttpsLink: true }
+                - { header: Date, template: "{recallDate}" }
+                - { header: Manufacturer, template: "{manufacturers}" }
+                - { header: "Hazards / Summary", template: "{hazardCell}" }
+              recordFields:
+                recallId: "{recallId}"
+                recallNumber: "{recallNum}"
+                title: "{recallTitle}"
+                recallDate: "{recallDate}"
+                url: "{itemUrl}"
+                products: "{products}"
+                hazards: "{hazards}"
+                injuries: "{injuries}"
+                manufacturers: "{manufacturers}"
+          pagination: { totalFromCollection: true, omitFalseTruncated: true, cursorMode: offset }
+
 routes:
   # Bounded SaferProducts REST lookup by ProductType (disjoint from cpsc-recalls RecallNumber)
   - match:
@@ -37,55 +88,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # P4: `each` maps Products / Hazards / Injuries / Manufacturers `{Name}` per element
-    # (blank dropped, exact-case dedupe, first 4 kept, "; " joined), replacing wave3CyclingJoinSubField.
-    dslV2:
-      variants:
-        - when: { checkRootArray: true }
-          extract:
-            source: { kind: json, json: { wrapRootArrayAs: items } }
-            emit:
-              titleTemplate: "CPSC SaferProducts Micromobility & E-Bike Reports ({_returned} of {_total})"
-              sections:
-                - arrayPath: items
-                  limit: 25
-                  requireItemVar: rowKey
-                  failIfEmptyRows: true
-                  collectLinkVars: [ itemUrl ]
-                  itemVars:
-                    recallNum: { paths: [ RecallNumber ], sliceMax: 32, trim: true }
-                    recallId: { paths: [ RecallID ], sliceMax: 32, trim: true }
-                    recallTitle: { paths: [ Title ], sliceMax: 200, trim: true }
-                    rowKey: { coalesceVars: [ recallNum, recallId, recallTitle ] }
-                    recallDateRaw: { paths: [ RecallDate ], steps: [ { op: formatDate, date: { output: isoDate } } ] }
-                    publishDateRaw: { paths: [ LastPublishDate ], steps: [ { op: formatDate, date: { output: isoDate } } ] }
-                    recallDate: { coalesceVars: [ recallDateRaw, publishDateRaw ] }
-                    itemUrl: { paths: [ URL ], sliceMax: 400, requireHttps: true }
-                    products: { paths: [ Products ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
-                    hazards: { paths: [ Hazards ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
-                    injuries: { paths: [ Injuries ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
-                    manufacturers: { paths: [ Manufacturers ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
-                    summary: { paths: [ Description ], sliceMax: 320, trim: true }
-                    idCell: { coalesceVars: [ recallNum, recallId ] }
-                    titleCell: { coalesceVars: [ recallTitle, products, idCell ] }
-                    hazardCell: { coalesceVars: [ hazards, injuries, summary ] }
-                  columns:
-                    - { header: "Recall #", template: "{idCell}" }
-                    - { header: "Report / Product", template: "[{titleCell}]({itemUrl})", strictHttpsLink: true }
-                    - { header: Date, template: "{recallDate}" }
-                    - { header: Manufacturer, template: "{manufacturers}" }
-                    - { header: "Hazards / Summary", template: "{hazardCell}" }
-                  recordFields:
-                    recallId: "{recallId}"
-                    recallNumber: "{recallNum}"
-                    title: "{recallTitle}"
-                    recallDate: "{recallDate}"
-                    url: "{itemUrl}"
-                    products: "{products}"
-                    hazards: "{hazards}"
-                    injuries: "{injuries}"
-                    manufacturers: "{manufacturers}"
-              pagination: { totalFromCollection: true, omitFalseTruncated: true, cursorMode: offset }
 
   # Bounded SaferProducts REST lookup by ProductDescription (disjoint from cpsc-recalls RecallNumber)
   - match:
@@ -110,55 +112,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    # P4: `each` maps Products / Hazards / Injuries / Manufacturers `{Name}` per element
-    # (blank dropped, exact-case dedupe, first 4 kept, "; " joined), replacing wave3CyclingJoinSubField.
-    dslV2:
-      variants:
-        - when: { checkRootArray: true }
-          extract:
-            source: { kind: json, json: { wrapRootArrayAs: items } }
-            emit:
-              titleTemplate: "CPSC SaferProducts Micromobility & E-Bike Reports ({_returned} of {_total})"
-              sections:
-                - arrayPath: items
-                  limit: 25
-                  requireItemVar: rowKey
-                  failIfEmptyRows: true
-                  collectLinkVars: [ itemUrl ]
-                  itemVars:
-                    recallNum: { paths: [ RecallNumber ], sliceMax: 32, trim: true }
-                    recallId: { paths: [ RecallID ], sliceMax: 32, trim: true }
-                    recallTitle: { paths: [ Title ], sliceMax: 200, trim: true }
-                    rowKey: { coalesceVars: [ recallNum, recallId, recallTitle ] }
-                    recallDateRaw: { paths: [ RecallDate ], steps: [ { op: formatDate, date: { output: isoDate } } ] }
-                    publishDateRaw: { paths: [ LastPublishDate ], steps: [ { op: formatDate, date: { output: isoDate } } ] }
-                    recallDate: { coalesceVars: [ recallDateRaw, publishDateRaw ] }
-                    itemUrl: { paths: [ URL ], sliceMax: 400, requireHttps: true }
-                    products: { paths: [ Products ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
-                    hazards: { paths: [ Hazards ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
-                    injuries: { paths: [ Injuries ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
-                    manufacturers: { paths: [ Manufacturers ], each: { paths: [ Name ], sliceMax: 160, trim: true }, dedupe: {}, limit: 4, join: "; " }
-                    summary: { paths: [ Description ], sliceMax: 320, trim: true }
-                    idCell: { coalesceVars: [ recallNum, recallId ] }
-                    titleCell: { coalesceVars: [ recallTitle, products, idCell ] }
-                    hazardCell: { coalesceVars: [ hazards, injuries, summary ] }
-                  columns:
-                    - { header: "Recall #", template: "{idCell}" }
-                    - { header: "Report / Product", template: "[{titleCell}]({itemUrl})", strictHttpsLink: true }
-                    - { header: Date, template: "{recallDate}" }
-                    - { header: Manufacturer, template: "{manufacturers}" }
-                    - { header: "Hazards / Summary", template: "{hazardCell}" }
-                  recordFields:
-                    recallId: "{recallId}"
-                    recallNumber: "{recallNum}"
-                    title: "{recallTitle}"
-                    recallDate: "{recallDate}"
-                    url: "{itemUrl}"
-                    products: "{products}"
-                    hazards: "{hazards}"
-                    injuries: "{injuries}"
-                    manufacturers: "{manufacturers}"
-              pagination: { totalFromCollection: true, omitFalseTruncated: true, cursorMode: offset }
 
 htmlRoutes:
   - id: cpsc-ebike-incidents

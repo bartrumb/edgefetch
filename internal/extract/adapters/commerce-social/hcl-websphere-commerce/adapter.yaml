@@ -10,6 +10,192 @@ universalEngine: true
 auth_mode: pub
 exampleUrls:
   - "https://www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4"
+dsl: 2
+
+dslV2:
+  defaults:
+    guard:
+      requireVars: [title]
+    collections:
+      offerPosPrices:
+        arrayPath: price
+        filter:
+          all:
+            - { field: usage, op: contains, value: offer, ignoreCase: true }
+            - { field: value, op: gt, value: "0" }
+      anyPosPrices:
+        arrayPath: price
+        filter:
+          all:
+            - { field: value, op: gt, value: "0" }
+      offerZeroPrices:
+        arrayPath: price
+        filter:
+          all:
+            - { field: usage, op: contains, value: offer, ignoreCase: true }
+            - { field: value, op: gte, value: "0" }
+      anyZeroPrices:
+        arrayPath: price
+        filter:
+          all:
+            - { field: value, op: gte, value: "0" }
+      bestPrices:
+        concat: [offerPosPrices, anyPosPrices, offerZeroPrices, anyZeroPrices]
+    vars:
+      title:
+        paths: [name]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+      partNum:
+        paths: [partNumber, uniqueID]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+      prodId:
+        coalesceVars: [partNum, title]
+      brand:
+        paths: [manufacturer]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 200 }
+      price2f:
+        paths: [bestPrices.0.value]
+        pathTypes: [string, number]
+        steps:
+          - { op: math, fn: add, args: ["."], decimals: 2 }
+          - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+      cur:
+        paths: [bestPrices.0.currency]
+        pathTypes: [string]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 8 }
+          - { op: trim }
+          - { op: case, case: upper }
+          - { op: regex, pattern: "^[A-Z]{3}$" }
+      curIfPrice:
+        template: "{cur}"
+        whenVars: [price2f, cur]
+      priceDisp:
+        whenVars: [price2f]
+        steps:
+          - { op: joinNonEmpty, values: ["{cur}", "{price2f}"], sep: " " }
+      availBool:
+        paths: [buyable]
+        pathTypes: [string, bool]
+        lower: true
+        trim: true
+        steps:
+          - { op: regex, pattern: "^(?:true|false)$" }
+      descHtml:
+        paths: [longDescription, shortDescription]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: regex, pattern: "<" }
+          - { op: htmlToMd }
+      descPlain:
+        paths: [longDescription, shortDescription]
+        pathTypes: [string, number, bool]
+        trim: true
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 4000 }
+      descMd:
+        coalesceVars: [descHtml, descPlain]
+      descMeta:
+        template: "{descMd}"
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 260 }
+      descRec:
+        template: "{descMd}"
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+    emit:
+      titleTemplate: "{title}"
+      descriptionVar: descMeta
+      authorVar: brand
+      bullets:
+        - label: Manufacturer
+          template: "{brand}"
+          whenVar: brand
+        - label: Part Number
+          template: "`{partNum}`"
+          whenVar: partNum
+        - label: Price
+          template: "{priceDisp}"
+          whenVar: priceDisp
+      sections:
+        - heading: Specifications
+          arrayPath: attributes
+          limit: 40
+          limitAfterRequire: true
+          requireItemVar: rowOk
+          itemVars:
+            aname:
+              paths: [name]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+            avals:
+              paths: [values]
+              each:
+                paths: [value]
+                pathTypes: [string, number, bool]
+                steps:
+                  - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+              join: ", "
+            rowOk:
+              template: "1"
+              whenVars: [aname, avals]
+          columns:
+            - header: Attribute
+              template: "{aname}"
+            - header: Value
+              template: "{avals}"
+        - heading: Description
+          textVar: descMd
+          whenVar: descMd
+      recordTypes:
+        platform: { type: string, template: hcl-websphere-commerce, defaultEmpty: true }
+        origin: { type: string, template: "{origin}", defaultEmpty: true }
+        productId: { type: string, template: "{prodId}", defaultEmpty: true }
+        handle: { type: string, template: "{partNum}", defaultEmpty: true }
+        url: { type: string, template: "{requestUrl}", defaultEmpty: true }
+        title: { type: string, template: "{title}", defaultEmpty: true }
+        vendor: { type: string, template: "{brand}", keepEmpty: true }
+        productType: { type: string, keepEmpty: true }
+        tags: { type: array, keepEmpty: true }
+        publishedAt: { type: string, keepEmpty: true }
+        updatedAt: { type: string, keepEmpty: true }
+        descriptionText: { type: string, template: "{descRec}", omitEmpty: true }
+        options: { type: array, defaultEmpty: true }
+        variants:
+          type: objects
+          path: "."
+          defaultEmpty: true
+          fields:
+            variantId: { type: string, template: "{partNum}", defaultEmpty: true }
+            sku: { type: string, template: "{partNum}", keepEmpty: true }
+            title: { type: string, template: "{title}", keepEmpty: true }
+            options: { type: array, defaultEmpty: true }
+            price: { type: number, template: "{price2f}", keepEmpty: true }
+            compareAt: { type: number, keepEmpty: true }
+            currency: { type: string, template: "{curIfPrice}", keepEmpty: true }
+            available: { type: bool, template: "{availBool}", keepEmpty: true }
+            grams: { type: number, keepEmpty: true }
+            image: { type: string, keepEmpty: true }
+  variants:
+    - when:
+        hasPath: catalogEntryView.0
+      extract:
+        source:
+          kind: json
+          json:
+            rootPath: catalogEntryView.0
+  fallback:
+    source:
+      kind: json
 
 routes:
   - match:
@@ -31,8 +217,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/hcl_wcs_product
-    justification: "Shared Go commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures)."
 
   - match:
       pathSegments:
@@ -53,8 +237,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/hcl_wcs_product
-    justification: "Shared Go commerce formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and routes lack live fixtures)."
 
 htmlRoutes:
   - id: hcl-websphere-commerce

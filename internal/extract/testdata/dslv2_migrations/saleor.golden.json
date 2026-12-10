@@ -1,0 +1,125 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Saleor Storefront Catalog",
+      "markdown": "# Saleor Storefront Catalog\n\n- **Platform**: Saleor\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| \\[Mighty Mug\\] \\(https://storefront1.saleor.cloud/products/mighty-mug) | \\`MM-001\\` | USD 11.99 | In Stock |",
+      "links": [
+        "https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png"
+      ],
+      "records": [
+        {
+          "descriptionText": "Grip-tech insulated travel mug.",
+          "handle": "mighty-mug",
+          "images": [
+            "https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png"
+          ],
+          "options": [],
+          "origin": "https://storefront1.saleor.cloud",
+          "platform": "saleor",
+          "productId": "UHJvZHVjdDoxNDk=",
+          "productType": "Homewares",
+          "publishedAt": null,
+          "tags": null,
+          "title": "Mighty Mug",
+          "updatedAt": null,
+          "url": "https://storefront1.saleor.cloud/products/mighty-mug",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png",
+              "inventoryQuantity": 42,
+              "options": [],
+              "price": 11.99,
+              "sku": "MM-001",
+              "title": "Standard",
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6Mzc4"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Mighty Mug",
+      "description": "Grip-tech insulated travel mug. - BPA-free - Dishwasher safe",
+      "markdown": "# Mighty Mug\n\n- **Category**: Homewares\n- **SKU**: `MM-001`\n- **Price**: USD 11.99\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Standard | \\`MM-001\\` | USD 11.99 | In Stock |\n\n## Description\n\nGrip-tech insulated travel mug.\n- BPA-free\n- Dishwasher safe",
+      "links": [
+        "https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png"
+      ],
+      "records": [
+        {
+          "descriptionText": "Grip-tech insulated travel mug. - BPA-free - Dishwasher safe",
+          "handle": "mighty-mug",
+          "images": [
+            "https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png"
+          ],
+          "options": [],
+          "origin": "https://storefront1.saleor.cloud",
+          "platform": "saleor",
+          "productId": "UHJvZHVjdDoxNDk=",
+          "productType": "Homewares",
+          "publishedAt": null,
+          "tags": null,
+          "title": "Mighty Mug",
+          "updatedAt": null,
+          "url": "https://storefront1.saleor.cloud/products/mighty-mug",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://storefront1.saleor.cloud/media/thumbnails/mighty-mug.png",
+              "inventoryQuantity": 42,
+              "options": [],
+              "price": 11.99,
+              "sku": "MM-001",
+              "title": "Standard",
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6Mzc4"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "product.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

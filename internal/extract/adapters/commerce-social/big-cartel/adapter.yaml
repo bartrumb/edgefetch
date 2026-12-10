@@ -11,6 +11,606 @@ auth_mode: pub
 exampleUrls:
   - "https://shop.bigcartel.com/product/buy-from-artists-tote-bag.js"
   - "https://shop.bigcartel.com/products.json"
+dsl: 2
+
+dslV2:
+  defaults:
+    source:
+      kind: json
+      json:
+        wrapRootArrayAs: _rootArr
+    collections:
+      rawProds:
+        arrayPaths: [_rootArr, products]
+      validProds:
+        arrayPath: rawProds
+        filter:
+          all:
+            - { field: name, op: matches, value: "\\S" }
+            - any:
+                - { field: permalink, op: exists }
+                - { field: default_price, op: exists }
+                - { field: on_sale, op: exists }
+                - { field: has_option_groups, op: exists }
+                - { field: has_password_protection, op: exists }
+                - all:
+                    - { field: price, op: exists }
+                    - any:
+                        - { field: options, op: exists }
+                        - { field: images, op: exists }
+      keptProds:
+        arrayPath: validProds
+        limit: 25
+    vars:
+      isWrappedObj:
+        steps:
+          - { op: when, when: { field: products, op: exists }, then: "1", else: "" }
+      hostStr:
+        template: "{host}"
+        trim: true
+      arrHostTitle:
+        whenVars: [hostStr]
+        template: "{hostStr} — Catalog"
+      arrTitle:
+        coalesceVars: [arrHostTitle]
+        default: "Big Cartel Store Catalog"
+      listTitle:
+        steps:
+          - { op: when, when: { var: isWrappedObj, op: truthy }, then: "Big Cartel Store Catalog", else: "{arrTitle}" }
+      rawProdsLen:
+        whenVars: [isWrappedObj]
+        lenOf: products
+      rawRootLen:
+        lenOf: _rootArr
+      rawLen:
+        coalesceVars: [rawProdsLen, rawRootLen]
+      keptLen:
+        lenOf: keptProds
+      nextCur:
+        template: "{rawLen}"
+        steps:
+          - { op: math, fn: sub, args: [".", "{keptLen}"], decimals: 0 }
+          - { op: when, when: { op: gt, value: "0" }, then: "{keptLen}", else: "" }
+      nextCurEsc:
+        template: "{nextCur}"
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+      cursorFooter:
+        whenVars: [nextCurEsc]
+        template: "_Next cursor: `{nextCurEsc}`_"
+        markdownFormatted: true
+    emit:
+      titleTemplate: "{listTitle}"
+      bullets:
+        - label: Platform
+          template: Big Cartel
+        - label: Products Returned
+          template: "{_returned} / {_total}"
+      sections:
+        - arrayPath: validProds
+          failIfEmptyRows: true
+          limit: 25
+          requireItemVar: pTitle
+          collectLinkVars: [pImgsJoined]
+          itemVars:
+            pTitle:
+              paths: [name]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+            pId:
+              paths: [id]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+            pPerm:
+              paths: [permalink]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 160 }
+            pProdId:
+              coalesceVars: [pId, pPerm, pTitle]
+            pHandle:
+              coalesceVars: [pPerm, pId]
+            pResUrl:
+              paths: [url]
+              pathTypes: [string]
+              steps:
+                - { op: resolveUrl }
+            pUrl:
+              coalesceVars: [pResUrl]
+              fallbackTemplate: "{requestUrl}"
+            pCell:
+              template: "[{pTitle}]({pUrl})"
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+            pCats:
+              paths: [categories]
+              each:
+                paths: [name]
+                pathTypes: [string, number, bool]
+                steps:
+                  - { op: plainField, mode: escapeMarkdown, maxChars: 80 }
+              join: ", "
+            pImgsJoined:
+              paths: [images]
+              each:
+                paths: [url]
+                pathTypes: [string]
+                steps:
+                  - { op: resolveUrl }
+              dedupe: {}
+              join: "\n"
+            pFirstImg:
+              template: "{pImgsJoined}"
+              steps:
+                - { op: regex, pattern: "^[^\\n]+", mode: capture }
+            pDescHtml:
+              paths: [description]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: regex, pattern: "<" }
+                - { op: htmlToMd }
+            pDescPlain:
+              paths: [description]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 4000 }
+            pDescMd:
+              coalesceVars: [pDescHtml, pDescPlain]
+            pDescRec:
+              template: "{pDescMd}"
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+            pCur:
+              paths: [currency, currency_code]
+              pathTypes: [string]
+              trim: true
+              steps:
+                - { op: trim }
+                - { op: case, case: upper }
+                - { op: regex, pattern: "^[A-Z]{3}$" }
+            pr2f:
+              paths: [price]
+              pathTypes: [number]
+              steps:
+                - { op: math, fn: add, args: ["."], decimals: 2 }
+                - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+            dpPos2f:
+              paths: [default_price]
+              pathTypes: [number]
+              steps:
+                - { op: math, fn: add, args: ["."], decimals: 2 }
+                - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+            baseP2f:
+              coalesceVars: [pr2f, dpPos2f]
+            cmpDiff:
+              whenVars: [pr2f, dpPos2f]
+              template: "{dpPos2f}"
+              steps:
+                - { op: math, fn: sub, args: [".", "{pr2f}"], decimals: 2 }
+                - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+            baseCmp2f:
+              whenVars: [cmpDiff]
+              template: "{dpPos2f}"
+            opt0P2f:
+              paths: [options.0.price]
+              pathTypes: [number]
+              steps:
+                - { op: math, fn: add, args: ["."], decimals: 2 }
+                - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+            rowP2f:
+              coalesceVars: [opt0P2f, baseP2f]
+            rowPriceDisp:
+              whenVars: [rowP2f]
+              steps:
+                - { op: joinNonEmpty, values: ["{pCur}", "{rowP2f}"], sep: " " }
+            baseAvail:
+              paths: [status]
+              pathTypes: [string]
+              steps:
+                - { op: trim }
+                - { op: case, case: lower }
+                - { op: lookup, map: { active: "true", "sold-out": "false" } }
+            opt0SoldOut:
+              paths: [options.0.sold_out]
+              pathTypes: [bool]
+              steps:
+                - { op: lookup, map: { "true": "false", "false": "true" } }
+            rowAvail:
+              coalesceVars: [opt0SoldOut, baseAvail]
+            rowAvLabel:
+              whenVars: [rowAvail]
+              template: "{rowAvail}"
+              steps:
+                - { op: when, when: { op: equals, value: "true" }, then: "In Stock", else: "Out of Stock" }
+          columns:
+            - header: Product
+              template: "{pCell}"
+            - header: SKU
+              template: "-"
+            - header: Price
+              template: "{rowPriceDisp}"
+            - header: Availability
+              template: "{rowAvLabel}"
+          recordTypes:
+            platform: { type: string, template: big-cartel, defaultEmpty: true }
+            origin: { type: string, template: "{origin}", defaultEmpty: true }
+            productId: { type: string, template: "{pProdId}", defaultEmpty: true }
+            handle: { type: string, template: "{pHandle}", defaultEmpty: true }
+            url: { type: string, template: "{pUrl}", defaultEmpty: true }
+            title: { type: string, template: "{pTitle}", defaultEmpty: true }
+            vendor: { type: string, keepEmpty: true }
+            productType: { type: string, template: "{pCats}", keepEmpty: true }
+            tags: { type: array, keepEmpty: true }
+            publishedAt: { type: string, keepEmpty: true }
+            updatedAt: { type: string, keepEmpty: true }
+            descriptionText: { type: string, template: "{pDescRec}", omitEmpty: true }
+            images: { type: array, template: "{pImgsJoined}", sep: "\n", keepEmpty: true }
+            options: { type: array, defaultEmpty: true }
+            variants:
+              type: objects
+              paths: [options, .]
+              maxItems: 25
+              defaultEmpty: true
+              itemVars:
+                isProdFallback:
+                  steps:
+                    - { op: when, when: { any: [{ field: permalink, op: exists }, { field: default_price, op: exists }, { field: on_sale, op: exists }, { field: has_option_groups, op: exists }, { field: has_password_protection, op: exists }, { field: options, op: exists }, { field: images, op: exists }] }, then: "1", else: "" }
+                oId:
+                  paths: [id]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                oRawName:
+                  paths: [name]
+                  pathTypes: [string, number, bool]
+                  steps:
+                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                oName:
+                  coalesceVars: [oRawName, pTitle]
+                vFallbackPerm:
+                  steps:
+                    - { op: when, when: { var: isProdFallback, op: truthy }, then: "{pPerm}", else: "{oName}" }
+                vId:
+                  coalesceVars: [oId, vFallbackPerm]
+                  default: default
+                vTitle:
+                  steps:
+                    - { op: when, when: { var: isProdFallback, op: truthy }, then: "{pTitle}", else: "{oName}" }
+                vOptStr:
+                  steps:
+                    - { op: when, when: { var: isProdFallback, op: truthy, not: true }, then: "{oName}" }
+                oP2f:
+                  paths: [price]
+                  pathTypes: [number]
+                  steps:
+                    - { op: math, fn: add, args: ["."], decimals: 2 }
+                    - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+                vEffP2f:
+                  coalesceVars: [oP2f, baseP2f]
+                oSoldOut:
+                  paths: [sold_out]
+                  pathTypes: [bool]
+                  steps:
+                    - { op: lookup, map: { "true": "false", "false": "true" } }
+                vEffAvail:
+                  coalesceVars: [oSoldOut, baseAvail]
+              fields:
+                variantId: { type: string, template: "{vId}", defaultEmpty: true }
+                sku: { type: string, keepEmpty: true }
+                title: { type: string, template: "{vTitle}", keepEmpty: true }
+                options: { type: array, template: "{vOptStr}", sep: "\n", defaultEmpty: true }
+                price: { type: number, template: "{vEffP2f}", keepEmpty: true }
+                compareAt: { type: number, template: "{baseCmp2f}", keepEmpty: true }
+                currency: { type: string, template: "{pCur}", keepEmpty: true }
+                available: { type: bool, template: "{vEffAvail}", keepEmpty: true }
+                grams: { type: number, keepEmpty: true }
+                image: { type: string, template: "{pFirstImg}", firstOnly: true, keepEmpty: true }
+        - textVar: cursorFooter
+          whenVar: cursorFooter
+  variants:
+    - when:
+        checkRootArray: true
+      extract:
+        emit:
+          pagination:
+            totalVar: rawLen
+            truncatedVar: nextCur
+            nextCursorVar: nextCur
+    - when:
+        condition:
+          field: products
+          op: lenGte
+          value: "1"
+      extract:
+        emit:
+          pagination:
+            totalVar: rawLen
+            truncatedVar: nextCur
+            nextCursorVar: nextCur
+  fallback:
+    guard:
+      requireVars: [prodTitle, shapeOk]
+      rejectIfFieldTruthy: _rootArr
+    vars:
+      prodTitle:
+        paths: [name]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 400 }
+      shapeOk:
+        steps:
+          - { op: when, when: { any: [{ field: permalink, op: exists }, { field: default_price, op: exists }, { field: on_sale, op: exists }, { field: has_option_groups, op: exists }, { field: has_password_protection, op: exists }, { all: [{ field: price, op: exists }, { any: [{ field: options, op: exists }, { field: images, op: exists }] }] }] }, then: "1", else: "" }
+      pId:
+        paths: [id]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+      pPerm:
+        paths: [permalink]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 160 }
+      pProdId:
+        coalesceVars: [pId, pPerm, prodTitle]
+      pHandle:
+        coalesceVars: [pPerm, pId]
+      pResUrl:
+        paths: [url]
+        pathTypes: [string]
+        steps:
+          - { op: resolveUrl }
+      pUrl:
+        coalesceVars: [pResUrl]
+        fallbackTemplate: "{requestUrl}"
+      pCats:
+        paths: [categories]
+        each:
+          paths: [name]
+          pathTypes: [string, number, bool]
+          steps:
+            - { op: plainField, mode: escapeMarkdown, maxChars: 80 }
+        join: ", "
+      imgsJoined:
+        paths: [images]
+        each:
+          paths: [url]
+          pathTypes: [string]
+          steps:
+            - { op: resolveUrl }
+        dedupe: {}
+        join: "\n"
+      firstImg:
+        template: "{imgsJoined}"
+        steps:
+          - { op: regex, pattern: "^[^\\n]+", mode: capture }
+      descHtml:
+        paths: [description]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: regex, pattern: "<" }
+          - { op: htmlToMd }
+      descPlain:
+        paths: [description]
+        pathTypes: [string, number, bool]
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 4000 }
+      descMd:
+        coalesceVars: [descHtml, descPlain]
+      descMeta:
+        template: "{descMd}"
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 260 }
+      descRec:
+        template: "{descMd}"
+        steps:
+          - { op: plainField, mode: escapeMarkdown, maxChars: 600 }
+      pCur:
+        paths: [currency, currency_code]
+        pathTypes: [string]
+        trim: true
+        steps:
+          - { op: trim }
+          - { op: case, case: upper }
+          - { op: regex, pattern: "^[A-Z]{3}$" }
+      pr2f:
+        paths: [price]
+        pathTypes: [number]
+        steps:
+          - { op: math, fn: add, args: ["."], decimals: 2 }
+          - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+      dpPos2f:
+        paths: [default_price]
+        pathTypes: [number]
+        steps:
+          - { op: math, fn: add, args: ["."], decimals: 2 }
+          - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+      baseP2f:
+        coalesceVars: [pr2f, dpPos2f]
+      cmpDiff:
+        whenVars: [pr2f, dpPos2f]
+        template: "{dpPos2f}"
+        steps:
+          - { op: math, fn: sub, args: [".", "{pr2f}"], decimals: 2 }
+          - { op: regex, pattern: "^(?:0\\.(?:0[1-9]|[1-9][0-9])|[1-9][0-9]*\\.[0-9]{2})$" }
+      baseCmp2f:
+        whenVars: [cmpDiff]
+        template: "{dpPos2f}"
+      opt0P2f:
+        paths: [options.0.price]
+        pathTypes: [number]
+        steps:
+          - { op: math, fn: add, args: ["."], decimals: 2 }
+          - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+      v0P2f:
+        coalesceVars: [opt0P2f, baseP2f]
+      v0PriceDisp:
+        whenVars: [v0P2f]
+        steps:
+          - { op: joinNonEmpty, values: ["{pCur}", "{v0P2f}"], sep: " " }
+      v0CmpDisp:
+        whenVars: [baseCmp2f]
+        steps:
+          - { op: joinNonEmpty, values: ["{pCur}", "{baseCmp2f}"], sep: " " }
+      baseAvail:
+        paths: [status]
+        pathTypes: [string]
+        steps:
+          - { op: trim }
+          - { op: case, case: lower }
+          - { op: lookup, map: { active: "true", "sold-out": "false" } }
+      opt0SoldOut:
+        paths: [options.0.sold_out]
+        pathTypes: [bool]
+        steps:
+          - { op: lookup, map: { "true": "false", "false": "true" } }
+      v0Avail:
+        coalesceVars: [opt0SoldOut, baseAvail]
+      v0AvLabel:
+        whenVars: [v0Avail]
+        template: "{v0Avail}"
+        steps:
+          - { op: when, when: { op: equals, value: "true" }, then: "In Stock", else: "Out of Stock" }
+    emit:
+      titleTemplate: "{prodTitle}"
+      descriptionVar: descMeta
+      linksVars: [imgsJoined]
+      bullets:
+        - label: Category
+          template: "{pCats}"
+          whenVar: pCats
+        - label: Price
+          template: "{v0PriceDisp}"
+          whenVar: v0PriceDisp
+        - label: Compare At
+          template: "{v0CmpDisp}"
+          whenVar: v0CmpDisp
+        - label: Availability
+          template: "{v0AvLabel}"
+          whenVar: v0AvLabel
+      sections:
+        - heading: Variants
+          arrayPath: options
+          limit: 25
+          itemVars:
+            oRawName:
+              paths: [name]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+            oName:
+              coalesceVars: [oRawName, prodTitle]
+            oP2f:
+              paths: [price]
+              pathTypes: [number]
+              steps:
+                - { op: math, fn: add, args: ["."], decimals: 2 }
+                - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+            vEffP2f:
+              coalesceVars: [oP2f, baseP2f]
+            vPriceDisp:
+              whenVars: [vEffP2f]
+              steps:
+                - { op: joinNonEmpty, values: ["{pCur}", "{vEffP2f}"], sep: " " }
+            oSoldOut:
+              paths: [sold_out]
+              pathTypes: [bool]
+              steps:
+                - { op: lookup, map: { "true": "false", "false": "true" } }
+            vEffAvail:
+              coalesceVars: [oSoldOut, baseAvail]
+            vAvLabel:
+              whenVars: [vEffAvail]
+              template: "{vEffAvail}"
+              steps:
+                - { op: when, when: { op: equals, value: "true" }, then: "In Stock", else: "Out of Stock" }
+          columns:
+            - header: Variant
+              template: "{oName}"
+            - header: SKU
+              template: "-"
+            - header: Price
+              template: "{vPriceDisp}"
+            - header: Availability
+              template: "{vAvLabel}"
+        - heading: Description
+          textVar: descMd
+          whenVar: descMd
+      recordTypes:
+        platform: { type: string, template: big-cartel, defaultEmpty: true }
+        origin: { type: string, template: "{origin}", defaultEmpty: true }
+        productId: { type: string, template: "{pProdId}", defaultEmpty: true }
+        handle: { type: string, template: "{pHandle}", defaultEmpty: true }
+        url: { type: string, template: "{pUrl}", defaultEmpty: true }
+        title: { type: string, template: "{prodTitle}", defaultEmpty: true }
+        vendor: { type: string, keepEmpty: true }
+        productType: { type: string, template: "{pCats}", keepEmpty: true }
+        tags: { type: array, keepEmpty: true }
+        publishedAt: { type: string, keepEmpty: true }
+        updatedAt: { type: string, keepEmpty: true }
+        descriptionText: { type: string, template: "{descRec}", omitEmpty: true }
+        images: { type: array, template: "{imgsJoined}", sep: "\n", keepEmpty: true }
+        options: { type: array, defaultEmpty: true }
+        variants:
+          type: objects
+          paths: [options, .]
+          maxItems: 25
+          defaultEmpty: true
+          itemVars:
+            isProdFallback:
+              steps:
+                - { op: when, when: { any: [{ field: permalink, op: exists }, { field: default_price, op: exists }, { field: on_sale, op: exists }, { field: has_option_groups, op: exists }, { field: has_password_protection, op: exists }, { field: options, op: exists }, { field: images, op: exists }] }, then: "1", else: "" }
+            oId:
+              paths: [id]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+            oRawName:
+              paths: [name]
+              pathTypes: [string, number, bool]
+              steps:
+                - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+            oName:
+              coalesceVars: [oRawName, prodTitle]
+            vFallbackPerm:
+              steps:
+                - { op: when, when: { var: isProdFallback, op: truthy }, then: "{pPerm}", else: "{oName}" }
+            vId:
+              coalesceVars: [oId, vFallbackPerm]
+              default: default
+            vTitle:
+              steps:
+                - { op: when, when: { var: isProdFallback, op: truthy }, then: "{prodTitle}", else: "{oName}" }
+            vOptStr:
+              steps:
+                - { op: when, when: { var: isProdFallback, op: truthy, not: true }, then: "{oName}" }
+            oP2f:
+              paths: [price]
+              pathTypes: [number]
+              steps:
+                - { op: math, fn: add, args: ["."], decimals: 2 }
+                - { op: regex, pattern: "^[0-9]+\\.[0-9]{2}$" }
+            vEffP2f:
+              coalesceVars: [oP2f, baseP2f]
+            oSoldOut:
+              paths: [sold_out]
+              pathTypes: [bool]
+              steps:
+                - { op: lookup, map: { "true": "false", "false": "true" } }
+            vEffAvail:
+              coalesceVars: [oSoldOut, baseAvail]
+          fields:
+            variantId: { type: string, template: "{vId}", defaultEmpty: true }
+            sku: { type: string, keepEmpty: true }
+            title: { type: string, template: "{vTitle}", keepEmpty: true }
+            options: { type: array, template: "{vOptStr}", sep: "\n", defaultEmpty: true }
+            price: { type: number, template: "{vEffP2f}", keepEmpty: true }
+            compareAt: { type: number, template: "{baseCmp2f}", keepEmpty: true }
+            currency: { type: string, template: "{pCur}", keepEmpty: true }
+            available: { type: bool, template: "{vEffAvail}", keepEmpty: true }
+            grams: { type: number, keepEmpty: true }
+            image: { type: string, template: "{firstImg}", firstOnly: true, keepEmpty: true }
 
 routes:
   - match:
@@ -36,8 +636,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/big_cartel_json
-    justification: "Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture)."
 
   - match:
       excludeHosts:
@@ -62,8 +660,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/big_cartel_json
-    justification: "Shared Go storefront formatter called directly by DiscoverPlatformCompanionTwin in platform_twins.go (and route[0] lacks live fixture)."
 
 htmlRoutes:
   - id: big-cartel

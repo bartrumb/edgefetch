@@ -1,0 +1,21 @@
+{
+  "adapterId": "sap-commerce-occ",
+  "mode": "twin",
+  "inputUrl": "https://www.kay.com/occ/v2/kay/products/V-238867701",
+  "expectedFetchUrl": "https://www.kay.com/occ/v2/kay/products/V-238867701?fields=FULL",
+  "mockPayload": "{\"code\":\"V-238867701\",\"name\":\"Lab-Grown Diamond Link Bracelet\",\"manufacturer\":\"KAY Jewelers\",\"price\":{\"value\":149.99,\"currencyIso\":\"USD\"},\"stock\":{\"stockLevelStatus\":\"inStock\"},\"description\":\"<p>Sterling silver link bracelet with 1/4 ct tw lab-grown diamonds.</p>\",\"classifications\":[{\"name\":\"Specs\",\"features\":[{\"name\":\"Metal\",\"featureValues\":[{\"value\":\"Sterling Silver\"}]},{\"name\":\"Length\",\"featureValues\":[{\"value\":\"7 in\"},{\"value\":\"8 in\"}]}]}]}",
+  "expectTitleIncludes": "Lab-Grown Diamond Link Bracelet",
+  "expectMarkdownIncludes": [
+    "KAY Jewelers",
+    "V-238867701",
+    "USD 149.99",
+    "7 in, 8 in"
+  ],
+  "negativeCases": [
+    {
+      "name": "http-404",
+      "status": 404,
+      "payload": "<html><body><h1>404 Not Found</h1><p>Product not found.</p></body></html>"
+    }
+  ]
+}

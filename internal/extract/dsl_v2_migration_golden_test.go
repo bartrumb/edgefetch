@@ -337,6 +337,19 @@ var dslV2MigrationGoldenAdapters = []string{
 	"developer/nuget-gallery",
 	"commerce-social/google-my-maps-kml",
 	"finance/fed-h15-datadownload",
+	// Batch 38: {origin}, recordTypes template/defaultEmpty/firstOnly/whenVar/itemVars, pagination nextCursorVar/pageInfo,
+	// and treeText mode:editorjs (11 commerceMode twin entry points across 21 routes).
+	"commerce-social/bigcommerce-store",
+	"commerce-social/hcl-websphere-commerce",
+	"commerce-social/vtex",
+	"commerce-social/sap-commerce-occ",
+	"commerce-social/oracle-commerce",
+	"commerce-social/lightspeed-ecom",
+	"commerce-social/ecwid",
+	"commerce-social/big-cartel",
+	"commerce-social/medusa",
+	"commerce-social/saleor",
+	"commerce-social/prestashop",
 }
 
 type dslV2MigrationGoldenCase struct {

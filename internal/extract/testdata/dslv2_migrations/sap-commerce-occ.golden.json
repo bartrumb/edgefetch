@@ -1,0 +1,240 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "KAY Lab-Grown Diamonds Large \u0026 Small Link Bracelet 1/4 ct tw Sterling Silver 8\"",
+      "description": "Larger and smaller bezel-look links in this lab-grown diamond bracelet bring a bright touch to your wrist stack. Sterling silver Each link shimmers with a round-cut lab-grown diamond artfully set to enhance size and sparkle Total lab-grown diamond weight is 1/",
+      "author": "kay",
+      "markdown": "# KAY Lab-Grown Diamonds Large \u0026 Small Link Bracelet 1/4 ct tw Sterling Silver 8\"\n\n- **Brand**: kay\n- **SKU**: `238867701`\n- **Price**: USD 149.99\n\n## Description\n\nLarger and smaller bezel-look links in this lab-grown diamond bracelet bring a bright touch to your wrist stack. Sterling silver Each link shimmers with a round-cut lab-grown diamond artfully set to enhance size and sparkle Total lab-grown diamond weight is 1/4 carat 7 inches with 1-inch extender; lobster clasp From the KAY Lab-Grown Diamonds collection",
+      "records": [
+        {
+          "descriptionText": "Larger and smaller bezel-look links in this lab-grown diamond bracelet bring a bright touch to your wrist stack. Sterling silver Each link shimmers with a round-cut lab-grown diamond artfully set to enhance size and sparkle Total lab-grown diamond weight is 1/4 carat 7 inches with 1-inch extender; lobster clasp From the KAY Lab-Grown Diamonds collection",
+          "handle": "238867701",
+          "images": null,
+          "options": [],
+          "origin": "https://www.kay.com",
+          "platform": "sap-commerce-occ",
+          "productId": "238867701",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "KAY Lab-Grown Diamonds Large \u0026amp; Small Link Bracelet 1/4 ct tw Sterling Silver 8\u0026amp;quot;",
+          "updatedAt": null,
+          "url": "https://www.kay.com/kay-labgrown-diamonds-large-small-link-bracelet-14-ct-tw-sterling-silver-8/p/V-238867701",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 149.99,
+              "sku": "238867701",
+              "title": "KAY Lab-Grown Diamonds Large \u0026amp; Small Link Bracelet 1/4 ct tw Sterling Silver 8\u0026amp;quot;",
+              "variantId": "238867701"
+            }
+          ],
+          "vendor": "kay"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "occ-product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Lab-Grown Diamond Link Bracelet",
+      "description": "Sterling silver link bracelet with 1/4 ct tw lab-grown diamonds.",
+      "author": "KAY Jewelers",
+      "markdown": "# Lab-Grown Diamond Link Bracelet\n\n- **Manufacturer**: KAY Jewelers\n- **SKU / Code**: `V-238867701`\n- **Price**: USD 149.99\n- **Stock**: inStock\n\n## Specifications\n\n| Feature | Value |\n| --- | --- |\n| Metal | Sterling Silver |\n| Length | 7 in, 8 in |\n\n## Description\n\nSterling silver link bracelet with 1/4 ct tw lab-grown diamonds.",
+      "records": [
+        {
+          "descriptionText": "Sterling silver link bracelet with 1/4 ct tw lab-grown diamonds.",
+          "handle": "V-238867701",
+          "options": [],
+          "origin": "https://www.kay.com",
+          "platform": "sap-commerce-occ",
+          "productId": "V-238867701",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Lab-Grown Diamond Link Bracelet",
+          "updatedAt": null,
+          "url": "https://www.kay.com/occ/v2/kay/products/V-238867701",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 149.99,
+              "sku": "V-238867701",
+              "title": "Lab-Grown Diamond Link Bracelet",
+              "variantId": "V-238867701"
+            }
+          ],
+          "vendor": "KAY Jewelers"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "occ-product.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "occ-search.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "bracelet",
+      "markdown": "# bracelet\n\n| Product | Code | Price |\n| --- | --- | --- |\n| Lab-Grown Diamond Link Bracelet | \\`V-238867701\\` | USD 149.99 |\n| Sterling Silver Tennis Bracelet | \\`V-238867702\\` | USD 199.00 |",
+      "records": [
+        {
+          "handle": "",
+          "options": [],
+          "origin": "https://www.kay.com",
+          "platform": "sap-commerce-occ",
+          "productId": "V-238867701",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Lab-Grown Diamond Link Bracelet",
+          "updatedAt": null,
+          "url": "https://www.kay.com/occ/v2/kay/products/search?query=bracelet",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 149.99,
+              "sku": "V-238867701",
+              "title": "Lab-Grown Diamond Link Bracelet",
+              "variantId": "V-238867701"
+            }
+          ],
+          "vendor": null
+        },
+        {
+          "handle": "",
+          "options": [],
+          "origin": "https://www.kay.com",
+          "platform": "sap-commerce-occ",
+          "productId": "V-238867702",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Sterling Silver Tennis Bracelet",
+          "updatedAt": null,
+          "url": "https://www.kay.com/occ/v2/kay/products/search?query=bracelet",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 199,
+              "sku": "V-238867702",
+              "title": "Sterling Silver Tennis Bracelet",
+              "variantId": "V-238867702"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "total": 42,
+      "returned": 2,
+      "truncated": true,
+      "pagination": {
+        "page": 1,
+        "returned": 2,
+        "limit": 25,
+        "hasMore": true
+      }
+    }
+  },
+  {
+    "fixture": "occ-search.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "rest-product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Sterling Silver Tennis Bracelet",
+      "description": "Classic round-cut tennis bracelet.",
+      "author": "KAY Jewelers",
+      "markdown": "# Sterling Silver Tennis Bracelet\n\n- **Manufacturer**: KAY Jewelers\n- **SKU / Code**: `V-238867702`\n- **Price**: USD 199.00\n- **Stock**: outOfStock\n\n## Description\n\nClassic round-cut tennis bracelet.",
+      "records": [
+        {
+          "descriptionText": "Classic round-cut tennis bracelet.",
+          "handle": "V-238867702",
+          "options": [],
+          "origin": "https://www.kay.com",
+          "platform": "sap-commerce-occ",
+          "productId": "V-238867702",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Sterling Silver Tennis Bracelet",
+          "updatedAt": null,
+          "url": "https://www.kay.com/rest/v2/kay/products/V-238867702",
+          "variants": [
+            {
+              "available": false,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 199,
+              "sku": "V-238867702",
+              "title": "Sterling Silver Tennis Bracelet",
+              "variantId": "V-238867702"
+            }
+          ],
+          "vendor": "KAY Jewelers"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "rest-product.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

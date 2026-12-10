@@ -34,9 +34,14 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if cloned["requestUrl"] == "" && input.URL != "" {
 			cloned["requestUrl"] = input.URL
 		}
-		if cloned["host"] == "" && input.URL != "" {
-			if u, err := url.Parse(strings.TrimSpace(input.URL)); err == nil && u.Hostname() != "" {
-				cloned["host"] = strings.TrimSuffix(asciiLowerString(u.Hostname()), ".")
+		if input.URL != "" && (cloned["host"] == "" || cloned["origin"] == "") {
+			if u, err := url.Parse(strings.TrimSpace(input.URL)); err == nil {
+				if cloned["host"] == "" && u.Hostname() != "" {
+					cloned["host"] = strings.TrimSuffix(asciiLowerString(u.Hostname()), ".")
+				}
+				if cloned["origin"] == "" && u.Scheme != "" && u.Host != "" {
+					cloned["origin"] = asciiLowerString(u.Scheme) + "://" + asciiLowerString(u.Host)
+				}
 			}
 		}
 		input.Params = cloned
@@ -1159,6 +1164,9 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if pagDoc.Total != nil {
 			resolved["_total"] = strconv.Itoa(*pagDoc.Total)
 		}
+		if pagDoc.NextCursor != "" {
+			resolved["_nextCursor"] = pagDoc.NextCursor
+		}
 	} else {
 		retCount := totalEmittedRows
 		if retCount == 0 && len(collectedRecords) > 0 {
@@ -1308,7 +1316,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		bodyStartsH1 := strings.HasPrefix(bodyText, "# ")
 		h1Line := ""
 		if title != "" {
-			h1Line = "# " + escapeMarkdownBrackets(heading)
+			h1Line = "# " + escapeUnescapedMarkdownBrackets(heading)
 		}
 		if blockquote != "" {
 			if bodyStartsH1 {
@@ -1371,7 +1379,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		onlyBodyAlreadyTitled := bodyText != "" && strings.HasPrefix(bodyText, "# ") &&
 			len(metaParts) == 0 && blockquote == "" && intro == "" && len(bulletLines) == 0 && len(kvBlocks) == 0 && len(renderedSections) == 0
 		if !onlyBodyAlreadyTitled && title != "" {
-			blocks = append(blocks, "# "+escapeMarkdownBrackets(heading))
+			blocks = append(blocks, "# "+escapeUnescapedMarkdownBrackets(heading))
 		}
 		if len(metaParts) > 0 {
 			joinedMeta := strings.Join(metaParts, " · ")
@@ -1439,6 +1447,7 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		Returned:   pagDoc.Returned,
 		Truncated:  pagDoc.Truncated,
 		NextCursor: pagDoc.NextCursor,
+		Pagination: pagDoc.Pagination,
 	}
 	if emit.DescriptionTemplate != "" {
 		doc.Description = expandPlainTemplate(emit.DescriptionTemplate, lookup)
@@ -1635,8 +1644,16 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 		doc.Returned = nil
 		doc.Truncated = nil
 	}
+	if pag.OnlyWhenTruncated && (doc.Truncated == nil || !*doc.Truncated) {
+		doc.Total = nil
+		doc.Returned = nil
+		doc.Truncated = nil
+		return
+	}
 	if pag.NextCursorPath != "" {
 		doc.NextCursor = sanitizeMetaField(ScalarToString(GetByDotPath(rootObj, pag.NextCursorPath)), nil)
+	} else if pag.NextCursorVar != "" && lookup != nil {
+		doc.NextCursor = sanitizeMetaField(strings.TrimSpace(lookup(pag.NextCursorVar)), nil)
 	} else if doc.Truncated != nil && *doc.Truncated {
 		switch pag.CursorMode {
 		case "id":
@@ -1645,6 +1662,34 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 			}
 		case "offset":
 			doc.NextCursor = strconv.Itoa(ret)
+		}
+	}
+	if pi := pag.PageInfo; pi != nil {
+		isTrunc := doc.Truncated != nil && *doc.Truncated
+		if !pi.OnlyWhenTruncated || isTrunc {
+			page := 1
+			if pi.PageVar != "" && lookup != nil {
+				if pf, ok := ValueToFloat(strings.TrimSpace(lookup(pi.PageVar))); ok && pf >= 1 && pf <= 1_000_000 {
+					page = int(math.Round(pf))
+				}
+			}
+			limit := pi.Limit
+			if pi.LimitVar != "" && lookup != nil {
+				if lf, ok := ValueToFloat(strings.TrimSpace(lookup(pi.LimitVar))); ok && lf >= 1 && lf <= MaxCollectionItems {
+					limit = int(math.Round(lf))
+				}
+			}
+			nextURL := ""
+			if pi.NextURLVar != "" && lookup != nil {
+				nextURL = strings.TrimSpace(lookup(pi.NextURLVar))
+			}
+			doc.Pagination = &PagePagination{
+				Page:     page,
+				Returned: ret,
+				Limit:    limit,
+				HasMore:  isTrunc || nextURL != "",
+				NextURL:  nextURL,
+			}
 		}
 	}
 }
@@ -1671,7 +1716,7 @@ func renderTableColumnCell(itemObj map[string]any, col TableColumnSpec, lookup f
 			if mid > 2 && strings.Index(col.Template[mid+4:], "}") == len(col.Template)-(mid+4)-2 {
 				labelVar := col.Template[2:mid]
 				urlVar := col.Template[mid+4 : len(col.Template)-2]
-				lTxt := escapeMarkdownBrackets(strings.TrimSpace(lookup(labelVar)))
+				lTxt := escapeUnescapedMarkdownBrackets(strings.TrimSpace(lookup(labelVar)))
 				uTxt := strings.TrimSpace(lookup(urlVar))
 				if isSafePublicHTTPSURL(uTxt, hooks) {
 					cell := "[" + lTxt + "](" + sanitizeLinkURLVal(uTxt) + ")"
@@ -1829,7 +1874,7 @@ func checkVarMarkdownFormatted(topVars, itemVars map[string]VarSpec, varName str
 		return true
 	}
 	for _, st := range spec.Steps {
-		if st.Op == "htmlToMd" {
+		if st.Op == "htmlToMd" || (st.Op == "treeText" && st.Mode == "editorjs") || (st.Op == "plainField" && st.Mode == "escapeMarkdown") {
 			return true
 		}
 	}
@@ -2532,6 +2577,8 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 						rec[k] = cleaned
 					}
 				}
+			case defaultEmptyString:
+				rec[k] = enforceStandaloneRecordStringInvariants(string(tv))
 			case multilineRecordString:
 				cleaned := enforceMultilineRecordStringInvariants(string(tv))
 				if cleaned == "" {
@@ -2539,17 +2586,38 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 				} else {
 					rec[k] = cleaned
 				}
+			case defaultEmptyArray:
+				cleaned := sanitizeRecordArray([]any(tv))
+				if cleaned == nil {
+					cleaned = []any{}
+				}
+				rec[k] = cleaned
 			case []any:
 				if cleaned := sanitizeRecordArray(tv); len(cleaned) > 0 {
 					rec[k] = cleaned
 				} else {
 					delete(rec, k)
 				}
+			case defaultEmptyMap:
+				m := map[string]any(tv)
+				sanitizeRecordObject(m)
+				if m == nil {
+					m = map[string]any{}
+				}
+				rec[k] = m
 			case map[string]any:
 				if !sanitizeRecordObject(tv) {
 					delete(rec, k)
 				}
 			}
+		}
+	}
+	if doc.Pagination != nil && doc.Pagination.NextURL != "" {
+		cleanNext := strings.TrimSpace(doc.Pagination.NextURL)
+		if isSafePublicHTTPSURL(cleanNext, hooks) {
+			doc.Pagination.NextURL = cleanNext
+		} else {
+			doc.Pagination.NextURL = ""
 		}
 	}
 

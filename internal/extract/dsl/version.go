@@ -341,11 +341,40 @@ func ValidatePagination(pg *PaginationSpec) string {
 	if len(pg.TruncatedVar) > 64 {
 		return "pagination.truncatedVar must be a var name of 1..64 chars"
 	}
+	if len(pg.NextCursorVar) > 64 {
+		return "pagination.nextCursorVar must be a var name of 1..64 chars"
+	}
+	if pg.NextCursorVar != "" && pg.NextCursorPath != "" {
+		return "pagination: nextCursorVar and nextCursorPath are mutually exclusive"
+	}
 	if pg.OmitTruncated && (pg.TruncatedVar != "" || pg.OmitFalseTruncated || pg.CursorMode != "" || pg.TotalOnly) {
 		return "pagination.omitTruncated " + OmitTruncatedErr
 	}
 	if msg := ValidatePageSize(pg); msg != "" {
 		return msg
+	}
+	if pi := pg.PageInfo; pi != nil {
+		if pg.TotalOnly || pg.OmitTruncated {
+			return "pagination.pageInfo cannot be combined with totalOnly or omitTruncated"
+		}
+		if pi.PageVar != "" && !validHTMLFragmentName(pi.PageVar) {
+			return "pagination.pageInfo.pageVar must be a var name of 1..64 chars"
+		}
+		if pi.LimitVar != "" && !validHTMLFragmentName(pi.LimitVar) {
+			return "pagination.pageInfo.limitVar must be a var name of 1..64 chars"
+		}
+		if pi.NextURLVar != "" && !validHTMLFragmentName(pi.NextURLVar) {
+			return "pagination.pageInfo.nextUrlVar must be a var name of 1..64 chars"
+		}
+		if pi.Limit < 0 || pi.Limit > MaxCollectionItems {
+			return "pagination.pageInfo.limit must be 0..2000"
+		}
+		if pi.Limit > 0 && pi.LimitVar != "" {
+			return "pagination.pageInfo: limit and limitVar are mutually exclusive"
+		}
+	}
+	if pg.OnlyWhenTruncated && (pg.TotalOnly || pg.OmitTruncated || pg.OmitFalseTruncated) {
+		return "pagination.onlyWhenTruncated cannot be combined with totalOnly, omitTruncated or omitFalseTruncated"
 	}
 	if !pg.TotalOnly {
 		return ""

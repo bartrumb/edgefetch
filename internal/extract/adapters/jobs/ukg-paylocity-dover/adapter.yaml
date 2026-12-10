@@ -12,6 +12,72 @@ domains:
 exampleUrls:
   - "https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f"
 
+dsl: 2
+dslV2:
+  # Was legacy/paylocity_feed: the feed is `{"jobs": [...]}` (any key case) or a bare array; field names vary
+  # in case too, so every lookup tries exact keys first and then case-insensitive ones (P15).
+  source:
+    kind: json
+    json: { wrapRootArrayAs: jobs }
+  collections:
+    rows:
+      arrayPath: jobs
+      caseInsensitive: true
+  vars:
+    board:
+      template: "Paylocity Job Board ({guid})"
+      whenVars: [ guid ]
+      fallbackTemplate: "Paylocity Job Board"
+    total: { lenOf: jobs, caseInsensitive: true }
+  emit:
+    titleTemplate: "{board}"
+    sections:
+      - arrayPath: rows
+        limit: 250
+        requireItemVar: title
+        failIfEmptyRows: true
+        collectLinkVars: [ url ]
+        itemVars:
+          title: { paths: [ title, JobTitle, jobTitle, Title ], caseInsensitive: true, trim: true }
+          rawId: { paths: [ jobId, id ], caseInsensitive: true, trim: true }
+          dept: { paths: [ department, departmentName ], caseInsensitive: true, trim: true }
+          loc: { paths: [ locationName, location ], caseInsensitive: true, trim: true }
+          posted: { paths: [ publishedDate, postedDate, createdDate ], caseInsensitive: true, trim: true, sliceMax: 10 }
+          ownUrl: { paths: [ jobUrl, applyUrl, url ], caseInsensitive: true, trim: true }
+          idUrl:
+            template: "{rawId}"
+            steps:
+              - { op: when, when: { op: in, values: [ ".", ".." ] }, then: "", else: "https://recruiting.paylocity.com/Recruiting/Jobs/Details/{rawIdPath}" }
+          rawIdPath: { template: "{rawId}", steps: [ { op: urlEncode, mode: path } ] }
+          url:
+            coalesceVars: [ ownUrl, idUrl ]
+            steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ]
+          desc: { paths: [ description, summary ], caseInsensitive: true, trim: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
+          comp: { paths: [ compensation, salary ], caseInsensitive: true, trim: true }
+          # Legacy cells escape pipes once more before the table does (`\\|`).
+          titleCell: { template: "{title}", steps: [ { op: replaceLiteral, from: "|", to: "\\|" } ], markdownFormatted: true }
+          locCell: { template: "{loc}", steps: [ { op: replaceLiteral, from: "|", to: "\\|" } ] }
+          postedCell: { template: "{posted}", steps: [ { op: replaceLiteral, from: "|", to: "\\|" } ] }
+        columns:
+          - { header: Role, template: "[{titleCell}]({url})", strictHttpsLink: true }
+          - { header: Location, template: "{locCell}" }
+          - { header: Posted, template: "{postedCell}" }
+        recordFields:
+          title: "{title}"
+          source: "paylocity"
+          id: "{rawId}"
+          department: "{dept}"
+          location: "{loc}"
+          locations: "{loc}"
+          postedAt: "{posted}"
+          url: "{url}"
+          applyUrl: "{url}"
+          description: "{desc}"
+          compensation: "{comp}"
+        recordTypes:
+          locations: { type: array }
+    pagination: { totalVar: total }
+
 routes:
   # Paylocity public JSON feed upgrade from HTML board /Recruiting/Jobs/All/<guid>
   - match:
@@ -29,70 +95,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    # Was legacy/paylocity_feed: the feed is `{"jobs": [...]}` (any key case) or a bare array; field names vary
-    # in case too, so every lookup tries exact keys first and then case-insensitive ones (P15).
-    dslV2:
-      source:
-        kind: json
-        json: { wrapRootArrayAs: jobs }
-      collections:
-        rows:
-          arrayPath: jobs
-          caseInsensitive: true
-      vars:
-        board:
-          template: "Paylocity Job Board ({guid})"
-          whenVars: [ guid ]
-          fallbackTemplate: "Paylocity Job Board"
-        total: { lenOf: jobs, caseInsensitive: true }
-      emit:
-        titleTemplate: "{board}"
-        sections:
-          - arrayPath: rows
-            limit: 250
-            requireItemVar: title
-            failIfEmptyRows: true
-            collectLinkVars: [ url ]
-            itemVars:
-              title: { paths: [ title, JobTitle, jobTitle, Title ], caseInsensitive: true, trim: true }
-              rawId: { paths: [ jobId, id ], caseInsensitive: true, trim: true }
-              dept: { paths: [ department, departmentName ], caseInsensitive: true, trim: true }
-              loc: { paths: [ locationName, location ], caseInsensitive: true, trim: true }
-              posted: { paths: [ publishedDate, postedDate, createdDate ], caseInsensitive: true, trim: true, sliceMax: 10 }
-              ownUrl: { paths: [ jobUrl, applyUrl, url ], caseInsensitive: true, trim: true }
-              idUrl:
-                template: "{rawId}"
-                steps:
-                  - { op: when, when: { op: in, values: [ ".", ".." ] }, then: "", else: "https://recruiting.paylocity.com/Recruiting/Jobs/Details/{rawIdPath}" }
-              rawIdPath: { template: "{rawId}", steps: [ { op: urlEncode, mode: path } ] }
-              url:
-                coalesceVars: [ ownUrl, idUrl ]
-                steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ]
-              desc: { paths: [ description, summary ], caseInsensitive: true, trim: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              comp: { paths: [ compensation, salary ], caseInsensitive: true, trim: true }
-              # Legacy cells escape pipes once more before the table does (`\\|`).
-              titleCell: { template: "{title}", steps: [ { op: replaceLiteral, from: "|", to: "\\|" } ], markdownFormatted: true }
-              locCell: { template: "{loc}", steps: [ { op: replaceLiteral, from: "|", to: "\\|" } ] }
-              postedCell: { template: "{posted}", steps: [ { op: replaceLiteral, from: "|", to: "\\|" } ] }
-            columns:
-              - { header: Role, template: "[{titleCell}]({url})", strictHttpsLink: true }
-              - { header: Location, template: "{locCell}" }
-              - { header: Posted, template: "{postedCell}" }
-            recordFields:
-              title: "{title}"
-              source: "paylocity"
-              id: "{rawId}"
-              department: "{dept}"
-              location: "{loc}"
-              locations: "{loc}"
-              postedAt: "{posted}"
-              url: "{url}"
-              applyUrl: "{url}"
-              description: "{desc}"
-              compensation: "{comp}"
-            recordTypes:
-              locations: { type: array }
-        pagination: { totalVar: total }
 
   # Direct Paylocity JSON feed URL
   - match:
@@ -110,70 +112,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 4194304
-    # Was legacy/paylocity_feed: the feed is `{"jobs": [...]}` (any key case) or a bare array; field names vary
-    # in case too, so every lookup tries exact keys first and then case-insensitive ones (P15).
-    dslV2:
-      source:
-        kind: json
-        json: { wrapRootArrayAs: jobs }
-      collections:
-        rows:
-          arrayPath: jobs
-          caseInsensitive: true
-      vars:
-        board:
-          template: "Paylocity Job Board ({guid})"
-          whenVars: [ guid ]
-          fallbackTemplate: "Paylocity Job Board"
-        total: { lenOf: jobs, caseInsensitive: true }
-      emit:
-        titleTemplate: "{board}"
-        sections:
-          - arrayPath: rows
-            limit: 250
-            requireItemVar: title
-            failIfEmptyRows: true
-            collectLinkVars: [ url ]
-            itemVars:
-              title: { paths: [ title, JobTitle, jobTitle, Title ], caseInsensitive: true, trim: true }
-              rawId: { paths: [ jobId, id ], caseInsensitive: true, trim: true }
-              dept: { paths: [ department, departmentName ], caseInsensitive: true, trim: true }
-              loc: { paths: [ locationName, location ], caseInsensitive: true, trim: true }
-              posted: { paths: [ publishedDate, postedDate, createdDate ], caseInsensitive: true, trim: true, sliceMax: 10 }
-              ownUrl: { paths: [ jobUrl, applyUrl, url ], caseInsensitive: true, trim: true }
-              idUrl:
-                template: "{rawId}"
-                steps:
-                  - { op: when, when: { op: in, values: [ ".", ".." ] }, then: "", else: "https://recruiting.paylocity.com/Recruiting/Jobs/Details/{rawIdPath}" }
-              rawIdPath: { template: "{rawId}", steps: [ { op: urlEncode, mode: path } ] }
-              url:
-                coalesceVars: [ ownUrl, idUrl ]
-                steps: [ { op: regex, pattern: '^https://' }, { op: resolveUrl } ]
-              desc: { paths: [ description, summary ], caseInsensitive: true, trim: true, steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              comp: { paths: [ compensation, salary ], caseInsensitive: true, trim: true }
-              # Legacy cells escape pipes once more before the table does (`\\|`).
-              titleCell: { template: "{title}", steps: [ { op: replaceLiteral, from: "|", to: "\\|" } ], markdownFormatted: true }
-              locCell: { template: "{loc}", steps: [ { op: replaceLiteral, from: "|", to: "\\|" } ] }
-              postedCell: { template: "{posted}", steps: [ { op: replaceLiteral, from: "|", to: "\\|" } ] }
-            columns:
-              - { header: Role, template: "[{titleCell}]({url})", strictHttpsLink: true }
-              - { header: Location, template: "{locCell}" }
-              - { header: Posted, template: "{postedCell}" }
-            recordFields:
-              title: "{title}"
-              source: "paylocity"
-              id: "{rawId}"
-              department: "{dept}"
-              location: "{loc}"
-              locations: "{loc}"
-              postedAt: "{posted}"
-              url: "{url}"
-              applyUrl: "{url}"
-              description: "{desc}"
-              compensation: "{comp}"
-            recordTypes:
-              locations: { type: array }
-        pagination: { totalVar: total }
 
 htmlRoutes:
   # UKG Pro: strictly */JobBoard/* (robots.txt Disallow: / & Disallow: */JobBoardView)

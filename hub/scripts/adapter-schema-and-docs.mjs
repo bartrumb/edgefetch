@@ -396,6 +396,8 @@ export const DSL_V2_REGEX_FIND_ALL_MAX = 4096;
 export const DSL_V2_HEADING_TEMPLATE_MAX_BYTES = 512;
 export const DSL_V2_MATH_FNS = new Set(['max', 'min', 'add', 'sub', 'mul', 'div', 'round', 'abs']);
 export const DSL_V2_URL_ESCAPE_MODES = new Set(['query', 'path']);
+export const DSL_V2_TREE_TEXT_MODES = new Set(['editorjs']);
+export const DSL_V2_PLAIN_FIELD_MODES = new Set(['escapeMarkdown']);
 // PRIMITIVES-RFC P8; mirrored by dsl.ValidCheckDigitScheme (pinned by TestDSLV2CheckDigitSchemaAndCompilerAgree).
 export const DSL_V2_CHECK_DIGIT_SCHEMES = new Set(['gtin', 'isbn10', 'isbn13', 'issn', 'luhn']);
 export const DSL_V2_CHECK_DIGIT_NORMALIZE = new Set(['gtin14']);
@@ -537,12 +539,52 @@ export function validatePaginationV2(pg) {
   if (pg.truncatedVar !== undefined && (typeof pg.truncatedVar !== 'string' || pg.truncatedVar.length === 0 || pg.truncatedVar.length > 64)) {
     return 'pagination.truncatedVar must be a var name of 1..64 chars';
   }
+  if (pg.nextCursorVar !== undefined && (typeof pg.nextCursorVar !== 'string' || pg.nextCursorVar.length === 0 || pg.nextCursorVar.length > 64)) {
+    return 'pagination.nextCursorVar must be a var name of 1..64 chars';
+  }
+  if (pg.nextCursorVar !== undefined && pg.nextCursorVar !== '' && pg.nextCursorPath !== undefined && pg.nextCursorPath !== '') {
+    return 'pagination: nextCursorVar and nextCursorPath are mutually exclusive';
+  }
   if (pg.omitTruncated === true && ((pg.truncatedVar !== undefined && pg.truncatedVar !== '') || pg.omitFalseTruncated === true
     || (pg.cursorMode !== undefined && pg.cursorMode !== '') || pg.totalOnly === true)) {
     return `pagination.omitTruncated ${DSL_V2_SMALL_PRIMITIVE_ERRORS.omitTruncated}`;
   }
   const pageSizeErr = validatePageSizeV2(pg);
   if (pageSizeErr) return pageSizeErr;
+  if (pg.pageInfo !== undefined && pg.pageInfo !== null) {
+    if (typeof pg.pageInfo !== 'object' || Array.isArray(pg.pageInfo)) {
+      return 'pagination.pageInfo must be an object';
+    }
+    if (pg.totalOnly === true || pg.omitTruncated === true) {
+      return 'pagination.pageInfo cannot be combined with totalOnly or omitTruncated';
+    }
+    const pi = pg.pageInfo;
+    const isIdent = (s) => typeof s === 'string' && s.length >= 1 && s.length <= 64 && /^[A-Za-z_][A-Za-z0-9_]*$/.test(s);
+    if (pi.pageVar !== undefined && pi.pageVar !== '' && !isIdent(pi.pageVar)) {
+      return 'pagination.pageInfo.pageVar must be a var name of 1..64 chars';
+    }
+    if (pi.limitVar !== undefined && pi.limitVar !== '' && !isIdent(pi.limitVar)) {
+      return 'pagination.pageInfo.limitVar must be a var name of 1..64 chars';
+    }
+    if (pi.nextUrlVar !== undefined && pi.nextUrlVar !== '' && !isIdent(pi.nextUrlVar)) {
+      return 'pagination.pageInfo.nextUrlVar must be a var name of 1..64 chars';
+    }
+    if (pi.limit !== undefined && (!Number.isInteger(pi.limit) || pi.limit < 0 || pi.limit > 2000)) {
+      return 'pagination.pageInfo.limit must be 0..2000';
+    }
+    if ((pi.limit ?? 0) > 0 && pi.limitVar !== undefined && pi.limitVar !== '') {
+      return 'pagination.pageInfo: limit and limitVar are mutually exclusive';
+    }
+    if (pi.onlyWhenTruncated !== undefined && typeof pi.onlyWhenTruncated !== 'boolean') {
+      return 'pagination.pageInfo.onlyWhenTruncated must be a boolean';
+    }
+  }
+  if (pg.onlyWhenTruncated !== undefined && typeof pg.onlyWhenTruncated !== 'boolean') {
+    return 'pagination.onlyWhenTruncated must be a boolean';
+  }
+  if (pg.onlyWhenTruncated === true && (pg.totalOnly === true || pg.omitTruncated === true || pg.omitFalseTruncated === true)) {
+    return 'pagination.onlyWhenTruncated cannot be combined with totalOnly, omitTruncated or omitFalseTruncated';
+  }
   if (pg.totalOnly !== true) return '';
   const set = (v) => v !== undefined && v !== '' && v !== false;
   if (!set(pg.totalPath) && !set(pg.totalVar) && pg.totalFromCollection !== true && pg.defaultTotal === undefined) {
@@ -1561,8 +1603,8 @@ export const DSL_V2_SCHEMA_KEYS = {
   ]),
   bullet: new Set(['label', 'template', 'whenVar', 'unlessVar', 'colonInsideBold']),
   recordType: new Set([
-    'type', 'path', 'paths', 'steps', 'sep', 'keepEmpty', 'omitEmpty', 'preserveNewlines',
-    'unlessField', 'unwrapField', 'fields', 'maxItems', 'keyField', 'valuePaths', 'excludeKeys', 'mergePaths', 'inline',
+    'type', 'path', 'paths', 'template', 'steps', 'sep', 'keepEmpty', 'defaultEmpty', 'omitEmpty', 'preserveNewlines',
+    'unlessField', 'firstOnly', 'unwrapField', 'whenVar', 'itemVars', 'fields', 'maxItems', 'keyField', 'valuePaths', 'excludeKeys', 'mergePaths', 'inline',
   ]),
   kvTable: new Set([
     'heading', 'path', 'keyHeader', 'valueHeader', 'allowKeys', 'labels', 'includeRest', 'boldKeys', 'whenVar',
@@ -1593,8 +1635,9 @@ export const DSL_V2_SCHEMA_KEYS = {
   codeByPath: new Set(['sourceVar', 'pathParam', 'rawIfMarkdown']),
   pagination: new Set([
     'totalPath', 'totalVar', 'returnedVar', 'truncatedVar', 'totalOnly', 'totalFromCollection', 'defaultTotal',
-    'omitFalseTruncated', 'omitTruncated', 'nextCursorPath', 'cursorMode', 'idField', 'pageSize',
+    'omitFalseTruncated', 'omitTruncated', 'onlyWhenTruncated', 'nextCursorPath', 'nextCursorVar', 'cursorMode', 'idField', 'pageSize', 'pageInfo',
   ]),
+  pagePagination: new Set(['pageVar', 'limit', 'limitVar', 'nextUrlVar', 'onlyWhenTruncated']),
 };
 
 /**
@@ -2347,7 +2390,11 @@ function scanDslV2RecordTypesLiteralsJs(sc, scope, rt) {
   for (const [rk, rv] of Object.entries(rt)) {
     if (!rv || typeof rv !== 'object' || Array.isArray(rv)) continue;
     const rScope = `${scope}.${rk}`;
+    sc.scanTemplate(`${rScope}.template`, rv.template);
     scanDslV2StepsLiteralsJs(sc, rScope, rv.steps);
+    for (const [ivk, ivv] of Object.entries(rv.itemVars ?? {})) {
+      scanDslV2VarLiteralsJs(sc, `${rScope}.itemVars.${ivk}`, ivv);
+    }
     if (rv.fields) scanDslV2RecordTypesLiteralsJs(sc, `${rScope}.fields`, rv.fields);
   }
 }
@@ -2618,8 +2665,13 @@ export const DSL_V2_MAX_PLAIN_FIELD_CHARS = 32000;
 export function validateTextSanitizeStepV2(st) {
   if (!st || typeof st !== 'object') return '';
   if (st.noImages && st.op !== 'htmlToMd') return 'noImages applies only to op htmlToMd';
-  if (st.op === 'plainField' && (!Number.isInteger(st.maxChars) || st.maxChars < 1 || st.maxChars > DSL_V2_MAX_PLAIN_FIELD_CHARS)) {
-    return `plainField requires maxChars 1..${DSL_V2_MAX_PLAIN_FIELD_CHARS}`;
+  if (st.op === 'plainField') {
+    if (!Number.isInteger(st.maxChars) || st.maxChars < 1 || st.maxChars > DSL_V2_MAX_PLAIN_FIELD_CHARS) {
+      return `plainField requires maxChars 1..${DSL_V2_MAX_PLAIN_FIELD_CHARS}`;
+    }
+    if (st.mode !== undefined && st.mode !== '' && !DSL_V2_PLAIN_FIELD_MODES.has(st.mode)) {
+      return `plainField.mode ${JSON.stringify(String(st.mode))} must be escapeMarkdown`;
+    }
   }
   return '';
 }
@@ -3100,6 +3152,13 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
     }
   }
   const hasAnyPath = Boolean(spec.path) || (Array.isArray(spec.paths) && spec.paths.length > 0);
+  if (spec.template !== undefined && (typeof spec.template !== 'string' || spec.template.length > 256)) {
+    throw new Error(`${p}.template: must be a string <= 256 chars`);
+  }
+  const hasTemplate = typeof spec.template === 'string' && spec.template !== '';
+  if (hasTemplate && (spec.type === 'objects' || spec.type === 'map')) {
+    throw new Error(`${p}: template is not allowed with type objects or map`);
+  }
   if (spec.steps !== undefined) {
     if (!Array.isArray(spec.steps)) throw new Error(`${p}.steps: must be an array`);
     if (spec.steps.length > lim.maxSteps) {
@@ -3116,17 +3175,37 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
   if (spec.keepEmpty !== undefined && typeof spec.keepEmpty !== 'boolean') {
     throw new Error(`${p}.keepEmpty: must be a boolean`);
   }
+  if (spec.defaultEmpty !== undefined && typeof spec.defaultEmpty !== 'boolean') {
+    throw new Error(`${p}.defaultEmpty: must be a boolean`);
+  }
   if (spec.omitEmpty !== undefined && typeof spec.omitEmpty !== 'boolean') {
     throw new Error(`${p}.omitEmpty: must be a boolean`);
   }
   if (spec.keepEmpty === true && spec.omitEmpty === true) {
     throw new Error(`${p}: keepEmpty and omitEmpty are mutually exclusive`);
   }
+  if (spec.defaultEmpty === true) {
+    if (spec.keepEmpty === true || spec.omitEmpty === true) {
+      throw new Error(`${p}: defaultEmpty cannot be combined with keepEmpty or omitEmpty`);
+    }
+    if (spec.type !== undefined && spec.type !== '' && !['string', 'array', 'objects', 'map'].includes(spec.type)) {
+      throw new Error(`${p}: defaultEmpty is only allowed on string, array, objects or map record fields`);
+    }
+  }
   if (spec.preserveNewlines !== undefined && typeof spec.preserveNewlines !== 'boolean') {
     throw new Error(`${p}.preserveNewlines: must be a boolean`);
   }
   if (spec.preserveNewlines === true && spec.type !== undefined && spec.type !== '' && spec.type !== 'string') {
     throw new Error(`${p}: preserveNewlines is only allowed on string record fields`);
+  }
+  if (spec.preserveNewlines === true && spec.defaultEmpty === true) {
+    throw new Error(`${p}: preserveNewlines cannot be combined with defaultEmpty`);
+  }
+  if (spec.firstOnly !== undefined && typeof spec.firstOnly !== 'boolean') {
+    throw new Error(`${p}.firstOnly: must be a boolean`);
+  }
+  if (spec.firstOnly === true && depth === 0) {
+    throw new Error(`${p}: firstOnly is only allowed on objects sub-fields`);
   }
   if (spec.unlessField !== undefined && spec.unlessField !== '') {
     if (typeof spec.unlessField !== 'string' || utf8ByteLength(spec.unlessField) > lim.maxKeyBytes) {
@@ -3137,10 +3216,17 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
     }
   }
   if (depth > 0) {
-    if (!hasAnyPath) throw new Error(`${p}: objects sub-fields need a path (relative to the element)`);
+    if (!hasAnyPath && !hasTemplate && spec.keepEmpty !== true && spec.defaultEmpty !== true) {
+      throw new Error(`${p}: objects sub-fields need a path or template`);
+    }
     if (spec.omitEmpty === true) {
       throw new Error(`${p}: omitEmpty is not allowed on objects sub-fields (empty sub-fields are omitted unless keepEmpty)`);
     }
+  }
+  const hasItemVars = spec.itemVars !== undefined && spec.itemVars !== null
+    && (typeof spec.itemVars !== 'object' || Array.isArray(spec.itemVars) || Object.keys(spec.itemVars).length > 0);
+  if (spec.type !== 'objects' && ((spec.whenVar !== undefined && spec.whenVar !== '') || hasItemVars)) {
+    throw new Error(`${p}: whenVar and itemVars are only allowed with type objects`);
   }
   const hasFields = spec.fields !== undefined && spec.fields !== null
     && (typeof spec.fields !== 'object' || Array.isArray(spec.fields) || Object.keys(spec.fields).length > 0);
@@ -3158,8 +3244,8 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
   }
   if (spec.type === 'map') {
     if (spec.inline === true && depth > 0) throw new Error(`${p}: inline is not allowed on objects sub-fields`);
-    if (spec.inline === true && (spec.keepEmpty === true || spec.omitEmpty === true)) {
-      throw new Error(`${p}: inline cannot be combined with keepEmpty or omitEmpty`);
+    if (spec.inline === true && (spec.keepEmpty === true || spec.omitEmpty === true || spec.defaultEmpty === true)) {
+      throw new Error(`${p}: inline cannot be combined with keepEmpty or omitEmpty (or defaultEmpty)`);
     }
     if (!hasAnyPath) throw new Error(`${p}: type map needs a path`);
     if (spec.sep) throw new Error(`${p}: sep is not allowed with type map`);
@@ -3215,6 +3301,38 @@ function validateDslV2RecordTypeSpec(v, p, depth, assertKeysFn, meta = null) {
   if (spec.unwrapField !== undefined && spec.unwrapField !== '') {
     if (typeof spec.unwrapField !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(spec.unwrapField) || spec.unwrapField.length > 64) {
       throw new Error(`${p}: unwrapField must be an identifier of at most 64 chars`);
+    }
+  }
+  if (spec.whenVar !== undefined && spec.whenVar !== '') {
+    if (typeof spec.whenVar !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(spec.whenVar) || spec.whenVar.length > 64) {
+      throw new Error(`${p}: whenVar must be an identifier of at most 64 chars`);
+    }
+  }
+  if (spec.itemVars !== undefined) {
+    if (spec.itemVars === null || typeof spec.itemVars !== 'object' || Array.isArray(spec.itemVars)) {
+      throw new Error(`${p}.itemVars: must be a map of name -> var`);
+    }
+    const ivNames = Object.keys(spec.itemVars).sort();
+    if (ivNames.length > DSL_V2_EACH_MAX_VARS) {
+      throw new Error(`${p}: itemVars allows at most ${DSL_V2_EACH_MAX_VARS} entries`);
+    }
+    for (const ivName of ivNames) {
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(ivName) || ivName.length > 64 || ivName === '_value') {
+        throw new Error(`${p}: itemVars: invalid name ${JSON.stringify(ivName)}`);
+      }
+      const iv = spec.itemVars[ivName] ?? {};
+      if (iv && iv.collectLinks === true) {
+        throw new Error(`${p}: itemVars.${ivName}: collectLinks is top-level only`);
+      }
+      const pageKey = DSL_V2_EACH_PAGE_SCOPED_KEYS.find((key) => hasEachKeyValue(iv, key));
+      if (pageKey) {
+        throw new Error(`${p}: itemVars.${ivName}: page-scoped selector ${pageKey} is not allowed inside an element scope`);
+      }
+      const eachReason = validateEachSpecV2(iv, 1);
+      if (eachReason) {
+        throw new Error(`${p}: itemVars.${ivName}: ${eachReason}`);
+      }
+      validateDslV2VarBody(iv, `${p}.itemVars.${ivName}`, assertKeysFn, meta);
     }
   }
   const fields = spec.fields;
@@ -3353,6 +3471,9 @@ function validateDslV2Emit(emit, ctxPath, assertKeysFn, meta) {
   if (emit.pagination !== undefined) {
     assertKeysFn(emit.pagination, DSL_V2_SCHEMA_KEYS.pagination, `${ctxPath}.pagination`);
     const pg = emit.pagination;
+    if (pg.pageInfo !== undefined && pg.pageInfo !== null && typeof pg.pageInfo === 'object' && !Array.isArray(pg.pageInfo)) {
+      assertKeysFn(pg.pageInfo, DSL_V2_SCHEMA_KEYS.pagePagination, `${ctxPath}.pagination.pageInfo`);
+    }
     if (pg.totalVar !== undefined) {
       if (typeof pg.totalVar !== 'string' || pg.totalVar.length === 0 || pg.totalVar.length > 64) {
         throw new Error(`${ctxPath}.pagination.totalVar: must be a var name of 1..64 chars`);
@@ -3462,6 +3583,9 @@ function validateDslV2ScalarStep(st, sPath) {
       }
       break;
     case 'treeText':
+      if (st.mode !== undefined && st.mode !== '' && !DSL_V2_TREE_TEXT_MODES.has(st.mode)) {
+        throw new Error(`${sPath}.treeText.mode ${JSON.stringify(String(st.mode))} must be editorjs`);
+      }
       if (st.textKey !== undefined && (!isStr(st.textKey) || (st.textKey !== '' && st.textKey.trim() === '') || utf8ByteLength(st.textKey) > L.treeTextKeyBytes)) {
         throw new Error(`${sPath}.treeText.textKey must be 1..${L.treeTextKeyBytes} bytes when set`);
       }
@@ -4798,7 +4922,20 @@ export function generateAdapterSchemaObject({
                 additionalProperties: false,
                 properties: propsFromSet(DSL_V2_SCHEMA_KEYS.pagination, {
                   totalOnly: { type: 'boolean' },
+                  onlyWhenTruncated: { type: 'boolean' },
                   pageSize: { type: 'integer', minimum: 1, maximum: 2000 },
+                  nextCursorVar: { type: 'string', minLength: 1, maxLength: 64 },
+                  pageInfo: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: propsFromSet(DSL_V2_SCHEMA_KEYS.pagePagination, {
+                      pageVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                      limit: { type: 'integer', minimum: 0, maximum: 2000 },
+                      limitVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                      nextUrlVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                      onlyWhenTruncated: { type: 'boolean' },
+                    }),
+                  },
                 }),
               },
             }),
@@ -4899,6 +5036,7 @@ export function generateAdapterSchemaObject({
                 maxItems: DSL_V2_RECORD_OBJECT_LIMITS.maxPaths,
                 items: { type: 'string', minLength: 1, maxLength: 256 },
               },
+              template: { type: 'string', maxLength: 256 },
               steps: {
                 type: 'array',
                 maxItems: DSL_V2_RECORD_OBJECT_LIMITS.maxSteps,
@@ -4906,10 +5044,19 @@ export function generateAdapterSchemaObject({
               },
               sep: { type: 'string', maxLength: 16 },
               keepEmpty: { type: 'boolean' },
+              defaultEmpty: { type: 'boolean' },
               omitEmpty: { type: 'boolean' },
               preserveNewlines: { type: 'boolean' },
               unlessField: { type: 'string', minLength: 1, maxLength: DSL_V2_RECORD_OBJECT_LIMITS.maxKeyBytes },
+              firstOnly: { type: 'boolean' },
               unwrapField: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+              whenVar: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+              itemVars: {
+                type: 'object',
+                maxProperties: DSL_V2_EACH_MAX_VARS,
+                propertyNames: { pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' },
+                additionalProperties: { $ref: '#/$defs/DslV2Var' },
+              },
               keyField: { type: 'string', minLength: 1, maxLength: 64 },
               valuePaths: {
                 type: 'array',
@@ -5020,7 +5167,7 @@ export function generateAdapterSchemaObject({
                 op: { type: 'string', enum: [...DSL_V2_STEP_OPS].sort((a, b) => a.localeCompare(b)) },
                 when: { $ref: '#/$defs/DslV2Condition' },
                 pattern: { type: 'string', minLength: 1, maxLength: DSL_V2_SCALAR_LIMITS.regexPatternBytes, description: 'regex: RE2 pattern (no lookaround or backreferences).' },
-                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES, ...DSL_V2_TO_INT_MODES], description: 'regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path. toInt: strict|truncate.' },
+                mode: { type: 'string', enum: [...DSL_V2_REGEX_MODES, ...DSL_V2_URL_ESCAPE_MODES, ...DSL_V2_TO_INT_MODES, ...DSL_V2_TREE_TEXT_MODES, ...DSL_V2_PLAIN_FIELD_MODES], description: 'regex: match|capture|replace|findAll. urlEncode/urlDecode: query|path. toInt: strict|truncate. treeText: editorjs. plainField: escapeMarkdown.' },
                 group: { type: 'integer', minimum: 0, maximum: 9 },
                 dedupe: { type: 'boolean', description: 'regex findAll: drop repeated matches (after case).' },
                 maxMatches: { type: 'integer', minimum: 0, maximum: DSL_V2_REGEX_FIND_ALL_MAX, description: 'regex findAll: raw matches scanned (default 4096).' },

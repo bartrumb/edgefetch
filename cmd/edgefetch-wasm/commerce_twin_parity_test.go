@@ -52,8 +52,8 @@ func TestCommerceTwinParityAllAdapterFixtures(t *testing.T) {
 		}
 		checked++
 	}
-	if checked < 10 {
-		t.Fatalf("expected at least 10 commerce twin fixtures, checked %d", checked)
+	if checked < 7 {
+		t.Fatalf("expected at least 7 commerce twin fixtures, checked %d", checked)
 	}
 }
 

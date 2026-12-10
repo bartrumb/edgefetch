@@ -15,6 +15,57 @@ exampleUrls:
   - "https://pub.dev/packages/http"
   - "https://cocoapods.org/pods/Alamofire"
   - "https://anaconda.org/conda-forge/six"
+dsl: 2
+dslV2:
+  dsl: 2
+  source: { kind: json }
+  guard: { rejectJsonError: true, requireVars: [ name, latestVer ] }
+  vars:
+    name:
+      paths: [ name ]
+      sliceMax: 160
+    latestVer:
+      paths: [ latest.version ]
+      sliceMax: 64
+    desc:
+      paths: [ latest.pubspec.description ]
+      sliceMax: 800
+    metaDesc:
+      paths: [ latest.pubspec.description ]
+      sliceMax: 300
+    homepage:
+      paths: [ latest.pubspec.homepage ]
+      requireHttps: true
+      sliceMax: 400
+    repoUrl:
+      paths: [ latest.pubspec.repository ]
+      requireHttps: true
+      sliceMax: 400
+    pubAt:
+      paths: [ latest.published ]
+      sliceMax: 64
+    pkgUrl:
+      template: "https://pub.dev/packages/{name}"
+  emit:
+    titleTemplate: "{name} {latestVer} (Dart pub.dev)"
+    descriptionVar: metaDesc
+    publishedTimeVar: pubAt
+    bullets:
+      - { label: Install, template: "`dart pub add {name}`" }
+      - { label: Latest Stable, template: "`{latestVer}`" }
+      - { label: Published, template: "{pubAt}", whenVar: pubAt }
+      - { label: Homepage, template: "{homepage}", whenVar: homepage }
+      - { label: Repository, template: "{repoUrl}", whenVar: repoUrl }
+    sections:
+      - { textVar: desc }
+    linksVars: [ pkgUrl, homepage, repoUrl ]
+    recordFields:
+      source: "lang-registry-pack"
+      ecosystem: "pub.dev"
+      name: "{name}"
+      version: "{latestVer}"
+      url: "{pkgUrl}"
+      publishedAt: "{pubAt}"
 
 routes:
   - match:
@@ -26,56 +77,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    dslV2:
-      dsl: 2
-      source: { kind: json }
-      guard: { rejectJsonError: true, requireVars: [ name, latestVer ] }
-      vars:
-        name:
-          paths: [ name ]
-          sliceMax: 160
-        latestVer:
-          paths: [ latest.version ]
-          sliceMax: 64
-        desc:
-          paths: [ latest.pubspec.description ]
-          sliceMax: 800
-        metaDesc:
-          paths: [ latest.pubspec.description ]
-          sliceMax: 300
-        homepage:
-          paths: [ latest.pubspec.homepage ]
-          requireHttps: true
-          sliceMax: 400
-        repoUrl:
-          paths: [ latest.pubspec.repository ]
-          requireHttps: true
-          sliceMax: 400
-        pubAt:
-          paths: [ latest.published ]
-          sliceMax: 64
-        pkgUrl:
-          template: "https://pub.dev/packages/{name}"
-      emit:
-        titleTemplate: "{name} {latestVer} (Dart pub.dev)"
-        descriptionVar: metaDesc
-        publishedTimeVar: pubAt
-        bullets:
-          - { label: Install, template: "`dart pub add {name}`" }
-          - { label: Latest Stable, template: "`{latestVer}`" }
-          - { label: Published, template: "{pubAt}", whenVar: pubAt }
-          - { label: Homepage, template: "{homepage}", whenVar: homepage }
-          - { label: Repository, template: "{repoUrl}", whenVar: repoUrl }
-        sections:
-          - { textVar: desc }
-        linksVars: [ pkgUrl, homepage, repoUrl ]
-        recordFields:
-          source: "lang-registry-pack"
-          ecosystem: "pub.dev"
-          name: "{name}"
-          version: "{latestVer}"
-          url: "{pkgUrl}"
-          publishedAt: "{pubAt}"
 
   - match:
       hosts:
@@ -92,56 +93,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    dslV2:
-      dsl: 2
-      source: { kind: json }
-      guard: { rejectJsonError: true, requireVars: [ name, latestVer ] }
-      vars:
-        name:
-          paths: [ name ]
-          sliceMax: 160
-        latestVer:
-          paths: [ latest.version ]
-          sliceMax: 64
-        desc:
-          paths: [ latest.pubspec.description ]
-          sliceMax: 800
-        metaDesc:
-          paths: [ latest.pubspec.description ]
-          sliceMax: 300
-        homepage:
-          paths: [ latest.pubspec.homepage ]
-          requireHttps: true
-          sliceMax: 400
-        repoUrl:
-          paths: [ latest.pubspec.repository ]
-          requireHttps: true
-          sliceMax: 400
-        pubAt:
-          paths: [ latest.published ]
-          sliceMax: 64
-        pkgUrl:
-          template: "https://pub.dev/packages/{name}"
-      emit:
-        titleTemplate: "{name} {latestVer} (Dart pub.dev)"
-        descriptionVar: metaDesc
-        publishedTimeVar: pubAt
-        bullets:
-          - { label: Install, template: "`dart pub add {name}`" }
-          - { label: Latest Stable, template: "`{latestVer}`" }
-          - { label: Published, template: "{pubAt}", whenVar: pubAt }
-          - { label: Homepage, template: "{homepage}", whenVar: homepage }
-          - { label: Repository, template: "{repoUrl}", whenVar: repoUrl }
-        sections:
-          - { textVar: desc }
-        linksVars: [ pkgUrl, homepage, repoUrl ]
-        recordFields:
-          source: "lang-registry-pack"
-          ecosystem: "pub.dev"
-          name: "{name}"
-          version: "{latestVer}"
-          url: "{pkgUrl}"
-          publishedAt: "{pubAt}"
 
   - match:
       hosts:

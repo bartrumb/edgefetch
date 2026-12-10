@@ -1,0 +1,12 @@
+{
+  "adapterId": "chronicling-america",
+  "mode": "twin",
+  "inputUrl": "https://chroniclingamerica.loc.gov/newspapers.json",
+  "expectedFetchUrl": "https://www.loc.gov/collections/chronicling-america/?fo=json",
+  "mockPayload": "{\"totalItems\":5,\"newspapers\":[{\"title\":\"The Evening Star\",\"lccn\":\"sn83045462\",\"date\":\"1854-12-16\",\"url\":\"https://chroniclingamerica.loc.gov/lccn/sn83045462.json\"}]}",
+  "expectTitleIncludes": "Chronicling America Newspapers",
+  "expectMarkdownIncludes": [
+    "The Evening Star",
+    "sn83045462"
+  ]
+}

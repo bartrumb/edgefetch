@@ -1,0 +1,107 @@
+[
+  {
+    "fixture": "collection.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Abraham Lincoln Papers at the Library of Congress",
+      "markdown": "# Abraham Lincoln Papers at the Library of Congress\n\n- **Returned**: 1 of 42 items\n\n## Items\n\n| Title | Date | Contributors | URL |\n| --- | --- | --- | --- |\n| Abraham Lincoln to William H. Seward | 1861-04-01 | Lincoln, Abraham, Seward, William Henry | https://www.loc.gov/item/mal0884400/ |",
+      "links": [
+        "https://www.loc.gov/item/mal0884400/"
+      ],
+      "records": [
+        {
+          "contributors": "Lincoln, Abraham, Seward, William Henry",
+          "date": "1861-04-01",
+          "source": "loc-gov",
+          "title": "Abraham Lincoln to William H. Seward",
+          "url": "https://www.loc.gov/item/mal0884400/"
+        }
+      ],
+      "total": 42,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Abraham Lincoln papers: Series 1. General Correspondence. 1833-1916",
+      "description": "Manuscript letters and drafts from the Abraham Lincoln Papers at the Library of Congress.",
+      "author": "Lincoln, Abraham",
+      "publishedTime": "1863-01-01",
+      "markdown": "# Abraham Lincoln papers: Series 1. General Correspondence. 1833-1916\n\n- **URL**: https://www.loc.gov/item/2014645520/\n- **Date**: 1863-01-01\n- **Contributors**: Lincoln, Abraham\n- **Call Number**: `MSS30189`\n- **Format**: Manuscripts\n- **Subjects**: Lincoln, Abraham, United States--History--Civil War, 1861-1865\n- **Locations**: Washington, D.C.\n\n## Description\n\nManuscript letters and drafts from the Abraham Lincoln Papers at the Library of Congress.",
+      "links": [
+        "https://www.loc.gov/item/2014645520/"
+      ],
+      "records": [
+        {
+          "callNumber": "MSS30189",
+          "contributors": "Lincoln, Abraham",
+          "date": "1863-01-01",
+          "formats": "Manuscripts",
+          "locations": "Washington, D.C.",
+          "source": "loc-gov",
+          "subjects": "Lincoln, Abraham, United States--History--Civil War, 1861-1865",
+          "title": "Abraham Lincoln papers: Series 1. General Correspondence. 1833-1916",
+          "url": "https://www.loc.gov/item/2014645520/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "resource.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Declaration of Independence rough draft",
+      "description": "Original rough draught of the Declaration of Independence.",
+      "author": "Jefferson, Thomas",
+      "publishedTime": "1776-06",
+      "markdown": "# Declaration of Independence rough draft\n\n- **URL**: https://www.loc.gov/resource/ds.05251/\n- **Date**: 1776-06\n- **Contributors**: Jefferson, Thomas\n- **Call Number**: `MSS27532`\n- **Format**: Manuscripts\n\n## Description\n\nOriginal rough draught of the Declaration of Independence.",
+      "links": [
+        "https://www.loc.gov/resource/ds.05251/"
+      ],
+      "records": [
+        {
+          "callNumber": "MSS27532",
+          "contributors": "Jefferson, Thomas",
+          "date": "1776-06",
+          "formats": "Manuscripts",
+          "source": "loc-gov",
+          "title": "Declaration of Independence rough draft",
+          "url": "https://www.loc.gov/resource/ds.05251/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

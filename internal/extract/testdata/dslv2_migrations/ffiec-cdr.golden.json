@@ -1,0 +1,114 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FFIEC Central Data Repository: View or Download Data",
+      "markdown": "# FFIEC Central Data Repository: View or Download Data\n\n## Data Products \u0026 Report Types\n\n- Call Reports -- Single Period\n- Uniform Bank Performance Report (UBPR)\n\n## Reporting Periods\n\n- **Available Periods:** 2026-09-30, 2026-06-30\n\n## CDR Records\n\n| RSSD ID | Institution Name | City | State |\n| --- | --- | --- | --- |\n| 480228 | JPMorgan Chase Bank, National Association | Columbus | OH |\n\n## Public CDR Links\n\n- https://cdr.ffiec.gov/public/PWS/DownloadBulkData.aspx",
+      "links": [
+        "https://cdr.ffiec.gov/public/PWS/DownloadBulkData.aspx"
+      ],
+      "records": [
+        {
+          "City": "Columbus",
+          "Institution Name": "JPMorgan Chase Bank, National Association",
+          "RSSD ID": "480228",
+          "State": "OH"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error-aspx",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "ffiec-objects.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FFIEC CDR Public Web Service",
+      "markdown": "# FFIEC CDR Public Web Service\n\n- **Total Items:** 2\n\n| city | idRssd | name | state |\n| --- | --- | --- | --- |\n| COLUMBUS | 480228 | JPMORGAN CHASE BANK, NATIONAL ASSOCIATION | OH |\n| CHARLOTTE | 852218 | BANK OF AMERICA, NATIONAL ASSOCIATION | NC |",
+      "records": [
+        {
+          "city": "COLUMBUS",
+          "idRssd": "480228",
+          "name": "JPMORGAN CHASE BANK, NATIONAL ASSOCIATION",
+          "state": "OH"
+        },
+        {
+          "city": "CHARLOTTE",
+          "idRssd": "852218",
+          "name": "BANK OF AMERICA, NATIONAL ASSOCIATION",
+          "state": "NC"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "ffiec-periods.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FFIEC CDR Public Web Service",
+      "markdown": "# FFIEC CDR Public Web Service\n\n- **Total Items:** 3\n\n## Reporting Periods\n\n- 2026-09-30\n- 2026-06-30\n- 2026-03-31",
+      "records": [
+        {
+          "reportingPeriod": "2026-09-30"
+        },
+        {
+          "reportingPeriod": "2026-06-30"
+        },
+        {
+          "reportingPeriod": "2026-03-31"
+        }
+      ],
+      "total": 3,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "ffiec-periods.json",
+    "case": "negative:empty-array",
+    "ok": false
+  },
+  {
+    "fixture": "ffiec-record.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "FFIEC CDR Public Web Service Record",
+      "markdown": "# FFIEC CDR Public Web Service Record\n\n- **idRssd:** 480228\n- **name:** JPMORGAN CHASE BANK\n- **state:** OH",
+      "records": [
+        {
+          "idRssd": "480228",
+          "name": "JPMORGAN CHASE BANK",
+          "state": "OH"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  }
+]

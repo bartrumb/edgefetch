@@ -2172,6 +2172,17 @@ Batch 36 extends five existing Stage 1–3 primitives with general, bounded data
 - **`autoColumns.labelField` & `records.keepEmptyValues` (P7):** `labelField` reads a plain sub-field (such as `description`) from object entries of a `labelsPath` map (with wildcard `.*.` map merge across sibling schema objects, unlocking DKAN datastore `schema.*.fields`); `keepEmptyValues: true` keeps `""` on keys present in a row while omitting keys absent from a ragged row.
 - **`RecordTypeSpec` `paths`, `steps`, `unwrapField`, and `unlessField` (P1):** `paths` (`<= 8`) tries fallback dot-paths in order; `steps` (`<= 8`, scalar fields only) runs bounded Stage 2 scalar pipelines before coercion; `unwrapField` (`type: objects`) unwraps `el[unwrapField]` object envelopes (DKAN `distribution[*].data`); `unlessField` (`type: objects` sub-fields) omits a fallback sub-field when a preferred sibling sub-field already coerced to a value.
 
+### Batch 37: `unnest.includeParent`, `stopWhere`, `keepLast`, `recordTypes` `type: map` (`inline`), `op: treeText`, XML `ancestorFields`, delimited preamble headers, and `cleanPreset: html_document`
+
+Batch 37 extends six Stage 1–3 primitives with general, bounded data-driven options (mirrored 1-for-1 across Go `internal/extract/dsl`, `internal/extract/dsl_v2_runtime.go`, and `hub/scripts/adapter-schema-and-docs.mjs`, pinned by `batch37_validation_cases.json` plus unit/fuzz tests), lifts 27 pre-P35 duplicate multi-route `dslV2` manifests to top-level `dsl: 2` + `dslV2:` (~136 KB saved), and migrates **23 twin routes** across **12 Go entry points** (`html_document`, `jira_public_json`, `hubspot_hubdb_json`, `ffiec_cdr_json`, `boarddocs_text`, `nostr_relay_json`, `ecfr_api_json`, `loc_gov_json`, `chronicling_america_json`, `nuget_registration`, `kml_placemarks`, and `fed_h15_csv`):
+
+- **`collections.*.unnest[*].includeParent`, `collections.*.stopWhere` & `collections.*.keepLast` (P6):** `includeParent: true` emits a shallow copy of each parent row (with `childPath` omitted) before its unnested child rows for bounded pre-order DFS tree flattening (eCFR title/chapter/part/section hierarchies); `stopWhere` (`*ConditionSpec`) slices rows strictly before the first matching row (NuGet prereleases newer than the selected stable leaf); `keepLast: true` (requires `limit > 0`) keeps the trailing `limit` rows in original order (chronological CSV series).
+- **`RecordTypeSpec` `type: "map"` & `inline` (P1):** coerces dynamic key-value maps (object or `keyField` entry-object array, `mergePaths`, `valuePaths`, `excludeKeys`, `maxItems` `1..64`, per-value `steps`, recursive Stage 3 sanitization), with top-level `inline: true` merging coerced keys directly into the emitted record (HubDB `values`, KML `extendedData`, FFIEC dynamic records, and multi-series Fed H.15 observations).
+- **`op: "treeText"` scalar step:** bounded recursive rich-text AST text flattener (`textKey` default `"text"`, `childrenKey` default `"content"`, `sep` default `" "`, `maxDepth` `1..12` default `8`, capped at `512` visited nodes; Jira v3 ADF + plain string pass-through).
+- **`source.xml.tree.select.<name>.ancestorFields` (P12):** copies up to `4` `{ tag, field }` scalar values from nearest enclosing `tag` ancestors onto selected XML tree nodes (KML `<Folder><name>` inheritance).
+- **`source.delimited` preamble headers & `minNonEmptyCells` (`headerFirstCell`, `preambleField`, `headerFallbackKeys`, `minNonEmptyCells`, P11):** scans up to `16` preamble metadata rows before the data header row, capturing key-column vectors into `rootObj[preambleField]`, resolving blank column headers from `headerFallbackKeys`, and skipping sparse rows with fewer than `minNonEmptyCells` (`0..64`) non-empty trimmed cells (Federal Reserve H.15 CSV).
+- **`source.html.cleanPreset: "html_document"`:** wires main-content HTML twin document extraction (`ExtractHTMLDocumentFull`) with `emit.titleTemplate` fallback (`eur-lex`, `ietf-rfc`, `us-cfr-govinfo`).
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)
@@ -2205,13 +2216,10 @@ Complexity is a 1–5 estimate of engine code plus validation, schema and fuzz s
 | Entry point / route | Reason |
 | --- | --- |
 | `parseIcimsPortalHTMLDeclHTML` (4 routes) | Joins two DOM selections by a regex-captured job ID, parses "Page X of Y", explicit-zero empty-success output, iframe-shell detection. A bespoke multi-pass state machine. |
-| `formatKMLPlacemarksGo` | Hand-written streaming tokenizer (CDATA, comments, heavy-geometry skip), Folder→Placemark ancestry, lat/lon reordering. Format-specific. |
 | `FormatGitPatchToMarkdown` | Multi-regex format detection, header/diff split, diff fence emission. |
 | `ParseLlmsTxt` | Returns an `LlmsDocument` used by companion lookup, not a scrape `Document`. |
 | `FormatInertiaPagePropsToMarkdown` | Schema-agnostic recursive auto-renderer with key-name heuristics. A universal engine, not an adapter. |
 | `wave3K2FormatCMSArchiveDoc` | Binary magic-byte sniffing (zip/gzip, including mangled UTF-8 forms). |
-| `wave2cIpFormatLocOrChroniclingSlim` (fast path) | Custom envelope parser for >16 KiB bodies that can exceed `MaxJSONBytes`. The shaping logic can move; the parser cannot. |
-| `textMode html_document` (eur-lex, ietf-rfc, us-cfr-govinfo) | A thin call into `ExtractHTMLDocumentFull`. Should become a built-in source kind, not per-site DSL. |
 | `runXenForoExtractorDeclHTML`: bbcode body conversion only | Site markup dialect. Row index and element exclusion become expressible after P2/P3. |
 | `FormatWordPressRestPostJSON`: prompt-injection side channel only | Security plumbing outside extraction. |
 | `formatAEMModelJSON`, `wave3DevFormatWebCompatJSON` (BCD branch) | Recursive tree walks emitting document-order output. Revisit only if P12 `flattenTree` lands and proves sufficient. |

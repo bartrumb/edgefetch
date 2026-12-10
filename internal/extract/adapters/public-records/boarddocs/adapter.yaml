@@ -3,6 +3,7 @@
 id: boarddocs
 name: Diligent BoardDocs Public Meeting Portals
 category: public-records
+dsl: 2
 description: "Extracts public school board and municipal BoardDocs meeting lists, agendas, and HTML views while detecting CloudFront blocks."
 domains:
   - go.boarddocs.com
@@ -35,8 +36,214 @@ routes:
       kind: text
       accept: application/xml
       maxBytes: 4194304
-    uses: legacy/boarddocs_text
-    justification: "Parses stateful BoardDocs SEO meta/agenda fragment responses; live endpoint has no committed twin fixture."
+    # Was legacy/boarddocs_text (DSL v2 batch 37): handles BoardDocs Domino JSON, XML (<meeting>/<agendaitem>/<item>), and HTML anchor lists.
+    dslV2:
+      defaults:
+        guard:
+          rejectAnyProbe:
+            - "error from cloudfront"
+            - "the request could not be satisfied"
+            - "<title>404"
+            - "<h1>403"
+        vars:
+          pOrg: { template: "{org}" }
+          pState: { template: "{state}" }
+          orgLabel:
+            coalesceVars: [ pOrg, pState ]
+            fallbackTemplate: "BoardDocs"
+            upper: true
+        emit:
+          titleTemplate: "BoardDocs Meetings: {orgLabel}"
+          pagination:
+            totalFromCollection: true
+            omitFalseTruncated: true
+      variants:
+        - when: { hasAnyPath: [ meetings, items, data ] }
+          extract:
+            source: { kind: json }
+            guard:
+              rejectJsonError: true
+            collections:
+              rows:
+                arrayPaths: [ meetings, items, data ]
+            emit:
+              sections:
+                - arrayPath: rows
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  collectLinkVars: [ url ]
+                  itemVars:
+                    name:
+                      paths: [ name, title, description ]
+                      pathTypes: [ string, number, bool ]
+                      steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ]
+                    dt:
+                      paths: [ date, startDate ]
+                      pathTypes: [ string, number, bool ]
+                      steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ]
+                    url:
+                      paths: [ url ]
+                      pathTypes: [ string, number, bool ]
+                      steps: [ { op: resolveUrl } ]
+                  columns:
+                    - { header: Item, template: "{name}" }
+                    - { header: Date, template: "{dt}" }
+                    - { header: "ID / Link", template: "{url}" }
+                  recordFields:
+                    source: "boarddocs"
+                    title: "{name}"
+                    date: "{dt}"
+                    url: "{url}"
+        - when: { checkRootArray: true }
+          extract:
+            source:
+              kind: json
+              json: { wrapRootArrayAs: meetings }
+            collections:
+              rows:
+                arrayPath: meetings
+            emit:
+              sections:
+                - arrayPath: rows
+                  limit: 25
+                  limitAfterRequire: true
+                  requireItemVar: name
+                  failIfEmptyRows: true
+                  tableSeparator: compact
+                  collectLinkVars: [ url ]
+                  itemVars:
+                    name:
+                      paths: [ name, title, description ]
+                      pathTypes: [ string, number, bool ]
+                      steps: [ { op: stripTags }, { op: plainField, maxChars: 200 } ]
+                    dt:
+                      paths: [ date, startDate ]
+                      pathTypes: [ string, number, bool ]
+                      steps: [ { op: stripTags }, { op: plainField, maxChars: 48 } ]
+                    url:
+                      paths: [ url ]
+                      pathTypes: [ string, number, bool ]
+                      steps: [ { op: resolveUrl } ]
+                  columns:
+                    - { header: Item, template: "{name}" }
+                    - { header: Date, template: "{dt}" }
+                    - { header: "ID / Link", template: "{url}" }
+                  recordFields:
+                    source: "boarddocs"
+                    title: "{name}"
+                    date: "{dt}"
+                    url: "{url}"
+      fallback:
+        defaults: {}
+        guard:
+          fallbackUnlessVars: [ hasXml ]
+        source:
+          kind: html
+          html:
+            selectAll:
+              xmlMeetings:
+                css: "meeting"
+                maxItems: 60
+                fields:
+                  name: { cssText: [ "name", "title", "subject" ] }
+                  dt: { cssText: [ "date", "start" ] }
+                  id: { cssText: [ "id" ] }
+              xmlAgenda:
+                css: "agendaitem"
+                maxItems: 60
+                fields:
+                  name: { cssText: [ "name", "title", "subject" ] }
+                  dt: { cssText: [ "date", "start" ] }
+                  id: { cssText: [ "id" ] }
+              xmlItems:
+                css: "item"
+                maxItems: 60
+                fields:
+                  name: { cssText: [ "name", "title", "subject" ] }
+                  dt: { cssText: [ "date", "start" ] }
+                  id: { cssText: [ "id" ] }
+        collections:
+          mValid:
+            arrayPath: xmlMeetings
+            filter: { requireField: name }
+          aValid:
+            arrayPath: xmlAgenda
+            filter: { requireField: name }
+          iValid:
+            arrayPath: xmlItems
+            filter: { requireField: name }
+          xmlRows:
+            arrayPaths: [ mValid, aValid, iValid ]
+        vars:
+          hasXml:
+            lenOf: xmlRows
+            steps: [ { op: regex, mode: replace, pattern: '^0$', to: "" } ]
+        emit:
+          sections:
+            - arrayPath: xmlRows
+              limit: 25
+              requireItemVar: name
+              failIfEmptyRows: true
+              tableSeparator: compact
+              itemVars:
+                name: { paths: [ name ], steps: [ { op: plainField, maxChars: 200 } ] }
+                dt: { paths: [ dt ], steps: [ { op: plainField, maxChars: 48 } ] }
+                id: { paths: [ id ], steps: [ { op: plainField, maxChars: 120 } ] }
+              columns:
+                - { header: Item, template: "{name}" }
+                - { header: Date, template: "{dt}" }
+                - { header: "ID / Link", template: "{id}" }
+              recordFields:
+                source: "boarddocs"
+                title: "{name}"
+                date: "{dt}"
+                id: "{id}"
+        fallback:
+          source:
+            kind: html
+            html:
+              selectAll:
+                anchors:
+                  css: "a[href]"
+                  maxItems: 90
+                  fields:
+                    href: { cssAttr: { selector: ":scope", attr: href } }
+                    text: { cssText: [ ":scope" ] }
+          collections:
+            rawLinks:
+              arrayPath: anchors
+              filter:
+                all:
+                  - { field: text, op: truthy }
+                  - { field: href, op: matches, value: '^\s*(?:#|(?i:mailto|javascript|tel|data|vbscript|ftp):)', not: true }
+              dedupeBy: { keyPaths: [ href ] }
+              limit: 30
+          emit:
+            sections:
+              - arrayPath: rawLinks
+                limit: 25
+                limitAfterRequire: true
+                requireItemVar: validRow
+                failIfEmptyRows: true
+                tableSeparator: compact
+                collectLinkVars: [ url ]
+                itemVars:
+                  title: { paths: [ text ], steps: [ { op: plainField, maxChars: 200 } ] }
+                  url: { paths: [ href ], steps: [ { op: resolveUrl } ] }
+                  validRow:
+                    template: "{url}"
+                    whenVars: [ title, url ]
+                columns:
+                  - { header: Item, template: "{title}" }
+                  - { header: Date, template: "-" }
+                  - { header: "ID / Link", template: "{url}" }
+                recordFields:
+                  source: "boarddocs"
+                  title: "{title}"
+                  url: "{url}"
 
 
 htmlRoutes:

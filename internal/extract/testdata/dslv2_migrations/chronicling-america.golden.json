@@ -1,0 +1,132 @@
+[
+  {
+    "fixture": "collection.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Chronicling America",
+      "markdown": "# Chronicling America\n\n- **Returned**: 1 of 15 items\n\n## Items\n\n| Title | Date | Contributors | URL |\n| --- | --- | --- | --- |\n| New-York tribune. [volume] | 1866-04-10 | New York, N.Y. | https://www.loc.gov/item/sn83030214/ |",
+      "links": [
+        "https://www.loc.gov/item/sn83030214/"
+      ],
+      "records": [
+        {
+          "contributors": "New York, N.Y.",
+          "date": "1866-04-10",
+          "source": "chronicling-america",
+          "title": "New-York tribune. [volume]",
+          "url": "https://www.loc.gov/item/sn83030214/"
+        }
+      ],
+      "total": 15,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New-York tribune. [volume]",
+      "description": "Historic American newspaper published in New York, N.Y., 1866-1924.",
+      "author": "Greeley, Horace",
+      "publishedTime": "1866-04-10",
+      "markdown": "# New-York tribune. \\[volume\\]\n\n- **URL**: https://www.loc.gov/item/sn83030214/\n- **Date**: 1866-04-10\n- **Contributors**: Greeley, Horace\n- **Call Number**: `sn 83030214`\n- **Format**: Newspapers\n- **Locations**: New York, N.Y.\n\n## Description\n\nHistoric American newspaper published in New York, N.Y., 1866-1924.",
+      "links": [
+        "https://www.loc.gov/item/sn83030214/"
+      ],
+      "records": [
+        {
+          "callNumber": "sn 83030214",
+          "contributors": "Greeley, Horace",
+          "date": "1866-04-10",
+          "formats": "Newspapers",
+          "locations": "New York, N.Y.",
+          "source": "chronicling-america",
+          "title": "New-York tribune. [volume]",
+          "url": "https://www.loc.gov/item/sn83030214/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:cloudflare-waf-challenge",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "legacy-newspapers.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Chronicling America Newspapers",
+      "markdown": "# Chronicling America Newspapers\n\n| Title | LCCN | Date | URL |\n| --- | --- | --- | --- |\n| The Evening Star | sn83045462 | 1854-12-16 | https://chroniclingamerica.loc.gov/lccn/sn83045462.json |",
+      "links": [
+        "https://chroniclingamerica.loc.gov/lccn/sn83045462.json"
+      ],
+      "records": [
+        {
+          "date": "1854-12-16",
+          "lccn": "sn83045462",
+          "source": "chronicling-america",
+          "title": "The Evening Star",
+          "url": "https://chroniclingamerica.loc.gov/lccn/sn83045462.json"
+        }
+      ],
+      "total": 5,
+      "returned": 1,
+      "truncated": true,
+      "nextCursor": "1"
+    }
+  },
+  {
+    "fixture": "loc-lccn.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "New-York tribune. [volume]",
+      "description": "Historic American newspaper published in New York, N.Y., 1866-1924.",
+      "author": "Greeley, Horace",
+      "publishedTime": "1866-04-10",
+      "markdown": "# New-York tribune. \\[volume\\]\n\n- **URL**: https://www.loc.gov/item/sn83030214/\n- **Date**: 1866-04-10\n- **Contributors**: Greeley, Horace\n- **Call Number**: `sn 83030214`\n- **Format**: Newspapers\n- **Locations**: New York, N.Y.\n\n## Description\n\nHistoric American newspaper published in New York, N.Y., 1866-1924.",
+      "links": [
+        "https://www.loc.gov/item/sn83030214/"
+      ],
+      "records": [
+        {
+          "callNumber": "sn 83030214",
+          "contributors": "Greeley, Horace",
+          "date": "1866-04-10",
+          "formats": "Newspapers",
+          "locations": "New York, N.Y.",
+          "source": "chronicling-america",
+          "title": "New-York tribune. [volume]",
+          "url": "https://www.loc.gov/item/sn83030214/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  }
+]

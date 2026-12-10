@@ -186,12 +186,29 @@ func IsWave3GovTextMode(mode string) bool {
 
 // FormatWave3GovTextDoc formats a Category A text/XML/JSON payload (BoardDocs Domino responses).
 func FormatWave3GovTextDoc(mode, rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch mode {
-	case "boarddocs_text":
-		return waveCommonFormatTextMode(rawBody, wave3GovMaxTextBytes, params, origURL, wave3GovFormatBoardDocsText, wave3GovFinalizeOpts)
-	default:
+	if mode != "boarddocs_text" || len(rawBody) == 0 {
 		return nil, false
 	}
+	if len(rawBody) > wave3GovMaxTextBytes {
+		rawBody = truncateUTF8SafeFullDocGo(rawBody, wave3GovMaxTextBytes)
+	}
+	// DSL v2 batch 37: public-records/boarddocs is 100% pure-data dslV2 (JSON/XML/HTML multi-format twin spec).
+	if len(params) == 0 && origURL != "" {
+		if tm, ok := ResolveDeclarativeTwin(origURL); ok && tm != nil && tm.AdapterID == "boarddocs" {
+			params = tm.params
+		}
+	}
+	reg := loadRegistry()
+	if reg != nil && reg.byID != nil {
+		if m := reg.byID["boarddocs"]; m != nil {
+			for i := range m.Routes {
+				if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
+					return formatDSLV2TwinRouteGo(*spec, rawBody, origURL, params)
+				}
+			}
+		}
+	}
+	return nil, false
 }
 
 // FormatWave3GovTextMode formats a Category A text payload and returns JSON-marshaled DeclarativeFormattedDoc.
@@ -936,145 +953,7 @@ func wave3GovExtractMunicipalCMSHTML(rawHTML, probeLower, baseURL, extractorID s
 	}
 }
 
-// ── #204 BoardDocs (`boarddocs_text` & `boarddocs_html`) ─────────────────────────────────────────
-
-func wave3GovFormatBoardDocsText(rawBody string, params map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
-	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\ufeff"))
-	if trimmed == "" {
-		return nil, false
-	}
-	low := asciiLowerExtractString(trimmed)
-	if strings.Contains(low, "error from cloudfront") ||
-		strings.Contains(low, "the request could not be satisfied") ||
-		strings.Contains(low, "<title>404") ||
-		strings.Contains(low, "<h1>403") {
-		return nil, false
-	}
-
-	orgLabel := wave3GovFirstNonEmpty(params["org"], params["state"], "BoardDocs")
-	var recs []map[string]any
-	var links []string
-	seen := make(map[string]bool)
-
-	if trimmed[0] == '{' || trimmed[0] == '[' {
-		parsed, ok := decodeJSONWithNumbers([]byte(trimmed))
-		if !ok || parsed == nil {
-			return nil, false
-		}
-		var arr []any
-		if m := wave3GovMap(parsed); m != nil {
-			if waveCommonIsJSONError(m, &wave3GovJSONErrorOpts) {
-				return nil, false
-			}
-			arr = wave3GovSlice(m["meetings"])
-			if arr == nil {
-				arr = wave3GovSlice(m["items"])
-			}
-			if arr == nil {
-				arr = wave3GovSlice(m["data"])
-			}
-		} else {
-			arr = wave3GovSlice(parsed)
-		}
-		for _, el := range arr {
-			m := wave3GovMap(el)
-			if m == nil {
-				continue
-			}
-			name := wave3GovFirstNonEmpty(wave3GovPlain(m["name"], 200), wave3GovPlain(m["title"], 200), wave3GovPlain(m["description"], 200))
-			if name == "" {
-				continue
-			}
-			dt := wave3GovFirstNonEmpty(wave3GovPlain(m["date"], 48), wave3GovPlain(m["startDate"], 48))
-			u := SanitizeSchemaHTTPSURL(wave3GovStringVal(m["url"]), origURL)
-			if u != "" {
-				wave3GovAddLink(&links, seen, u, origURL)
-			}
-			rec := map[string]any{"source": "boarddocs", "title": name}
-			if dt != "" {
-				rec["date"] = dt
-			}
-			if u != "" {
-				rec["url"] = u
-			}
-			recs = append(recs, rec)
-		}
-	} else {
-		// Domino XML (<meetings><meeting>...) or HTML fragment
-		for _, tag := range []string{"meeting", "agendaitem", "item"} {
-			blocks := findAllLinearElementInnersGo(trimmed, tag, 60)
-			if len(blocks) == 0 {
-				continue
-			}
-			for _, b := range blocks {
-				name := wave3GovFirstNonEmpty(
-					waveCommonCleanText(extractXMLTagTextGo(b, "name")),
-					waveCommonCleanText(extractXMLTagTextGo(b, "title")),
-					waveCommonCleanText(extractXMLTagTextGo(b, "subject")),
-				)
-				if name == "" {
-					continue
-				}
-				dt := wave3GovFirstNonEmpty(
-					waveCommonCleanText(extractXMLTagTextGo(b, "date")),
-					waveCommonCleanText(extractXMLTagTextGo(b, "start")),
-				)
-				id := waveCommonCleanText(extractXMLTagTextGo(b, "id"))
-				rec := map[string]any{"source": "boarddocs", "title": name}
-				if dt != "" {
-					rec["date"] = dt
-				}
-				if id != "" {
-					rec["id"] = id
-				}
-				recs = append(recs, rec)
-			}
-			if len(recs) > 0 {
-				break
-			}
-		}
-		if len(recs) == 0 {
-			for _, lk := range wave3GovExtractLinks(trimmed, origURL, 30) {
-				wave3GovAddLink(&links, seen, lk.URL, origURL)
-				recs = append(recs, map[string]any{
-					"source": "boarddocs",
-					"title":  lk.Text,
-					"url":    lk.URL,
-				})
-			}
-		}
-	}
-
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := "BoardDocs Meetings: " + strings.ToUpper(orgLabel)
-	var md strings.Builder
-	md.WriteString("# ")
-	md.WriteString(title)
-	md.WriteString("\n\n| Item | Date | ID / Link |\n|---|---|---|\n")
-	capped, total, ret, trunc := wave3GovCapRecords(recs, len(recs))
-	for _, r := range capped {
-		md.WriteString("| ")
-		md.WriteString(wave3GovMDCell(wave3GovStringVal(r["title"])))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["date"]), "-")))
-		md.WriteString(" | ")
-		md.WriteString(wave3GovMDCell(wave3GovFirstNonEmpty(wave3GovStringVal(r["url"]), wave3GovStringVal(r["id"]), "-")))
-		md.WriteString(" |\n")
-	}
-
-	return &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md.String(),
-		Links:     links,
-		Records:   capped,
-		Total:     total,
-		Returned:  ret,
-		Truncated: trunc,
-	}, true
-}
+// ── #204 BoardDocs (`boarddocs_text` & `boarddocs_html` are 100% pure-data dslV2 as of batch 37) ─
 
 // ── #205 CivicClerk (`civicclerk_json` & `civicclerk_html`) ──────────────────────────────────────
 

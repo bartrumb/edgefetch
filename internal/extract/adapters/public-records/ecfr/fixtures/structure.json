@@ -1,0 +1,12 @@
+{
+  "adapterId": "ecfr",
+  "mode": "twin",
+  "inputUrl": "https://www.ecfr.gov/api/versioner/v1/structure/2025-01-01/title-16.json",
+  "expectedFetchUrl": "https://www.ecfr.gov/api/versioner/v1/structure/2025-01-01/title-16.json",
+  "mockPayload": "{\"identifier\":\"16\",\"type\":\"title\",\"label\":\"Title 16\",\"label_description\":\"Commercial Practices\",\"children\":[{\"identifier\":\"II\",\"type\":\"chapter\",\"label\":\"Chapter II\",\"label_description\":\"Consumer Product Safety Commission\",\"children\":[{\"identifier\":\"C\",\"type\":\"subchapter\",\"label\":\"Subchapter C\",\"children\":[{\"identifier\":\"1512\",\"type\":\"part\",\"label\":\"Part 1512\",\"label_description\":\"Requirements for Bicycles\"}]}]}]}",
+  "expectTitleIncludes": "Title 16",
+  "expectMarkdownIncludes": [
+    "Consumer Product Safety Commission",
+    "Requirements for Bicycles"
+  ]
+}

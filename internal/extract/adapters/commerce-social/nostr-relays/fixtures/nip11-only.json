@@ -1,0 +1,12 @@
+{
+  "adapterId": "nostr-relays",
+  "mode": "twin",
+  "inputUrl": "https://relay.damus.io/",
+  "expectedFetchUrl": "https://relay.damus.io/",
+  "mockPayload": "{\"name\":\"Damus Relay\",\"description\":\"Public Nostr relay operated by Damus.\",\"pubkey\":\"abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234\",\"contact\":\"mailto:ops@damus.io\",\"supported_nips\":[1,4,9,11,42],\"software\":\"https://github.com/scsibug/nostr-rs-relay\",\"version\":\"0.8.13\",\"limitation\":{\"max_message_length\":131072,\"auth_required\":false,\"payment_required\":true}}",
+  "expectTitleIncludes": "Damus Relay",
+  "expectMarkdownIncludes": [
+    "nostr-rs-relay",
+    "payment_required=true"
+  ]
+}

@@ -1,0 +1,87 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Federal Reserve H.15: Market yield on U.S. Treasury securities at 10-year constant maturity, quoted on investment basis",
+      "description": "Federal Reserve H.15 interest rate observations (3 records).",
+      "markdown": "# Federal Reserve H.15: Market yield on U.S. Treasury securities at 10-year constant maturity, quoted on investment basis\n\n- **Series:** Market yield on U.S. Treasury securities at 10-year constant maturity, quoted on investment basis\n- **Unique Identifier:** H15/H15/RIFLGFCY10_N.B\n- **Unit:** Percent:_Per_Year\n- **Observations:** 3 (showing 3)\n\n## Observations\n\n| Time Period | RIFLGFCY10_N.B |\n| --- | --- |\n| 2026-11-23 | 4.25 |\n| 2026-11-24 | 4.28 |\n| 2026-11-25 | 4.22 |",
+      "links": [
+        "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026series=bf17364827e38702b42a58cf8eaa3f78\u0026lastobs=5\u0026from=\u0026to=\u0026filetype=csv\u0026label=include\u0026layout=seriescolumn"
+      ],
+      "records": [
+        {
+          "date": "2026-11-23",
+          "series": "RIFLGFCY10_N.B",
+          "uniqueId": "H15/H15/RIFLGFCY10_N.B",
+          "unit": "Percent:_Per_Year",
+          "value": "4.25"
+        },
+        {
+          "date": "2026-11-24",
+          "series": "RIFLGFCY10_N.B",
+          "uniqueId": "H15/H15/RIFLGFCY10_N.B",
+          "unit": "Percent:_Per_Year",
+          "value": "4.28"
+        },
+        {
+          "date": "2026-11-25",
+          "series": "RIFLGFCY10_N.B",
+          "uniqueId": "H15/H15/RIFLGFCY10_N.B",
+          "unit": "Percent:_Per_Year",
+          "value": "4.22"
+        }
+      ],
+      "total": 3,
+      "returned": 3
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:unsupported-html-response",
+    "ok": false
+  },
+  {
+    "fixture": "multi-series.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Federal Reserve H.15 Selected Interest Rates",
+      "description": "Federal Reserve H.15 interest rate observations (2 records).",
+      "markdown": "# Federal Reserve H.15 Selected Interest Rates\n\n- **Series:** 10-Year Treasury Constant Maturity; Federal Funds Effective Rate\n- **Unique Identifier:** H15/H15/RIFLGFCY10_N.B, H15/H15/RIFSPFF_N.B\n- **Unit:** Percent:_Per_Year\n- **Observations:** 2 (showing 2)\n\n## Observations\n\n| Time Period | RIFLGFCY10_N.B | RIFSPFF_N.B |\n| --- | --- | --- |\n| 2026-10-01 | 4.21 | 4.58 |\n| 2026-10-02 | 4.24 | 4.58 |",
+      "links": [
+        "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15\u0026filetype=csv"
+      ],
+      "records": [
+        {
+          "RIFLGFCY10_N.B": "4.21",
+          "RIFSPFF_N.B": "4.58",
+          "date": "2026-10-01"
+        },
+        {
+          "RIFLGFCY10_N.B": "4.24",
+          "RIFSPFF_N.B": "4.58",
+          "date": "2026-10-02"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  }
+]

@@ -55,6 +55,10 @@ const (
 	MaxDelimitedNullValues = 8
 	// MaxDelimitedNullValueBytes caps one entry in `delimited.nullValues`.
 	MaxDelimitedNullValueBytes = 16
+	// MaxDelimitedHeaderFirstCells caps `delimited.headerFirstCell`.
+	MaxDelimitedHeaderFirstCells = 8
+	// MaxDelimitedHeaderFallbackKeys caps `delimited.headerFallbackKeys`.
+	MaxDelimitedHeaderFallbackKeys = 4
 	// MaxDelimitedScanRows caps the records a delimited reader visits, kept or only counted.
 	MaxDelimitedScanRows = 100000
 )
@@ -191,6 +195,7 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 
 	hasHeader := ds.Header == nil || *ds.Header
 	var headers []string
+	var preambleMap map[string]any
 	if len(ds.Columns) > 0 {
 		headers = append([]string(nil), ds.Columns...)
 		if len(headers) > MaxDelimitedCols {
@@ -198,6 +203,100 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 		}
 		if hasHeader {
 			_, _ = readNext()
+		}
+	} else if len(ds.HeaderFirstCell) > 0 {
+		wantFirst := make(map[string]bool, len(ds.HeaderFirstCell))
+		for _, wf := range ds.HeaderFirstCell {
+			wantFirst[asciiLowerString(strings.TrimSpace(strings.TrimSuffix(wf, ":")))] = true
+		}
+		if ds.PreambleField != "" {
+			preambleMap = make(map[string]any)
+		}
+		var hdrRec []string
+		preambleRows := 0
+		nonEmptySeen := 0
+		for scannedHdr := 0; scannedHdr < MaxDelimitedScanRows && nonEmptySeen <= MaxDelimitedSkipRows; scannedHdr++ {
+			cand, err := readNext()
+			if err != nil {
+				return nil, false
+			}
+			nonEmpty := false
+			for _, cell := range cand {
+				if strings.TrimSpace(cell) != "" {
+					nonEmpty = true
+					break
+				}
+			}
+			if !nonEmpty {
+				continue
+			}
+			nonEmptySeen++
+			c0 := asciiLowerString(strings.TrimSpace(strings.TrimSuffix(cand[0], ":")))
+			if wantFirst[c0] {
+				hdrRec = cand
+				if preambleMap != nil {
+					preambleMap["_matchedKey"] = c0
+					preambleMap["_count"] = preambleRows
+				}
+				break
+			}
+			if preambleMap != nil && c0 != "" {
+				vCap := minInt(len(cand)-1, MaxDelimitedCols)
+				vals := make([]any, vCap)
+				for j := 0; j < vCap; j++ {
+					vals[j] = strings.TrimSpace(cand[j+1])
+				}
+				preambleMap[c0] = vals
+				preambleRows++
+			}
+		}
+		if hdrRec == nil {
+			return nil, false
+		}
+		if preambleMap != nil && len(ds.HeaderFallbackKeys) > 0 {
+			restBlank := true
+			for _, cell := range hdrRec[1:] {
+				if strings.TrimSpace(cell) != "" {
+					restBlank = false
+					break
+				}
+			}
+			if restBlank {
+				for _, fk := range ds.HeaderFallbackKeys {
+					fkl := asciiLowerString(strings.TrimSpace(strings.TrimSuffix(fk, ":")))
+					if fbArr, ok := preambleMap[fkl].([]any); ok && len(fbArr) > 0 {
+						hasAny := false
+						rebuilt := make([]string, 1, 1+len(fbArr))
+						rebuilt[0] = hdrRec[0]
+						for _, el := range fbArr {
+							s := strings.TrimSpace(ScalarToString(el))
+							if s != "" {
+								hasAny = true
+							}
+							rebuilt = append(rebuilt, s)
+						}
+						if hasAny {
+							hdrRec = rebuilt
+							break
+						}
+					}
+				}
+			}
+		}
+		if len(hdrRec) < ds.MinColumns {
+			return nil, false
+		}
+		colCap := minInt(len(hdrRec), MaxDelimitedCols)
+		headers = make([]string, colCap)
+		for i := 0; i < colCap; i++ {
+			h := strings.TrimSpace(hdrRec[i])
+			if lowerKeys {
+				h = strings.ToLower(h)
+			}
+			if h == "" {
+				h = "col" + strconv.Itoa(i)
+			}
+			headers[i] = h
 		}
 	} else if hasHeader {
 		var hdrRec []string
@@ -285,12 +384,12 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 		if colCap > maxColCap {
 			maxColCap = colCap
 		}
-		hasNonEmpty := false
+		nonEmptyCells := 0
 		rowMap := make(map[string]any, colCap)
 		for i := 0; i < colCap; i++ {
 			v := strings.TrimSpace(rec[i])
 			if v != "" {
-				hasNonEmpty = true
+				nonEmptyCells++
 			}
 			if nullSet[v] {
 				v = ""
@@ -303,7 +402,7 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 			}
 			rowMap[key] = v
 		}
-		if !hasNonEmpty {
+		if nonEmptyCells == 0 || (ds.MinNonEmptyCells > 0 && nonEmptyCells < ds.MinNonEmptyCells) {
 			continue
 		}
 		if ds.Where != nil && !EvalCondition(*ds.Where, rowMap, rowMap, nil) {
@@ -349,6 +448,9 @@ func readDelimitedSource(input Input, spec *DelimitedSpec) (*stage1Result, bool)
 		"partialLastLine": partialLastLine,
 		"scanTruncated":   scanTruncated,
 		"bodyBytes":       len(input.Body),
+	}
+	if ds.PreambleField != "" && preambleMap != nil {
+		rootObj[ds.PreambleField] = preambleMap
 	}
 	return &stage1Result{
 		rootObj:           rootObj,
@@ -643,6 +745,11 @@ var lineReaderReservedFields = map[string]bool{
 	"text": true, "line": true, "rowCount": true, "linesTruncated": true, "lines": true,
 }
 
+var delimitedReservedFields = map[string]bool{
+	"headers": true, "skippedRows": true, "rowCount": true, "matchedRows": true,
+	"partialLastLine": true, "scanTruncated": true, "bodyBytes": true,
+}
+
 func isLineFieldIdent(s string) bool {
 	if s == "" || len(s) > 64 {
 		return false
@@ -700,6 +807,9 @@ func ValidateLineReaderSource(src SourceSpec) string {
 		if dl.MinColumns < 0 || dl.MinColumns > MaxDelimitedCols {
 			return fmt.Sprintf("source.delimited.minColumns (%d) out of range 0..%d", dl.MinColumns, MaxDelimitedCols)
 		}
+		if dl.MinNonEmptyCells < 0 || dl.MinNonEmptyCells > MaxDelimitedCols {
+			return fmt.Sprintf("source.delimited.minNonEmptyCells (%d) out of range 0..%d", dl.MinNonEmptyCells, MaxDelimitedCols)
+		}
 		if dl.Comment != "" {
 			c := dl.Comment[0]
 			sep := dl.Sep
@@ -725,6 +835,34 @@ func ValidateLineReaderSource(src SourceSpec) string {
 		for _, nv := range dl.NullValues {
 			if nv == "" || len(nv) > MaxDelimitedNullValueBytes {
 				return fmt.Sprintf("source.delimited.nullValues entries must be 1..%d bytes", MaxDelimitedNullValueBytes)
+			}
+		}
+		if len(dl.HeaderFirstCell) > 0 {
+			if len(dl.Columns) > 0 || (dl.Header != nil && !*dl.Header) {
+				return "source.delimited.headerFirstCell cannot be combined with columns or header: false"
+			}
+			if msg := validateLineReaderList("source.delimited.headerFirstCell", dl.HeaderFirstCell, MaxDelimitedHeaderFirstCells); msg != "" {
+				return msg
+			}
+		}
+		if dl.PreambleField != "" {
+			if len(dl.HeaderFirstCell) == 0 {
+				return "source.delimited.preambleField requires headerFirstCell"
+			}
+			into := dl.IntoField
+			if into == "" {
+				into = "rows"
+			}
+			if !isLineFieldIdent(dl.PreambleField) || dl.PreambleField == into || delimitedReservedFields[dl.PreambleField] {
+				return fmt.Sprintf("source.delimited.preambleField %q must be a non-reserved identifier", dl.PreambleField)
+			}
+		}
+		if len(dl.HeaderFallbackKeys) > 0 {
+			if dl.PreambleField == "" {
+				return "source.delimited.headerFallbackKeys requires preambleField"
+			}
+			if msg := validateLineReaderList("source.delimited.headerFallbackKeys", dl.HeaderFallbackKeys, MaxDelimitedHeaderFallbackKeys); msg != "" {
+				return msg
 			}
 		}
 	}

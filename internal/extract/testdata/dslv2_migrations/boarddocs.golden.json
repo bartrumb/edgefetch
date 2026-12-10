@@ -254,5 +254,83 @@
     "fixture": "default.json",
     "case": "negative:cloudfront-403-block",
     "ok": false
+  },
+  {
+    "fixture": "twin-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BoardDocs Meetings: SANDI",
+      "markdown": "# BoardDocs Meetings: SANDI\n\n| Item | Date | ID / Link |\n|---|---|---|\n| FY2027 Budget Presentation | - | https://go.boarddocs.com/ca/sandi/Board.nsf/files/ABC/$file/budget.pdf |",
+      "links": [
+        "https://go.boarddocs.com/ca/sandi/Board.nsf/files/ABC/$file/budget.pdf"
+      ],
+      "records": [
+        {
+          "source": "boarddocs",
+          "title": "FY2027 Budget Presentation",
+          "url": "https://go.boarddocs.com/ca/sandi/Board.nsf/files/ABC/$file/budget.pdf"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    }
+  },
+  {
+    "fixture": "twin-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BoardDocs Meetings: SANDI",
+      "markdown": "# BoardDocs Meetings: SANDI\n\n| Item | Date | ID / Link |\n|---|---|---|\n| Regular Board Meeting | 2026-10-14 | https://go.boarddocs.com/ca/sandi/Board.nsf/goto?open\u0026id=D9KL23 |\n| Special Workshop | 2026-10-21 | - |",
+      "links": [
+        "https://go.boarddocs.com/ca/sandi/Board.nsf/goto?open\u0026id=D9KL23"
+      ],
+      "records": [
+        {
+          "date": "2026-10-14",
+          "source": "boarddocs",
+          "title": "Regular Board Meeting",
+          "url": "https://go.boarddocs.com/ca/sandi/Board.nsf/goto?open\u0026id=D9KL23"
+        },
+        {
+          "date": "2026-10-21",
+          "source": "boarddocs",
+          "title": "Special Workshop"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
+  },
+  {
+    "fixture": "twin-json.json",
+    "case": "negative:cloudfront-block",
+    "ok": false
+  },
+  {
+    "fixture": "twin-xml.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "BoardDocs Meetings: SANDI",
+      "markdown": "# BoardDocs Meetings: SANDI\n\n| Item | Date | ID / Link |\n|---|---|---|\n| October Session | 2026-10-14 | M-101 |\n| November Session | 2026-11-12 | M-102 |",
+      "records": [
+        {
+          "date": "2026-10-14",
+          "id": "M-101",
+          "source": "boarddocs",
+          "title": "October Session"
+        },
+        {
+          "date": "2026-11-12",
+          "id": "M-102",
+          "source": "boarddocs",
+          "title": "November Session"
+        }
+      ],
+      "total": 2,
+      "returned": 2
+    }
   }
 ]

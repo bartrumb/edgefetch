@@ -1,0 +1,12 @@
+{
+  "adapterId": "ecfr",
+  "mode": "twin",
+  "inputUrl": "https://www.ecfr.gov/api/search/v1/results?query=bicycle&per_page=2",
+  "expectedFetchUrl": "https://www.ecfr.gov/api/search/v1/results?query=bicycle&per_page=2",
+  "mockPayload": "{\"meta\":{\"total_count\":12,\"description\":\"Search results for bicycle\"},\"results\":[{\"starts_on\":\"2024-05-01\",\"type\":\"Section\",\"hierarchy\":{\"title\":\"16\",\"part\":\"1512\",\"section\":\"1512.4\"},\"headings\":{\"section\":\"§ 1512.4 Mechanical requirements.\"},\"full_text_excerpt\":\"<p>Every <strong>bicycle</strong> shall meet brake and steering requirements.</p>\"}]}",
+  "expectTitleIncludes": "eCFR Search",
+  "expectMarkdownIncludes": [
+    "16 CFR 1512.4",
+    "Mechanical requirements"
+  ]
+}

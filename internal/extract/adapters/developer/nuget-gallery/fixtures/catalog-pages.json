@@ -1,0 +1,13 @@
+{
+  "adapterId": "nuget-gallery",
+  "mode": "twin",
+  "inputUrl": "https://www.nuget.org/packages/Serilog",
+  "expectedFetchUrl": "https://api.nuget.org/v3/registration5-gz-semver2/serilog/index.json",
+  "mockPayload": "{\"items\":[{\"@id\":\"https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/0.json\",\"count\":64,\"lower\":\"1.0.0\",\"upper\":\"2.12.0\"},{\"@id\":\"https://api.nuget.org/v3/registration5-gz-semver2/serilog/page/1.json\",\"count\":20,\"lower\":\"3.0.0\",\"upper\":\"4.1.0\"}]}",
+  "expectTitleIncludes": "serilog — up to v4.1.0 (NuGet)",
+  "expectMarkdownIncludes": [
+    "Registration Pages",
+    "3.0.0",
+    "4.1.0"
+  ]
+}

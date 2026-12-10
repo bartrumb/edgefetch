@@ -213,6 +213,9 @@ func formatWave2aJSONMode(mode string, rawBytes []byte, params map[string]string
 	case "trailforks_api_json":
 		// DSL v2 batch 29: both trailforks-mtb-project twin routes share one pure-data dslV2 spec.
 		return formatAdapterDSLV2CompanionJSON("trailforks-mtb-project", rawBytes, origURL)
+	case "hubspot_hubdb_json":
+		// DSL v2 batch 37: both hubspot-cms HubDB twin routes and the platform twin (`json:hubspot_hubdb_json`) share one pure-data dslV2 spec.
+		return formatAdapterDSLV2CompanionJSON("hubspot-cms", rawBytes, origURL)
 	case "townnews_blox_json":
 		// DSL v2 batch 25: the BLOX twin route uses pure-data dslV2 (`urlSlugTitle`).
 		return formatAdapterDSLV2CompanionJSON("townnews-blox", rawBytes, origURL)

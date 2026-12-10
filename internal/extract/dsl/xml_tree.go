@@ -67,6 +67,8 @@ const (
 	MaxXMLTreeNamespaces = 16
 	// MaxXMLTreeSelects caps the `select` outputs.
 	MaxXMLTreeSelects = 8
+	// MaxXMLTreeAncestorFields caps `select.<name>.ancestorFields`.
+	MaxXMLTreeAncestorFields = 4
 	// DefaultXMLTreeSelectItems is a select's item cap when `maxItems` is unset; MaxXMLItems caps it.
 	DefaultXMLTreeSelectItems = 500
 	// MaxXMLTreeSepLen caps a `mixedText` separator.
@@ -87,10 +89,17 @@ type XMLTreeSpec struct {
 	Select      map[string]XMLTreeSelectSpec `json:"select,omitempty"`      // output name -> outermost descendants
 }
 
+// XMLTreeAncestorFieldSpec copies the text of child element Field from the nearest enclosing Tag ancestor onto each selected node.
+type XMLTreeAncestorFieldSpec struct {
+	Tag   string `json:"tag"`
+	Field string `json:"field"`
+}
+
 // XMLTreeSelectSpec collects the outermost descendants whose key is in Tags, in document order.
 type XMLTreeSelectSpec struct {
-	Tags     []string `json:"tags"`
-	MaxItems int      `json:"maxItems,omitempty"`
+	Tags           []string                            `json:"tags"`
+	MaxItems       int                                 `json:"maxItems,omitempty"`
+	AncestorFields map[string]XMLTreeAncestorFieldSpec `json:"ancestorFields,omitempty"`
 }
 
 // validXMLTreeKey reports whether s is a usable element key in config: an XML name, optionally `prefix:local`,
@@ -219,6 +228,21 @@ func ValidateXMLTree(xs *XMLFeedSpec) string {
 		if sel.MaxItems < 0 || sel.MaxItems > MaxXMLItems {
 			return fmt.Sprintf("%s.select.%s.maxItems must be 0..%d", ctx, name, MaxXMLItems)
 		}
+		if len(sel.AncestorFields) > MaxXMLTreeAncestorFields {
+			return fmt.Sprintf("%s.select.%s.ancestorFields: at most %d fields", ctx, name, MaxXMLTreeAncestorFields)
+		}
+		for _, afName := range sortedMapKeys(sel.AncestorFields) {
+			if !validHTMLFragmentName(afName) {
+				return fmt.Sprintf("%s.select.%s.ancestorFields.%s: field name must be an identifier of at most %d chars", ctx, name, afName, MaxHTMLFragmentNameLen)
+			}
+			af := sel.AncestorFields[afName]
+			if !validXMLTreeKey(af.Tag) {
+				return fmt.Sprintf("%s.select.%s.ancestorFields.%s.tag: %q is not an element key", ctx, name, afName, af.Tag)
+			}
+			if !validXMLTreeKey(af.Field) {
+				return fmt.Sprintf("%s.select.%s.ancestorFields.%s.field: %q is not an element key", ctx, name, afName, af.Field)
+			}
+		}
 	}
 	return ""
 }
@@ -226,6 +250,8 @@ func ValidateXMLTree(xs *XMLFeedSpec) string {
 // xmlTreeNode is one element under construction.
 type xmlTreeNode struct {
 	key      string
+	parent   *xmlTreeNode
+	childIdx int
 	attrs    [][2]string
 	children []*xmlTreeNode
 	text     strings.Builder
@@ -237,11 +263,12 @@ type xmlTreeNode struct {
 }
 
 type xmlTreeSelectState struct {
-	name   string
-	tags   map[string]bool
-	max    int
-	inside int // depth of the open matched ancestor; 0 when none
-	nodes  []*xmlTreeNode
+	name      string
+	tags      map[string]bool
+	ancestors map[string]XMLTreeAncestorFieldSpec
+	max       int
+	inside    int // depth of the open matched ancestor; 0 when none
+	nodes     []*xmlTreeNode
 }
 
 // readXMLTree parses body into the root object. ok is false when no document element was read.
@@ -303,6 +330,15 @@ func readXMLTree(body string, spec *XMLTreeSpec) (map[string]any, bool) {
 		}
 		for _, tg := range sel.Tags {
 			st.tags[norm(tg)] = true
+		}
+		if len(sel.AncestorFields) > 0 {
+			st.ancestors = make(map[string]XMLTreeAncestorFieldSpec, len(sel.AncestorFields))
+			for afName, af := range sel.AncestorFields {
+				st.ancestors[afName] = XMLTreeAncestorFieldSpec{
+					Tag:   norm(af.Tag),
+					Field: norm(af.Field),
+				}
+			}
 		}
 		selects = append(selects, st)
 	}
@@ -390,6 +426,8 @@ loop:
 				root = n
 			} else {
 				parent := stack[len(stack)-1]
+				n.parent = parent
+				n.childIdx = len(parent.children)
 				parent.children = append(parent.children, n)
 			}
 			stack = append(stack, n)
@@ -450,18 +488,49 @@ loop:
 	}
 	out := map[string]any{root.key: convertXMLTreeNode(root, alwaysArray)}
 	for _, st := range selects {
+		ancNames := sortedMapKeys(st.ancestors)
+		resolveAncestor := func(n *xmlTreeNode, af XMLTreeAncestorFieldSpec) string {
+			for idx, p := n.childIdx, n.parent; p != nil; idx, p = p.childIdx, p.parent {
+				if p.key != af.Tag {
+					continue
+				}
+				for _, c := range p.children[:idx] {
+					if c.key == af.Field {
+						if s := strings.TrimSpace(ScalarToString(c.value)); s != "" {
+							return s
+						}
+					}
+				}
+			}
+			return ""
+		}
 		items := make([]any, 0, len(st.nodes))
 		for _, n := range st.nodes {
 			switch v := convertXMLTreeNode(n, alwaysArray).(type) {
 			case map[string]any:
-				cp := make(map[string]any, len(v)+1)
+				cp := make(map[string]any, len(v)+1+len(ancNames))
 				for k, x := range v {
 					cp[k] = x
 				}
 				cp["#tag"] = n.key
+				for _, afName := range ancNames {
+					if _, exists := cp[afName]; !exists {
+						if av := resolveAncestor(n, st.ancestors[afName]); av != "" {
+							cp[afName] = av
+						}
+					}
+				}
 				items = append(items, cp)
 			case string:
-				items = append(items, map[string]any{"#tag": n.key, "#text": v})
+				cp := make(map[string]any, 2+len(ancNames))
+				cp["#tag"] = n.key
+				cp["#text"] = v
+				for _, afName := range ancNames {
+					if av := resolveAncestor(n, st.ancestors[afName]); av != "" {
+						cp[afName] = av
+					}
+				}
+				items = append(items, cp)
 			}
 		}
 		out[st.name] = items

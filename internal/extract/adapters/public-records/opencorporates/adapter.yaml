@@ -12,6 +12,109 @@ auth_mode: key
 exampleUrls:
   - "https://opencorporates.com/companies/us_de/3857729"
   - "https://api.opencorporates.com/v0.4/companies/us_de/3857729"
+dsl: 2
+dslV2:
+  variants:
+    # API v0.4 company envelope: `{ results: { company: { ... } } }`.
+    - when:
+        hasPath: results
+      extract:
+        guard:
+          rejectJsonError: true
+          # Legacy rejects error envelopes even when data keys are also present.
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+          requireVars: [ name, compNum ]
+        source:
+          kind: json
+        vars:
+          name: { paths: [ results.company.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+          compNum: { paths: [ results.company.company_number ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
+          jur: { paths: [ results.company.jurisdiction_code ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
+          jurOrReg: { coalesceVars: [ jur ], default: reg }
+          # Legacy bullets print these plain values unescaped.
+          compType: { paths: [ results.company.company_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
+          status: { paths: [ results.company.current_status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80, markdownFormatted: true }
+          incDate: { paths: [ results.company.incorporation_date ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
+          addr: { paths: [ results.company.registered_address_in_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
+          ocURL: { paths: [ results.company.opencorporates_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
+          regURL: { paths: [ results.company.registry_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
+        emit:
+          titleTemplate: "{name} ({jurOrReg}/{compNum}) — OpenCorporates"
+          publishedTimeVar: incDate
+          bullets:
+            - label: Company Number
+              template: "`{compNum}`"
+            - label: Jurisdiction
+              template: "`{jur}`"
+              whenVar: jur
+            - label: Company Type
+              template: "{compType}"
+              whenVar: compType
+            - label: Status
+              template: "{status}"
+              whenVar: status
+            - label: Incorporation Date
+              template: "{incDate}"
+              whenVar: incDate
+            - label: Registered Address
+              template: "{addr}"
+              whenVar: addr
+            - label: OpenCorporates
+              template: "[{name}]({ocURL})"
+              whenVar: ocURL
+            - label: Official Registry
+              template: "[Registry Record]({regURL})"
+              whenVar: regURL
+          linksVars: [ ocURL, regURL ]
+          recordFields:
+            source: opencorporates
+            name: "{name}"
+            companyNumber: "{compNum}"
+            jurisdictionCode: "{jur}"
+            companyType: "{compType}"
+            status: "{status}"
+            incorporationDate: "{incDate}"
+            registeredAddress: "{addr}"
+            url: "{ocURL}"
+          pagination:
+            defaultTotal: 1
+    # Canonical `{ id, title, summary, updatedAt }` record summary.
+    - when:
+        hasPath: id
+      extract:
+        guard:
+          rejectJsonError: true
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+          requireVars: [ id, title ]
+        source:
+          kind: json
+        vars:
+          id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+          title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+          summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
+          summaryDesc: { template: "{summary}", sliceMax: 280 }
+          updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: summaryDesc
+          publishedTimeVar: updatedAt
+          bullets:
+            - label: Record ID
+              template: "`{id}`"
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
+          bodyVar: summary
+          linkTemplates: [ "{requestUrl}" ]
+          recordFields:
+            source: opencorporates
+            id: "{id}"
+            title: "{title}"
+            summary: "{summary}"
+            updatedAt: "{updatedAt}"
+            url: "{requestUrl}"
+          pagination:
+            defaultTotal: 1
 
 routes:
   - match:
@@ -35,108 +138,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    dslV2:
-      variants:
-        # API v0.4 company envelope: `{ results: { company: { ... } } }`.
-        - when:
-            hasPath: results
-          extract:
-            guard:
-              rejectJsonError: true
-              # Legacy rejects error envelopes even when data keys are also present.
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ name, compNum ]
-            source:
-              kind: json
-            vars:
-              name: { paths: [ results.company.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-              compNum: { paths: [ results.company.company_number ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-              jur: { paths: [ results.company.jurisdiction_code ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-              jurOrReg: { coalesceVars: [ jur ], default: reg }
-              # Legacy bullets print these plain values unescaped.
-              compType: { paths: [ results.company.company_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
-              status: { paths: [ results.company.current_status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80, markdownFormatted: true }
-              incDate: { paths: [ results.company.incorporation_date ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
-              addr: { paths: [ results.company.registered_address_in_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-              ocURL: { paths: [ results.company.opencorporates_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-              regURL: { paths: [ results.company.registry_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-            emit:
-              titleTemplate: "{name} ({jurOrReg}/{compNum}) — OpenCorporates"
-              publishedTimeVar: incDate
-              bullets:
-                - label: Company Number
-                  template: "`{compNum}`"
-                - label: Jurisdiction
-                  template: "`{jur}`"
-                  whenVar: jur
-                - label: Company Type
-                  template: "{compType}"
-                  whenVar: compType
-                - label: Status
-                  template: "{status}"
-                  whenVar: status
-                - label: Incorporation Date
-                  template: "{incDate}"
-                  whenVar: incDate
-                - label: Registered Address
-                  template: "{addr}"
-                  whenVar: addr
-                - label: OpenCorporates
-                  template: "[{name}]({ocURL})"
-                  whenVar: ocURL
-                - label: Official Registry
-                  template: "[Registry Record]({regURL})"
-                  whenVar: regURL
-              linksVars: [ ocURL, regURL ]
-              recordFields:
-                source: opencorporates
-                name: "{name}"
-                companyNumber: "{compNum}"
-                jurisdictionCode: "{jur}"
-                companyType: "{compType}"
-                status: "{status}"
-                incorporationDate: "{incDate}"
-                registeredAddress: "{addr}"
-                url: "{ocURL}"
-              pagination:
-                defaultTotal: 1
-        # Canonical `{ id, title, summary, updatedAt }` record summary.
-        - when:
-            hasPath: id
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ id, title ]
-            source:
-              kind: json
-            vars:
-              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              summaryDesc: { template: "{summary}", sliceMax: 280 }
-              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: summaryDesc
-              publishedTimeVar: updatedAt
-              bullets:
-                - label: Record ID
-                  template: "`{id}`"
-                - label: Updated
-                  template: "{updatedAt}"
-                  whenVar: updatedAt
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: opencorporates
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
   - match:
       hosts:
@@ -148,108 +149,6 @@ routes:
       accept: application/json
       auth_mode: key
       maxBytes: 2097152
-    dslV2:
-      variants:
-        # API v0.4 company envelope: `{ results: { company: { ... } } }`.
-        - when:
-            hasPath: results
-          extract:
-            guard:
-              rejectJsonError: true
-              # Legacy rejects error envelopes even when data keys are also present.
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ name, compNum ]
-            source:
-              kind: json
-            vars:
-              name: { paths: [ results.company.name ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-              compNum: { paths: [ results.company.company_number ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 64 }
-              jur: { paths: [ results.company.jurisdiction_code ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 24 }
-              jurOrReg: { coalesceVars: [ jur ], default: reg }
-              # Legacy bullets print these plain values unescaped.
-              compType: { paths: [ results.company.company_type ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120, markdownFormatted: true }
-              status: { paths: [ results.company.current_status ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80, markdownFormatted: true }
-              incDate: { paths: [ results.company.incorporation_date ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64, markdownFormatted: true }
-              addr: { paths: [ results.company.registered_address_in_full ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 300, markdownFormatted: true }
-              ocURL: { paths: [ results.company.opencorporates_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-              regURL: { paths: [ results.company.registry_url ], steps: [ { op: trim }, { op: resolveUrl } ] }
-            emit:
-              titleTemplate: "{name} ({jurOrReg}/{compNum}) — OpenCorporates"
-              publishedTimeVar: incDate
-              bullets:
-                - label: Company Number
-                  template: "`{compNum}`"
-                - label: Jurisdiction
-                  template: "`{jur}`"
-                  whenVar: jur
-                - label: Company Type
-                  template: "{compType}"
-                  whenVar: compType
-                - label: Status
-                  template: "{status}"
-                  whenVar: status
-                - label: Incorporation Date
-                  template: "{incDate}"
-                  whenVar: incDate
-                - label: Registered Address
-                  template: "{addr}"
-                  whenVar: addr
-                - label: OpenCorporates
-                  template: "[{name}]({ocURL})"
-                  whenVar: ocURL
-                - label: Official Registry
-                  template: "[Registry Record]({regURL})"
-                  whenVar: regURL
-              linksVars: [ ocURL, regURL ]
-              recordFields:
-                source: opencorporates
-                name: "{name}"
-                companyNumber: "{compNum}"
-                jurisdictionCode: "{jur}"
-                companyType: "{compType}"
-                status: "{status}"
-                incorporationDate: "{incDate}"
-                registeredAddress: "{addr}"
-                url: "{ocURL}"
-              pagination:
-                defaultTotal: 1
-        # Canonical `{ id, title, summary, updatedAt }` record summary.
-        - when:
-            hasPath: id
-          extract:
-            guard:
-              rejectJsonError: true
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ id, title ]
-            source:
-              kind: json
-            vars:
-              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              summaryDesc: { template: "{summary}", sliceMax: 280 }
-              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: summaryDesc
-              publishedTimeVar: updatedAt
-              bullets:
-                - label: Record ID
-                  template: "`{id}`"
-                - label: Updated
-                  template: "{updatedAt}"
-                  whenVar: updatedAt
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: opencorporates
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
 htmlRoutes:
   - id: opencorporates

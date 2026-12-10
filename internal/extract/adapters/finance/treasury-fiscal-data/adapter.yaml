@@ -11,6 +11,95 @@ auth_mode: pub
 exampleUrls:
   - "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/debt-to-the-penny"
   - "https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?page[size]=1"
+dsl: 2
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard: { rejectJsonError: true }
+  variants:
+    # Dataset rows: P7 autoColumns picks the meta.labels keys the first row has (record_date first), else
+    # every first-row key; at most 6 columns, headers from the labels.
+    - when: { isArray: data }
+      extract:
+        vars:
+          # Title slug: the last URL path segment without a file extension, unless it is a generic word,
+          # shorter than 3 characters or has no letter; `-` and `_` become spaces. Falls back to the host.
+          slugSeg:
+            urlPathSegment: -1
+            steps:
+              - { op: regex, mode: replace, pattern: '(?i)\.(html?|json|xml)$', to: "" }
+              - op: when
+                when: { op: notIn, ignoreCase: true, values: [ all, query, search, summary, reviews, locations, stores, entities, api, v1, v2, v3, pub, products, catalog, indexes, ccstore, occ, wcs, resources ] }
+                else: ""
+              - { op: regex, pattern: "[A-Za-z]" }
+              - { op: regex, pattern: "^.{3}" }
+              - { op: replaceLiteral, from: "-", to: " " }
+              - { op: replaceLiteral, from: "_", to: " " }
+              - { op: regex, mode: replace, pattern: '\s+', to: " " }
+              - { op: trim }
+              - { op: truncate, maxChars: 160 }
+              - { op: trim }
+          slug: { coalesceVars: [ slugSeg ], fallbackTemplate: "{host}" }
+          debtSlug: { template: "{slug}", steps: [ { op: lookup, ignoreCase: true, map: { "debt to penny": "1", "debt to the penny": "1" }, default: "" } ] }
+          datasetTitle:
+            template: "U.S. Treasury Fiscal Data — {slug}"
+            whenVars: [ slug ]
+            steps: [ { op: when, when: { var: debtSlug, op: truthy, not: true }, else: "" } ]
+          urlHasDebt: { template: "{requestUrl}", steps: [ { op: when, when: { op: contains, value: debt, ignoreCase: true }, then: "1", else: "" } ] }
+          debtTitle: { literal: "U.S. Treasury Debt to the Penny", whenVars: [ urlHasDebt ] }
+          pageTitle: { coalesceVars: [ datasetTitle, debtTitle ], default: "U.S. Treasury Fiscal Data" }
+          published: { paths: [ data.0.record_date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+          metaTotal: { paths: [ meta.total-count ] }
+          dataLen: { lenOf: data }
+          total: { steps: [ { op: math, fn: max, args: [ "{metaTotal}", "{dataLen}" ] } ] }
+        emit:
+          titleTemplate: "{pageTitle}"
+          publishedTimeVar: published
+          bullets:
+            - { label: Returned, template: "{_returned} of {_total}" }
+          sections:
+            - heading: Dataset Records
+              arrayPath: data
+              limit: 25
+              failIfEmptyRows: true
+              autoColumns:
+                from: labels
+                labelsPath: meta.labels
+                pinFirst: [ record_date ]
+                fallback: { from: firstRowKeys }
+                maxCols: 6
+                headerMaxChars: 64
+                cellMaxChars: 160
+                records: { keys: columns, maxChars: 160 }
+              recordFields: { source: treasury-fiscal-data }
+          pagination: { totalVar: total, cursorMode: offset }
+    # A canonical { id, title, summary, updatedAt } object without `data`.
+    - when: { hasPath: title }
+      extract:
+        guard: { rejectJsonError: true, requireVars: [ recId, recTitle ] }
+        vars:
+          recId: { paths: [ id ], steps: [ { op: stripTags } ], trim: true, sliceMax: 120 }
+          recTitle: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 256 }
+          summary: { paths: [ summary ], steps: [ { op: stripTags } ], trim: true, sliceMax: 1000 }
+          summaryShort: { template: "{summary}", trim: true, sliceMax: 280 }
+          updated: { paths: [ updatedAt ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+        emit:
+          titleTemplate: "{recTitle}"
+          descriptionVar: summaryShort
+          publishedTimeVar: updated
+          bullets:
+            - { label: Record ID, template: "`{recId}`" }
+            - { label: Updated, template: "{updated}", whenVar: updated }
+          bodyVar: summary
+          linkTemplates: [ "{requestUrl}" ]
+          recordFields:
+            source: treasury-fiscal-data
+            id: "{recId}"
+            title: "{recTitle}"
+            summary: "{summary}"
+            updatedAt: "{updated}"
+            url: "{requestUrl}"
+          pagination: { defaultTotal: 1 }
 
 routes:
   - match:
@@ -23,95 +112,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    # P7 autoColumns (PRIMITIVES-RFC); the legacy treasury_fiscal_json mode name dispatches here.
-    dslV2:
-      defaults:
-        source: { kind: json }
-        guard: { rejectJsonError: true }
-      variants:
-        # Dataset rows: P7 autoColumns picks the meta.labels keys the first row has (record_date first), else
-        # every first-row key; at most 6 columns, headers from the labels.
-        - when: { isArray: data }
-          extract:
-            vars:
-              # Title slug: the last URL path segment without a file extension, unless it is a generic word,
-              # shorter than 3 characters or has no letter; `-` and `_` become spaces. Falls back to the host.
-              slugSeg:
-                urlPathSegment: -1
-                steps:
-                  - { op: regex, mode: replace, pattern: '(?i)\.(html?|json|xml)$', to: "" }
-                  - op: when
-                    when: { op: notIn, ignoreCase: true, values: [ all, query, search, summary, reviews, locations, stores, entities, api, v1, v2, v3, pub, products, catalog, indexes, ccstore, occ, wcs, resources ] }
-                    else: ""
-                  - { op: regex, pattern: "[A-Za-z]" }
-                  - { op: regex, pattern: "^.{3}" }
-                  - { op: replaceLiteral, from: "-", to: " " }
-                  - { op: replaceLiteral, from: "_", to: " " }
-                  - { op: regex, mode: replace, pattern: '\s+', to: " " }
-                  - { op: trim }
-                  - { op: truncate, maxChars: 160 }
-                  - { op: trim }
-              slug: { coalesceVars: [ slugSeg ], fallbackTemplate: "{host}" }
-              debtSlug: { template: "{slug}", steps: [ { op: lookup, ignoreCase: true, map: { "debt to penny": "1", "debt to the penny": "1" }, default: "" } ] }
-              datasetTitle:
-                template: "U.S. Treasury Fiscal Data — {slug}"
-                whenVars: [ slug ]
-                steps: [ { op: when, when: { var: debtSlug, op: truthy, not: true }, else: "" } ]
-              urlHasDebt: { template: "{requestUrl}", steps: [ { op: when, when: { op: contains, value: debt, ignoreCase: true }, then: "1", else: "" } ] }
-              debtTitle: { literal: "U.S. Treasury Debt to the Penny", whenVars: [ urlHasDebt ] }
-              pageTitle: { coalesceVars: [ datasetTitle, debtTitle ], default: "U.S. Treasury Fiscal Data" }
-              published: { paths: [ data.0.record_date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
-              metaTotal: { paths: [ meta.total-count ] }
-              dataLen: { lenOf: data }
-              total: { steps: [ { op: math, fn: max, args: [ "{metaTotal}", "{dataLen}" ] } ] }
-            emit:
-              titleTemplate: "{pageTitle}"
-              publishedTimeVar: published
-              bullets:
-                - { label: Returned, template: "{_returned} of {_total}" }
-              sections:
-                - heading: Dataset Records
-                  arrayPath: data
-                  limit: 25
-                  failIfEmptyRows: true
-                  autoColumns:
-                    from: labels
-                    labelsPath: meta.labels
-                    pinFirst: [ record_date ]
-                    fallback: { from: firstRowKeys }
-                    maxCols: 6
-                    headerMaxChars: 64
-                    cellMaxChars: 160
-                    records: { keys: columns, maxChars: 160 }
-                  recordFields: { source: treasury-fiscal-data }
-              pagination: { totalVar: total, cursorMode: offset }
-        # A canonical { id, title, summary, updatedAt } object without `data`.
-        - when: { hasPath: title }
-          extract:
-            guard: { rejectJsonError: true, requireVars: [ recId, recTitle ] }
-            vars:
-              recId: { paths: [ id ], steps: [ { op: stripTags } ], trim: true, sliceMax: 120 }
-              recTitle: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags } ], trim: true, sliceMax: 1000 }
-              summaryShort: { template: "{summary}", trim: true, sliceMax: 280 }
-              updated: { paths: [ updatedAt ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
-            emit:
-              titleTemplate: "{recTitle}"
-              descriptionVar: summaryShort
-              publishedTimeVar: updated
-              bullets:
-                - { label: Record ID, template: "`{recId}`" }
-                - { label: Updated, template: "{updated}", whenVar: updated }
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: treasury-fiscal-data
-                id: "{recId}"
-                title: "{recTitle}"
-                summary: "{summary}"
-                updatedAt: "{updated}"
-                url: "{requestUrl}"
-              pagination: { defaultTotal: 1 }
 
   - match:
       hosts:
@@ -123,95 +123,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    # P7 autoColumns (PRIMITIVES-RFC); the legacy treasury_fiscal_json mode name dispatches here.
-    dslV2:
-      defaults:
-        source: { kind: json }
-        guard: { rejectJsonError: true }
-      variants:
-        # Dataset rows: P7 autoColumns picks the meta.labels keys the first row has (record_date first), else
-        # every first-row key; at most 6 columns, headers from the labels.
-        - when: { isArray: data }
-          extract:
-            vars:
-              # Title slug: the last URL path segment without a file extension, unless it is a generic word,
-              # shorter than 3 characters or has no letter; `-` and `_` become spaces. Falls back to the host.
-              slugSeg:
-                urlPathSegment: -1
-                steps:
-                  - { op: regex, mode: replace, pattern: '(?i)\.(html?|json|xml)$', to: "" }
-                  - op: when
-                    when: { op: notIn, ignoreCase: true, values: [ all, query, search, summary, reviews, locations, stores, entities, api, v1, v2, v3, pub, products, catalog, indexes, ccstore, occ, wcs, resources ] }
-                    else: ""
-                  - { op: regex, pattern: "[A-Za-z]" }
-                  - { op: regex, pattern: "^.{3}" }
-                  - { op: replaceLiteral, from: "-", to: " " }
-                  - { op: replaceLiteral, from: "_", to: " " }
-                  - { op: regex, mode: replace, pattern: '\s+', to: " " }
-                  - { op: trim }
-                  - { op: truncate, maxChars: 160 }
-                  - { op: trim }
-              slug: { coalesceVars: [ slugSeg ], fallbackTemplate: "{host}" }
-              debtSlug: { template: "{slug}", steps: [ { op: lookup, ignoreCase: true, map: { "debt to penny": "1", "debt to the penny": "1" }, default: "" } ] }
-              datasetTitle:
-                template: "U.S. Treasury Fiscal Data — {slug}"
-                whenVars: [ slug ]
-                steps: [ { op: when, when: { var: debtSlug, op: truthy, not: true }, else: "" } ]
-              urlHasDebt: { template: "{requestUrl}", steps: [ { op: when, when: { op: contains, value: debt, ignoreCase: true }, then: "1", else: "" } ] }
-              debtTitle: { literal: "U.S. Treasury Debt to the Penny", whenVars: [ urlHasDebt ] }
-              pageTitle: { coalesceVars: [ datasetTitle, debtTitle ], default: "U.S. Treasury Fiscal Data" }
-              published: { paths: [ data.0.record_date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
-              metaTotal: { paths: [ meta.total-count ] }
-              dataLen: { lenOf: data }
-              total: { steps: [ { op: math, fn: max, args: [ "{metaTotal}", "{dataLen}" ] } ] }
-            emit:
-              titleTemplate: "{pageTitle}"
-              publishedTimeVar: published
-              bullets:
-                - { label: Returned, template: "{_returned} of {_total}" }
-              sections:
-                - heading: Dataset Records
-                  arrayPath: data
-                  limit: 25
-                  failIfEmptyRows: true
-                  autoColumns:
-                    from: labels
-                    labelsPath: meta.labels
-                    pinFirst: [ record_date ]
-                    fallback: { from: firstRowKeys }
-                    maxCols: 6
-                    headerMaxChars: 64
-                    cellMaxChars: 160
-                    records: { keys: columns, maxChars: 160 }
-                  recordFields: { source: treasury-fiscal-data }
-              pagination: { totalVar: total, cursorMode: offset }
-        # A canonical { id, title, summary, updatedAt } object without `data`.
-        - when: { hasPath: title }
-          extract:
-            guard: { rejectJsonError: true, requireVars: [ recId, recTitle ] }
-            vars:
-              recId: { paths: [ id ], steps: [ { op: stripTags } ], trim: true, sliceMax: 120 }
-              recTitle: { paths: [ title ], steps: [ { op: stripTags } ], trim: true, sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags } ], trim: true, sliceMax: 1000 }
-              summaryShort: { template: "{summary}", trim: true, sliceMax: 280 }
-              updated: { paths: [ updatedAt ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
-            emit:
-              titleTemplate: "{recTitle}"
-              descriptionVar: summaryShort
-              publishedTimeVar: updated
-              bullets:
-                - { label: Record ID, template: "`{recId}`" }
-                - { label: Updated, template: "{updated}", whenVar: updated }
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: treasury-fiscal-data
-                id: "{recId}"
-                title: "{recTitle}"
-                summary: "{summary}"
-                updatedAt: "{updated}"
-                url: "{requestUrl}"
-              pagination: { defaultTotal: 1 }
 
 htmlRoutes:
   - id: treasury-fiscal-data

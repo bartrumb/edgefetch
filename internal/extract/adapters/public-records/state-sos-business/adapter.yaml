@@ -16,6 +16,98 @@ min_interval_ms: 2000
 max_concurrent: 1
 exampleUrls:
   - "https://comptroller.texas.gov/taxes/franchise/"
+dsl: 2
+dslV2:
+  variants:
+    # Business search: `rows` is an object keyed by row id; entries iterate in sorted key order.
+    - when:
+        nonEmptyObjectPaths: [ rows ]
+      extract:
+        guard:
+          rejectJsonError: true
+          # Legacy rejects error envelopes even when data keys are also present.
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+        source:
+          kind: json
+        collections:
+          ents:
+            objectEntries: { paths: [ rows ], keyField: _rowKey }
+            filter:
+              any:
+                - { field: "TITLE.0", op: exists }
+                - { field: NAME, op: exists }
+            limit: 25
+        emit:
+          titleTemplate: "State SOS Business Search Results"
+          sections:
+            - heading: Entities
+              arrayPath: ents
+              failIfEmptyRows: true
+              requireItemVar: entName
+              itemVars:
+                entNumPlain: { paths: [ ENTITY_NUM ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
+                # The legacy table writes the entity number unescaped (only the name is bracket-escaped).
+                rowKey: { paths: [ _rowKey ], steps: [ { op: trim } ] }
+                entNum: { coalesceVars: [ entNumPlain, rowKey ], markdownFormatted: true }
+                titleName: { paths: [ "TITLE.0" ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+                plainName: { paths: [ NAME ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
+                entName: { coalesceVars: [ titleName, plainName ] }
+                status: { paths: [ STATUS ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+                filingDate: { paths: [ FILING_DATE ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+                jur: { paths: [ JURISDICTION ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
+              columns:
+                - { header: "Entity #", template: "{entNum}" }
+                - { header: Name, template: "{entName}" }
+                - { header: Status, template: "{status}" }
+                - { header: Filing Date, template: "{filingDate}" }
+                - { header: Jurisdiction, template: "{jur}" }
+              recordFields:
+                source: state-sos-business
+                entityNumber: "{entNum}"
+                name: "{entName}"
+                status: "{status}"
+                filingDate: "{filingDate}"
+                jurisdiction: "{jur}"
+          pagination:
+            totalFromCollection: true
+    # Canonical `{ id, title, summary, updatedAt }` record summary.
+    - when:
+        hasPath: id
+      extract:
+        guard:
+          rejectJsonError: true
+          # Legacy rejects error envelopes even when data keys are also present.
+          rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
+          requireVars: [ id, title ]
+        source:
+          kind: json
+        vars:
+          id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
+          title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
+          summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
+          summaryDesc: { template: "{summary}", sliceMax: 280 }
+          updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: summaryDesc
+          publishedTimeVar: updatedAt
+          bullets:
+            - label: Record ID
+              template: "`{id}`"
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
+          bodyVar: summary
+          linkTemplates: [ "{requestUrl}" ]
+          recordFields:
+            source: state-sos-business
+            id: "{id}"
+            title: "{title}"
+            summary: "{summary}"
+            updatedAt: "{updatedAt}"
+            url: "{requestUrl}"
+          pagination:
+            defaultTotal: 1
 
 routes:
   - match:
@@ -35,97 +127,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      variants:
-        # Business search: `rows` is an object keyed by row id; entries iterate in sorted key order.
-        - when:
-            nonEmptyObjectPaths: [ rows ]
-          extract:
-            guard:
-              rejectJsonError: true
-              # Legacy rejects error envelopes even when data keys are also present.
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-            source:
-              kind: json
-            collections:
-              ents:
-                objectEntries: { paths: [ rows ], keyField: _rowKey }
-                filter:
-                  any:
-                    - { field: "TITLE.0", op: exists }
-                    - { field: NAME, op: exists }
-                limit: 25
-            emit:
-              titleTemplate: "State SOS Business Search Results"
-              sections:
-                - heading: Entities
-                  arrayPath: ents
-                  failIfEmptyRows: true
-                  requireItemVar: entName
-                  itemVars:
-                    entNumPlain: { paths: [ ENTITY_NUM ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
-                    # The legacy table writes the entity number unescaped (only the name is bracket-escaped).
-                    rowKey: { paths: [ _rowKey ], steps: [ { op: trim } ] }
-                    entNum: { coalesceVars: [ entNumPlain, rowKey ], markdownFormatted: true }
-                    titleName: { paths: [ "TITLE.0" ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                    plainName: { paths: [ NAME ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                    entName: { coalesceVars: [ titleName, plainName ] }
-                    status: { paths: [ STATUS ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    filingDate: { paths: [ FILING_DATE ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-                    jur: { paths: [ JURISDICTION ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                  columns:
-                    - { header: "Entity #", template: "{entNum}" }
-                    - { header: Name, template: "{entName}" }
-                    - { header: Status, template: "{status}" }
-                    - { header: Filing Date, template: "{filingDate}" }
-                    - { header: Jurisdiction, template: "{jur}" }
-                  recordFields:
-                    source: state-sos-business
-                    entityNumber: "{entNum}"
-                    name: "{entName}"
-                    status: "{status}"
-                    filingDate: "{filingDate}"
-                    jurisdiction: "{jur}"
-              pagination:
-                totalFromCollection: true
-        # Canonical `{ id, title, summary, updatedAt }` record summary.
-        - when:
-            hasPath: id
-          extract:
-            guard:
-              rejectJsonError: true
-              # Legacy rejects error envelopes even when data keys are also present.
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ id, title ]
-            source:
-              kind: json
-            vars:
-              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              summaryDesc: { template: "{summary}", sliceMax: 280 }
-              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: summaryDesc
-              publishedTimeVar: updatedAt
-              bullets:
-                - label: Record ID
-                  template: "`{id}`"
-                - label: Updated
-                  template: "{updatedAt}"
-                  whenVar: updatedAt
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: state-sos-business
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
   - match:
       hosts:
@@ -137,97 +138,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      variants:
-        # Business search: `rows` is an object keyed by row id; entries iterate in sorted key order.
-        - when:
-            nonEmptyObjectPaths: [ rows ]
-          extract:
-            guard:
-              rejectJsonError: true
-              # Legacy rejects error envelopes even when data keys are also present.
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-            source:
-              kind: json
-            collections:
-              ents:
-                objectEntries: { paths: [ rows ], keyField: _rowKey }
-                filter:
-                  any:
-                    - { field: "TITLE.0", op: exists }
-                    - { field: NAME, op: exists }
-                limit: 25
-            emit:
-              titleTemplate: "State SOS Business Search Results"
-              sections:
-                - heading: Entities
-                  arrayPath: ents
-                  failIfEmptyRows: true
-                  requireItemVar: entName
-                  itemVars:
-                    entNumPlain: { paths: [ ENTITY_NUM ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 48 }
-                    # The legacy table writes the entity number unescaped (only the name is bracket-escaped).
-                    rowKey: { paths: [ _rowKey ], steps: [ { op: trim } ] }
-                    entNum: { coalesceVars: [ entNumPlain, rowKey ], markdownFormatted: true }
-                    titleName: { paths: [ "TITLE.0" ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                    plainName: { paths: [ NAME ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 240 }
-                    entName: { coalesceVars: [ titleName, plainName ] }
-                    status: { paths: [ STATUS ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                    filingDate: { paths: [ FILING_DATE ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-                    jur: { paths: [ JURISDICTION ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 80 }
-                  columns:
-                    - { header: "Entity #", template: "{entNum}" }
-                    - { header: Name, template: "{entName}" }
-                    - { header: Status, template: "{status}" }
-                    - { header: Filing Date, template: "{filingDate}" }
-                    - { header: Jurisdiction, template: "{jur}" }
-                  recordFields:
-                    source: state-sos-business
-                    entityNumber: "{entNum}"
-                    name: "{entName}"
-                    status: "{status}"
-                    filingDate: "{filingDate}"
-                    jurisdiction: "{jur}"
-              pagination:
-                totalFromCollection: true
-        # Canonical `{ id, title, summary, updatedAt }` record summary.
-        - when:
-            hasPath: id
-          extract:
-            guard:
-              rejectJsonError: true
-              # Legacy rejects error envelopes even when data keys are also present.
-              rejectIfAnyFieldTruthy: [ error, "errors.0", fault, exception, error_message, errorMessage, "errorMessages.0", errorCode, error_description ]
-              requireVars: [ id, title ]
-            source:
-              kind: json
-            vars:
-              id: { paths: [ id ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 120 }
-              title: { paths: [ title ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 256 }
-              summary: { paths: [ summary ], steps: [ { op: stripTags }, { op: trim } ], sliceMax: 1000 }
-              summaryDesc: { template: "{summary}", sliceMax: 280 }
-              updatedAt: { paths: [ updatedAt ], steps: [ { op: stripTags }, { op: trim }, { op: formatDate, date: { output: isoDateKeepTime } } ], sliceMax: 64 }
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: summaryDesc
-              publishedTimeVar: updatedAt
-              bullets:
-                - label: Record ID
-                  template: "`{id}`"
-                - label: Updated
-                  template: "{updatedAt}"
-                  whenVar: updatedAt
-              bodyVar: summary
-              linkTemplates: [ "{requestUrl}" ]
-              recordFields:
-                source: state-sos-business
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
 htmlRoutes:
   - id: state-sos-business

@@ -1,0 +1,13 @@
+{
+  "adapterId": "chronicling-america",
+  "mode": "twin",
+  "inputUrl": "https://www.loc.gov/chroniclingamerica/lccn/sn83030214/",
+  "expectedFetchUrl": "https://www.loc.gov/item/sn83030214/?fo=json",
+  "mockPayload": "{\"item\":{\"id\":\"https://www.loc.gov/item/sn83030214/\",\"title\":\"New-York tribune. [volume]\",\"date\":\"1866-04-10\",\"call_number\":\"sn 83030214\",\"format_headings\":[\"Newspapers\"],\"location\":[\"New York, N.Y.\"],\"contributor_names\":[\"Greeley, Horace\"],\"description\":[\"Historic American newspaper published in New York, N.Y., 1866-1924.\"]}}",
+  "expectTitleIncludes": "New-York tribune",
+  "expectMarkdownIncludes": [
+    "New-York tribune",
+    "1866-04-10",
+    "Greeley, Horace"
+  ]
+}

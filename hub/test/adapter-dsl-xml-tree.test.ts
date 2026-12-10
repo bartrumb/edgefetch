@@ -45,7 +45,8 @@ test('xml tree case table is present', () => {
     [...DSL_V2_SCHEMA_KEYS.xmlTree].sort(),
     ['alwaysArray', 'foldCase', 'keyAttr', 'maxAttrs', 'maxBytes', 'maxDepth', 'maxNodes', 'mixedText', 'namespaces', 'select'],
   );
-  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.xmlTreeSelect].sort(), ['maxItems', 'tags']);
+  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.xmlTreeSelect].sort(), ['ancestorFields', 'maxItems', 'tags']);
+  assert.deepEqual([...DSL_V2_SCHEMA_KEYS.xmlTreeAncestorField].sort(), ['field', 'tag']);
 });
 
 test('xml tree limits match the Go constants', () => {
@@ -71,6 +72,7 @@ test('xml tree limits match the Go constants', () => {
       maxNames: goConst(tree, 'MaxXMLTreeNames'),
       maxNamespaces: goConst(tree, 'MaxXMLTreeNamespaces'),
       maxSelects: goConst(tree, 'MaxXMLTreeSelects'),
+      maxAncestorFields: goConst(tree, 'MaxXMLTreeAncestorFields'),
       maxSelectItems: goConst(types, 'MaxXMLItems'),
       maxSepLen: goConst(tree, 'MaxXMLTreeSepLen'),
       maxOutputNameLen: goConst(frag, 'MaxHTMLFragmentNameLen'),

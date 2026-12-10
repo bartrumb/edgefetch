@@ -1,0 +1,12 @@
+{
+  "adapterId": "ecfr",
+  "mode": "twin",
+  "inputUrl": "https://www.ecfr.gov/api/versioner/v1/titles.json",
+  "expectedFetchUrl": "https://www.ecfr.gov/api/versioner/v1/titles.json",
+  "mockPayload": "{\"titles\":[{\"number\":1,\"name\":\"General Provisions\",\"latest_amended_on\":\"2025-01-15\",\"up_to_date_as_of\":\"2025-03-01\",\"reserved\":false},{\"number\":2,\"name\":\"Grants and Agreements\",\"reserved\":false}]}",
+  "expectTitleIncludes": "eCFR Titles Index",
+  "expectMarkdownIncludes": [
+    "General Provisions",
+    "Grants and Agreements"
+  ]
+}

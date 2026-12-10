@@ -177,7 +177,9 @@ func TestValidateRecordTypeSpecTable(t *testing.T) {
 		{"objects too many fields", RecordTypeSpec{Type: "objects", Path: "v", Fields: many}, "type objects needs 1..32 fields"},
 		{"objects maxItems", RecordTypeSpec{Type: "objects", Path: "v", Fields: sub, MaxItems: 300}, "maxItems must be 0..256"},
 		{"fields on int", RecordTypeSpec{Type: "int", Fields: sub}, "fields is only allowed with type objects"},
-		{"bad type", RecordTypeSpec{Type: "map"}, "must be one of"},
+		{"map ok", RecordTypeSpec{Type: "map", Path: "v"}, ""},
+		{"map no path", RecordTypeSpec{Type: "map"}, "type map needs a path"},
+		{"bad type", RecordTypeSpec{Type: "set"}, "must be one of"},
 	}
 	for _, tc := range cases {
 		got := ValidateRecordTypeSpec(tc.ts, 0)

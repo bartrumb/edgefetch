@@ -1,0 +1,13 @@
+{
+  "adapterId": "jira-public",
+  "mode": "twin",
+  "inputUrl": "https://jira.atlassian.com/rest/api/3/issue/JRASERVER-71500",
+  "expectedFetchUrl": "https://jira.atlassian.com/rest/api/3/issue/JRASERVER-71500",
+  "mockPayload": "{\"key\":\"JRASERVER-71500\",\"fields\":{\"summary\":\"Support OAuth 2.0 incoming mail\",\"issuetype\":{\"name\":\"Suggestion\"},\"status\":{\"name\":\"Resolved\"},\"resolution\":{\"name\":\"Done\"},\"priority\":{\"name\":\"High\"},\"project\":{\"name\":\"Jira Server and Data Center\",\"key\":\"JRASERVER\"},\"reporter\":{\"displayName\":\"Alice Reporter\"},\"assignee\":{\"displayName\":\"Bob Assignee\"},\"created\":\"2024-02-10T12:00:00.000+0000\",\"updated\":\"2025-06-15T09:30:00.000+0000\",\"description\":{\"type\":\"doc\",\"version\":1,\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Enable modern OAuth 2.0 authentication for IMAP mail handlers.\"}]}]},\"comment\":{\"comments\":[{\"created\":\"2025-06-15T09:30:00.000+0000\",\"author\":{\"displayName\":\"Bob Assignee\"},\"body\":{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\",\"content\":[{\"type\":\"text\",\"text\":\"Shipped in LTS release.\"}]}]}}]}}}",
+  "expectTitleIncludes": "[JRASERVER-71500] Support OAuth 2.0 incoming mail",
+  "expectMarkdownIncludes": [
+    "Resolved (Done)",
+    "Enable modern OAuth 2.0 authentication",
+    "Shipped in LTS release."
+  ]
+}

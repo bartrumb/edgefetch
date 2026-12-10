@@ -14,6 +14,34 @@ exampleUrls:
   - "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F76979871"
   - "https://player.vimeo.com/video/76979871"
 dsl: 2
+dslV2:
+  guard: { rejectJsonError: true, requireVars: [ hasVideo ] }
+  source: { kind: json }
+  vars:
+    rawTitle: { paths: [ title ], sliceMax: 280, trim: true }
+    vidId: { paths: [ video_id ], sliceMax: 32, trim: true }
+    hasVideo: { coalesceVars: [ rawTitle, vidId ] }
+    fbTitle: { template: "Vimeo Video {vidId}", whenVars: [ vidId ] }
+    title: { coalesceVars: [ rawTitle, fbTitle ] }
+    author: { paths: [ author_name ], sliceMax: 160, trim: true }
+    authorUrl: { paths: [ author_url ], requireHttps: true }
+    desc: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 2000 } ] }
+    descMeta: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
+    pubDate: { paths: [ upload_date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
+    dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{duration}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
+    vidUrlById: { template: "https://vimeo.com/{vidId}", whenVars: [ vidId ] }
+    reqUrl: { literal: "{requestUrl}", requireHttps: true }
+    videoUrl: { coalesceVars: [ vidUrlById, reqUrl ] }
+  emit:
+    titleTemplate: "{title}"
+    descriptionVar: descMeta
+    authorVar: author
+    publishedTimeVar: pubDate
+    bullets: [ { label: Video ID, template: "`{vidId}`", whenVar: vidId }, { label: Author, template: "{author}", whenVar: author }, { label: Duration, template: "{dur}", whenVar: dur }, { label: Uploaded, template: "{pubDate}", whenVar: pubDate }, { label: URL, template: "{videoUrl}", whenVar: videoUrl } ]
+    bodyVar: desc
+    linksVars: [ videoUrl, authorUrl ]
+    recordFields: { source: vimeo, title: "{title}", videoId: "{vidId}", author: "{author}", duration: "{dur}", publishedAt: "{pubDate}", url: "{videoUrl}" }
+    pagination: { defaultTotal: 1 }
 
 routes:
   - match:
@@ -26,34 +54,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ hasVideo ] }
-      source: { kind: json }
-      vars:
-        rawTitle: { paths: [ title ], sliceMax: 280, trim: true }
-        vidId: { paths: [ video_id ], sliceMax: 32, trim: true }
-        hasVideo: { coalesceVars: [ rawTitle, vidId ] }
-        fbTitle: { template: "Vimeo Video {vidId}", whenVars: [ vidId ] }
-        title: { coalesceVars: [ rawTitle, fbTitle ] }
-        author: { paths: [ author_name ], sliceMax: 160, trim: true }
-        authorUrl: { paths: [ author_url ], requireHttps: true }
-        desc: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 2000 } ] }
-        descMeta: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
-        pubDate: { paths: [ upload_date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
-        dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{duration}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
-        vidUrlById: { template: "https://vimeo.com/{vidId}", whenVars: [ vidId ] }
-        reqUrl: { literal: "{requestUrl}", requireHttps: true }
-        videoUrl: { coalesceVars: [ vidUrlById, reqUrl ] }
-      emit:
-        titleTemplate: "{title}"
-        descriptionVar: descMeta
-        authorVar: author
-        publishedTimeVar: pubDate
-        bullets: [ { label: Video ID, template: "`{vidId}`", whenVar: vidId }, { label: Author, template: "{author}", whenVar: author }, { label: Duration, template: "{dur}", whenVar: dur }, { label: Uploaded, template: "{pubDate}", whenVar: pubDate }, { label: URL, template: "{videoUrl}", whenVar: videoUrl } ]
-        bodyVar: desc
-        linksVars: [ videoUrl, authorUrl ]
-        recordFields: { source: vimeo, title: "{title}", videoId: "{vidId}", author: "{author}", duration: "{dur}", publishedAt: "{pubDate}", url: "{videoUrl}" }
-        pagination: { defaultTotal: 1 }
 
   - match:
       hosts:
@@ -69,34 +69,6 @@ routes:
       fetchUrl: "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F{videoId}"
       kind: json
       accept: application/json
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ hasVideo ] }
-      source: { kind: json }
-      vars:
-        rawTitle: { paths: [ title ], sliceMax: 280, trim: true }
-        vidId: { paths: [ video_id ], sliceMax: 32, trim: true }
-        hasVideo: { coalesceVars: [ rawTitle, vidId ] }
-        fbTitle: { template: "Vimeo Video {vidId}", whenVars: [ vidId ] }
-        title: { coalesceVars: [ rawTitle, fbTitle ] }
-        author: { paths: [ author_name ], sliceMax: 160, trim: true }
-        authorUrl: { paths: [ author_url ], requireHttps: true }
-        desc: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 2000 } ] }
-        descMeta: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
-        pubDate: { paths: [ upload_date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
-        dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{duration}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
-        vidUrlById: { template: "https://vimeo.com/{vidId}", whenVars: [ vidId ] }
-        reqUrl: { literal: "{requestUrl}", requireHttps: true }
-        videoUrl: { coalesceVars: [ vidUrlById, reqUrl ] }
-      emit:
-        titleTemplate: "{title}"
-        descriptionVar: descMeta
-        authorVar: author
-        publishedTimeVar: pubDate
-        bullets: [ { label: Video ID, template: "`{vidId}`", whenVar: vidId }, { label: Author, template: "{author}", whenVar: author }, { label: Duration, template: "{dur}", whenVar: dur }, { label: Uploaded, template: "{pubDate}", whenVar: pubDate }, { label: URL, template: "{videoUrl}", whenVar: videoUrl } ]
-        bodyVar: desc
-        linksVars: [ videoUrl, authorUrl ]
-        recordFields: { source: vimeo, title: "{title}", videoId: "{vidId}", author: "{author}", duration: "{dur}", publishedAt: "{pubDate}", url: "{videoUrl}" }
-        pagination: { defaultTotal: 1 }
 
   - match:
       hosts:
@@ -112,34 +84,6 @@ routes:
       fetchUrl: "https://vimeo.com/api/oembed.json?url=https%3A%2F%2Fvimeo.com%2F{videoId}"
       kind: json
       accept: application/json
-    dslV2:
-      guard: { rejectJsonError: true, requireVars: [ hasVideo ] }
-      source: { kind: json }
-      vars:
-        rawTitle: { paths: [ title ], sliceMax: 280, trim: true }
-        vidId: { paths: [ video_id ], sliceMax: 32, trim: true }
-        hasVideo: { coalesceVars: [ rawTitle, vidId ] }
-        fbTitle: { template: "Vimeo Video {vidId}", whenVars: [ vidId ] }
-        title: { coalesceVars: [ rawTitle, fbTitle ] }
-        author: { paths: [ author_name ], sliceMax: 160, trim: true }
-        authorUrl: { paths: [ author_url ], requireHttps: true }
-        desc: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 2000 } ] }
-        descMeta: { paths: [ description ], steps: [ { op: split }, { op: join, sep: " " }, { op: truncate, maxChars: 300 } ] }
-        pubDate: { paths: [ upload_date ], steps: [ { op: formatDate, date: { output: isoDateKeepTime } } ] }
-        dur: { paths: [ duration ], steps: [ { op: when, when: { op: gt, num: 0 }, then: "{duration}", else: "" }, { op: formatDuration, duration: { style: clock } }, { op: trimPrefix, prefix: "0" } ] }
-        vidUrlById: { template: "https://vimeo.com/{vidId}", whenVars: [ vidId ] }
-        reqUrl: { literal: "{requestUrl}", requireHttps: true }
-        videoUrl: { coalesceVars: [ vidUrlById, reqUrl ] }
-      emit:
-        titleTemplate: "{title}"
-        descriptionVar: descMeta
-        authorVar: author
-        publishedTimeVar: pubDate
-        bullets: [ { label: Video ID, template: "`{vidId}`", whenVar: vidId }, { label: Author, template: "{author}", whenVar: author }, { label: Duration, template: "{dur}", whenVar: dur }, { label: Uploaded, template: "{pubDate}", whenVar: pubDate }, { label: URL, template: "{videoUrl}", whenVar: videoUrl } ]
-        bodyVar: desc
-        linksVars: [ videoUrl, authorUrl ]
-        recordFields: { source: vimeo, title: "{title}", videoId: "{vidId}", author: "{author}", duration: "{dur}", publishedAt: "{pubDate}", url: "{videoUrl}" }
-        pagination: { defaultTotal: 1 }
 
 htmlRoutes:
   - id: vimeo

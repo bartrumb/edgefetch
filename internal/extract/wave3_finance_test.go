@@ -122,7 +122,7 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 	// Verify #387 fed-h15-datadownload routes + HTML routes
 	fed := byID["fed-h15-datadownload"]
 	tmFed, okFed := wave3FinResolveManifest(t, fed, "https://www.federalreserve.gov/datadownload/Output.aspx?rel=H15&series=bf17364827e38702b42a58cf8eaa3f78&lastobs=5&filetype=csv")
-	if !okFed || tmFed.route.Twin.Kind != "text" || tmFed.RouteExtractTextMode() != "fed_h15_csv" || tmFed.route.Twin.MaxBytes != 2097152 {
+	if !okFed || tmFed.route.Twin.Kind != "text" || tmFed.route.DSLV2 == nil || tmFed.RouteExtractTextMode() != "" || tmFed.route.Twin.MaxBytes != 2097152 {
 		t.Fatalf("fed-h15-datadownload Output.aspx route failed: ok=%v tm=%+v", okFed, tmFed)
 	}
 
@@ -189,7 +189,7 @@ func TestWave3FinanceManifestsAndRouting(t *testing.T) {
 
 	// Verify #392 ffiec-cdr JSON + HTML
 	ffiec := byID["ffiec-cdr"]
-	if tmF, okF := wave3FinResolveManifest(t, ffiec, "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods"); !okF || tmF.ExtractMode() != "ffiec_cdr_json" || tmF.AuthMode != "key" {
+	if tmF, okF := wave3FinResolveManifest(t, ffiec, "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods"); !okF || (tmF.route.DSLV2 == nil && ffiec.DSLV2 == nil) || tmF.ExtractMode() != "" || tmF.AuthMode != "key" {
 		t.Fatalf("ffiec-cdr azure-api.us route failed: ok=%v tm=%+v", okF, tmF)
 	}
 

@@ -13,6 +13,61 @@ auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
   - "https://cdn.yextapis.com/v2/accounts/me/answers/query?api_key=01db1d1e5ebbaa7ea2e6807ad2196ab3&v=20220511&experienceKey=yext-help-hitchhikers&input=locator"
+dsl: 2
+dslV2:
+  source: { kind: json }
+  collections:
+    moduleRows:
+      arrayPath: response.modules
+      unnest:
+        - { childPath: results }
+        - { childPath: data }
+    locations:
+      arrayPaths: [ response.entities, moduleRows, locations ]
+      filter: { all: [ { field: name, op: truthy } ] }
+  vars:
+    locationCount: { steps: [ { op: count, path: locations } ] }
+    firstName: { paths: [ locations.0.name ], sliceMax: 200 }
+  emit:
+    titleTemplate: "{firstName}"
+    bullets:
+      - { label: Locations, template: "{locationCount}" }
+    sections:
+      - heading: Locations
+        arrayPath: locations
+        limit: 25
+        requireItemVar: name
+        failIfEmptyRows: true
+        collectLinkVars: [ siteUrl ]
+        itemVars:
+          name: { paths: [ name ], sliceMax: 200 }
+          id: { paths: [ id, slug, meta.id ], sliceMax: 80 }
+          address: { paths: [ address_line_1, address_line_one, address, address.line1 ], sliceMax: 200 }
+          city: { paths: [ city, address.city ], sliceMax: 100 }
+          state: { paths: [ state, address.region ], sliceMax: 80 }
+          postal: { paths: [ postal_code, postalCode, postcode, zip, address.postalCode ], sliceMax: 40 }
+          country: { paths: [ country, address.countryCode ], sliceMax: 40 }
+          phone: { paths: [ phone, mainPhone ], sliceMax: 60 }
+          siteUrl: { paths: [ website, websiteUrl, url ], sliceMax: 400, requireHttps: true }
+          cityState:
+            template: "{city}, {state} {postal}"
+            steps: [ { op: trim }, { op: trimSuffix, suffix: "," }, { op: trimPrefix, prefix: "," }, { op: trim } ]
+        columns:
+          - { header: Name, template: "{name}" }
+          - { header: Address, template: "{address}" }
+          - { header: "City / State / Postal", template: "{cityState}" }
+          - { header: Phone, template: "{phone}" }
+        recordFields:
+          name: "{name}"
+          id: "{id}"
+          address: "{address}"
+          city: "{city}"
+          state: "{state}"
+          postalCode: "{postal}"
+          country: "{country}"
+          phone: "{phone}"
+          url: "{siteUrl}"
+    pagination: { totalFromCollection: true, omitFalseTruncated: true, cursorMode: offset }
 
 routes:
   - match:
@@ -33,62 +88,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    # P6 collection sources: `response.entities`, else every `response.modules[].results[].data` (two `unnest`
-    # stages), else top-level `locations`; first non-empty wins.
-    dslV2:
-      source: { kind: json }
-      collections:
-        moduleRows:
-          arrayPath: response.modules
-          unnest:
-            - { childPath: results }
-            - { childPath: data }
-        locations:
-          arrayPaths: [ response.entities, moduleRows, locations ]
-          filter: { all: [ { field: name, op: truthy } ] }
-      vars:
-        locationCount: { steps: [ { op: count, path: locations } ] }
-        firstName: { paths: [ locations.0.name ], sliceMax: 200 }
-      emit:
-        titleTemplate: "{firstName}"
-        bullets:
-          - { label: Locations, template: "{locationCount}" }
-        sections:
-          - heading: Locations
-            arrayPath: locations
-            limit: 25
-            requireItemVar: name
-            failIfEmptyRows: true
-            collectLinkVars: [ siteUrl ]
-            itemVars:
-              name: { paths: [ name ], sliceMax: 200 }
-              id: { paths: [ id, slug, meta.id ], sliceMax: 80 }
-              address: { paths: [ address_line_1, address_line_one, address, address.line1 ], sliceMax: 200 }
-              city: { paths: [ city, address.city ], sliceMax: 100 }
-              state: { paths: [ state, address.region ], sliceMax: 80 }
-              postal: { paths: [ postal_code, postalCode, postcode, zip, address.postalCode ], sliceMax: 40 }
-              country: { paths: [ country, address.countryCode ], sliceMax: 40 }
-              phone: { paths: [ phone, mainPhone ], sliceMax: 60 }
-              siteUrl: { paths: [ website, websiteUrl, url ], sliceMax: 400, requireHttps: true }
-              cityState:
-                template: "{city}, {state} {postal}"
-                steps: [ { op: trim }, { op: trimSuffix, suffix: "," }, { op: trimPrefix, prefix: "," }, { op: trim } ]
-            columns:
-              - { header: Name, template: "{name}" }
-              - { header: Address, template: "{address}" }
-              - { header: "City / State / Postal", template: "{cityState}" }
-              - { header: Phone, template: "{phone}" }
-            recordFields:
-              name: "{name}"
-              id: "{id}"
-              address: "{address}"
-              city: "{city}"
-              state: "{state}"
-              postalCode: "{postal}"
-              country: "{country}"
-              phone: "{phone}"
-              url: "{siteUrl}"
-        pagination: { totalFromCollection: true, omitFalseTruncated: true, cursorMode: offset }
 
   - match:
       hosts:
@@ -109,62 +108,6 @@ routes:
       accept: application/json
       requires_page_key_opt_in: true
       auth_mode: page-key
-    # P6 collection sources: `response.entities`, else every `response.modules[].results[].data` (two `unnest`
-    # stages), else top-level `locations`; first non-empty wins.
-    dslV2:
-      source: { kind: json }
-      collections:
-        moduleRows:
-          arrayPath: response.modules
-          unnest:
-            - { childPath: results }
-            - { childPath: data }
-        locations:
-          arrayPaths: [ response.entities, moduleRows, locations ]
-          filter: { all: [ { field: name, op: truthy } ] }
-      vars:
-        locationCount: { steps: [ { op: count, path: locations } ] }
-        firstName: { paths: [ locations.0.name ], sliceMax: 200 }
-      emit:
-        titleTemplate: "{firstName}"
-        bullets:
-          - { label: Locations, template: "{locationCount}" }
-        sections:
-          - heading: Locations
-            arrayPath: locations
-            limit: 25
-            requireItemVar: name
-            failIfEmptyRows: true
-            collectLinkVars: [ siteUrl ]
-            itemVars:
-              name: { paths: [ name ], sliceMax: 200 }
-              id: { paths: [ id, slug, meta.id ], sliceMax: 80 }
-              address: { paths: [ address_line_1, address_line_one, address, address.line1 ], sliceMax: 200 }
-              city: { paths: [ city, address.city ], sliceMax: 100 }
-              state: { paths: [ state, address.region ], sliceMax: 80 }
-              postal: { paths: [ postal_code, postalCode, postcode, zip, address.postalCode ], sliceMax: 40 }
-              country: { paths: [ country, address.countryCode ], sliceMax: 40 }
-              phone: { paths: [ phone, mainPhone ], sliceMax: 60 }
-              siteUrl: { paths: [ website, websiteUrl, url ], sliceMax: 400, requireHttps: true }
-              cityState:
-                template: "{city}, {state} {postal}"
-                steps: [ { op: trim }, { op: trimSuffix, suffix: "," }, { op: trimPrefix, prefix: "," }, { op: trim } ]
-            columns:
-              - { header: Name, template: "{name}" }
-              - { header: Address, template: "{address}" }
-              - { header: "City / State / Postal", template: "{cityState}" }
-              - { header: Phone, template: "{phone}" }
-            recordFields:
-              name: "{name}"
-              id: "{id}"
-              address: "{address}"
-              city: "{city}"
-              state: "{state}"
-              postalCode: "{postal}"
-              country: "{country}"
-              phone: "{phone}"
-              url: "{siteUrl}"
-        pagination: { totalFromCollection: true, omitFalseTruncated: true, cursorMode: offset }
 
 htmlRoutes:
   - id: yext-locator

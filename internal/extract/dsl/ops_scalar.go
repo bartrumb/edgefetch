@@ -28,6 +28,10 @@ const (
 	MaxJoinNonEmptyValues = 16
 	MaxScalarArgBytes     = 256 // per `args` / `values` template
 	MaxScalarSepBytes     = 16
+	MaxTreeTextDepth      = 12
+	DefaultTreeTextDepth  = 8
+	MaxTreeTextNodes      = 512
+	MaxTreeTextKeyBytes   = 64
 	maxRegexCacheEntries  = 1024
 )
 
@@ -144,6 +148,22 @@ func ValidateScalarStep(st StepSpec) error {
 		default:
 			return fmt.Errorf("checkDigit.normalize %q must be gtin14", st.Normalize)
 		}
+	case "treeText":
+		if len(st.TextKey) > MaxTreeTextKeyBytes || (st.TextKey != "" && strings.TrimSpace(st.TextKey) == "") {
+			return fmt.Errorf("treeText.textKey must be 1..%d bytes when set", MaxTreeTextKeyBytes)
+		}
+		if len(st.ChildrenKey) > MaxTreeTextKeyBytes || (st.ChildrenKey != "" && strings.TrimSpace(st.ChildrenKey) == "") {
+			return fmt.Errorf("treeText.childrenKey must be 1..%d bytes when set", MaxTreeTextKeyBytes)
+		}
+		if len(st.Sep) > MaxScalarSepBytes {
+			return fmt.Errorf("treeText.sep must be <= %d bytes", MaxScalarSepBytes)
+		}
+		if st.MaxDepth < 0 || st.MaxDepth > MaxTreeTextDepth {
+			return fmt.Errorf("treeText.maxDepth must be 0..%d", MaxTreeTextDepth)
+		}
+	}
+	if st.Op != "treeText" && (st.TextKey != "" || st.ChildrenKey != "") {
+		return fmt.Errorf("%s: textKey and childrenKey are only valid on treeText", st.Op)
 	}
 	if st.Op != "checkDigit" && (st.Scheme != "" || st.Normalize != "") {
 		return fmt.Errorf("%s: scheme and normalize are only valid on checkDigit", st.Op)
@@ -162,6 +182,79 @@ const (
 	RegexFindAllErrCase       = "must be lower or upper"
 	RegexFindAllErrOnly       = "dedupe, maxMatches and case are only valid on regex mode findAll"
 )
+
+// evalTreeText flattens a bounded rich-text AST (Atlassian ADF, ProseMirror, Lexical, EditorJS) or pass-through
+// string into plain text, visiting at most MaxTreeTextNodes nodes up to MaxDepth (default 8, max 12).
+func evalTreeText(in any, st StepSpec) string {
+	if in == nil {
+		return ""
+	}
+	textKey := st.TextKey
+	if textKey == "" {
+		textKey = "text"
+	}
+	childrenKey := st.ChildrenKey
+	if childrenKey == "" {
+		childrenKey = "content"
+	}
+	sep := st.Sep
+	if sep == "" {
+		sep = " "
+	}
+	maxDepth := st.MaxDepth
+	if maxDepth <= 0 {
+		maxDepth = DefaultTreeTextDepth
+	} else if maxDepth > MaxTreeTextDepth {
+		maxDepth = MaxTreeTextDepth
+	}
+	visited := 0
+	var walk func(v any, depth int) string
+	walk = func(v any, depth int) string {
+		if v == nil || depth > maxDepth || visited >= MaxTreeTextNodes {
+			return ""
+		}
+		visited++
+		switch tv := v.(type) {
+		case string:
+			return strings.TrimSpace(tv)
+		case map[string]any:
+			if rawTxt, ok := tv[textKey]; ok && rawTxt != nil {
+				if txt := strings.TrimSpace(ScalarToString(rawTxt)); txt != "" {
+					return txt
+				}
+			}
+			if arr, ok := tv[childrenKey].([]any); ok {
+				var parts []string
+				for _, child := range arr {
+					if visited >= MaxTreeTextNodes {
+						break
+					}
+					if ct := walk(child, depth+1); ct != "" {
+						parts = append(parts, ct)
+					}
+				}
+				return strings.Join(parts, sep)
+			}
+		case []any:
+			var parts []string
+			for _, child := range tv {
+				if visited >= MaxTreeTextNodes {
+					break
+				}
+				if ct := walk(child, depth+1); ct != "" {
+					parts = append(parts, ct)
+				}
+			}
+			return strings.Join(parts, sep)
+		}
+		return ""
+	}
+	out := walk(in, 0)
+	if len(out) > MaxScalarOutputBytes {
+		out = truncateUTF8BytesSafe(out, MaxScalarOutputBytes)
+	}
+	return out
+}
 
 // evalRegexFindAll applies a P14 `regex` step with `mode: findAll`: it scans at most MaxMatches (default and
 // max MaxRegexReplacements) leftmost non-overlapping matches, takes capture `group`, applies `case`

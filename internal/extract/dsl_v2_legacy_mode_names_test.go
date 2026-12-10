@@ -307,6 +307,22 @@ func TestMigratedLegacyModeNamesStayCompiledIn(t *testing.T) {
 		{"hathitrust_json", "public-records/hathitrust", []string{"default.json", "record-page.json"}, FormatWave2cIpArchivesJSONDoc},
 		{"runsignup_json", "commerce-social/runsignup", []string{"default.json", "races-list.json"}, FormatWave3CommunityJSONDoc},
 		{"bikereg_json", "commerce-social/bikereg-usacycling", []string{"default.json"}, FormatWave3CommunityJSONDoc},
+		// DSL v2 batch 37: html_document cleanPreset, treeText, map recordTypes, stopWhere/includeParent/keepLast,
+		// XML ancestorFields, and delimited preamble headers (23 twin routes across 14 adapters).
+		{"html_document", "public-records/eur-lex", []string{"default.json"}, legacyTextModeViaTwinForTest},
+		{"html_document", "developer/ietf-rfc", []string{"default.json"}, legacyTextModeViaTwinForTest},
+		{"html_document", "public-records/us-cfr-govinfo", []string{"default.json"}, legacyTextModeViaTwinForTest},
+		{"jira_public_json", "developer/jira-public", []string{"default.json", "jira-v3-adf.json"}, FormatWave3DevInfraJSONDoc},
+		{"hubspot_hubdb_json", "developer/hubspot-cms", []string{"hubdb-rows.json"}, formatWave2aJSONModeForTest},
+		{"ffiec_cdr_json", "finance/ffiec-cdr", []string{"ffiec-objects.json", "ffiec-periods.json", "ffiec-record.json"}, FormatWave3FinanceJSONDoc},
+		{"boarddocs_text", "public-records/boarddocs", []string{"twin-html.json", "twin-json.json", "twin-xml.json"}, textModeForTest(FormatWave3GovTextDoc)},
+		{"nostr_relay_json", "commerce-social/nostr-relays", []string{"default.json", "nip11-only.json"}, FormatWave3SocialCreatorJSONDoc},
+		{"ecfr_api_json", "public-records/ecfr", []string{"agencies.json", "default.json", "search.json", "structure.json", "titles.json", "versions.json"}, legacyJSONModeViaTwinForTest},
+		{"loc_gov_json", "public-records/loc-gov", []string{"collection.json", "default.json"}, FormatWave2cIpArchivesJSONDoc},
+		{"chronicling_america_json", "public-records/chronicling-america", []string{"collection.json", "default.json", "legacy-newspapers.json"}, FormatWave2cIpArchivesJSONDoc},
+		{"nuget_registration", "developer/nuget-gallery", []string{"catalog-pages.json", "default.json", "versioned.json"}, legacyJSONModeViaTwinForTest},
+		{"kml_placemarks", "commerce-social/google-my-maps-kml", []string{"default.json"}, legacyTextModeViaTwinForTest},
+		{"fed_h15_csv", "finance/fed-h15-datadownload", []string{"default.json", "multi-series.json"}, textModeForTest(FormatWave3FinanceTextDoc)},
 	}
 	for _, tc := range cases {
 		if !IsCompiledInFormatterID("legacy/" + tc.mode) {
@@ -489,6 +505,20 @@ func legacyJSONModeViaTwinForTest(mode string, raw []byte, _ map[string]string, 
 		tm = &DeclarativeTwinMatch{origURL: origURL}
 	}
 	return tm.formatJSONBytesTwin(raw, DeclarativeExtractSpec{JSONMode: mode})
+}
+
+// legacyTextModeViaTwinForTest runs a legacy textMode (`html_document`, `kml_placemarks`) through the twin resolved
+// from origURL so route params and sanitization match `uses: legacy/<mode>`.
+func legacyTextModeViaTwinForTest(mode string, raw []byte, _ map[string]string, origURL string) (*DeclarativeFormattedDoc, bool) {
+	tm, ok := ResolveDeclarativeTwin(origURL)
+	if !ok {
+		tm = &DeclarativeTwinMatch{origURL: origURL}
+	}
+	doc, okDoc := tm.formatTextTwinWithExt(string(raw), DeclarativeExtractSpec{TextMode: mode})
+	if !okDoc || doc == nil {
+		return nil, false
+	}
+	return sanitizeDeclarativeFormattedDocGo(doc)
 }
 
 // formatWave2aJSONModeForTest adapts FormatWave2aJSONPublic (the Wave 2A/2B jsonMode entry) to the table's signature.

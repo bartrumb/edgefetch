@@ -21,10 +21,14 @@ const (
 	MaxRecordObjectCells = 4096
 	// MaxRecordObjectKeyBytes caps a `type: objects` sub-field name.
 	MaxRecordObjectKeyBytes = 64
-	// MaxRecordTypePaths caps `recordTypes[*].paths`.
+	// MaxRecordTypePaths caps `recordTypes[*].paths` and `recordTypes[*].valuePaths`.
 	MaxRecordTypePaths = 8
 	// MaxRecordTypeSteps caps `recordTypes[*].steps`.
 	MaxRecordTypeSteps = 8
+	// MaxRecordMapKeys caps `maxItems` on `type: map` record fields.
+	MaxRecordMapKeys = 64
+	// MaxRecordMapExcludeKeys caps `excludeKeys` on `type: map` record fields.
+	MaxRecordMapExcludeKeys = 8
 )
 
 // RecordTypeSpec types one Stage 3 record field (`recordTypes`, PRIMITIVES-RFC P1).
@@ -62,8 +66,19 @@ type RecordTypeSpec struct {
 	// object of these sub-fields, each read at its own Path relative to the element and coerced like a top-level
 	// field (so every scalar type, `array`, and one more level of `objects` work inside it).
 	Fields map[string]RecordTypeSpec `json:"fields,omitempty"`
-	// MaxItems caps the objects a `type: objects` value keeps (1..MaxRecordArrayItems; 0 means MaxRecordArrayItems).
+	// MaxItems caps the objects a `type: objects` value keeps (1..MaxRecordArrayItems; 0 means MaxRecordArrayItems)
+	// or the keys a `type: map` value keeps (1..MaxRecordMapKeys; 0 means MaxRecordObjectFields).
 	MaxItems int `json:"maxItems,omitempty"`
+	// KeyField (`type: map` only) extracts each entry's map key from an array of `{keyField, ...}` objects.
+	KeyField string `json:"keyField,omitempty"`
+	// ValuePaths (`type: map` only) tries candidate dot-paths on each map entry ("" or "." reads scalar self).
+	ValuePaths []string `json:"valuePaths,omitempty"`
+	// ExcludeKeys (`type: map` only) skips matching entry keys (ASCII case-insensitive).
+	ExcludeKeys []string `json:"excludeKeys,omitempty"`
+	// MergePaths (`type: map` only) merges entries across all matching `paths` in order up to `maxItems`.
+	MergePaths bool `json:"mergePaths,omitempty"`
+	// Inline (`type: map`, top-level only) merges coerced map entries directly into the emitted record instead of nesting under the field key.
+	Inline bool `json:"inline,omitempty"`
 }
 
 // UnmarshalJSON accepts either a bare type string or a full object.
@@ -89,7 +104,7 @@ type multilineRecordString string
 // RecordTypes lists the supported `recordTypes[*].type` values in documentation order. Each is one case in
 // coerceRecordValue (scalars and `array`) or coerceRecordObjects (`objects`); a new type is a new entry here plus
 // one case there, and is then usable inside `objects` sub-fields too.
-var RecordTypes = []string{"string", "int", "number", "bool", "array", "objects"}
+var RecordTypes = []string{"string", "int", "number", "bool", "array", "objects", "map"}
 
 // ValidRecordType reports whether t is a supported `recordTypes[*].type`.
 func ValidRecordType(t string) bool {
@@ -155,12 +170,63 @@ func ValidateRecordTypeSpec(ts RecordTypeSpec, depth int) string {
 			return "omitEmpty is not allowed on objects sub-fields (empty sub-fields are omitted unless keepEmpty)"
 		}
 	}
+	if ts.Type != "map" {
+		if ts.KeyField != "" || len(ts.ValuePaths) > 0 || len(ts.ExcludeKeys) > 0 || ts.MergePaths || ts.Inline {
+			return "keyField, valuePaths, excludeKeys, mergePaths and inline are only allowed with type map"
+		}
+	}
+	if ts.Type == "map" {
+		if ts.Inline && depth > 0 {
+			return "inline is not allowed on objects sub-fields"
+		}
+		if ts.Inline && (ts.KeepEmpty || ts.OmitEmpty) {
+			return "inline cannot be combined with keepEmpty or omitEmpty"
+		}
+		if !hasAnyPath {
+			return "type map needs a path"
+		}
+		if ts.Sep != "" {
+			return "sep is not allowed with type map"
+		}
+		if len(ts.Fields) > 0 {
+			return "fields is only allowed with type objects"
+		}
+		if ts.UnwrapField != "" {
+			return "unwrapField is only allowed with type objects"
+		}
+		if ts.MaxItems < 0 || ts.MaxItems > MaxRecordMapKeys {
+			return fmt.Sprintf("maxItems must be 0..%d", MaxRecordMapKeys)
+		}
+		if len(ts.KeyField) > 64 || (ts.KeyField != "" && strings.TrimSpace(ts.KeyField) == "") {
+			return "keyField must be a non-empty string <= 64 chars when set"
+		}
+		if len(ts.ValuePaths) > MaxRecordTypePaths {
+			return fmt.Sprintf("valuePaths has %d entries (max %d)", len(ts.ValuePaths), MaxRecordTypePaths)
+		}
+		for i, vp := range ts.ValuePaths {
+			if len(vp) > 256 {
+				return fmt.Sprintf("valuePaths[%d] must be <= 256 chars", i)
+			}
+		}
+		if len(ts.ExcludeKeys) > MaxRecordMapExcludeKeys {
+			return fmt.Sprintf("excludeKeys has %d entries (max %d)", len(ts.ExcludeKeys), MaxRecordMapExcludeKeys)
+		}
+		for _, ek := range ts.ExcludeKeys {
+			if strings.TrimSpace(ek) == "" || len(ek) > MaxRecordObjectKeyBytes {
+				return fmt.Sprintf("excludeKeys entries must be 1..%d bytes", MaxRecordObjectKeyBytes)
+			}
+		}
+		if ts.MergePaths && len(ts.Paths) == 0 {
+			return "mergePaths requires paths"
+		}
+		return ""
+	}
 	if ts.Type != "objects" {
 		if len(ts.Fields) > 0 {
 			return "fields is only allowed with type objects"
 		}
 		if ts.MaxItems != 0 {
-			return "maxItems is only allowed with type objects"
+			return "maxItems is only allowed with type objects or map"
 		}
 		if ts.UnwrapField != "" {
 			return "unwrapField is only allowed with type objects"
@@ -234,8 +300,18 @@ func buildRecordWithOpts(fields map[string]string, types map[string]RecordTypeSp
 	for _, rk := range sortedMapKeys(types) {
 		ts := types[rk]
 		if v, ok := evalRecordTypeEntry(obj, ts, fields[rk], fields != nil && func() bool { _, h := fields[rk]; return h }(), lookup, 1, &cells, origURL, opts); ok {
+			if ts.Type == "map" && ts.Inline {
+				if mv, isMap := v.(map[string]any); isMap {
+					for mk, mval := range mv {
+						if _, exists := rec[mk]; !exists {
+							rec[mk] = mval
+						}
+					}
+					continue
+				}
+			}
 			rec[rk] = v
-		} else if (keepEmpty && !ts.OmitEmpty) || ts.KeepEmpty {
+		} else if !ts.Inline && ((keepEmpty && !ts.OmitEmpty) || ts.KeepEmpty) {
 			rec[rk] = nil
 		}
 	}
@@ -254,8 +330,11 @@ func recordCandidatePaths(ts RecordTypeSpec) []string {
 
 // readSingleRecordPath reads one dot-path for a typed field. Only list types (`array`, `objects`) keep a whole P5 fan-out list.
 func readSingleRecordPath(obj any, p string, typ string) any {
+	if p == "." {
+		return obj
+	}
 	src := GetByDotPath(obj, p)
-	if typ != "array" && typ != "objects" && PathHasFanOut(p) {
+	if typ != "array" && typ != "objects" && !(typ == "map" && PathHasFanOut(p)) && PathHasFanOut(p) {
 		src = FirstNonEmptyPathValue(src)
 	}
 	return src
@@ -270,6 +349,27 @@ func evalRecordTypeEntry(obj any, ts RecordTypeSpec, tmpl string, hasTmpl bool, 
 		return runStepPipeline(raw, ts.Steps, activeMap, lookup, origURL, opts)
 	}
 	cands := recordCandidatePaths(ts)
+	if ts.Type == "map" {
+		if len(cands) == 0 {
+			return nil, false
+		}
+		if ts.MergePaths && len(cands) > 1 {
+			sources := make([]any, 0, len(cands))
+			for _, p := range cands {
+				if src := readSingleRecordPath(obj, p, ts.Type); src != nil {
+					sources = append(sources, src)
+				}
+			}
+			return coerceRecordMapSources(sources, ts, activeMap, lookup, cells, origURL, opts)
+		}
+		for _, p := range cands {
+			src := readSingleRecordPath(obj, p, ts.Type)
+			if v, ok := coerceRecordMapSources([]any{src}, ts, activeMap, lookup, cells, origURL, opts); ok {
+				return v, true
+			}
+		}
+		return nil, false
+	}
 	if len(cands) > 0 {
 		for _, p := range cands {
 			src := applySteps(readSingleRecordPath(obj, p, ts.Type))
@@ -284,6 +384,121 @@ func evalRecordTypeEntry(obj any, ts RecordTypeSpec, tmpl string, hasTmpl bool, 
 	}
 	src := applySteps(expandPlainTemplate(tmpl, lookup))
 	return coerceTypedRecordValueWithOpts(src, ts, lookup, depth, cells, origURL, opts)
+}
+
+func coerceRecordMapSources(sources []any, ts RecordTypeSpec, activeMap map[string]any, lookup func(string) string, cells *int, origURL string, opts ExecuteOptions) (any, bool) {
+	limit := ts.MaxItems
+	if limit <= 0 {
+		limit = MaxRecordObjectFields
+	} else if limit > MaxRecordMapKeys {
+		limit = MaxRecordMapKeys
+	}
+	var excl map[string]bool
+	if len(ts.ExcludeKeys) > 0 {
+		excl = make(map[string]bool, len(ts.ExcludeKeys))
+		for _, ek := range ts.ExcludeKeys {
+			excl[asciiLowerString(strings.TrimSpace(ek))] = true
+		}
+	}
+	extractVal := func(rawVal any) string {
+		var picked any
+		if len(ts.ValuePaths) == 0 {
+			picked = rawVal
+		} else {
+			for _, vp := range ts.ValuePaths {
+				var cand any
+				if vp == "" || vp == "." {
+					if _, isMap := rawVal.(map[string]any); !isMap {
+						cand = rawVal
+					}
+				} else {
+					cand = GetByDotPath(rawVal, vp)
+				}
+				if s := strings.TrimSpace(ScalarToString(cand)); s != "" {
+					picked = cand
+					break
+				}
+			}
+		}
+		if picked == nil {
+			return ""
+		}
+		if len(ts.Steps) > 0 {
+			picked = runStepPipeline(picked, ts.Steps, activeMap, lookup, origURL, opts)
+		}
+		return strings.TrimSpace(ScalarToString(picked))
+	}
+
+	out := make(map[string]any)
+	addEntry := func(rawKey string, rawVal any) {
+		if len(out) >= limit || *cells <= 0 {
+			return
+		}
+		k := enforceStandaloneRecordStringInvariants(strings.TrimSpace(rawKey))
+		if k == "" {
+			return
+		}
+		if len(k) > MaxRecordObjectKeyBytes {
+			k = truncateUTF8BytesSafe(k, MaxRecordObjectKeyBytes)
+			k = strings.TrimSpace(k)
+			if k == "" {
+				return
+			}
+		}
+		if excl != nil && excl[asciiLowerString(k)] {
+			return
+		}
+		if _, dup := out[k]; dup {
+			return
+		}
+		*cells--
+		s := extractVal(rawVal)
+		if s == "" {
+			if ts.KeepEmpty {
+				out[k] = nil
+			}
+			return
+		}
+		if sv := enforceStandaloneRecordStringInvariants(s); sv != "" {
+			out[k] = sv
+		} else if ts.KeepEmpty {
+			out[k] = nil
+		}
+	}
+
+	for _, src := range sources {
+		if len(out) >= limit || *cells <= 0 {
+			break
+		}
+		switch tv := src.(type) {
+		case map[string]any:
+			for _, k := range sortedMapKeys(tv) {
+				if len(out) >= limit || *cells <= 0 {
+					break
+				}
+				addEntry(k, tv[k])
+			}
+		case []any:
+			if ts.KeyField == "" {
+				continue
+			}
+			for _, el := range tv {
+				if len(out) >= limit || *cells <= 0 {
+					break
+				}
+				em, ok := el.(map[string]any)
+				if !ok {
+					continue
+				}
+				k := ScalarToString(GetByDotPath(em, ts.KeyField))
+				addEntry(k, em)
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil, false
+	}
+	return out, true
 }
 
 func coerceTypedRecordValueWithOpts(v any, ts RecordTypeSpec, lookup func(string) string, depth int, cells *int, origURL string, opts ExecuteOptions) (any, bool) {
@@ -515,6 +730,12 @@ func sanitizeRecordObject(o map[string]any) bool {
 		case []any:
 			if cleaned := sanitizeRecordArray(t); len(cleaned) > 0 {
 				o[k] = cleaned
+				hasValue = true
+			} else {
+				delete(o, k)
+			}
+		case map[string]any:
+			if sanitizeRecordObject(t) {
 				hasValue = true
 			} else {
 				delete(o, k)

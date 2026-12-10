@@ -11,6 +11,83 @@ auth_mode: pub
 exampleUrls:
   - "https://bundlephobia.com/api/size?package=lodash@4.17.21"
   - "https://bundlephobia.com/package/lodash@4.17.21"
+dsl: 2
+dslV2:
+  guard:
+    rejectJsonError: true
+    requireVars: [ name ]
+    requireWhen:
+      - any:
+          - { field: size, op: exists }
+          - { field: gzip, op: exists }
+  source: { kind: json }
+  vars:
+    name:
+      paths: [ name ]
+      steps:
+        - { op: regex, pattern: '\s+', mode: replace, to: " " }
+        - { op: trim }
+        - { op: truncate, maxChars: 200 }
+        - { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' }
+    version:
+      paths: [ version ]
+      steps:
+        - { op: regex, pattern: '\s+', mode: replace, to: " " }
+        - { op: trim }
+        - { op: truncate, maxChars: 64 }
+        - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
+    desc:
+      paths: [ description ]
+      markdownFormatted: true
+      steps:
+        - { op: stripTags }
+        - { op: regex, pattern: '\s+', mode: replace, to: " " }
+        - { op: trim }
+        - { op: replaceLiteral, from: "<", to: "&lt;" }
+        - { op: replaceLiteral, from: ">", to: "&gt;" }
+        - { op: truncate, maxChars: 800 }
+    descMeta:
+      template: "{desc}"
+      steps: [ { op: truncate, maxChars: 260 } ]
+    repo: { paths: [ repository ], requireHttps: true }
+    sizeRaw: { paths: [ size ], sliceMax: 24, trim: true }
+    gzipRaw: { paths: [ gzip ], sliceMax: 24, trim: true }
+    depCount: { paths: [ dependencyCount ], sliceMax: 24, trim: true }
+    esm: { paths: [ hasJSModule ], steps: [ { op: regex, pattern: '^(?:true|false)$' } ] }
+    sizeB: { paths: [ size ], steps: [ { op: math, fn: round, decimals: 0 } ] }
+    sizeKiB: { paths: [ size ], steps: [ { op: math, fn: div, args: [ ".", "1024" ], decimals: 2 } ] }
+    sizeMiB: { paths: [ size ], steps: [ { op: math, fn: div, args: [ ".", "1048576" ], decimals: 2 } ] }
+    sizeTiny: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 0 }, then: "{sizeB} B", else: "" } ] }
+    sizeLow: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 1024 }, then: "{sizeKiB} KiB ({sizeB} B)", else: "{sizeTiny}" } ] }
+    sizeTxt: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 1048576 }, then: "{sizeMiB} MiB ({sizeB} B)", else: "{sizeLow}" } ] }
+    gzipB: { paths: [ gzip ], steps: [ { op: math, fn: round, decimals: 0 } ] }
+    gzipKiB: { paths: [ gzip ], steps: [ { op: math, fn: div, args: [ ".", "1024" ], decimals: 2 } ] }
+    gzipMiB: { paths: [ gzip ], steps: [ { op: math, fn: div, args: [ ".", "1048576" ], decimals: 2 } ] }
+    gzipTiny: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 0 }, then: "{gzipB} B", else: "" } ] }
+    gzipLow: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 1024 }, then: "{gzipKiB} KiB ({gzipB} B)", else: "{gzipTiny}" } ] }
+    gzipTxt: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 1048576 }, then: "{gzipMiB} MiB ({gzipB} B)", else: "{gzipLow}" } ] }
+    titleVer: { template: "@{version}", whenVars: [ version ] }
+  emit:
+    titleTemplate: "{name}{titleVer} Bundle Size (Bundlephobia)"
+    descriptionVar: descMeta
+    bullets:
+      - { label: Package, template: "`{name}`" }
+      - { label: Version, template: "`{version}`", whenVar: version }
+      - { label: Minified Size, template: "{sizeTxt}", whenVar: sizeB }
+      - { label: Minified + Gzipped Size, template: "{gzipTxt}", whenVar: gzipB }
+      - { label: Dependencies, template: "{depCount}", whenVar: depCount }
+      - { label: Tree-shakeable ES Module, template: "{esm}", whenVar: esm }
+      - { label: Repository, template: "{repo}", whenVar: repo }
+    sections:
+      - { heading: Description, textVar: desc, whenVar: desc }
+    linksVars: [ repo ]
+    keepEmptyRecordFields: true
+    recordFields:
+      name: "{name}"
+      version: "{version}"
+      size: "{sizeRaw}"
+      gzip: "{gzipRaw}"
+      dependencyCount: "{depCount}"
 
 routes:
   - match:
@@ -30,82 +107,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    dslV2:
-      guard:
-        rejectJsonError: true
-        requireVars: [ name ]
-        requireWhen:
-          - any:
-              - { field: size, op: exists }
-              - { field: gzip, op: exists }
-      source: { kind: json }
-      vars:
-        name:
-          paths: [ name ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 200 }
-            - { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' }
-        version:
-          paths: [ version ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 64 }
-            - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
-        desc:
-          paths: [ description ]
-          markdownFormatted: true
-          steps:
-            - { op: stripTags }
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: replaceLiteral, from: "<", to: "&lt;" }
-            - { op: replaceLiteral, from: ">", to: "&gt;" }
-            - { op: truncate, maxChars: 800 }
-        descMeta:
-          template: "{desc}"
-          steps: [ { op: truncate, maxChars: 260 } ]
-        repo: { paths: [ repository ], requireHttps: true }
-        sizeRaw: { paths: [ size ], sliceMax: 24, trim: true }
-        gzipRaw: { paths: [ gzip ], sliceMax: 24, trim: true }
-        depCount: { paths: [ dependencyCount ], sliceMax: 24, trim: true }
-        esm: { paths: [ hasJSModule ], steps: [ { op: regex, pattern: '^(?:true|false)$' } ] }
-        sizeB: { paths: [ size ], steps: [ { op: math, fn: round, decimals: 0 } ] }
-        sizeKiB: { paths: [ size ], steps: [ { op: math, fn: div, args: [ ".", "1024" ], decimals: 2 } ] }
-        sizeMiB: { paths: [ size ], steps: [ { op: math, fn: div, args: [ ".", "1048576" ], decimals: 2 } ] }
-        sizeTiny: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 0 }, then: "{sizeB} B", else: "" } ] }
-        sizeLow: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 1024 }, then: "{sizeKiB} KiB ({sizeB} B)", else: "{sizeTiny}" } ] }
-        sizeTxt: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 1048576 }, then: "{sizeMiB} MiB ({sizeB} B)", else: "{sizeLow}" } ] }
-        gzipB: { paths: [ gzip ], steps: [ { op: math, fn: round, decimals: 0 } ] }
-        gzipKiB: { paths: [ gzip ], steps: [ { op: math, fn: div, args: [ ".", "1024" ], decimals: 2 } ] }
-        gzipMiB: { paths: [ gzip ], steps: [ { op: math, fn: div, args: [ ".", "1048576" ], decimals: 2 } ] }
-        gzipTiny: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 0 }, then: "{gzipB} B", else: "" } ] }
-        gzipLow: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 1024 }, then: "{gzipKiB} KiB ({gzipB} B)", else: "{gzipTiny}" } ] }
-        gzipTxt: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 1048576 }, then: "{gzipMiB} MiB ({gzipB} B)", else: "{gzipLow}" } ] }
-        titleVer: { template: "@{version}", whenVars: [ version ] }
-      emit:
-        titleTemplate: "{name}{titleVer} Bundle Size (Bundlephobia)"
-        descriptionVar: descMeta
-        bullets:
-          - { label: Package, template: "`{name}`" }
-          - { label: Version, template: "`{version}`", whenVar: version }
-          - { label: Minified Size, template: "{sizeTxt}", whenVar: sizeB }
-          - { label: Minified + Gzipped Size, template: "{gzipTxt}", whenVar: gzipB }
-          - { label: Dependencies, template: "{depCount}", whenVar: depCount }
-          - { label: Tree-shakeable ES Module, template: "{esm}", whenVar: esm }
-          - { label: Repository, template: "{repo}", whenVar: repo }
-        sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
-        linksVars: [ repo ]
-        keepEmptyRecordFields: true
-        recordFields:
-          name: "{name}"
-          version: "{version}"
-          size: "{sizeRaw}"
-          gzip: "{gzipRaw}"
-          dependencyCount: "{depCount}"
 
   - match:
       hosts:
@@ -121,82 +122,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    dslV2:
-      guard:
-        rejectJsonError: true
-        requireVars: [ name ]
-        requireWhen:
-          - any:
-              - { field: size, op: exists }
-              - { field: gzip, op: exists }
-      source: { kind: json }
-      vars:
-        name:
-          paths: [ name ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 200 }
-            - { op: regex, pattern: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' }
-        version:
-          paths: [ version ]
-          steps:
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: truncate, maxChars: 64 }
-            - { op: regex, pattern: '^[vV]?\d+(?:\.\d+){0,3}(?:[-+_][0-9A-Za-z._-]+)?$' }
-        desc:
-          paths: [ description ]
-          markdownFormatted: true
-          steps:
-            - { op: stripTags }
-            - { op: regex, pattern: '\s+', mode: replace, to: " " }
-            - { op: trim }
-            - { op: replaceLiteral, from: "<", to: "&lt;" }
-            - { op: replaceLiteral, from: ">", to: "&gt;" }
-            - { op: truncate, maxChars: 800 }
-        descMeta:
-          template: "{desc}"
-          steps: [ { op: truncate, maxChars: 260 } ]
-        repo: { paths: [ repository ], requireHttps: true }
-        sizeRaw: { paths: [ size ], sliceMax: 24, trim: true }
-        gzipRaw: { paths: [ gzip ], sliceMax: 24, trim: true }
-        depCount: { paths: [ dependencyCount ], sliceMax: 24, trim: true }
-        esm: { paths: [ hasJSModule ], steps: [ { op: regex, pattern: '^(?:true|false)$' } ] }
-        sizeB: { paths: [ size ], steps: [ { op: math, fn: round, decimals: 0 } ] }
-        sizeKiB: { paths: [ size ], steps: [ { op: math, fn: div, args: [ ".", "1024" ], decimals: 2 } ] }
-        sizeMiB: { paths: [ size ], steps: [ { op: math, fn: div, args: [ ".", "1048576" ], decimals: 2 } ] }
-        sizeTiny: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 0 }, then: "{sizeB} B", else: "" } ] }
-        sizeLow: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 1024 }, then: "{sizeKiB} KiB ({sizeB} B)", else: "{sizeTiny}" } ] }
-        sizeTxt: { paths: [ size ], steps: [ { op: when, when: { op: gte, num: 1048576 }, then: "{sizeMiB} MiB ({sizeB} B)", else: "{sizeLow}" } ] }
-        gzipB: { paths: [ gzip ], steps: [ { op: math, fn: round, decimals: 0 } ] }
-        gzipKiB: { paths: [ gzip ], steps: [ { op: math, fn: div, args: [ ".", "1024" ], decimals: 2 } ] }
-        gzipMiB: { paths: [ gzip ], steps: [ { op: math, fn: div, args: [ ".", "1048576" ], decimals: 2 } ] }
-        gzipTiny: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 0 }, then: "{gzipB} B", else: "" } ] }
-        gzipLow: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 1024 }, then: "{gzipKiB} KiB ({gzipB} B)", else: "{gzipTiny}" } ] }
-        gzipTxt: { paths: [ gzip ], steps: [ { op: when, when: { op: gte, num: 1048576 }, then: "{gzipMiB} MiB ({gzipB} B)", else: "{gzipLow}" } ] }
-        titleVer: { template: "@{version}", whenVars: [ version ] }
-      emit:
-        titleTemplate: "{name}{titleVer} Bundle Size (Bundlephobia)"
-        descriptionVar: descMeta
-        bullets:
-          - { label: Package, template: "`{name}`" }
-          - { label: Version, template: "`{version}`", whenVar: version }
-          - { label: Minified Size, template: "{sizeTxt}", whenVar: sizeB }
-          - { label: Minified + Gzipped Size, template: "{gzipTxt}", whenVar: gzipB }
-          - { label: Dependencies, template: "{depCount}", whenVar: depCount }
-          - { label: Tree-shakeable ES Module, template: "{esm}", whenVar: esm }
-          - { label: Repository, template: "{repo}", whenVar: repo }
-        sections:
-          - { heading: Description, textVar: desc, whenVar: desc }
-        linksVars: [ repo ]
-        keepEmptyRecordFields: true
-        recordFields:
-          name: "{name}"
-          version: "{version}"
-          size: "{sizeRaw}"
-          gzip: "{gzipRaw}"
-          dependencyCount: "{depCount}"
 
   - match:
       hosts:

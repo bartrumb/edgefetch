@@ -5656,33 +5656,14 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 		return m.formatJSONBytesTwin(jsonBytes, ext)
 	}
 	if ext.TextMode == "html_document" {
-		fallbackTitle := strings.TrimSpace(expandTemplate(ext.TitleTemplate, func(k string) string { return m.params[k] }))
-		trimmed := strings.TrimLeft(rawBody, " \t\r\n")
-		if trimmed == "" || strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") || strings.IndexByte(trimmed, '<') < 0 {
-			return nil, false
-		}
-		extDoc := ExtractHTMLDocumentFull(rawBody, FullExtractOptions{
-			BaseURL:                 m.origURL,
-			OnlyMainContent:         true,
-			IncludeImages:           true,
-			SkipUniversalExtractors: true,
-			SkipPlainText:           true,
-		})
-		if strings.TrimSpace(extDoc.Markdown) == "" {
-			return nil, false
-		}
-		title := strings.TrimSpace(extDoc.Title)
-		if title == "" {
-			title = fallbackTitle
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         title,
-			Description:   extDoc.Description,
-			Author:        extDoc.Author,
-			PublishedTime: extDoc.PublishedTime,
-			Markdown:      extDoc.Markdown,
-			Links:         extDoc.Links,
-		}, true
+		// DSL v2 batch 37: migrated to pure-data `source.html.cleanPreset: "html_document"`; legacy mode name kept for packs.
+		return formatDSLV2TwinRouteGo(dsl.Spec{
+			Source: dsl.SourceSpec{
+				Kind: "html",
+				HTML: &dsl.HTMLSourceSpec{CleanPreset: "html_document"},
+			},
+			Emit: dsl.EmitSpec{TitleFallbackTemplate: ext.TitleTemplate},
+		}, rawBody, m.origURL, m.params)
 	}
 	if isLikelyHTMLSoft404(rawBody) {
 		return nil, false
@@ -5693,7 +5674,8 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 
 	switch ext.TextMode {
 	case "kml_placemarks":
-		return formatKMLPlacemarksGo(rawBody, m.origURL)
+		// DSL v2 batch 37: migrated to pure-data `source.xml.mode: tree` (`ancestorFields`) on `google-my-maps-kml`.
+		return formatAdapterDSLV2XMLRouteParams("google-my-maps-kml", []byte(rawBody), m.origURL, m.params)
 	case "yaml_frontmatter_card":
 		card := formatDeclarativeYAMLFrontmatterCard(cleanRaw, fallbackTitle)
 		return card, card != nil && strings.TrimSpace(card.Markdown) != ""
@@ -5784,7 +5766,8 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		return formatCommerceTwinGo(rawBytes, ext.CommerceMode, m.origURL, m.FetchURL)
 	}
 	if ext.JSONMode == "nuget_registration" {
-		return formatNuGetRegistrationJSONGo(rawBytes, m.params, m.origURL)
+		// DSL v2 batch 37: migrated to pure-data dslV2 (`collections.stopWhere`) on `nuget-gallery`.
+		return formatAdapterDSLV2CompanionJSONParams("nuget-gallery", rawBytes, m.origURL, m.params)
 	}
 	if ext.JSONMode == "paylocity_feed" {
 		// Migrated to the ukg-paylocity-dover adapter's dslV2 feed route (PRIMITIVES-RFC P15).
@@ -5797,18 +5780,7 @@ func (m *DeclarativeTwinMatch) formatJSONBytesTwin(rawBytes []byte, ext Declarat
 		if len(rawBytes) == 0 || len(rawBytes) > wave2cLawMaxJSONBytes {
 			return nil, false
 		}
-		if _, shared := wave2cLawSharedSpecAdapterIDs[ext.JSONMode]; shared {
-			return wave2cLawFormatSharedSpecDSL(ext.JSONMode, rawBytes, m.origURL)
-		}
-		parsedLaw, okLaw := decodeJSONWithNumbers(rawBytes)
-		if !okLaw || parsedLaw == nil {
-			return nil, false
-		}
-		doc, docOK := wave2cLawFormatJSONDoc(ext.JSONMode, parsedLaw, m.params, m.origURL)
-		if !docOK || doc == nil || strings.TrimSpace(doc.Markdown) == "" {
-			return nil, false
-		}
-		return doc, true
+		return wave2cLawFormatSharedSpecDSL(ext.JSONMode, rawBytes, m.origURL)
 	}
 	if IsWave2cMoneyJSONMode(ext.JSONMode) {
 		doc, okMoney := FormatWave2cMoneyJSONDoc(ext.JSONMode, rawBytes, m.params, m.origURL)

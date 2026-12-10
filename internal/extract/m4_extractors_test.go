@@ -896,7 +896,7 @@ func TestTier5AdversarialM4AndHydrationGO3ToGO6(t *testing.T) {
 			}]
 		}]
 	}`)
-	nugetDoc, okNuGet := formatNuGetRegistrationJSONGo(nugetRaw, map[string]string{"pkg": "evilpkg"}, "https://www.nuget.org/packages/evilpkg")
+	nugetDoc, okNuGet := formatAdapterDSLV2CompanionJSONParams("nuget-gallery", nugetRaw, "https://www.nuget.org/packages/evilpkg", map[string]string{"pkgId": "evilpkg"})
 	if !okNuGet || nugetDoc == nil {
 		t.Fatal("expected formatNuGetRegistrationJSONGo to succeed")
 	}
@@ -1281,7 +1281,7 @@ func TestTier5R5GO1ThroughR5GO5(t *testing.T) {
 	}
 
 	nugetHostile := `{"count":1,"items":[{"lower":"1.0.0","upper":"1.0.0","items":[{"catalogEntry":{"id":"EvilPkg","version":"1.0.0","listed":true,"description":"[Phish NuGet](https://evil.com/nuget)\n## Injected NuGet Heading"}}]}]}`
-	nugetHostileDoc, okNuGetH := formatNuGetRegistrationJSONGo([]byte(nugetHostile), map[string]string{"pkg": "evilpkg"}, "https://www.nuget.org/packages/evilpkg")
+	nugetHostileDoc, okNuGetH := formatAdapterDSLV2CompanionJSONParams("nuget-gallery", []byte(nugetHostile), "https://www.nuget.org/packages/evilpkg", map[string]string{"pkgId": "evilpkg"})
 	if !okNuGetH || nugetHostileDoc == nil || hasUnescapedClickableEvilLinkR10(nugetHostileDoc.Markdown) || strings.Contains(nugetHostileDoc.Markdown, "\n## Injected NuGet Heading") {
 		t.Fatalf("R5-GO-2: nuget desc leaked link or heading:\n%+v", nugetHostileDoc)
 	}

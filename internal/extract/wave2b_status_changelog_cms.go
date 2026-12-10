@@ -3,7 +3,6 @@ package extract
 import (
 	"strconv"
 	"strings"
-	"time"
 )
 
 const (
@@ -15,15 +14,6 @@ var (
 	reWave2bHubSpotZeroPageID = newLazyRegexp(`"page_id"\s*:\s*0\b|\bpage_id\s*:\s*0\b`)
 	reWave2bBeamerIDAttr      = newLazyRegexp(`(?i)data-description-id\s*=`)
 )
-
-func formatWave2bStatusChangelogCMSJSONMode(mode string, parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	switch mode {
-	case "hubspot_hubdb_json":
-		return formatHubSpotHubDBJSON(parsed, origURL)
-	default:
-		return nil, false
-	}
-}
 
 func runWave2bStatusChangelogCMSHTMLMode(mode string, ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	if ctx == nil || ctx.rawHTML == "" {
@@ -820,129 +810,8 @@ func runLaunchNotesHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *De
 }
 
 // -----------------------------------------------------------------------------
-// #60 hubspot-cms (Same-origin HubDB JSON + HubSpot CMS HTML)
+// #60 hubspot-cms (HubSpot CMS HTML; HubDB JSON twins migrated to pure-data dslV2 in batch 37)
 // -----------------------------------------------------------------------------
-
-func normalizeHubDBTimestamp(v any) string {
-	if f, ok := jsonValueToFloat(v); ok && f > 1_000_000_000_000 {
-		ms := int64(f)
-		return time.UnixMilli(ms).UTC().Format(time.RFC3339)
-	}
-	return normalizeISODateWave2a(jsonScalarToString(v))
-}
-
-func formatHubSpotHubDBJSON(parsed any, origURL string) (*DeclarativeFormattedDoc, bool) {
-	obj, okObj := parsed.(map[string]any)
-	if !okObj || waveCommonIsJSONError(obj, &wave2bJSONErrorOpts) {
-		return nil, false
-	}
-	if strings.EqualFold(jsonScalarToString(obj["status"]), "error") {
-		return nil, false
-	}
-
-	var rowsRaw []any
-	if r, okR := obj["results"].([]any); okR {
-		rowsRaw = r
-	} else if o, okO := obj["objects"].([]any); okO {
-		rowsRaw = o
-	} else {
-		return nil, false
-	}
-	if len(rowsRaw) == 0 {
-		return nil, false
-	}
-
-	var recs []map[string]any
-	var mdRows [][]string
-	total := len(rowsRaw)
-	if totF, okT := jsonValueToFloat(obj["total"]); okT && int(totF) > total {
-		total = int(totF)
-	}
-
-	for _, rr := range rowsRaw {
-		rm, okRM := rr.(map[string]any)
-		if !okRM {
-			continue
-		}
-		if len(recs) >= wave2bStatusCMSMaxRecords {
-			continue
-		}
-		rid := wave2aPlain(rm["id"], 64)
-		rname := SanitizeSchemaPlainField(firstNonEmptyWave2a(jsonScalarToString(rm["name"]), jsonScalarToString(rm["path"]), rid), 200)
-		if rname == "" {
-			continue
-		}
-		updated := normalizeHubDBTimestamp(rm["updatedAt"])
-		if updated == "" {
-			updated = normalizeHubDBTimestamp(rm["createdAt"])
-		}
-
-		rec := map[string]any{"name": rname}
-		if rid != "" {
-			rec["id"] = rid
-		}
-		if rpath := wave2aPlain(rm["path"], 160); rpath != "" {
-			rec["path"] = rpath
-		}
-		if updated != "" {
-			rec["updatedAt"] = updated
-		}
-
-		var valPairs []string
-		if vals, okV := rm["values"].(map[string]any); okV {
-			compactVals := make(map[string]any)
-			count := 0
-			for vk, vv := range vals {
-				if count >= 8 {
-					break
-				}
-				s := SanitizeSchemaPlainField(jsonScalarToString(vv), 160)
-				if s == "" {
-					if mVal, okMV := vv.(map[string]any); okMV {
-						s = SanitizeSchemaPlainField(firstNonEmptyWave2a(jsonScalarToString(mVal["label"]), jsonScalarToString(mVal["name"])), 160)
-					}
-				}
-				if s != "" {
-					compactVals[vk] = s
-					valPairs = append(valPairs, vk+": "+s)
-					count++
-				}
-			}
-			if len(compactVals) > 0 {
-				rec["values"] = compactVals
-			}
-		}
-		recs = append(recs, rec)
-		mdRows = append(mdRows, []string{
-			firstNonEmptyWave2a(rid, "-"),
-			escapeMarkdownBracketsOnlyGo(rname),
-			firstNonEmptyWave2a(SanitizeSchemaPlainField(strings.Join(valPairs, "; "), 180), "-"),
-			firstNonEmptyWave2a(updated, "-"),
-		})
-	}
-
-	if len(recs) == 0 {
-		return nil, false
-	}
-
-	title := ExtractSlugTitleFromURL(origURL)
-	if title == "" || strings.EqualFold(title, "rows") {
-		title = "HubSpot HubDB Table"
-	}
-	md := "# " + escapeMarkdownBracketsOnlyGo(title) + "\n\n" + formatMarkdownTable([]string{"ID", "Name", "Values", "Updated"}, mdRows)
-	doc := &DeclarativeFormattedDoc{
-		Title:     title,
-		Markdown:  md,
-		Records:   recs,
-		Total:     wave2aIntPtr(total),
-		Returned:  wave2aIntPtr(len(recs)),
-		Truncated: wave2aBoolPtr(total > len(recs)),
-	}
-	if total > len(recs) {
-		doc.NextCursor = strconv.Itoa(len(recs))
-	}
-	return doc, true
-}
 
 func runHubSpotCMSHTML(ctx *htmlExtractContextDeclHTML, extractorID string) *DeclarativePostFetchResult {
 	probe := ctx.rawHTML

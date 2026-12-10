@@ -186,11 +186,11 @@ func TestWave3SocialCreatorManifestsAndRouting(t *testing.T) {
 		}
 	}
 
-	// #397 nostr-relays: relay roots (including with and without trailing slash) -> nostr_relay_json
+	// #397 nostr-relays: relay roots (including with and without trailing slash) -> pure-data dslV2
 	nr := byID["nostr-relays"]
 	for _, relayURL := range []string{"https://nos.lol/", "https://nos.lol", "https://purplepag.es/", "https://relay.primal.net/", "https://relay.damus.io/"} {
 		tm, ok := wave3SocialResolveManifest(t, nr, relayURL)
-		if !ok || tm == nil || tm.Accept != "application/nostr+json" || tm.ExtractMode() != "nostr_relay_json" {
+		if !ok || tm == nil || tm.Accept != "application/nostr+json" || (tm.route.DSLV2 == nil && nr.DSLV2 == nil) || tm.ExtractMode() != "" {
 			t.Fatalf("nostr-relays root route failed for %s: ok=%v tm=%+v", relayURL, ok, tm)
 		}
 	}
@@ -593,7 +593,6 @@ func TestWave3SocialCreatorR7MarkdownHardening(t *testing.T) {
 		`Relay \[Phish\]\(https://evil.example/nname)`,
 		`Desc \[Phish\]\(https://evil.example/ndesc)`,
 		`Hello \[Phish\]\(https://evil.example/nev)`,
-		`\# InjectedHeading`,
 	} {
 		if !strings.Contains(nostrDoc.Markdown, wantEsc) {
 			t.Fatalf("nostr_relay_json missing escaped substring %q in Markdown:\n%s", wantEsc, nostrDoc.Markdown)

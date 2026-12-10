@@ -16,6 +16,454 @@ exampleUrls:
   - "https://www.fdic.gov/resources/resolutions/bank-failures/"
   - "https://api.fdic.gov/banks/failures?limit=1"
 dsl: 2
+dslV2:
+  variants:
+    - when:
+        hasPath: data.1
+        urlContains: failures
+      extract:
+        guard:
+          rejectJsonError: true
+        source:
+          kind: json
+        emit:
+          titleTemplate: "FDIC Failed Bank List"
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total}"
+          sections:
+            - heading: Institutions
+              arrayPath: data
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: hasBank
+              collectLinkVars: [ webAddr ]
+              itemVars:
+                cert:
+                  paths: [ data.CERT, CERT ]
+                  sliceMax: 24
+                  trim: true
+                name:
+                  paths: [ data.NAME, NAME ]
+                  sliceMax: 240
+                  trim: true
+                hasBank:
+                  coalesceVars: [ cert, name ]
+                city:
+                  paths: [ data.CITY, CITY ]
+                  sliceMax: 80
+                  trim: true
+                state:
+                  paths: [ data.STALP, STALP ]
+                  sliceMax: 16
+                  trim: true
+                cityOrState:
+                  coalesceVars: [ city, state ]
+                cityStateBuilt:
+                  template: "{city}, {state}"
+                  whenVars: [ city, state ]
+                  fallbackVar: cityOrState
+                cityStateRaw:
+                  paths: [ data.CITYST, CITYST ]
+                  sliceMax: 100
+                  trim: true
+                cityState:
+                  coalesceVars: [ cityStateRaw, cityStateBuilt ]
+                bkClass:
+                  paths: [ data.BKCLASS, BKCLASS ]
+                  sliceMax: 24
+                  trim: true
+                failDate:
+                  paths: [ data.FAILDATE, FAILDATE ]
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                repDate:
+                  paths: [ data.REPDTE, REPDTE ]
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                classOrFail:
+                  coalesceVars: [ bkClass, failDate ]
+                assetStr:
+                  paths: [ data.ASSET, ASSET ]
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ","
+                depStr:
+                  paths: [ data.DEP, DEP ]
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ","
+                webHost:
+                  paths: [ data.WEBADDR, WEBADDR ]
+                  sliceMax: 240
+                  steps:
+                    - op: trim
+                    - op: trimPrefix
+                      prefix: "https://"
+                      ignoreCase: true
+                    - op: trimPrefix
+                      prefix: "http://"
+                      ignoreCase: true
+                webAddr:
+                  template: "https://{webHost}"
+                  whenVars: [ webHost ]
+                  steps:
+                    - op: resolveUrl
+              columns:
+                - header: CERT
+                  template: "{cert}"
+                - header: Institution
+                  template: "{name}"
+                - header: Location
+                  template: "{cityState}"
+                - header: Class / Fail Date
+                  template: "{classOrFail}"
+                - header: Assets ($000s)
+                  template: "{assetStr}"
+              recordFields:
+                source: fdic-bankfind
+                cert: "{cert}"
+                name: "{name}"
+                location: "{cityState}"
+                bankClass: "{bkClass}"
+                assetsThousands: "{assetStr}"
+                depositsThousands: "{depStr}"
+                failDate: "{failDate}"
+                reportDate: "{repDate}"
+                website: "{webAddr}"
+          pagination:
+            totalPath: meta.total
+            totalFromCollection: true
+            cursorMode: offset
+
+    - when:
+        hasPath: data.1
+      extract:
+        guard:
+          rejectJsonError: true
+        source:
+          kind: json
+        emit:
+          titleTemplate: "FDIC BankFind Institutions"
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total}"
+          sections:
+            - heading: Institutions
+              arrayPath: data
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: hasBank
+              collectLinkVars: [ webAddr ]
+              itemVars:
+                cert:
+                  paths: [ data.CERT, CERT ]
+                  sliceMax: 24
+                  trim: true
+                name:
+                  paths: [ data.NAME, NAME ]
+                  sliceMax: 240
+                  trim: true
+                hasBank:
+                  coalesceVars: [ cert, name ]
+                city:
+                  paths: [ data.CITY, CITY ]
+                  sliceMax: 80
+                  trim: true
+                state:
+                  paths: [ data.STALP, STALP ]
+                  sliceMax: 16
+                  trim: true
+                cityOrState:
+                  coalesceVars: [ city, state ]
+                cityStateBuilt:
+                  template: "{city}, {state}"
+                  whenVars: [ city, state ]
+                  fallbackVar: cityOrState
+                cityStateRaw:
+                  paths: [ data.CITYST, CITYST ]
+                  sliceMax: 100
+                  trim: true
+                cityState:
+                  coalesceVars: [ cityStateRaw, cityStateBuilt ]
+                bkClass:
+                  paths: [ data.BKCLASS, BKCLASS ]
+                  sliceMax: 24
+                  trim: true
+                failDate:
+                  paths: [ data.FAILDATE, FAILDATE ]
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                repDate:
+                  paths: [ data.REPDTE, REPDTE ]
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                classOrFail:
+                  coalesceVars: [ bkClass, failDate ]
+                assetStr:
+                  paths: [ data.ASSET, ASSET ]
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ","
+                depStr:
+                  paths: [ data.DEP, DEP ]
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ","
+                webHost:
+                  paths: [ data.WEBADDR, WEBADDR ]
+                  sliceMax: 240
+                  steps:
+                    - op: trim
+                    - op: trimPrefix
+                      prefix: "https://"
+                      ignoreCase: true
+                    - op: trimPrefix
+                      prefix: "http://"
+                      ignoreCase: true
+                webAddr:
+                  template: "https://{webHost}"
+                  whenVars: [ webHost ]
+                  steps:
+                    - op: resolveUrl
+              columns:
+                - header: CERT
+                  template: "{cert}"
+                - header: Institution
+                  template: "{name}"
+                - header: Location
+                  template: "{cityState}"
+                - header: Class / Fail Date
+                  template: "{classOrFail}"
+                - header: Assets ($000s)
+                  template: "{assetStr}"
+              recordFields:
+                source: fdic-bankfind
+                cert: "{cert}"
+                name: "{name}"
+                location: "{cityState}"
+                bankClass: "{bkClass}"
+                assetsThousands: "{assetStr}"
+                depositsThousands: "{depStr}"
+                failDate: "{failDate}"
+                reportDate: "{repDate}"
+                website: "{webAddr}"
+          pagination:
+            totalPath: meta.total
+            totalFromCollection: true
+            cursorMode: offset
+
+    - when:
+        nonEmptyArray: data
+      extract:
+        guard:
+          rejectJsonError: true
+        source:
+          kind: json
+        vars:
+          n0:
+            paths: [ data.0.data.NAME, data.0.NAME ]
+            sliceMax: 240
+            trim: true
+          c0:
+            paths: [ data.0.data.CERT, data.0.CERT ]
+            sliceMax: 24
+            trim: true
+          titleNameOnly:
+            template: "{n0} — FDIC BankFind"
+            whenVars: [ n0 ]
+          titleSingle:
+            template: "{n0} (CERT #{c0}) — FDIC BankFind"
+            whenVars: [ n0, c0 ]
+            fallbackVar: titleNameOnly
+        emit:
+          titleTemplate: "{titleSingle}"
+          titleWhenVar: titleSingle
+          titleFallbackTemplate: "FDIC BankFind Institutions"
+          bullets:
+            - label: Returned
+              template: "{_returned} of {_total}"
+          sections:
+            - heading: Institutions
+              arrayPath: data
+              limit: 25
+              failIfEmptyRows: true
+              requireItemVar: hasBank
+              collectLinkVars: [ webAddr ]
+              itemVars:
+                cert:
+                  paths: [ data.CERT, CERT ]
+                  sliceMax: 24
+                  trim: true
+                name:
+                  paths: [ data.NAME, NAME ]
+                  sliceMax: 240
+                  trim: true
+                hasBank:
+                  coalesceVars: [ cert, name ]
+                city:
+                  paths: [ data.CITY, CITY ]
+                  sliceMax: 80
+                  trim: true
+                state:
+                  paths: [ data.STALP, STALP ]
+                  sliceMax: 16
+                  trim: true
+                cityOrState:
+                  coalesceVars: [ city, state ]
+                cityStateBuilt:
+                  template: "{city}, {state}"
+                  whenVars: [ city, state ]
+                  fallbackVar: cityOrState
+                cityStateRaw:
+                  paths: [ data.CITYST, CITYST ]
+                  sliceMax: 100
+                  trim: true
+                cityState:
+                  coalesceVars: [ cityStateRaw, cityStateBuilt ]
+                bkClass:
+                  paths: [ data.BKCLASS, BKCLASS ]
+                  sliceMax: 24
+                  trim: true
+                failDate:
+                  paths: [ data.FAILDATE, FAILDATE ]
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                repDate:
+                  paths: [ data.REPDTE, REPDTE ]
+                  steps:
+                    - op: formatDate
+                      date:
+                        output: isoDateKeepTime
+                classOrFail:
+                  coalesceVars: [ bkClass, failDate ]
+                assetStr:
+                  paths: [ data.ASSET, ASSET ]
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ","
+                depStr:
+                  paths: [ data.DEP, DEP ]
+                  steps:
+                    - op: formatNumber
+                      number:
+                        decimals: 0
+                        thousandsSep: ","
+                webHost:
+                  paths: [ data.WEBADDR, WEBADDR ]
+                  sliceMax: 240
+                  steps:
+                    - op: trim
+                    - op: trimPrefix
+                      prefix: "https://"
+                      ignoreCase: true
+                    - op: trimPrefix
+                      prefix: "http://"
+                      ignoreCase: true
+                webAddr:
+                  template: "https://{webHost}"
+                  whenVars: [ webHost ]
+                  steps:
+                    - op: resolveUrl
+              columns:
+                - header: CERT
+                  template: "{cert}"
+                - header: Institution
+                  template: "{name}"
+                - header: Location
+                  template: "{cityState}"
+                - header: Class / Fail Date
+                  template: "{classOrFail}"
+                - header: Assets ($000s)
+                  template: "{assetStr}"
+              recordFields:
+                source: fdic-bankfind
+                cert: "{cert}"
+                name: "{name}"
+                location: "{cityState}"
+                bankClass: "{bkClass}"
+                assetsThousands: "{assetStr}"
+                depositsThousands: "{depStr}"
+                failDate: "{failDate}"
+                reportDate: "{repDate}"
+                website: "{webAddr}"
+          pagination:
+            totalPath: meta.total
+            totalFromCollection: true
+            cursorMode: offset
+
+    - when:
+        hasPath: id
+      extract:
+        guard:
+          rejectJsonError: true
+          requireFields: [ id, title ]
+        source:
+          kind: json
+        vars:
+          id:
+            paths: [ id ]
+            sliceMax: 120
+            trim: true
+          title:
+            paths: [ title ]
+            sliceMax: 256
+            trim: true
+          summary:
+            paths: [ summary ]
+            sliceMax: 1000
+            trim: true
+          desc:
+            paths: [ summary ]
+            sliceMax: 280
+            trim: true
+          updatedAt:
+            paths: [ updatedAt ]
+            steps:
+              - op: formatDate
+                date:
+                  output: isoDateKeepTime
+        emit:
+          titleTemplate: "{title}"
+          descriptionVar: desc
+          publishedTimeVar: updatedAt
+          linksVars: [ requestUrl ]
+          bullets:
+            - label: Record ID
+              template: "`{id}`"
+            - label: Updated
+              template: "{updatedAt}"
+              whenVar: updatedAt
+          bodyVar: summary
+          recordFields:
+            source: fdic-bankfind
+            id: "{id}"
+            title: "{title}"
+            summary: "{summary}"
+            updatedAt: "{updatedAt}"
+            url: "{requestUrl}"
+          pagination:
+            defaultTotal: 1
 
 routes:
   - match:
@@ -28,454 +476,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      variants:
-        - when:
-            hasPath: data.1
-            urlContains: failures
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            emit:
-              titleTemplate: "FDIC Failed Bank List"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
-              sections:
-                - heading: Institutions
-                  arrayPath: data
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasBank
-                  collectLinkVars: [ webAddr ]
-                  itemVars:
-                    cert:
-                      paths: [ data.CERT, CERT ]
-                      sliceMax: 24
-                      trim: true
-                    name:
-                      paths: [ data.NAME, NAME ]
-                      sliceMax: 240
-                      trim: true
-                    hasBank:
-                      coalesceVars: [ cert, name ]
-                    city:
-                      paths: [ data.CITY, CITY ]
-                      sliceMax: 80
-                      trim: true
-                    state:
-                      paths: [ data.STALP, STALP ]
-                      sliceMax: 16
-                      trim: true
-                    cityOrState:
-                      coalesceVars: [ city, state ]
-                    cityStateBuilt:
-                      template: "{city}, {state}"
-                      whenVars: [ city, state ]
-                      fallbackVar: cityOrState
-                    cityStateRaw:
-                      paths: [ data.CITYST, CITYST ]
-                      sliceMax: 100
-                      trim: true
-                    cityState:
-                      coalesceVars: [ cityStateRaw, cityStateBuilt ]
-                    bkClass:
-                      paths: [ data.BKCLASS, BKCLASS ]
-                      sliceMax: 24
-                      trim: true
-                    failDate:
-                      paths: [ data.FAILDATE, FAILDATE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    repDate:
-                      paths: [ data.REPDTE, REPDTE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    classOrFail:
-                      coalesceVars: [ bkClass, failDate ]
-                    assetStr:
-                      paths: [ data.ASSET, ASSET ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    depStr:
-                      paths: [ data.DEP, DEP ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    webHost:
-                      paths: [ data.WEBADDR, WEBADDR ]
-                      sliceMax: 240
-                      steps:
-                        - op: trim
-                        - op: trimPrefix
-                          prefix: "https://"
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: "http://"
-                          ignoreCase: true
-                    webAddr:
-                      template: "https://{webHost}"
-                      whenVars: [ webHost ]
-                      steps:
-                        - op: resolveUrl
-                  columns:
-                    - header: CERT
-                      template: "{cert}"
-                    - header: Institution
-                      template: "{name}"
-                    - header: Location
-                      template: "{cityState}"
-                    - header: Class / Fail Date
-                      template: "{classOrFail}"
-                    - header: Assets ($000s)
-                      template: "{assetStr}"
-                  recordFields:
-                    source: fdic-bankfind
-                    cert: "{cert}"
-                    name: "{name}"
-                    location: "{cityState}"
-                    bankClass: "{bkClass}"
-                    assetsThousands: "{assetStr}"
-                    depositsThousands: "{depStr}"
-                    failDate: "{failDate}"
-                    reportDate: "{repDate}"
-                    website: "{webAddr}"
-              pagination:
-                totalPath: meta.total
-                totalFromCollection: true
-                cursorMode: offset
-
-        - when:
-            hasPath: data.1
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            emit:
-              titleTemplate: "FDIC BankFind Institutions"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
-              sections:
-                - heading: Institutions
-                  arrayPath: data
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasBank
-                  collectLinkVars: [ webAddr ]
-                  itemVars:
-                    cert:
-                      paths: [ data.CERT, CERT ]
-                      sliceMax: 24
-                      trim: true
-                    name:
-                      paths: [ data.NAME, NAME ]
-                      sliceMax: 240
-                      trim: true
-                    hasBank:
-                      coalesceVars: [ cert, name ]
-                    city:
-                      paths: [ data.CITY, CITY ]
-                      sliceMax: 80
-                      trim: true
-                    state:
-                      paths: [ data.STALP, STALP ]
-                      sliceMax: 16
-                      trim: true
-                    cityOrState:
-                      coalesceVars: [ city, state ]
-                    cityStateBuilt:
-                      template: "{city}, {state}"
-                      whenVars: [ city, state ]
-                      fallbackVar: cityOrState
-                    cityStateRaw:
-                      paths: [ data.CITYST, CITYST ]
-                      sliceMax: 100
-                      trim: true
-                    cityState:
-                      coalesceVars: [ cityStateRaw, cityStateBuilt ]
-                    bkClass:
-                      paths: [ data.BKCLASS, BKCLASS ]
-                      sliceMax: 24
-                      trim: true
-                    failDate:
-                      paths: [ data.FAILDATE, FAILDATE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    repDate:
-                      paths: [ data.REPDTE, REPDTE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    classOrFail:
-                      coalesceVars: [ bkClass, failDate ]
-                    assetStr:
-                      paths: [ data.ASSET, ASSET ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    depStr:
-                      paths: [ data.DEP, DEP ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    webHost:
-                      paths: [ data.WEBADDR, WEBADDR ]
-                      sliceMax: 240
-                      steps:
-                        - op: trim
-                        - op: trimPrefix
-                          prefix: "https://"
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: "http://"
-                          ignoreCase: true
-                    webAddr:
-                      template: "https://{webHost}"
-                      whenVars: [ webHost ]
-                      steps:
-                        - op: resolveUrl
-                  columns:
-                    - header: CERT
-                      template: "{cert}"
-                    - header: Institution
-                      template: "{name}"
-                    - header: Location
-                      template: "{cityState}"
-                    - header: Class / Fail Date
-                      template: "{classOrFail}"
-                    - header: Assets ($000s)
-                      template: "{assetStr}"
-                  recordFields:
-                    source: fdic-bankfind
-                    cert: "{cert}"
-                    name: "{name}"
-                    location: "{cityState}"
-                    bankClass: "{bkClass}"
-                    assetsThousands: "{assetStr}"
-                    depositsThousands: "{depStr}"
-                    failDate: "{failDate}"
-                    reportDate: "{repDate}"
-                    website: "{webAddr}"
-              pagination:
-                totalPath: meta.total
-                totalFromCollection: true
-                cursorMode: offset
-
-        - when:
-            nonEmptyArray: data
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            vars:
-              n0:
-                paths: [ data.0.data.NAME, data.0.NAME ]
-                sliceMax: 240
-                trim: true
-              c0:
-                paths: [ data.0.data.CERT, data.0.CERT ]
-                sliceMax: 24
-                trim: true
-              titleNameOnly:
-                template: "{n0} \u2014 FDIC BankFind"
-                whenVars: [ n0 ]
-              titleSingle:
-                template: "{n0} (CERT #{c0}) \u2014 FDIC BankFind"
-                whenVars: [ n0, c0 ]
-                fallbackVar: titleNameOnly
-            emit:
-              titleTemplate: "{titleSingle}"
-              titleWhenVar: titleSingle
-              titleFallbackTemplate: "FDIC BankFind Institutions"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
-              sections:
-                - heading: Institutions
-                  arrayPath: data
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasBank
-                  collectLinkVars: [ webAddr ]
-                  itemVars:
-                    cert:
-                      paths: [ data.CERT, CERT ]
-                      sliceMax: 24
-                      trim: true
-                    name:
-                      paths: [ data.NAME, NAME ]
-                      sliceMax: 240
-                      trim: true
-                    hasBank:
-                      coalesceVars: [ cert, name ]
-                    city:
-                      paths: [ data.CITY, CITY ]
-                      sliceMax: 80
-                      trim: true
-                    state:
-                      paths: [ data.STALP, STALP ]
-                      sliceMax: 16
-                      trim: true
-                    cityOrState:
-                      coalesceVars: [ city, state ]
-                    cityStateBuilt:
-                      template: "{city}, {state}"
-                      whenVars: [ city, state ]
-                      fallbackVar: cityOrState
-                    cityStateRaw:
-                      paths: [ data.CITYST, CITYST ]
-                      sliceMax: 100
-                      trim: true
-                    cityState:
-                      coalesceVars: [ cityStateRaw, cityStateBuilt ]
-                    bkClass:
-                      paths: [ data.BKCLASS, BKCLASS ]
-                      sliceMax: 24
-                      trim: true
-                    failDate:
-                      paths: [ data.FAILDATE, FAILDATE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    repDate:
-                      paths: [ data.REPDTE, REPDTE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    classOrFail:
-                      coalesceVars: [ bkClass, failDate ]
-                    assetStr:
-                      paths: [ data.ASSET, ASSET ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    depStr:
-                      paths: [ data.DEP, DEP ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    webHost:
-                      paths: [ data.WEBADDR, WEBADDR ]
-                      sliceMax: 240
-                      steps:
-                        - op: trim
-                        - op: trimPrefix
-                          prefix: "https://"
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: "http://"
-                          ignoreCase: true
-                    webAddr:
-                      template: "https://{webHost}"
-                      whenVars: [ webHost ]
-                      steps:
-                        - op: resolveUrl
-                  columns:
-                    - header: CERT
-                      template: "{cert}"
-                    - header: Institution
-                      template: "{name}"
-                    - header: Location
-                      template: "{cityState}"
-                    - header: Class / Fail Date
-                      template: "{classOrFail}"
-                    - header: Assets ($000s)
-                      template: "{assetStr}"
-                  recordFields:
-                    source: fdic-bankfind
-                    cert: "{cert}"
-                    name: "{name}"
-                    location: "{cityState}"
-                    bankClass: "{bkClass}"
-                    assetsThousands: "{assetStr}"
-                    depositsThousands: "{depStr}"
-                    failDate: "{failDate}"
-                    reportDate: "{repDate}"
-                    website: "{webAddr}"
-              pagination:
-                totalPath: meta.total
-                totalFromCollection: true
-                cursorMode: offset
-
-        - when:
-            hasPath: id
-          extract:
-            guard:
-              rejectJsonError: true
-              requireFields: [ id, title ]
-            source:
-              kind: json
-            vars:
-              id:
-                paths: [ id ]
-                sliceMax: 120
-                trim: true
-              title:
-                paths: [ title ]
-                sliceMax: 256
-                trim: true
-              summary:
-                paths: [ summary ]
-                sliceMax: 1000
-                trim: true
-              desc:
-                paths: [ summary ]
-                sliceMax: 280
-                trim: true
-              updatedAt:
-                paths: [ updatedAt ]
-                steps:
-                  - op: formatDate
-                    date:
-                      output: isoDateKeepTime
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: desc
-              publishedTimeVar: updatedAt
-              linksVars: [ requestUrl ]
-              bullets:
-                - label: Record ID
-                  template: "`{id}`"
-                - label: Updated
-                  template: "{updatedAt}"
-                  whenVar: updatedAt
-              bodyVar: summary
-              recordFields:
-                source: fdic-bankfind
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
   - match:
       hosts:
@@ -493,454 +493,6 @@ routes:
       accept: application/json
       auth_mode: pub
       maxBytes: 2097152
-    dslV2:
-      variants:
-        - when:
-            hasPath: data.1
-            urlContains: failures
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            emit:
-              titleTemplate: "FDIC Failed Bank List"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
-              sections:
-                - heading: Institutions
-                  arrayPath: data
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasBank
-                  collectLinkVars: [ webAddr ]
-                  itemVars:
-                    cert:
-                      paths: [ data.CERT, CERT ]
-                      sliceMax: 24
-                      trim: true
-                    name:
-                      paths: [ data.NAME, NAME ]
-                      sliceMax: 240
-                      trim: true
-                    hasBank:
-                      coalesceVars: [ cert, name ]
-                    city:
-                      paths: [ data.CITY, CITY ]
-                      sliceMax: 80
-                      trim: true
-                    state:
-                      paths: [ data.STALP, STALP ]
-                      sliceMax: 16
-                      trim: true
-                    cityOrState:
-                      coalesceVars: [ city, state ]
-                    cityStateBuilt:
-                      template: "{city}, {state}"
-                      whenVars: [ city, state ]
-                      fallbackVar: cityOrState
-                    cityStateRaw:
-                      paths: [ data.CITYST, CITYST ]
-                      sliceMax: 100
-                      trim: true
-                    cityState:
-                      coalesceVars: [ cityStateRaw, cityStateBuilt ]
-                    bkClass:
-                      paths: [ data.BKCLASS, BKCLASS ]
-                      sliceMax: 24
-                      trim: true
-                    failDate:
-                      paths: [ data.FAILDATE, FAILDATE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    repDate:
-                      paths: [ data.REPDTE, REPDTE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    classOrFail:
-                      coalesceVars: [ bkClass, failDate ]
-                    assetStr:
-                      paths: [ data.ASSET, ASSET ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    depStr:
-                      paths: [ data.DEP, DEP ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    webHost:
-                      paths: [ data.WEBADDR, WEBADDR ]
-                      sliceMax: 240
-                      steps:
-                        - op: trim
-                        - op: trimPrefix
-                          prefix: "https://"
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: "http://"
-                          ignoreCase: true
-                    webAddr:
-                      template: "https://{webHost}"
-                      whenVars: [ webHost ]
-                      steps:
-                        - op: resolveUrl
-                  columns:
-                    - header: CERT
-                      template: "{cert}"
-                    - header: Institution
-                      template: "{name}"
-                    - header: Location
-                      template: "{cityState}"
-                    - header: Class / Fail Date
-                      template: "{classOrFail}"
-                    - header: Assets ($000s)
-                      template: "{assetStr}"
-                  recordFields:
-                    source: fdic-bankfind
-                    cert: "{cert}"
-                    name: "{name}"
-                    location: "{cityState}"
-                    bankClass: "{bkClass}"
-                    assetsThousands: "{assetStr}"
-                    depositsThousands: "{depStr}"
-                    failDate: "{failDate}"
-                    reportDate: "{repDate}"
-                    website: "{webAddr}"
-              pagination:
-                totalPath: meta.total
-                totalFromCollection: true
-                cursorMode: offset
-
-        - when:
-            hasPath: data.1
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            emit:
-              titleTemplate: "FDIC BankFind Institutions"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
-              sections:
-                - heading: Institutions
-                  arrayPath: data
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasBank
-                  collectLinkVars: [ webAddr ]
-                  itemVars:
-                    cert:
-                      paths: [ data.CERT, CERT ]
-                      sliceMax: 24
-                      trim: true
-                    name:
-                      paths: [ data.NAME, NAME ]
-                      sliceMax: 240
-                      trim: true
-                    hasBank:
-                      coalesceVars: [ cert, name ]
-                    city:
-                      paths: [ data.CITY, CITY ]
-                      sliceMax: 80
-                      trim: true
-                    state:
-                      paths: [ data.STALP, STALP ]
-                      sliceMax: 16
-                      trim: true
-                    cityOrState:
-                      coalesceVars: [ city, state ]
-                    cityStateBuilt:
-                      template: "{city}, {state}"
-                      whenVars: [ city, state ]
-                      fallbackVar: cityOrState
-                    cityStateRaw:
-                      paths: [ data.CITYST, CITYST ]
-                      sliceMax: 100
-                      trim: true
-                    cityState:
-                      coalesceVars: [ cityStateRaw, cityStateBuilt ]
-                    bkClass:
-                      paths: [ data.BKCLASS, BKCLASS ]
-                      sliceMax: 24
-                      trim: true
-                    failDate:
-                      paths: [ data.FAILDATE, FAILDATE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    repDate:
-                      paths: [ data.REPDTE, REPDTE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    classOrFail:
-                      coalesceVars: [ bkClass, failDate ]
-                    assetStr:
-                      paths: [ data.ASSET, ASSET ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    depStr:
-                      paths: [ data.DEP, DEP ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    webHost:
-                      paths: [ data.WEBADDR, WEBADDR ]
-                      sliceMax: 240
-                      steps:
-                        - op: trim
-                        - op: trimPrefix
-                          prefix: "https://"
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: "http://"
-                          ignoreCase: true
-                    webAddr:
-                      template: "https://{webHost}"
-                      whenVars: [ webHost ]
-                      steps:
-                        - op: resolveUrl
-                  columns:
-                    - header: CERT
-                      template: "{cert}"
-                    - header: Institution
-                      template: "{name}"
-                    - header: Location
-                      template: "{cityState}"
-                    - header: Class / Fail Date
-                      template: "{classOrFail}"
-                    - header: Assets ($000s)
-                      template: "{assetStr}"
-                  recordFields:
-                    source: fdic-bankfind
-                    cert: "{cert}"
-                    name: "{name}"
-                    location: "{cityState}"
-                    bankClass: "{bkClass}"
-                    assetsThousands: "{assetStr}"
-                    depositsThousands: "{depStr}"
-                    failDate: "{failDate}"
-                    reportDate: "{repDate}"
-                    website: "{webAddr}"
-              pagination:
-                totalPath: meta.total
-                totalFromCollection: true
-                cursorMode: offset
-
-        - when:
-            nonEmptyArray: data
-          extract:
-            guard:
-              rejectJsonError: true
-            source:
-              kind: json
-            vars:
-              n0:
-                paths: [ data.0.data.NAME, data.0.NAME ]
-                sliceMax: 240
-                trim: true
-              c0:
-                paths: [ data.0.data.CERT, data.0.CERT ]
-                sliceMax: 24
-                trim: true
-              titleNameOnly:
-                template: "{n0} \u2014 FDIC BankFind"
-                whenVars: [ n0 ]
-              titleSingle:
-                template: "{n0} (CERT #{c0}) \u2014 FDIC BankFind"
-                whenVars: [ n0, c0 ]
-                fallbackVar: titleNameOnly
-            emit:
-              titleTemplate: "{titleSingle}"
-              titleWhenVar: titleSingle
-              titleFallbackTemplate: "FDIC BankFind Institutions"
-              bullets:
-                - label: Returned
-                  template: "{_returned} of {_total}"
-              sections:
-                - heading: Institutions
-                  arrayPath: data
-                  limit: 25
-                  failIfEmptyRows: true
-                  requireItemVar: hasBank
-                  collectLinkVars: [ webAddr ]
-                  itemVars:
-                    cert:
-                      paths: [ data.CERT, CERT ]
-                      sliceMax: 24
-                      trim: true
-                    name:
-                      paths: [ data.NAME, NAME ]
-                      sliceMax: 240
-                      trim: true
-                    hasBank:
-                      coalesceVars: [ cert, name ]
-                    city:
-                      paths: [ data.CITY, CITY ]
-                      sliceMax: 80
-                      trim: true
-                    state:
-                      paths: [ data.STALP, STALP ]
-                      sliceMax: 16
-                      trim: true
-                    cityOrState:
-                      coalesceVars: [ city, state ]
-                    cityStateBuilt:
-                      template: "{city}, {state}"
-                      whenVars: [ city, state ]
-                      fallbackVar: cityOrState
-                    cityStateRaw:
-                      paths: [ data.CITYST, CITYST ]
-                      sliceMax: 100
-                      trim: true
-                    cityState:
-                      coalesceVars: [ cityStateRaw, cityStateBuilt ]
-                    bkClass:
-                      paths: [ data.BKCLASS, BKCLASS ]
-                      sliceMax: 24
-                      trim: true
-                    failDate:
-                      paths: [ data.FAILDATE, FAILDATE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    repDate:
-                      paths: [ data.REPDTE, REPDTE ]
-                      steps:
-                        - op: formatDate
-                          date:
-                            output: isoDateKeepTime
-                    classOrFail:
-                      coalesceVars: [ bkClass, failDate ]
-                    assetStr:
-                      paths: [ data.ASSET, ASSET ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    depStr:
-                      paths: [ data.DEP, DEP ]
-                      steps:
-                        - op: formatNumber
-                          number:
-                            decimals: 0
-                            thousandsSep: ","
-                    webHost:
-                      paths: [ data.WEBADDR, WEBADDR ]
-                      sliceMax: 240
-                      steps:
-                        - op: trim
-                        - op: trimPrefix
-                          prefix: "https://"
-                          ignoreCase: true
-                        - op: trimPrefix
-                          prefix: "http://"
-                          ignoreCase: true
-                    webAddr:
-                      template: "https://{webHost}"
-                      whenVars: [ webHost ]
-                      steps:
-                        - op: resolveUrl
-                  columns:
-                    - header: CERT
-                      template: "{cert}"
-                    - header: Institution
-                      template: "{name}"
-                    - header: Location
-                      template: "{cityState}"
-                    - header: Class / Fail Date
-                      template: "{classOrFail}"
-                    - header: Assets ($000s)
-                      template: "{assetStr}"
-                  recordFields:
-                    source: fdic-bankfind
-                    cert: "{cert}"
-                    name: "{name}"
-                    location: "{cityState}"
-                    bankClass: "{bkClass}"
-                    assetsThousands: "{assetStr}"
-                    depositsThousands: "{depStr}"
-                    failDate: "{failDate}"
-                    reportDate: "{repDate}"
-                    website: "{webAddr}"
-              pagination:
-                totalPath: meta.total
-                totalFromCollection: true
-                cursorMode: offset
-
-        - when:
-            hasPath: id
-          extract:
-            guard:
-              rejectJsonError: true
-              requireFields: [ id, title ]
-            source:
-              kind: json
-            vars:
-              id:
-                paths: [ id ]
-                sliceMax: 120
-                trim: true
-              title:
-                paths: [ title ]
-                sliceMax: 256
-                trim: true
-              summary:
-                paths: [ summary ]
-                sliceMax: 1000
-                trim: true
-              desc:
-                paths: [ summary ]
-                sliceMax: 280
-                trim: true
-              updatedAt:
-                paths: [ updatedAt ]
-                steps:
-                  - op: formatDate
-                    date:
-                      output: isoDateKeepTime
-            emit:
-              titleTemplate: "{title}"
-              descriptionVar: desc
-              publishedTimeVar: updatedAt
-              linksVars: [ requestUrl ]
-              bullets:
-                - label: Record ID
-                  template: "`{id}`"
-                - label: Updated
-                  template: "{updatedAt}"
-                  whenVar: updatedAt
-              bodyVar: summary
-              recordFields:
-                source: fdic-bankfind
-                id: "{id}"
-                title: "{title}"
-                summary: "{summary}"
-                updatedAt: "{updatedAt}"
-                url: "{requestUrl}"
-              pagination:
-                defaultTotal: 1
 
   - match:
       hosts:
@@ -1097,10 +649,10 @@ routes:
                 sliceMax: 24
                 trim: true
               titleNameOnly:
-                template: "{n0} \u2014 FDIC BankFind"
+                template: "{n0} — FDIC BankFind"
                 whenVars: [ n0 ]
               titleSingle:
-                template: "{n0} (CERT #{c0}) \u2014 FDIC BankFind"
+                template: "{n0} (CERT #{c0}) — FDIC BankFind"
                 whenVars: [ n0, c0 ]
                 fallbackVar: titleNameOnly
             emit:

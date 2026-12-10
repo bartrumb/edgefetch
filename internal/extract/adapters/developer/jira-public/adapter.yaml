@@ -28,8 +28,159 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/jira_public_json
-    justification: "Walks recursive Jira v3 Atlassian Document Format (ADF) trees and preserves universal-host issue URLs."
+    # Was legacy/jira_public_json (DSL v2 batch 37): flattens Jira v2 plain-text and v3 ADF rich-text trees via op: treeText.
+    dslV2:
+      source: { kind: json }
+      guard:
+        rejectJsonError: true
+        rejectWhen:
+          - { field: error, op: matches, value: '\S', fieldTypes: [ string ] }
+          - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
+          - { field: errors, op: matches, value: '\S', fieldTypes: [ string ] }
+          - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorMessages, op: matches, value: '\S', fieldTypes: [ string ] }
+          - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: error_message, op: matches, value: '\S', fieldTypes: [ string ] }
+          - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorMessage, op: matches, value: '\S', fieldTypes: [ string ] }
+          - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorCode, op: matches, value: '\S', fieldTypes: [ string ] }
+          - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: errorCode, op: notEquals, value: "0", fieldTypes: [ number ] }
+          - { field: fault, op: matches, value: '\S', fieldTypes: [ string ] }
+          - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: exception, op: matches, value: '\S', fieldTypes: [ string ] }
+          - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
+          - { field: type, op: equals, value: error, ignoreCase: true }
+          - { field: status, op: matches, value: '^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$', fieldTypes: [ string ] }
+          - { field: code, op: matches, value: '^(?i)\s*(?:not_found|unauthorized|rest_)', fieldTypes: [ string ] }
+          - all:
+              - { field: ".", op: lenLte, num: 4 }
+              - any:
+                  - { field: message, op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)', fieldTypes: [ string, number, bool ] }
+                  - { field: detail, op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)', fieldTypes: [ string, number, bool ] }
+        requireWhen:
+          - { field: fields, op: lenGte, num: 1, fieldTypes: [ object ] }
+        requireVars: [ key, summary ]
+      collections:
+        rawComments:
+          arrayPath: fields.comment.comments
+          limit: 10
+      vars:
+        key:
+          paths: [ key ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 64 } ]
+        summary:
+          paths: [ fields.summary ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 240 } ]
+        issueType:
+          paths: [ fields.issuetype.name ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 64 } ]
+        status:
+          paths: [ fields.status.name ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 64 } ]
+        priority:
+          paths: [ fields.priority.name ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 64 } ]
+        resolution:
+          paths: [ fields.resolution.name ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 64 } ]
+        projName:
+          paths: [ fields.project.name ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 120 } ]
+        projKey:
+          paths: [ fields.project.key ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 48 } ]
+        project:
+          coalesceVars: [ projName, projKey ]
+        reporter:
+          paths: [ fields.reporter.displayName ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 120 } ]
+        assignee:
+          paths: [ fields.assignee.displayName ]
+          pathTypes: [ string, number, bool ]
+          steps: [ { op: plainField, maxChars: 120 } ]
+        created:
+          paths: [ fields.created ]
+          pathTypes: [ string ]
+          steps: [ { op: regex, mode: capture, pattern: '^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))', group: 1 } ]
+        updated:
+          paths: [ fields.updated ]
+          pathTypes: [ string ]
+          steps: [ { op: regex, mode: capture, pattern: '^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))', group: 1 } ]
+        desc:
+          paths: [ fields.description ]
+          steps:
+            - { op: treeText }
+            - { op: plainField, maxChars: 2500 }
+        descShort:
+          coalesceVars: [ desc ]
+          sliceMax: 260
+        statusWithRes:
+          template: "{status} ({resolution})"
+          whenVars: [ status, resolution ]
+        statusDisplay:
+          coalesceVars: [ statusWithRes, status ]
+        selfLink:
+          template: "{requestUrl}"
+          steps: [ { op: resolveUrl } ]
+      emit:
+        titleTemplate: "[{key}] {summary}"
+        descriptionVar: descShort
+        authorVar: reporter
+        publishedTimeVar: updated
+        bullets:
+          - { label: Issue Key, template: "`{key}`" }
+          - { label: Project, template: "{project}", whenVar: project }
+          - { label: Type, template: "{issueType}", whenVar: issueType }
+          - { label: Status, template: "{statusDisplay}", whenVar: status }
+          - { label: Priority, template: "{priority}", whenVar: priority }
+          - { label: Reporter, template: "{reporter}", whenVar: reporter }
+          - { label: Assignee, template: "{assignee}", whenVar: assignee }
+          - { label: Created, template: "{created}", whenVar: created }
+          - { label: Updated, template: "{updated}", whenVar: updated }
+        sections:
+          - { heading: Description, textVar: desc, whenVar: desc }
+          - heading: Comments
+            arrayPath: rawComments
+            limit: 10
+            requireItemVar: cBody
+            itemVars:
+              cDate:
+                paths: [ created ]
+                pathTypes: [ string ]
+                steps: [ { op: regex, mode: capture, pattern: '^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))', group: 1 } ]
+              cAuth:
+                paths: [ author.displayName ]
+                pathTypes: [ string, number, bool ]
+                steps: [ { op: plainField, maxChars: 80 } ]
+              cBody:
+                paths: [ body ]
+                steps:
+                  - { op: treeText }
+                  - { op: plainField, maxChars: 220 }
+            columns:
+              - { header: Date, template: "{cDate}" }
+              - { header: Author, template: "{cAuth}" }
+              - { header: Comment, template: "{cBody}" }
+        linksVars: [ selfLink ]
+        keepEmptyRecordFields: true
+        recordFields:
+          key: "{key}"
+          summary: "{summary}"
+          type: "{issueType}"
+          status: "{status}"
+          project: "{project}"
 
 htmlRoutes:
   - id: jira-public

@@ -1,0 +1,488 @@
+[
+  {
+    "name": "valid unnest includeParent two stages",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "nodes": {
+          "arrayPath": "children",
+          "unnest": [
+            { "childPath": "children", "includeParent": true },
+            { "childPath": "children", "includeParent": true }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid unnest keepParent with includeParent",
+    "valid": false,
+    "error": "keepParent and includeParent are mutually exclusive",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "nodes": {
+          "arrayPath": "children",
+          "unnest": [
+            { "childPath": "children", "keepParent": true, "includeParent": true }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "valid collection keepLast with limit",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "obs": { "arrayPath": "rows", "limit": 25, "keepLast": true }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid collection keepLast without limit",
+    "valid": false,
+    "error": "collections.obs.keepLast requires limit > 0",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "obs": { "arrayPath": "rows", "keepLast": true }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "valid recordTypes map object and array entries",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "sections": [
+          {
+            "arrayPath": "items",
+            "columns": [{ "header": "A", "template": "x" }],
+            "recordTypes": {
+              "values": {
+                "type": "map",
+                "path": "values",
+                "maxItems": 8,
+                "valuePaths": ["", "label", "name"],
+                "steps": [{ "op": "plainField", "maxChars": 160 }]
+              },
+              "extendedData": {
+                "type": "map",
+                "paths": ["extendeddata.data", "extendeddata.schemadata.simpledata"],
+                "mergePaths": true,
+                "keyField": "@name",
+                "valuePaths": ["value", "#text"],
+                "excludeKeys": ["gx_media_links"],
+                "maxItems": 24
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes map missing path",
+    "valid": false,
+    "error": "type map needs a path",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "values": { "type": "map" }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes map maxItems over cap",
+    "valid": false,
+    "error": "maxItems must be 0..64",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "values": { "type": "map", "path": "values", "maxItems": 65 }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes map mergePaths without paths",
+    "valid": false,
+    "error": "mergePaths requires paths",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "values": { "type": "map", "path": "values", "mergePaths": true }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes map fields disallowed",
+    "valid": false,
+    "error": "fields is only allowed with type objects",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "values": {
+            "type": "map",
+            "path": "values",
+            "fields": { "a": { "path": "x" } }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes keyField on string",
+    "valid": false,
+    "error": "keyField, valuePaths, excludeKeys, mergePaths and inline are only allowed with type map",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "values": { "type": "string", "path": "values", "keyField": "name" }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes excludeKeys too many",
+    "valid": false,
+    "error": "excludeKeys has 9 entries (max 8)",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "values": {
+            "type": "map",
+            "path": "values",
+            "excludeKeys": ["a", "b", "c", "d", "e", "f", "g", "h", "i"]
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "valid treeText step defaults and custom keys",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "desc": {
+          "paths": ["fields.description"],
+          "steps": [
+            { "op": "treeText", "textKey": "text", "childrenKey": "content", "sep": " ", "maxDepth": 8 },
+            { "op": "plainField", "maxChars": 2500 }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "{desc}" }
+    }
+  },
+  {
+    "name": "invalid treeText maxDepth over cap",
+    "valid": false,
+    "error": "treeText.maxDepth must be 0..12",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "desc": {
+          "paths": ["fields.description"],
+          "steps": [{ "op": "treeText", "maxDepth": 13 }]
+        }
+      },
+      "emit": { "titleTemplate": "{desc}" }
+    }
+  },
+  {
+    "name": "invalid treeText blank textKey",
+    "valid": false,
+    "error": "treeText.textKey must be 1..64 bytes when set",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "desc": {
+          "paths": ["fields.description"],
+          "steps": [{ "op": "treeText", "textKey": "   " }]
+        }
+      },
+      "emit": { "titleTemplate": "{desc}" }
+    }
+  },
+  {
+    "name": "invalid textKey on non-treeText step",
+    "valid": false,
+    "error": "trim: textKey and childrenKey are only valid on treeText",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "desc": {
+          "paths": ["fields.description"],
+          "steps": [{ "op": "trim", "textKey": "text" }]
+        }
+      },
+      "emit": { "titleTemplate": "{desc}" }
+    }
+  },
+  {
+    "name": "valid xml tree select ancestorFields",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "xml",
+        "xml": {
+          "mode": "tree",
+          "tree": {
+            "foldCase": true,
+            "alwaysArray": ["data", "simpledata"],
+            "select": {
+              "placemarks": {
+                "tags": ["placemark"],
+                "maxItems": 500,
+                "ancestorFields": {
+                  "folder": { "tag": "folder", "field": "name" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "emit": { "titleTemplate": "KML" }
+    }
+  },
+  {
+    "name": "invalid xml tree select ancestorFields too many",
+    "valid": false,
+    "error": "source.xml.tree.select.placemarks.ancestorFields: at most 4 fields",
+    "spec": {
+      "source": {
+        "kind": "xml",
+        "xml": {
+          "mode": "tree",
+          "tree": {
+            "select": {
+              "placemarks": {
+                "tags": ["placemark"],
+                "ancestorFields": {
+                  "a": { "tag": "f", "field": "n" },
+                  "b": { "tag": "f", "field": "n" },
+                  "c": { "tag": "f", "field": "n" },
+                  "d": { "tag": "f", "field": "n" },
+                  "e": { "tag": "f", "field": "n" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "emit": { "titleTemplate": "KML" }
+    }
+  },
+  {
+    "name": "invalid xml tree select ancestorFields bad tag",
+    "valid": false,
+    "error": "source.xml.tree.select.placemarks.ancestorFields.folder.tag: \"bad.tag\" is not an element key",
+    "spec": {
+      "source": {
+        "kind": "xml",
+        "xml": {
+          "mode": "tree",
+          "tree": {
+            "select": {
+              "placemarks": {
+                "tags": ["placemark"],
+                "ancestorFields": {
+                  "folder": { "tag": "bad.tag", "field": "name" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "emit": { "titleTemplate": "KML" }
+    }
+  },
+  {
+    "name": "valid delimited headerFirstCell preambleField headerFallbackKeys",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "headerFirstCell": ["time period", "date"],
+          "preambleField": "preamble",
+          "headerFallbackKeys": ["unique identifier", "series description"],
+          "minColumns": 2
+        }
+      },
+      "emit": { "titleTemplate": "H15" }
+    }
+  },
+  {
+    "name": "invalid delimited headerFirstCell with columns",
+    "valid": false,
+    "error": "source.delimited.headerFirstCell cannot be combined with columns or header: false",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "columns": ["a", "b"],
+          "headerFirstCell": ["time period"]
+        }
+      },
+      "emit": { "titleTemplate": "H15" }
+    }
+  },
+  {
+    "name": "invalid delimited preambleField without headerFirstCell",
+    "valid": false,
+    "error": "source.delimited.preambleField requires headerFirstCell",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "preambleField": "preamble"
+        }
+      },
+      "emit": { "titleTemplate": "H15" }
+    }
+  },
+  {
+    "name": "invalid delimited preambleField reserved name",
+    "valid": false,
+    "error": "source.delimited.preambleField \"headers\" must be a non-reserved identifier",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "headerFirstCell": ["time period"],
+          "preambleField": "headers"
+        }
+      },
+      "emit": { "titleTemplate": "H15" }
+    }
+  },
+  {
+    "name": "invalid delimited headerFallbackKeys without preambleField",
+    "valid": false,
+    "error": "source.delimited.headerFallbackKeys requires preambleField",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": {
+          "headerFirstCell": ["time period"],
+          "headerFallbackKeys": ["unique identifier"]
+        }
+      },
+      "emit": { "titleTemplate": "H15" }
+    }
+  },
+  {
+    "name": "valid html cleanPreset html_document",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": { "cleanPreset": "html_document" }
+      },
+      "emit": { "titleTemplate": "Fallback {pkgId}" }
+    }
+  },
+  {
+    "name": "invalid html cleanPreset unknown",
+    "valid": false,
+    "error": "source.html.cleanPreset \"unknown_preset\" is invalid",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": { "cleanPreset": "unknown_preset" }
+      },
+      "emit": { "titleTemplate": "Fallback" }
+    }
+  },
+  {
+    "name": "valid recordTypes map inline and collection stopWhere",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "newer": {
+          "arrayPath": "versions",
+          "reverse": true,
+          "stopWhere": { "field": "version", "op": "prerelease", "not": true }
+        }
+      },
+      "emit": {
+        "titleTemplate": "T",
+        "recordFields": { "date": "2026-10-01" },
+        "recordTypes": {
+          "_series": {
+            "type": "map",
+            "inline": true,
+            "path": ".",
+            "excludeKeys": ["Time Period"],
+            "maxItems": 8,
+            "steps": [{ "op": "plainField", "maxChars": 48 }]
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid recordTypes map inline with keepEmpty",
+    "valid": false,
+    "error": "inline cannot be combined with keepEmpty or omitEmpty",
+    "spec": {
+      "source": { "kind": "json" },
+      "emit": {
+        "titleTemplate": "T",
+        "recordTypes": {
+          "_root": { "type": "map", "inline": true, "path": ".", "keepEmpty": true }
+        }
+      }
+    }
+  },
+  {
+    "name": "valid delimited minNonEmptyCells",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": { "minColumns": 2, "minNonEmptyCells": 2 }
+      },
+      "emit": { "titleTemplate": "H15" }
+    }
+  },
+  {
+    "name": "invalid delimited minNonEmptyCells over cap",
+    "valid": false,
+    "error": "source.delimited.minNonEmptyCells (65) out of range 0..64",
+    "spec": {
+      "source": {
+        "kind": "delimited",
+        "delimited": { "minNonEmptyCells": 65 }
+      },
+      "emit": { "titleTemplate": "H15" }
+    }
+  }
+]

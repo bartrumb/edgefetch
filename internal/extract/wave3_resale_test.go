@@ -124,13 +124,13 @@ func TestWave3ResaleManifestsAndRouting(t *testing.T) {
 	}
 	if tmTPC, okTPC := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm"); !okTPC ||
 		tmTPC.FetchURL != "https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm.js" ||
-		tmTPC.CommerceMode() != "shopify_product_js" {
+		tmTPC.CommerceMode() != "" {
 		t.Fatalf("TPC product route failed: ok=%v tm=%+v", okTPC, tmTPC)
 	}
-	if tmTPCJson, okTPCJson := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo.json"); !okTPCJson || tmTPCJson.CommerceMode() != "shopify_product" {
+	if tmTPCJson, okTPCJson := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products/10226226168000-cervelo.json"); !okTPCJson || tmTPCJson.CommerceMode() != "" {
 		t.Fatalf("TPC .json route failed: ok=%v tm=%+v", okTPCJson, tmTPCJson)
 	}
-	if tmTPCCat, okTPCCat := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products.json?limit=5&page=1"); !okTPCCat || tmTPCCat.CommerceMode() != "shopify_catalog_page" {
+	if tmTPCCat, okTPCCat := wave3ResaleResolveManifest(t, ubs, "https://www.theproscloset.com/products.json?limit=5&page=1"); !okTPCCat || tmTPCCat.CommerceMode() != "" {
 		t.Fatalf("TPC catalog route failed: ok=%v", okTPCCat)
 	}
 	for _, upwayURL := range []string{

@@ -181,8 +181,14 @@ func TestAdapterInventoryDeterminismAndCheck(t *testing.T) {
 	// oracle_commerce_product (3 routes), hcl_wcs_product (2 routes), lightspeed_ecom_json (1 route), ecwid_v3_json (2 routes),
 	// big_cartel_json (2 routes), medusa_product (2 routes), saleor_graphql (1 route) and prestashop_quickview
 	// (1 route; 21 newly pure-data commerce twin routes total across 11 retired Go entry points) to pure-data dslV2 specs (322 -> 311).
-	if rep1.Summary.DistinctEntryPoints.Total < 311 {
-		t.Fatalf("expected >= 311 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
+	// DSL v2 batch 39 ({twinFetchUrl}, op: urlQuery, op: urlEncode mode: component, guard.rejectStrictJsonError,
+	// source.json.resolveRefs, collections treeWalk/join, selectAll dlKv/cssAllAttr, htmlToMd.publicHttpsImagesOnly)
+	// moved aem_model (2 routes), web_compat_json (3 non-streaming JSON routes), icimsPortal (3 routes),
+	// spree_solidus_json (2 routes), woocommerce_catalog_page + woocommerce_product (3 routes) and
+	// shopify_catalog_page + shopify_product + shopify_product_js (7 routes across shopify & used-bikes-shopify;
+	// 20 newly pure-data twin routes total across 9 retired Go entry points, retiring commerceMode to 0) to pure-data dslV2 specs (311 -> 302).
+	if rep1.Summary.DistinctEntryPoints.Total < 302 {
+		t.Fatalf("expected >= 302 distinct Go entry points, got %d", rep1.Summary.DistinctEntryPoints.Total)
 	}
 	if len(rep1.WaveGuardRegexDiffs) == 0 || rep1.Summary.WaveGuardHelperTotalCopies < 10 || rep1.Summary.WaveGuardHelperTotalCopies > 25 {
 		t.Fatalf("expected consolidated wave* guard/regex diff audit (10..25 copies), got %d roles / %d copies", len(rep1.WaveGuardRegexDiffs), rep1.Summary.WaveGuardHelperTotalCopies)

@@ -73,6 +73,8 @@ type Input struct {
 	Body string
 	// URL is the canonical request / page URL.
 	URL string
+	// FetchURL is the resolved twin fetch URL when different from URL (bound as `{twinFetchUrl}` when non-empty).
+	FetchURL string
 	// Params holds validated URL/query parameters captured by route matching (plus host, etc.).
 	Params map[string]string
 	// CurrentMarkdown optionally supplies pre-computed generic HTML-to-Markdown output (or GetCurrentMarkdown lazily).
@@ -218,6 +220,8 @@ type JSONSourceSpec struct {
 	// ParseJSONFields decodes bounded JSON strings (`<= MaxParseJSONBytes`, depth `<= MaxParseJSONDepth`, keys `<= MaxParseJSONKeys`)
 	// at each `path` on the Stage 1 root object and writes the decoded value into `intoField` (`<= MaxParseJSONFields`).
 	ParseJSONFields []ParseJSONFieldSpec `json:"parseJsonFields,omitempty"`
+	// ResolveRefs hydrates foreign-key references against a Stage 1 object pool (JSON:API `included[]` or sibling arrays).
+	ResolveRefs []ResolveRefSpec `json:"resolveRefs,omitempty"`
 }
 
 // ParseJSONFieldSpec decodes one JSON-in-string field at Path on the Stage 1 root object into IntoField.
@@ -327,12 +331,15 @@ type HTMLFieldReadSpec struct {
 	CSSText     []string        `json:"cssText,omitempty"` // "" or ":scope" reads the matched element itself
 	CSSAttr     *CSSAttrSpec    `json:"cssAttr,omitempty"` // Selector "" or ":scope" reads attr on matched element itself
 	CSSAllText  *CSSAllTextSpec `json:"cssAllText,omitempty"`
+	CSSAllAttr  *CSSAllAttrSpec `json:"cssAllAttr,omitempty"`
 	CSSHTMLToMd []string        `json:"cssHtmlToMd,omitempty"`
 	StripTags   bool            `json:"stripTags,omitempty"`
 	// CSSRichText (PRIMITIVES-RFC P31) reads one element's inner HTML as rich text: Markdown without images
 	// (ExecuteOptions.HTMLToMarkdownNoImages) when it holds a tag, else (or when that Markdown is empty) the
 	// plain-field text. See rich_text.go.
 	CSSRichText *CSSRichTextSpec `json:"cssRichText,omitempty"`
+	// DLKv parses `<dl>/<dt>/<dd>` definition lists inside the matched element into a key-value map.
+	DLKv *HTMLDLKvSpec `json:"dlKv,omitempty"`
 }
 
 // CSSRichTextSpec (P31) selects the element whose inner HTML is read (Selector "" or ":scope" is the matched
@@ -483,6 +490,7 @@ type GuardSpec struct {
 
 	// Negative JSON error-envelope guard (`status >= 400`, `success == false`, `{ error, errors, fault }`).
 	RejectJSONError        bool            `json:"rejectJsonError,omitempty"`
+	RejectStrictJSONError  bool            `json:"rejectStrictJsonError,omitempty"`
 	RejectIfFieldTruthy    string          `json:"rejectIfFieldTruthy,omitempty"`
 	RejectIfAnyFieldTruthy []string        `json:"rejectIfAnyFieldTruthy,omitempty"`
 	RequireFieldEquals     *PathEq         `json:"requireFieldEquals,omitempty"`
@@ -701,8 +709,10 @@ type StepSpec struct {
 	//   "treeText" (bounded rich-text AST text flattener, ops_scalar.go)
 	Op string `json:"op"`
 
-	// Path / parseJson / treeText options:
+	// Path / parseJson / treeText / urlQuery options:
 	Path        string `json:"path,omitempty"`
+	Key         string `json:"key,omitempty"`      // urlQuery: query parameter key for mode "get"
+	IfAbsent    bool   `json:"ifAbsent,omitempty"` // urlQuery: set map entries only when absent on the URL
 	MaxBytes    int    `json:"maxBytes,omitempty"`
 	MaxDepth    int    `json:"maxDepth,omitempty"`
 	TextKey     string `json:"textKey,omitempty"`     // treeText: leaf string key (default "text")
@@ -758,7 +768,8 @@ type StepSpec struct {
 	// PRIMITIVES-RFC P29: `htmlToMd` with NoImages converts through ExecuteOptions.HTMLToMarkdownNoImages (images
 	// dropped, as the legacy plain-text job formatters do). `plainField` runs SanitizerHooks.SanitizePlainField with
 	// MaxChars (1..MaxPlainFieldChars) as the cap.
-	NoImages bool `json:"noImages,omitempty"`
+	NoImages              bool `json:"noImages,omitempty"`
+	PublicHTTPSImagesOnly bool `json:"publicHttpsImagesOnly,omitempty"`
 
 	// PRIMITIVES-RFC P9 list aggregation (aggregate.go): the order `max` / `min` use,
 	// "str" (default) | "num" | "date" | "version" | "semverCore". Rejected on every other op.
@@ -903,14 +914,17 @@ type CollectionPipelineSpec struct {
 	// FindArray (PRIMITIVES-RFC P22) searches the JSON tree for the first array whose objects carry one of
 	// `itemKeys` (find_array.go). It is a source like `arrayPath`, so the later stages apply to its rows.
 	FindArray *FindArraySpec `json:"findArray,omitempty"`
-	StopWhere *ConditionSpec `json:"stopWhere,omitempty"` // stop before the first row matching this condition (evaluated right before filter)
-	Filter    *FilterSpec    `json:"filter,omitempty"`
-	DedupeBy  *DedupeSpec    `json:"dedupeBy,omitempty"`
-	Sort      []SortKeySpec  `json:"sort,omitempty"`
-	Reverse   bool           `json:"reverse,omitempty"`
-	PinFirst  *PinFirstSpec  `json:"pinFirst,omitempty"`
-	Limit     int            `json:"limit,omitempty"`
-	KeepLast  bool           `json:"keepLast,omitempty"` // keep the last `limit` rows in original order instead of the first `limit`
+	// TreeWalk flattens a bounded recursive JSON object hierarchy into rows annotated with `_key`, `_path`, and `_depth`.
+	TreeWalk  *TreeWalkSpec       `json:"treeWalk,omitempty"`
+	Join      *CollectionJoinSpec `json:"join,omitempty"`
+	StopWhere *ConditionSpec      `json:"stopWhere,omitempty"` // stop before the first row matching this condition (evaluated right before filter)
+	Filter    *FilterSpec         `json:"filter,omitempty"`
+	DedupeBy  *DedupeSpec         `json:"dedupeBy,omitempty"`
+	Sort      []SortKeySpec       `json:"sort,omitempty"`
+	Reverse   bool                `json:"reverse,omitempty"`
+	PinFirst  *PinFirstSpec       `json:"pinFirst,omitempty"`
+	Limit     int                 `json:"limit,omitempty"`
+	KeepLast  bool                `json:"keepLast,omitempty"` // keep the last `limit` rows in original order instead of the first `limit`
 }
 
 // PinFirstSpec moves or places a selected row at index 0 of a collection (after sort and reverse, before limit).

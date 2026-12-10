@@ -1,0 +1,169 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Solidus Hoodie",
+      "description": "Warm fleece pullover hoodie from Solidus.",
+      "markdown": "# Solidus Hoodie\n\n- **SKU**: `SOL-HOODIE-01`\n- **Price**: USD 29.99\n\n## Description\n\nWarm fleece pullover hoodie from Solidus.",
+      "records": [
+        {
+          "descriptionText": "Warm fleece pullover hoodie from Solidus.",
+          "handle": "SOL-HOODIE-01",
+          "images": null,
+          "options": [],
+          "origin": "https://demo.solidus.io",
+          "platform": "spree-solidus",
+          "productId": "SOL-HOODIE-01",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Solidus Hoodie",
+          "updatedAt": null,
+          "url": "https://demo.solidus.io/products/solidus-hoodie",
+          "variants": [
+            {
+              "available": null,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": null,
+              "options": [],
+              "price": 29.99,
+              "sku": "SOL-HOODIE-01",
+              "title": "Solidus Hoodie",
+              "variantId": "SOL-HOODIE-01"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance-page",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "storefront-list.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Spree / Solidus Storefront Catalog",
+      "markdown": "# Spree / Solidus Storefront Catalog\n\n- **Platform**: Spree / Solidus\n- **Products Returned**: 1 / 1\n\n| Product | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| \\[Espresso Barista Kit\\] \\(https://demo.spreecommerce.org/products/espresso-barista-kit) | \\`ESP-10\\` | USD 89.99 | In Stock |",
+      "links": [
+        "https://demo.spreecommerce.org/img/kit.jpg"
+      ],
+      "records": [
+        {
+          "handle": "espresso-barista-kit",
+          "images": [
+            "https://demo.spreecommerce.org/img/kit.jpg"
+          ],
+          "options": [],
+          "origin": "https://demo.spreecommerce.org",
+          "platform": "spree-solidus",
+          "productId": "1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Espresso Barista Kit",
+          "updatedAt": null,
+          "url": "https://demo.spreecommerce.org/products/espresso-barista-kit",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://demo.spreecommerce.org/img/kit.jpg",
+              "options": [],
+              "price": 89.99,
+              "sku": "ESP-10",
+              "title": "Color: Black",
+              "variantId": "10"
+            }
+          ],
+          "vendor": null
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "storefront-list.json",
+    "case": "negative:empty-data",
+    "ok": false
+  },
+  {
+    "fixture": "storefront-product.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Espresso Barista Kit",
+      "description": "Complete espresso kit",
+      "markdown": "# Espresso Barista Kit\n\n- **SKU**: `ESP-10`\n- **Price**: USD 89.99\n- **Availability**: In Stock\n\n## Variants\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n| Color: Black | \\`ESP-10\\` | USD 89.99 | In Stock |\n\n## Description\n\nComplete espresso kit",
+      "links": [
+        "https://demo.spreecommerce.org/img/kit.jpg"
+      ],
+      "records": [
+        {
+          "descriptionText": "Complete espresso kit",
+          "handle": "espresso-barista-kit",
+          "images": [
+            "https://demo.spreecommerce.org/img/kit.jpg"
+          ],
+          "options": [],
+          "origin": "https://demo.spreecommerce.org",
+          "platform": "spree-solidus",
+          "productId": "1",
+          "productType": null,
+          "publishedAt": null,
+          "tags": null,
+          "title": "Espresso Barista Kit",
+          "updatedAt": null,
+          "url": "https://demo.spreecommerce.org/products/espresso-barista-kit",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": "USD",
+              "grams": null,
+              "image": "https://demo.spreecommerce.org/img/kit.jpg",
+              "options": [],
+              "price": 89.99,
+              "sku": "ESP-10",
+              "title": "Color: Black",
+              "variantId": "10"
+            }
+          ],
+          "vendor": null
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "storefront-product.json",
+    "case": "negative:http-404",
+    "ok": false
+  }
+]

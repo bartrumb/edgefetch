@@ -2197,6 +2197,16 @@ Batch 38 extends five existing Stage 2–3 primitives with general, bounded data
 - **`op: "treeText"` `mode: "editorjs"`:** flattens Editor.js `{"blocks":[{"type":"paragraph"|"list","data":{"text":...,"items":[...]}}]}` JSON strings or objects into newline-joined paragraphs and `- item` bullets (`<= 512` visited nodes, sanitized via `plainField` `escapeMarkdown`), falling back to `HTMLToMarkdown` on HTML strings or `plainField` `escapeMarkdown` (`2000`) on plain text (Saleor GraphQL descriptions).
 - **`op: "plainField"` `mode: "escapeMarkdown"` (P29):** non-destructively sanitizes single-line untrusted text (strips ANSI CSI + invisible runes, collapses whitespace, slices to `maxChars` `1..32000` UTF-16 code units, HTML-escapes `&`/`<`/`>`, neutralizes dangerous inline link schemes, and backslash-escapes unescaped `[`, `]`, `*`, `_`, `~`, `` ` ``, `#`) and marks the var composed so Stage 3 templates preserve the escaped characters without double-escaping.
 
+### Batch 39: `{twinFetchUrl}` & `op: "urlQuery"`, `guard.rejectStrictJsonError`, `source.json.resolveRefs`, `collections[].treeWalk` & `join`, `selectAll` `dlKv`/`cssAllAttr`, and `htmlToMd.publicHttpsImagesOnly`
+
+Batch 39 adds the final general Stage 1–2 relational, URL-query, recursive-tree, and scoped-DOM primitives needed to complete 100% of migratable Twin/API routes (`684 / 696` = `98.28%` pure-data twin routes, retiring `commerceMode` completely to `0` remaining Go entry points across `shopify`, `used-bikes-shopify`, `woocommerce`, `spree-solidus`, `web-compat-data`, `aem`, and `icims`), and reclaims ~200 KiB of `validate_manifest_set` JSON AST budget by replacing duplicated 35-line REST error-envelope `rejectWhen` blocks with `guard.rejectStrictJsonError: true`:
+
+- **`{twinFetchUrl}` built-in template variable, `op: "urlQuery"` (`mode: "get" | "set" | "delete"`) & `urlEncode` `mode: "component"`:** `dsl.Input.FetchURL` binds `{twinFetchUrl}` when a twin route upgrades or rewrites the request URL (`shopify_catalog_page`, `woocommerce_catalog_page`); `urlQuery` reads (`mode: "get"`, `key`, `default`), sets (`mode: "set"`, `map` `1..16` template values, optional `ifAbsent: true`), or deletes (`mode: "delete"`, `values` `1..16` keys) URL query parameters via `net/url`; and `urlEncode`/`urlDecode` adds `mode: "component"` (ECMA-262 `encodeURIComponent`).
+- **`guard.rejectStrictJsonError: true`:** O(1) strict REST API error-envelope guard (`success == false`, truthy/non-empty `error`/`errors`/`errorMessages`/`error_message`/`errorMessage`/`errorCode`/`error-code`/`error_description`/`developer-message`/`fault`/`exception`, numeric status/code `>= 400`, or `code` starting with `rest_`) that rejects even when sibling payload fields exist.
+- **`source.json.resolveRefs` (`<= 4` `ResolveRefSpec` entries):** Stage 1 foreign-key hydration indexing an object pool at `poolPath` (root) or `poolField` (per `scopePaths` object, optional `poolWhere` filter) by `poolKeyFields` (`1..4` scalar paths) or reverse array `poolArrayKeyField` (e.g. `variant_ids[]`), writing matched pool entries either into `scopeObj[intoField]` (`spree-solidus` JSON:API `included[]`) or onto each ref object at `refObj[targetIntoField]` (`shopify` variant images).
+- **`collections[].treeWalk` & `collections[].join`:** `treeWalk` flattens bounded recursive JSON object trees (`rootPaths`, `maxDepth <= 16` default `12`, `maxNodes <= 2000` default `250`, `includeRoot`, `childrenKey`, `orderKey`, `walkObjectFields`, `skipKeys`, `skipKeyPrefixes`, `requireKey`) into rows annotated with `_key`, `_path`, and `_depth` (`aem_model` Sling `:items`/`:itemsOrder`/`.infinity.json` and MDN `@mdn/browser-compat-data` `__compat`); `join` left-joins a collection against another declared `fromCollection` (participating in `CollectionDependencies` topological order and cycle checks) by `keyField` / `foreignField` with optional RE2 `keyPattern` capture into `intoField` (`icims` anchor-to-card join).
+- **`selectAll.fields[*].dlKv` & `cssAllAttr`, and `htmlToMd.publicHttpsImagesOnly`:** `dlKv` parses `<dl>/<dt>/<dd>` pairs scoped to each `selectAll` element into a `map[string]any`; `cssAllAttr` extracts an attribute across up to `500` matching descendants as a `[]any` list (or `join`-separated string); `publicHttpsImagesOnly: true` on `op: "htmlToMd"` (mutually exclusive with `noImages`) strips non-public-HTTPS Markdown image tags while keeping public `https://` / `//` assets.
+
 ---
 
 ## 4. Ranking (routes unlocked per unit of complexity)
@@ -2229,16 +2239,13 @@ Complexity is a 1–5 estimate of engine code plus validation, schema and fuzz s
 
 | Entry point / route | Reason |
 | --- | --- |
-| `parseIcimsPortalHTMLDeclHTML` (4 routes) | Joins two DOM selections by a regex-captured job ID, parses "Page X of Y", explicit-zero empty-success output, iframe-shell detection. A bespoke multi-pass state machine. |
 | `FormatGitPatchToMarkdown` | Multi-regex format detection, header/diff split, diff fence emission. |
 | `ParseLlmsTxt` | Returns an `LlmsDocument` used by companion lookup, not a scrape `Document`. |
 | `FormatInertiaPagePropsToMarkdown` | Schema-agnostic recursive auto-renderer with key-name heuristics. A universal engine, not an adapter. |
 | `wave3K2FormatCMSArchiveDoc` | Binary magic-byte sniffing (zip/gzip, including mangled UTF-8 forms). |
 | `runXenForoExtractorDeclHTML`: bbcode body conversion only | Site markup dialect. Row index and element exclusion become expressible after P2/P3. |
 | `FormatWordPressRestPostJSON`: prompt-injection side channel only | Security plumbing outside extraction. |
-| `formatAEMModelJSON`, `wave3DevFormatWebCompatJSON` (BCD branch) | Recursive tree walks emitting document-order output. Revisit only if P12 `flattenTree` lands and proves sufficient. |
 | `wave3GTINExtractProp65WarningsHTML`, `wave3EduExtractFinalsiteHTML`, `wave3EduExtractEdlioThrillshareHTML` | Fuzzy header-substring mapping and best-heading heuristics. Exact parity needs the Go heuristics; P7 would change output. |
-| Shopify catalog-page `fetchURL` check | Depends on fetch metadata the DSL does not receive. It is static per adapter route, though (see the batch 13 survey in section 3). Batch 14 removed the Go/hub formatter split; the remaining blocker is the catalog formatters' Markdown aggregation (see the batch 14 section). |
 
 ### Rejected as site-specific primitives in disguise
 

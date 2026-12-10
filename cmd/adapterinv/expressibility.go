@@ -33,7 +33,6 @@ var explicitNeedsCodeOverrides = map[string]string{
 	"textMode:security_txt_text":                        "needs-code:custom-markup-parser",
 	"textMode:cms_hpt_txt":                              "needs-code:custom-markup-parser",
 	"textMode:html_document":                            "needs-code:complex-graph-or-state-machine",
-	"jsonMode:aem_model":                                "needs-code:complex-graph-or-state-machine",
 	"jsonMode:openapi_postman_json":                     "needs-code:complex-graph-or-state-machine",
 }
 

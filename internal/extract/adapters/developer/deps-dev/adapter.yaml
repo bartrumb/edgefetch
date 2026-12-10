@@ -21,58 +21,10 @@ dslV2:
   defaults:
     source: { kind: json }
     guard:
+      rejectStrictJsonError: true
       rejectWhen:
         - any:
-            - { field: error, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: error, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: error, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errors, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: errors, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: errors, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessages, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: errorMessages, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: errorMessages, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error_message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: error_message, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: error_message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorMessage, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: errorMessage, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: errorMessage, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: errorCode, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: errorCode, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: errorCode, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: errorCode, op: gt, num: 0, fieldTypes: [ number ] }
-            - { field: errorCode, op: lt, num: 0, fieldTypes: [ number ] }
-            - { field: error-code, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: error-code, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: error-code, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: error-code, op: gt, num: 0, fieldTypes: [ number ] }
-            - { field: error-code, op: lt, num: 0, fieldTypes: [ number ] }
-            - { field: error_description, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: error_description, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: error_description, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-        - any:
-            - { field: developer-message, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: developer-message, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: developer-message, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: fault, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: fault, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: fault, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: exception, op: matches, value: '[^\t\n\v\f\r \x{85}\x{A0}\p{Z}]', fieldTypes: [ string ] }
-            - { field: exception, op: equals, value: "true", fieldTypes: [ bool ] }
-            - { field: exception, op: lenGte, num: 1, fieldTypes: [ array, object ] }
-            - { field: success, op: equals, value: "false", fieldTypes: [ bool ] }
-            - { field: code, op: matches, value: '^[\t\n\v\f\r \x{85}\x{A0}\p{Z}]*rest_', fieldTypes: [ string ] }
             - { field: data.status, op: gte, num: 400 }
-        - any:
-            - { field: error_code, op: gte, num: 400 }
-            - { field: statusCode, op: gte, num: 400 }
-            - { field: status_code, op: gte, num: 400 }
-            - { field: HTTP_status_code, op: gte, num: 400 }
-            - { field: status-code, op: gte, num: 400 }
-            - { field: status, op: gte, num: 400 }
-            - { field: code, op: gte, num: 400 }
         - all:
             - any:
                 - all: [ { field: code, op: gte, num: 3 }, { field: code, op: lt, num: 4 } ]

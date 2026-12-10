@@ -316,6 +316,10 @@ func readJSONSource(input Input, spec *JSONSourceSpec, opts ExecuteOptions, vc *
 		rootObj = cloned
 	}
 
+	if len(js.ResolveRefs) > 0 {
+		rootObj = applyResolveRefs(rootObj, js.ResolveRefs)
+	}
+
 	if len(js.ParseJSONFields) > 0 {
 		rootObj = applyParseJSONFields(rootObj, js.ParseJSONFields)
 	}

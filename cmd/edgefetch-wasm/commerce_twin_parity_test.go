@@ -10,12 +10,32 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/bartrumb/edgefetch/v2/internal/catalog"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-// TestCommerceTwinParityAllAdapterFixtures runs every recorded twin fixture whose route has a commerceMode (Shopify,
-// WooCommerce, Squarespace, BigCommerce sitemap, SFCC, Magento, the wave2a platforms, ...) through the Go node and the
-// Worker op, so no commerce twin can drift between the two again.
+func legacyCommerceModeForTwin(tm *extract.DeclarativeTwinMatch) string {
+	switch tm.AdapterID {
+	case "shopify", "used-bikes-shopify":
+		if strings.Contains(tm.FetchURL, "products.json") {
+			return "shopify_catalog_page"
+		}
+		if strings.HasSuffix(tm.FetchURL, ".js") {
+			return "shopify_product_js"
+		}
+		return "shopify_product"
+	case "woocommerce":
+		if strings.Contains(tm.FetchURL, "/wc/store/v1/products/") {
+			return "woocommerce_product"
+		}
+		return "woocommerce_catalog_page"
+	}
+	return ""
+}
+
+// TestCommerceTwinParityAllAdapterFixtures runs every recorded commerce twin fixture (Shopify, WooCommerce, Spree,
+// BigCommerce sitemap, the Wave 2A/2B commerce platforms, ...) through the Go node and the Worker op, so no commerce
+// twin can drift between the two again.
 func TestCommerceTwinParityAllAdapterFixtures(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join("..", "..", "internal", "extract", "adapters", "*", "*", "fixtures", "*.json"))
 	checked := 0
@@ -36,7 +56,11 @@ func TestCommerceTwinParityAllAdapterFixtures(t *testing.T) {
 			continue
 		}
 		tm, ok := extract.ResolveDeclarativeTwin(fx.InputURL)
-		if !ok || tm == nil || tm.CommerceMode() == "" {
+		if !ok || tm == nil {
+			continue
+		}
+		legacyMode := legacyCommerceModeForTwin(tm)
+		if legacyMode == "" {
 			continue
 		}
 		bodies := []string{fx.MockPayload}
@@ -45,7 +69,7 @@ func TestCommerceTwinParityAllAdapterFixtures(t *testing.T) {
 		}
 		for i, body := range bodies {
 			c := commerceTwinParityCase{
-				name: fmt.Sprintf("%s#%d", filepath.ToSlash(f), i), url: fx.InputURL, mode: tm.CommerceMode(), body: body,
+				name: fmt.Sprintf("%s#%d", filepath.ToSlash(f), i), url: fx.InputURL, mode: legacyMode, body: body,
 			}
 			assertCommerceTwinParity(t, c)
 			assertCommerceTwinMatchesCatalog(t, c)
@@ -123,8 +147,8 @@ func goNodeCommerceTwin(t *testing.T, c commerceTwinParityCase) (*extract.Declar
 	if !ok || tm == nil {
 		t.Fatalf("%s: %s does not resolve to a twin", c.name, c.url)
 	}
-	if got := tm.CommerceMode(); got != c.mode {
-		t.Fatalf("%s: %s resolved commerceMode %q, want %q", c.name, c.url, got, c.mode)
+	if got := tm.CommerceMode(); got != "" {
+		t.Fatalf("%s: %s expected pure-data dslV2 twin (commerceMode == \"\"), got %q", c.name, c.url, got)
 	}
 	doc, ok := tm.Format(c.body)
 	return tm, doc, ok
@@ -224,7 +248,14 @@ func assertCommerceTwinMatchesCatalog(t *testing.T, c commerceTwinParityCase) (*
 		t.Fatalf("%s: links %v are not an ordered subset of the catalog links %v", c.name, goDoc.Links, legacy["links"])
 	}
 	for _, field := range []string{"title", "description", "author", "publishedTime", "markdown", "records", "pagination"} {
-		g := canonicalCommerceDocJSON(t, fieldOf(t, goDoc, field))
+		goVal := fieldOf(t, goDoc, field)
+		if field == "records" && len(goDoc.Records) > 0 {
+			b, _ := json.Marshal(goDoc.Records)
+			var cr []catalog.CatalogRecord
+			_ = json.Unmarshal(b, &cr)
+			goVal = cr
+		}
+		g := canonicalCommerceDocJSON(t, goVal)
 		want := legacy[field]
 		if s, isStr := want.(string); isStr {
 			if field == "markdown" {

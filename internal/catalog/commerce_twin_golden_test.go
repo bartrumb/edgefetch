@@ -69,8 +69,8 @@ func TestCommerceTwinAdapterFixtures(t *testing.T) {
 			if !ok || tm == nil {
 				t.Fatalf("%s: %s does not resolve to a twin", f, fx.InputURL)
 			}
-			if tm.CommerceMode() == "" {
-				t.Fatalf("%s: %s resolved a non-commerce twin", f, fx.InputURL)
+			if tm.CommerceMode() != "" {
+				t.Fatalf("%s: %s expected pure-data dslV2 twin, got commerceMode %q", f, fx.InputURL, tm.CommerceMode())
 			}
 			if fx.ExpectedFetchURL != "" && tm.FetchURL != fx.ExpectedFetchURL {
 				t.Fatalf("%s: FetchURL=%q, want %q", f, tm.FetchURL, fx.ExpectedFetchURL)

@@ -1,0 +1,108 @@
+[
+  {
+    "fixture": "caniuse-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CSS Grid Layout (level 1) | Can I use... Support tables for HTML5, CSS3, etc",
+      "description": "Method of using a grid concept to lay out content, providing a mechanism for authors to divide available space for layout into columns and rows using a set of predictable sizing behaviors. Includes support for all grid-* properties and the fr unit.",
+      "markdown": "# CSS Grid Layout (level 1) | Can I use... Support tables for HTML5, CSS3, etc\n\nMethod of using a grid concept to lay out content, providing a mechanism for authors to divide available space for layout into columns and rows using a set of predictable sizing behaviors. Includes support for all grid-* properties and the fr unit.\n\n### CSS Grid Layout (level 1)\n\n[- CR](https://www.w3.org/TR/css-grid-1/)\n\n- #### Global usage\n\n97.39%\n+\n0.17%\n=\n97.56%\n\nMethod of using a grid concept to lay out content, providing a mechanism for authors to divide available space for layout into columns and rows using a set of predictable sizing behaviors. Includes support for all `grid-*` properties and the `fr` unit.\n\n#### Chrome\n\n- ❌ 4 - 24: Not supported\n- ❌ 25 - 28: Not supported (but has polyfill available)\n- ❌ 29 - 56: Disabled by default\n- ✅ 57: Supported\n- ✅ 58 - 157: Supported\n- ✅ 158: Supported\n- ✅ 159 - 161: Supported\n\n#### Edge\n\n- ◐ 12 - 15: Partial support\n- ✅ 16 - 157: Supported\n- ✅ 158: Supported\n\n#### Safari\n\n- ❌ 3.1 - 5.1: Not supported\n- ❌ 6 - 10: Not supported (but has polyfill available)\n- ✅ 10.1 - 27.1: Supported\n- ✅ 27.2: Supported\n- ✅ 27.3 - TP: Supported\n\n#### Firefox\n\n- ❌ 2 - 18: Not supported\n- ❌ 19 - 39: Not supported (but has polyfill available)\n- ❌ 40 - 51: Disabled by default\n- ✅ 52 - 53: Supported\n- ✅ 54 - 160: Supported\n- ✅ 161: Supported\n- ✅ 162 - 164: Supported\n\n#### Opera\n\n- ❌ 9 - 27: Not supported\n- ❌ 28 - 43: Disabled by default\n- ✅ 44 - 139: Supported\n- ✅ 140: Supported\n\n#### IE\n\n- ❌ 5.5 - 8: Not supported\n- ❌ 9: Not supported (but has polyfill available)\n- ◐ 10: Partial support\n- ◐ 11: Partial support\n\n#### Chrome for Android\n\n- ✅ 158: Supported\n\n#### Safari on iOS\n\n- ❌ 3.2 - 5.1: Not supported\n- ❌ 6 - 10.2: Not supported (but has polyfill available)\n- ✅ 10.3 - 27.1: Supported\n- ✅ 27.2: Supported\n\n#### Samsung Internet\n\n- ❌ 4: Not supported (but has polyfill available)\n- ❌ 5: Not supported\n- ✅ 6.2 - 30: Supported\n- ✅ 31: Supported\n\n#### Opera Mini\n\n- ❌ all: Not supported\n\n#### Opera Mobile\n\n- ❌ 10 - 12.1: Not supported\n- ✅ 80: Supported\n\n#### UC Browser for Android\n\n- ✅ 15.5: Supported\n\n#### Android Browser\n\n- ❌ 2.1 - 4.1: Not supported\n- ❌ 4.2 - 4.4.4: Not supported (but has polyfill available)\n- ✅ 158: Supported\n\n#### Firefox for Android\n\n- ✅ 161: Supported\n\n#### QQ Browser\n\n- ✅ 14.9: Supported\n\n#### Baidu Browser\n\n- ✅ 13.52: Supported\n\n#### KaiOS Browser\n\n- ✅ 2.5: Supported\n- ✅ 3: Supported\n\nSee also support for subgrids\n\n**Resources:**\n\n[Polyfill based on old spec](https://github.com/codler/Grid-Layout-Polyfill)\n\n[Polyfill based on new spec](https://github.com/FremyCompany/css-grid-polyfill/)\n\n[Css Grid By Example: Everything you need to learn CSS Grid Layout](https://gridbyexample.com/)\n\n[Mozilla: Introduction to CSS Grid Layout](https://mozilladevelopers.github.io/playground/css-grid)\n\n[WebKit Blog post](https://webkit.org/blog/7434/css-grid-layout-a-new-layout-module-for-the-web/)"
+    }
+  },
+  {
+    "fixture": "caniuse-json.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "CSS Grid Layout (level 1) (Can I Use)",
+      "description": "Method of using a grid concept to lay out content.",
+      "markdown": "# CSS Grid Layout (level 1)\n\n- **Spec Status**: `cr`\n- **Specification**: https://www.w3.org/TR/css-grid-1/\n\nMethod of using a grid concept to lay out content.\n\n## Browser Support Summary\n\n| Browser | Support |\n| --- | --- |\n| chrome | Supported (57+) |\n| firefox | Supported (52+) |\n| safari | Supported (10.1+) |",
+      "links": [
+        "https://www.w3.org/TR/css-grid-1/"
+      ],
+      "records": [
+        {
+          "status": "cr",
+          "title": "CSS Grid Layout (level 1)"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "caniuse-json.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "AbortController and AbortSignal (Web Platform Status)",
+      "markdown": "# AbortController and AbortSignal\n\n- **Feature ID**: `aborting`\n- **Baseline Status**: `widely`\n- **Baseline Newly Available**: 2019-03-25\n- **Baseline Widely Available**: 2021-09-25\n\n## Browser Implementations\n\n| Browser | Status | Version | Date |\n| --- | --- | --- | --- |\n| chrome | available | 66 | 2018-04-17 |\n| firefox | available | 57 | 2017-11-14 |\n| safari | available | 12.1 | 2019-03-25 |",
+      "links": [
+        "https://dom.spec.whatwg.org/#interface-abortcontroller"
+      ],
+      "records": [
+        {
+          "baseline": "widely",
+          "featureId": "aborting",
+          "name": "AbortController and AbortSignal"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:maintenance",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-caniuse-spa-shell",
+    "ok": false
+  },
+  {
+    "fixture": "mdn-bcd.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "MDN Browser Compat Data: AbortController",
+      "markdown": "# MDN Browser Compat Data: AbortController\n\n| Feature Path | Chrome | Firefox | Safari |\n| --- | --- | --- | --- |\n| api.AbortController | 66 | 57 | 12.1 |\n| api.AbortController.abort | 66 | 57 | 11.1 |",
+      "links": [
+        "https://developer.mozilla.org/docs/Web/API/AbortController",
+        "https://dom.spec.whatwg.org/#interface-abortcontroller"
+      ],
+      "records": [
+        {
+          "chrome": "66",
+          "feature": "api.AbortController",
+          "firefox": "57",
+          "mdnUrl": "https://developer.mozilla.org/docs/Web/API/AbortController",
+          "safari": "12.1"
+        },
+        {
+          "chrome": "66",
+          "feature": "api.AbortController.abort",
+          "firefox": "57",
+          "safari": "11.1"
+        }
+      ]
+    }
+  },
+  {
+    "fixture": "mdn-bcd.json",
+    "case": "negative:no-compat-nodes",
+    "ok": false
+  }
+]

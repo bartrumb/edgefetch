@@ -530,6 +530,14 @@ vars:
 - **`source.delimited` preamble headers & `minNonEmptyCells` (`headerFirstCell`, `preambleField`, `headerFallbackKeys`, `minNonEmptyCells`):** scans up to `16` non-empty preamble rows until column 0 (trimmed, trailing `:` stripped) matches an entry in `headerFirstCell` (`1..8` tokens, case-insensitive), optionally captures preceding key rows into `rootObj[preambleField]` (`lower(col0) -> col[1:]`), falls back to `headerFallbackKeys` (`1..4` preamble keys) when the matched header row's columns `1..N` are blank, and skips data rows with fewer than `minNonEmptyCells` (`0..64`) non-empty trimmed cells.
 - **`source.html.cleanPreset: "html_document"`:** runs main-content HTML-to-Markdown extraction (`OnlyMainContent`, `IncludeImages`) on static HTML twin documents, falling back to `emit.titleTemplate` when `<title>` is absent.
 
+#### 3.3.8 Commerce & relational twin primitives (batches 38–39)
+
+- **Built-in URL context variables (`{origin}`, `{twinFetchUrl}`), `op: urlQuery` & `urlEncode` `mode: component`:** `{origin}` binds lowercased `scheme://host` from `Input.URL`, and `{twinFetchUrl}` binds `Input.FetchURL` on twin upgrades; `urlQuery` (`mode: get | set | delete`, `key`, `map`, `ifAbsent`, `values`, `default`) reads, sets, or deletes URL query parameters deterministically; and `urlEncode`/`urlDecode` adds `mode: component` (ECMA-262 `encodeURIComponent`).
+- **`guard.rejectStrictJsonError: true`:** strict REST error-envelope guard rejecting `success == false`, truthy/non-empty error keys, numeric status/code `>= 400`, or `code` prefixed by `rest_` regardless of sibling payload keys.
+- **`source.json.resolveRefs` (`<= 4` entries):** Stage 1 relational foreign-key hydration against `poolPath` or per-scope `poolField` (optional `poolWhere`) indexed by `poolKeyFields` or `poolArrayKeyField`, writing resolved pool objects to `intoField` on the scope object or `targetIntoField` on each reference object.
+- **`collections.*.treeWalk` & `collections.*.join`:** `treeWalk` flattens bounded recursive JSON object trees (`rootPaths`, `maxDepth <= 16`, `maxNodes <= 2000`, `includeRoot`, `childrenKey`, `orderKey`, `walkObjectFields`, `skipKeys`, `skipKeyPrefixes`, `requireKey`) with `_key`, `_path`, and `_depth`; `join` left-joins against another declared `fromCollection` by `keyField` / `foreignField` (optional RE2 `keyPattern`) into `intoField`.
+- **Typed commerce records, page-level pagination, Editor.js/Markdown-escape steps & scoped DOM readers:** `recordTypes` adds `template`, `defaultEmpty`, `firstOnly`, `whenVar`, and `itemVars`; `pagination` adds `nextCursorVar` and `pageInfo` (`pageVar`, `limit`/`limitVar`, `nextUrlVar`, `onlyWhenTruncated`); `treeText` adds `mode: editorjs`; `plainField` adds `mode: escapeMarkdown`; `htmlToMd` adds `publicHttpsImagesOnly: true`; and `selectAll.fields[*]` adds scoped `dlKv` and `cssAllAttr`.
+
 ---
 
 ## 4. Verification, Equivalence & Rollout Plan

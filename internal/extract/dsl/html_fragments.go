@@ -95,6 +95,9 @@ func ValidateHTMLFragments(frags []HTMLFragmentSpec) string {
 			if sa.MaxItems < 0 || sa.MaxItems > MaxSelectAllItems {
 				return fmt.Sprintf("%s.selectAll.%s.maxItems must be 0..%d", ctx, name, MaxSelectAllItems)
 			}
+			if msg := ValidateSelectAllStructuredFields(sa); msg != "" {
+				return fmt.Sprintf("%s.selectAll.%s.%s", ctx, name, msg)
+			}
 		}
 		for _, name := range sortedMapKeys(fr.Tables) {
 			if msg := checkName("tables", name); msg != "" {

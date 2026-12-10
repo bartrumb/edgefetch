@@ -34,6 +34,9 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if cloned["requestUrl"] == "" && input.URL != "" {
 			cloned["requestUrl"] = input.URL
 		}
+		if cloned["twinFetchUrl"] == "" && input.FetchURL != "" {
+			cloned["twinFetchUrl"] = input.FetchURL
+		}
 		if input.URL != "" && (cloned["host"] == "" || cloned["origin"] == "") {
 			if u, err := url.Parse(strings.TrimSpace(input.URL)); err == nil {
 				if cloned["host"] == "" && u.Hostname() != "" {
@@ -549,7 +552,12 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		if rawSourceLen < len(rawArr) {
 			rawSourceLen = len(rawArr)
 		}
-		totalPreLimitRows += rawSourceLen
+		isRecordOnlySection := len(sec.Columns) == 0 && sec.AutoColumns == nil && sec.SubsectionsArrayPath == "" &&
+			sec.ItemBlockTemplate == "" && sec.ItemTemplate == "" && sec.TreeComments == nil && sec.KVTable == nil &&
+			sec.TextVar == "" && (len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0)
+		if !isRecordOnlySection {
+			totalPreLimitRows += rawSourceLen
+		}
 		if sec.MinItems > 0 && len(rawArr) < sec.MinItems {
 			continue
 		}
@@ -594,10 +602,22 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			keepLimit = lim
 			lim = len(rawArr)
 		}
+		tableRowCap := lim
+		if sec.LimitAfterRequire {
+			tableRowCap = keepLimit
+		}
+		origLim := lim
 		if lim > len(rawArr) {
 			lim = len(rawArr)
 		}
 		sliced := rawArr[:lim]
+		if len(sec.Columns) > 0 && sec.GroupBy == nil && !sec.LimitAfterRequire && sec.RecordLimit > origLim {
+			scanLim := sec.RecordLimit
+			if scanLim > len(rawArr) {
+				scanLim = len(rawArr)
+			}
+			sliced = rawArr[:scanLim]
+		}
 		// `rowNumberVar` (P20 extension, batch 22): the 1-based ordinal of the rows this section keeps, i.e. the rows
 		// that passed requireItemVar and the P20 limit, counted across groups. Set before cells, templates and
 		// records read the row, after itemVars were evaluated (so itemVars never see it).
@@ -689,14 +709,17 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 					}
 					return isTopComposed(k)
 				}
-				for _, lv := range sec.CollectLinkVars {
-					pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
-				}
 				if (len(sec.RecordFields) > 0 || len(sec.RecordTypes) > 0) && (sec.RecordLimit <= 0 || secRecords < sec.RecordLimit) {
 					if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj, input.URL, opts); rec != nil {
 						collectedRecords = append(collectedRecords, rec)
 						secRecords++
 					}
+				}
+				if sec.GroupBy == nil && tableRowCap > 0 && len(rows) >= tableRowCap {
+					continue
+				}
+				for _, lv := range sec.CollectLinkVars {
+					pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
 				}
 				row := make([]string, len(sec.Columns))
 				for cIdx, col := range sec.Columns {
@@ -1144,6 +1167,38 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 			} else if sec.FailIfEmptyRows {
 				return nil, false
 			}
+			continue
+		}
+
+		if isRecordOnlySection {
+			keptRecs := 0
+			for i, itemObj := range rawArr {
+				if origLim > 0 && keptRecs >= origLim {
+					break
+				}
+				itemMap, _ := evalRowMap(itemObj, i)
+				rowLookup := func(k string) string {
+					if v, has := itemMap[k]; has {
+						return v
+					}
+					if _, isRowSpec := sec.ItemVars[k]; !isRowSpec {
+						if fv, hasF := itemObj[k]; hasF {
+							return ScalarToString(fv)
+						}
+					}
+					return lookup(k)
+				}
+				if sec.RequireItemVar != "" && strings.TrimSpace(rowLookup(sec.RequireItemVar)) == "" {
+					continue
+				}
+				for _, lv := range sec.CollectLinkVars {
+					pushSectionLinkVar(sec.ItemVars, lv, rowLookup)
+				}
+				if rec := buildRecordWithOpts(sec.RecordFields, sec.RecordTypes, sec.KeepEmptyRecordFields, rowLookup, itemObj, input.URL, opts); rec != nil {
+					collectedRecords = append(collectedRecords, rec)
+					keptRecs++
+				}
+			}
 		}
 	}
 	flushEmptyRecord()
@@ -1160,6 +1215,8 @@ func executeWithDepth(spec Spec, input Input, opts ExecuteOptions, depth int, vc
 		applyPaginationMeta(&pagDoc, emit.Pagination, rootObj, totalEmittedRows, totalPreLimitRows, lastEmittedRow, lookup)
 		if pagDoc.Returned != nil {
 			resolved["_returned"] = strconv.Itoa(*pagDoc.Returned)
+		} else if pagDoc.Pagination != nil {
+			resolved["_returned"] = strconv.Itoa(pagDoc.Pagination.Returned)
 		}
 		if pagDoc.Total != nil {
 			resolved["_total"] = strconv.Itoa(*pagDoc.Total)
@@ -1690,6 +1747,9 @@ func applyPaginationMeta(doc *Document, pag *PaginationSpec, rootObj map[string]
 				HasMore:  isTrunc || nextURL != "",
 				NextURL:  nextURL,
 			}
+		}
+		if !hasTotal && !forceTrunc && pag.NextCursorPath == "" && pag.NextCursorVar == "" && pag.CursorMode == "" {
+			doc.Returned = nil
 		}
 	}
 }

@@ -4954,7 +4954,7 @@ func (m *DeclarativeTwinMatch) Format(rawBody string) (*DeclarativeFormattedDoc,
 		if spec == nil {
 			return nil, false
 		}
-		return formatDSLV2TwinRouteGo(*spec, body, m.origURL, m.params)
+		return formatDSLV2TwinRouteWithFetchGo(*spec, body, m.origURL, m.FetchURL, m.params)
 	}
 	ext := m.route.Extract
 	if m.route.Uses != "" {
@@ -5569,30 +5569,8 @@ func (m *DeclarativeTwinMatch) formatTextTwin(rawBody string) (*DeclarativeForma
 
 func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext DeclarativeExtractSpec) (*DeclarativeFormattedDoc, bool) {
 	if ext.IcimsPortal {
-		res := parseIcimsPortalHTMLDeclHTML(rawBody, m.origURL, func(frag, base string) (string, []string) {
-			doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
-				BaseURL:         base,
-				OnlyMainContent: false,
-				IncludeImages:   true,
-			})
-			return doc.Markdown, doc.Links
-		}, m.ID)
-		if res == nil || strings.TrimSpace(res.Markdown) == "" {
-			return nil, false
-		}
-		return &DeclarativeFormattedDoc{
-			Title:         res.Title,
-			Description:   res.Description,
-			Author:        res.Author,
-			PublishedTime: res.PublishedTime,
-			Markdown:      res.Markdown,
-			Links:         res.Links,
-			Records:       res.Records,
-			Total:         res.Total,
-			Returned:      res.Returned,
-			Truncated:     res.Truncated,
-			NextCursor:    res.NextCursor,
-		}, true
+		// DSL v2 batch 39: jobs/icims twin routes share one pure-data dslV2 spec.
+		return FormatAdapterDSLV2Twin("icims", rawBody, m.origURL)
 	}
 	if ext.XML != nil {
 		return formatXMLTwinGo(rawBody, ext.XML, m.params)

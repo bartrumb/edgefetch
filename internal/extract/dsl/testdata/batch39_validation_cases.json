@@ -1,0 +1,430 @@
+[
+  {
+    "name": "valid guard rejectStrictJsonError and htmlToMd publicHttpsImagesOnly",
+    "valid": true,
+    "spec": {
+      "guard": { "rejectStrictJsonError": true },
+      "source": { "kind": "json" },
+      "vars": {
+        "title": { "paths": ["title"] },
+        "body": { "paths": ["body_html"], "steps": [{ "op": "htmlToMd", "publicHttpsImagesOnly": true }] }
+      },
+      "emit": { "titleTemplate": "{title}", "bodyVar": "body" }
+    }
+  },
+  {
+    "name": "valid urlQuery get set delete and twinFetchUrl",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "qUrl": { "template": "{twinFetchUrl}", "fallbackTemplate": "{requestUrl}" },
+        "page": { "template": "{qUrl}", "steps": [{ "op": "urlQuery", "mode": "get", "key": "page", "default": "1" }] },
+        "nextPage": { "template": "{page}", "steps": [{ "op": "math", "fn": "add", "args": [".", "1"], "decimals": 0 }] },
+        "nextUrl": {
+          "template": "{qUrl}",
+          "steps": [
+            { "op": "urlQuery", "mode": "set", "ifAbsent": true, "map": { "limit": "30" } },
+            { "op": "urlQuery", "mode": "set", "map": { "page": "{nextPage}" } },
+            { "op": "urlQuery", "mode": "delete", "values": ["in_iframe"] }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "Page {page}" }
+    }
+  },
+  {
+    "name": "valid source.json.resolveRefs JSON:API and sibling poolArrayKeyField",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "resolveRefs": [
+            {
+              "scopePaths": ["data"],
+              "poolPath": "included",
+              "poolKeyFields": ["type", "id"],
+              "targetFields": ["relationships.variants.data", "relationships.default_variant.data"],
+              "refKeyFields": ["type", "id"],
+              "intoField": "_variants",
+              "ignoreCase": true
+            },
+            {
+              "scopePaths": ["product", "products", "."],
+              "poolField": "images",
+              "poolWhere": { "field": "src", "fieldTypes": ["string"], "op": "prefix", "value": "https://" },
+              "poolArrayKeyField": "variant_ids",
+              "targetFields": ["variants"],
+              "refKeyFields": ["id"],
+              "targetIntoField": "_img"
+            }
+          ]
+        }
+      },
+      "vars": { "title": { "paths": ["data.attributes.name", "title"] } },
+      "emit": { "titleTemplate": "{title}" }
+    }
+  },
+  {
+    "name": "valid collections treeWalk and join",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "nodes": {
+          "treeWalk": {
+            "rootPaths": ["jcr:content", "."],
+            "maxDepth": 12,
+            "maxNodes": 250,
+            "includeRoot": true,
+            "childrenKey": ":items",
+            "orderKey": ":itemsOrder",
+            "walkObjectFields": true,
+            "skipKeys": ["__meta"],
+            "skipKeyPrefixes": [":"],
+            "requireKey": "__compat"
+          }
+        },
+        "meta": { "arrayPath": "meta" },
+        "joined": {
+          "arrayPath": "nodes",
+          "join": {
+            "fromCollection": "meta",
+            "keyField": "id",
+            "foreignField": "nodeIds",
+            "keyPattern": "^(\\d+)$",
+            "ignoreCase": true,
+            "intoField": "_meta"
+          }
+        }
+      },
+      "emit": { "titleTemplate": "Tree" }
+    }
+  },
+  {
+    "name": "valid selectAll dlKv and cssAllAttr",
+    "valid": true,
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "selectAll": {
+            "cards": {
+              "css": "div.card",
+              "fields": {
+                "hrefs": { "cssAllAttr": { "selector": "a[href]", "attr": "href", "limit": 8 } },
+                "dates": { "cssAllAttr": { "selector": "span[title]", "attr": "title", "join": " | " } },
+                "kv": { "dlKv": { "css": "div.tags" } }
+              }
+            }
+          }
+        }
+      },
+      "emit": { "titleTemplate": "Cards" }
+    }
+  },
+  {
+    "name": "invalid publicHttpsImagesOnly on non-htmlToMd",
+    "valid": false,
+    "error": "publicHttpsImagesOnly applies only to op htmlToMd",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "x": { "paths": ["a"], "steps": [{ "op": "trim", "publicHttpsImagesOnly": true }] } },
+      "emit": { "titleTemplate": "{x}" }
+    }
+  },
+  {
+    "name": "invalid noImages with publicHttpsImagesOnly",
+    "valid": false,
+    "error": "noImages and publicHttpsImagesOnly are mutually exclusive",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "x": { "paths": ["a"], "steps": [{ "op": "htmlToMd", "noImages": true, "publicHttpsImagesOnly": true }] } },
+      "emit": { "titleTemplate": "{x}" }
+    }
+  },
+  {
+    "name": "invalid key on non-urlQuery step",
+    "valid": false,
+    "error": "key and ifAbsent are only valid on op urlQuery",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "x": { "paths": ["a"], "steps": [{ "op": "trim", "key": "page" }] } },
+      "emit": { "titleTemplate": "{x}" }
+    }
+  },
+  {
+    "name": "invalid urlQuery mode",
+    "valid": false,
+    "error": "urlQuery.mode must be get, set or delete",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "x": { "paths": ["a"], "steps": [{ "op": "urlQuery", "mode": "append" }] } },
+      "emit": { "titleTemplate": "{x}" }
+    }
+  },
+  {
+    "name": "invalid urlQuery get missing key",
+    "valid": false,
+    "error": "urlQuery.key must be 1..128 bytes for mode get",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "x": { "paths": ["a"], "steps": [{ "op": "urlQuery", "mode": "get" }] } },
+      "emit": { "titleTemplate": "{x}" }
+    }
+  },
+  {
+    "name": "invalid urlQuery get with ifAbsent",
+    "valid": false,
+    "error": "urlQuery mode get cannot set map, values or ifAbsent",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "x": { "paths": ["a"], "steps": [{ "op": "urlQuery", "mode": "get", "key": "p", "ifAbsent": true }] } },
+      "emit": { "titleTemplate": "{x}" }
+    }
+  },
+  {
+    "name": "invalid urlQuery set empty map",
+    "valid": false,
+    "error": "urlQuery.map must have 1..16 entries for mode set",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "x": { "paths": ["a"], "steps": [{ "op": "urlQuery", "mode": "set" }] } },
+      "emit": { "titleTemplate": "{x}" }
+    }
+  },
+  {
+    "name": "invalid urlQuery delete empty values",
+    "valid": false,
+    "error": "urlQuery.values must have 1..16 keys for mode delete",
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": { "x": { "paths": ["a"], "steps": [{ "op": "urlQuery", "mode": "delete" }] } },
+      "emit": { "titleTemplate": "{x}" }
+    }
+  },
+  {
+    "name": "invalid resolveRefs both poolPath and poolField",
+    "valid": false,
+    "error": "source.json.resolveRefs[0]: set exactly one of poolPath or poolField",
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "resolveRefs": [{
+            "poolPath": "included",
+            "poolField": "images",
+            "poolKeyFields": ["id"],
+            "targetFields": ["variants"],
+            "refKeyFields": ["id"],
+            "intoField": "_v"
+          }]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid resolveRefs mismatched refKeyFields length",
+    "valid": false,
+    "error": "source.json.resolveRefs[0].refKeyFields must have the same length as poolKeyFields",
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "resolveRefs": [{
+            "poolPath": "included",
+            "poolKeyFields": ["type", "id"],
+            "targetFields": ["variants"],
+            "refKeyFields": ["id"],
+            "intoField": "_v"
+          }]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid resolveRefs both intoField and targetIntoField",
+    "valid": false,
+    "error": "source.json.resolveRefs[0]: set exactly one of intoField or targetIntoField",
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "resolveRefs": [{
+            "poolPath": "included",
+            "poolKeyFields": ["id"],
+            "targetFields": ["variants"],
+            "refKeyFields": ["id"],
+            "intoField": "_a",
+            "targetIntoField": "_b"
+          }]
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid resolveRefs poolWhere referencing var",
+    "valid": false,
+    "error": "var/valueVar are not available in guard or variant conditions",
+    "spec": {
+      "source": {
+        "kind": "json",
+        "json": {
+          "resolveRefs": [{
+            "poolPath": "included",
+            "poolWhere": { "var": "x", "op": "truthy" },
+            "poolKeyFields": ["id"],
+            "targetFields": ["variants"],
+            "refKeyFields": ["id"],
+            "intoField": "_a"
+          }]
+        }
+      },
+      "vars": { "x": { "paths": ["x"] } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid treeWalk missing childrenKey and walkObjectFields",
+    "valid": false,
+    "error": "collections.nodes.treeWalk requires childrenKey or walkObjectFields",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "nodes": { "treeWalk": { "maxDepth": 4 } } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid treeWalk orderKey without childrenKey",
+    "valid": false,
+    "error": "collections.nodes.treeWalk.orderKey requires childrenKey",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "nodes": { "treeWalk": { "walkObjectFields": true, "orderKey": ":itemsOrder" } } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid treeWalk maxDepth out of range",
+    "valid": false,
+    "error": "collections.nodes.treeWalk.maxDepth (25) out of range 0..24",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "nodes": { "treeWalk": { "walkObjectFields": true, "maxDepth": 25 } } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid treeWalk combined with arrayPath",
+    "valid": false,
+    "error": "collections.nodes: use only one of arrayPath/arrayPaths, objectEntries or parallelArrays",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": { "nodes": { "arrayPath": "items", "treeWalk": { "walkObjectFields": true } } },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid collection join undeclared fromCollection",
+    "valid": false,
+    "error": "collections.a.join.fromCollection \"missing\" is not a declared collection",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "a": {
+          "arrayPath": "items",
+          "join": { "fromCollection": "missing", "keyField": "id", "foreignField": "id", "intoField": "_r" }
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid collection join dependency cycle",
+    "valid": false,
+    "error": "collections form a cycle: a -> b -> a",
+    "spec": {
+      "source": { "kind": "json" },
+      "collections": {
+        "a": {
+          "arrayPath": "items",
+          "join": { "fromCollection": "b", "keyField": "id", "foreignField": "id", "intoField": "_b" }
+        },
+        "b": {
+          "arrayPath": "other",
+          "join": { "fromCollection": "a", "keyField": "id", "foreignField": "id", "intoField": "_a" }
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid selectAll dlKv combined with cssText",
+    "valid": false,
+    "error": "fields.loc.dlKv cannot be combined with another reader on the same field",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "selectAll": {
+            "cards": {
+              "css": "div.card",
+              "fields": { "loc": { "cssText": ["span"], "dlKv": {} } }
+            }
+          }
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid selectAll cssAllAttr empty attr",
+    "valid": false,
+    "error": "fields.links.cssAllAttr.attr must be 1..64 chars",
+    "spec": {
+      "source": {
+        "kind": "html",
+        "html": {
+          "selectAll": {
+            "cards": {
+              "css": "div.card",
+              "fields": { "links": { "cssAllAttr": { "selector": "a", "attr": "" } } }
+            }
+          }
+        }
+      },
+      "emit": { "titleTemplate": "T" }
+    }
+  },
+  {
+    "name": "invalid guard never with rejectStrictJsonError",
+    "valid": false,
+    "error": "guard.never: excludes every other guard key",
+    "spec": {
+      "guard": { "never": true, "rejectStrictJsonError": true },
+      "source": { "kind": "json" },
+      "emit": { "titleTemplate": "" }
+    }
+  },
+  {
+    "name": "valid urlEncode and urlDecode mode component",
+    "valid": true,
+    "spec": {
+      "source": { "kind": "json" },
+      "vars": {
+        "enc": {
+          "paths": ["handle"],
+          "steps": [
+            { "op": "urlEncode", "mode": "component" },
+            { "op": "urlDecode", "mode": "component" }
+          ]
+        }
+      },
+      "emit": { "titleTemplate": "{enc}" }
+    }
+  }
+]

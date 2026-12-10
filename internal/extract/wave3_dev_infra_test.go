@@ -169,7 +169,7 @@ func TestWave3DevInfraManifestsAndRouting(t *testing.T) {
 		"https://raw.githubusercontent.com/Fyrd/caniuse/main/features-json/css-grid.json",
 		"https://api.webstatus.dev/v1/features/aborting",
 	} {
-		if tm, ok := wave3DevResolveManifest(t, wcd, u); !ok || tm.ExtractMode() != "web_compat_json" {
+		if tm, ok := wave3DevResolveManifest(t, wcd, u); !ok || tm.ExtractMode() != "" {
 			t.Fatalf("web-compat-data route failed for %s: ok=%v", u, ok)
 		}
 	}

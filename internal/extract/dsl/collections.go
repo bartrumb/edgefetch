@@ -473,8 +473,16 @@ func CollectionDependencies(name string, cols map[string]CollectionPipelineSpec)
 	if cp.PinFirst != nil && cp.PinFirst.FromCollection != "" {
 		add(cp.PinFirst.FromCollection)
 	}
+	if cp.Join != nil && cp.Join.FromCollection != "" {
+		add(cp.Join.FromCollection)
+	}
 	if cp.TupleRows != nil && cp.TupleRows.ColumnsPath != "" {
 		add(firstPathSegment(cp.TupleRows.ColumnsPath))
+	}
+	if cp.TreeWalk != nil {
+		for _, rp := range cp.TreeWalk.RootPaths {
+			add(firstPathSegment(rp))
+		}
 	}
 	return sortedMapKeys(seen)
 }
@@ -545,6 +553,12 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 		return msg
 	}
 	if cp.FindArray != nil {
+		sources++
+	}
+	if msg := ValidateTreeWalk(name, cp); msg != "" {
+		return msg
+	}
+	if cp.TreeWalk != nil {
 		sources++
 	}
 	if sources > 1 {
@@ -637,6 +651,9 @@ func validateCollectionSpec(name string, cp CollectionPipelineSpec, cols map[str
 	}
 	if cp.KeepLast && cp.Limit <= 0 {
 		return fmt.Sprintf("collections.%s.keepLast requires limit > 0", name)
+	}
+	if msg := ValidateCollectionJoin(name, cp.Join, cols); msg != "" {
+		return msg
 	}
 	return ""
 }

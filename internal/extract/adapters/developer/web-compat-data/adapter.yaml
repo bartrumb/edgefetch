@@ -18,6 +18,300 @@ exampleUrls:
   - "https://cdn.jsdelivr.net/npm/web-features/data.json"
   - "https://caniuse.com/css-grid"
 
+# Multi-shape pure-data compatibility extractor for api.webstatus.dev, web-features JSON, Fyrd/caniuse, and @mdn/browser-compat-data.
+dslV2:
+  defaults:
+    source: { kind: json }
+    guard:
+      rejectJsonError: true
+      rejectStrictJsonError: true
+      rejectWhen:
+        - { field: type, op: equals, value: error, ignoreCase: true }
+        - { field: status, op: matches, value: '^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$', fieldTypes: [ string ] }
+        - { field: code, op: matches, value: '^(?i)\s*(?:not_found|unauthorized|rest_)', fieldTypes: [ string ] }
+        - { field: statusCode, op: gte, num: 100 }
+        - { field: status_code, op: gte, num: 100 }
+        - { field: httpStatus, op: gte, num: 100 }
+        - all:
+            - { field: error, op: exists }
+            - { field: code, op: gte, num: 100 }
+        - all:
+            - { field: ".", op: lenLte, num: 4 }
+            - any:
+                - { field: message, op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)', fieldTypes: [ string, number, bool ] }
+                - { field: detail, op: matches, value: '(?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)', fieldTypes: [ string, number, bool ] }
+
+  variants:
+    # (a) api.webstatus.dev/v1/features/<id>
+    - when:
+        condition:
+          all:
+            - { field: feature_id, op: notEquals, value: "__ef_nil__", fieldTypes: [ string, number, bool, object, array ] }
+            - { field: name, op: notEquals, value: "__ef_nil__", fieldTypes: [ string, number, bool, object, array ] }
+      extract:
+        guard:
+          requireVars: [ fid, name ]
+        vars:
+          fid:
+            paths: [ feature_id ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 200 }
+              - { op: when, when: { op: matches, value: '^(?:@[a-zA-Z0-9._-]+/)?[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,200}$' } }
+          name:
+            paths: [ name ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 180 }, { op: replaceLiteral, from: "&#124;", to: "|" } ]
+          baseStatus:
+            paths: [ baseline.status ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 48 }, { op: replaceLiteral, from: "&#124;", to: "|" } ]
+          lowDate:
+            paths: [ baseline.low_date ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 48 }
+              - { op: regex, mode: capture, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', group: 1 }
+          highDate:
+            paths: [ baseline.high_date ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: plainField, maxChars: 48 }
+              - { op: regex, mode: capture, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', group: 1 }
+          specLinks:
+            paths: [ spec.links ]
+            pathTypes: [ array ]
+            each:
+              paths: [ link ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: resolveUrl }
+                - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+              requireHttps: true
+            join: "\n"
+        emit:
+          titleTemplate: "{name} (Web Platform Status)"
+          headingTemplate: "{name}"
+          bullets:
+            - { label: "Feature ID", template: "`{fid}`" }
+            - { label: "Baseline Status", template: "`{baseStatus}`", whenVar: baseStatus }
+            - { label: "Baseline Newly Available", template: "{lowDate}", whenVar: lowDate }
+            - { label: "Baseline Widely Available", template: "{highDate}", whenVar: highDate }
+          sections:
+            - heading: "Browser Implementations"
+              objectEntries:
+                paths: [ browser_implementations ]
+                keyField: _browser
+              itemVars:
+                st: { paths: [ status ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 48 } ], default: "-" }
+                ver: { paths: [ version ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ], default: "-" }
+                dt:
+                  paths: [ date ]
+                  pathTypes: [ string, number, bool ]
+                  steps:
+                    - { op: plainField, maxChars: 48 }
+                    - { op: regex, mode: capture, pattern: '^(\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))(?:$|T\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$| \d{2}:\d{2}(?::\d{2})?)', group: 1 }
+                  default: "-"
+              columns:
+                - { header: Browser, template: "{_browser}" }
+                - { header: Status, template: "{st}" }
+                - { header: Version, template: "{ver}" }
+                - { header: Date, template: "{dt}" }
+          linksVars: [ specLinks ]
+          keepEmptyRecordFields: true
+          recordFields:
+            featureId: "{fid}"
+            name: "{name}"
+            baseline: "{baseStatus}"
+
+    # (b) web-features compiled data.json (`features: { ... }`)
+    - when:
+        nonEmptyObjectPaths: [ features ]
+      extract:
+        emit:
+          titleTemplate: "web-features Baseline Dataset"
+          sections:
+            - objectEntries:
+                paths: [ features ]
+                keyField: _fid
+              limit: 25
+              failIfEmptyRows: true
+              itemVars:
+                fidKey: { paths: [ _fid ] }
+                nClean: { paths: [ name ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
+                fname: { coalesceVars: [ nClean, fidKey ] }
+                baseStr: { paths: [ status.baseline ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 32 } ] }
+                baseCell: { coalesceVars: [ baseStr ], default: "-" }
+                desc: { paths: [ description ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ], default: "-" }
+              columns:
+                - { header: ID, template: "{_fid}" }
+                - { header: Feature, template: "{fname}" }
+                - { header: Baseline, template: "{baseCell}" }
+                - { header: Description, template: "{desc}" }
+              keepEmptyRecordFields: true
+              recordFields:
+                featureId: "{_fid}"
+                name: "{fname}"
+                baseline: "{baseStr}"
+          pagination:
+            totalFromCollection: true
+            totalOnly: true
+
+    # (c) Fyrd/caniuse feature JSON (`title` + `stats`)
+    - when:
+        condition:
+          all:
+            - { field: title, op: notEquals, value: "__ef_nil__", fieldTypes: [ string, number, bool, object, array ] }
+            - { field: stats, op: notEquals, value: "__ef_nil__", fieldTypes: [ string, number, bool, object, array ] }
+      extract:
+        guard:
+          requireVars: [ title ]
+        collections:
+          caniuseBrowsers:
+            objectEntries:
+              paths: [ stats ]
+              keyField: __ef_browser
+            filter:
+              all:
+                - { field: __ef_browser, op: in, values: [ chrome, edge, firefox, safari, ios_saf, and_chr, and_ff ] }
+            sort:
+              - { field: __ef_browser, order: [ chrome, edge, firefox, safari, ios_saf, and_chr, and_ff ] }
+        vars:
+          title:
+            paths: [ title ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 200 }, { op: replaceLiteral, from: "&#124;", to: "|" } ]
+          desc:
+            paths: [ description ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 1000 }, { op: replaceLiteral, from: "&#124;", to: "|" } ]
+          descMeta:
+            coalesceVars: [ desc ]
+            steps: [ { op: truncate, maxChars: 260, ellipsis: "" } ]
+          status:
+            paths: [ status ]
+            pathTypes: [ string, number, bool ]
+            steps: [ { op: plainField, maxChars: 48 }, { op: replaceLiteral, from: "&#124;", to: "|" } ]
+          specUrl:
+            paths: [ spec ]
+            pathTypes: [ string, number, bool ]
+            steps:
+              - { op: resolveUrl }
+              - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+            requireHttps: true
+        emit:
+          titleTemplate: "{title} (Can I Use)"
+          headingTemplate: "{title}"
+          descriptionVar: descMeta
+          bullets:
+            - { label: "Spec Status", template: "`{status}`", whenVar: status }
+            - { label: "Specification", template: "{specUrl}", whenVar: specUrl }
+          bodyVar: desc
+          sections:
+            - heading: "Browser Support Summary"
+              arrayPath: caniuseBrowsers
+              requireItemVar: firstFull
+              itemVars:
+                firstFull:
+                  paths: [ "." ]
+                  eachEntries: true
+                  eachVars:
+                    kValid:
+                      paths: [ _key ]
+                      steps:
+                        - { op: when, when: { op: notEquals, value: "__ef_browser" } }
+                    vYes:
+                      paths: [ _value ]
+                      pathTypes: [ string, number, bool ]
+                      steps:
+                        - { op: trim }
+                        - { op: when, when: { op: prefix, value: "y" } }
+                  each:
+                    paths: [ _key ]
+                    whenVars: [ kValid, vYes ]
+                  limit: 1
+              columns:
+                - { header: Browser, template: "{__ef_browser}" }
+                - { header: Support, template: "Supported ({firstFull}+)" }
+          linksVars: [ specUrl ]
+          keepEmptyRecordFields: true
+          recordFields:
+            title: "{title}"
+            status: "{status}"
+
+  # (d) @mdn/browser-compat-data recursive `__compat` walk
+  fallback:
+    collections:
+      bcdNodes:
+        treeWalk:
+          maxDepth: 6
+          maxNodes: 2000
+          includeRoot: true
+          walkObjectFields: true
+          skipKeys: [ "__compat", "__meta" ]
+          requireKey: "__compat"
+        limit: 25
+    vars:
+      rawSlug:
+        template: "{requestUrl}"
+        steps:
+          - { op: urlSlugTitle }
+          - { op: trimSuffix, suffix: ".json" }
+      slugOrFeat:
+        coalesceVars: [ rawSlug ]
+        default: "Feature"
+    emit:
+      titleTemplate: "MDN Browser Compat Data: {slugOrFeat}"
+      sections:
+        - arrayPath: bcdNodes
+          limit: 25
+          failIfEmptyRows: true
+          itemVars:
+            chrome:
+              paths: [ "__compat.support.chrome.version_added", "__compat.support.chrome.0.version_added" ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: trim } ]
+              default: "-"
+            firefox:
+              paths: [ "__compat.support.firefox.version_added", "__compat.support.firefox.0.version_added" ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: trim } ]
+              default: "-"
+            safari:
+              paths: [ "__compat.support.safari.version_added", "__compat.support.safari.0.version_added" ]
+              pathTypes: [ string, number, bool ]
+              steps: [ { op: trim } ]
+              default: "-"
+            mdnUrl:
+              paths: [ "__compat.mdn_url" ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: resolveUrl }
+                - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+              requireHttps: true
+            specUrl:
+              paths: [ "__compat.spec_url" ]
+              pathTypes: [ string, number, bool ]
+              steps:
+                - { op: resolveUrl }
+                - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+              requireHttps: true
+          collectLinkVars: [ mdnUrl, specUrl ]
+          columns:
+            - { header: "Feature Path", template: "{_path}", emptyValue: "" }
+            - { header: Chrome, template: "{chrome}" }
+            - { header: Firefox, template: "{firefox}" }
+            - { header: Safari, template: "{safari}" }
+          keepEmptyRecordFields: true
+          recordFields:
+            feature: "{_path}"
+            chrome: "{chrome}"
+            firefox: "{firefox}"
+            safari: "{safari}"
+            mdnUrl: "{mdnUrl}"
+          recordTypes:
+            mdnUrl: { type: string, omitEmpty: true }
+
 routes:
   - match:
       hosts:
@@ -28,8 +322,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 1048576
-    uses: legacy/web_compat_json
-    justification: "Formats dynamic browser_implementations maps on api.webstatus.dev feature objects."
 
   - match:
       hosts:
@@ -41,8 +333,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/web_compat_json
-    justification: "Recursively walks nested @mdn/browser-compat-data __compat feature trees."
 
   - match:
       hosts:
@@ -54,8 +344,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    uses: legacy/web_compat_json
-    justification: "Scans caniuse stats.<browser>.<version> maps to compute earliest supported version per browser."
 
   - match:
       hosts:

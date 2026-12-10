@@ -3,6 +3,7 @@
 id: aem
 name: Adobe Experience Manager (AEM)
 category: developer
+dsl: 2
 description: "Upgrades AEM /content/<site>/...html pages to .model.json / .infinity.json Sling model twins, with clean HTML fallback when disabled or on 404/403."
 domains:
   - wknd.site
@@ -11,6 +12,184 @@ auth_mode: pub
 exampleUrls:
   - "https://wknd.site/content/wknd/us/en.html"
   - "https://wknd.site/content/wknd/us/en.model.json"
+
+# Pure-data Sling :items/:itemsOrder + JCR .infinity.json recursive component tree extraction (was legacy/aem_model).
+dslV2:
+  source: { kind: json }
+  guard:
+    requireVars: [ hasSlingMarker, hasTitleOrBody ]
+  collections:
+    nodes:
+      treeWalk:
+        rootPaths: [ "jcr:content", "." ]
+        maxDepth: 24
+        maxNodes: 500
+        includeRoot: true
+        childrenKey: ":items"
+        orderKey: ":itemsOrder"
+        walkObjectFields: true
+        skipKeyPrefixes: [ ":" ]
+  vars:
+    hasSlingMarker:
+      paths: [ "." ]
+      eachEntries: true
+      each:
+        paths: [ _key ]
+        steps:
+          - op: when
+            when:
+              op: in
+              values: [ ":type", ":items", ":itemsOrder", "jcr:primaryType", "jcr:content", "cq:template", "sling:resourceType" ]
+      limit: 1
+    t1: { paths: [ "nodes.0.title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 350 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+    t2: { paths: [ "nodes.0.jcr:title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 350 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+    t3: { paths: [ "nodes.0.pageTitle" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 350 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+    t4: { paths: [ title ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 350 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+    t5: { paths: [ "jcr:title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 350 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+    rawTitle: { coalesceVars: [ t1, t2, t3, t4, t5 ] }
+    slugTitle:
+      template: "{requestUrl}"
+      steps: [ { op: urlSlugTitle } ]
+    docTitle: { coalesceVars: [ rawTitle, slugTitle ] }
+    d1: { paths: [ "nodes.0.description" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+    d2: { paths: [ "nodes.0.jcr:description" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 600 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+    desc: { coalesceVars: [ d1, d2 ] }
+    p1:
+      paths: [ "nodes.0.cq:lastModified" ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+    p2:
+      paths: [ "nodes.0.jcr:created" ]
+      pathTypes: [ string, number, bool ]
+      steps: [ { op: formatDate, date: { output: isoPassThrough, onInvalid: empty } } ]
+    pubDate: { coalesceVars: [ p1, p2 ] }
+    bodyMd:
+      paths: [ nodes ]
+      markdownFormatted: true
+      eachVars:
+        h1: { paths: [ heading ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+        h2: { paths: [ "jcr:title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+        heading: { coalesceVars: [ h1, h2 ] }
+        depthPos:
+          paths: [ _depth ]
+          pathTypes: [ number, string ]
+          steps:
+            - { op: when, when: { op: gt, num: 0 } }
+        hdrValid:
+          coalesceVars: [ heading ]
+          whenVars: [ depthPos ]
+          steps:
+            - { op: when, when: { op: notEquals, valueVar: rawTitle } }
+        hdrOut:
+          template: "## {hdrValid}"
+          safeMarkdownTpl: true
+          whenVars: [ hdrValid ]
+          markdownFormatted: true
+        isRich:
+          paths: [ isRichText ]
+          pathTypes: [ bool ]
+          steps:
+            - { op: when, when: { op: equals, value: "true" } }
+        txtHtml:
+          paths: [ text ]
+          pathTypes: [ string, number, bool ]
+          steps:
+            - { op: trim }
+            - { op: when, when: { op: contains, value: "<" } }
+            - { op: htmlToMd }
+        txtPlain:
+          paths: [ text ]
+          pathTypes: [ string, number, bool ]
+          steps:
+            - { op: trim }
+            - { op: when, when: { not: true, op: contains, value: "<" } }
+            - { op: plainField, maxChars: 8000 }
+            - { op: replaceLiteral, from: "&#124;", to: "|" }
+        txtOut:
+          coalesceVars: [ txtHtml, txtPlain ]
+          markdownFormatted: true
+        hdrAndTxt:
+          template: "{hdrOut}\n\n{txtOut}"
+          whenVars: [ hdrOut, txtOut ]
+          markdownFormatted: true
+      each:
+        coalesceVars: [ hdrAndTxt, hdrOut, txtOut ]
+      join: "\n\n"
+    hasTitleOrBody: { coalesceVars: [ rawTitle, bodyMd ] }
+    _nodeLinkHtml:
+      paths: [ nodes ]
+      eachVars:
+        htmlFrag:
+          paths: [ text ]
+          pathTypes: [ string, number, bool ]
+          steps:
+            - { op: trim }
+            - { op: when, when: { op: contains, value: "<" } }
+        lu1: { paths: [ linkURL ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+        lu2: { paths: [ actionLink ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 400 } ] }
+        resolvedLk:
+          coalesceVars: [ lu1, lu2 ]
+          steps:
+            - { op: resolveUrl }
+            - { op: regex, mode: replace, pattern: '^(https://[^/?#]+)$', to: '${1}/' }
+            - { op: replaceLiteral, from: "&", to: "&amp;" }
+          requireHttps: true
+        lkAnchor:
+          template: '<a href="{resolvedLk}">l</a>'
+          whenVars: [ resolvedLk ]
+        bothFrag:
+          template: "{htmlFrag}\n{lkAnchor}"
+          whenVars: [ htmlFrag, lkAnchor ]
+      each:
+        coalesceVars: [ bothFrag, htmlFrag, lkAnchor ]
+      join: "\n"
+    _nodeLinks:
+      coalesceVars: [ _nodeLinkHtml ]
+      collectLinks: true
+      steps: [ { op: htmlToMd } ]
+    compOnes:
+      paths: [ nodes ]
+      eachVars:
+        rt1: { paths: [ ":type" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        rt2: { paths: [ "sling:resourceType" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 } ] }
+        rt: { coalesceVars: [ rt1, rt2 ] }
+      each:
+        literal: "1"
+        whenVars: [ rt ]
+      join: ","
+    compCount:
+      coalesceVars: [ compOnes ]
+      whenVars: [ compOnes ]
+      steps:
+        - { op: split, sep: "," }
+        - { op: count }
+    totalComponents:
+      coalesceVars: [ compCount ]
+      default: "0"
+  emit:
+    titleTemplate: "{docTitle}"
+    allowEmptyTitle: true
+    descriptionVar: desc
+    publishedTimeVar: pubDate
+    introVar: desc
+    bodyVar: bodyMd
+    sections:
+      - arrayPath: nodes
+        limit: 25
+        requireItemVar: resType
+        itemVars:
+          rt1: { paths: [ ":type" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+          rt2: { paths: [ "sling:resourceType" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 160 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+          resType: { coalesceVars: [ rt1, rt2 ] }
+          h1: { paths: [ heading ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+          h2: { paths: [ "jcr:title" ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 240 }, { op: replaceLiteral, from: "&#124;", to: "|" } ] }
+          heading: { coalesceVars: [ h1, h2 ] }
+        recordFields:
+          component: "{resType}"
+          heading: "{heading}"
+    pagination:
+      totalVar: totalComponents
+      onlyWhenTruncated: true
 
 routes:
   - match:
@@ -22,8 +201,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/aem_model
-    justification: "Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go."
 
   - match:
       excludeHosts:
@@ -34,8 +211,6 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
-    uses: legacy/aem_model
-    justification: "Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go."
 
   - match:
       excludeHosts:
@@ -63,8 +238,6 @@ routes:
         - pagePath
       kind: json
       accept: application/json
-    uses: legacy/aem_model
-    justification: "Recursively walks arbitrary-depth Sling :items/:itemsOrder component trees and shares formatter with platform_twins.go."
 
 htmlRoutes:
   - id: aem

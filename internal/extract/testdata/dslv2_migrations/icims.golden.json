@@ -1,0 +1,88 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Senior Cloud Architect @ ComPsych Corporation",
+      "publishedTime": "2026-11-20",
+      "markdown": "# Senior Cloud Architect @ ComPsych Corporation\n\n- **Company**: ComPsych Corporation\n- **Location**: Chicago, IL, US\n- **Posted**: 2026-11-20\n\nDesign multi-region cloud infrastructure and security controls.",
+      "links": [
+        "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job"
+      ]
+    }
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:redirect-to-error",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:generic-job-details-only",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:empty-icims-shell",
+    "ok": false
+  },
+  {
+    "fixture": "root-portal.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "careers-compsych — iCIMS Career Portal",
+      "markdown": "# careers-compsych — iCIMS Career Portal\n\nNo jobs match your search criteria (0 open roles).",
+      "total": 0,
+      "returned": 0,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "root-portal.json",
+    "case": "negative:http-404",
+    "ok": false
+  },
+  {
+    "fixture": "search-listing.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ComPsych Corporation — iCIMS Career Portal (1 open roles)",
+      "markdown": "# ComPsych Corporation — iCIMS Career Portal (1 open roles)\n\n| Role | Job ID | Location | Salary |\n| --- | --- | --- | --- |\n| [Senior Cloud Architect](https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job) | `2526` | Chicago, IL | $160,000 - $190,000 |",
+      "links": [
+        "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job"
+      ],
+      "records": [
+        {
+          "company": "ComPsych Corporation",
+          "id": "2526",
+          "location": "Chicago, IL",
+          "locations": [
+            "Chicago, IL"
+          ],
+          "payRaw": "$160,000 - $190,000",
+          "postedAt": "11/20/2026",
+          "salary": "$160,000 - $190,000",
+          "source": "icims",
+          "title": "Senior Cloud Architect",
+          "url": "https://careers-compsych.icims.com/jobs/2526/senior-cloud-architect/job"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    }
+  },
+  {
+    "fixture": "search-listing.json",
+    "case": "negative:outer-iframe-shell",
+    "ok": false
+  }
+]

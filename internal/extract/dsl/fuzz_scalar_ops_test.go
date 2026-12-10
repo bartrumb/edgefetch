@@ -96,8 +96,8 @@ func FuzzDSLScalarOps(f *testing.F) {
 			t.Fatalf("joinNonEmpty %q: got %q want %q", sep, jOut, want)
 		}
 
-		// urlEncode / urlDecode round-trip in both modes.
-		for _, m := range []string{"query", "path"} {
+		// urlEncode / urlDecode round-trip in all three modes.
+		for _, m := range []string{"query", "path", "component"} {
 			enc := run(urlIn, StepSpec{Op: "urlEncode", Mode: m})
 			if len(enc) < MaxScalarOutputBytes && utf8.ValidString(urlIn) {
 				if dec := run(enc, StepSpec{Op: "urlDecode", Mode: m}); dec != urlIn {
